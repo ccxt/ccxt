@@ -1,11 +1,14 @@
 {
     "exchange": "p2b",
-    "skipKeys": [],
+    "skipKeys": [
+        "timestamp",
+        "datetime"
+    ],
     "options": {},
     "methods": {
         "watchOrderBook": [
             {
-                "description": "watch order book with the default price interval",
+                "description": "watch order book with the default price interval, the book timestamp is stamped from the local clock which is why timestamp and datetime are in skipKeys",
                 "input": [
                     "BTC/USDT",
                     5
