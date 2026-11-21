@@ -2470,6 +2470,11 @@
             }
         }
     },
+    "raydium": {
+        "skipMethods": {
+            "fetchOrderBook": "raydium pools are AMMs without an order book endpoint"
+        }
+    },
     "revolutx": {
         "skipMethods": {
             "fetchCurrencies": {
