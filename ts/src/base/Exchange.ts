@@ -2,6 +2,7 @@
 
 import type { Dispatcher } from 'undici';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { ed25519 } from '@noble/curves/ed25519.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { getStarkKey, ethSigToPrivate, sign as starknetCurveSign } from '@scure/starknet';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -102,6 +103,7 @@ const {
     encode,
     urlencode,
     hmac,
+    eddsa,
     numberToString,
     roundTimeframe,
     parseTimeframe,
