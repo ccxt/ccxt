@@ -3514,12 +3514,12 @@ export class BaseExchange {
         return result;
     }
 
-    findTimeframe (timeframe: any, timeframes: NullableDict = undefined): Str {
+    findTimeframe (timeframe: Str, timeframes: NullableDict = undefined): Str {
         const timeframesResolved: Dict = (timeframes === undefined) ? this.timeframes : timeframes;
         const keys = Object.keys (timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (timeframesResolved[key] === timeframe) {
+            if (this.safeString (timeframesResolved, key) === timeframe) {
                 return key;
             }
         }

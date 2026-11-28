@@ -1202,9 +1202,9 @@ export default class onetrading extends onetradingRest {
         const marketId = this.safeString (message, 'instrument_code');
         const symbol = this.safeSymbol (marketId);
         const dateTime = this.safeString (message, 'time');
-        const timeframeId = this.safeDict (message, 'granularity');
+        const timeframeId = this.safeDict (message, 'granularity', {});
         const timeframes = this.safeDict (this.options, 'timeframes', {});
-        const timeframe = this.findTimeframe (timeframeId, timeframes);
+        const timeframe = this.findTimeframeByGranularity (timeframeId, timeframes);
         const channel = 'ohlcv.' + symbol + '.' + timeframe;
         const parsed = [
             this.parse8601 (dateTime),
@@ -1227,10 +1227,10 @@ export default class onetrading extends onetradingRest {
         client.resolve (stored, channel);
     }
 
-    override findTimeframe (timeframe: any, timeframes: NullableDict = undefined): Str {
+    findTimeframeByGranularity (timeframe: Dict, timeframes: NullableDict = undefined): Str {
         const timeframesResolved: NullableDict = (timeframes === undefined) ? this.timeframes : timeframes;
         if (timeframesResolved === undefined) {
-            throw new ArgumentsRequired (this.id + ' findTimeframe() timeframes is required');
+            throw new ArgumentsRequired (this.id + ' findTimeframeByGranularity() timeframes is required');
         }
         const unit = this.safeString (timeframe, 'unit');
         const period = this.safeString (timeframe, 'period');

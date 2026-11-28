@@ -193,10 +193,31 @@ pub fn starts_with(haystack: &Value, prefix: &Value) -> bool {
     }
 }
 
+/// Loose `==` of the transpiled tests: same kind compares the payload, otherwise both sides are read as a number.
+pub fn is_equal(a: &Value, b: &Value) -> bool {
+    fn num(v: &Value) -> Option<f64> {
+        match v {
+            Value::Int(n)   => Some(*n as f64),
+            Value::Float(f) => Some(*f),
+            Value::Str(s)   => s.parse().ok(),
+            Value::Bool(b)  => Some(if *b { 1.0 } else { 0.0 }),
+            _ => None,
+        }
+    }
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::Str(x), Value::Str(y))   => x == y,
+        (Value::Int(x), Value::Int(y))   => x == y,
+        (Value::Float(x), Value::Float(y)) => x == y,
+        _ => matches!((num(a), num(b)), (Some(x), Some(y)) if x == y),
+    }
+}
+
 pub fn contains(haystack: &Value, needle: &Value) -> bool {
     match (haystack, needle) {
         (Value::Str(h), Value::Str(n)) => h.contains(n.as_ref()),
-        (Value::Arr(a), n)             => a.iter().any(|el| ccxt::runtime::is_equal(el, n)),
+        (Value::Arr(a), n)             => a.iter().any(|el| is_equal(el, n)),
         _ => false,
     }
 }
@@ -213,7 +234,7 @@ pub fn split(s: &Value, delim: &Value) -> Value {
 pub fn in_op(obj: &Value, key: &Value) -> bool {
     match (obj, key) {
         (Value::Dict(m), Value::Str(k)) => m.contains_key(k.as_ref()),
-        (Value::Arr(a), v) => a.iter().any(|x| ccxt::runtime::is_equal(x, v)),
+        (Value::Arr(a), v) => a.iter().any(|x| is_equal(x, v)),
         _ => false,
     }
 }

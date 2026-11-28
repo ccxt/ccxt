@@ -647,7 +647,7 @@ export default class kraken extends krakenRest {
         if (!(symbol in this.ohlcvs)) {
             this.ohlcvs[symbol] = {};
         }
-        const interval = this.safeInteger (first, 'interval');
+        const interval = this.safeString (first, 'interval');
         const timeframe = this.findTimeframe (interval) as string;
         const messageHash = this.getMessageHash ('ohlcv', undefined, symbol);
         let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
@@ -1766,10 +1766,10 @@ export default class kraken extends krakenRest {
             this.cleanCache ({ 'topic': 'trades', 'symbols': [ symbol ] });
             this.cleanUnsubscription (client, subMessageHash, 'unsubscribe:' + subMessageHash);
         } else if (channel === 'ohlc') {
-            const interval = this.safeInteger (result, 'interval');
+            const interval = this.safeString (result, 'interval');
             const timeframe = this.findTimeframe (interval);
             const subMessageHash = this.getMessageHash ('ohlcv', undefined, symbol);
-            const unsubMessageHash = 'unsubscribe:' + this.getMessageHash ('ohlcv', this.numberToString (interval), symbol);
+            const unsubMessageHash = 'unsubscribe:' + this.getMessageHash ('ohlcv', interval, symbol);
             this.cleanCache ({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [ [ symbol, timeframe ] ] });
             this.cleanUnsubscription (client, subMessageHash, unsubMessageHash);
         }

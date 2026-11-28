@@ -1,6 +1,6 @@
 // Runtime helpers used by transpiled Rust code.
 //
-// The ast-transpiler emits code like `add(&a, &b)`, `is_equal(&x, &y)`,
+// The ast-transpiler emits code like `add(&a, &b)`, `is_true(&x)`,
 // `get_value(&obj, &key)`, etc. — a Value-only "duck-typed" runtime,
 // modelled after how the Python/PHP transpilations work.
 //
@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 // ── numeric / arithmetic ─────────────────────────────────────────────────────
 
-/// `as_f64` for the typed `in_array` needles (same numeric reading as `is_equal`).
+/// `as_f64` for the typed `in_array` needles (numbers, numeric strings and bools read as a number).
 pub(crate) fn value_as_f64(v: &Value) -> Option<f64> { as_f64(v) }
 
 fn as_f64(v: &Value) -> Option<f64> {
@@ -88,20 +88,6 @@ fn precise_to_string(m: &indexmap::IndexMap<String, Value>) -> String {
 }
 
 // ── comparisons ─────────────────────────────────────────────────────────────
-
-pub fn is_equal(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Null, Value::Null) => true,
-        (Value::Bool(x), Value::Bool(y)) => x == y,
-        (Value::Str(x), Value::Str(y))   => x == y,
-        (Value::Int(x), Value::Int(y))   => x == y,
-        (Value::Float(x), Value::Float(y)) => x == y,
-        _ => match (as_f64(a), as_f64(b)) {
-            (Some(x), Some(y)) => x == y,
-            _ => false,
-        },
-    }
-}
 
 /// The dict / list a map holds under `key`, read by reference: the shared container for a dict / list
 /// value, an empty one for a missing key or any other value (what `.get(k).cloned().unwrap_or_default().into_dict()` answers).
