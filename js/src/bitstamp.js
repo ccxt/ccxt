@@ -1092,7 +1092,7 @@ export default class bitstamp extends Exchange {
         return undefined;
     }
     getMarketFromTrade(trade) {
-        const tradeOmitted = this.omit(trade, [
+        const tradeOmitted = this.extend({}, this.omit(trade, [
             'fee',
             'price',
             'datetime',
@@ -1100,7 +1100,7 @@ export default class bitstamp extends Exchange {
             'type',
             'order_id',
             'side',
-        ]);
+        ]));
         const currencyIds = Object.keys(tradeOmitted);
         const numCurrencyIds = currencyIds.length;
         if (numCurrencyIds > 2) {

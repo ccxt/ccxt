@@ -2959,7 +2959,7 @@ export class BaseExchange {
         const keys = Object.keys(timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (timeframesResolved[key] === timeframe) {
+            if (this.safeString(timeframesResolved, key) === timeframe) {
                 return key;
             }
         }
@@ -4305,7 +4305,8 @@ export class BaseExchange {
         const parseSymbol = symbol === undefined;
         const parseSide = side === undefined;
         const shouldParseFees = parseFee || parseFees;
-        const fees = this.safeList(orderDict, 'fees', []);
+        let fees = this.safeList(orderDict, 'fees', []);
+        const tradeFeeCopies = [];
         let trades = [];
         const isTriggerOrSLTpOrder = ((this.safeString(orderDict, 'triggerPrice') !== undefined || (this.safeString(orderDict, 'stopLossPrice') !== undefined)) || (this.safeString(orderDict, 'takeProfitPrice') !== undefined));
         if (parseFilled || parseCost || shouldParseFees) {
@@ -4373,13 +4374,13 @@ export class BaseExchange {
                         if (tradeFees !== undefined) {
                             for (let j = 0; j < tradeFees.length; j++) {
                                 const tradeFee = tradeFees[j];
-                                fees.push(this.extend({}, tradeFee));
+                                tradeFeeCopies.push(this.extend({}, tradeFee));
                             }
                         }
                         else {
                             const tradeFee = this.safeValue(trade, 'fee');
                             if (tradeFee !== undefined) {
-                                fees.push(this.extend({}, tradeFee));
+                                tradeFeeCopies.push(this.extend({}, tradeFee));
                             }
                         }
                     }
@@ -4387,6 +4388,7 @@ export class BaseExchange {
             }
         }
         if (shouldParseFees) {
+            fees = this.arrayConcat(fees, tradeFeeCopies);
             let reducedFees = fees;
             if (this.reduceFees) {
                 reducedFees = this.reduceFeesByCurrency(fees);
@@ -4405,9 +4407,11 @@ export class BaseExchange {
                 if ('rate' in feeCopy) {
                     feeCopy['rate'] = this.safeNumber(feeCopy, 'rate');
                 }
-                reducedFees.push(feeCopy);
+                orderDict['fees'] = [feeCopy];
             }
-            orderDict['fees'] = reducedFees;
+            else {
+                orderDict['fees'] = reducedFees;
+            }
             if (parseFee && (reducedLength === 1)) {
                 orderDict['fee'] = reducedFees[0];
             }

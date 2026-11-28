@@ -2723,7 +2723,7 @@ export default class polymarket extends Exchange {
         }
         let query = {};
         if (!isArrayBody) {
-            query = this.omit(params, this.extractParams(path));
+            query = this.extend({}, this.omit(params, this.extractParams(path)));
         }
         let bodyValue = undefined;
         if (method === 'GET') {

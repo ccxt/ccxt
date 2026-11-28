@@ -597,7 +597,7 @@ export declare class BaseExchange {
     handleDeltasWithKeys(bookSide: any, deltas: any[], priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): void;
     getCacheIndex(orderbook: NullableDict, deltas: any[]): number;
     arraysConcat(arraysOfArrays: any[]): any[];
-    findTimeframe(timeframe: any, timeframes?: NullableDict): Str;
+    findTimeframe(timeframe: Str, timeframes?: NullableDict): Str;
     checkProxyUrlSettings(url?: Str, method?: Str, headers?: any, body?: any): Str;
     urlEncoderForProxyUrl(targetUrl: string): string;
     checkProxySettings(url?: Str, method?: Str, headers?: any, body?: any): Str[];

@@ -73,7 +73,8 @@ export default class upbit extends upbitRest {
                 'ticket': this.uuid(),
             },
         ];
-        const channelKeys = Object.keys(subscriptions);
+        const channelsByHash = this.extend({}, subscriptions);
+        const channelKeys = Object.keys(channelsByHash);
         for (let i = 0; i < channelKeys.length; i++) {
             const key = channelKeys[i];
             finalMessage.push(subscriptions[key]);
@@ -388,7 +389,8 @@ export default class upbit extends upbitRest {
                 'ticket': this.uuid(),
             },
         ];
-        const channelKeys = Object.keys(subscriptions);
+        const channelsByKey = this.extend({}, subscriptions);
+        const channelKeys = Object.keys(channelsByKey);
         for (let i = 0; i < channelKeys.length; i++) {
             message.push(subscriptions[channelKeys[i]]);
         }

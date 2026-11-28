@@ -1117,7 +1117,8 @@ export default class onetrading extends onetradingRest {
         marketTimeframes[timeframe] = true;
         subscription[marketId] = marketTimeframes;
         const properties = [];
-        const marketIds = Object.keys(subscription);
+        const subscribed = this.extend({}, subscription);
+        const marketIds = Object.keys(subscribed);
         for (let i = 0; i < marketIds.length; i++) {
             const marketSubscription = this.safeDict(subscription, marketIds[i], {});
             const marketIdtimeframes = Object.keys(marketSubscription);
@@ -1184,9 +1185,9 @@ export default class onetrading extends onetradingRest {
         const marketId = this.safeString(message, 'instrument_code');
         const symbol = this.safeSymbol(marketId);
         const dateTime = this.safeString(message, 'time');
-        const timeframeId = this.safeDict(message, 'granularity');
+        const timeframeId = this.safeDict(message, 'granularity', {});
         const timeframes = this.safeDict(this.options, 'timeframes', {});
-        const timeframe = this.findTimeframe(timeframeId, timeframes);
+        const timeframe = this.findTimeframeByGranularity(timeframeId, timeframes);
         const channel = 'ohlcv.' + symbol + '.' + timeframe;
         const parsed = [
             this.parse8601(dateTime),
@@ -1208,10 +1209,10 @@ export default class onetrading extends onetradingRest {
         }
         client.resolve(stored, channel);
     }
-    findTimeframe(timeframe, timeframes = undefined) {
+    findTimeframeByGranularity(timeframe, timeframes = undefined) {
         const timeframesResolved = (timeframes === undefined) ? this.timeframes : timeframes;
         if (timeframesResolved === undefined) {
-            throw new ArgumentsRequired(this.id + ' findTimeframe() timeframes is required');
+            throw new ArgumentsRequired(this.id + ' findTimeframeByGranularity() timeframes is required');
         }
         const unit = this.safeString(timeframe, 'unit');
         const period = this.safeString(timeframe, 'period');
@@ -1373,7 +1374,8 @@ export default class onetrading extends onetradingRest {
             subscription[marketId] = true;
         }
         request['type'] = type;
-        const instrumentCodes = Object.keys(subscription);
+        const subscribed = this.extend({}, subscription);
+        const instrumentCodes = Object.keys(subscribed);
         const channel = this.extend(this.safeDict(this.safeList(request, 'channels', []), 0, {}), { 'instrument_codes': instrumentCodes });
         request['channels'] = [channel];
         return await this.watch(url, messageHash, this.deepExtend(request, params), subscriptionHash, subscription);

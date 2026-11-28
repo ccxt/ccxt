@@ -1124,6 +1124,7 @@ class paradex extends paradex$1["default"] {
         const url = this.getWsUrl();
         const client = this.client(url);
         const marketIds = [];
+        const removedIds = [];
         const subscribeHashes = [];
         const subMessageHashes = [];
         for (let i = 0; i < symbolsLength; i++) {
@@ -1131,6 +1132,7 @@ class paradex extends paradex$1["default"] {
             const market = this.market(symbol);
             const marketId = this.safeString(market, 'id', '');
             marketIds.push(marketId);
+            removedIds.push(marketId);
             subscribeHashes.push(channel + '.' + marketId);
             subMessageHashes.push(channel + '.' + symbol);
         }
@@ -1171,7 +1173,7 @@ class paradex extends paradex$1["default"] {
             'method': 'modify_subscription',
             'params': {
                 'channel': channel,
-                'remove': marketIds,
+                'remove': removedIds,
             },
         };
         const subscription = {

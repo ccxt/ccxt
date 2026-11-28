@@ -566,6 +566,9 @@ class gemini extends gemini$1["default"] {
     async fetchMarketsFromWeb(params = {}) {
         const data = await this.fetchWebEndpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
+        if (typeof data !== 'string') {
+            throw new errors.NotSupported(error);
+        }
         const tables = data.split('tbody>');
         const numTables = tables.length;
         if (numTables < 2) {

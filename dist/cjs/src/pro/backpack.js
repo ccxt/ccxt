@@ -121,6 +121,7 @@ class backpack extends backpack$1["default"] {
         const normalized = this.marketSymbols(symbols, undefined, false);
         const symbolsResolved = [];
         const topics = [];
+        const topicNames = [];
         const messageHashes = [];
         const apiUrls = this.safeDict(this.urls, 'api', {});
         const wsUrls = this.safeDict(apiUrls, 'ws', {});
@@ -194,10 +195,12 @@ class backpack extends backpack$1["default"] {
                 messageHashes.push(messageHash);
             }
             client.subscriptions[subscriptionKey] = subscriptions;
-            const subscriptionHashes = Object.keys(subscriptions);
+            const remaining = this.extend({}, subscriptions);
+            const subscriptionHashes = Object.keys(remaining);
             const subscriptionsLength = subscriptionHashes.length;
             if (!unwatch || (subscriptionsLength === 0)) {
                 if (!this.inArray(topic, topics)) {
+                    topicNames.push(topic);
                     topics.push(topic);
                 }
             }
@@ -212,7 +215,7 @@ class backpack extends backpack$1["default"] {
             const topicsLength = topics.length;
             if (topicsLength > 0) {
                 const request = this.extend({ 'method': 'UNSUBSCRIBE', 'params': topics }, payload);
-                const messageHash = 'unsubscribe:marketData:' + topics.join(',');
+                const messageHash = 'unsubscribe:marketData:' + topicNames.join(',');
                 this.watchMultiple(url, [messageHash], request);
                 client.resolve(true, messageHash);
             }

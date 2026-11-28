@@ -762,8 +762,8 @@ export default class interactivebrokers extends interactivebrokersRest {
                 if ((prevLow !== undefined) && (price !== undefined) && (price > prevLow)) {
                     low = prevLow;
                 }
-                const volume = this.sum(candle[5], size);
-                stored.append([candleTimestamp, candle[1], high, low, price, volume]);
+                const volume = this.sum(this.safeNumber(candle, 5), size);
+                stored.append([candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume]);
             }
             client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe);
         }

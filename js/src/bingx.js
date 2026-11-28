@@ -4598,10 +4598,13 @@ export default class bingx extends Exchange {
             idsToParse = clientOrderIds;
         }
         const parsedIds = [];
+        const orderIdList = [];
         for (let i = 0; i < idsCount; i++) {
             const id = this.safeString(idsToParse, i, '');
             const stringId = id.toString();
             parsedIds.push(stringId);
+            const listId = this.safeString(idsToParse, i, '');
+            orderIdList.push(listId);
         }
         let response;
         if (this.safeBool(market, 'spot', false)) {
@@ -4643,7 +4646,7 @@ export default class bingx extends Exchange {
                 request['clientOrderIDList'] = this.json(parsedIds);
             }
             else {
-                request['orderIdList'] = parsedIds;
+                request['orderIdList'] = orderIdList;
             }
             response = await this.swapV2PrivateDeleteTradeBatchOrders(this.extend(request, paramsOmitted));
             //

@@ -1339,7 +1339,7 @@ class nado extends nado$1["default"] {
         const marketId = this.safeString(message, 'product_id');
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        const granularity = this.safeInteger(message, 'granularity');
+        const granularity = this.safeString(message, 'granularity');
         const timeframe = this.findTimeframe(granularity);
         if (timeframe === undefined) {
             return;

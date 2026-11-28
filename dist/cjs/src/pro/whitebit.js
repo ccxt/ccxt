@@ -927,7 +927,8 @@ class whitebit extends whitebit$1["default"] {
             else {
                 // resubscribe
                 let marketIdsNew = [];
-                marketIdsNew = Object.keys(subscription);
+                const subscribed = this.extend({}, subscription);
+                marketIdsNew = Object.keys(subscribed);
                 if (isNested) {
                     marketIdsNew = [marketIdsNew];
                 }

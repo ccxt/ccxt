@@ -916,7 +916,8 @@ export default class blofin extends blofinRest {
             this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
         }
         else if (channel.startsWith('candle')) {
-            const timeframe = this.findTimeframe(channel.replace('candle', ''));
+            const interval = channel.replace('candle', '');
+            const timeframe = this.findTimeframe(interval);
             if (timeframe !== undefined) {
                 this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
             }

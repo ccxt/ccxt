@@ -674,8 +674,7 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
                 if ((previousSequence === undefined) || (sequence > previousSequence)) {
                     if (type === 'match') {
                         const trade = this.parseWsTrade(message);
-                        const previousTrades = this.safeList(previousOrder, 'trades', []);
-                        previousTrades.push(trade);
+                        const previousTrades = this.arrayConcat(this.safeList(previousOrder, 'trades', []), [trade]);
                         previousOrder['trades'] = previousTrades;
                         previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                         let totalCost = '0';

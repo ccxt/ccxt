@@ -2321,7 +2321,7 @@ export default class gate extends gateRest {
     getUrlByMarket(market) {
         if (this.safeBool(market, 'contract', false)) {
             const settleKey = (this.safeBool(market, 'linear', false)) ? 'usdt' : 'btc';
-            const contractUrl = this.safeString(this.urls['api'][market['type']], settleKey, '');
+            const contractUrl = this.safeString(this.safeDict(this.urls['api'], market['type']), settleKey, '');
             return contractUrl;
         }
         const spotUrl = this.safeString(this.urls['api'], market['type'], '');
