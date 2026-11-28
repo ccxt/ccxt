@@ -5777,6 +5777,46 @@ function dictRowInOpLocal (csharp, declaration) {
     }
     return tests > 0;
 }
+// `const x = recv[k]` over an untyped element, read only by `'lit' in x` (at least one), pure safe* readers, null tests and literal-key writes: the declaration views the box as a
+// dictionary or null (`as`), so a missing or non-dictionary element answers `in` false as the helper did and no use needs a cast
+function dictOrNullElementLocal (csharp, declaration) {
+    const name = declaration?.name?.text;
+    if (name === undefined || declaration.kind !== ts.SyntaxKind.VariableDeclaration || declaration.name.kind !== ts.SyntaxKind.Identifier || DICT_ROW_VETO_NAMES.has (name)) { return false; }
+    if (!(declaration.parent?.flags & ts.NodeFlags.Const) || declaration.parent.declarations?.length !== 1 || declaration.type !== undefined) { return false; }
+    const initializer = declaration.initializer;
+    if (initializer?.kind !== ts.SyntaxKind.ElementAccessExpression || initializer.expression?.kind !== ts.SyntaxKind.Identifier || typeof csharp.getChecker !== 'function') { return false; }
+    const fileName = (declaration.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+    if (/(^|\/)test\//.test (fileName) || fileName.includes ('examples/')) { return false; }
+    let element;
+    try {
+        element = csharp.getChecker ()?.getTypeAtLocation (initializer);
+    } catch (error) {
+        return false; // in-memory program: no checker to ask
+    }
+    if (!element || !(element.flags & ts.TypeFlags.Any)) { return false; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (declaration) : enclosingFunction (declaration);
+    if (scope === undefined) { return false; }
+    let tests = 0;
+    for (const use of indexScope (csharp, scope).identifiers.get (name) ?? []) {
+        if (use === declaration.name || isNotAUse (use) || useRefersToDeclaration (csharp, scope, declaration, use) === false) { continue; }
+        const parent = use.parent;
+        if (parent?.kind === ts.SyntaxKind.BinaryExpression && parent.right === use && parent.operatorToken.kind === ts.SyntaxKind.InKeyword && ts.isStringLiteralLike (parent.left)) { tests++; continue; }
+        if (parent?.kind === ts.SyntaxKind.CallExpression && parent.arguments?.[0] === use && parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && parent.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && ROW_USE_PURE_READERS.has (parent.expression.name?.text) && ts.isStringLiteralLike (parent.arguments[1])) {
+            continue; // a string key: the reader answers a non-dictionary box and null alike
+        }
+        if (parent?.kind === ts.SyntaxKind.ElementAccessExpression && parent.expression === use && ts.isStringLiteralLike (parent.argumentExpression)
+                && parent.parent?.kind === ts.SyntaxKind.BinaryExpression && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+            continue;
+        }
+        if (parent?.kind === ts.SyntaxKind.BinaryExpression && [ ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken ].includes (parent.operatorToken.kind)) {
+            const other = (parent.left === use) ? parent.right : parent.left;
+            if ((other?.kind === ts.SyntaxKind.Identifier && other.text === 'undefined') || other?.kind === ts.SyntaxKind.NullKeyword) { continue; }
+        }
+        return false;
+    }
+    return tests > 0;
+}
 function dictRowElementReadType (csharp, declaration) {
     if (!DICT_ROW_LOCAL_NAMES.has (declaration?.name?.text) && !dictRowNativeWriteLocal (csharp, declaration) && !dictRowSafeReadOnlyLocal (csharp, declaration) && !dictRowInOpLocal (csharp, declaration)) return undefined;
     // the generated tests hold the exchange in a parameter and call the BaseTest getValue shim, where the static GetValue twin does not resolve (CS0103), so cs/tests/Generated keeps `...
@@ -6893,6 +6933,7 @@ function csharpLocalTypeOf (csharp, declaration, context) {
     const ctx = context ?? { scope, stack: new Set (), depth: 0 };
     let csharpType = csharpTypeOfValue (csharp, declaration.initializer, ctx);
     let cast;
+    let castAs = false;
     let joinedFallback;
     // `this.safeValue (recv, 'key')` with a same-file dict / list twin: the box the file itself proves (see the family comment); the use-shape veto runs after the retype scan
     let safeValueTwin = (csharpType === undefined) ? safeValueTwinCastType (declaration.initializer) : undefined;
@@ -7017,6 +7058,11 @@ function csharpLocalTypeOf (csharp, declaration, context) {
             // `const rawOrder = orders[i]`: the checker proves the receiver's element type is a ccxt row shape, so the box is the decoded row dictionary, named behind the same interface cast ...
             csharpType = 'IDictionary<string, object>';
             cast = 'IDictionary<string, object>';
+        } else if (dictOrNullElementLocal (csharp, declaration)) {
+            // `const row = rows[i]` tested by `'k' in row`: the dictionary-or-null view of the element (see dictOrNullElementLocal)
+            csharpType = 'IDictionary<string, object>';
+            cast = 'IDictionary<string, object>';
+            castAs = true;
         } else if (memberDictReadCastType (declaration.initializer) !== undefined) {
             // `const markets = this.markets;` / `const fees = this.fees;`: the hand-written members are declared `object` while every writer boxes an IDictionary<string, object> (see the fami...
             csharpType = memberDictReadCastType (declaration.initializer);
@@ -7191,7 +7237,7 @@ function csharpLocalTypeOf (csharp, declaration, context) {
     }
     // the safeValue-twin box is only named when no use of the local treats it as the other shape either — the runtime half of the proof (see safeValueTwinUsesAreConsistent), applied a...
     if (safe && safeValueTwinShape !== undefined && !safeValueTwinUsesAreConsistent (csharp, scope, declaration, safeValueTwinShape) || !safe) return undefined;
-    return { type: csharpType, cast, safeValueTwinShape };
+    return castAs ? { type: csharpType, cast, safeValueTwinShape, castAs } : { type: csharpType, cast, safeValueTwinShape };
 }
 // the declared type only (kept for callers that do not rewrite the value)
 export function csharpLocalType (csharp, declaration, context) { return csharpLocalDeclaration (csharp, declaration, context)?.type; }
@@ -9245,7 +9291,7 @@ export function installCsharpLocalTypes (transpiler) {
             if (info.objectBoxWhole === true) {
                 value = '((object)(' + value + '))'; // arms with no common C# type (Dictionary : List)
             }
-            value = (info.castWhole === true)
+            value = (info.castAs === true) ? '((' + value + ') as ' + info.cast + ')' : (info.castWhole === true)
                 // a conditional / binary value: a cast binds its own operand first, so the whole expression needs its own paren pair (`((T)(cond ? A : B))`)
                 ? '((' + info.cast + ')(' + value + '))'
                 : '((' + info.cast + ')' + value + ')';
@@ -9541,7 +9587,7 @@ export function installCsharpNullableInOpKeyGuard (csharp) {
         if (typeof printed !== 'string') { return printed; }
         if (obj?.kind === ts.SyntaxKind.Identifier && ts.isStringLiteralLike (key) && printed === obj.text + '.ContainsKey(' + JSON.stringify (key.text) + ')') {
             const row = csharpIdentifierDeclaration (csharp, obj);
-            if (row?.kind === ts.SyntaxKind.VariableDeclaration && dictRowInOpLocal (csharp, row) && dictRowElementReadType (csharp, row) !== undefined) {
+            if (row?.kind === ts.SyntaxKind.VariableDeclaration && ((dictRowInOpLocal (csharp, row) && dictRowElementReadType (csharp, row) !== undefined) || dictOrNullElementLocal (csharp, row))) {
                 return '(' + obj.text + ' != null && ' + printed + ')'; // inOp answers false on a null element
             }
         }
