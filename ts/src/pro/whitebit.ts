@@ -941,7 +941,8 @@ export default class whitebit extends whitebitRest {
             } else {
                 // resubscribe
                 let marketIdsNew: List = [];
-                marketIdsNew = Object.keys (subscription);
+                const subscribed: Dict = this.extend ({}, subscription);
+                marketIdsNew = Object.keys (subscribed);
                 if (isNested) {
                     marketIdsNew = [ marketIdsNew ];
                 }

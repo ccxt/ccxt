@@ -1134,7 +1134,8 @@ export default class onetrading extends onetradingRest {
         marketTimeframes[timeframe] = true;
         subscription[marketId] = marketTimeframes;
         const properties: List = [];
-        const marketIds = Object.keys (subscription);
+        const subscribed: Dict = this.extend ({}, subscription);
+        const marketIds = Object.keys (subscribed);
         for (let i = 0; i < marketIds.length; i++) {
             const marketSubscription: Dict = this.safeDict (subscription, marketIds[i], {});
             const marketIdtimeframes = Object.keys (marketSubscription);
@@ -1397,7 +1398,8 @@ export default class onetrading extends onetradingRest {
             subscription[marketId] = true;
         }
         request['type'] = type;
-        const instrumentCodes = Object.keys (subscription);
+        const subscribed: Dict = this.extend ({}, subscription);
+        const instrumentCodes = Object.keys (subscribed);
         const channel: Dict = this.extend (this.safeDict (this.safeList (request, 'channels', []), 0, {}), { 'instrument_codes': instrumentCodes });
         request['channels'] = [ channel ];
         return await this.watch (url, messageHash, this.deepExtend (request, params), subscriptionHash, subscription);

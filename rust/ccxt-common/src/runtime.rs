@@ -360,23 +360,6 @@ pub fn add_element_to_object(obj: &mut impl AddTarget, key: impl crate::value::V
     key.with_key(|k| obj.add_element(k, val));
 }
 
-/// Synthetic key that tags a live-subscriptions snapshot with its client URL
-/// (see `try_ws_subs_write`). It must never surface to transpiled code that
-/// enumerates `client.subscriptions` (upbit builds its subscribe frame from
-/// those keys), so filter it out of key/value enumeration.
-fn is_ws_internal_tag(k: &str) -> bool {
-    k == "__ws_subs_url" || k == "__ws_sub_ref"
-}
-
-pub fn object_keys(v: &Value) -> Value {
-    match v {
-        Value::Dict(m) => Value::Array(
-            m.keys().filter(|k| !is_ws_internal_tag(k))
-                .map(|k| Value::Str(k.clone().into())).collect()),
-        _ => Value::Array(vec![]),
-    }
-}
-
 pub fn get_array_length(v: &Value) -> Value {
     // Cache / order-book markers expose their rolling buffer via
     // `_data` / `_entries` — `cache.length` in TS refers to the

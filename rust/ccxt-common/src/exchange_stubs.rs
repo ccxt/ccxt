@@ -2122,6 +2122,9 @@ impl Exchange {
                 out.insert(k.clone(), v.clone());
             }
         });
+        // The result is a fresh map, not the live ws entry an operand was read from: its back-reference tags stay behind.
+        out.shift_remove("__ws_sub_ref");
+        out.shift_remove("__ws_subs_url");
         Value::Map(out)
     }
 
@@ -3768,6 +3771,25 @@ mod built_list_sort_parity_tests {
             let native2 = sort2(&ex, native2, Value::Str("timestamp".into()), Value::Str("id".into()), &[Value::Bool(desc)]);
             assert_eq!(native2, ex.sort_by2(Value::Array(rows()), Value::Str("timestamp".into()), Value::Str("id".into()), &[Value::Bool(desc)]));
         }
+    }
+}
+
+#[cfg(test)]
+mod extend_copy_tests {
+    use super::*;
+
+    // A copy of a ws subscription entry lists the entry's own keys only.
+    #[test]
+    fn extend_leaves_ws_tags_behind() {
+        let ex = Exchange::default();
+        let mut m = indexmap::IndexMap::new();
+        m.insert("a".to_string(), Value::Int(1));
+        m.insert("__ws_sub_ref".to_string(), Value::Str("u\u{1}h".into()));
+        let tagged = Value::Dict(Arc::new(m));
+        let copy = ex.extend_t(Value::Map(indexmap::IndexMap::new()), &[&tagged]);
+        assert_eq!(copy.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
+        let head = ex.extend_t(&tagged, &[Value::Null]);
+        assert_eq!(head.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
     }
 }
 

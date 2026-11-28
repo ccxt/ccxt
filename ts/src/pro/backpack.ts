@@ -195,7 +195,8 @@ export default class backpack extends backpackRest {
                 messageHashes.push (messageHash);
             }
             client.subscriptions[subscriptionKey] = subscriptions;
-            const subscriptionHashes = Object.keys (subscriptions);
+            const remaining: Dict = this.extend ({}, subscriptions);
+            const subscriptionHashes = Object.keys (remaining);
             const subscriptionsLength = subscriptionHashes.length;
             if (!unwatch || (subscriptionsLength === 0)) {
                 if (!this.inArray (topic, topics)) {

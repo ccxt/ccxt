@@ -753,6 +753,14 @@ impl ExchangeOps for Value {
 }
 
 // Test-only Value helpers moved out of ccxt-common/src/runtime.rs (0 library call sites).
+pub fn object_keys(v: &Value) -> Value {
+    match v {
+        Value::Dict(m) => Value::Array(
+            m.keys().filter(|k| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref")
+                .map(|k| Value::Str(k.clone().into())).collect()),
+        _ => Value::Array(vec![]),
+    }
+}
 pub fn object_values(v: &Value) -> Value {
     match v {
         Value::Dict(m) => Value::Array(

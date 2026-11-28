@@ -1138,7 +1138,7 @@ pub fn set_value(obj: &mut Value, key: &Value, val: Value) {
             if try_book_meta_write(m, k, &val) { return; }
             // Persist to the live client AND keep the local snapshot coherent so
             // code that reads back what it just wrote (upbit builds its subscribe
-            // frame from `object_keys(client.subscriptions)`) sees the new entry.
+            // frame from the keys of a `client.subscriptions` entry) sees the new entry.
             try_ws_subs_write(m, k, &val);
             try_ws_sub_field_write(m, k, &val);
             Arc::make_mut(m).insert(k.to_string(), val);
