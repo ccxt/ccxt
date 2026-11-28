@@ -1615,10 +1615,8 @@ export default class kraken extends Exchange {
         if (length <= 0) {
             return [];
         }
-        const lastTrade = trades[length - 1];
         const lastTradeId = this.safeString (result, 'last');
-        lastTrade.push (lastTradeId);
-        trades[length - 1] = lastTrade;
+        trades[length - 1] = this.arrayConcat (trades[length - 1], [ lastTradeId ]);
         return this.parseTrades (trades, market, since, limit);
     }
 

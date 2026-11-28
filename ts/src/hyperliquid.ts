@@ -626,13 +626,15 @@ export default class hyperliquid extends Exchange {
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             const maxIteration = this.sum (maxLimit, 1);
+            const dexNames: List = [];
             for (let i = 1; i < maxIteration; i++) {
                 if (i >= fetchDexesLength) {
                     break;
                 }
                 const dexName = this.safeString (this.safeDict (fetchDexes, i), 'name');
-                fetchDexesList.push (dexName);
+                dexNames.push (dexName);
             }
+            fetchDexesList = dexNames;
         }
         const rawPromises: Promise<any>[] = [];
         for (let i = 0; i < fetchDexesList.length; i++) {
