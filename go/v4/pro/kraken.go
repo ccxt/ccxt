@@ -819,7 +819,7 @@ func (this *Kraken) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 			this.Ohlcvs[*symbol] = map[string]any{}
 		}
 	}
-	var interval *int64 = this.SafeInteger(first, "interval")
+	var interval *string = this.SafeString(first, "interval")
 	var timeframe *string = this.FindTimeframe(interval)
 	var messageHash string = this.GetMessageHash("ohlcv", nil, symbol)
 	var stored ccxt.WsArrayCache
@@ -2449,10 +2449,10 @@ func (this *Kraken) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mess
 		})
 		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
 	} else if channel != nil && *channel == "ohlc" {
-		var interval *int64 = this.SafeInteger(result, "interval")
+		var interval *string = this.SafeString(result, "interval")
 		var timeframe *string = this.FindTimeframe(interval)
 		var subMessageHash string = this.GetMessageHash("ohlcv", nil, symbol)
-		var unsubMessageHash string = "unsubscribe:" + this.GetMessageHash("ohlcv", this.NumberToString(interval), symbol)
+		var unsubMessageHash string = "unsubscribe:" + this.GetMessageHash("ohlcv", interval, symbol)
 		this.CleanCache(map[string]any{
 			"topic":                "ohlcv",
 			"symbolsAndTimeframes": []any{[]any{symbol, timeframe}},

@@ -92,10 +92,11 @@ func (this *Upbit) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], symbol
 	var finalMessage []any = []any{map[string]any{
 		"ticket": this.Uuid(),
 	}}
+	var channelsByHash map[string]any = this.Extend(map[string]any{}, subscriptions)
 	var channelKeys []string = nil
-	if subscriptions != nil {
-		channelKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
+	if channelsByHash != nil {
+		channelKeys = make([]string, 0, len(channelsByHash))
+		for objectKey := range channelsByHash {
 			channelKeys = append(channelKeys, objectKey)
 		}
 	}
@@ -580,10 +581,11 @@ func (this *Upbit) watchPrivateBody(ch chan ccxt.AsyncResult[any], symbol *strin
 	var message []any = []any{map[string]any{
 		"ticket": this.Uuid(),
 	}}
+	var channelsByKey map[string]any = this.Extend(map[string]any{}, subscriptions)
 	var channelKeys []string = nil
-	if subscriptions != nil {
-		channelKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
+	if channelsByKey != nil {
+		channelKeys = make([]string, 0, len(channelsByKey))
+		for objectKey := range channelsByKey {
 			channelKeys = append(channelKeys, objectKey)
 		}
 	}
@@ -853,7 +855,7 @@ func (this *Upbit) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"cost":     feeCost,
 		}
 	}
-	var literal59231 map[string]any = map[string]any{
+	var literal59431 map[string]any = map[string]any{
 		"id":           this.SafeString(trade, "trade_uuid"),
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -869,9 +871,9 @@ func (this *Upbit) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"info":         trade,
 	}
 	if cost != nil {
-		literal59231["cost"] = *cost
+		literal59431["cost"] = *cost
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal59231, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal59431, marketResolved))
 }
 func (this *Upbit) HandleMyOrder(client ccxt.ClientInterface, message map[string]any) {
 	// see: parseWsOrder

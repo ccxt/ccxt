@@ -1569,7 +1569,7 @@ func (this *Sxbet) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 		var chunkIdsLength int = len(chunkIds)
 		for i := 0; i < chunkIdsLength; i++ {
 			orderItems = append(orderItems, map[string]any{
-				"orderId": ccxt.DerefScalar(chunkIds[i]),
+				"orderId": chunkIds[i],
 			})
 		}
 		var request map[string]any = map[string]any{

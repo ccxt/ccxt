@@ -1223,7 +1223,7 @@ func (this *Btcbox) requestBody(ch chan AsyncResult[any], path string, optionalA
 		panic(r.Err)
 	}
 	response := r.Value
-	if IsString(response) {
+	if _, isStr := response.(string); isStr {
 		// sometimes the exchange returns whitespace prepended to json
 		var strippedResponse string = this.Strip(response)
 		if !this.IsJsonEncodedObject(strippedResponse) {

@@ -2234,7 +2234,7 @@ func (this *Bybit) HandleMyTrades(client ccxt.ClientInterface, message map[strin
 		execTypeOption = this.HandleOption("watchMyTrades", "filterExecTypes")
 	}
 	var execTypes any = nil
-	if ccxt.IsString(execTypeOption) {
+	if _, isStr := execTypeOption.(string); isStr {
 		// a single execution type is accepted as a plain string as well
 		execTypes = []any{execTypeOption}
 	} else {

@@ -4777,7 +4777,7 @@ func (this *Bingx) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 	//         }
 	//     }
 	//
-	if IsString(response) {
+	if _, isStr := response.(string); isStr {
 		// broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
 		// and JSON.parse can not handle them in JS, so we have to use .parseJson
 		// however, when order has an attached SL/TP, their value types need extra parsing
@@ -4937,7 +4937,7 @@ func (this *Bingx) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 	//         }
 	//     }
 	//
-	if IsString(response) {
+	if _, isStr := response.(string); isStr {
 		// broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
 		// and JSON.parse can not handle them in JS, so we have to use .parseJson
 		// however, when order has an attached SL/TP, their value types need extra parsing
@@ -5713,11 +5713,14 @@ func (this *Bingx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 		idsCount = len(clientOrderIds)
 		idsToParse = clientOrderIds
 	}
-	var parsedIds []any = []any{}
+	var parsedIds []string = []string{}
+	var orderIdList []any = []any{}
 	for i := 0; i < idsCount; i++ {
 		var id string = *this.SafeString(idsToParse, i, "")
 		var stringId string = id
 		parsedIds = append(parsedIds, stringId)
+		var listId string = *this.SafeString(idsToParse, i, "")
+		orderIdList = append(orderIdList, listId)
 	}
 	var response map[string]any = nil
 	if *this.SafeBool(market, "spot", false) {
@@ -5725,7 +5728,7 @@ func (this *Bingx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 		if areClientOrderIds {
 			spotReqKey = "clientOrderIDs"
 		}
-		request[spotReqKey] = Join(parsedIds, ",")
+		request[spotReqKey] = strings.Join(parsedIds, ",")
 
 		r1 := <-this.SpotV1PrivatePostTradeCancelOrders(this.Extend(request, paramsOmitted))
 		if r1.Err != nil {
@@ -5736,7 +5739,7 @@ func (this *Bingx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 		if areClientOrderIds {
 			request["clientOrderIDList"] = this.Json(parsedIds)
 		} else {
-			request["orderIdList"] = parsedIds
+			request["orderIdList"] = orderIdList
 		}
 
 		r2 := <-this.SwapV2PrivateDeleteTradeBatchOrders(this.Extend(request, paramsOmitted))
@@ -5782,9 +5785,9 @@ func (this *Bingx) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any],
 		}
 	}
 	var isActive bool = (timeout > 0)
-	var ternaryStr468120 string = "CLOSE"
+	var ternaryStr468420 string = "CLOSE"
 	if isActive {
-		ternaryStr468120 = "ACTIVATE"
+		ternaryStr468420 = "ACTIVATE"
 	}
 	var timeOutValue int64
 	if isActive {
@@ -5793,7 +5796,7 @@ func (this *Bingx) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any],
 		timeOutValue = int64(0)
 	}
 	var request map[string]any = map[string]any{
-		"type":    ternaryStr468120,
+		"type":    ternaryStr468420,
 		"timeOut": timeOutValue,
 	}
 	var response map[string]any = nil
@@ -6689,11 +6692,11 @@ func (this *Bingx) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], opti
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes554119 []any = r1.Value
-		if retRes554119 == nil {
+		var retRes554419 []any = r1.Value
+		if retRes554419 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes554119)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes554419)}
 		}
 		return nil
 	}
@@ -7480,14 +7483,14 @@ func (this *Bingx) ParseMarginModification(data map[string]any, optionalArgs ...
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var typeVar *string = this.SafeString(data, "type")
-	var ternaryStr611420 string = "reduce"
+	var ternaryStr611720 string = "reduce"
 	if typeVar != nil && *typeVar == "1" {
-		ternaryStr611420 = "add"
+		ternaryStr611720 = "add"
 	}
 	return map[string]any{
 		"info":       data,
 		"symbol":     this.SafeString(market, "symbol"),
-		"type":       ternaryStr611420,
+		"type":       ternaryStr611720,
 		"marginMode": "isolated",
 		"amount":     this.SafeNumber(data, "amount"),
 		"total":      this.SafeNumber(data, "margin"),
@@ -8724,7 +8727,7 @@ func (this *Bingx) CustomEncode(params map[string]any) string {
 			var arrStr string
 			for j := 0; j < GetArrayLength(value); j++ {
 				var arrayElement any = GetValue(value, j)
-				var isString bool = (IsString(arrayElement))
+				_, isString := arrayElement.(string)
 				if isString {
 					var elementStr string = *this.SafeString(value, j, "")
 					if j > 0 {
@@ -8935,16 +8938,16 @@ func (this *Bingx) Sign(path string, optionalArgs ...any) map[string]any {
 			url += "?" + query + "&" + "signature=" + signature
 		}
 	}
-	var literal744915 map[string]any = map[string]any{
+	var literal745215 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal744915["body"] = *requestBody
+		literal745215["body"] = *requestBody
 	}
-	return literal744915
+	return literal745215
 }
 func (this *Bingx) Nonce() int64 {
 	return this.Milliseconds()

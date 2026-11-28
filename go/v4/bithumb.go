@@ -4224,7 +4224,7 @@ func (this *Bithumb) FixCommaNumber(numberStr *string) any {
 func (this *Bithumb) Nonce() int64 {
 	return this.Milliseconds()
 }
-func (this *Bithumb) UrlencodeWithArrayBrackets(query any) string {
+func (this *Bithumb) UrlencodeWithArrayBrackets(query map[string]any) string {
 	var queryCopy map[string]any = this.Extend(map[string]any{}, query)
 	var keys []string = nil
 	if queryCopy != nil {
@@ -4279,8 +4279,14 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = this.ImplodeHostname(apiUrl) + endpoint
-	var query any = this.Omit(params, this.ExtractParams(path))
-	var queryKeys []string = ObjectKeys(query)
+	var query map[string]any = this.Extend(map[string]any{}, this.Omit(params, this.ExtractParams(path)))
+	var queryKeys []string = nil
+	if query != nil {
+		queryKeys = make([]string, 0, len(query))
+		for objectKey := range query {
+			queryKeys = append(queryKeys, objectKey)
+		}
+	}
 	var queryKeysLength int = len(queryKeys)
 	var hasQuery bool = (queryKeysLength > 0)
 	if apiName == "public" {

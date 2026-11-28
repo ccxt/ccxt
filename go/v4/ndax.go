@@ -3211,7 +3211,7 @@ func (this *Ndax) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optional
 	//        ...
 	//    ]"
 	//
-	if IsString(response) {
+	if _, isStr := response.(string); isStr {
 
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(this.ToArray(JsonParse(response)), currency, since, limit))}
 		return nil

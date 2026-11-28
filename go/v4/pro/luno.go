@@ -340,7 +340,7 @@ func (this *Luno) ParseOrderBookBidsAsks(bidasks any, optionalArgs ...any) []any
 	var bidasksValue []any = this.ToArray(bidasks)
 	var result []any = []any{}
 	for i := 0; i < len(bidasksValue); i++ {
-		result = append(result, this.CustomParseBidAsk(ccxt.DerefScalar(bidasksValue[i]), priceKey, amountKey, thirdKey))
+		result = append(result, this.CustomParseBidAsk(bidasksValue[i], priceKey, amountKey, thirdKey))
 	}
 	return result
 }

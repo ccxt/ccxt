@@ -2333,12 +2333,12 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 			continue
 		}
 		var idParts []string = strings.Split(*id, "-")
-		var baseId *string = &idParts[0]
+		var baseId string = idParts[0]
 		var quoteId *string = nil
 		if 1 >= 0 && 1 < len(idParts) {
 			quoteId = &idParts[1]
 		}
-		var base *string = this.SafeCurrencyCode(baseId)
+		var base *string = this.SafeCurrencyCode(&baseId)
 		var quote *string = this.SafeCurrencyCode(quoteId)
 		if (base == nil) || (quote == nil) {
 			continue

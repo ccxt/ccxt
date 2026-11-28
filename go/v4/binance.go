@@ -4380,7 +4380,7 @@ func (this *Binance) Market(symbol *string) map[string]any {
 	var isDerivative bool = isLegacy || (defaultType != nil && *defaultType == "future")
 	var isLegacyInverse bool = isLegacy && (defaultSubType != nil && *defaultSubType == "inverse")
 	var isLegacyLinear bool = isLegacy && !isLegacyInverse
-	if IsString(symbol) {
+	if symbol != nil {
 		if _, ok := this.Markets[*symbol]; ok {
 			var market any = this.Markets[*symbol]
 			// begin diff
@@ -4425,14 +4425,15 @@ func (this *Binance) Market(symbol *string) map[string]any {
 			if isLegacy {
 				// support legacy symbols
 				var basequote []string = strings.Split(*symbol, "/")
-				var base *string = &basequote[0]
+				var base string = basequote[0]
 				var quote *string = nil
 				if 1 >= 0 && 1 < len(basequote) {
 					quote = &basequote[1]
 				}
 				var settle *string = quote
 				if quote != nil && *quote == "USD" {
-					settle = base
+					settleStr := base
+					settle = &settleStr
 				}
 				var futuresSymbol string = *symbol + ":" + *settle
 				if _, ok := this.Markets[futuresSymbol]; (this.Markets != nil) && ok {
@@ -13073,7 +13074,7 @@ func (this *Binance) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	if response == nil {
 		panic(NullResponse(this.Id + " method() returned empty response"))
 	}
-	if IsString(response) {
+	if _, isStr := response.(string); isStr {
 		response = this.ParseJson(response)
 	}
 	var responseList []any = []any{}

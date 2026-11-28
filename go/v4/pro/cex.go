@@ -265,8 +265,8 @@ func (this *Cex) ParseWsOldTrade(trade any, optionalArgs ...any) any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var tradeParts any = trade
-	if !ccxt.IsArray(trade) {
-		tradeParts = ccxt.Split(trade, ":")
+	if tradeStr, ok := trade.(string); ok {
+		tradeParts = strings.Split(tradeStr, ":")
 	}
 	var side *string = this.SafeString(tradeParts, 0)
 	var timestamp *int64 = this.SafeInteger(tradeParts, 1)

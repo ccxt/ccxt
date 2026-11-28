@@ -871,12 +871,12 @@ func (this *Phemex) Describe() map[string]any {
 	})
 }
 func (this *Phemex) ParseSafeNumber(optionalArgs ...any) any {
-	value := GetArg(optionalArgs, 0, nil)
+	var value *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = value
 	if value == nil {
-		return value
+		return nil
 	}
-	var parts []string = Split(value, ",")
+	var parts []string = strings.Split(*value, ",")
 	var valueOption string = strings.Join(parts, "")
 	parts = strings.Split(valueOption, " ")
 	return this.SafeNumber(parts, 0)

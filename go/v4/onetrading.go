@@ -1417,7 +1417,7 @@ func (this *Onetrading) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol stri
 		panic(ExchangeError(this.Id + " fetchOHLCV() missing periodUnit"))
 	}
 	var periodUnitParts []string = strings.Split(*periodUnit, "/")
-	var period *string = &periodUnitParts[0]
+	var period string = periodUnitParts[0]
 	var unit *string = nil
 	if 1 >= 0 && 1 < len(periodUnitParts) {
 		unit = &periodUnitParts[1]

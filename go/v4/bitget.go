@@ -10398,7 +10398,7 @@ func (this *Bitget) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	//         }
 	//     }
 	//
-	if (uta != true) && (IsString(response)) {
+	if _, isStr := response.(string); (uta != true) && isStr {
 		response = JsonParse(response)
 	}
 	var data any = this.SafeDict(response, "data")
@@ -11460,7 +11460,7 @@ func (this *Bitget) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(entrustedList, market, sinceResolved, limit))}
 		return nil
 	}
-	if IsString(response) {
+	if _, isStr := response.(string); isStr {
 		response = JsonParse(response)
 	}
 	var orders []any = this.SafeListSlice(response, "data", []any{})

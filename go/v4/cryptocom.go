@@ -2876,11 +2876,11 @@ func (this *Cryptocom) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalA
 func (this *Cryptocom) ParseAddress(addressString *string) (*string, *string) {
 	if (addressString != nil) && (strings.Index(*addressString, "?") > 0) {
 		var addressParts []string = strings.Split(*addressString, "?")
-		var address *string = &addressParts[0]
+		var address string = addressParts[0]
 		var rawTag *string = &addressParts[1]
 		var splitted []string = strings.Split(*rawTag, "=")
 		var tag *string = this.SafeString(splitted, 1)
-		return address, tag
+		return &address, tag
 	}
 	return addressString, nil
 }
@@ -4651,7 +4651,7 @@ func (this *Cryptocom) Nonce() int64 {
 func (this *Cryptocom) ParamsToString(object any, level int64) string {
 	var maxLevel int = 3
 	var depth int64 = this.ParseToInt(level)
-	if (depth >= int64(maxLevel)) || (IsString(object)) {
+	if _, isStr := object.(string); (depth >= int64(maxLevel)) || isStr {
 		return ToString(object)
 	}
 	var returnString string = ""

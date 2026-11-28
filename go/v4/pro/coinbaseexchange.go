@@ -1006,9 +1006,10 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 			if (previousSequence == nil) || (*sequence > *previousSequence) {
 				if typeVar != nil && *typeVar == "match" {
 					var trade map[string]any = this.ParseWsTrade(message)
-					var previousTrades any = this.SafeList(previousOrder, "trades", []any{})
-					ccxt.AppendToArray(&previousTrades, trade)
-					ccxt.AddElementToObject(previousOrder, "trades", previousTrades)
+					var previousTrades []any = this.ArrayConcat(this.SafeList(previousOrder, "trades", []any{}), []any{trade})
+					if previousOrder != nil {
+						previousOrder["trades"] = previousTrades
+					}
 					if previousOrder != nil {
 						if ptrValue := this.SafeInteger(trade, "timestamp"); ptrValue != nil {
 							previousOrder["lastTradeTimestamp"] = *ptrValue
@@ -1018,8 +1019,8 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 					}
 					var totalCost string = "0"
 					var totalAmount string = "0"
-					for i := 0; i < ccxt.GetArrayLength(previousTrades); i++ {
-						var tradeEntry map[string]any = ccxt.SafeMapTyped(previousTrades, i)
+					for i := 0; i < len(previousTrades); i++ {
+						var tradeEntry, _ = previousTrades[i].(map[string]any)
 						totalCost = *this.SafeString(tradeEntry, "cost", "0")
 						totalAmount = *this.SafeString(tradeEntry, "amount", "0")
 					}

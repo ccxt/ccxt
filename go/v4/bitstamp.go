@@ -1763,8 +1763,14 @@ func (this *Bitstamp) GetCurrencyIdFromTransaction(transaction map[string]any) *
 	return nil
 }
 func (this *Bitstamp) GetMarketFromTrade(trade any) any {
-	var tradeOmitted any = this.Omit(trade, []any{"fee", "price", "datetime", "tid", "type", "order_id", "side"})
-	var currencyIds []string = ObjectKeys(tradeOmitted)
+	var tradeOmitted map[string]any = this.Extend(map[string]any{}, this.Omit(trade, []any{"fee", "price", "datetime", "tid", "type", "order_id", "side"}))
+	var currencyIds []string = nil
+	if tradeOmitted != nil {
+		currencyIds = make([]string, 0, len(tradeOmitted))
+		for objectKey := range tradeOmitted {
+			currencyIds = append(currencyIds, objectKey)
+		}
+	}
 	var numCurrencyIds int = len(currencyIds)
 	if numCurrencyIds > 2 {
 		panic(ExchangeError(this.Id + " getMarketFromTrade() too many keys: " + this.Json(currencyIds) + " in the trade: " + this.Json(tradeOmitted)))
@@ -4196,7 +4202,7 @@ func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method
 	var error any = this.SafeValue(response, "error")
 	if (status != nil && *status == "error") || (error != nil) {
 		var errors []any = []any{}
-		if IsString(error) {
+		if _, isStr := error.(string); isStr {
 			errors = append(errors, error)
 		} else if error != nil {
 			var errorDict map[string]any = this.Extend(map[string]any{}, error)
@@ -4218,7 +4224,7 @@ func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method
 			}
 		}
 		var reasonInner any = this.SafeValue(response, "reason", map[string]any{})
-		if IsString(reasonInner) {
+		if _, isStr := reasonInner.(string); isStr {
 			errors = append(errors, reasonInner)
 		} else {
 			var all []any = SafeListTyped(reasonInner, "__all__")

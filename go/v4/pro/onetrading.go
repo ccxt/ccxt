@@ -1328,10 +1328,11 @@ func (this *Onetrading) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 	marketTimeframes[timeframe] = true
 	subscription[marketId] = marketTimeframes
 	var properties []any = []any{}
+	var subscribed map[string]any = this.Extend(map[string]any{}, subscription)
 	var marketIds []string = nil
-	if subscription != nil {
-		marketIds = make([]string, 0, len(subscription))
-		for objectKey := range subscription {
+	if subscribed != nil {
+		marketIds = make([]string, 0, len(subscribed))
+		for objectKey := range subscribed {
 			marketIds = append(marketIds, objectKey)
 		}
 	}
@@ -1412,13 +1413,17 @@ func (this *Onetrading) HandleOHLCV(client ccxt.ClientInterface, message map[str
 	var marketId *string = this.SafeString(message, "instrument_code")
 	var symbol *string = this.SafeSymbol(marketId)
 	var dateTime *string = this.SafeString(message, "time")
-	var timeframeId, _ = message["granularity"].(map[string]any)
+	var timeframeId map[string]any
+	timeframeId, _ = message["granularity"].(map[string]any)
+	if timeframeId == nil {
+		timeframeId = map[string]any{}
+	}
 	var timeframes map[string]any
 	timeframes, _ = this.Options["timeframes"].(map[string]any)
 	if timeframes == nil {
 		timeframes = map[string]any{}
 	}
-	var timeframe *string = this.FindTimeframe(timeframeId, timeframes)
+	var timeframe *string = this.FindTimeframeByGranularity(timeframeId, timeframes)
 	var channel *string = nil
 	if timeframe != nil {
 		channelValue := "ohlcv." + *symbol + "." + *timeframe
@@ -1444,7 +1449,7 @@ func (this *Onetrading) HandleOHLCV(client ccxt.ClientInterface, message map[str
 	}
 	client.Resolve(stored, channel)
 }
-func (this *Onetrading) FindTimeframe(timeframe any, optionalArgs ...any) *string {
+func (this *Onetrading) FindTimeframeByGranularity(timeframe map[string]any, optionalArgs ...any) *string {
 	var timeframes map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = timeframes
 	var timeframesResolved any
@@ -1454,7 +1459,7 @@ func (this *Onetrading) FindTimeframe(timeframe any, optionalArgs ...any) *strin
 		timeframesResolved = timeframes
 	}
 	if ccxt.IsEqual(timeframesResolved, nil) {
-		panic(ccxt.ArgumentsRequired(this.Id + " findTimeframe() timeframes is required"))
+		panic(ccxt.ArgumentsRequired(this.Id + " findTimeframeByGranularity() timeframes is required"))
 	}
 	var unit *string = this.SafeString(timeframe, "unit")
 	var period *string = this.SafeString(timeframe, "period")
@@ -1630,10 +1635,11 @@ func (this *Onetrading) watchManyBody(ch chan ccxt.AsyncResult[any], messageHash
 		subscription[marketId] = true
 	}
 	request["type"] = typeVar
+	var subscribed map[string]any = this.Extend(map[string]any{}, subscription)
 	var instrumentCodes []string = nil
-	if subscription != nil {
-		instrumentCodes = make([]string, 0, len(subscription))
-		for objectKey := range subscription {
+	if subscribed != nil {
+		instrumentCodes = make([]string, 0, len(subscribed))
+		for objectKey := range subscribed {
 			instrumentCodes = append(instrumentCodes, objectKey)
 		}
 	}

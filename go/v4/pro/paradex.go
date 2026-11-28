@@ -1738,7 +1738,8 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 	var scopedHash string = channel + ":scoped"
 	var url string = this.GetWsUrl()
 	var client ccxt.ClientInterface = this.Client(url)
-	var marketIds []any = []any{}
+	var marketIds []string = []string{}
+	var removedIds []any = []any{}
 	var subscribeHashes []any = []any{}
 	var subMessageHashes []any = []any{}
 	for i := 0; i < symbolsLength; i++ {
@@ -1749,6 +1750,7 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 			marketId = *market.Id
 		}
 		marketIds = append(marketIds, marketId)
+		removedIds = append(removedIds, marketId)
 		subscribeHashes = append(subscribeHashes, channel+"."+marketId)
 		subMessageHashes = append(subMessageHashes, channel+"."+*symbol)
 	}
@@ -1817,7 +1819,7 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 		"method":  "modify_subscription",
 		"params": map[string]any{
 			"channel": channel,
-			"remove":  marketIds,
+			"remove":  removedIds,
 		},
 	}
 	var subscription map[string]any = map[string]any{
@@ -1826,7 +1828,7 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 		"subMessageHashes": subMessageHashes,
 		"symbols":          ccxt.StringSliceToList(tickerSymbols),
 	}
-	var unsubHash string = "unsubscribe:" + channel + ":" + ccxt.Join(marketIds, ",")
+	var unsubHash string = "unsubscribe:" + channel + ":" + strings.Join(marketIds, ",")
 
 	r2 := <-this.SendUnsubscribeAsync(url, unsubHash, request, subscription, params)
 	if r2.Err != nil {
@@ -3330,15 +3332,15 @@ func (this *Paradex) ParseSbeOrderBook(frameHex string, blockLength int64, frame
 		return nil
 	}
 	var isSnapshot bool = (pkgType == 0)
-	var ternaryStr230227 string = "d"
+	var ternaryStr230427 string = "d"
 	if isSnapshot {
-		ternaryStr230227 = "s"
+		ternaryStr230427 = "s"
 	}
 	var result map[string]any = map[string]any{
 		"seq_no":          this.SbeReadInt64(frameHex, 16),
 		"market":          this.SafeString(strings, 0),
 		"last_updated_at": this.SbeReadTimestamp(frameHex, 8),
-		"update_type":     ternaryStr230227,
+		"update_type":     ternaryStr230427,
 		"inserts":         []any{},
 		"updates":         []any{},
 		"deletes":         []any{},

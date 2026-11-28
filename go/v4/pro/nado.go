@@ -2383,7 +2383,7 @@ func (this *Nado) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	var marketId *string = this.SafeString(message, "product_id")
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
-	var granularity *int64 = this.SafeInteger(message, "granularity")
+	var granularity *string = this.SafeString(message, "granularity")
 	var timeframe *string = this.FindTimeframe(granularity)
 	if timeframe == nil {
 		return

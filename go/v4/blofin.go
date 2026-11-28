@@ -3971,8 +3971,8 @@ func (this *Blofin) ParseIds(ids any) []string {
 	 * @param {string[]|string} ids order ids
 	 * @returns {string[]} list of order ids
 	 */
-	if IsString(ids) {
-		return Split(ids, ",")
+	if idsStr, ok := ids.(string); ok {
+		return strings.Split(idsStr, ",")
 	} else {
 		return this.SafeStringList([]any{ids}, []any{0})
 	}

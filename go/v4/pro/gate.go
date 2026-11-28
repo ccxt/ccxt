@@ -1067,7 +1067,7 @@ func (this *Gate) GetCacheIndex(orderBook map[string]any, cache []any) int64 {
 }
 func (this *Gate) HandleBidAsks(bookSide ccxt.IOrderBookSide, bidAsks []any) {
 	for i := 0; i < len(bidAsks); i++ {
-		var bidAsk any = ccxt.DerefScalar(bidAsks[i])
+		var bidAsk any = bidAsks[i]
 		if ccxt.IsArray(bidAsk) {
 			bookSide.StoreArray(this.ParseOrderBookBidAsk(bidAsk))
 		} else {
@@ -3221,7 +3221,7 @@ func (this *Gate) GetUrlByMarket(market any) string {
 		} else {
 			settleKey = "btc"
 		}
-		var contractUrl string = *this.SafeString(ccxt.GetValue(this.Urls["api"], ccxt.GetValue(market, "type")), settleKey, "")
+		var contractUrl string = *this.SafeString(this.SafeDict(this.Urls["api"], ccxt.GetValue(market, "type")), settleKey, "")
 		return contractUrl
 	}
 	var spotUrl string = *this.SafeString(this.Urls["api"], ccxt.GetValue(market, "type"), "")

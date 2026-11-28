@@ -1259,7 +1259,8 @@ func (this *Whitebit) watchMultipleSubscriptionBody(ch chan ccxt.AsyncResult[any
 		} else {
 			// resubscribe
 			var marketIdsNew any = []any{}
-			marketIdsNew = ccxt.ObjectKeys(subscription)
+			var subscribed map[string]any = this.Extend(map[string]any{}, subscription)
+			marketIdsNew = ccxt.ObjectKeys(subscribed)
 			if isNested == true {
 				marketIdsNew = []any{marketIdsNew}
 			}

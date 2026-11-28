@@ -4009,9 +4009,9 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 		var paramsListLength int = ccxt.GetArrayLength(paramsList)
 		isArrayBody = (paramsListLength > 0)
 	}
-	var query any = map[string]any{}
+	var query map[string]any = map[string]any{}
 	if !isArrayBody {
-		query = this.Omit(params, this.ExtractParams(path))
+		query = this.Extend(map[string]any{}, this.Omit(params, this.ExtractParams(path)))
 	}
 	var bodyValue *string = nil
 	if method == "GET" {
@@ -4019,9 +4019,15 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 		// comma-joined ids); scalar-only queries keep the plain encoder — the repeat
 		// encoder capitalizes booleans ("False") under the C# base
 		var hasArrayParam bool = false
-		var queryKeys []string = ccxt.ObjectKeys(query)
+		var queryKeys []string = nil
+		if query != nil {
+			queryKeys = make([]string, 0, len(query))
+			for objectKey := range query {
+				queryKeys = append(queryKeys, objectKey)
+			}
+		}
 		for i := 0; i < len(queryKeys); i++ {
-			if ccxt.IsArray(ccxt.GetValue(query, queryKeys[i])) {
+			if ccxt.IsArray(query[queryKeys[i]]) {
 				hasArrayParam = true
 			}
 		}
@@ -4038,7 +4044,13 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 		jsonText := this.Json(params)
 		bodyValue = &jsonText
 	} else {
-		var queryKeys []string = ccxt.ObjectKeys(query)
+		var queryKeys []string = nil
+		if query != nil {
+			queryKeys = make([]string, 0, len(query))
+			for objectKey := range query {
+				queryKeys = append(queryKeys, objectKey)
+			}
+		}
 		var queryKeysLength int = len(queryKeys)
 		if queryKeysLength > 0 {
 			jsonText2 := this.Json(query)

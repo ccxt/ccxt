@@ -860,7 +860,7 @@ func (this *Coinbaseexchange) fetchMarketsBody(ch chan AsyncResult[[]MarketInter
 		var market, _ = rawMarkets[i].(map[string]any)
 		var id *string = this.SafeString(market, "id")
 		var parts []string = strings.Split(*id, "-")
-		var baseId *string = &parts[0]
+		var baseId string = parts[0]
 		var quoteId *string = nil
 		if 1 >= 0 && 1 < len(parts) {
 			quoteId = &parts[1]
@@ -868,7 +868,7 @@ func (this *Coinbaseexchange) fetchMarketsBody(ch chan AsyncResult[[]MarketInter
 		// BTCAUCTION-USD vs BTC-USD conflict workaround, see the output sample above
 		// const baseId = this.safeString (market, 'base_currency');
 		// const quoteId = this.safeString (market, 'quote_currency');
-		var base *string = this.SafeCurrencyCode(baseId)
+		var base *string = this.SafeCurrencyCode(&baseId)
 		var quote *string = this.SafeCurrencyCode(quoteId)
 		if (base == nil) || (quote == nil) {
 			continue

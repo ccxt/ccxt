@@ -10447,9 +10447,9 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 		var levelTwoNestedPath *string = this.SafeString(api, 3)
 		var hostname any = nil
 		var hostnames any = this.SafeValue(this.Urls["hostnames"], typeVar)
-		if !IsString(hostnames) {
+		if _, isStr := hostnames.(string); !isStr {
 			hostnames = this.SafeValue(hostnames, levelOneNestedPath)
-			if (!IsString(hostnames)) && (levelTwoNestedPath != nil) {
+			if _, isStr := hostnames.(string); !isStr && (levelTwoNestedPath != nil) {
 				hostnames = this.SafeValue(hostnames, levelTwoNestedPath)
 			}
 		}

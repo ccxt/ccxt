@@ -2087,13 +2087,13 @@ func (this *testMainClass) UrlencodedToDict(url any) any {
 		if keysLength != 2 {
 			continue
 		}
-		var key *string = &keyValue[0]
+		var key string = keyValue[0]
 		var value any = keyValue[1]
 		if (value != nil) && ((StartsWith(value, "[")) || (StartsWith(value, "{"))) {
 			// some exchanges might return something like this: timestamp=1699382693405&batchOrders=[{\"symbol\":\"LTCUSDT\",\"side\":\"BUY\",\"newClientOrderI
 			value = JsonParse(value)
 		}
-		AddElementToObject(result, key, value)
+		result[key] = value
 	}
 	return result
 }

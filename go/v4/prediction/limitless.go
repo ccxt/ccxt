@@ -2923,7 +2923,7 @@ func (this *Limitless) SignEvmTransaction(tx map[string]any, privateKey string) 
 	var yParity *int64 = this.SafeInteger(signature, "v")
 	var signedFields []any = []any{}
 	for i := 0; i < len(fields); i++ {
-		signedFields = append(signedFields, ccxt.DerefScalar(fields[i]))
+		signedFields = append(signedFields, fields[i])
 	}
 	signedFields = append(signedFields, this.RlpEncodeBytes(this.IntToRlpHex(yParity)))
 	signedFields = append(signedFields, this.RlpEncodeBytes(rHex))

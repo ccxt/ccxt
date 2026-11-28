@@ -1883,7 +1883,7 @@ func (this *Kraken) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var fee map[string]any = nil
 	var symbol *string = nil
 	var tradeIsList bool = IsArray(trade)
-	var tradeIsString bool = IsString(trade)
+	_, tradeIsString := trade.(string)
 	var isOrderTrade bool = (!tradeIsList) && (!tradeIsString) && (this.SafeString(trade, "ordertxid") != nil)
 	var marketResolved any = market
 	if isOrderTrade {
@@ -2075,10 +2075,8 @@ func (this *Kraken) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList([]any{})}
 		return nil
 	}
-	var lastTrade any = GetValue(trades, length-1)
 	var lastTradeId *string = this.SafeString(result, "last")
-	AppendToArray(&lastTrade, lastTradeId)
-	AddElementToObject(trades, length-1, lastTrade)
+	AddElementToObject(trades, length-1, this.ArrayConcat(GetValue(trades, length-1), []any{lastTradeId}))
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil
@@ -2785,7 +2783,7 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	if amendId != nil {
 		isPostOnly = nil
 	}
-	var literal218031 map[string]any = map[string]any{
+	var literal217831 map[string]any = map[string]any{
 		"id":                  id,
 		"clientOrderId":       clientOrderId,
 		"info":                orderOmitted,
@@ -2813,24 +2811,24 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		"trades":              trades,
 	}
 	if symbol != nil {
-		literal218031["symbol"] = *symbol
+		literal217831["symbol"] = *symbol
 	}
 	if side != nil {
-		literal218031["side"] = *side
+		literal217831["side"] = *side
 	}
 	if takeProfitPrice != nil {
-		literal218031["takeProfitPrice"] = *takeProfitPrice
+		literal217831["takeProfitPrice"] = *takeProfitPrice
 	}
 	if stopLossPrice != nil {
-		literal218031["stopLossPrice"] = *stopLossPrice
+		literal217831["stopLossPrice"] = *stopLossPrice
 	}
 	if cost != nil {
-		literal218031["cost"] = *cost
+		literal217831["cost"] = *cost
 	}
 	if amount != nil {
-		literal218031["amount"] = *amount
+		literal217831["amount"] = *amount
 	}
-	return this.SafeOrder(literal218031, marketResolved)
+	return this.SafeOrder(literal217831, marketResolved)
 }
 func (this *Kraken) OrderRequest(method string, symbol *string, typeVar *string, request map[string]any, amount any, optionalArgs ...any) []any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -4312,11 +4310,11 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes324119 []any = r1.Value
-		if retRes324119 == nil {
+		var retRes323919 []any = r1.Value
+		if retRes323919 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes324119)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes323919)}
 		}
 		return nil
 	}
@@ -4393,11 +4391,11 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	if resultList != nil {
 		rawWithdrawals = resultList
 	} else {
-		responseDict330263, _ := response["result"].(map[string]any)
-		if responseDict330263 == nil {
-			responseDict330263 = map[string]any{}
+		responseDict330063, _ := response["result"].(map[string]any)
+		if responseDict330063 == nil {
+			responseDict330063 = map[string]any{}
 		}
-		rawWithdrawals = this.AddPaginationCursorToResult(responseDict330263)
+		rawWithdrawals = this.AddPaginationCursorToResult(responseDict330063)
 	}
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactionsByType("withdrawal", rawWithdrawals, code, since, limit))}

@@ -1298,7 +1298,7 @@ func (this *Hitbtc) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 		// parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
 		var rawOhlcvs []any = ccxt.SafeListTyped(data, marketId)
 		for j := 0; j < len(rawOhlcvs); j++ {
-			var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(ccxt.DerefScalar(rawOhlcvs[j]), market))
+			var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(rawOhlcvs[j], market))
 			stored.Append(parsed)
 		}
 		var messageHash string = channel + "::" + *symbol

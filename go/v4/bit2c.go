@@ -662,7 +662,7 @@ func (this *Bit2c) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 		//         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
 		//     ]
 		//
-		if IsString(response) {
+		if _, isStr := response.(string); isStr {
 			panic(ExchangeError(response))
 		}
 		responseList = this.ToArray(response)
@@ -673,7 +673,7 @@ func (this *Bit2c) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 			panic(r2.Err)
 		}
 		response := r2.Raw
-		if IsString(response) {
+		if _, isStr := response.(string); isStr {
 			panic(ExchangeError(response))
 		}
 		responseList = this.ToArray(response)

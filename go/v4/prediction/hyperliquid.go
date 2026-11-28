@@ -244,7 +244,7 @@ func (this *Hyperliquid) ParseOutcomeDescription(description *string) map[string
  * @param {int} outcomeId integer outcome id
  * @returns {string} the outcome
  */
-func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId any) any {
+func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId any) string {
 	var underlying *string = this.SafeString(desc, "underlying", "OUTCOME"+ccxt.ToString(outcomeId))
 	var targetPrice string = *this.SafeString(desc, "targetPrice", "")
 	var expiry string = *this.SafeString(desc, "expiry", "")
@@ -279,7 +279,7 @@ func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId any) a
  * @param {object} [question] linked question object from outcomeMeta
  * @returns {string} the parent market outcome
  */
-func (this *Hyperliquid) BuildOutcomeParentSymbol(desc map[string]any, outcomeId string, optionalArgs ...any) any {
+func (this *Hyperliquid) BuildOutcomeParentSymbol(desc map[string]any, outcomeId string, optionalArgs ...any) string {
 	var name string = ccxt.GetArgString(optionalArgs, 0, "")
 	_ = name
 	var question map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -335,17 +335,17 @@ func (this *Hyperliquid) BuildOutcomeParentSymbol(desc map[string]any, outcomeId
 				var thresholdsLength int = len(thresholds)
 				var index int64 = this.ParseToInt(indexStr)
 				if thresholdsLength > 0 {
-					var bucketLabel any = ""
+					var bucketLabel string = ""
 					if index <= 0 {
 						bucketLabel = "BELOW_" + thresholds[0]
 					} else if index >= int64(thresholdsLength) {
 						var lastIdx int64 = int64(thresholdsLength) - 1
-						bucketLabel = ccxt.Add("ABOVE_", ccxt.GetValue(thresholds, lastIdx))
+						bucketLabel = "ABOVE_" + thresholds[lastIdx]
 					} else {
-						bucketLabel = ccxt.Add(ccxt.Add(ccxt.Add("BETWEEN_", ccxt.GetValue(thresholds, index-1)), "_"), ccxt.GetValue(thresholds, index))
+						bucketLabel = "BETWEEN_" + thresholds[index-1] + "_" + thresholds[index]
 					}
 					var upperUnderlying string = strings.ToUpper(*questionUnderlying)
-					return ccxt.Add(ccxt.Add(upperUnderlying+"_", bucketLabel), questionExpiryPart)
+					return upperUnderlying + "_" + bucketLabel + questionExpiryPart
 				}
 			}
 			var isFallbackLike bool = (rawDescription == "other") || (strings.Index(nameLower, "fallback") >= 0) || (strings.Index(nameLower, "other") >= 0)
@@ -519,11 +519,11 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 	var sideSpecs []any
 	sideSpecs, _ = outcomeInfo["sideSpecs"].([]any)
 	var desc map[string]any = this.ParseOutcomeDescription(description)
-	var parentSymbol any = this.BuildOutcomeParentSymbol(desc, outcomeKey, name, question)
+	var parentSymbol string = this.BuildOutcomeParentSymbol(desc, outcomeKey, name, question)
 	var yesEncoding any = this.OutcomeEncoding(outcomeId, 0)
 	var noEncoding any = this.OutcomeEncoding(outcomeId, 1)
-	var yesOutcomeSymbol any = ccxt.Add(parentSymbol, ":YES")
-	var noOutcomeSymbol any = ccxt.Add(parentSymbol, ":NO")
+	var yesOutcomeSymbol string = parentSymbol + ":YES"
+	var noOutcomeSymbol string = parentSymbol + ":NO"
 	// Parse expiry from description
 	var expiry *string = this.SafeString(desc, "expiry")
 	var expiryMs *int64 = nil
@@ -532,28 +532,13 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 		// e.g. "20260503-0600" → "2026-05-03T06:00:00Z"
 		var expParts []string = strings.Split(*expiry, "-")
 		var expPartsLength int = len(expParts)
-		var ymd *string = &expParts[0]
-		if (expPartsLength >= 1) && (len(*ymd) == 8) {
+		var ymd string = expParts[0]
+		if (expPartsLength >= 1) && (len(ymd) == 8) {
 			var hm string = "0000"
 			if expPartsLength >= 2 {
 				hm = expParts[1]
 			}
-			var ymdPart string
-			if ymd != nil {
-				str := *ymd
-				ymdPart = str[0:min(4, len(str))]
-			}
-			var ymdPart2 string
-			if ymd != nil {
-				str := *ymd
-				ymdPart2 = str[4:min(6, len(str))]
-			}
-			var ymdPart3 string
-			if ymd != nil {
-				str := *ymd
-				ymdPart3 = str[6:min(8, len(str))]
-			}
-			var isoStr string = ymdPart + "-" + ymdPart2 + "-" + ymdPart3 + "T" + hm[0:min(2, len(hm))] + ":" + hm[2:min(4, len(hm))] + ":00Z"
+			var isoStr string = ymd[0:min(4, len(ymd))] + "-" + ymd[4:min(6, len(ymd))] + "-" + ymd[6:min(8, len(ymd))] + "T" + hm[0:min(2, len(hm))] + ":" + hm[2:min(4, len(hm))] + ":00Z"
 			expiryMs = this.Parse8601(isoStr)
 			expiryDatetimeStr := isoStr
 			expiryDatetime = &expiryDatetimeStr
@@ -611,7 +596,7 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 	var marketRow map[string]any = this.SafeMarketStructure(map[string]any{
 		"id":             outcomeKey,
 		"market":         parentSymbol,
-		"base":           this.SafeString(ccxt.Split(parentSymbol, "/"), 0),
+		"base":           this.SafeString(strings.Split(parentSymbol, "/"), 0),
 		"quote":          quoteCurrency,
 		"settle":         nil,
 		"baseId":         outcomeKey,
@@ -688,8 +673,8 @@ func (this *Hyperliquid) CalculatePricePrecision(midPx int64, szDecimals int64) 
 	}
 	var midStr *string = this.NumberToString(midPx)
 	var parts []string = strings.Split(*midStr, ".")
-	var intPart *string = &parts[0]
-	var intPartLength int = len(*intPart)
+	var intPart string = parts[0]
+	var intPartLength int = len(intPart)
 	var szDecimalsInt int64 = this.ParseToInt(szDecimals)
 	var maxDecimals int64 = this.ParseToInt(8 - szDecimalsInt)
 	// significantDigits - intPartLength, with significantDigits = max (5, intPartLength)
@@ -2610,28 +2595,13 @@ func (this *Hyperliquid) ParseEvent(raw map[string]any) map[string]any {
 	if (expiryRaw != nil) && (expiryRaw == nil || *expiryRaw != "") {
 		var parts []string = strings.Split(*expiryRaw, "-")
 		var partsLength int = len(parts)
-		var ymd *string = &parts[0]
-		if (partsLength >= 1) && (len(*ymd) == 8) {
+		var ymd string = parts[0]
+		if (partsLength >= 1) && (len(ymd) == 8) {
 			var hm string = "0000"
 			if partsLength >= 2 {
 				hm = parts[1]
 			}
-			var ymdPart string
-			if ymd != nil {
-				str := *ymd
-				ymdPart = str[0:min(4, len(str))]
-			}
-			var ymdPart2 string
-			if ymd != nil {
-				str := *ymd
-				ymdPart2 = str[4:min(6, len(str))]
-			}
-			var ymdPart3 string
-			if ymd != nil {
-				str := *ymd
-				ymdPart3 = str[6:min(8, len(str))]
-			}
-			var isoStr string = ymdPart + "-" + ymdPart2 + "-" + ymdPart3 + "T" + hm[0:min(2, len(hm))] + ":" + hm[2:min(4, len(hm))] + ":00Z"
+			var isoStr string = ymd[0:min(4, len(ymd))] + "-" + ymd[4:min(6, len(ymd))] + "-" + ymd[6:min(8, len(ymd))] + "T" + hm[0:min(2, len(hm))] + ":" + hm[2:min(4, len(hm))] + ":00Z"
 			expiryMs = this.Parse8601(isoStr)
 			expiryDatetimeStr := isoStr
 			expiryDatetime = &expiryDatetimeStr

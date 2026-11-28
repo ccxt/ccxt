@@ -1502,7 +1502,8 @@ func (this *Blofin) HandleUnsubscription(client ccxt.ClientInterface, message ma
 		})
 		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
 	} else if strings.HasPrefix(channel, "candle") {
-		var timeframe *string = this.FindTimeframe(strings.Replace(channel, "candle", "", 1))
+		var interval string = strings.Replace(channel, "candle", "", 1)
+		var timeframe *string = this.FindTimeframe(interval)
 		if timeframe != nil {
 			this.CleanCache(map[string]any{
 				"topic":                "ohlcv",

@@ -1086,7 +1086,7 @@ func (this *Phemex) CustomHandleDeltas(bookside any, deltas []any, optionalArgs 
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	for i := 0; i < len(deltas); i++ {
-		this.CustomHandleDelta(bookside, ccxt.DerefScalar(deltas[i]), market)
+		this.CustomHandleDelta(bookside, deltas[i], market)
 	}
 }
 func (this *Phemex) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {

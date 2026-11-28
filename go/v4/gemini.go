@@ -861,7 +861,11 @@ func (this *Gemini) fetchMarketsFromWebBody(ch chan AsyncResult[[]MarketInterfac
 	}
 	data := r.Value
 	var error string = this.Id + " fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets."
-	var tables []string = Split(data, "tbody>")
+	dataStr, isDataStr := data.(string)
+	if !isDataStr {
+		panic(NotSupported(error))
+	}
+	var tables []string = strings.Split(dataStr, "tbody>")
 	var numTables int = len(tables)
 	if numTables < 2 {
 		panic(NotSupported(error))
@@ -1150,7 +1154,7 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 	var contractSize any = nil
 	var linear any = nil
 	var inverse any = nil
-	var isString bool = (IsString(response))
+	_, isString := response.(string)
 	var isArray bool = (IsArray(response))
 	if !isString && !isArray {
 		marketId = this.SafeStringLower(response, "symbol")
@@ -1225,7 +1229,7 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 		typeVar = "swap"
 	}
 	var isSpot bool = !swap
-	var literal90941 map[string]any = map[string]any{
+	var literal91241 map[string]any = map[string]any{
 		"id":             marketId,
 		"symbol":         symbol,
 		"base":           base,
@@ -1275,12 +1279,12 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 		"info":    response,
 	}
 	if quoteId != nil {
-		literal90941["quoteId"] = *quoteId
+		literal91241["quoteId"] = *quoteId
 	}
 	if settleId != nil {
-		literal90941["settleId"] = *settleId
+		literal91241["settleId"] = *settleId
 	}
-	return this.SafeMarketStructure(literal90941)
+	return this.SafeMarketStructure(literal91241)
 }
 
 /**

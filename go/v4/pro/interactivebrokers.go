@@ -1209,8 +1209,8 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 			if (prevLow != nil) && (price != nil) && (*price > *prevLow) {
 				low = prevLow
 			}
-			var volume any = this.Sum(ccxt.GetValue(candle, 5), size)
-			stored.(ccxt.Appender).Append([]any{candleTimestamp, ccxt.GetValue(candle, 1), high, low, price, volume})
+			var volume any = this.Sum(this.SafeNumber(candle, 5), size)
+			stored.(ccxt.Appender).Append([]any{candleTimestamp, this.SafeNumber(candle, 1), high, low, price, volume})
 		}
 		client.Resolve(stored, "ohlcv::"+symbol+"::"+timeframe)
 	}

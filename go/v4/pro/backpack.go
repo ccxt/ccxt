@@ -177,6 +177,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[any], meth
 	var normalized []string = this.MarketSymbols(symbols, nil, false)
 	var symbolsResolved []any = []any{}
 	var topics []any = []any{}
+	var topicNames []string = []string{}
 	var messageHashes []string = []string{}
 	var apiUrls map[string]any = this.UrlsApi
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
@@ -269,16 +270,18 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[any], meth
 			messageHashes = append(messageHashes, messageHash)
 		}
 		client.SubscriptionSet(subscriptionKey, subscriptions)
+		var remaining map[string]any = this.Extend(map[string]any{}, subscriptions)
 		var subscriptionHashes []string = nil
-		if subscriptions != nil {
-			subscriptionHashes = make([]string, 0, len(subscriptions))
-			for objectKey := range subscriptions {
+		if remaining != nil {
+			subscriptionHashes = make([]string, 0, len(remaining))
+			for objectKey := range remaining {
 				subscriptionHashes = append(subscriptionHashes, objectKey)
 			}
 		}
 		var subscriptionsLength int = len(subscriptionHashes)
 		if !(unwatch == true) || (subscriptionsLength == 0) {
 			if !this.InArray(topic, topics) {
+				topicNames = append(topicNames, topic)
 				topics = append(topics, topic)
 			}
 		}
@@ -296,7 +299,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[any], meth
 				"method": "UNSUBSCRIBE",
 				"params": topics,
 			}, payload)
-			var messageHash string = "unsubscribe:marketData:" + ccxt.Join(topics, ",")
+			var messageHash string = "unsubscribe:marketData:" + strings.Join(topicNames, ",")
 			this.WatchMultiple(url, []any{messageHash}, request)
 			client.Resolve(true, messageHash)
 		}
@@ -1536,7 +1539,7 @@ func (this *Backpack) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 	} else {
 		orderId = this.SafeString(trade, "a")
 	}
-	var literal103031 map[string]any = map[string]any{
+	var literal103331 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           id,
 		"timestamp":    timestamp,
@@ -1555,12 +1558,12 @@ func (this *Backpack) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 		},
 	}
 	if orderId != nil {
-		literal103031["order"] = *orderId
+		literal103331["order"] = *orderId
 	}
 	if takerOrMaker != nil {
-		literal103031["takerOrMaker"] = *takerOrMaker
+		literal103331["takerOrMaker"] = *takerOrMaker
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal103031, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal103331, marketResolved))
 }
 
 /**
@@ -2628,7 +2631,7 @@ func (this *Backpack) ParseWsPosition(position map[string]any, optionalArgs ...a
 	var timestamp int64 = this.ParseToInt(float64(microseconds) / 1000)
 	var maintenanceMarginPercentage *float64 = this.SafeNumber(position, "m")
 	var initialMarginPercentage *float64 = this.SafeNumber(position, "f")
-	var literal175234 map[string]any = map[string]any{
+	var literal175534 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          id,
 		"symbol":                      symbol,
@@ -2655,9 +2658,9 @@ func (this *Backpack) ParseWsPosition(position map[string]any, optionalArgs ...a
 		"marginRatio":                 nil,
 	}
 	if side != nil {
-		literal175234["side"] = *side
+		literal175534["side"] = *side
 	}
-	return ccxt.PositionToMap(this.SafePosition(literal175234))
+	return ccxt.PositionToMap(this.SafePosition(literal175534))
 }
 func (this *Backpack) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	if this.HandleErrorMessage(client, message) != true {
