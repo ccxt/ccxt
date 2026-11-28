@@ -130,54 +130,6 @@ public class Helpers {
         return  JsonHelper.deserialize((String) json);
     }
 
-    private static boolean isNumber(Object number) {
-        if (number == null) return false;
-        try {
-            Double.parseDouble(String.valueOf(number));
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    public static boolean isEqual(Object a, Object b) {
-        try {
-            if (a == null && b == null) return true;
-            if (a == null || b == null) return false;
-
-            // If types differ and neither is numeric, they're not equal
-            if (!a.getClass().equals(b.getClass()) && !(isNumber(a) && isNumber(b))) {
-                return false;
-            }
-
-            if (isInteger(a) && isInteger(b)) {
-                return toLong(a).equals(toLong(b));
-            }
-            if ((a instanceof Long) && (b instanceof Long)) {
-                return ((Long) a).longValue() == ((Long) b).longValue();
-            }
-            if (a instanceof Double || b instanceof Double) {
-                return toDouble(a) == toDouble(b);
-            }
-            if (a instanceof Float || b instanceof Float) {
-                return toFloat(a) == toFloat(b);
-            }
-            if (a instanceof String && b instanceof String) {
-                return ((String) a).equals((String) b);
-            }
-            if (a instanceof Boolean && b instanceof Boolean) {
-                return ((Boolean) a).booleanValue() == ((Boolean) b).booleanValue();
-            }
-            // decimal cases mapped via BigDecimal compare
-            if (isNumber(a) && isNumber(b)) {
-                return new BigDecimal(String.valueOf(a)).compareTo(new BigDecimal(String.valueOf(b))) == 0;
-            }
-            return false;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
     private static boolean isInteger(Object value) {
         if (value == null) return false;
 
@@ -398,16 +350,6 @@ private static Object[] adaptForVarArgs(Method m, Object[] args) {
         return objectsA > objectsB;
     }
 
-    private static Long toLong(Object o) {
-        if (o instanceof Long) return (Long) o;
-        if (o instanceof Integer) return ((Integer) o).longValue();
-        if (o instanceof Double) return ((Double) o).longValue();
-        if (o instanceof Float) return ((Float) o).longValue();
-        if (o instanceof BigDecimal) return ((BigDecimal) o).longValue();
-        if (o instanceof String) return Long.parseLong((String) o);
-        return Long.parseLong(String.valueOf(o));
-    }
-
     private static int toInt(Object o) {
         if (o instanceof Integer) return (Integer) o;
         if (o instanceof Long) return ((Long) o).intValue();
@@ -416,32 +358,6 @@ private static Object[] adaptForVarArgs(Method m, Object[] args) {
         if (o instanceof BigDecimal) return ((BigDecimal) o).intValue();
         if (o instanceof String) return Integer.parseInt((String) o);
         return Integer.parseInt(String.valueOf(o));
-    }
-
-    private static double toDouble(Object o) {
-        if (o instanceof Double) return (Double) o;
-        if (o instanceof Float) return ((Float) o).doubleValue();
-        if (o instanceof Long) return ((Long) o).doubleValue();
-        if (o instanceof Integer) return ((Integer) o).doubleValue();
-        if (o instanceof BigDecimal) return ((BigDecimal) o).doubleValue();
-        if (o instanceof String) {
-            try { return Double.parseDouble((String) o); } catch (NumberFormatException ex) { return 0.0; }
-        }
-        // Mirror TS's silent-NaN-or-default semantics: returning 0.0 instead of
-        // throwing keeps a single misuse (e.g. passing a Map to `sum`) from
-        // killing the whole WS connection. See Generic.toDouble for the same
-        // rationale and test coverage.
-        try { return Double.parseDouble(String.valueOf(o)); } catch (NumberFormatException ex) { return 0.0; }
-    }
-
-    private static float toFloat(Object o) {
-        if (o instanceof Float) return (Float) o;
-        if (o instanceof Double) return ((Double) o).floatValue();
-        if (o instanceof Long) return ((Long) o).floatValue();
-        if (o instanceof Integer) return ((Integer) o).floatValue();
-        if (o instanceof BigDecimal) return ((BigDecimal) o).floatValue();
-        if (o instanceof String) return Float.parseFloat((String) o);
-        return Float.parseFloat(String.valueOf(o));
     }
 
     @SuppressWarnings("unchecked")

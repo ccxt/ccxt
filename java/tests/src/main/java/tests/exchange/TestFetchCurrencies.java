@@ -90,7 +90,7 @@ public class TestFetchCurrencies extends BaseTest {
                 ((Map<Object, Object>) (Map<?, ?>) ids).put(code, Helpers.GetValue(currency, "id"));
             } else
             {
-                Boolean isDifferent = !Helpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), Helpers.GetValue(currency, "id"));
+                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), Helpers.GetValue(currency, "id"));
                 Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchCurrencies() has different ids for the same code: "), code) + " "), (ids == null || !(code instanceof String) ? null : ids.get(code))) + " "), Helpers.GetValue(currency, "id")));
             }
         }

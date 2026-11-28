@@ -4081,8 +4081,16 @@ function dataflowTypeFromWrites (printer, context, declaration, varName, initial
 }
 // a whole-statement numeric literal write takes the printed literal's own box (`1` Integer, `1L` Long, `1.5` Double); never inside a ternary, whose other arm may print an `(Object...
 function dataflowPlainWriteType (printer, node, context) {
-    const h = h27j02IntProducerWrite (printer, node); if (h !== undefined) return h;
+    const h = h27j02IntProducerWrite (printer, node) ?? dataflowLongSelfSum (printer, node, context); if (h !== undefined) return h;
     return (node?.kind === ts.SyntaxKind.NumericLiteral) ? literalTypeOfNumericLiteral (printer, node) : (dataflowLiteralArmsType (printer, node) ?? dataflowValueType (printer, node, context));
+}
+// `x = this.sum (x, n)` on the local being classified, n a read-only Long parameter: binds the base `Long sum(Long, Long)`
+function dataflowLongSelfSum (printer, node, context) {
+    const call = (context?.self === undefined) ? undefined : r87j3BaseSum (printer, node);
+    if (call === undefined) { return undefined; }
+    const isSelf = (a) => { const n = unwrapParens (a); return ts.isIdentifier (n) && printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve () === context.self; };
+    const other = call.arguments.find ((a) => !isSelf (a));
+    return (call.arguments.filter (isSelf).length === 1 && other !== undefined && ts.isIdentifier (unwrapParens (other)) && joinParameterReadType (printer, unwrapParens (other)) === 'Long') ? 'Long' : undefined;
 }
 function dataflowSeedIsLongCounter (printer, declaration) {
     try {
@@ -4263,7 +4271,7 @@ function dataflowLocalTypeOf (printer, declaration, context) {
         return undefined;
     }
     if (index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)) { dataflowDebug (`decl ${sourceName}: rejected (parameter/catch/destructured binding)`); return undefined; }
-    const ctx = { scope, index, stack: context?.stack ?? new Set (), depth: context?.depth ?? 0, };
+    const ctx = { scope, index, stack: context?.stack ?? new Set (), depth: context?.depth ?? 0, self: declaration, };
     // a declaration with no initializer prints `Object x = null;`: its missing initializer is the neutral null, exactly like an `= undefined` one, so the write join and the use scan b...
     const initializer = unwrapParens (declaration.initializer);
     // a literal seed counts only on a reassigned `let`; const literals and r87j3 Long counters keep their rules
@@ -9209,6 +9217,17 @@ function javaEqualityDeclaredBox (printer, node, literal) {
     const type = HANDLE_TYPED_BINDINGS.get (declaration);
     return JAVA_EQUALITY_BOX_TYPES.has (type) ? type : undefined;
 }
+// a Long box on its own: a local declared or proven Long, or a base `this.safeInteger* (..)` read
+function javaEqualityLongBox (printer, node) {
+    const n = unwrapParens (node);
+    if (n === undefined) { return false; }
+    if (ts.isIdentifier (n)) {
+        if (printer.javaDeclaredNumericFamily (n) === 'Long') { return true; }
+        const declaration = printer.javaDeclarationOfIdentifier (n);
+        return declaration !== undefined && ts.isVariableDeclaration (declaration) && declaration.name?.text === n.text && dataflowLocalTypeOf (printer, declaration, undefined)?.type === 'Long';
+    }
+    return isThisCall (n) && /^safeInteger(2|N)?$/.test (n.expression.name.text) && resolvesToSingleBoxBaseAccessor (printer, n);
+}
 export function patchJavaDeclaredBoxLiteralEquality (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printNativeEqualityIfProvable !== 'function' || printer._javaBoxLiteralEqualityPatched) { return; }
@@ -9220,6 +9239,8 @@ export function patchJavaDeclaredBoxLiteralEquality (transpiler) {
         const op = node.operatorToken.kind;
         const negated = op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken;
         if (!negated && op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsEqualsToken) { return undefined; }
+        // two Long boxes: Objects.equals is the helper's Long/Long answer, null included
+        try { if (javaEqualityLongBox (printer, node.left) && javaEqualityLongBox (printer, node.right)) { return `${negated ? '!' : ''}java.util.Objects.equals(${leftText}, ${rightText})`; } } catch (e) { return undefined; }
         let box, boxText;
         try {
             if (printer.javaEqualityLiteralKind (node.right) !== undefined) {

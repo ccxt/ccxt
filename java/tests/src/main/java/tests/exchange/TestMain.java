@@ -241,7 +241,7 @@ public class TestMain extends BaseTest
             {
                 String key = (String) (settingKeys == null || i < 0 || i >= settingKeys.size() ? null : settingKeys.get(i));
                 Object settingValue = Helpers.GetValue(exchangeSettings, key);
-                Boolean settingIsEmpty = (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, "")) || (java.util.Objects.equals(settingValue, false)) || (Helpers.isEqual(settingValue, 0));
+                Boolean settingIsEmpty = (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, "")) || (java.util.Objects.equals(settingValue, false)) || (TestHelpers.isEqual(settingValue, 0));
                 if (!Boolean.TRUE.equals(settingIsEmpty))
                 {
                     Object finalValue = null;
@@ -1970,7 +1970,7 @@ public class TestMain extends BaseTest
                 storedKeysLength = this.countSignificantKeys(exchange, storedOutput, newOutputKeys);
                 newKeysLength = this.countSignificantKeys(exchange, newOutput, storedOutputKeys);
             }
-            this.AssertStaticError(Helpers.isEqual(storedKeysLength, newKeysLength), "output length mismatch", storedOutput, newOutput, null);
+            this.AssertStaticError(TestHelpers.isEqual(storedKeysLength, newKeysLength), "output length mismatch", storedOutput, newOutput, null);
             // iterate over the keys
             for (var i = 0; i < storedOutputKeys.size(); i++)
             {
@@ -2024,7 +2024,7 @@ public class TestMain extends BaseTest
             {
                 // upon building the request we want strict type check to make sure all the types are correct
                 // when comparing the response we want to allow some flexibility, because a 50.0 can be equal to 50 after saving it to the json file
-                this.AssertStaticError(Helpers.isEqual(sanitizedNewOutput, sanitizedStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
+                this.AssertStaticError(TestHelpers.isEqual(sanitizedNewOutput, sanitizedStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
             } else
             {
                 Boolean isComputedBool = ((sanitizedNewOutput instanceof Boolean));
@@ -2066,7 +2066,7 @@ public class TestMain extends BaseTest
                     }
                     if (Boolean.TRUE.equals(isNumber))
                     {
-                        this.AssertStaticError(Helpers.isEqual(computedNumeric, storedNumeric), messageError, storedOutput, newOutput, AssertingKey);
+                        this.AssertStaticError(TestHelpers.isEqual(computedNumeric, storedNumeric), messageError, storedOutput, newOutput, AssertingKey);
                         return true;
                     }
                 }
@@ -2091,16 +2091,16 @@ public class TestMain extends BaseTest
                         }
                         if (Boolean.TRUE.equals(isNumber))
                         {
-                            this.AssertStaticError(Helpers.isEqual(exchange.parseToNumeric(sanitizedNewOutput), exchange.parseToNumeric(sanitizedStoredOutput)), messageError, storedOutput, newOutput, AssertingKey);
+                            this.AssertStaticError(TestHelpers.isEqual(exchange.parseToNumeric(sanitizedNewOutput), exchange.parseToNumeric(sanitizedStoredOutput)), messageError, storedOutput, newOutput, AssertingKey);
                             return true;
                         } else
                         {
-                            this.AssertStaticError(Helpers.isEqual(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
+                            this.AssertStaticError(TestHelpers.isEqual(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
                             return true;
                         }
                     } else
                     {
-                        this.AssertStaticError(Helpers.isEqual(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
+                        this.AssertStaticError(TestHelpers.isEqual(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
                         return true;
                     }
                 } else
@@ -2114,7 +2114,7 @@ public class TestMain extends BaseTest
                     {
                         Object numericNewOutput = exchange.parseToNumeric(newOutputString);
                         Object numericStoredOutput = exchange.parseToNumeric(storedOutputString);
-                        this.AssertStaticError(Helpers.isEqual(numericNewOutput, numericStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
+                        this.AssertStaticError(TestHelpers.isEqual(numericNewOutput, numericStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
                     }
                 }
             }
@@ -2250,7 +2250,7 @@ public class TestMain extends BaseTest
         Object entryMargin = null;
         if (!java.util.Objects.equals(collateral, null))
         {
-            if ((!java.util.Objects.equals(unrealizedPnl, null)) && (!Helpers.isEqual(collateral, initialMargin)))
+            if ((!java.util.Objects.equals(unrealizedPnl, null)) && (!TestHelpers.isEqual(collateral, initialMargin)))
             {
                 entryMargin = TestHelpers.subtract(collateral, unrealizedPnl);
             } else

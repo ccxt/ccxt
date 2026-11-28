@@ -107,16 +107,74 @@ public class TestHelpers {
         }
     }
 
+    private static Long toLong(Object o) {
+        if (o instanceof Long) return (Long) o;
+        if (o instanceof Integer) return ((Integer) o).longValue();
+        if (o instanceof Double) return ((Double) o).longValue();
+        if (o instanceof Float) return ((Float) o).longValue();
+        if (o instanceof BigDecimal) return ((BigDecimal) o).longValue();
+        if (o instanceof String) return Long.parseLong((String) o);
+        return Long.parseLong(String.valueOf(o));
+    }
+
+    private static float toFloat(Object o) {
+        if (o instanceof Float) return (Float) o;
+        if (o instanceof Double) return ((Double) o).floatValue();
+        if (o instanceof Long) return ((Long) o).floatValue();
+        if (o instanceof Integer) return ((Integer) o).floatValue();
+        if (o instanceof BigDecimal) return ((BigDecimal) o).floatValue();
+        if (o instanceof String) return Float.parseFloat((String) o);
+        return Float.parseFloat(String.valueOf(o));
+    }
+
+    public static boolean isEqual(Object a, Object b) {
+        try {
+            if (a == null && b == null) return true;
+            if (a == null || b == null) return false;
+
+            // If types differ and neither is numeric, they're not equal
+            if (!a.getClass().equals(b.getClass()) && !(isNumber(a) && isNumber(b))) {
+                return false;
+            }
+
+            if (isInteger(a) && isInteger(b)) {
+                return toLong(a).equals(toLong(b));
+            }
+            if ((a instanceof Long) && (b instanceof Long)) {
+                return ((Long) a).longValue() == ((Long) b).longValue();
+            }
+            if (a instanceof Double || b instanceof Double) {
+                return toDouble(a) == toDouble(b);
+            }
+            if (a instanceof Float || b instanceof Float) {
+                return toFloat(a) == toFloat(b);
+            }
+            if (a instanceof String && b instanceof String) {
+                return ((String) a).equals((String) b);
+            }
+            if (a instanceof Boolean && b instanceof Boolean) {
+                return ((Boolean) a).booleanValue() == ((Boolean) b).booleanValue();
+            }
+            // decimal cases mapped via BigDecimal compare
+            if (isNumber(a) && isNumber(b)) {
+                return new BigDecimal(String.valueOf(a)).compareTo(new BigDecimal(String.valueOf(b))) == 0;
+            }
+            return false;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public static boolean isLessThan(Object a, Object b) {
-        return !isGreaterThan(a, b) && !Helpers.isEqual(a, b);
+        return !isGreaterThan(a, b) && !isEqual(a, b);
     }
 
     public static boolean isGreaterThanOrEqual(Object a, Object b) {
-        return isGreaterThan(a, b) || Helpers.isEqual(a, b);
+        return isGreaterThan(a, b) || isEqual(a, b);
     }
 
     public static boolean isLessThanOrEqual(Object a, Object b) {
-        return isLessThan(a, b) || Helpers.isEqual(a, b);
+        return isLessThan(a, b) || isEqual(a, b);
     }
 
     public static Object add(Object a, Object b) {

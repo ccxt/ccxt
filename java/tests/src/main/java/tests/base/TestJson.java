@@ -1,6 +1,7 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
+import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 
 
@@ -19,10 +20,10 @@ public class TestJson extends BaseTest
                 put( "k", "v" );
             }};
             Object objJson = exchange.json(obj);
-            Assert(Helpers.isEqual(objJson, "{\"k\":\"v\"}"));
+            Assert(TestHelpers.isEqual(objJson, "{\"k\":\"v\"}"));
             // Test: list
             Object list = new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 2));
             Object listJson = exchange.json(list);
-            Assert(Helpers.isEqual(listJson, "[1,2]"));
+            Assert(TestHelpers.isEqual(listJson, "[1,2]"));
         }
 }

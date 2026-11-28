@@ -181,7 +181,7 @@ public class BaseTest {
     }
 
     public static boolean isEqual(Object a, Object b) {
-        return Helpers.isEqual(a, b);
+        return TestHelpers.isEqual(a, b);
     }
 
     public static boolean isTrue(Object a) {
@@ -298,7 +298,7 @@ public class BaseTest {
     // Equal methods
 
     public static Object deepEqual(Object a, Object b) {
-        return Helpers.isEqual(Functions.json(a), Functions.json(b));
+        return TestHelpers.isEqual(Functions.json(a), Functions.json(b));
     }
 
     public static void AssertDeepEqual(

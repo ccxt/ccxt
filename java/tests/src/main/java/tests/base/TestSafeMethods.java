@@ -1,6 +1,7 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
+import tests.TestHelpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.Exchange;
 import java.util.ArrayList;
@@ -157,8 +158,8 @@ public class TestSafeMethods extends BaseTest
             }};
             List<Object> compareList = new ArrayList<Object>(Arrays.asList(1, 2, 3));
             // safeValue
-            Assert(Helpers.isEqual(exchange.safeValue(inputDict, "i"), 1));
-            Assert(Helpers.isEqual(exchange.safeValue(inputDict, "f"), 0.123));
+            Assert(TestHelpers.isEqual(exchange.safeValue(inputDict, "i"), 1));
+            Assert(TestHelpers.isEqual(exchange.safeValue(inputDict, "f"), 0.123));
             Assert(java.util.Objects.equals(exchange.safeValue(inputDict, "bool"), true));
             Assert(equals(exchange.safeValue(inputDict, "list"), compareList));
             Object dictObject = exchange.safeValue(inputDict, "dict");
@@ -167,8 +168,8 @@ public class TestSafeMethods extends BaseTest
             Assert(java.util.Objects.equals(exchange.safeValue(inputDict, "strNumber"), "3"));
             Assert(java.util.Objects.equals(exchange.safeValue(inputList, 0), "Hi"));
             // safeValue2
-            Assert(Helpers.isEqual(exchange.safeValue2(inputDict, "a", "i"), 1));
-            Assert(Helpers.isEqual(exchange.safeValue2(inputDict, "a", "f"), 0.123));
+            Assert(TestHelpers.isEqual(exchange.safeValue2(inputDict, "a", "i"), 1));
+            Assert(TestHelpers.isEqual(exchange.safeValue2(inputDict, "a", "f"), 0.123));
             Assert(java.util.Objects.equals(exchange.safeValue2(inputDict, "a", "bool"), true));
             Assert(equals(exchange.safeValue2(inputDict, "a", "list"), compareList));
             dictObject = exchange.safeValue2(inputDict, "a", "dict");
@@ -177,8 +178,8 @@ public class TestSafeMethods extends BaseTest
             Assert(java.util.Objects.equals(exchange.safeValue2(inputDict, "a", "strNumber"), "3"));
             Assert(java.util.Objects.equals(exchange.safeValue2(inputList, 2, 0), "Hi"));
             // safeValueN
-            Assert(Helpers.isEqual(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1));
-            Assert(Helpers.isEqual(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0.123));
+            Assert(TestHelpers.isEqual(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1));
+            Assert(TestHelpers.isEqual(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0.123));
             Assert(java.util.Objects.equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "bool"))), true));
             Assert(equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "list"))), compareList));
             dictObject = exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "dict")));
@@ -248,50 +249,50 @@ public class TestSafeMethods extends BaseTest
             Object inputDict = helperDefaultInputDict();
             List<Object> inputList = new ArrayList<Object>(Arrays.asList("Hi", 2));
             Integer factor = 10;
-            Assert(Helpers.isEqual(exchange.safeInteger(inputDict, "i"), 1));
-            Assert(Helpers.isEqual(exchange.safeInteger(inputDict, "f"), 0));
-            Assert(Helpers.isEqual(exchange.safeInteger(inputDict, "strNumber"), 3));
-            Assert(Helpers.isEqual(exchange.safeInteger(inputList, 1), 2));
+            Assert(TestHelpers.isEqual(exchange.safeInteger(inputDict, "i"), 1));
+            Assert(TestHelpers.isEqual(exchange.safeInteger(inputDict, "f"), 0));
+            Assert(TestHelpers.isEqual(exchange.safeInteger(inputDict, "strNumber"), 3));
+            Assert(TestHelpers.isEqual(exchange.safeInteger(inputList, 1), 2));
             // safeInteger2
-            Assert(Helpers.isEqual(exchange.safeInteger2(inputDict, "a", "i"), 1));
-            Assert(Helpers.isEqual(exchange.safeInteger2(inputDict, "a", "f"), 0));
-            Assert(Helpers.isEqual(exchange.safeInteger2(inputDict, "a", "strNumber"), 3));
-            Assert(Helpers.isEqual(exchange.safeInteger2(inputList, 2, 1), 2));
+            Assert(TestHelpers.isEqual(exchange.safeInteger2(inputDict, "a", "i"), 1));
+            Assert(TestHelpers.isEqual(exchange.safeInteger2(inputDict, "a", "f"), 0));
+            Assert(TestHelpers.isEqual(exchange.safeInteger2(inputDict, "a", "strNumber"), 3));
+            Assert(TestHelpers.isEqual(exchange.safeInteger2(inputList, 2, 1), 2));
             // safeIntegerN
-            Assert(Helpers.isEqual(exchange.safeIntegerN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1));
-            Assert(Helpers.isEqual(exchange.safeIntegerN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0));
-            Assert(Helpers.isEqual(exchange.safeIntegerN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), 3));
-            Assert(Helpers.isEqual(exchange.safeIntegerN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1))), 2));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), 3));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1))), 2));
             // safeIntegerOmitZero
-            Assert(Helpers.isEqual(exchange.safeIntegerOmitZero(inputDict, "i", (Long) null), 1));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerOmitZero(inputDict, "i", (Long) null), 1));
             Assert(java.util.Objects.equals(exchange.safeIntegerOmitZero(inputDict, "f", (Long) null), null));
-            Assert(Helpers.isEqual(exchange.safeIntegerOmitZero(inputDict, "strNumber", (Long) null), 3));
-            Assert(Helpers.isEqual(exchange.safeIntegerOmitZero(inputList, 1, (Long) null), 2));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerOmitZero(inputDict, "strNumber", (Long) null), 3));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerOmitZero(inputList, 1, (Long) null), 2));
             // safeIntegerProduct
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "i", factor), 10));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "f", factor), 1)); // NB the result is 1
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "strNumber", factor), 30));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputList, 1, factor), 20));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "longInt", 0.000001), 123456789));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "inexistent", 0.000001, 123456789), 123456789));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "i", factor), 10));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "f", factor), 1)); // NB the result is 1
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "strNumber", factor), 30));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputList, 1, factor), 20));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "longInt", 0.000001), 123456789));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "inexistent", 0.000001, 123456789), 123456789));
             // regression: 0.5 * 0.000001 is 5e-7, the product is rendered in exponential notation and the old parseInt-based truncation returned 5 instead of 0
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "tiny", 0.000001), 0));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "tiny", 0.000001), 0));
             // a product of 1e18 stays within fixed notation (no exponential form) and fits signed int64 range in non-JS target languages
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct(inputDict, "largeInt", 1000), 1000000000000000000L));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct(inputDict, "largeInt", 1000), 1000000000000000000L));
             // safeIntegerProduct2
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "i", factor), 10));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "f", factor), 1)); // NB the result is 1
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "strNumber", factor), 30));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct2(inputList, 2, 1, factor), 20));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "tiny", 0.000001), 0));
-            Assert(Helpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "largeInt", 1000), 1000000000000000000L));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "i", factor), 10));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "f", factor), 1)); // NB the result is 1
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "strNumber", factor), 30));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct2(inputList, 2, 1, factor), 20));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "tiny", 0.000001), 0));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProduct2(inputDict, "a", "largeInt", 1000), 1000000000000000000L));
             // safeIntegerProductN
-            Assert(Helpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i")), factor), 10));
-            Assert(Helpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f")), factor), 1)); // NB the result is 1
-            Assert(Helpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber")), factor), 30));
-            Assert(Helpers.isEqual(exchange.safeIntegerProductN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), factor), 20));
-            Assert(Helpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "tiny")), 0.000001), 0));
-            Assert(Helpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "largeInt")), 1000), 1000000000000000000L));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i")), factor), 10));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f")), factor), 1)); // NB the result is 1
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber")), factor), 30));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProductN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), factor), 20));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "tiny")), 0.000001), 0));
+            Assert(TestHelpers.isEqual(exchange.safeIntegerProductN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "largeInt")), 1000), 1000000000000000000L));
         }
         public void testSafeTimestamp()
         {
@@ -301,24 +302,24 @@ public class TestSafeMethods extends BaseTest
             Object inputDict = helperDefaultInputDict();
             List<Object> inputList = new ArrayList<Object>(Arrays.asList("Hi", 2));
             // safeTimestamp
-            Assert(Helpers.isEqual(exchange.safeTimestamp(inputDict, "i"), 1000));
-            Assert(Helpers.isEqual(exchange.safeTimestamp(inputDict, "f"), 123));
-            Assert(Helpers.isEqual(exchange.safeTimestamp(inputDict, "strNumber"), 3000));
-            Assert(Helpers.isEqual(exchange.safeTimestamp(inputList, 1), 2000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp(inputDict, "i"), 1000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp(inputDict, "f"), 123));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp(inputDict, "strNumber"), 3000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp(inputList, 1), 2000));
             // 1e15 seconds multiplied by 1000 is 1e18 ms, the largest timestamp product every language represents exactly
-            Assert(Helpers.isEqual(exchange.safeTimestamp(inputDict, "largeInt"), 1000000000000000000L));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp(inputDict, "largeInt"), 1000000000000000000L));
             // safeTimestamp2
-            Assert(Helpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "i"), 1000));
-            Assert(Helpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "f"), 123));
-            Assert(Helpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "strNumber"), 3000));
-            Assert(Helpers.isEqual(exchange.safeTimestamp2(inputList, 2, 1), 2000));
-            Assert(Helpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "largeInt"), 1000000000000000000L));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "i"), 1000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "f"), 123));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "strNumber"), 3000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp2(inputList, 2, 1), 2000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestamp2(inputDict, "a", "largeInt"), 1000000000000000000L));
             // safeTimestampN
-            Assert(Helpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1000));
-            Assert(Helpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 123));
-            Assert(Helpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), 3000));
-            Assert(Helpers.isEqual(exchange.safeTimestampN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1))), 2000));
-            Assert(Helpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "largeInt"))), 1000000000000000000L));
+            Assert(TestHelpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 123));
+            Assert(TestHelpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), 3000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestampN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1))), 2000));
+            Assert(TestHelpers.isEqual(exchange.safeTimestampN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "largeInt"))), 1000000000000000000L));
         }
         public void testSafeFloat()
         {
@@ -329,48 +330,48 @@ public class TestSafeMethods extends BaseTest
             List<Object> inputList = new ArrayList<Object>(Arrays.asList("Hi", 2));
             // safeFloat
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloat(inputDict, "i"), Double.parseDouble(String.valueOf(1))));
-            Assert(Helpers.isEqual(exchange.safeFloat(inputDict, "f"), 0.123));
+            Assert(TestHelpers.isEqual(exchange.safeFloat(inputDict, "i"), Double.parseDouble(String.valueOf(1))));
+            Assert(TestHelpers.isEqual(exchange.safeFloat(inputDict, "f"), 0.123));
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloat(inputDict, "strNumber"), Double.parseDouble(String.valueOf(3))));
+            Assert(TestHelpers.isEqual(exchange.safeFloat(inputDict, "strNumber"), Double.parseDouble(String.valueOf(3))));
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloat(inputList, 1), Double.parseDouble(String.valueOf(2))));
+            Assert(TestHelpers.isEqual(exchange.safeFloat(inputList, 1), Double.parseDouble(String.valueOf(2))));
             // safeFloat2
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloat2(inputDict, "a", "i"), Double.parseDouble(String.valueOf(1))));
-            Assert(Helpers.isEqual(exchange.safeFloat2(inputDict, "a", "f"), 0.123));
+            Assert(TestHelpers.isEqual(exchange.safeFloat2(inputDict, "a", "i"), Double.parseDouble(String.valueOf(1))));
+            Assert(TestHelpers.isEqual(exchange.safeFloat2(inputDict, "a", "f"), 0.123));
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloat2(inputDict, "a", "strNumber"), Double.parseDouble(String.valueOf(3))));
+            Assert(TestHelpers.isEqual(exchange.safeFloat2(inputDict, "a", "strNumber"), Double.parseDouble(String.valueOf(3))));
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloat2(inputList, 2, 1), Double.parseDouble(String.valueOf(2))));
+            Assert(TestHelpers.isEqual(exchange.safeFloat2(inputList, 2, 1), Double.parseDouble(String.valueOf(2))));
             // safeFloatN
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), Double.parseDouble(String.valueOf(1))));
-            Assert(Helpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0.123));
+            Assert(TestHelpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), Double.parseDouble(String.valueOf(1))));
+            Assert(TestHelpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0.123));
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), Double.parseDouble(String.valueOf(3))));
+            Assert(TestHelpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), Double.parseDouble(String.valueOf(3))));
             // @ts-expect-error
-            Assert(Helpers.isEqual(exchange.safeFloatN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1))), Double.parseDouble(String.valueOf(2))));
+            Assert(TestHelpers.isEqual(exchange.safeFloatN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1))), Double.parseDouble(String.valueOf(2))));
             // safeFloat - negative paths (missing key, empty string, non-numeric string, undefined container)
             Assert(java.util.Objects.equals(exchange.safeFloat(inputDict, "nonexistent"), null), "safeFloat failed for missing key");
-            Assert(Helpers.isEqual(exchange.safeFloat(inputDict, "nonexistent", 5), 5), "safeFloat failed for missing key with default");
+            Assert(TestHelpers.isEqual(exchange.safeFloat(inputDict, "nonexistent", 5), 5), "safeFloat failed for missing key with default");
             Assert(java.util.Objects.equals(exchange.safeFloat(inputDict, "emptyString"), null), "safeFloat failed for empty string");
             Assert(java.util.Objects.equals(exchange.safeFloat(inputDict, "str"), null), "safeFloat failed for non-numeric string");
             Assert(java.util.Objects.equals(exchange.safeFloat(inputDict, "undefined"), null), "safeFloat failed for None value");
             Assert(java.util.Objects.equals(exchange.safeFloat(null, "i"), null), "safeFloat failed for undefined container");
-            Assert(Helpers.isEqual(exchange.safeFloat(null, "i", 7), 7), "safeFloat failed for undefined container with default");
+            Assert(TestHelpers.isEqual(exchange.safeFloat(null, "i", 7), 7), "safeFloat failed for undefined container with default");
             Assert(java.util.Objects.equals(exchange.safeFloat(inputList, 5), null), "safeFloat failed for out-of-range list index");
             // safeFloat2 - negative paths
             Assert(java.util.Objects.equals(exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2"), null), "safeFloat2 failed for missing keys");
             Assert(java.util.Objects.equals(exchange.safeFloat2(inputDict, "nonexistent", "str"), null), "safeFloat2 failed for missing then non-numeric");
             Assert(java.util.Objects.equals(exchange.safeFloat2(inputDict, "nonexistent", "emptyString"), null), "safeFloat2 failed for missing then empty string");
-            Assert(Helpers.isEqual(exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2", 9), 9), "safeFloat2 failed for missing keys with default");
+            Assert(TestHelpers.isEqual(exchange.safeFloat2(inputDict, "nonexistent", "nonexistent2", 9), 9), "safeFloat2 failed for missing keys with default");
             Assert(java.util.Objects.equals(exchange.safeFloat2(null, "i", "f"), null), "safeFloat2 failed for undefined container");
             // safeFloatN - negative paths
             Assert(java.util.Objects.equals(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "nonexistent"))), null), "safeFloatN failed for missing keys");
             Assert(java.util.Objects.equals(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "emptyString"))), null), "safeFloatN failed for empty string");
             Assert(java.util.Objects.equals(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "str"))), null), "safeFloatN failed for non-numeric string");
-            Assert(Helpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "nonexistent")), 11), 11), "safeFloatN failed for missing keys with default");
+            Assert(TestHelpers.isEqual(exchange.safeFloatN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "nonexistent")), 11), 11), "safeFloatN failed for missing keys with default");
             Assert(java.util.Objects.equals(exchange.safeFloatN(null, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), null), "safeFloatN failed for undefined container");
             Assert(java.util.Objects.equals(exchange.safeFloatN(inputList, new ArrayList<Object>(Arrays.asList(5, 6))), null), "safeFloatN failed for out-of-range list indices");
         }
@@ -382,24 +383,24 @@ public class TestSafeMethods extends BaseTest
             Object inputDict = helperDefaultInputDict();
             List<Object> inputList = new ArrayList<Object>(Arrays.asList("Hi", 2));
             // safeNumber
-            Assert(Helpers.isEqual(exchange.safeNumber(inputDict, "i", (Object) null), exchange.parseNumber(1)));
-            Assert(Helpers.isEqual(exchange.safeNumber(inputDict, "f", (Object) null), exchange.parseNumber(0.123)));
-            Assert(Helpers.isEqual(exchange.safeNumber(inputDict, "strNumber", (Object) null), exchange.parseNumber(3)));
-            Assert(Helpers.isEqual(exchange.safeNumber(inputList, 1, (Object) null), exchange.parseNumber(2)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber(inputDict, "i", (Object) null), exchange.parseNumber(1)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber(inputDict, "f", (Object) null), exchange.parseNumber(0.123)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber(inputDict, "strNumber", (Object) null), exchange.parseNumber(3)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber(inputList, 1, (Object) null), exchange.parseNumber(2)));
             Assert(java.util.Objects.equals(exchange.safeNumber(inputList, "bool", (Object) null), null));
             Assert(java.util.Objects.equals(exchange.safeNumber(inputList, "list", (Object) null), null));
             Assert(java.util.Objects.equals(exchange.safeNumber(inputList, "dict", (Object) null), null));
             Assert(java.util.Objects.equals(exchange.safeNumber(inputList, "str", (Object) null), null));
             // safeNumber2
-            Assert(Helpers.isEqual(exchange.safeNumber2(inputDict, "a", "i", (Object) null), exchange.parseNumber(1)));
-            Assert(Helpers.isEqual(exchange.safeNumber2(inputDict, "a", "f", (Object) null), exchange.parseNumber(0.123)));
-            Assert(Helpers.isEqual(exchange.safeNumber2(inputDict, "a", "strNumber", (Object) null), exchange.parseNumber(3)));
-            Assert(Helpers.isEqual(exchange.safeNumber2(inputList, 2, 1, (Object) null), exchange.parseNumber(2)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber2(inputDict, "a", "i", (Object) null), exchange.parseNumber(1)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber2(inputDict, "a", "f", (Object) null), exchange.parseNumber(0.123)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber2(inputDict, "a", "strNumber", (Object) null), exchange.parseNumber(3)));
+            Assert(TestHelpers.isEqual(exchange.safeNumber2(inputList, 2, 1, (Object) null), exchange.parseNumber(2)));
             // safeNumberN
-            Assert(Helpers.isEqual(exchange.safeNumberN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i")), (Object) null), exchange.parseNumber(1)));
-            Assert(Helpers.isEqual(exchange.safeNumberN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f")), (Object) null), exchange.parseNumber(0.123)));
-            Assert(Helpers.isEqual(exchange.safeNumberN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber")), (Object) null), exchange.parseNumber(3)));
-            Assert(Helpers.isEqual(exchange.safeNumberN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), (Object) null), exchange.parseNumber(2)));
+            Assert(TestHelpers.isEqual(exchange.safeNumberN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i")), (Object) null), exchange.parseNumber(1)));
+            Assert(TestHelpers.isEqual(exchange.safeNumberN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f")), (Object) null), exchange.parseNumber(0.123)));
+            Assert(TestHelpers.isEqual(exchange.safeNumberN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber")), (Object) null), exchange.parseNumber(3)));
+            Assert(TestHelpers.isEqual(exchange.safeNumberN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), (Object) null), exchange.parseNumber(2)));
             // safeNumberOmitZero
             Assert(java.util.Objects.equals(exchange.safeNumberOmitZero(inputDict, "zeroNumeric", (Object) null), null));
             Assert(java.util.Objects.equals(exchange.safeNumberOmitZero(inputDict, "zeroString", (Object) null), null));

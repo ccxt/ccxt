@@ -48,7 +48,7 @@ public class TestFetchMarkets extends BaseTest {
                 ((Map<Object, Object>) (Map<?, ?>) ids).put(symbol, Helpers.GetValue(market, "id"));
             } else
             {
-                Boolean isDifferent = !Helpers.isEqual((ids == null || !(symbol instanceof String) ? null : ids.get(symbol)), Helpers.GetValue(market, "id"));
+                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(symbol instanceof String) ? null : ids.get(symbol)), Helpers.GetValue(market, "id"));
                 Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchMarkets() has different ids for the same symbol: "), symbol) + " "), (ids == null || !(symbol instanceof String) ? null : ids.get(symbol))) + " "), Helpers.GetValue(market, "id")));
             }
         }

@@ -18,16 +18,16 @@ public class TestAfterConstructor extends BaseTest
             }});
             // todo: Assert (exchange.MAX_VALUE !== undefined);
             Object tokenBucket = exchange.getProperty(exchange, "tokenBucket"); // trick for uncamelcase transpilation
-            if (TestHelpers.isTrue(Helpers.isEqual(tokenBucket, null)))
+            if (TestHelpers.isTrue(TestHelpers.isEqual(tokenBucket, null)))
             {
                 tokenBucket = exchange.getProperty(exchange, "TokenBucket");
             }
-            Assert(!Helpers.isEqual(tokenBucket, null));
+            Assert(!TestHelpers.isEqual(tokenBucket, null));
             Assert("GO_SKIP_START");
             Object rateLimit = exchange.getProperty(exchange, "rateLimit");
-            Assert(Helpers.isEqual(rateLimit, 10.8));
-            Assert(Helpers.isEqual(Helpers.GetValue(tokenBucket, "delay"), 0.001));
-            Assert(Helpers.isEqual(Helpers.GetValue(tokenBucket, "refillRate"), TestHelpers.divide(1, rateLimit)));
+            Assert(TestHelpers.isEqual(rateLimit, 10.8));
+            Assert(TestHelpers.isEqual(Helpers.GetValue(tokenBucket, "delay"), 0.001));
+            Assert(TestHelpers.isEqual(Helpers.GetValue(tokenBucket, "refillRate"), TestHelpers.divide(1, rateLimit)));
             Assert("GO_SKIP_END");
             // fix decimal/integer issues across langs
             Assert(exchange.inArray(Helpers.GetValue(tokenBucket, "capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
@@ -38,20 +38,20 @@ public class TestAfterConstructor extends BaseTest
         public void helperTestSandboxState(Exchange exchange, Object... optionalArgs)
         {
             Object shouldBeEnabled = TestHelpers.getArg(optionalArgs, 0, true);
-            Assert(!Helpers.isEqual(exchange.urls, null));
+            Assert(!TestHelpers.isEqual(exchange.urls, null));
             Assert(TestHelpers.inOp(exchange.urls, "test"));
             Assert("GO_SKIP_START");
             Object isSandboxModeEnabled = exchange.getProperty(exchange, "isSandboxModeEnabled");
             if (TestHelpers.isTrue(shouldBeEnabled))
             {
                 Assert(isSandboxModeEnabled);
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.org"));
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
+                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.org"));
+                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
             } else
             {
                 Assert(!TestHelpers.isTrue(isSandboxModeEnabled));
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.com"));
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "test"), "public"), "https://example.org"));
+                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.com"));
+                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "test"), "public"), "https://example.org"));
             }
             Assert("GO_SKIP_END");
         }
@@ -107,7 +107,7 @@ public class TestAfterConstructor extends BaseTest
                     put( "BTC/USD", sampleMarket );
                 }} );
             }});
-            Assert(!Helpers.isEqual(Helpers.GetValue(exchange2.markets, "BTC/USD"), null));
+            Assert(!TestHelpers.isEqual(Helpers.GetValue(exchange2.markets, "BTC/USD"), null));
         }
         public void testAfterConstructor()
         {

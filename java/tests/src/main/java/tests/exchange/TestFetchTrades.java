@@ -90,9 +90,9 @@ public class TestFetchTrades extends BaseTest {
             String price = exchange.safeString(trade, "price");
             Object side = Helpers.GetValue(trade, "side");
             //
-            Boolean isSameTs = Helpers.isEqual(ts, lastTs);
+            Boolean isSameTs = TestHelpers.isEqual(ts, lastTs);
             Boolean isSamePrice = Precise.stringEq(price, lastPrice);
-            Boolean isSameSide = Helpers.isEqual(side, lastSide);
+            Boolean isSameSide = TestHelpers.isEqual(side, lastSide);
             // we are only interested in trades that have: same timestamp, same side, but different(!) price
             if (Boolean.TRUE.equals(isSameTs) && Boolean.TRUE.equals(isSameSide) && !Boolean.TRUE.equals(isSamePrice))
             {
