@@ -588,6 +588,9 @@ class gemini extends Exchange {
     private function do_fetch_markets_from_web($params = array()) {
         $data = Async\await($this->fetch_web_endpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>'));
         $error = $this->id . ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
+        if (gettype($data) !== 'string') {
+            throw new NotSupported($error);
+        }
         $tables = explode('tbody>', $data);
         $numTables = count($tables);
         if ($numTables < 2) {

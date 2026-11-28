@@ -1606,10 +1606,8 @@ class kraken extends Exchange {
         if ($length <= 0) {
             return array();
         }
-        $lastTrade = $trades[$length - 1];
         $lastTradeId = $this->safe_string($result, 'last');
-        $lastTrade[] = $lastTradeId;
-        $trades[$length - 1] = $lastTrade;
+        $trades[$length - 1] = $this->array_concat($trades[$length - 1], array( $lastTradeId ));
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 

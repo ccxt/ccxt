@@ -79,7 +79,8 @@ class upbit extends \ccxt\async\upbit {
                 'ticket' => $this->uuid(),
             ),
         );
-        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $channelsByHash = $this->extend(array(), $subscriptions);
+        $channelKeys = is_array($channelsByHash) ? array_keys($channelsByHash) : array();
         for ($i = 0; $i < count($channelKeys); $i++) {
             $key = $channelKeys[$i];
             $finalMessage[] = $subscriptions[$key];
@@ -430,7 +431,8 @@ class upbit extends \ccxt\async\upbit {
                 'ticket' => $this->uuid(),
             ),
         );
-        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $channelsByKey = $this->extend(array(), $subscriptions);
+        $channelKeys = is_array($channelsByKey) ? array_keys($channelsByKey) : array();
         for ($i = 0; $i < count($channelKeys); $i++) {
             $message[] = $subscriptions[$channelKeys[$i]];
         }

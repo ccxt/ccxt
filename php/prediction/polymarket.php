@@ -2852,7 +2852,7 @@ class polymarket extends Exchange {
         }
         $query = array();
         if (!$isArrayBody) {
-            $query = $this->omit($params, $this->extract_params($path));
+            $query = $this->extend(array(), $this->omit($params, $this->extract_params($path)));
         }
         $bodyValue = null;
         if ($method === 'GET') {

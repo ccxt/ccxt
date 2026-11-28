@@ -811,8 +811,8 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 if (($prevLow !== null) && ($price !== null) && ($price > $prevLow)) {
                     $low = $prevLow;
                 }
-                $volume = $this->sum($candle[5], $size);
-                $stored->append(array( $candleTimestamp, $candle[1], $high, $low, $price, $volume ));
+                $volume = $this->sum($this->safe_number($candle, 5), $size);
+                $stored->append(array( $candleTimestamp, $this->safe_number($candle, 1), $high, $low, $price, $volume ));
             }
             $client->resolve($stored, 'ohlcv::' . $symbol . '::' . $timeframe);
         }

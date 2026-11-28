@@ -134,6 +134,7 @@ class backpack extends \ccxt\async\backpack {
         $normalized = $this->market_symbols($symbols, null, false);
         $symbolsResolved = array();
         $topics = array();
+        $topicNames = array();
         $messageHashes = array();
         $apiUrls = $this->safe_dict($this->urls, 'api', array());
         $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
@@ -201,10 +202,12 @@ class backpack extends \ccxt\async\backpack {
                 $messageHashes[] = $messageHash;
             }
             $client->subscriptions[$subscriptionKey] = $subscriptions;
-            $subscriptionHashes = is_array($subscriptions) ? array_keys($subscriptions) : array();
+            $remaining = $this->extend(array(), $subscriptions);
+            $subscriptionHashes = is_array($remaining) ? array_keys($remaining) : array();
             $subscriptionsLength = count($subscriptionHashes);
             if (!$unwatch || ($subscriptionsLength === 0)) {
                 if (!$this->in_array($topic, $topics)) {
+                    $topicNames[] = $topic;
                     $topics[] = $topic;
                 }
             }
@@ -219,7 +222,7 @@ class backpack extends \ccxt\async\backpack {
             $topicsLength = count($topics);
             if ($topicsLength > 0) {
                 $request = $this->extend(array( 'method' => 'UNSUBSCRIBE', 'params' => $topics ), $payload);
-                $messageHash = 'unsubscribe:marketData:' . implode(',', $topics);
+                $messageHash = 'unsubscribe:marketData:' . implode(',', $topicNames);
                 $this->watch_multiple($url, array( $messageHash ), $request);
                 $client->resolve(true, $messageHash);
             }

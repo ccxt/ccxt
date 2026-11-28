@@ -1126,7 +1126,7 @@ class bitstamp extends Exchange {
     }
 
     public function get_market_from_trade(array $trade): array {
-        $tradeOmitted = $this->omit($trade, array(
+        $tradeOmitted = $this->extend(array(), $this->omit($trade, array(
             'fee',
             'price',
             'datetime',
@@ -1134,7 +1134,7 @@ class bitstamp extends Exchange {
             'type',
             'order_id',
             'side',
-        ));
+        )));
         $currencyIds = is_array($tradeOmitted) ? array_keys($tradeOmitted) : array();
         $numCurrencyIds = count($currencyIds);
         if ($numCurrencyIds > 2) {

@@ -989,7 +989,8 @@ class whitebit extends \ccxt\async\whitebit {
             } else {
                 // resubscribe
                 $marketIdsNew = array();
-                $marketIdsNew = is_array($subscription) ? array_keys($subscription) : array();
+                $subscribed = $this->extend(array(), $subscription);
+                $marketIdsNew = is_array($subscribed) ? array_keys($subscribed) : array();
                 if ($isNested) {
                     $marketIdsNew = array( $marketIdsNew );
                 }

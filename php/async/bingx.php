@@ -4682,10 +4682,13 @@ class bingx extends Exchange {
             $idsToParse = $clientOrderIds;
         }
         $parsedIds = array();
+        $orderIdList = array();
         for ($i = 0; $i < $idsCount; $i++) {
             $id = $this->safe_string($idsToParse, $i, '');
             $stringId = (string) $id;
             $parsedIds[] = $stringId;
+            $listId = $this->safe_string($idsToParse, $i, '');
+            $orderIdList[] = $listId;
         }
         if ($this->safe_bool($market, 'spot', false)) {
             $spotReqKey = 'orderIds';
@@ -4724,7 +4727,7 @@ class bingx extends Exchange {
             if ($areClientOrderIds) {
                 $request['clientOrderIDList'] = $this->json($parsedIds);
             } else {
-                $request['orderIdList'] = $parsedIds;
+                $request['orderIdList'] = $orderIdList;
             }
             $response = Async\await($this->swapV2PrivateDeleteTradeBatchOrders($this->extend($request, $paramsOmitted)));
             //

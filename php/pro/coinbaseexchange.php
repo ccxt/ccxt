@@ -725,8 +725,7 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
                 if (($previousSequence === null) || ($sequence > $previousSequence)) {
                     if ($type === 'match') {
                         $trade = $this->parse_ws_trade($message);
-                        $previousTrades = $this->safe_list($previousOrder, 'trades', array());
-                        $previousTrades[] = $trade;
+                        $previousTrades = $this->array_concat($this->safe_list($previousOrder, 'trades', array()), array( $trade ));
                         $previousOrder['trades'] = $previousTrades;
                         $previousOrder['lastTradeTimestamp'] = $this->safe_integer($trade, 'timestamp');
                         $totalCost = '0';

@@ -1541,7 +1541,7 @@ class nado extends \ccxt\async\nado {
         $marketId = $this->safe_string($message, 'product_id');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $granularity = $this->safe_integer($message, 'granularity');
+        $granularity = $this->safe_string($message, 'granularity');
         $timeframe = $this->find_timeframe($granularity);
         if ($timeframe === null) {
             return;

@@ -2463,7 +2463,7 @@ class gate extends \ccxt\async\gate {
     public function get_url_by_market(mixed $market): string {
         if ($this->safe_bool($market, 'contract', false)) {
             $settleKey = ($this->safe_bool($market, 'linear', false)) ? 'usdt' : 'btc';
-            $contractUrl = $this->safe_string($this->urls['api'][$market['type']], $settleKey, '');
+            $contractUrl = $this->safe_string($this->safe_dict($this->urls['api'], $market['type']), $settleKey, '');
             return $contractUrl;
         }
         $spotUrl = $this->safe_string($this->urls['api'], $market['type'], '');

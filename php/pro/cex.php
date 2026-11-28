@@ -221,7 +221,7 @@ class cex extends \ccxt\async\cex {
         //    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         //
         $tradeParts = $trade;
-        if ((gettype($trade) !== 'array' || array_keys($trade) !== array_keys(array_keys($trade)))) {
+        if (gettype($trade) === 'string') {
             $tradeParts = explode(':', $trade);
         }
         $side = $this->safe_string($tradeParts, 0);

@@ -1028,7 +1028,8 @@ class blofin extends \ccxt\async\blofin {
             $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
             $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
         } elseif (str_starts_with($channel, 'candle')) {
-            $timeframe = $this->find_timeframe(str_replace('candle', '', $channel));
+            $interval = str_replace('candle', '', $channel);
+            $timeframe = $this->find_timeframe($interval);
             if ($timeframe !== null) {
                 $this->clean_cache(array( 'topic' => 'ohlcv', 'symbolsAndTimeframes' => array( array( $symbol, $timeframe ) ) ));
             }

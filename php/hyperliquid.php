@@ -615,13 +615,15 @@ class hyperliquid extends Exchange {
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             $maxIteration = $this->sum($maxLimit, 1);
+            $dexNames = array();
             for ($i = 1; $i < $maxIteration; $i++) {
                 if ($i >= $fetchDexesLength) {
                     break;
                 }
                 $dexName = $this->safe_string($this->safe_dict($fetchDexes, $i), 'name');
-                $fetchDexesList[] = $dexName;
+                $dexNames[] = $dexName;
             }
+            $fetchDexesList = $dexNames;
         }
         $rawPromises = array();
         for ($i = 0; $i < count($fetchDexesList); $i++) {

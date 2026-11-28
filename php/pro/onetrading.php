@@ -1166,7 +1166,8 @@ class onetrading extends \ccxt\async\onetrading {
         $marketTimeframes[$timeframe] = true;
         $subscription[$marketId] = $marketTimeframes;
         $properties = array();
-        $marketIds = is_array($subscription) ? array_keys($subscription) : array();
+        $subscribed = $this->extend(array(), $subscription);
+        $marketIds = is_array($subscribed) ? array_keys($subscribed) : array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketSubscription = $this->safe_dict($subscription, $marketIds[$i], array());
             $marketIdtimeframes = is_array($marketSubscription) ? array_keys($marketSubscription) : array();
@@ -1234,9 +1235,9 @@ class onetrading extends \ccxt\async\onetrading {
         $marketId = $this->safe_string($message, 'instrument_code');
         $symbol = $this->safe_symbol($marketId);
         $dateTime = $this->safe_string($message, 'time');
-        $timeframeId = $this->safe_dict($message, 'granularity');
+        $timeframeId = $this->safe_dict($message, 'granularity', array());
         $timeframes = $this->safe_dict($this->options, 'timeframes', array());
-        $timeframe = $this->find_timeframe($timeframeId, $timeframes);
+        $timeframe = $this->find_timeframe_by_granularity($timeframeId, $timeframes);
         $channel = 'ohlcv.' . $symbol . '.' . $timeframe;
         $parsed = array(
             $this->parse8601($dateTime),
@@ -1259,10 +1260,10 @@ class onetrading extends \ccxt\async\onetrading {
         $client->resolve($stored, $channel);
     }
 
-    public function find_timeframe(mixed $timeframe, ?array $timeframes = null): ?string {
+    public function find_timeframe_by_granularity(array $timeframe, ?array $timeframes = null): ?string {
         $timeframesResolved = ($timeframes === null) ? $this->timeframes : $timeframes;
         if ($timeframesResolved === null) {
-            throw new ArgumentsRequired($this->id . ' findTimeframe() timeframes is required');
+            throw new ArgumentsRequired($this->id . ' findTimeframeByGranularity() timeframes is required');
         }
         $unit = $this->safe_string($timeframe, 'unit');
         $period = $this->safe_string($timeframe, 'period');
@@ -1433,7 +1434,8 @@ class onetrading extends \ccxt\async\onetrading {
             $subscription[$marketId] = true;
         }
         $request['type'] = $type;
-        $instrumentCodes = is_array($subscription) ? array_keys($subscription) : array();
+        $subscribed = $this->extend(array(), $subscription);
+        $instrumentCodes = is_array($subscribed) ? array_keys($subscribed) : array();
         $channel = $this->extend($this->safe_dict($this->safe_list($request, 'channels', array()), 0, array()), array( 'instrument_codes' => $instrumentCodes ));
         $request['channels'] = array( $channel );
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $subscriptionHash, $subscription));

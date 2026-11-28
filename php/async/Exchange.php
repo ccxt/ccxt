@@ -1049,12 +1049,12 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $result;
     }
 
-    public function find_timeframe(mixed $timeframe, ?array $timeframes = null) {
+    public function find_timeframe(?string $timeframe, ?array $timeframes = null) {
         $timeframesResolved = ($timeframes === null) ? $this->timeframes : $timeframes;
         $keys = is_array($timeframesResolved) ? array_keys($timeframesResolved) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($timeframesResolved[$key] === $timeframe) {
+            if ($this->safe_string($timeframesResolved, $key) === $timeframe) {
                 return $key;
             }
         }
@@ -2499,6 +2499,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         $parseSide = $side === null;
         $shouldParseFees = $parseFee || $parseFees;
         $fees = $this->safe_list($orderDict, 'fees', array());
+        $tradeFeeCopies = array();
         $trades = array();
         $isTriggerOrSLTpOrder = (($this->safe_string($orderDict, 'triggerPrice') !== null || ($this->safe_string($orderDict, 'stopLossPrice') !== null)) || ($this->safe_string($orderDict, 'takeProfitPrice') !== null));
         if ($parseFilled || $parseCost || $shouldParseFees) {
@@ -2565,12 +2566,12 @@ class BaseExchange extends \ccxt\BaseExchange {
                         if ($tradeFees !== null) {
                             for ($j = 0; $j < count($tradeFees); $j++) {
                                 $tradeFee = $tradeFees[$j];
-                                $fees[] = $this->extend(array(), $tradeFee);
+                                $tradeFeeCopies[] = $this->extend(array(), $tradeFee);
                             }
                         } else {
                             $tradeFee = $this->safe_value($trade, 'fee');
                             if ($tradeFee !== null) {
-                                $fees[] = $this->extend(array(), $tradeFee);
+                                $tradeFeeCopies[] = $this->extend(array(), $tradeFee);
                             }
                         }
                     }
@@ -2578,6 +2579,7 @@ class BaseExchange extends \ccxt\BaseExchange {
             }
         }
         if ($shouldParseFees) {
+            $fees = $this->array_concat($fees, $tradeFeeCopies);
             $reducedFees = $fees;
             if ($this->reduceFees) {
                 $reducedFees = $this->reduce_fees_by_currency($fees);
@@ -2596,9 +2598,10 @@ class BaseExchange extends \ccxt\BaseExchange {
                 if (is_array($feeCopy) && array_key_exists('rate' ?? '', $feeCopy)) {
                     $feeCopy['rate'] = $this->safe_number($feeCopy, 'rate');
                 }
-                $reducedFees[] = $feeCopy;
+                $orderDict['fees'] = array( $feeCopy );
+            } else {
+                $orderDict['fees'] = $reducedFees;
             }
-            $orderDict['fees'] = $reducedFees;
             if ($parseFee && ($reducedLength === 1)) {
                 $orderDict['fee'] = $reducedFees[0];
             }

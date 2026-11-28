@@ -1229,6 +1229,7 @@ class paradex extends \ccxt\async\paradex {
         $url = $this->get_ws_url();
         $client = $this->client($url);
         $marketIds = array();
+        $removedIds = array();
         $subscribeHashes = array();
         $subMessageHashes = array();
         for ($i = 0; $i < $symbolsLength; $i++) {
@@ -1236,6 +1237,7 @@ class paradex extends \ccxt\async\paradex {
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
             $marketIds[] = $marketId;
+            $removedIds[] = $marketId;
             $subscribeHashes[] = $channel . '.' . $marketId;
             $subMessageHashes[] = $channel . '.' . $symbol;
         }
@@ -1276,7 +1278,7 @@ class paradex extends \ccxt\async\paradex {
             'method' => 'modify_subscription',
             'params' => array(
                 'channel' => $channel,
-                'remove' => $marketIds,
+                'remove' => $removedIds,
             ),
         );
         $subscription = array(

@@ -675,7 +675,7 @@ class kraken extends \ccxt\async\kraken {
         if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
             $this->ohlcvs[$symbol] = array();
         }
-        $interval = $this->safe_integer($first, 'interval');
+        $interval = $this->safe_string($first, 'interval');
         $timeframe = $this->find_timeframe($interval);
         $messageHash = $this->get_message_hash('ohlcv', null, $symbol);
         $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
@@ -1866,10 +1866,10 @@ class kraken extends \ccxt\async\kraken {
             $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
             $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
         } elseif ($channel === 'ohlc') {
-            $interval = $this->safe_integer($result, 'interval');
+            $interval = $this->safe_string($result, 'interval');
             $timeframe = $this->find_timeframe($interval);
             $subMessageHash = $this->get_message_hash('ohlcv', null, $symbol);
-            $unsubMessageHash = 'unsubscribe:' . $this->get_message_hash('ohlcv', $this->number_to_string($interval), $symbol);
+            $unsubMessageHash = 'unsubscribe:' . $this->get_message_hash('ohlcv', $interval, $symbol);
             $this->clean_cache(array( 'topic' => 'ohlcv', 'symbolsAndTimeframes' => array( array( $symbol, $timeframe ) ) ));
             $this->clean_unsubscription($client, $subMessageHash, $unsubMessageHash);
         }
