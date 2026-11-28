@@ -48,8 +48,8 @@ type ClientInterface interface {
 	GetRejections() map[string]any
 	GetLastPong() any
 	SetLastPong(lastPong any)
-	GetKeepAlive() any
-	SetKeepAlive(keepAlive any)
+	GetKeepAlive() int64
+	SetKeepAlive(keepAlive *int64)
 	GetFutures() map[string]*Future
 	FutureHas(key any) bool
 	FutureGet(key any) any
@@ -83,11 +83,11 @@ type Client struct {
 
 	Error error // last error, nil if connection considered healthy
 
-	Connected             any  // *Future             		// signal channel for connection established
-	Disconnected          any  // *Future             	// future for disconnection
-	KeepAlive             any  // number in milliseconds or seconds
-	ConnectionTimeout     any  // e.g. *time.Timer or context.CancelFunc
-	Verbose               bool // default false
+	Connected             any   // *Future             		// signal channel for connection established
+	Disconnected          any   // *Future             	// future for disconnection
+	KeepAlive             int64 // ping-pong rate in milliseconds, 0 disables it
+	ConnectionTimeout     any   // e.g. *time.Timer or context.CancelFunc
+	Verbose               bool  // default false
 	DecompressBinary      bool
 	IsMock                bool                                      // static ws tests: transport is stubbed, sends are recorded
 	MockSentMessages      []any                                     // frames recorded in mock mode; read via MockSent
@@ -725,10 +725,14 @@ func (this *Client) GetLastPong() any {
 func (this *Client) SetLastPong(lastPong any) {
 	this.storeCall(storePongSet, "", lastPong)
 }
-func (this *Client) SetKeepAlive(keepAlive any) {
-	this.KeepAlive = keepAlive
+func (this *Client) SetKeepAlive(keepAlive *int64) {
+	if keepAlive == nil {
+		this.KeepAlive = 0
+		return
+	}
+	this.KeepAlive = *keepAlive
 }
-func (this *Client) GetKeepAlive() any {
+func (this *Client) GetKeepAlive() int64 {
 	return this.KeepAlive
 }
 

@@ -239,8 +239,8 @@ func (this *WSClient) connectOnce(estimate func() int) error {
 }
 
 func (this *WSClient) SetPingInterval() {
-	if derefScalar(this.KeepAlive).(int64) > 0 {
-		ticker := time.NewTicker(time.Duration(derefScalar(this.KeepAlive).(int64)) * time.Millisecond)
+	if this.KeepAlive > 0 {
+		ticker := time.NewTicker(time.Duration(this.KeepAlive) * time.Millisecond)
 		this.PingInterval = ticker
 		go func() {
 			defer ticker.Stop() // Ensure ticker is stopped when goroutine exits
@@ -257,7 +257,7 @@ func (this *WSClient) SetPingInterval() {
 }
 
 func (this *WSClient) OnPingInterval() {
-	if derefScalar(this.KeepAlive).(int64) > 0 {
+	if this.KeepAlive > 0 {
 		if derefScalar(this.IsConnected).(bool) == true {
 			now := time.Now().UnixNano() / int64(time.Millisecond)
 			lastPong := this.GetLastPong()
@@ -272,7 +272,7 @@ func (this *WSClient) OnPingInterval() {
 					maxPingPongMisses = misses
 				}
 			}
-			if (lastPongVal + derefScalar(this.KeepAlive).(int64)*int64(maxPingPongMisses)) < now {
+			if (lastPongVal + this.KeepAlive*int64(maxPingPongMisses)) < now {
 				err := RequestTimeout("Connection to " + this.Url + " timed out due to a ping-pong keepalive missing on time")
 				this.OnError(err)
 			} else {
@@ -386,10 +386,10 @@ func (this *WSClient) GetLastPong() any {
 func (this *WSClient) SetLastPong(lastPong any) {
 	this.Client.SetLastPong(lastPong)
 }
-func (this *WSClient) GetKeepAlive() any {
+func (this *WSClient) GetKeepAlive() int64 {
 	return this.Client.GetKeepAlive()
 }
-func (this *WSClient) SetKeepAlive(keepAlive any) {
+func (this *WSClient) SetKeepAlive(keepAlive *int64) {
 	this.Client.SetKeepAlive(keepAlive)
 }
 func (this *WSClient) GetFutures() map[string]*Future {

@@ -220,7 +220,7 @@ func roundToDecimalPlaces(num float64, decimalPlaces int) float64 {
 	return math.Round(num*shift) / shift
 }
 
-func (this *BaseExchange) DecimalToPrecision(value any, roundingMode any, numPrecisionDigits any, args ...int) string {
+func (this *BaseExchange) DecimalToPrecision(value any, roundingMode int64, numPrecisionDigits any, args ...int) string {
 	countingMode := DECIMAL_PLACES
 	if len(args) > 0 {
 		countingMode = args[0]
@@ -232,8 +232,7 @@ func (this *BaseExchange) DecimalToPrecision(value any, roundingMode any, numPre
 	return this._decimalToPrecision(value, roundingMode, numPrecisionDigits, countingMode, paddingMode)
 }
 
-func (this *BaseExchange) _decimalToPrecision(x any, roundingMode2, numPrecisionDigits2 any, countMode int, paddingMode int) string {
-	roundingMode := int(ParseInt(roundingMode2))
+func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrecisionDigits2 any, countMode int, paddingMode int) string {
 	numPrecisionDigits := ToFloat64(numPrecisionDigits2)
 
 	if countMode == TICK_SIZE && numPrecisionDigits < 0 {

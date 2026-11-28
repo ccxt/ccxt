@@ -5732,6 +5732,8 @@ const GO_PREDICTION_STRUCT_FIELDS: [string, string][] = [ [ 'BaseExchange', '' ]
 const GO_PREDICTION_MAP_FIELDS: string[] = GO_PREDICTION_STRUCT_FIELDS.filter ((f) => f[1] === 'map[string]any').map ((f) => f[0]);
 const GO_UNIFIED_INT64_PARAMS: { [method: string]: number[] } = { 'setLeverage': [ 0 ], 'cancelAllOrdersAfter': [ 0 ], 'createAuthToken': [ 0 ], 'findNearestCeiling': [ 1 ] };
 GO_UNIFIED_INT64_PARAMS['futuresTransfer'] = [ 2 ];
+// decimalToPrecision's rounding mode is one of the integer constants (or a defaulted safeInteger read of an option)
+GO_UNIFIED_INT64_PARAMS['decimalToPrecision'] = [ 1 ];
 const GO_UNIFIED_FLOAT64_PARAMS: { [method: string]: number[] } = goGroupedTable ([
     [ [0], 'isRoundNumber' ],
     [ [1], 'createLimitBuyOrder createLimitBuyOrderWs createLimitSellOrder createLimitSellOrderWs createMarketBuyOrder createMarketBuyOrderWs'

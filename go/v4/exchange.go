@@ -246,7 +246,7 @@ const (
 	TICK_SIZE          int = 4
 )
 
-const TRUNCATE int = 0
+const TRUNCATE = 0
 
 const (
 	NO_PADDING        = 5

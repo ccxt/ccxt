@@ -66,12 +66,12 @@ func (p *PreciseStruct) Mul(other *PreciseStruct) *PreciseStruct {
 	return NewPrecise(integer.String(), decimals)
 }
 
-func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...any) *PreciseStruct {
-	precision := int64(18)
+func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...int) *PreciseStruct {
+	precision := 18
 	if len(precision2) > 0 {
-		precision = ParseInt(precision2[0])
+		precision = precision2[0]
 	}
-	distance := precision - int64(p.Decimals) + int64(other.Decimals)
+	distance := precision - p.Decimals + other.Decimals
 	var numerator *big.Int
 
 	if distance == 0 {
@@ -85,7 +85,7 @@ func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...any) *PreciseStr
 		numerator = new(big.Int).Mul(p.integer, exponent)
 	}
 	result := new(big.Int).Quo(numerator, other.integer)
-	return NewPrecise(result.String(), int(precision))
+	return NewPrecise(result.String(), precision)
 }
 
 func (p *PreciseStruct) Add(other *PreciseStruct) *PreciseStruct {
@@ -250,7 +250,7 @@ func StringMul(string1, string2 any) *string {
 	return &res
 }
 
-func StringDiv(string1, string2 any, precision ...any) *string {
+func StringDiv(string1, string2 any, precision ...int) *string {
 	string1, string2 = derefScalar(string1), derefScalar(string2)
 	if string1 == nil || string2 == nil {
 		return nil
@@ -414,7 +414,7 @@ func (e *PreciseStruct) StringMul(string1, string2 any) *string {
 	return StringMul(derefScalar(string1), derefScalar(string2))
 }
 
-func (e *PreciseStruct) StringDiv(string1, string2 any, precision ...any) *string {
+func (e *PreciseStruct) StringDiv(string1, string2 any, precision ...int) *string {
 	return StringDiv(derefScalar(string1), derefScalar(string2), precision...)
 }
 

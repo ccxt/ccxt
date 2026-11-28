@@ -267,7 +267,7 @@ func TestNumber() {
 	Assert(IsEqual(ccxt.Precise.StringMul(y, a), "6969690000000000000"))
 	Assert(IsEqual(ccxt.Precise.StringMul(a, y), "6969690000000000000"))
 	Assert(IsEqual(ccxt.Precise.StringDiv(y, a), "696.969"))
-	Assert(IsEqual(ccxt.Precise.StringDiv(y, a, OpNeg(1)), "690"))
+	Assert(IsEqual(ccxt.Precise.StringDiv(y, a, -1), "690"))
 	Assert(IsEqual(ccxt.Precise.StringDiv(y, a, 0), "696"))
 	Assert(IsEqual(ccxt.Precise.StringDiv(y, a, 1), "696.9"))
 	Assert(IsEqual(ccxt.Precise.StringDiv(y, a, 2), "696.96"))
