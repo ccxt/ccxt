@@ -105,7 +105,8 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         List<Object> finalMessage = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "ticket", Upbit.this.uuid() );
 }}));
-        List<String> channelKeys = new ArrayList<String>(subscriptions.keySet());
+        Map<String, Object> channelsByHash = this.extend(new HashMap<String, Object>() {{}}, subscriptions);
+        List<String> channelKeys = new ArrayList<String>(channelsByHash.keySet());
         for (var i = 0; i < channelKeys.size(); i++)
         {
             String key = (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i));
@@ -509,7 +510,8 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         List<Object> message = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "ticket", Upbit.this.uuid() );
 }}));
-        List<String> channelKeys = new ArrayList<String>(subscriptions.keySet());
+        Map<String, Object> channelsByKey = this.extend(new HashMap<String, Object>() {{}}, subscriptions);
+        List<String> channelKeys = new ArrayList<String>(channelsByKey.keySet());
         for (var i = 0; i < channelKeys.size(); i++)
         {
             message.add((subscriptions == null || (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i)) == null ? null : subscriptions.get((channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i)))));

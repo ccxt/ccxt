@@ -1717,7 +1717,7 @@ public class Bitstamp extends BitstampApi
 
     public Map<String, Object> getMarketFromTrade(Map<String, Object> trade)
     {
-        Map<String, Object> tradeOmitted = this.omit(trade, new ArrayList<Object>(Arrays.asList("fee", "price", "datetime", "tid", "type", "order_id", "side")));
+        Map<String, Object> tradeOmitted = this.extend(new HashMap<String, Object>() {{}}, this.omit(trade, new ArrayList<Object>(Arrays.asList("fee", "price", "datetime", "tid", "type", "order_id", "side"))));
         List<String> currencyIds = new ArrayList<String>(tradeOmitted.keySet());
         Integer numCurrencyIds = currencyIds.size();
         if ((numCurrencyIds != null && numCurrencyIds > 2))

@@ -1002,8 +1002,8 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
                 {
                     low = prevLow;
                 }
-                Object volume = this.sum(Helpers.GetValue(candle, 5), size);
-                stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, Helpers.GetValue(candle, 1), high, low, price, volume)));
+                Object volume = this.sum(this.safeNumber(candle, 5, null), size);
+                stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, this.safeNumber(candle, 1, null), high, low, price, volume)));
             }
             client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
         }

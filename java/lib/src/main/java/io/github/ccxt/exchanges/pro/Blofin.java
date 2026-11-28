@@ -1237,7 +1237,8 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
             this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
         } else if (channel.startsWith("candle"))
         {
-            String timeframe = this.findTimeframe(channel.replaceFirst("candle", ""), null);
+            String interval = channel.replaceFirst("candle", "");
+            String timeframe = this.findTimeframe(interval, null);
             if (!java.util.Objects.equals(timeframe, null))
             {
                 HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();

@@ -1144,7 +1144,8 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit
             {
                 // resubscribe
                 List<Object> marketIdsNew = new ArrayList<Object>(Arrays.asList());
-                marketIdsNew = new ArrayList<Object>(subscription.keySet());
+                Map<String, Object> subscribed = this.extend(new HashMap<String, Object>() {{}}, subscription);
+                marketIdsNew = new ArrayList<Object>(subscribed.keySet());
                 if (java.util.Objects.requireNonNullElse(isNested, false))
                 {
                     marketIdsNew = new ArrayList<Object>(Arrays.asList(marketIdsNew));

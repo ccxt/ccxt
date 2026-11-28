@@ -3918,7 +3918,7 @@ public class Bithumb extends BithumbApi
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
         String url = (this.implodeHostname(apiUrl) + endpoint);
-        Map<String, Object> query = (Map<String, Object>) this.omit(parameters, this.extractParams(path));
+        Map<String, Object> query = this.extend(new HashMap<String, Object>() {{}}, this.omit(parameters, this.extractParams(path)));
         List<String> queryKeys = new ArrayList<String>(query.keySet());
         Integer queryKeysLength = queryKeys.size();
         Boolean hasQuery = ((queryKeysLength != null && queryKeysLength > 0));

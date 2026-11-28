@@ -1098,7 +1098,7 @@ public class Bitopro extends BitoproApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         List<Object> firstCandle = this.safeList(candles, 0, new ArrayList<Object>(Arrays.asList()));
         List<Object> copyFrom = firstCandle;
-        Object timestamp = null;
+        Long timestamp = null;
         if (java.util.Objects.equals(since, null))
         {
             timestamp = this.safeInteger(firstCandle, 0);
@@ -1111,7 +1111,7 @@ public class Bitopro extends BitoproApi
         Integer resultLength = 0;
         while (((limit != null && (resultLength == null || resultLength < limit))) && ((candleLength != null && (i == null || i < candleLength))))
         {
-            if (Helpers.isEqual(this.safeInteger(this.safeList(candles, i, new ArrayList<Object>(Arrays.asList())), 0), timestamp))
+            if (java.util.Objects.equals(this.safeInteger(this.safeList(candles, i, new ArrayList<Object>(Arrays.asList())), 0), timestamp))
             {
                 result.add(this.safeList(candles, i, new ArrayList<Object>(Arrays.asList())));
                 i = (i + 1L);

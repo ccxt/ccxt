@@ -2895,7 +2895,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         if (Boolean.TRUE.equals(this.safeBool(market, "contract", false)))
         {
             String settleKey = ((Boolean.TRUE.equals((this.safeBool(market, "linear", false))))) ? "usdt" : "btc";
-            String contractUrl = this.safeString(Helpers.GetValue(this.urls.get("api"), market.get("type")), settleKey, "");
+            String contractUrl = this.safeString(this.safeDict(this.urls.get("api"), market.get("type"), null), settleKey, "");
             return contractUrl;
         }
         String spotUrl = this.safeString(this.urls.get("api"), market.get("type"), "");

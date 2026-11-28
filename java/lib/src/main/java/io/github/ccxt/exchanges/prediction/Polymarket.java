@@ -3577,10 +3577,10 @@ public class Polymarket extends PolymarketApi
             Integer paramsListLength = ((List<?>)paramsList).size();
             isArrayBody = (paramsListLength != null && paramsListLength > 0);
         }
-        Object query = new HashMap<String, Object>() {{}};
+        Map<String, Object> query = new HashMap<String, Object>() {{}};
         if (!Boolean.TRUE.equals(isArrayBody))
         {
-            query = this.omit(parameters, this.extractParams(path));
+            query = this.extend(new HashMap<String, Object>() {{}}, this.omit(parameters, this.extractParams(path)));
         }
         String bodyValue = null;
         if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
@@ -3589,10 +3589,10 @@ public class Polymarket extends PolymarketApi
             // comma-joined ids); scalar-only queries keep the plain encoder — the repeat
             // encoder capitalizes booleans ("False") under the C# base
             Boolean hasArrayParam = false;
-            List<String> queryKeys = new ArrayList<String>(((Map<String, Object>)query).keySet());
+            List<String> queryKeys = new ArrayList<String>(query.keySet());
             for (var i = 0; i < queryKeys.size(); i++)
             {
-                if ((Helpers.GetValue(query, (queryKeys == null || i < 0 || i >= queryKeys.size() ? null : queryKeys.get(i))) instanceof List))
+                if (((query == null || (queryKeys == null || i < 0 || i >= queryKeys.size() ? null : queryKeys.get(i)) == null ? null : query.get((queryKeys == null || i < 0 || i >= queryKeys.size() ? null : queryKeys.get(i)))) instanceof List))
                 {
                     hasArrayParam = true;
                 }
@@ -3614,7 +3614,7 @@ public class Polymarket extends PolymarketApi
             bodyValue = this.json(parameters);
         } else
         {
-            List<String> queryKeys = new ArrayList<String>(((Map<String, Object>)query).keySet());
+            List<String> queryKeys = new ArrayList<String>(query.keySet());
             Integer queryKeysLength = queryKeys.size();
             if ((queryKeysLength != null && queryKeysLength > 0))
             {

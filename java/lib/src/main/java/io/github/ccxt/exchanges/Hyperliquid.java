@@ -728,6 +728,7 @@ public class Hyperliquid extends HyperliquidApi
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             Long maxIteration = (maxLimit + 1L);
+            List<Object> dexNames = new ArrayList<Object>(Arrays.asList());
             for (var i = 1; (maxIteration != null && i < maxIteration); i++)
             {
                 if ((fetchDexesLength == null || i >= fetchDexesLength))
@@ -735,8 +736,9 @@ public class Hyperliquid extends HyperliquidApi
                     break;
                 }
                 String dexName = this.safeString(this.safeDict(fetchDexes, i, null), "name");
-                fetchDexesList.add(dexName);
+                dexNames.add(dexName);
             }
+            fetchDexesList = dexNames;
         }
         List<CompletableFuture<?>> rawPromises = new ArrayList<CompletableFuture<?>>();
         for (var i = 0; i < fetchDexesList.size(); i++)

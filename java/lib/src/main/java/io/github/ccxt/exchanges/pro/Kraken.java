@@ -774,7 +774,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
         {
             this.ohlcvs.put(symbol, new HashMap<String, Object>() {{}});
         }
-        Long interval = this.safeInteger(first, "interval");
+        String interval = this.safeString(first, "interval");
         String timeframe = ((String)this.findTimeframe(interval, null));
         String messageHash = this.getMessageHash("ohlcv", null, symbol);
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) this.safeValue(this.safeDict(this.ohlcvs, symbol, null), timeframe);
@@ -2113,10 +2113,10 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
             this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
         } else if (java.util.Objects.equals(channel, "ohlc"))
         {
-            Long interval = this.safeInteger(result, "interval");
+            String interval = this.safeString(result, "interval");
             String timeframe = this.findTimeframe(interval, null);
             String subMessageHash = this.getMessageHash("ohlcv", null, symbol);
-            String unsubMessageHash = ("unsubscribe:" + this.getMessageHash("ohlcv", this.numberToString(interval), symbol));
+            String unsubMessageHash = ("unsubscribe:" + this.getMessageHash("ohlcv", interval, symbol));
             this.cleanCache(new HashMap<String, Object>() {{
                 put( "topic", "ohlcv" );
                 put( "symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(symbol, timeframe)))) );

@@ -5179,14 +5179,14 @@ public Map<String, Object> describe()
         return result;
     }
 
-    public String findTimeframe(Object timeframe, Object timeframes)
+    public String findTimeframe(String timeframe, Object timeframes)
     {
         Map<String, Object> timeframesResolved = (Map<String, Object>) ((((java.util.Objects.equals(timeframes, null)))) ? this.timeframes : timeframes);
         List<String> keys = new ArrayList<String>(timeframesResolved.keySet());
         for (var i = 0; i < keys.size(); i++)
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            if (Helpers.isEqual((timeframesResolved == null || key == null ? null : timeframesResolved.get(key)), timeframe))
+            if (java.util.Objects.equals(this.safeString(timeframesResolved, key), timeframe))
             {
                 return key;
             }
@@ -7007,6 +7007,7 @@ public Map<String, Object> describe()
         Boolean parseSide = java.util.Objects.equals(side, null);
         Boolean shouldParseFees = Boolean.TRUE.equals(parseFee) || Boolean.TRUE.equals(parseFees);
         List<Object> fees = this.safeList(orderDict, "fees", new ArrayList<Object>(Arrays.asList()));
+        List<Object> tradeFeeCopies = new ArrayList<Object>(Arrays.asList());
         List<Object> trades = new ArrayList<Object>(Arrays.asList());
         Boolean isTriggerOrSLTpOrder = ((!java.util.Objects.equals(this.safeString(orderDict, "triggerPrice"), null) || (!java.util.Objects.equals(this.safeString(orderDict, "stopLossPrice"), null))) || (!java.util.Objects.equals(this.safeString(orderDict, "takeProfitPrice"), null)));
         if (Boolean.TRUE.equals(parseFilled) || Boolean.TRUE.equals(parseCost) || Boolean.TRUE.equals(shouldParseFees))
@@ -7094,14 +7095,14 @@ public Map<String, Object> describe()
                             for (var j = 0; j < tradeFees.size(); j++)
                             {
                                 Object tradeFee = (tradeFees == null || j < 0 || j >= tradeFees.size() ? null : tradeFees.get(j));
-                                fees.add(this.extend(new HashMap<String, Object>() {{}}, tradeFee));
+                                tradeFeeCopies.add(this.extend(new HashMap<String, Object>() {{}}, tradeFee));
                             }
                         } else
                         {
                             Object tradeFee = this.safeValue(trade, "fee");
                             if (!java.util.Objects.equals(tradeFee, null))
                             {
-                                fees.add(this.extend(new HashMap<String, Object>() {{}}, tradeFee));
+                                tradeFeeCopies.add(this.extend(new HashMap<String, Object>() {{}}, tradeFee));
                             }
                         }
                     }
@@ -7110,6 +7111,7 @@ public Map<String, Object> describe()
         }
         if (Boolean.TRUE.equals(shouldParseFees))
         {
+            fees = this.arrayConcat(fees, tradeFeeCopies);
             List<Object> reducedFees = fees;
             if (this.reduceFees)
             {
@@ -7133,9 +7135,11 @@ public Map<String, Object> describe()
                 {
                     feeCopy.put("rate", BaseExchange.this.safeNumber(feeCopy, "rate", null));
                 }
-                reducedFees.add(feeCopy);
+                orderDict.put("fees", new ArrayList<Object>(Arrays.asList(feeCopy)));
+            } else
+            {
+                orderDict.put("fees", reducedFees);
             }
-            orderDict.put("fees", reducedFees);
             if (Boolean.TRUE.equals(parseFee) && (java.util.Objects.equals(reducedLength, 1)))
             {
                 orderDict.put("fee", (reducedFees == null || 0 >= ((List<?>)reducedFees).size() ? null : ((List<?>)reducedFees).get(0)));

@@ -253,7 +253,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
         //    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         //
         Object tradeParts = trade;
-        if (!(trade instanceof List))
+        if ((trade instanceof String))
         {
             tradeParts = new ArrayList<Object>(Arrays.asList(((String)((String)trade)).split(java.util.regex.Pattern.quote(":"))));
         }

@@ -174,6 +174,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
         List<String> normalized = this.marketSymbols(symbols, null, false, false, false);
         List<String> symbolsResolved = new ArrayList<String>(Arrays.asList());
         List<String> topics = new ArrayList<String>(Arrays.asList());
+        List<String> topicNames = new ArrayList<String>(Arrays.asList());
         List<Object> messageHashes = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> apiUrls = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
         Map<String, Object> wsUrls = this.safeDict(apiUrls, "ws", new HashMap<String, Object>() {{}});
@@ -265,12 +266,14 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
                 messageHashes.add(messageHash);
             }
             client.subscriptions.put(subscriptionKey, subscriptions);
-            List<String> subscriptionHashes = new ArrayList<String>(subscriptions.keySet());
+            Map<String, Object> remaining = this.extend(new HashMap<String, Object>() {{}}, subscriptions);
+            List<String> subscriptionHashes = new ArrayList<String>(remaining.keySet());
             Integer subscriptionsLength = subscriptionHashes.size();
             if (!Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(unwatch, false)) || (java.util.Objects.equals(subscriptionsLength, 0)))
             {
                 if (!this.inArray(topic, topics))
                 {
+                    topicNames.add(topic);
                     topics.add(topic);
                 }
             }
@@ -291,7 +294,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
                     put( "method", "UNSUBSCRIBE" );
                     put( "params", topics );
                 }}, payload);
-                String messageHash = ("unsubscribe:marketData:" + String.join(",", (List<String>)topics));
+                String messageHash = ("unsubscribe:marketData:" + String.join(",", (List<String>)topicNames));
                 this.watchMultiple(url, new ArrayList<Object>(Arrays.asList(messageHash)), request, null, null);
                 client.resolve(true, messageHash);
             }

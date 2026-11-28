@@ -1824,7 +1824,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         String marketId = this.safeString(message, "product_id");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
-        Long granularity = this.safeInteger(message, "granularity");
+        String granularity = this.safeString(message, "granularity");
         String timeframe = this.findTimeframe(granularity, null);
         if (java.util.Objects.equals(timeframe, null))
         {

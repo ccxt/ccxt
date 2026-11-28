@@ -852,8 +852,7 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
                     if (java.util.Objects.equals(type, "match"))
                     {
                         Map<String, Object> trade = this.parseWsTrade(message, null);
-                        List<Object> previousTrades = this.safeList(previousOrder, "trades", new ArrayList<Object>(Arrays.asList()));
-                        previousTrades.add(trade);
+                        List<Object> previousTrades = this.arrayConcat(this.safeList(previousOrder, "trades", new ArrayList<Object>(Arrays.asList())), new ArrayList<Object>(Arrays.asList(trade)));
                         previousOrder.put("trades", previousTrades);
                         previousOrder.put("lastTradeTimestamp", this.safeInteger(trade, "timestamp"));
                         String totalCost = "0";

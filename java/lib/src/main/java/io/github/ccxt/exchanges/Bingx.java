@@ -5245,11 +5245,14 @@ public class Bingx extends BingxApi
             idsToParse = clientOrderIds;
         }
         List<String> parsedIds = new ArrayList<String>(Arrays.asList());
+        List<String> orderIdList = new ArrayList<String>(Arrays.asList());
         for (var i = 0; (idsCount != null && i < idsCount); i++)
         {
             String id = this.safeString(idsToParse, i, "");
             String stringId = String.valueOf(id);
             parsedIds.add(stringId);
+            String listId = this.safeString(idsToParse, i, "");
+            orderIdList.add(listId);
         }
         Map<String, Object> response = null;
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
@@ -5268,7 +5271,7 @@ public class Bingx extends BingxApi
                 request.put("clientOrderIDList", this.json(parsedIds));
             } else
             {
-                request.put("orderIdList", parsedIds);
+                request.put("orderIdList", orderIdList);
             }
             response = (this.swapV2PrivateDeleteTradeBatchOrders(this.extend(request, paramsOmitted))).join();
         }

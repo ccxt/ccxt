@@ -1457,6 +1457,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         String url = this.getWsUrl();
         Client client = this.client(url);
         List<String> marketIds = new ArrayList<String>(Arrays.asList());
+        List<String> removedIds = new ArrayList<String>(Arrays.asList());
         List<String> subscribeHashes = new ArrayList<String>(Arrays.asList());
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
         for (var i = 0; (symbolsLength != null && i < symbolsLength); i++)
@@ -1465,6 +1466,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             Map<String, Object> market = this.market(symbol);
             String marketId = this.safeString(market, "id", "");
             marketIds.add(marketId);
+            removedIds.add(marketId);
             subscribeHashes.add(((channel + ".") + marketId));
             subMessageHashes.add(((channel + ".") + symbol));
         }
@@ -1512,7 +1514,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         request.put("method", "modify_subscription");
         HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
         mapLiteral1.put("channel", channel);
-        mapLiteral1.put("remove", marketIds);
+        mapLiteral1.put("remove", removedIds);
         request.put("params", mapLiteral1);
         Map<String, Object> subscription = new HashMap<String, Object>() {{
             put( "topic", "ticker" );

@@ -1253,7 +1253,8 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
         marketTimeframes.put((String)java.util.Objects.requireNonNullElse(timeframe, "1m"), true);
         subscription.put(marketId, marketTimeframes);
         List<Object> properties = new ArrayList<Object>(Arrays.asList());
-        List<String> marketIds = new ArrayList<String>(subscription.keySet());
+        Map<String, Object> subscribed = this.extend(new HashMap<String, Object>() {{}}, subscription);
+        List<String> marketIds = new ArrayList<String>(subscribed.keySet());
         for (var i = 0; i < marketIds.size(); i++)
         {
             Map<String, Object> marketSubscription = this.safeDict(subscription, (marketIds == null || i < 0 || i >= marketIds.size() ? null : marketIds.get(i)), new HashMap<String, Object>() {{}});
@@ -1322,9 +1323,9 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
         String marketId = this.safeString(message, "instrument_code");
         String symbol = this.safeSymbol(marketId, null, null, null);
         String dateTime = this.safeString(message, "time");
-        Map<String, Object> timeframeId = this.safeDict(message, "granularity", null);
+        Map<String, Object> timeframeId = this.safeDict(message, "granularity", new HashMap<String, Object>() {{}});
         Map<String, Object> timeframes = this.safeDict(this.options, "timeframes", new HashMap<String, Object>() {{}});
-        String timeframe = this.findTimeframe(timeframeId, timeframes);
+        String timeframe = this.findTimeframeByGranularity(timeframeId, timeframes);
         String channel = ((("ohlcv." + symbol) + ".") + timeframe);
         List<Object> parsed = new ArrayList<Object>(Arrays.asList(this.parse8601(dateTime), this.safeNumber(message, "open", null), this.safeNumber(message, "high", null), this.safeNumber(message, "low", null), this.safeNumber(message, "close", null), this.safeNumber(message, "volume", null)));
         this.ohlcvs.put(symbol, this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>() {{}}));
@@ -1342,12 +1343,12 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
         client.resolve(stored, channel);
     }
 
-    public String findTimeframe(Object timeframe, Object timeframes)
+    public String findTimeframeByGranularity(Map<String, Object> timeframe, Object timeframes)
     {
         Map<String, Object> timeframesResolved = (Map<String, Object>) ((((java.util.Objects.equals(timeframes, null)))) ? this.timeframes : timeframes);
         if (java.util.Objects.equals(timeframesResolved, null))
         {
-            throw new ArgumentsRequired((this.id + " findTimeframe() timeframes is required")) ;
+            throw new ArgumentsRequired((this.id + " findTimeframeByGranularity() timeframes is required")) ;
         }
         String unit = this.safeString(timeframe, "unit");
         String period = this.safeString(timeframe, "period");
@@ -1569,7 +1570,8 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
             subscription.put(marketId, true);
         }
         request.put("type", type);
-        List<String> instrumentCodes = new ArrayList<String>(subscription.keySet());
+        Map<String, Object> subscribed = this.extend(new HashMap<String, Object>() {{}}, subscription);
+        List<String> instrumentCodes = new ArrayList<String>(subscribed.keySet());
         Map<String, Object> channel = this.extend(this.safeDict(this.safeList(request, "channels", new ArrayList<Object>(Arrays.asList())), 0, new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
             put( "instrument_codes", instrumentCodes );
         }});

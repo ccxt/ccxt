@@ -1896,10 +1896,8 @@ public class Kraken extends KrakenApi
         {
             return new ArrayList<Object>(Arrays.asList());
         }
-        Object lastTrade = (trades == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= trades.size() ? null : trades.get(((int) (((long) length) - 1L))));
         String lastTradeId = this.safeString(result, "last");
-        ((List<Object>)lastTrade).add(lastTradeId);
-        trades.set((int) (long) ((((long) length) - 1L)), lastTrade);
+        trades.set((int) (long) ((((long) length) - 1L)), this.arrayConcat((trades == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= trades.size() ? null : trades.get(((int) (((long) length) - 1L)))), new ArrayList<Object>(Arrays.asList(lastTradeId))));
         return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
