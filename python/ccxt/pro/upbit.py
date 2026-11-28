@@ -68,7 +68,8 @@ class upbit(ccxt.async_support.upbit):
                 'ticket': self.uuid(),
             },
         ]
-        channelKeys = list(subscriptions.keys())
+        channelsByHash = self.extend({}, subscriptions)
+        channelKeys = list(channelsByHash.keys())
         for i in range(0, len(channelKeys)):
             key = channelKeys[i]
             finalMessage.append(subscriptions[key])
@@ -367,7 +368,8 @@ class upbit(ccxt.async_support.upbit):
                 'ticket': self.uuid(),
             },
         ]
-        channelKeys = list(subscriptions.keys())
+        channelsByKey = self.extend({}, subscriptions)
+        channelKeys = list(channelsByKey.keys())
         for i in range(0, len(channelKeys)):
             message.append(subscriptions[channelKeys[i]])
         return await self.watch(url, messageHashResolved, message, messageHashResolved)

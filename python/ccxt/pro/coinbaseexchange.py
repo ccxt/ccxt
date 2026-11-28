@@ -613,8 +613,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                 if (previousSequence is None) or (sequence > previousSequence):
                     if type == 'match':
                         trade = self.parse_ws_trade(message)
-                        previousTrades = self.safe_list(previousOrder, 'trades', [])
-                        previousTrades.append(trade)
+                        previousTrades = self.array_concat(self.safe_list(previousOrder, 'trades', []), [trade])
                         previousOrder['trades'] = previousTrades
                         previousOrder['lastTradeTimestamp'] = self.safe_integer(trade, 'timestamp')
                         totalCost = '0'

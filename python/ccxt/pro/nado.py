@@ -1265,7 +1265,7 @@ class nado(ccxt.async_support.nado):
         marketId = self.safe_string(message, 'product_id')
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        granularity = self.safe_integer(message, 'granularity')
+        granularity = self.safe_string(message, 'granularity')
         timeframe = self.find_timeframe(granularity)
         if timeframe is None:
             return

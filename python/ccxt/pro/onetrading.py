@@ -1078,7 +1078,8 @@ class onetrading(ccxt.async_support.onetrading):
         marketTimeframes[timeframe] = True
         subscription[marketId] = marketTimeframes
         properties = []
-        marketIds = list(subscription.keys())
+        subscribed = self.extend({}, subscription)
+        marketIds = list(subscribed.keys())
         for i in range(0, len(marketIds)):
             marketSubscription = self.safe_dict(subscription, marketIds[i], {})
             marketIdtimeframes = list(marketSubscription.keys())
@@ -1142,9 +1143,9 @@ class onetrading(ccxt.async_support.onetrading):
         marketId = self.safe_string(message, 'instrument_code')
         symbol = self.safe_symbol(marketId)
         dateTime = self.safe_string(message, 'time')
-        timeframeId = self.safe_dict(message, 'granularity')
+        timeframeId = self.safe_dict(message, 'granularity', {})
         timeframes = self.safe_dict(self.options, 'timeframes', {})
-        timeframe = self.find_timeframe(timeframeId, timeframes)
+        timeframe = self.find_timeframe_by_granularity(timeframeId, timeframes)
         channel = 'ohlcv.' + symbol + '.' + timeframe
         parsed = [
             self.parse8601(dateTime),
@@ -1164,10 +1165,10 @@ class onetrading(ccxt.async_support.onetrading):
             self.ohlcvs[symbol][timeframe] = stored
         client.resolve(stored, channel)
 
-    def find_timeframe(self, timeframe: object, timeframes: dict = None) -> Str:
+    def find_timeframe_by_granularity(self, timeframe: dict, timeframes: dict = None) -> Str:
         timeframesResolved = self.timeframes if (timeframes is None) else timeframes
         if timeframesResolved is None:
-            raise ArgumentsRequired(self.id + ' findTimeframe() timeframes is required')
+            raise ArgumentsRequired(self.id + ' findTimeframeByGranularity() timeframes is required')
         unit = self.safe_string(timeframe, 'unit')
         period = self.safe_string(timeframe, 'period')
         keys = list(timeframesResolved.keys())
@@ -1314,7 +1315,8 @@ class onetrading(ccxt.async_support.onetrading):
             marketId = marketIds[i]
             subscription[marketId] = True
         request['type'] = type
-        instrumentCodes = list(subscription.keys())
+        subscribed = self.extend({}, subscription)
+        instrumentCodes = list(subscribed.keys())
         channel = self.extend(self.safe_dict(self.safe_list(request, 'channels', []), 0, {}), {'instrument_codes': instrumentCodes})
         request['channels'] = [channel]
         return await self.watch(url, messageHash, self.deep_extend(request, params), subscriptionHash, subscription)

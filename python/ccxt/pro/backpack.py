@@ -116,6 +116,7 @@ class backpack(ccxt.async_support.backpack):
         normalized = self.market_symbols(symbols, None, False)
         symbolsResolved = []
         topics = []
+        topicNames = []
         messageHashes = []
         apiUrls = self.safe_dict(self.urls, 'api', {})
         wsUrls = self.safe_dict(apiUrls, 'ws', {})
@@ -174,10 +175,12 @@ class backpack(ccxt.async_support.backpack):
                 subscriptions[messageHash] = {'symbol': symbol, 'bidAsk': bidAsk}
                 messageHashes.append(messageHash)
             client.subscriptions[subscriptionKey] = subscriptions
-            subscriptionHashes = list(subscriptions.keys())
+            remaining = self.extend({}, subscriptions)
+            subscriptionHashes = list(remaining.keys())
             subscriptionsLength = len(subscriptionHashes)
             if not unwatch or (subscriptionsLength == 0):
                 if not self.in_array(topic, topics):
+                    topicNames.append(topic)
                     topics.append(topic)
             symbolsResolved.append(symbol)
         symbolsResolvedLength = len(symbolsResolved)
@@ -188,7 +191,7 @@ class backpack(ccxt.async_support.backpack):
             topicsLength = len(topics)
             if topicsLength > 0:
                 request = self.extend({'method': 'UNSUBSCRIBE', 'params': topics}, payload)
-                messageHash = 'unsubscribe:marketData:' + ','.join(topics)
+                messageHash = 'unsubscribe:marketData:' + ','.join(topicNames)
                 self.watch_multiple(url, [messageHash], request)
                 client.resolve(True, messageHash)
         else:

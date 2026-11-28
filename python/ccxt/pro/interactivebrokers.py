@@ -674,8 +674,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 prevLow = self.safe_number(candle, 3)
                 if (prevLow is not None) and (price is not None) and (price > prevLow):
                     low = prevLow
-                volume = self.sum(candle[5], size)
-                stored.append([candleTimestamp, candle[1], high, low, price, volume])
+                volume = self.sum(self.safe_number(candle, 5), size)
+                stored.append([candleTimestamp, self.safe_number(candle, 1), high, low, price, volume])
             client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:

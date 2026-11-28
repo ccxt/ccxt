@@ -1080,7 +1080,7 @@ class bitstamp(Exchange, ImplicitAPI):
         return None
 
     def get_market_from_trade(self, trade: dict) -> Market:
-        tradeOmitted = self.omit(trade, [
+        tradeOmitted = self.extend({}, self.omit(trade, [
             'fee',
             'price',
             'datetime',
@@ -1088,7 +1088,7 @@ class bitstamp(Exchange, ImplicitAPI):
             'type',
             'order_id',
             'side',
-        ])
+        ]))
         currencyIds = list(tradeOmitted.keys())
         numCurrencyIds = len(currencyIds)
         if numCurrencyIds > 2:

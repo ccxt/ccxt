@@ -1021,6 +1021,7 @@ class paradex(ccxt.async_support.paradex):
         url = self.get_ws_url()
         client = self.client(url)
         marketIds = []
+        removedIds = []
         subscribeHashes = []
         subMessageHashes = []
         for i in range(0, symbolsLength):
@@ -1028,6 +1029,7 @@ class paradex(ccxt.async_support.paradex):
             market = self.market(symbol)
             marketId = self.safe_string(market, 'id', '')
             marketIds.append(marketId)
+            removedIds.append(marketId)
             subscribeHashes.append(channel + '.' + marketId)
             subMessageHashes.append(channel + '.' + symbol)
         tickerSymbols = [] if (symbolsNormalized is None) else symbolsNormalized
@@ -1062,7 +1064,7 @@ class paradex(ccxt.async_support.paradex):
             'method': 'modify_subscription',
             'params': {
                 'channel': channel,
-                'remove': marketIds,
+                'remove': removedIds,
             },
         }
         subscription = {

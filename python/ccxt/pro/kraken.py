@@ -611,7 +611,7 @@ class kraken(ccxt.async_support.kraken):
         symbol = self.safe_symbol(marketId)
         if not (symbol in self.ohlcvs):
             self.ohlcvs[symbol] = {}
-        interval = self.safe_integer(first, 'interval')
+        interval = self.safe_string(first, 'interval')
         timeframe = self.find_timeframe(interval)
         messageHash = self.get_message_hash('ohlcv', None, symbol)
         stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
@@ -1635,10 +1635,10 @@ class kraken(ccxt.async_support.kraken):
             self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
             self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
         elif channel == 'ohlc':
-            interval = self.safe_integer(result, 'interval')
+            interval = self.safe_string(result, 'interval')
             timeframe = self.find_timeframe(interval)
             subMessageHash = self.get_message_hash('ohlcv', None, symbol)
-            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', self.number_to_string(interval), symbol)
+            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', interval, symbol)
             self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
             self.clean_unsubscription(client, subMessageHash, unsubMessageHash)
         return message

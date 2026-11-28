@@ -607,11 +607,13 @@ class hyperliquid(Exchange, ImplicitAPI):
             # range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             # too few (build/transpile.ts treats <, <=, > and >= identically)
             maxIteration = self.sum(maxLimit, 1)
+            dexNames = []
             for i in range(1, maxIteration):
                 if i >= fetchDexesLength:
                     break
                 dexName = self.safe_string(self.safe_dict(fetchDexes, i), 'name')
-                fetchDexesList.append(dexName)
+                dexNames.append(dexName)
+            fetchDexesList = dexNames
         rawPromises = []
         for i in range(0, len(fetchDexesList)):
             request = {

@@ -866,7 +866,8 @@ class whitebit(ccxt.async_support.whitebit):
             else:
                 # resubscribe
                 marketIdsNew = []
-                marketIdsNew = list(subscription.keys())
+                subscribed = self.extend({}, subscription)
+                marketIdsNew = list(subscribed.keys())
                 if isNested:
                     marketIdsNew = [marketIdsNew]
                 resubRequest = {

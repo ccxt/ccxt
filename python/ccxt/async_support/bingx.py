@@ -4334,10 +4334,13 @@ class bingx(Exchange, ImplicitAPI):
             idsCount = len(clientOrderIds)
             idsToParse = clientOrderIds
         parsedIds = []
+        orderIdList = []
         for i in range(0, idsCount):
             id = self.safe_string(idsToParse, i, '')
             stringId = str(id)
             parsedIds.append(stringId)
+            listId = self.safe_string(idsToParse, i, '')
+            orderIdList.append(listId)
         response: dict
         if self.safe_bool(market, 'spot', False):
             spotReqKey = 'orderIds'
@@ -4375,7 +4378,7 @@ class bingx(Exchange, ImplicitAPI):
             if areClientOrderIds:
                 request['clientOrderIDList'] = self.json(parsedIds)
             else:
-                request['orderIdList'] = parsedIds
+                request['orderIdList'] = orderIdList
             response = await self.swapV2PrivateDeleteTradeBatchOrders(self.extend(request, paramsOmitted))
             #
             #    {

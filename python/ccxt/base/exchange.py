@@ -3369,12 +3369,12 @@ class BaseExchange(object):
             result = self.array_concat(result, arraysOfArrays[i])
         return result
 
-    def find_timeframe(self, timeframe: object, timeframes: dict = None):
+    def find_timeframe(self, timeframe: Str, timeframes: dict = None):
         timeframesResolved = self.timeframes if (timeframes is None) else timeframes
         keys = list(timeframesResolved.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if timeframesResolved[key] == timeframe:
+            if self.safe_string(timeframesResolved, key) == timeframe:
                 return key
         return None
 
@@ -4541,6 +4541,7 @@ class BaseExchange(object):
         parseSide = side is None
         shouldParseFees = parseFee or parseFees
         fees = self.safe_list(orderDict, 'fees', [])
+        tradeFeeCopies = []
         trades = []
         isTriggerOrSLTpOrder = ((self.safe_string(orderDict, 'triggerPrice') is not None or (self.safe_string(orderDict, 'stopLossPrice') is not None)) or (self.safe_string(orderDict, 'takeProfitPrice') is not None))
         if parseFilled or parseCost or shouldParseFees:
@@ -4593,12 +4594,13 @@ class BaseExchange(object):
                         if tradeFees is not None:
                             for j in range(0, len(tradeFees)):
                                 tradeFee = tradeFees[j]
-                                fees.append(self.extend({}, tradeFee))
+                                tradeFeeCopies.append(self.extend({}, tradeFee))
                         else:
                             tradeFee = self.safe_value(trade, 'fee')
                             if tradeFee is not None:
-                                fees.append(self.extend({}, tradeFee))
+                                tradeFeeCopies.append(self.extend({}, tradeFee))
         if shouldParseFees:
+            fees = self.array_concat(fees, tradeFeeCopies)
             reducedFees = fees
             if self.reduceFees:
                 reducedFees = self.reduce_fees_by_currency(fees)
@@ -4613,8 +4615,9 @@ class BaseExchange(object):
                 feeCopy['cost'] = self.safe_number(feeCopy, 'cost')
                 if 'rate' in feeCopy:
                     feeCopy['rate'] = self.safe_number(feeCopy, 'rate')
-                reducedFees.append(feeCopy)
-            orderDict['fees'] = reducedFees
+                orderDict['fees'] = [feeCopy]
+            else:
+                orderDict['fees'] = reducedFees
             if parseFee and (reducedLength == 1):
                 orderDict['fee'] = reducedFees[0]
         if amount is None:

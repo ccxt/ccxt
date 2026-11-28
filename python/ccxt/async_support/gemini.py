@@ -569,6 +569,8 @@ class gemini(Exchange, ImplicitAPI):
     async def fetch_markets_from_web(self, params: dict = {}) -> list[Market]:
         data = await self.fetch_web_endpoint('fetchMarkets', 'webGetRestApi', False, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>')
         error = self.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.'
+        if not isinstance(data, str):
+            raise NotSupported(error)
         tables = data.split('tbody>')
         numTables = len(tables)
         if numTables < 2:

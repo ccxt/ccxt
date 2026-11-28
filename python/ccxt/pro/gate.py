@@ -2136,7 +2136,7 @@ class gate(ccxt.async_support.gate):
     def get_url_by_market(self, market: object) -> str:
         if self.safe_bool(market, 'contract', False):
             settleKey = 'usdt' if (self.safe_bool(market, 'linear', False)) else 'btc'
-            contractUrl = self.safe_string(self.urls['api'][market['type']], settleKey, '')
+            contractUrl = self.safe_string(self.safe_dict(self.urls['api'], market['type']), settleKey, '')
             return contractUrl
         spotUrl = self.safe_string(self.urls['api'], market['type'], '')
         return spotUrl

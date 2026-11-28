@@ -197,7 +197,7 @@ class cex(ccxt.async_support.cex):
         #    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         #
         tradeParts = trade
-        if not isinstance(trade, list):
+        if isinstance(trade, str):
             tradeParts = trade.split(':')
         side = self.safe_string(tradeParts, 0)
         timestamp = self.safe_integer(tradeParts, 1)

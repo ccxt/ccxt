@@ -1556,10 +1556,8 @@ class kraken(Exchange, ImplicitAPI):
         length = len(trades)
         if length <= 0:
             return []
-        lastTrade = trades[length - 1]
         lastTradeId = self.safe_string(result, 'last')
-        lastTrade.append(lastTradeId)
-        trades[length - 1] = lastTrade
+        trades[length - 1] = self.array_concat(trades[length - 1], [lastTradeId])
         return self.parse_trades(trades, market, since, limit)
 
     def parse_balance(self, response: dict) -> Balances:

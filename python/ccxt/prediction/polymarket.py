@@ -2528,7 +2528,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             isArrayBody = paramsListLength > 0
         query = {}
         if not isArrayBody:
-            query = self.omit(params, self.extract_params(path))
+            query = self.extend({}, self.omit(params, self.extract_params(path)))
         bodyValue = None
         if method == 'GET':
             # array-valued params must repeat the key (gamma's clob_token_ids rejects
