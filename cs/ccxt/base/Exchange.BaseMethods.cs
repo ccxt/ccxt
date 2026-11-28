@@ -655,14 +655,14 @@ public partial class BaseExchange
         return result;
     }
 
-    public virtual string? findTimeframe(object timeframe, IDictionary<string, object> timeframes = null)
+    public virtual string? findTimeframe(string? timeframe, IDictionary<string, object> timeframes = null)
     {
         IDictionary<string, object> timeframesResolved = ((timeframes == null)) ? this.timeframes : timeframes;
         List<object> keys = new List<object>(timeframesResolved.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            if (isEqual((timeframesResolved != null && key != null && timeframesResolved.ContainsKey(key) ? timeframesResolved[key] : null), timeframe))
+            if ((this.safeString(timeframesResolved, key) == timeframe))
             {
                 return key;
             }
@@ -1754,13 +1754,13 @@ public partial class BaseExchange
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            object featureBlock = (featuresObj != null && key != null && featuresObj.ContainsKey(key) ? featuresObj[key] : null);
+            IDictionary<string, object> featureBlock = (((featuresObj != null && key != null && featuresObj.ContainsKey(key) ? featuresObj[key] : null)) as IDictionary<string, object>);
             if (!this.inArray(key, new List<object>() {"sandbox"}) && (featureBlock != null))
             {
                 // default "symbolRequired" to false to all methods (except `createOrder`)
-                if (!(inOp(featureBlock, "symbolRequired")))
+                if (!((featureBlock != null && featureBlock.ContainsKey("symbolRequired"))))
                 {
-                    ((IDictionary<string,object>)featureBlock)["symbolRequired"] = this.inArray(key, new List<object>() {"createOrder", "createOrders", "fetchOHLCV"});
+                    featureBlock["symbolRequired"] = this.inArray(key, new List<object>() {"createOrder", "createOrders", "fetchOHLCV"});
                 }
             }
         }
@@ -2431,6 +2431,7 @@ public partial class BaseExchange
         bool parseSide = (side == null);
         bool shouldParseFees = parseFee || parseFees;
         List<object> fees = this.safeList(orderDict, "fees", new List<object>() {});
+        List<object> tradeFeeCopies = new List<object>() {};
         IList<object> trades = new List<object>() {};
         bool isTriggerOrSLTpOrder = (((this.safeString(orderDict, "triggerPrice") != null) || ((this.safeString(orderDict, "stopLossPrice") != null))) || ((this.safeString(orderDict, "takeProfitPrice") != null)));
         if (parseFilled || parseCost || shouldParseFees)
@@ -2518,14 +2519,14 @@ public partial class BaseExchange
                             for (int j = 0; j < tradeFees.Count; j++)
                             {
                                 object tradeFee = tradeFees[j];
-                                fees.Add(this.extend(new Dictionary<string, object>() {}, tradeFee));
+                                tradeFeeCopies.Add(this.extend(new Dictionary<string, object>() {}, tradeFee));
                             }
                         } else
                         {
                             object tradeFee = this.safeValue(trade, "fee");
                             if ((tradeFee != null))
                             {
-                                fees.Add(this.extend(new Dictionary<string, object>() {}, tradeFee));
+                                tradeFeeCopies.Add(this.extend(new Dictionary<string, object>() {}, tradeFee));
                             }
                         }
                     }
@@ -2534,6 +2535,7 @@ public partial class BaseExchange
         }
         if (shouldParseFees)
         {
+            fees = this.arrayConcat(fees, tradeFeeCopies);
             List<object> reducedFees = fees;
             if (this.reduceFees)
             {
@@ -2557,9 +2559,11 @@ public partial class BaseExchange
                 {
                     feeCopy["rate"] = this.safeNumber(feeCopy, "rate");
                 }
-                reducedFees.Add(feeCopy);
+                ((IDictionary<string,object>)orderDict)["fees"] = new List<object>() {feeCopy};
+            } else
+            {
+                ((IDictionary<string,object>)orderDict)["fees"] = reducedFees;
             }
-            ((IDictionary<string,object>)orderDict)["fees"] = reducedFees;
             if (parseFee && ((reducedLength == 1)))
             {
                 ((IDictionary<string,object>)orderDict)["fee"] = (reducedFees != null && 0 < reducedFees.Count ? reducedFees[0] : null);

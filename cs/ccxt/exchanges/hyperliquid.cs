@@ -642,6 +642,7 @@ public partial class hyperliquid : Exchange
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             Int64 maxIteration = this.sum(maxLimit, 1);
+            List<object> dexNames = new List<object>() {};
             for (int i = 1; i < maxIteration; i++)
             {
                 if (i >= fetchDexesLength)
@@ -649,8 +650,9 @@ public partial class hyperliquid : Exchange
                     break;
                 }
                 string? dexName = this.safeString(this.safeDict(fetchDexes, i), "name");
-                fetchDexesList.Add(dexName);
+                dexNames.Add(dexName);
             }
+            fetchDexesList = dexNames;
         }
         List<Task<object>> rawPromises = new List<Task<object>>() {};
         for (int i = 0; i < (fetchDexesList?.Count ?? 0); i++)

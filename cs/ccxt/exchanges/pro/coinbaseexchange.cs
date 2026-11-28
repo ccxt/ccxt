@@ -760,8 +760,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                     if (type == "match")
                     {
                         ccxt.Trade trade = this.parseWsTrade(message);
-                        List<object> previousTrades = this.safeList(previousOrder, "trades", new List<object>() {});
-                        previousTrades.Add(ccxt.BaseExchange.FromTrade(trade));
+                        List<object> previousTrades = this.arrayConcat(this.safeList(previousOrder, "trades", new List<object>() {}), new List<object>() {ccxt.BaseExchange.FromTrade(trade)});
                         previousOrder["trades"] = previousTrades;
                         previousOrder["lastTradeTimestamp"] = trade.timestamp;
                         string? totalCost = "0";

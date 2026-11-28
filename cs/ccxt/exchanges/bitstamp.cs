@@ -1642,7 +1642,7 @@ public partial class bitstamp : Exchange
 
     public virtual IDictionary<string, object> getMarketFromTrade(object trade)
     {
-        Dictionary<string, object> tradeOmitted = ((Dictionary<string, object>)this.omit(trade, new List<object>() {"fee", "price", "datetime", "tid", "type", "order_id", "side"}));
+        Dictionary<string, object> tradeOmitted = this.extend(new Dictionary<string, object>() {}, this.omit(trade, new List<object>() {"fee", "price", "datetime", "tid", "type", "order_id", "side"}));
         List<object> currencyIds = new List<object>(tradeOmitted.Keys);
         int numCurrencyIds = currencyIds.Count;
         if (numCurrencyIds > 2)

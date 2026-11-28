@@ -1289,6 +1289,7 @@ public partial class paradex : ccxt.paradex
         string? url = this.getWsUrl();
         var client = this.client(url);
         List<object> marketIds = new List<object>() {};
+        List<object> removedIds = new List<object>() {};
         List<object> subscribeHashes = new List<object>() {};
         List<object> subMessageHashes = new List<object>() {};
         for (int i = 0; i < symbolsLength; i++)
@@ -1297,6 +1298,7 @@ public partial class paradex : ccxt.paradex
             Dictionary<string, object> market = this.market(symbol);
             string? marketId = this.safeString(market, "id", "");
             marketIds.Add(marketId);
+            removedIds.Add(marketId);
             subscribeHashes.Add(((channel + ".") + marketId));
             subMessageHashes.Add(((channel + ".") + (symbol)));
         }
@@ -1345,7 +1347,7 @@ public partial class paradex : ccxt.paradex
             { "method", "modify_subscription" },
             { "params", new Dictionary<string, object>() {
                 { "channel", channel },
-                { "remove", marketIds },
+                { "remove", removedIds },
             } },
         };
         Dictionary<string, object> subscription = new Dictionary<string, object>() {

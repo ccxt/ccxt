@@ -5018,11 +5018,14 @@ public partial class bingx : Exchange
             idsToParse = clientOrderIds;
         }
         List<object> parsedIds = new List<object>() {};
+        List<object> orderIdList = new List<object>() {};
         for (int i = 0; i < idsCount; i++)
         {
             string? id = this.safeString(idsToParse, i, "");
             string stringId = id.ToString();
             parsedIds.Add(stringId);
+            string? listId = this.safeString(idsToParse, i, "");
+            orderIdList.Add(listId);
         }
         Dictionary<string, object> response = null;
         if ((this.safeBool(market, "spot", false) == true))
@@ -5041,7 +5044,7 @@ public partial class bingx : Exchange
                 request["clientOrderIDList"] = this.json(parsedIds);
             } else
             {
-                request["orderIdList"] = parsedIds;
+                request["orderIdList"] = orderIdList;
             }
             response = await this.swapV2PrivateDeleteTradeBatchOrders(this.extend(request, paramsOmitted));
         }

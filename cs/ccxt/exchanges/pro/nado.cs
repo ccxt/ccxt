@@ -1580,7 +1580,7 @@ public partial class nado : ccxt.nado
         string? marketId = this.safeString(message, "product_id");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? symbol = this.safeString(market, "symbol", "");
-        Int64? granularity = this.safeInteger(message, "granularity");
+        string? granularity = this.safeString(message, "granularity");
         string? timeframe = this.findTimeframe(granularity);
         if ((timeframe == null))
         {

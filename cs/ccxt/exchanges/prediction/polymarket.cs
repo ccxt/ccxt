@@ -3363,10 +3363,10 @@ public partial class polymarket : PredictionExchange
             int paramsListLength = (paramsList?.Count ?? 0);
             isArrayBody = paramsListLength > 0;
         }
-        object query = new Dictionary<string, object>() {};
+        Dictionary<string, object> query = new Dictionary<string, object>() {};
         if (!isArrayBody)
         {
-            query = this.omit(parameters, this.extractParams(path));
+            query = this.extend(new Dictionary<string, object>() {}, this.omit(parameters, this.extractParams(path)));
         }
         string? bodyValue = null;
         if ((method == "GET"))
@@ -3375,10 +3375,10 @@ public partial class polymarket : PredictionExchange
             // comma-joined ids); scalar-only queries keep the plain encoder — the repeat
             // encoder capitalizes booleans ("False") under the C# base
             bool hasArrayParam = false;
-            List<object> queryKeys = new List<object>(((IDictionary<string,object>)query).Keys);
+            List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if (((getValue(query, queryKeys[i])) is var hxArr152466 && ((hxArr152466 is IList<object>) || (hxArr152466 is not null && hxArr152466.GetType().IsGenericType && hxArr152466.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr152484 && ((hxArr152484 is IList<object>) || (hxArr152484 is not null && hxArr152484.GetType().IsGenericType && hxArr152484.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }
@@ -3400,7 +3400,7 @@ public partial class polymarket : PredictionExchange
             bodyValue = this.json(parameters);
         } else
         {
-            List<object> queryKeys = new List<object>(((IDictionary<string,object>)query).Keys);
+            List<object> queryKeys = new List<object>(query.Keys);
             int queryKeysLength = queryKeys.Count;
             if (queryKeysLength > 0)
             {

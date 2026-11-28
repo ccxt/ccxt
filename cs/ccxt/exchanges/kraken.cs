@@ -1785,10 +1785,8 @@ public partial class kraken : Exchange
         {
             return ccxt.BaseExchange.ToTradeList(new List<object>() {});
         }
-        IList<object> lastTrade = ((IList<object>)(trades != null && (length - 1) < trades.Count ? trades[(length - 1)] : null));
         string? lastTradeId = this.safeString(result, "last");
-        lastTrade.Add(lastTradeId);
-        ((List<object>)trades)[Convert.ToInt32((length - 1))] = lastTrade;
+        ((List<object>)trades)[Convert.ToInt32((length - 1))] = this.arrayConcat((trades != null && (length - 1) < trades.Count ? trades[(length - 1)] : null), new List<object>() {lastTradeId});
         return this.parseTrades(trades, market, since, limit);
     }
 

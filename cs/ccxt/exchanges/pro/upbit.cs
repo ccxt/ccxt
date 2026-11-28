@@ -74,7 +74,8 @@ public partial class upbit : ccxt.upbit
         List<object> finalMessage = new List<object>() {new Dictionary<string, object>() {
     { "ticket", this.uuid() },
 }};
-        List<object> channelKeys = new List<object>(subscriptions.Keys);
+        Dictionary<string, object> channelsByHash = this.extend(new Dictionary<string, object>() {}, subscriptions);
+        List<object> channelKeys = new List<object>(channelsByHash.Keys);
         for (int i = 0; i < channelKeys.Count; i++)
         {
             string? key = ((string)channelKeys[i]);
@@ -440,7 +441,8 @@ public partial class upbit : ccxt.upbit
         List<object> message = new List<object>() {new Dictionary<string, object>() {
     { "ticket", this.uuid() },
 }};
-        List<object> channelKeys = new List<object>(subscriptions.Keys);
+        Dictionary<string, object> channelsByKey = this.extend(new Dictionary<string, object>() {}, subscriptions);
+        List<object> channelKeys = new List<object>(channelsByKey.Keys);
         for (int i = 0; i < channelKeys.Count; i++)
         {
             message.Add((subscriptions != null && channelKeys[i] != null && subscriptions.ContainsKey((string)channelKeys[i]) ? subscriptions[(string)channelKeys[i]] : null));

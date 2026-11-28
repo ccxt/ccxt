@@ -8331,8 +8331,8 @@ public partial class bybit : Exchange
         List<object> results = new List<object>() {};
         for (int i = 0; i < (positions?.Count ?? 0); i++)
         {
-            object rawPosition = (positions != null && i < positions.Count ? positions[i] : null);
-            if ((inOp(rawPosition, "data")) && (inOp(rawPosition, "is_valid")))
+            IDictionary<string, object> rawPosition = (((positions != null && i < positions.Count ? positions[i] : null)) as IDictionary<string, object>);
+            if (((rawPosition != null && rawPosition.ContainsKey("data"))) && ((rawPosition != null && rawPosition.ContainsKey("is_valid"))))
             {
                 // futures only
                 IDictionary<string, object> futuresData = this.safeDict(rawPosition, "data", new Dictionary<string, object>() {});

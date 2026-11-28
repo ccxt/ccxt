@@ -894,8 +894,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                 {
                     low = prevLow;
                 }
-                object volume = this.sum(getValue(candle, 5), size);
-                ccxt.pro.BaseCache.appendTo(stored, new List<object>() {candleTimestamp, getValue(candle, 1), high, low, price, volume});
+                object volume = this.sum(this.safeNumber(candle, 5), size);
+                ccxt.pro.BaseCache.appendTo(stored, new List<object>() {candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume});
             }
             client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
         }

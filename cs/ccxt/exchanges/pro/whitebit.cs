@@ -1045,7 +1045,8 @@ public partial class whitebit : ccxt.whitebit
             {
                 // resubscribe
                 List<object> marketIdsNew = new List<object>() {};
-                marketIdsNew = new List<object>(((IDictionary<string,object>)subscription).Keys);
+                Dictionary<string, object> subscribed = this.extend(new Dictionary<string, object>() {}, subscription);
+                marketIdsNew = new List<object>(((IDictionary<string,object>)subscribed).Keys);
                 if (isNested == true)
                 {
                     marketIdsNew = new List<object>() {marketIdsNew};

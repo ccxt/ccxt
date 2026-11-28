@@ -718,7 +718,7 @@ public partial class kraken : ccxt.kraken
         {
             this.ohlcvs[(string)symbol] = new Dictionary<string, object>() {};
         }
-        Int64? interval = this.safeInteger(first, "interval");
+        string? interval = this.safeString(first, "interval");
         string timeframe = this.findTimeframe(interval);
         string? messageHash = this.getMessageHash("ohlcv", null, symbol);
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe));
@@ -1950,10 +1950,10 @@ public partial class kraken : ccxt.kraken
             this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
         } else if (channel == "ohlc")
         {
-            Int64? interval = this.safeInteger(result, "interval");
+            string? interval = this.safeString(result, "interval");
             string? timeframe = this.findTimeframe(interval);
             string? subMessageHash = this.getMessageHash("ohlcv", null, symbol);
-            string unsubMessageHash = ("unsubscribe:" + this.getMessageHash("ohlcv", this.numberToString(interval), symbol));
+            string unsubMessageHash = ("unsubscribe:" + this.getMessageHash("ohlcv", interval, symbol));
             this.cleanCache(new Dictionary<string, object>() {
                 { "topic", "ohlcv" },
                 { "symbolsAndTimeframes", new List<object>() {new List<object>() {symbol, timeframe}} },

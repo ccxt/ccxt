@@ -1190,7 +1190,8 @@ public partial class onetrading : ccxt.onetrading
         marketTimeframes[timeframeVar] = true;
         subscription[(string)marketId] = marketTimeframes;
         List<object> properties = new List<object>() {};
-        List<object> marketIds = new List<object>(subscription.Keys);
+        Dictionary<string, object> subscribed = this.extend(new Dictionary<string, object>() {}, subscription);
+        List<object> marketIds = new List<object>(subscribed.Keys);
         for (int i = 0; i < marketIds.Count; i++)
         {
             IDictionary<string, object> marketSubscription = this.safeDict(subscription, marketIds[i], new Dictionary<string, object>() {});
@@ -1260,9 +1261,9 @@ public partial class onetrading : ccxt.onetrading
         string? marketId = this.safeString(message, "instrument_code");
         string? symbol = this.safeSymbol(marketId);
         string? dateTime = this.safeString(message, "time");
-        IDictionary<string, object> timeframeId = this.safeDict(message, "granularity");
+        IDictionary<string, object> timeframeId = this.safeDict(message, "granularity", new Dictionary<string, object>() {});
         IDictionary<string, object> timeframes = this.safeDict(this.options, "timeframes", new Dictionary<string, object>() {});
-        string? timeframe = this.findTimeframe(timeframeId, timeframes);
+        string? timeframe = this.findTimeframeByGranularity(timeframeId, timeframes);
         string channel = ((("ohlcv." + symbol) + ".") + timeframe);
         List<object> parsed = new List<object> {this.parse8601(dateTime), this.safeNumber(message, "open"), this.safeNumber(message, "high"), this.safeNumber(message, "low"), this.safeNumber(message, "close"), this.safeNumber(message, "volume")};
         this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
@@ -1280,12 +1281,12 @@ public partial class onetrading : ccxt.onetrading
         client.resolve(stored, channel);
     }
 
-    public override string? findTimeframe(object timeframe, IDictionary<string, object> timeframes = null)
+    public virtual string? findTimeframeByGranularity(IDictionary<string, object> timeframe, IDictionary<string, object>? timeframes = null)
     {
         IDictionary<string, object> timeframesResolved = ((timeframes == null)) ? this.timeframes : timeframes;
         if ((timeframesResolved == null))
         {
-            throw new ArgumentsRequired ((this.id + " findTimeframe() timeframes is required")) ;
+            throw new ArgumentsRequired ((this.id + " findTimeframeByGranularity() timeframes is required")) ;
         }
         string? unit = this.safeString(timeframe, "unit");
         string? period = this.safeString(timeframe, "period");
@@ -1467,7 +1468,8 @@ public partial class onetrading : ccxt.onetrading
             subscription[(string)marketId] = true;
         }
         request["type"] = type;
-        List<object> instrumentCodes = new List<object>(subscription.Keys);
+        Dictionary<string, object> subscribed = this.extend(new Dictionary<string, object>() {}, subscription);
+        List<object> instrumentCodes = new List<object>(subscribed.Keys);
         Dictionary<string, object> channel = this.extend(this.safeDict(this.safeList(request, "channels", new List<object>() {}), 0, new Dictionary<string, object>() {}), new Dictionary<string, object>() {
             { "instrument_codes", instrumentCodes },
         });

@@ -2658,7 +2658,7 @@ public partial class gate : ccxt.gate
         if ((this.safeBool(market, "contract", false) == true))
         {
             string settleKey = (this.safeBool(market, "linear", false) == true) ? "usdt" : "btc";
-            string? contractUrl = this.safeString(getValue((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), (market != null && market.ContainsKey("type") ? market["type"] : null)), settleKey, "");
+            string? contractUrl = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), (market != null && market.ContainsKey("type") ? market["type"] : null)), settleKey, "");
             return ((string?)((object)(contractUrl)));
         }
         string? spotUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), (market != null && market.ContainsKey("type") ? market["type"] : null), "");

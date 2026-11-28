@@ -1093,7 +1093,8 @@ public partial class blofin : ccxt.blofin
             this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
         } else if (channel.StartsWith("candle"))
         {
-            string? timeframe = this.findTimeframe(channel.Replace("candle", (string)""));
+            string interval = channel.Replace("candle", (string)"");
+            string? timeframe = this.findTimeframe(interval);
             if ((timeframe != null))
             {
                 this.cleanCache(new Dictionary<string, object>() {
