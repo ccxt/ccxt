@@ -1183,8 +1183,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 if (prevLow.is_some()) && (price.is_some()) && ((price.is_some() && prevLow.is_some() && price > prevLow)) {
                     low = prevLow;
                 }
-                let volume: Value = self.sum(&[get_value(&candle, &Value::Int(5)), size.clone()]);
-                stored.append(Value::from(vec![Value::from(candleTimestamp), get_value(&candle, &Value::Int(1)), Value::from(high), Value::from(low), Value::from(price), volume]));
+                let volume: Value = self.sum(&[self.safe_number(&candle, Value::Int(5), &[]), size.clone()]);
+                stored.append(Value::from(vec![Value::from(candleTimestamp), self.safe_number(&candle, Value::Int(1), &[]), Value::from(high), Value::from(low), Value::from(price), volume]));
             }
             client.resolve(stored, &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", Value::from(symbol)).into()), "::").into()), timeframe.as_deref().unwrap_or("null")).into())));
         }

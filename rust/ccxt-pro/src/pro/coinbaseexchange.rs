@@ -1047,9 +1047,8 @@ impl Coinbaseexchange {
                 if (previousSequence.is_none()) || ((sequence.is_some() && previousSequence.is_some() && sequence > previousSequence)) {
                     if (type_var.as_deref() == Some("match")) {
                         let trade: Value = self.parse_ws_trade(message, None);
-                        let mut previousTrades: crate::value::List = self.safe_list_k_t(&previousOrder, "trades");
-                        std::sync::Arc::make_mut(&mut previousTrades).push(trade.clone());
-                        if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("trades".into(), Value::Arr(previousTrades.clone())); }
+                        let previousTrades: crate::value::List = self.array_concat_t(self.safe_list_k(&previousOrder, "trades", &[Value::from(vec![])]), Value::from(vec![trade.clone()]));
+                        if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("trades".into(), Value::from(&previousTrades)); }
                         if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("lastTradeTimestamp".into(), self.safe_integer_k(&trade, "timestamp", &[])); }
                         let mut totalCost: String = "0".to_string();
                         let mut totalAmount: String = "0".to_string();

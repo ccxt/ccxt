@@ -1709,6 +1709,7 @@ if _try_result.is_err() {
         let url: Option<String> = self.get_ws_url().as_str().map(str::to_owned);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let mut marketIds: Vec<Value> = Vec::new();
+        let mut removedIds: Vec<Value> = Vec::new();
         let mut subscribeHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut subMessageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         {
@@ -1719,6 +1720,7 @@ if _try_result.is_err() {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             marketIds.push(Value::from(marketId.as_str()));
+            removedIds.push(Value::from(marketId.as_str()));
             std::sync::Arc::make_mut(&mut subscribeHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), marketId).into()));
             std::sync::Arc::make_mut(&mut subMessageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), symbol).into()));
         }
@@ -1776,7 +1778,7 @@ if _try_result.is_err() {
                 m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("channel".to_string(), channel.clone());
-        m.insert("remove".to_string(), Value::from(marketIds.clone()));
+        m.insert("remove".to_string(), Value::from(removedIds));
     m
 }));
             m

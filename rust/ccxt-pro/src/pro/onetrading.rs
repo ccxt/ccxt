@@ -61,7 +61,7 @@ impl crate::exchange_generated::ExchangeBase for Onetrading {
         Box::pin(async move {
             match method {
                 "authenticate" => self.authenticate(&args[..].iter().collect::<Vec<_>>()).await,
-                "find_timeframe" => crate::Value::from(self.find_timeframe(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
+                "find_timeframe_by_granularity" => crate::Value::from(self.find_timeframe_by_granularity(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[1.min(args.len())..])),
                 "handle_authentication_message" => crate::Value::Dict(self.handle_authentication_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_heartbeat" => crate::Value::Dict(self.handle_heartbeat(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
@@ -94,7 +94,7 @@ impl Onetrading {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "find_timeframe" => { self.find_timeframe(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
+            "find_timeframe_by_granularity" => { self.find_timeframe_by_granularity(args.get(0).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[1.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
             "handle_account_update" => { self.handle_account_update(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_authentication_message" => { self.handle_authentication_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_balance_snapshot" => { self.handle_balance_snapshot(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
@@ -1440,7 +1440,11 @@ impl Onetrading {
         marketTimeframes.insert(crate::runtime::stringify_param(&timeframe), Value::Bool(true));
         add_element_to_object(&mut subscription, &marketId, Value::Map(marketTimeframes));
         let mut properties: Vec<Value> = Vec::new();
-        let marketIds: Vec<Value> = object_keys(&subscription).as_array().cloned().unwrap_or_default();
+        let subscribed: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&subscription]);
+        let marketIds: Vec<Value> = Value::Array(subscribed.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
@@ -1526,9 +1530,9 @@ impl Onetrading {
         let marketId: Option<String> = (match message.get("instrument_code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
         let dateTime: Option<String> = (match message.get("time") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let mut timeframeId: Option<crate::value::Dict> = self.safe_dict_k_o(&message, "granularity");
+        let timeframeId: crate::value::Dict = message.key_dict("granularity");
         let timeframes: crate::value::Dict = self.safe_dict_k_t(&self.options, "timeframes");
-        let timeframe: Option<String> = self.find_timeframe(timeframeId.map_or(Value::Null, Value::Dict), &[Value::Dict(timeframes)]);
+        let timeframe: Option<String> = self.find_timeframe_by_granularity(&timeframeId, &[Value::Dict(timeframes)]);
         let channel: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv.", symbol.as_deref().unwrap_or("null")).into()), ".").into()), timeframe.as_deref().unwrap_or("null"));
         let parsed: crate::value::List = std::sync::Arc::new(vec![Value::from(self.parse8601(dateTime.map(Value::from).unwrap_or(Value::Null))), (match message.get("open") { Some(Value::Float(__f)) => Value::Float(*__f), Some(Value::Int(__n)) => Value::Float(*__n as f64), Some(Value::Str(__s)) => __s.parse::<f64>().map_or(Value::Null, Value::Float),
             _ => Value::Null }), (match message.get("high") { Some(Value::Float(__f)) => Value::Float(*__f), Some(Value::Int(__n)) => Value::Float(*__n as f64), Some(Value::Str(__s)) => __s.parse::<f64>().map_or(Value::Null, Value::Float), _ => Value::Null }), (match message.get("low") { Some(Value::Float(__f)) => Value::Float(*__f),
@@ -1547,14 +1551,14 @@ impl Onetrading {
         client.resolve(Value::from(&stored), channel.as_str());
 }
 
-    pub fn find_timeframe(&self, mut timeframe: Value, optional_args: &[Value]) -> Option<String> {
+    pub fn find_timeframe_by_granularity(&self, timeframe: &indexmap::IndexMap<String, Value>, optional_args: &[Value]) -> Option<String> {
         let timeframes = get_arg(optional_args, 0, Value::Null);
         let timeframesResolved: Value = (if (timeframes == Value::Null) { Value::from(&self.timeframes) } else { timeframes });
         if (timeframesResolved == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " findTimeframe() timeframes is required")));
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " findTimeframeByGranularity() timeframes is required")));
         }
-        let unit: Option<String> = self.safe_string_k_opt(&timeframe, "unit", &[]);
-        let period: Option<String> = self.safe_string_k_opt(timeframe, "period", &[]);
+        let unit: Option<String> = (match timeframe.get("unit") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        let period: Option<String> = (match timeframe.get("period") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let mut keys: Vec<&str> = timeframesResolved.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
@@ -1695,12 +1699,16 @@ impl Onetrading {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (marketIds.len() as i64) } {
-            let marketId: Value = marketIds.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            add_element_to_object(&mut subscription, &marketId, Value::Bool(true));
+            let marketId: Option<String> = marketIds.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            add_element_to_object(&mut subscription, &marketId.map(Value::from).unwrap_or(Value::Null), Value::Bool(true));
         }
         }
         request.insert("type".into(), Value::from(type_var));
-        let instrumentCodes: Value = object_keys(&subscription);
+        let subscribed: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&subscription]);
+        let instrumentCodes: Value = Value::Array(subscribed.keys().cloned().map(Value::from).collect());
         let __ws_arg_1 = self.safe_dict(self.safe_list(&*request, Value::Str("channels".into()), &[Value::from(vec![])]), Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m

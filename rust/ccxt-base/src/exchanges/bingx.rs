@@ -6605,14 +6605,17 @@ impl Bingx {
             idsCount = clientOrderIds.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
             idsToParse = clientOrderIds.map_or(Value::Null, Value::Arr);
         }
-        let mut parsedIds: crate::value::List = std::sync::Arc::new(Vec::new());
+        let mut parsedIds: Vec<Value> = Vec::new();
+        let mut orderIdList: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < idsCount } {
             let id: String = self.safe_string(&idsToParse, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let stringId: String = id;
-            std::sync::Arc::make_mut(&mut parsedIds).push(Value::from(stringId));
+            parsedIds.push(Value::from(stringId));
+            let listId: String = self.safe_string(&idsToParse, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            std::sync::Arc::make_mut(&mut orderIdList).push(Value::from(listId));
         }
         }
         let mut response: Option<crate::value::Dict> = None;
@@ -6621,14 +6624,14 @@ impl Bingx {
             if areClientOrderIds {
                 spotReqKey = "clientOrderIDs".to_string();
             }
-            request.insert(spotReqKey, Value::Str(parsedIds.iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
+            request.insert(spotReqKey, Value::Str(parsedIds.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
             let __ws_arg_34 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.spot_v1_private_post_trade_cancel_orders(&[&__ws_arg_34]).await;
         }  else {
             if areClientOrderIds {
-                request.insert("clientOrderIDList".into(), json_stringify(&Value::Arr(parsedIds)));
+                request.insert("clientOrderIDList".into(), json_stringify(&Value::from(parsedIds)));
             }  else {
-                request.insert("orderIdList".into(), Value::Arr(parsedIds));
+                request.insert("orderIdList".into(), Value::Arr(orderIdList));
             }
             let __ws_arg_35 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.swap_v2_private_delete_trade_batch_orders(&[&__ws_arg_35]).await;

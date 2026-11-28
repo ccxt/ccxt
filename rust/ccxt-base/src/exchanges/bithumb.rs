@@ -707,7 +707,11 @@ impl crate::exchange::DerivedExchange for Bithumb {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " sign() has no API URL for this endpoint")));
         }
         let mut url: String = format!("{}{}", self.implode_hostname(Value::from(apiUrl.as_deref())), endpoint);
-        let query: crate::value::Dict = self.omit_t(params, self.extract_params(Value::from(path)), &[]);
+        let __ws_arg_51 = self.omit(params, self.extract_params(Value::from(path)), &[]);
+        let query: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[__ws_arg_51]);
         let queryKeys: Vec<Value> = Value::Array(query.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let queryKeysLength: i64 = queryKeys.len() as i64;
         let hasQuery: bool = queryKeysLength > 0;
@@ -755,12 +759,12 @@ impl crate::exchange::DerivedExchange for Bithumb {
                 let token: String = jwt(&request, self.encode(&self.secret), Value::Str("sha256".into()), Value::Bool(false), Value::Null);
                 requestHeaders.insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", token).into()));
             }  else {
-                let __ws_arg_51 = self.extend(Value::Map({
+                let __ws_arg_52 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("endpoint".to_string(), Value::from(endpoint.as_str()));
     m
 }), &[&query]);
-                let encodedBody: String = self.urlencode(__ws_arg_51, &[]);
+                let encodedBody: String = self.urlencode(__ws_arg_52, &[]);
                 // bithumb verifies signatures with PHP http_build_query conventions, spaces must be '+'
                 let bodyParts: crate::value::List = crate::value::List::new(encodedBody.split("%20").map(Value::from).collect());
                 requestBody = Some(bodyParts.iter().map(Value::to_string).collect::<Vec<String>>().join("+"));

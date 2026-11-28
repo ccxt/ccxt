@@ -3136,7 +3136,7 @@ impl Gate {
     pub fn get_url_by_market(&self, market: impl KeyRead) -> Value {
         if matches!(self.safe_bool_k(&market, "contract", &[Value::Bool(false)]), Value::Bool(true)) {
             let settleKey: String = (if matches!((self.safe_bool_k(&market, "linear", &[Value::Bool(false)])), Value::Bool(true)) { "usdt".to_string() } else { "btc".to_string() });
-            let contractUrl: String = self.safe_string(get_value(&self.urls.get("api").cloned().unwrap_or(Value::Null), &crate::value::KeyRead::key_read(&market, "type")), &settleKey, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let contractUrl: String = self.safe_string(self.safe_dict(self.urls.get("api").cloned().unwrap_or(Value::Null), crate::value::KeyRead::key_read(&market, "type"), &[]), &settleKey, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             return Value::from(contractUrl);
         }
         let spotUrl: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), crate::value::KeyRead::key_read(&market, "type"), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

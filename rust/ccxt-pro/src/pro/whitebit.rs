@@ -1259,7 +1259,11 @@ impl Whitebit {
             }  else {
                 // resubscribe
                 let mut marketIdsNew: crate::value::List = std::sync::Arc::new(Vec::new());
-                marketIdsNew = object_keys(&subscription).into_list();
+                let subscribed: crate::value::Dict = self.extend_t(Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                }), &[&subscription]);
+                marketIdsNew = crate::value::List::new(subscribed.keys().cloned().map(Value::from).collect());
                 if isNested {
                     marketIdsNew = std::sync::Arc::new(vec![Value::Arr(marketIdsNew)]);
                 }

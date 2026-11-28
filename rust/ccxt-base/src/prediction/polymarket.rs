@@ -393,7 +393,11 @@ impl crate::exchange::DerivedExchange for Polymarket {
             m
         });
         if !isArrayBody {
-            query = self.omit(&params, self.extract_params(Value::from(path)), &[]);
+            let __ws_arg_34 = self.omit(&params, self.extract_params(Value::from(path)), &[]);
+            query = self.extend(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[__ws_arg_34]);
         }
         let mut bodyValue: Option<String> = None;
         if (method.as_str() == Some("GET")) {
@@ -456,13 +460,13 @@ impl crate::exchange::DerivedExchange for Polymarket {
                 let timestamp: String = format!("{}", self.seconds());
                 let nonce: i64 = self.safe_integer_k(params, "nonce", &[Value::Int(0)]).as_i64().unwrap_or(0);
                 let l1signature: Option<String> = self.sign_clob_auth(address.as_str().unwrap_or_default(), timestamp.as_str(), Value::from(nonce));
-                let __ws_arg_34 = self.number_to_string(Value::from(nonce));
+                let __ws_arg_35 = self.number_to_string(Value::from(nonce));
                 headersValue = self.extend_t(&headersValue, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("POLY_ADDRESS".to_string(), address);
         m.insert("POLY_SIGNATURE".to_string(), l1signature.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_TIMESTAMP".to_string(), Value::from(timestamp));
-        m.insert("POLY_NONCE".to_string(), Value::from(__ws_arg_34));
+        m.insert("POLY_NONCE".to_string(), Value::from(__ws_arg_35));
     m
 })]);
             }  else {
@@ -4604,11 +4608,11 @@ if _try_result.is_err() {
             let mut __for_first_47: bool = true;
             while { if !__for_first_47 { i += 1; } __for_first_47 = false; i < (Value::from(&message).len() as i64) } {
             // a non-object element reads as {}, which carries no event_type and is ignored
-            let __ws_arg_35 = self.safe_dict(Value::from(&message), Value::Int(i), &[Value::Map({
+            let __ws_arg_36 = self.safe_dict(Value::from(&message), Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-            self.handle_message_event(client.clone(), __ws_arg_35);
+            self.handle_message_event(client.clone(), __ws_arg_36);
         }
         }
 }
@@ -5069,8 +5073,8 @@ if _try_result.is_err() {
         });
         let url: Option<String> = self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("wsUser")).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
         let subscribeHash: String = "user".to_string();
-        let __ws_arg_36 = self.extend(Value::Map(subscribeMsg), &[params]);
-        return self.watch(url.as_deref(), messageHash, __ws_arg_36, subscribeHash.as_str(), Value::Null).await;
+        let __ws_arg_37 = self.extend(Value::Map(subscribeMsg), &[params]);
+        return self.watch(url.as_deref(), messageHash, __ws_arg_37, subscribeHash.as_str(), Value::Null).await;
 
     Value::Null
 }
@@ -5080,11 +5084,11 @@ if _try_result.is_err() {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.orders = Some(ArrayCacheByOutcomeById::new(Value::from(limit)));
         }
-        let __ws_arg_37 = self.extend(Value::Map({
+        let __ws_arg_38 = self.extend(Value::Map({
             let m = indexmap::IndexMap::new();
             m
         }), &[event]);
-        let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_37).as_ref(), None).unwrap_or_default();
+        let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_38).as_ref(), None).unwrap_or_default();
         self.orders.append(Value::from(&parsed));
         client.resolve(Value::from(&self.orders), "orders");
         let outcome: Option<String> = self.safe_string_k_opt(&parsed, "outcome", &[]);
@@ -5098,11 +5102,11 @@ if _try_result.is_err() {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.myTrades = Some(ArrayCacheByOutcomeById::new(Value::from(limit)));
         }
-        let __ws_arg_38 = self.extend(Value::Map({
+        let __ws_arg_39 = self.extend(Value::Map({
             let m = indexmap::IndexMap::new();
             m
         }), &[event]);
-        let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_trade(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_38).as_ref(), None).unwrap_or_default();
+        let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_trade(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_39).as_ref(), None).unwrap_or_default();
         self.myTrades.append(Value::from(&parsed));
         client.resolve(Value::from(&self.myTrades), "myTrades");
         let outcome: Option<String> = self.safe_string_k_opt(&parsed, "outcome", &[]);

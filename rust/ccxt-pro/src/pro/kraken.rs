@@ -832,7 +832,7 @@ impl Kraken {
         let data: crate::value::List = message.key_list("data");
         let mut ticker: Option<crate::value::Dict> = (match data.get(0) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
         let symbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
-        let messageHash: Option<String> = self.get_message_hash(Value::Str("ticker".into()), &[&Value::Null, &Value::from(symbol.as_deref())]);
+        let messageHash: Option<String> = self.get_message_hash(Value::Str("ticker".into()), None, &[&Value::from(symbol.as_deref())]);
         let vwap: Option<String> = self.safe_string_k_opt(&ticker, "vwap", &[]);
         let mut quoteVolume: Option<String> = None;
         let baseVolume: Option<String> = self.safe_string_k_opt(&ticker, "volume", &[]);
@@ -889,7 +889,7 @@ impl Kraken {
         let data: crate::value::List = message.key_list("data");
         let trade: crate::value::Dict = self.safe_dict_t(&data, Value::Int(0));
         let symbol: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
-        let messageHash: Option<String> = self.get_message_hash(Value::Str("trade".into()), &[&Value::Null, &Value::from(symbol.as_deref())]);
+        let messageHash: Option<String> = self.get_message_hash(Value::Str("trade".into()), None, &[&Value::from(symbol.as_deref())]);
         let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
         if (stored.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
@@ -938,9 +938,9 @@ impl Kraken {
         if !(CacheShelves::has(&self.ohlcvs, &symbol)) {
             CacheShelves::reset(&mut self.ohlcvs, &symbol);
         }
-        let interval: Option<i64> = self.safe_integer_k(&first, "interval", &[]).as_i64();
-        let timeframe: Value = Value::from(self.find_timeframe(Value::from(interval), &[]));
-        let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), &[&Value::Null, &Value::from(symbol.as_deref())]);
+        let interval: Option<String> = self.safe_string_k_opt(&first, "interval", &[]);
+        let timeframe: Value = Value::from(self.find_timeframe(interval.map(Value::from).unwrap_or(Value::Null), &[]));
+        let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), None, &[&Value::from(symbol.as_deref())]);
         let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&symbol).lookup(&timeframe);
         CacheShelves::ensure(&mut self.ohlcvs, &symbol);
         if (stored.is_none()) {
@@ -1190,8 +1190,7 @@ impl Kraken {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-            std::sync::Arc::make_mut(&mut unsubMessageHashes).push(Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("trade".into()), &[&Value::Null,
-                &Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null)).into()));
+            std::sync::Arc::make_mut(&mut unsubMessageHashes).push(Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("trade".into()), None, &[&Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null)).into()));
         }
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
@@ -1312,7 +1311,7 @@ impl Kraken {
         let symbolValue: String = (market).symbol.clone();
         let url: Option<String> = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "publicV2").as_str().map(str::to_owned);
         let requestId: i64 = self.request_id();
-        let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), &[&Value::Null, &Value::from(symbolValue.as_str())]);
+        let messageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), None, &[&Value::from(symbolValue.as_str())]);
         let subscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("method".to_string(), Value::Str("subscribe".into()));
@@ -1363,7 +1362,7 @@ impl Kraken {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let symbolValue: String = (market).symbol.clone();
         let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
-        let unsubMessageHash: String = format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("ohlcv".into()), &[&interval.map(Value::from).unwrap_or(Value::Null), &Value::from(symbolValue.as_str())]).map(Value::from).unwrap_or(Value::Null));
+        let unsubMessageHash: String = format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("ohlcv".into()), interval.as_deref(), &[&Value::from(symbolValue.as_str())]).map(Value::from).unwrap_or(Value::Null));
         let unsubscribe: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("method".to_string(), Value::Str("unsubscribe".into()));
@@ -1531,7 +1530,7 @@ impl Kraken {
         let a: crate::value::List = self.safe_list_k_t(&first, "asks");
         let b: crate::value::List = self.safe_list_k_t(&first, "bids");
         let c: Option<i64> = self.safe_integer_k(&first, "checksum", &[]).as_i64();
-        let messageHash: Option<String> = self.get_message_hash(Value::Str("orderbook".into()), &[&Value::Null, &Value::from(symbol.as_deref())]);
+        let messageHash: Option<String> = self.get_message_hash(Value::Str("orderbook".into()), None, &[&Value::from(symbol.as_deref())]);
         let mut orderbook: Option<crate::pro::order_book::Book> = None;
         if (type_var.as_deref() == Some("update")) {
             orderbook = self.orderbooks.at(&symbol);
@@ -2172,9 +2171,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             let eventTrigger: Option<String> = self.safe_string_k_opt(&params, "event_trigger", &[]);
             if (eventTrigger.is_some()) {
-                std::sync::Arc::make_mut(&mut messageHashes).push(self.get_message_hash(Value::from(channelName), &[&Value::Null, &Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null));
+                std::sync::Arc::make_mut(&mut messageHashes).push(self.get_message_hash(Value::from(channelName), None, &[&Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null));
             }  else {
-                std::sync::Arc::make_mut(&mut messageHashes).push(self.get_message_hash(Value::from(unifiedName), &[&Value::Null, &Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null));
+                std::sync::Arc::make_mut(&mut messageHashes).push(self.get_message_hash(Value::from(unifiedName), None, &[&Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null));
             }
         }
         }
@@ -2301,9 +2300,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         client.resolve((if let Some(__k) = Some(type_var.as_str()) { self.balance.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), channel.as_deref());
 }
 
-    pub fn get_message_hash(&self, mut unifiedElementName: Value, optional_args: &[&Value]) -> Option<String> {
-        let subChannelName = get_arg(optional_args, 0, Value::Null);
-        let symbol = get_arg(optional_args, 1, Value::Null);
+    pub fn get_message_hash(&self, mut unifiedElementName: Value, subChannelName: Option<&str>, optional_args: &[&Value]) -> Option<String> {
+        let symbol = get_arg(optional_args, 0, Value::Null);
         // unifiedElementName can be : orderbook, trade, ticker, bidask ...
         // subChannelName only applies to channel that needs specific variation (i.e. depth_50, depth_100..) to be selected
         let withSymbol: bool = symbol != Value::Null;
@@ -2313,8 +2311,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }  else {
             messageHash = Value::Str(format!("{}{}", messageHash, Value::Str(format!("{}{}", "@", symbol).into())).into());
         }
-        if (subChannelName != Value::Null) {
-            messageHash = Value::Str(format!("{}{}", messageHash, Value::Str(format!("{}{}", "#", subChannelName).into())).into());
+        if (subChannelName.is_some()) {
+            messageHash = Value::Str(format!("{}{}", messageHash, Value::Str(format!("{}{}", "#", Value::from(subChannelName)).into())).into());
         }
         return messageHash.as_str().map(str::to_owned);
 }
@@ -2369,7 +2367,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let channel: Option<String> = self.safe_string_k_opt(&result, "channel", &[]);
         let symbol: Option<String> = self.safe_symbol(self.safe_string_k(&result, "symbol", &[]).as_str(), None, &[]).as_str().map(str::to_owned);
         if (channel.as_deref() == Some("trade")) {
-            let subMessageHash: Value = self.get_message_hash(Value::Str("trade".into()), &[&Value::Null, &Value::from(symbol.as_deref())]).map(Value::from).unwrap_or(Value::Null);
+            let subMessageHash: Value = self.get_message_hash(Value::Str("trade".into()), None, &[&Value::from(symbol.as_deref())]).map(Value::from).unwrap_or(Value::Null);
             self.clean_cache(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("topic".to_string(), Value::Str("trades".into()));
@@ -2378,10 +2376,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }));
             self.clean_unsubscription(client, subMessageHash.clone(), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
         }  else if (channel.as_deref() == Some("ohlc")) {
-            let interval: Option<i64> = self.safe_integer_k(&result, "interval", &[]).as_i64();
-            let timeframe: Option<String> = self.find_timeframe(Value::from(interval), &[]);
-            let subMessageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), &[&Value::Null, &Value::from(symbol.as_deref())]);
-            let unsubMessageHash: String = format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("ohlcv".into()), &[&Value::from(self.number_to_string(Value::from(interval))), &Value::from(symbol.as_deref())]).map(Value::from).unwrap_or(Value::Null));
+            let interval: Option<String> = self.safe_string_k_opt(&result, "interval", &[]);
+            let timeframe: Option<String> = self.find_timeframe(Value::from(interval.as_deref()), &[]);
+            let subMessageHash: Option<String> = self.get_message_hash(Value::Str("ohlcv".into()), None, &[&Value::from(symbol.as_deref())]);
+            let unsubMessageHash: String = format!("{}{}", Value::Str("unsubscribe:".into()), self.get_message_hash(Value::Str("ohlcv".into()), interval.as_deref(), &[&Value::from(symbol.as_deref())]).map(Value::from).unwrap_or(Value::Null));
             self.clean_cache(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("topic".to_string(), Value::Str("ohlcv".into()));

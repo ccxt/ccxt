@@ -3159,8 +3159,12 @@ impl Bitstamp {
 }
 
     pub fn get_market_from_trade(&self, mut trade: Value) -> Option<crate::types::Market> {
-        let tradeOmitted: Value = self.omit(trade, &["fee", "price", "datetime", "tid", "type", "order_id", "side"], &[]);
-        let currencyIds: Vec<Value> = Value::Array(tradeOmitted.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let __ws_arg_2 = self.omit(trade, &["fee", "price", "datetime", "tid", "type", "order_id", "side"], &[]);
+        let tradeOmitted: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[__ws_arg_2]);
+        let currencyIds: Vec<Value> = Value::Array(tradeOmitted.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let numCurrencyIds: i64 = currencyIds.len() as i64;
         if numCurrencyIds > 2 {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " getMarketFromTrade() too many keys: ").into()), json_stringify(&currencyIds)).into()), " in the trade: ").into()), json_stringify(&tradeOmitted))));
@@ -3212,8 +3216,8 @@ impl Bitstamp {
                 m.insert("time".to_string(), Value::Str("hour".into()));
             m
         });
-        let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.public_get_transactions_pair(&[&__ws_arg_2]).await.unwrap_or_default();
+        let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.public_get_transactions_pair(&[&__ws_arg_3]).await.unwrap_or_default();
         return Value::Arr(self.parse_trades(&response, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -3296,8 +3300,8 @@ impl Bitstamp {
             }
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("until".into()), &[]);
-        let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.public_get_ohlc_pair(&[&__ws_arg_3]).await.unwrap_or_default();
+        let __ws_arg_4 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.public_get_ohlc_pair(&[&__ws_arg_4]).await.unwrap_or_default();
         //
         //     {
         //         "data": {
@@ -3402,8 +3406,8 @@ impl Bitstamp {
                 m.insert("market_symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
-        let response: Value = self.call_method(Value::Str("private_post_fees_trading".into()), &[&__ws_arg_4]).await;
+        let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
+        let response: Value = self.call_method(Value::Str("private_post_fees_trading".into()), &[&__ws_arg_5]).await;
         //
         //     [
         //         {
@@ -3650,28 +3654,28 @@ impl Bitstamp {
         let capitalizedSide: String = self.capitalize(side);
         if (type_var.as_str() == Some("market")) {
             if (capitalizedSide == "Buy") {
-                let __ws_arg_5 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_post_buy_market_pair(&[&__ws_arg_5]).await;
-            }  else {
                 let __ws_arg_6 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_post_sell_market_pair(&[&__ws_arg_6]).await;
+                response = self.private_post_buy_market_pair(&[&__ws_arg_6]).await;
+            }  else {
+                let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.private_post_sell_market_pair(&[&__ws_arg_7]).await;
             }
         }  else if (type_var.as_str() == Some("instant")) {
             if (capitalizedSide == "Buy") {
-                let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_post_buy_instant_pair(&[&__ws_arg_7]).await;
-            }  else {
                 let __ws_arg_8 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_post_sell_instant_pair(&[&__ws_arg_8]).await;
+                response = self.private_post_buy_instant_pair(&[&__ws_arg_8]).await;
+            }  else {
+                let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.private_post_sell_instant_pair(&[&__ws_arg_9]).await;
             }
         }  else {
             request.insert("price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));
             if (capitalizedSide == "Buy") {
-                let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_post_buy_pair(&[&__ws_arg_9]).await;
-            }  else {
                 let __ws_arg_10 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_post_sell_pair(&[&__ws_arg_10]).await;
+                response = self.private_post_buy_pair(&[&__ws_arg_10]).await;
+            }  else {
+                let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.private_post_sell_pair(&[&__ws_arg_11]).await;
             }
         }
         let orderResponse: Value = (if (response.is_none()) { Value::Map({
@@ -3730,8 +3734,8 @@ impl Bitstamp {
             request.insert("id".into(), id);
         }
         let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, &["clientOrderId"], &[]) } else { params });
-        let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_replace_order(&[&__ws_arg_11]).await.unwrap_or_default();
+        let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_replace_order(&[&__ws_arg_12]).await.unwrap_or_default();
         let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
         order.insert("type".into(), type_var);
         return Value::Map(order);
@@ -3766,8 +3770,8 @@ impl Bitstamp {
                 m.insert("id".to_string(), id);
             m
         });
-        let __ws_arg_12 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_cancel_order(&[&__ws_arg_12]).await.unwrap_or_default();
+        let __ws_arg_13 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_cancel_order(&[&__ws_arg_13]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), None);
         None
         }).await?))
@@ -3803,11 +3807,11 @@ impl Bitstamp {
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("pair".into(), crate::value::KeyRead::key_read(&&market, "id"));
-            let __ws_arg_13 = self.extend(Value::Map(request), &[&params]);
-            response = self.private_post_cancel_all_orders_pair(&[&__ws_arg_13]).await;
-        }  else {
             let __ws_arg_14 = self.extend(Value::Map(request), &[&params]);
-            response = self.private_post_cancel_all_orders(&[&__ws_arg_14]).await;
+            response = self.private_post_cancel_all_orders_pair(&[&__ws_arg_14]).await;
+        }  else {
+            let __ws_arg_15 = self.extend(Value::Map(request), &[&params]);
+            response = self.private_post_cancel_all_orders(&[&__ws_arg_15]).await;
         }
         //
         //    {
@@ -3866,8 +3870,8 @@ impl Bitstamp {
             request.insert("id".into(), id);
         }
         let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, &["client_order_id", "clientOrderId"], &[]) } else { params });
-        let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_order_status(&[&__ws_arg_15]).await.unwrap_or_default();
+        let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_order_status(&[&__ws_arg_16]).await.unwrap_or_default();
         return self.parse_order_status(self.safe_string_k(&response, "status", &[]).as_str()).map(Value::from).unwrap_or(Value::Null);
         Value::Null
         }).await?))
@@ -3910,8 +3914,8 @@ impl Bitstamp {
             request.insert("id".into(), id);
         }
         let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, &["client_order_id", "clientOrderId"], &[]) } else { params });
-        let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_order_status(&[&__ws_arg_16]).await.unwrap_or_default();
+        let __ws_arg_17 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_order_status(&[&__ws_arg_17]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), market.as_ref());
         None
         }).await?))
@@ -3956,11 +3960,11 @@ impl Bitstamp {
         }
         let mut response: Value = Value::Null;
         if (symbol != Value::Null) {
-            let __ws_arg_17 = self.extend(Value::Map(request), &[&params]);
-            response = self.call_method(Value::Str("private_post_user_transactions_pair".into()), &[&__ws_arg_17]).await;
-        }  else {
             let __ws_arg_18 = self.extend(Value::Map(request), &[&params]);
-            response = self.call_method(Value::Str("private_post_user_transactions".into()), &[&__ws_arg_18]).await;
+            response = self.call_method(Value::Str("private_post_user_transactions_pair".into()), &[&__ws_arg_18]).await;
+        }  else {
+            let __ws_arg_19 = self.extend(Value::Map(request), &[&params]);
+            response = self.call_method(Value::Str("private_post_user_transactions".into()), &[&__ws_arg_19]).await;
         }
         let result: crate::value::List = self.filter_by(response, Value::Str("type".into()), Value::Str("2".into()), &[]);
         return Value::Arr(self.parse_trades(&result, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
@@ -4019,8 +4023,8 @@ impl Bitstamp {
         if (limit.is_some()) {
             std::sync::Arc::make_mut(&mut requestUntil).insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_19 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.public_get_funding_rate_history_pair(&[&__ws_arg_19]).await.unwrap_or_default();
+        let __ws_arg_20 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.public_get_funding_rate_history_pair(&[&__ws_arg_20]).await.unwrap_or_default();
         //
         //     {
         //         "market": "BTC/USD-PERP",
@@ -4070,8 +4074,8 @@ impl Bitstamp {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_20 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.private_post_user_transactions(&[&__ws_arg_20]).await.unwrap_or_default();
+        let __ws_arg_21 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.private_post_user_transactions(&[&__ws_arg_21]).await.unwrap_or_default();
         //
         //     [
         //         {
@@ -4141,8 +4145,8 @@ impl Bitstamp {
         }  else {
             request.insert("timedelta".into(), Value::Int(50000000)); // use max bitstamp approved value
         }
-        let __ws_arg_21 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.private_post_withdrawal_requests(&[&__ws_arg_21]).await.unwrap_or_default();
+        let __ws_arg_22 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.private_post_withdrawal_requests(&[&__ws_arg_22]).await.unwrap_or_default();
         return Value::Arr(self.parse_transactions(&response, None, &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
@@ -4211,8 +4215,8 @@ impl Bitstamp {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_22 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.private_post_user_transactions(&[&__ws_arg_22]).await.unwrap_or_default();
+        let __ws_arg_23 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.private_post_user_transactions(&[&__ws_arg_23]).await.unwrap_or_default();
         let mut currency: Option<crate::types::Currency> = None;
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
@@ -4248,8 +4252,8 @@ impl Bitstamp {
                 m.insert("market_symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_23 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_funding_rate_market_symbol(&[&__ws_arg_23]).await.unwrap_or_default();
+        let __ws_arg_24 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_funding_rate_market_symbol(&[&__ws_arg_24]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -4404,21 +4408,21 @@ impl Bitstamp {
             request.insert("address".into(), address);
             // the per-currency implicit methods (privatePostBtcWithdrawal etc.) all
             // route through request(), called here directly to avoid dynamic dispatch
-            let __ws_arg_24 = self.get_currency_name(code.as_str().unwrap_or_default());
-            let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsWithdrawTag]);
-            response = self.request(Value::Str(format!("{}{}", __ws_arg_24.map(Value::from).unwrap_or(Value::Null), Value::Str("_withdrawal/".into())).into()), &[Value::from(vec![Value::Str("private".into())]), Value::Str("POST".into()), __ws_arg_25]).await;
+            let __ws_arg_25 = self.get_currency_name(code.as_str().unwrap_or_default());
+            let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsWithdrawTag]);
+            response = self.request(Value::Str(format!("{}{}", __ws_arg_25.map(Value::from).unwrap_or(Value::Null), Value::Str("_withdrawal/".into())).into()), &[Value::from(vec![Value::Str("private".into())]), Value::Str("POST".into()), __ws_arg_26]).await;
         }  else {
             currency = Some(self.currency(code.as_str()));
             request.insert("iban".into(), address);
             request.insert("account_currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
-            let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsWithdrawTag]);
-            response = self.private_post_withdrawal_open(&[&__ws_arg_26]).await;
+            let __ws_arg_27 = self.extend(Value::Map(request), &[&paramsWithdrawTag]);
+            response = self.private_post_withdrawal_open(&[&__ws_arg_27]).await;
         }
-        let __ws_arg_27 = self.extend(Value::Map({
+        let __ws_arg_28 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[response]);
-        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_27).as_ref(), currency.as_ref()).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_28).as_ref(), currency.as_ref()).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -4460,12 +4464,12 @@ impl Bitstamp {
         let mut response: Option<crate::value::Dict> = None;
         if (fromAccount.as_str() == Some("main")) {
             request.insert("subAccount".into(), toAccount.clone());
-            let __ws_arg_28 = self.extend(Value::Map(request), &[&params]);
-            response = self.private_post_transfer_from_main(&[&__ws_arg_28]).await;
+            let __ws_arg_29 = self.extend(Value::Map(request), &[&params]);
+            response = self.private_post_transfer_from_main(&[&__ws_arg_29]).await;
         }  else if (toAccount.as_str() == Some("main")) {
             request.insert("subAccount".into(), fromAccount.clone());
-            let __ws_arg_29 = self.extend(Value::Map(request), &[&params]);
-            response = self.private_post_transfer_to_main(&[&__ws_arg_29]).await;
+            let __ws_arg_30 = self.extend(Value::Map(request), &[&params]);
+            response = self.private_post_transfer_to_main(&[&__ws_arg_30]).await;
         }  else {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " transfer() only supports from or to main")));
         }

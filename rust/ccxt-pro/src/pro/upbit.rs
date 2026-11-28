@@ -211,7 +211,11 @@ impl Upbit {
         m.insert("ticket".to_string(), Value::from(self.uuid(&[])));
     m
 })];
-        let channelKeys: Vec<Value> = object_keys(&subscriptions).as_array().cloned().unwrap_or_default();
+        let channelsByHash: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&subscriptions]);
+        let channelKeys: Vec<Value> = Value::Array(channelsByHash.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
@@ -665,7 +669,11 @@ impl Upbit {
         m.insert("ticket".to_string(), Value::from(self.uuid(&[])));
     m
 })];
-        let channelKeys: Vec<Value> = object_keys(&subscriptions).as_array().cloned().unwrap_or_default();
+        let channelsByKey: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&subscriptions]);
+        let channelKeys: Vec<Value> = Value::Array(channelsByKey.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;

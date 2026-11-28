@@ -1474,7 +1474,8 @@ impl Blofin {
             }));
             self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
         }  else if (channel.starts_with("candle")) {
-            let timeframe: Option<String> = self.find_timeframe(Value::from(channel.replace("candle", "")), &[]);
+            let interval: String = channel.replace("candle", "");
+            let timeframe: Option<String> = self.find_timeframe(Value::from(interval), &[]);
             if (timeframe.is_some()) {
                 self.clean_cache(Value::Map({
                     let mut m = indexmap::IndexMap::new();

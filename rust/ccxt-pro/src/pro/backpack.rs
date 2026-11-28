@@ -324,7 +324,8 @@ impl Backpack {
         let channel: Option<String> = self.safe_string_k_opt(&query, "channel", &[]);
         let normalized: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let mut symbolsResolved: Vec<Value> = Vec::new();
-        let mut topics: Value = Value::from(vec![]);
+        let mut topics: crate::value::List = std::sync::Arc::new(Vec::new());
+        let mut topicNames: Vec<Value> = Vec::new();
         let mut messageHashes: Vec<Value> = Vec::new();
         let apiUrls: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&apiUrls, "ws");
@@ -410,11 +411,16 @@ impl Backpack {
                 messageHashes.push(messageHash.clone());
             }
             client.add_subscription(subscriptionKey.as_str(), subscriptions.clone());
-            let subscriptionHashes: Vec<Value> = object_keys(&subscriptions).as_array().cloned().unwrap_or_default();
+            let remaining: crate::value::Dict = self.extend_t(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[&subscriptions]);
+            let subscriptionHashes: Vec<Value> = Value::Array(remaining.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             let subscriptionsLength: i64 = subscriptionHashes.len() as i64;
             if !unwatch || (subscriptionsLength == 0) {
-                if !self.in_array(&topic, topics.clone()) {
-                    if let Value::Arr(__a) = &mut topics { std::sync::Arc::make_mut(__a).push(Value::from(topic)); };
+                if !self.in_array(&topic, &topics) {
+                    topicNames.push(Value::from(topic.as_str()));
+                    std::sync::Arc::make_mut(&mut topics).push(Value::from(topic));
                 }
             }
             symbolsResolved.push(Value::from(symbol));
@@ -431,15 +437,15 @@ impl Backpack {
                 let request: crate::value::Dict = self.extend_t(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("method".to_string(), Value::Str("UNSUBSCRIBE".into()));
-                        m.insert("params".to_string(), topics.clone());
+                        m.insert("params".to_string(), Value::Arr(topics.clone()));
                     m
                 }), &[&payload]);
-                let messageHash: String = format!("{}{}", Value::Str("unsubscribe:marketData:".into()), Value::Str(topics.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
+                let messageHash: String = format!("{}{}", Value::Str("unsubscribe:marketData:".into()), Value::Str(topicNames.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
                 self.watch_multiple(url.as_str(), Value::from(vec![Value::from(messageHash.as_str())]), &request, Value::Null, Value::Null).await;
                 client.resolve(Value::Bool(true), messageHash.as_str());
             }
         }  else {
-            self.watch_public(topics, Value::from(messageHashes), &[Value::Dict(payload)]).await;
+            self.watch_public(Value::Arr(topics), Value::from(messageHashes), &[Value::Dict(payload)]).await;
         }
         if bidAsk.as_bool() == Some(true) {
             return Value::Dict(self.filter_by_array_dict(&self.bidsasks, Value::Str("symbol".into()), Value::from(symbolsResolved)));

@@ -758,7 +758,7 @@ pub trait ExchangeBase:
             let mut __for_first_76: bool = true;
             while { if !__for_first_76 { i += 1; } __for_first_76 = false; i < (keys.len() as i64) } {
             let key: Option<String> = keys.get(i as usize).copied().map(str::to_owned);
-            if is_equal(&(if let (Some(__m), Some(__k)) = (timeframesResolved.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &timeframe) {
+            if (self.safe_string(&timeframesResolved, Value::from(key.as_deref()), &[]).as_str() == timeframe.as_str()) {
                 return key;
             }
         }
@@ -3222,6 +3222,7 @@ pub trait ExchangeBase:
         let parseSide: bool = side.is_none();
         let shouldParseFees: bool = (parseFee || parseFees);
         let mut fees: Value = self.safe_list_k(&orderDict, "fees", &[Value::from(vec![])]);
+        let mut tradeFeeCopies: Vec<Value> = Vec::new();
         let mut trades: Value = Value::from(vec![]);
         let isTriggerOrSLTpOrder: bool = ((self.safe_string_k(&orderDict, "triggerPrice", &[]) != Value::Null) || (self.safe_string_k(&orderDict, "stopLossPrice", &[]) != Value::Null)) || (self.safe_string_k(&orderDict, "takeProfitPrice", &[]) != Value::Null);
         if parseFilled || parseCost || shouldParseFees {
@@ -3294,19 +3295,19 @@ pub trait ExchangeBase:
                                 let mut __for_first_94: bool = true;
                                 while { if !__for_first_94 { j += 1; } __for_first_94 = false; j < (tradeFees.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                                 let tradeFee: Value = tradeFees.as_deref().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
-                                if let Value::Arr(__a) = &mut fees { std::sync::Arc::make_mut(__a).push(self.extend(Value::Map({
+                                tradeFeeCopies.push(self.extend(Value::Map({
                                     let m = indexmap::IndexMap::new();
                                     m
-                                }), &[&tradeFee])); }
+                                }), &[&tradeFee]));
                             }
                             }
                         }  else {
                             let tradeFee: Value = self.safe_value_k(&trade, "fee", &[]);
                             if (tradeFee != Value::Null) {
-                                if let Value::Arr(__a) = &mut fees { std::sync::Arc::make_mut(__a).push(self.extend(Value::Map({
+                                tradeFeeCopies.push(self.extend(Value::Map({
                                     let m = indexmap::IndexMap::new();
                                     m
-                                }), &[&tradeFee])); }
+                                }), &[&tradeFee]));
                             }
                         }
                     }
@@ -3315,6 +3316,7 @@ pub trait ExchangeBase:
             }
         }
         if shouldParseFees {
+            fees = self.array_concat(fees, Value::from(tradeFeeCopies));
             let mut reducedFees: Value = fees.clone();
             if self.reduceFees.as_bool() == Some(true) {
                 reducedFees = self.reduce_fees_by_currency(fees);
@@ -3337,9 +3339,10 @@ pub trait ExchangeBase:
                 if (feeCopy.as_map().is_some_and(|__m| __m.contains_key("rate"))) {
                     { let __be_tmp = self.safe_number_k(&feeCopy, "rate", &[]); add_element_to_object(&mut feeCopy, &Value::Str("rate".into()), __be_tmp); }
                 }
-                append_to_array(&mut reducedFees, feeCopy);
+                std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), Value::from(vec![feeCopy]));
+            }  else {
+                std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), reducedFees.clone());
             }
-            std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), reducedFees.clone());
             if parseFee && (reducedLength == 1) {
                 std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), reducedFees.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null));
             }

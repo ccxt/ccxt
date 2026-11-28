@@ -2050,7 +2050,7 @@ impl Hyperliquid {
             perpDexesOffset.insert(dexKey, Value::from(offset));
         }
         }
-        let mut fetchDexesList: crate::value::List = std::sync::Arc::new(Vec::new());
+        let mut fetchDexesList: Value = Value::from(vec![]);
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "fetchMarkets");
         let hip3: crate::value::Dict = self.safe_dict_k_t(&options, "hip3");
         let dexesProvided: Value = self.safe_list_k(&hip3, "dexes", &[Value::from(vec![])]); // let users provide their own list of dexes to load
@@ -2058,7 +2058,7 @@ impl Hyperliquid {
         let userProvidedDexesLength: i64 = dexesProvided.len() as i64;
         if userProvidedDexesLength > 0 {
             if userProvidedDexesLength > 0 {
-                fetchDexesList = dexesProvided.into_list();
+                fetchDexesList = dexesProvided;
             }
         }  else {
             let fetchDexesLength: i64 = Value::Int(fetchDexes.len() as i64).as_i64().unwrap_or_default();
@@ -2068,6 +2068,7 @@ impl Hyperliquid {
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             let maxIteration: i64 = (maxLimit + 1);
+            let mut dexNames: crate::value::List = std::sync::Arc::new(Vec::new());
             {
                                 let mut i: i64 = 1;
                 let mut __for_first_4: bool = true;
@@ -2076,9 +2077,10 @@ impl Hyperliquid {
                     break;
                 }
                 let dexName: Option<String> = self.safe_string_k_opt(self.safe_dict(&fetchDexes, Value::Int(i), &[]), "name", &[]);
-                std::sync::Arc::make_mut(&mut fetchDexesList).push(dexName.map(Value::from).unwrap_or(Value::Null));
+                std::sync::Arc::make_mut(&mut dexNames).push(dexName.map(Value::from).unwrap_or(Value::Null));
             }
             }
+            fetchDexesList = Value::Arr(dexNames);
         }
         let mut rawPromises: Vec<Value> = Vec::new();
         {

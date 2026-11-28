@@ -2917,10 +2917,8 @@ impl Kraken {
         if length <= 0 {
             return Value::from(vec![]);
         }
-        let mut lastTrade: Value = crate::value::KeyRead::read(&&trades, &Value::Int((length - 1)));
         let lastTradeId: Option<String> = self.safe_string_k_opt(&result, "last", &[]);
-        if let Value::Arr(__a) = &mut lastTrade { std::sync::Arc::make_mut(__a).push(lastTradeId.map(Value::from).unwrap_or(Value::Null)); }
-        std::sync::Arc::make_mut(&mut trades)[(length - 1) as usize] = Value::from(lastTrade);
+        { let __be_tmp = self.array_concat(crate::value::KeyRead::read(&&trades, &Value::Int((length - 1))), Value::from(vec![lastTradeId.map(Value::from).unwrap_or(Value::Null)])); std::sync::Arc::make_mut(&mut trades)[(length - 1) as usize] = Value::from(__be_tmp); }
         return Value::Arr(self.parse_trades(&trades, Some(&market), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
