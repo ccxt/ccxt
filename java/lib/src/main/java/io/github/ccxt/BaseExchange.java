@@ -467,7 +467,7 @@ public class BaseExchange {
     public String walletAddress;
     public Object token;
     public String login;
-    public Object proxy;
+    public String proxy;
     public String agent;
     // public Object timeout = 10000;                         // Integer by autoboxing
 
@@ -5222,13 +5222,7 @@ public Map<String, Object> describe()
         if (!java.util.Objects.equals(this.proxy, null))
         {
             usedProxies.add("proxy");
-            if ((this.proxy instanceof java.util.concurrent.Callable))
-            {
-                proxyUrl = Helpers.callDynamically(this, "proxy", new Object[] { url, method, headers, body });
-            } else
-            {
-                proxyUrl = this.proxy;
-            }
+            proxyUrl = this.proxy;
         }
         Integer length = usedProxies.size();
         if ((length != null && length > 1))
