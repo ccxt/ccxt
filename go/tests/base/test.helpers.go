@@ -503,7 +503,15 @@ func Join(slice interface{}, sep interface{}) string {
 }
 
 func Split(str interface{}, sep interface{}) []string {
-	return ccxt.Split(str, sep)
+	s, ok := str.(string)
+	if !ok {
+		p, pok := str.(*string)
+		if !pok || p == nil {
+			return nil
+		}
+		s = *p
+	}
+	return strings.Split(s, ToString(sep))
 }
 
 func ObjectKeys(v interface{}) []string {

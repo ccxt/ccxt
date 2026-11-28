@@ -172,7 +172,6 @@ func binaryShims() []binaryShim {
 	return []binaryShim{
 		// exchange_helpers.go
 		{"Add", func(a, b any) any { return Add(a, b) }},
-		{"Split", func(a, b any) any { return Split(a, b) }},
 		{"Join", func(a, b any) any { return Join(a, b) }},
 		{"mathMin", func(a, b any) any { return mathMin(a, b) }},
 		{"IsEqual", func(a, b any) any { return IsEqual(a, b) }},

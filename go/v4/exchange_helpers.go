@@ -1011,19 +1011,6 @@ func joinListValue(value any) []string {
 	return []string{}
 }
 
-// Split splits a string into a slice of substrings separated by a separator
-func Split(str any, sep any) []string {
-	str = derefScalar(str)
-	sep = derefScalar(sep)
-	strVal, ok := str.(string)
-	if !ok {
-		return nil
-	}
-
-	sepStr := ToString(sep)
-	return strings.Split(strVal, sepStr)
-}
-
 // ObjectKeys returns the keys of a map as a slice of strings
 func ObjectKeys(v any) []string {
 	v = derefScalar(v)

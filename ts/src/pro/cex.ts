@@ -207,7 +207,7 @@ export default class cex extends cexRest {
         //    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         //
         let tradeParts = trade;
-        if (!Array.isArray (trade)) {
+        if (typeof trade === 'string') {
             tradeParts = (trade as string).split (':');
         }
         const side = this.safeString (tradeParts, 0);
