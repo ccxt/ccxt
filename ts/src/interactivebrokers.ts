@@ -2644,7 +2644,7 @@ export default class interactivebrokers extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized = this.marketSymbols (symbols);
-        const [ fields, query ] = this.handleOptionAndParams (params, 'fetchTickers', 'fields') as List;
+        const [ fields, query ] = this.handleOptionAndParams (params, 'fetchTickers', 'fields');
         const fieldsList: Strings = this.safeStringList ([ fields ], [ 0 ]);
         let fieldsString = '';
         if (fieldsList !== undefined) {
