@@ -8636,6 +8636,7 @@ export function formatGoSource (filePath: string, content: string): string {
     content = goPromiseAllLoopReads (content);  // loop-built task lists read back under the same len() bound
     content = goPromiseAllSelfBoundReads (content);  // GetValue(h, i) inside `for i < len(h)`
     content = goTupleSlotDerefs (content);
+    content = goTypedGetValueReads (content);  // typed-operand GetValue reads, once the tuple passes settled
     content = gb09CredentialStrings (content);  // the credential fields are plain strings
     content = goOrderBookSetterPass (content);  // last: the book local is typed, and a GetAsks call or the assertion proves it non-nil
     content = nativeGuardedListElementReads (content);  // last, on the settled guard literals
@@ -12533,7 +12534,7 @@ async function runMain () {
             [ 'promiseAll loop slots: ', goPromiseAllLoopSelfTest ], [ '', goOrderBookSetterCheck ], [ 'addElem retype: ', goTypedAddElemRetypeCheck ], [ 'join locals: ', goJoinStringLocalsCheck ], [ 'join native: ', goJoinNativeCheck ],
             goAsyncInt64ValueCheck, goAsyncStringValueCheck, goStringSliceIndexPtrCheck, [ 'string any locals: ', goStringAnyLocalsCheck ], [ 'typed recv locals: ', goTypedRecvLocalsCheck ], [ 'typed nil-fold locals: ', goTypedNilFoldLocalsCheck ], [ 'late native inop: ', goLateNativeInOpCheck ],
             [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
-            goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ]
+            goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ]
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -17023,6 +17024,7 @@ function goBaseNativePasses (content: string): string {
     content = goNativeKeysAndRemove (w8ClientTableCalls (w8ClientFuturesReads (w8FuturesPairInOp (goTypedInopClientMaps (content)))));
     content = goPlainBoxIsEqual (goProvenLocalIsEqual (goIsEqualSafeLiteral (content)));
     content = goTypedLenNative (goNativeStringAdds (goIntegralBoxComparisons (goGuardedDivide (goFloatFieldComparisons (goTupleTruthyComparisons (goNativeCompare (goInt64RetypeArith (content))))))));
+    content = goTypedGetValueReads (content);
     content = nativeGuardedListElementReads (content);  // the guard literals in the base files too
     content = goTypedFieldNilFold (content);  // RateLimit/Id are never nil
     content = goTypedNilFoldLocals (content);  // the venue-file nil-fold retype, on the base tier too
@@ -18348,4 +18350,80 @@ function h29a22StructBoxInfoReadsSelfTest (): string[] {
     const scoped = 'func (this *X) f(ch chan any) {\n\tif o != nil {\n\t\tr := <-this.LoadOutcomeAsync(o)\n\t\tbox = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)\n\t}\n\tvar info map[string]any = ccxt.SafeMapTyped(box, "info")\n}\n';
     ok (h29a22StructBoxInfoReads (scoped) === scoped, 'a read after the receive block closes keeps the wrap');
     return problems;
+}
+
+// ===== GetValue reads whose operands are statically typed =====
+// A table writer (AddMarketsEntry and its twins) derefScalars its key, so `GetValue(m, k)` of a map[string]any local under a string key is `m[k]` there;
+// slot 0 of a TupleSlice(HandleOptionAndParams) holder is already derefScalar'd; a typed scalar slice returns its bounds-checked element.
+function goTypedGetValueReads (content: string): string {
+    if (content.indexOf ('GetValue(') < 0) { return content; }
+    const own = new Set ([ ...('\n' + content).matchAll (/\nfunc \(this \*\w+\) (\w+)\(/g) ].map ((d) => d[1]));
+    return goRewriteEachFunc (content, true, (lines, masked, start, end) => goTypedGetValueRewriteFunc (lines, masked, start, end, own));
+}
+
+function goTypedGetValueRewriteFunc (lines: string[], masked: string[], start: number, end: number, own: Set<string>) {
+    let any = false;
+    for (let k = start + 1; k < end && !any; k++) { any = masked[k].indexOf ('GetValue(') >= 0; }
+    if (!any) { return; }
+    const { typeAt } = goFuncTypeAt (lines, masked, start, end);
+    const tableWriters = [ 'AddMarketsEntry', 'AddMarketsByIdEntry', 'AddCurrenciesEntry', 'AddCurrenciesByIdEntry' ].filter ((w: string) => !own.has (w));
+    const tableRx = new RegExp ('(\\bthis\\.(?:' + tableWriters.join ('|') + ')\\()(?:ccxt\\.)?GetValue\\((\\w+), (\\"[^\\"\\\\\\n]*\\"|\\w+)\\)', 'g');
+    const hasLiteral = masked.slice (start + 1, end).some ((line: string) => /\bfunc\s*\(/.test (line));
+    for (let k = start + 1; k < end; k++) {
+        const m = masked[k];
+        if (m.indexOf ('GetValue(') < 0) { continue; }
+        if (tableWriters.length > 0) {
+            lines[k] = lines[k].replace (tableRx, (all: string, head: string, name: string, key: string, at: number) => {
+                if (m.substr (at, head.length) !== head) { return all; }
+                if (!key.startsWith ('"') && (typeAt (key, k) !== 'string')) { return all; }
+                return (typeAt (name, k) === 'map[string]any') ? head + name + '[' + key + ']' : all;
+            });
+        }
+        // one byte of a never-nil `*string` (literal-default SafeString) against a one-character literal
+        const ch = /\((?:ccxt\.)?GetValue\(([A-Za-z_]\w*), ([A-Za-z_]\w*)\) == "([A-Za-z0-9])"\)/.exec (lines[k]);
+        if ((ch !== null) && !own.has ('SafeString') && (m.substr (ch.index, ch[0].length - 6) === ch[0].substring (0, ch[0].length - 6))
+            && (typeAt (ch[1], k) === '*string') && (typeAt (ch[2], k) === 'int')
+            && new RegExp ('^\\s*var ' + ch[1] + ' \\*string = this\\.SafeString\\([^()]*, ""\\)$', 'm').test (lines.slice (start + 1, k).join ('\n'))
+            && !lines.slice (start + 1, end).some ((line: string, at: number) => new RegExp ('(?:^|[^\\w.*])' + ch[1] + ' = ').test (masked[start + 1 + at]))) {
+            lines[k] = lines[k].replace (ch[0], '(' + ch[2] + ' >= 0 && ' + ch[2] + ' < len(*' + ch[1] + ') && (*' + ch[1] + ')[' + ch[2] + "] == '" + ch[3] + "')");
+            continue;
+        }
+        if (lines[k] !== m) { continue; }  // the statement forms below carry no literal
+        const slot = /^(\s*\w+ :?= )(?:ccxt\.)?GetValue\((\w+Variable), 0\)$/.exec (m);
+        if ((slot !== null) && !own.has ('HandleOptionAndParams') && !own.has ('HandleOptionAndParams2')
+            && new RegExp ('^\\s*' + slot[2] + ' := (?:ccxt\\.)?TupleSlice\\(this\\.HandleOptionAndParams2?\\(').test (masked[k - 1])) {
+            lines[k] = slot[1] + slot[2] + '[0]';
+            continue;
+        }
+        const ret = /^(\s*)return (?:ccxt\.)?GetValue\(([A-Za-z_]\w*), ([A-Za-z_]\w*|[A-Za-z_]\w*-\d+|\d+)\)$/.exec (m);
+        if ((ret === null) || hasLiteral || !/\) any \{$/.test (masked[start])) { continue; }
+        const [ , indent, name, key ] = ret;
+        const keyName = /^[A-Za-z_]\w*/.exec (key);
+        if (!/^\[\](?:int64|float64|string|bool|int)$/.test (typeAt (name, k) ?? '') || ((keyName !== null) && (typeAt (keyName[0], k) !== 'int'))) { continue; }
+        lines[k] = indent + 'if ' + key + ' >= 0 && ' + key + ' < len(' + name + ') {\n' + indent + '\treturn ' + name + '[' + key + ']\n' + indent + '}\n' + indent + 'return nil';
+    }
+}
+
+function goTypedGetValueReadsSelfTest (ok: SelfTestOk): void {
+    const f = (body: string, sig = 'p any') => goTypedGetValueReads ('func (this *X) f(' + sig + ') any {\n' + body + '}\n');
+    const row = '\tvar m, _ = p.(map[string]any)\n';
+    ok (f (row + '\tthis.AddMarketsEntry(ccxt.GetValue(m, "market"), m)\n\treturn nil\n').includes ('this.AddMarketsEntry(m["market"], m)'), 'table key of a map local');
+    ok (f ('\tvar m map[string]any = this.G()\n\tvar s string = "k"\n\tthis.AddCurrenciesEntry(GetValue(m, s), m)\n\treturn nil\n').includes ('this.AddCurrenciesEntry(m[s], m)'), 'string local key');
+    ok (f ('\tthis.AddMarketsEntry(GetValue(p, "market"), p)\n\treturn nil\n').includes ('GetValue(p, "market")'), 'any receiver keeps GetValue');
+    ok (f (row + '\tvar s any = "k"\n\tthis.AddMarketsEntry(GetValue(m, s), m)\n\treturn nil\n').includes ('GetValue(m, s)'), 'any key keeps GetValue');
+    ok (f (row + '\tthis.Foo(GetValue(m, "market"), m)\n\treturn nil\n').includes ('GetValue(m, "market")'), 'other consumer keeps GetValue');
+    ok (goTypedGetValueReads ('func (this *X) AddMarketsEntry(k any, v any) {\n}\nfunc (this *X) f(p any) any {\n' + row + '\tthis.AddMarketsEntry(GetValue(m, "market"), m)\n\treturn nil\n}\n').includes ('GetValue(m, "market")'), 'own writer keeps GetValue');
+    const take = '\thVariable := TupleSlice(this.HandleOptionAndParams(p, "m", "o"))\n';
+    ok (f (take + '\ta := GetValue(hVariable, 0)\n\treturn a\n').includes ('a := hVariable[0]'), 'tuple slot 0');
+    ok (f (take + '\ta := GetValue(hVariable, 0)\n\tb := GetValue(hVariable, 1)\n\treturn b\n').includes ('b := GetValue(hVariable, 1)'), 'slot 1 keeps GetValue');
+    ok (f ('\thVariable := this.G(p)\n\ta := GetValue(hVariable, 0)\n\treturn a\n').includes ('GetValue(hVariable, 0)'), 'other producer keeps GetValue');
+    ok (f ('\tvar n int = len(xs)\n\treturn GetValue(xs, n-1)\n', 'xs []int64').includes ('\tif n-1 >= 0 && n-1 < len(xs) {\n\t\treturn xs[n-1]\n\t}\n\treturn nil\n'), 'typed slice return');
+    ok (f ('\tvar n int = len(xs)\n\treturn GetValue(xs, n-1)\n', 'xs []any').includes ('GetValue(xs, n-1)'), '[]any return keeps GetValue');
+    ok (f ('\tvar n any = 1\n\treturn GetValue(xs, n)\n', 'xs []int64').includes ('GetValue(xs, n)'), 'any index keeps GetValue');
+    ok (f ('\tg := func() int64 {\n\t\treturn 1\n\t}\n\t_ = g\n\treturn GetValue(xs, 0)\n', 'xs []int64').includes ('GetValue(xs, 0)'), 'func literal keeps GetValue');
+    const dec = '\tvar d *string = this.SafeString(p, 1, "")\n\tvar z int = 0\n';
+    ok (f (dec + '\tfor (z <= len(*d)) && (GetValue(d, z) == "0") {\n\t\tz = z + 1\n\t}\n\treturn z\n').includes ("(z >= 0 && z < len(*d) && (*d)[z] == '0')"), 'byte of a never-nil string');
+    ok (f (dec.replace (', "")', ')') + '\tfor (z <= len(*d)) && (GetValue(d, z) == "0") {\n\t}\n\treturn z\n').includes ('GetValue(d, z)'), 'nullable string keeps GetValue');
+    ok (f (dec + '\td = nil\n\tfor (z <= len(*d)) && (GetValue(d, z) == "0") {\n\t}\n\treturn z\n').includes ('GetValue(d, z)'), 'rewritten string keeps GetValue');
+    ok (formatGoSource ('selftest.go', 'package ccxt\n\nfunc (this *X) f(xs []int64) any {\n\treturn GetValue(xs, 0)\n}\n').includes ('return xs[0]'), 'wired through formatGoSource');
 }
