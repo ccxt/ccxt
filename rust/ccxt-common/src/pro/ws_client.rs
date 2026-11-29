@@ -1205,7 +1205,9 @@ impl ClientHandle {
                 };
                 Arc::make_mut(m).insert(k.to_string(), val);
             }
-            (other, _) => crate::runtime::add_element_to_object(other, key, val),
+            // a non-string key is stored under its text; a client without a subscriptions map takes no write
+            (Value::Dict(m), other) => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
+            _ => {}
         })
     }
     /// `client.subscriptions|futures` as the live registry serves it now (what `get_value(&client, ..)` reads),

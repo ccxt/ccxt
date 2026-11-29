@@ -7284,7 +7284,7 @@ export default class binance extends Exchange {
                 const batchOrders: Dict[] = this.safeList (params, 'batchOrders', []);
                 const checkedBatchOrders = [];
                 for (let i = 0; i < batchOrders.length; i++) {
-                    const batchOrder = batchOrders[i];
+                    const batchOrder: Dict = this.extend ({}, batchOrders[i]);
                     const batchClientOrderId = this.safeString (batchOrder, batchClientOrderIdKey);
                     if (batchClientOrderId === undefined) {
                         batchOrder[batchClientOrderIdKey] = this.generateClientOrderId (undefined, api, path);
