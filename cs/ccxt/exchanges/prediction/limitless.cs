@@ -3560,14 +3560,14 @@ public partial class limitless : PredictionExchange
             throw new BadRequest ((this.id + " fetchEvents() could not match the requested tags to any limitless category — GET /categories lists the valid names")) ;
         }
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> allRaw = new List<object>() {};
+        List<Dictionary<string, object>> allRaw = new List<Dictionary<string, object>>() {};
         for (int ci = 0; ci < categoryIdsLength; ci++)
         {
             List<Dictionary<string, object>> categoryMarkets = await this.FetchRawActiveMarkets(parameters, (categoryIds != null && ci < categoryIds.Count ? categoryIds[ci] : null));
             int categoryMarketsLength = (categoryMarkets?.Count ?? 0);
             for (int mi = 0; mi < categoryMarketsLength; mi++)
             {
-                IDictionary<string, object> raw = ((IDictionary<string, object>)(categoryMarkets != null && mi < categoryMarkets.Count ? categoryMarkets[mi] : null));
+                Dictionary<string, object> raw = (categoryMarkets != null && mi < categoryMarkets.Count ? categoryMarkets[mi] : null);
                 string? slug = this.safeString(raw, "slug");
                 if (((slug != null)) && !(((slug != null) && seen.ContainsKey(slug))))
                 {
@@ -3576,7 +3576,7 @@ public partial class limitless : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToDictList(allRaw);
+        return allRaw;
     }
 
     public override Int64 nonce()

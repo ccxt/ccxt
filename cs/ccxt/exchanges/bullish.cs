@@ -3423,7 +3423,7 @@ public partial class bullish : Exchange
             {
                 requestBody = this.json(parameters);
                 string payload = (((((timestamp + nonce) + method) + "/trading-api/") + path) + requestBody);
-                string signature = this.hmac(this.encode(this.hash(payload, sha256, "hex")), this.secret, sha256, "hex");
+                string signature = this.hmac(this.hash(payload, sha256, "hex"), this.secret, sha256, "hex");
                 headers = new Dictionary<string, object>() {
                     { "BX-TIMESTAMP", timestamp },
                     { "BX-NONCE", nonce },

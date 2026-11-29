@@ -1002,6 +1002,10 @@ public partial class bingx : ccxt.bingx
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchOHLCV", market, parameters);
         string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
+        if ((marketType == null))
+        {
+            throw new BadRequest ((this.id + " watchOHLCV could not resolve the market type")) ;
+        }
         IList<object> subTypeparamsSubTypeVariable = (IList<object>)this.handleSubTypeAndParams("watchOHLCV", market, paramsMarketType, "linear");
         string? subType = (string)subTypeparamsSubTypeVariable[0];
         IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)subTypeparamsSubTypeVariable[1]);
@@ -2053,7 +2057,7 @@ public partial class bingx : ccxt.bingx
             this.balance[type] = new Dictionary<string, object>() {};
         }
         IDictionary<string, object> typeBalance = this.safeDict(this.balance, type, new Dictionary<string, object>() {});
-        typeBalance["info"] = data;
+        typeBalance["info"] = this.safeList(a, "B", new List<object>() {});
         typeBalance["timestamp"] = timestamp;
         typeBalance["datetime"] = this.iso8601(timestamp);
         for (int i = 0; i < data.Count; i++)

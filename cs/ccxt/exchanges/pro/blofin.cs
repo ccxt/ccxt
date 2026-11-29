@@ -956,6 +956,10 @@ public partial class blofin : ccxt.blofin
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
+        if ((marketType == null))
+        {
+            throw new NotSupported ((((this.id + " ") + callerMethodNameOption) + "() could not resolve the market type")) ;
+        }
         if (!(marketType == "swap"))
         {
             throw new NotSupported ((((((this.id + " ") + callerMethodNameOption) + "() does not support ") + marketType) + " markets yet")) ;
@@ -1063,7 +1067,7 @@ public partial class blofin : ccxt.blofin
             { "op", "unsubscribe" },
             { "args", topics },
         };
-        string? url = this.safeString(getValue((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType), "public", "");
+        string? url = this.safeString((this.urlsApiSections.ContainsKey("ws") && marketType != null && this.urlsApiSections["ws"].ContainsKey(marketType) ? this.urlsApiSections["ws"][marketType] : null), "public", "");
         return await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
 

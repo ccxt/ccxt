@@ -3833,8 +3833,8 @@ public partial class binance : ccxt.binance
         }
         for (int i = 0; i < clients.Count; i++)
         {
-            IDictionary<string, object> client = this.safeDict(clients, i);
-            IDictionary<string, object> clientSubscriptions = this.safeDict(client, "subscriptions", new Dictionary<string, object>() {});
+            IDictionary<string, object> clientEntry = this.safeDict(clients, i);
+            IDictionary<string, object> clientSubscriptions = this.safeDict(clientEntry, "subscriptions", new Dictionary<string, object>() {});
             List<object> subscriptionKeys = new List<object>(clientSubscriptions.Keys);
             for (int j = 0; j < subscriptionKeys.Count; j++)
             {
@@ -3956,7 +3956,7 @@ public partial class binance : ccxt.binance
         //
         //
         string? messageHash = this.safeString(message, "id");
-        if ((((message != null && message.ContainsKey("result") ? message["result"] : null)) is var hxArr190512 && ((hxArr190512 is IList<object>) || (hxArr190512 is not null && hxArr190512.GetType().IsGenericType && hxArr190512.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((((message != null && message.ContainsKey("result") ? message["result"] : null)) is var hxArr190536 && ((hxArr190536 is IList<object>) || (hxArr190536 is not null && hxArr190536.GetType().IsGenericType && hxArr190536.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             // account.balance
             List<object> rawBalance = this.safeList(message, "result", new List<object>() {});

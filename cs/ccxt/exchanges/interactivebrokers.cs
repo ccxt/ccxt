@@ -1907,7 +1907,7 @@ public partial class interactivebrokers : Exchange
         List<object> promises = new List<object>() {};
         for (int i = 0; i < forexCurrencies.Count; i++)
         {
-            object fxCurrency = forexCurrencies[i];
+            string? fxCurrency = this.safeString(forexCurrencies, i, "");
             Dictionary<string, object> pairsRequest = new Dictionary<string, object>() {
                 { "currency", fxCurrency },
             };
@@ -1942,7 +1942,7 @@ public partial class interactivebrokers : Exchange
         List<object> promises = new List<object>() {};
         for (int i = 0; i < cryptoSpotSymbols.Count; i++)
         {
-            object cryptoSymbol = cryptoSpotSymbols[i];
+            string? cryptoSymbol = this.safeString(cryptoSpotSymbols, i, "");
             Dictionary<string, object> searchRequest = new Dictionary<string, object>() {
                 { "symbol", cryptoSymbol },
                 { "secType", "CRYPTO" },

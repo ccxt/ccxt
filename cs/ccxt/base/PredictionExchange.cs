@@ -127,12 +127,12 @@ public partial class PredictionExchange : BaseExchange
         string extraNames = "";
         for (int i = 0; i < extraScopeParamsLength; i++)
         {
-            object scopeKey = (extraScopeParams != null && i < extraScopeParams.Count ? extraScopeParams[i] : null);
-            if ((scopeKey is string inOpKey0 && parameters.ContainsKey(inOpKey0)))
+            string? scopeKey = this.safeString(extraScopeParams, i, "");
+            if (((scopeKey != null) && parameters.ContainsKey(scopeKey)))
             {
                 return null;
             }
-            extraNames = ((extraNames + ", ") + this.safeString(extraScopeParams, i, ""));
+            extraNames = ((extraNames + ", ") + scopeKey);
         }
         throw new ArgumentsRequired ((((this.id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug") + extraNames) + " to scope the search")) ;
     }
@@ -503,11 +503,11 @@ public partial class PredictionExchange : BaseExchange
         {
             throw new ExchangeError ((this.id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first")) ;
         }
-        if ((this.outcomes != null && outcomeSymbol is string inOpKey1 && this.outcomes.ContainsKey(inOpKey1)))
+        if ((this.outcomes != null && outcomeSymbol is string inOpKey0 && this.outcomes.ContainsKey(inOpKey0)))
         {
             return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes, outcomeSymbol))));
         }
-        if (((this.outcomes_by_id != null)) && ((this.outcomes_by_id != null && outcomeSymbol is string inOpKey2 && this.outcomes_by_id.ContainsKey(inOpKey2))))
+        if (((this.outcomes_by_id != null)) && ((this.outcomes_by_id != null && outcomeSymbol is string inOpKey1 && this.outcomes_by_id.ContainsKey(inOpKey1))))
         {
             return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes_by_id, outcomeSymbol))));
         }
@@ -523,11 +523,11 @@ public partial class PredictionExchange : BaseExchange
         {
             return false;
         }
-        if (((this.outcomes != null)) && ((this.outcomes != null && outcomeIdOrSymbol is string inOpKey3 && this.outcomes.ContainsKey(inOpKey3))))
+        if (((this.outcomes != null)) && ((this.outcomes != null && outcomeIdOrSymbol is string inOpKey2 && this.outcomes.ContainsKey(inOpKey2))))
         {
             return true;
         }
-        if (((this.outcomes_by_id != null)) && ((this.outcomes_by_id != null && outcomeIdOrSymbol is string inOpKey4 && this.outcomes_by_id.ContainsKey(inOpKey4))))
+        if (((this.outcomes_by_id != null)) && ((this.outcomes_by_id != null && outcomeIdOrSymbol is string inOpKey3 && this.outcomes_by_id.ContainsKey(inOpKey3))))
         {
             return true;
         }
@@ -538,11 +538,11 @@ public partial class PredictionExchange : BaseExchange
     {
         if ((outcomeIdOrSymbol != null))
         {
-            if (((this.outcomes != null)) && ((this.outcomes != null && outcomeIdOrSymbol is string inOpKey5 && this.outcomes.ContainsKey(inOpKey5))))
+            if (((this.outcomes != null)) && ((this.outcomes != null && outcomeIdOrSymbol is string inOpKey4 && this.outcomes.ContainsKey(inOpKey4))))
             {
                 return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes, outcomeIdOrSymbol))));
             }
-            if (((this.outcomes_by_id != null)) && ((this.outcomes_by_id != null && outcomeIdOrSymbol is string inOpKey6 && this.outcomes_by_id.ContainsKey(inOpKey6))))
+            if (((this.outcomes_by_id != null)) && ((this.outcomes_by_id != null && outcomeIdOrSymbol is string inOpKey5 && this.outcomes_by_id.ContainsKey(inOpKey5))))
             {
                 return ((IDictionary<string, object>)((object)(this.safeValue(this.outcomes_by_id, outcomeIdOrSymbol))));
             }

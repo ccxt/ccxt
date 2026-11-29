@@ -352,7 +352,7 @@ public partial class toobit : ccxt.toobit
                 throw new NotSupported ((this.id + " watchOHLCVForSymbols() only supports a single timeframe for all symbols")) ;
             } else
             {
-                selectedTimeframe = rawTimeframe;
+                selectedTimeframe = this.safeString(timeframes, unfiedTimeframe, unfiedTimeframe);
             }
             marketIds.Add(marketId);
             messageHashes.Add(((("ohlcv::" + symbolStr) + "::") + unfiedTimeframe));

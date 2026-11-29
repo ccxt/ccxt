@@ -8281,7 +8281,7 @@ public partial class okx : Exchange
         string url = (this.implodeHostname(baseApiUrl) + request);
         Dictionary<string, object> privateHeaders = null;
         bool hasJsonBody = false;
-        string? jsonBody = null;
+        string jsonBody = "";
         // const type = this.getPathAuthenticationType (path);
         if (apiName == "public")
         {
@@ -8296,11 +8296,11 @@ public partial class okx : Exchange
             if ((method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")))
             {
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if ((parameters is System.Collections.IList hxList373149 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((parameters is System.Collections.IList hxList373137 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
-                    for (int i = 0; i < hxList373149.Count; i++)
+                    for (int i = 0; i < hxList373137.Count; i++)
                     {
-                        object entry = (i < hxList373149.Count ? hxList373149[i] : null);
+                        object entry = (i < hxList373137.Count ? hxList373137[i] : null);
                         string? clientOrderId = this.safeString(entry, "clOrdId");
                         if ((clientOrderId == null))
                         {
@@ -8321,8 +8321,15 @@ public partial class okx : Exchange
                 }
             }
             hasJsonBody = ((method != "GET")) && (isArray || (!this.isEmpty(query)));
-            jsonBody = hasJsonBody ? this.json(query) : null;
-            string timestamp = this.iso8601(this.nonce());
+            if (hasJsonBody)
+            {
+                jsonBody = this.json(query);
+            }
+            string? timestamp = this.iso8601(this.nonce());
+            if ((timestamp == null))
+            {
+                throw new ExchangeError ((this.id + " sign() could not format the request timestamp")) ;
+            }
             privateHeaders = new Dictionary<string, object>() {
                 { "OK-ACCESS-KEY", this.apiKey },
                 { "OK-ACCESS-PASSPHRASE", this.password },

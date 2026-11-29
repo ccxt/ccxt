@@ -2894,7 +2894,7 @@ public partial class htx : Exchange
             if ((constructedId == symbolOrMarketId))
             {
                 IDictionary<string, object> futureMarketIdsForSymbolsDict1 = this.safeDict(this.options, "futureMarketIdsForSymbols", new Dictionary<string, object>() {});
-                futureMarketIdsForSymbolsDict1[(string)symbolOrMarketId] = marketSymbol;
+                futureMarketIdsForSymbolsDict1[(string)constructedId] = marketSymbol;
                 this.options["futureMarketIdsForSymbols"] = futureMarketIdsForSymbolsDict1;
                 return marketSymbol;
             }
@@ -2954,8 +2954,7 @@ public partial class htx : Exchange
         //     }
         //
         string? marketId = this.safeString2(ticker, "symbol", "contract_code");
-        string? symbol = this.safeSymbol(marketId, market);
-        symbol = this.tryGetSymbolFromFutureMarkets(symbol);
+        string? symbol = this.tryGetSymbolFromFutureMarkets(this.safeSymbol(marketId, market));
         Int64? timestamp = this.safeInteger2(ticker, "ts", "quoteTime");
         string? bid = null;
         string? bidVolume = null;
@@ -2963,7 +2962,7 @@ public partial class htx : Exchange
         string? askVolume = null;
         if ((ticker != null && ticker.ContainsKey("bid")))
         {
-            if (((ticker["bid"]) is var hxArr120265 && ((hxArr120265 is IList<object>) || (hxArr120265 is not null && hxArr120265.GetType().IsGenericType && hxArr120265.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if (((ticker["bid"]) is var hxArr120239 && ((hxArr120239 is IList<object>) || (hxArr120239 is not null && hxArr120239.GetType().IsGenericType && hxArr120239.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 bid = this.safeString(ticker["bid"], 0);
                 bidVolume = this.safeString(ticker["bid"], 1);
@@ -2975,7 +2974,7 @@ public partial class htx : Exchange
         }
         if ((ticker != null && ticker.ContainsKey("ask")))
         {
-            if (((ticker["ask"]) is var hxArr120632 && ((hxArr120632 is IList<object>) || (hxArr120632 is not null && hxArr120632.GetType().IsGenericType && hxArr120632.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if (((ticker["ask"]) is var hxArr120606 && ((hxArr120606 is IList<object>) || (hxArr120606 is not null && hxArr120606.GetType().IsGenericType && hxArr120606.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 ask = this.safeString(ticker["ask"], 0);
                 askVolume = this.safeString(ticker["ask"], 1);
@@ -7866,10 +7865,10 @@ public partial class htx : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         List<object> allAddresses = ((List<object>)this.parseDepositAddresses(data, new List<object> {this.safeString(currency, "code", "")}, false));
-        List<object> addresses = new List<object>() {};
+        List<Dictionary<string, object>> addresses = new List<Dictionary<string, object>>() {};
         for (int i = 0; i < (allAddresses?.Count ?? 0); i++)
         {
-            IDictionary<string, object> address = ((IDictionary<string, object>)allAddresses[i]);
+            Dictionary<string, object> address = ((Dictionary<string, object>)allAddresses[i]);
             bool noteMatch = ((note == null)) || ((this.safeString(address, "note") == note));
             bool networkMatch = ((networkCode == null)) || ((this.safeString(address, "network") == networkCode));
             if (noteMatch && networkMatch)
@@ -7877,7 +7876,7 @@ public partial class htx : Exchange
                 addresses.Add(address);
             }
         }
-        return ccxt.BaseExchange.ToDictList(addresses);
+        return addresses;
     }
 
     /**
@@ -10725,7 +10724,7 @@ public partial class htx : Exchange
             return this.sortBy(settlementsLinear, "timestamp");
         }
         IDictionary<string, object> data = this.safeDict(response, "data");
-        List<object> settlementRecord = this.safeList(data, "settlement_record");
+        List<object> settlementRecord = this.safeList(data, "settlement_record", new List<object>() {});
         List<Dictionary<string, object>> settlements = this.parseSettlements(settlementRecord, market);
         return this.sortBy(settlements, "timestamp");
     }

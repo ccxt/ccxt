@@ -3397,7 +3397,10 @@ public partial class predictfun : PredictionExchange
             await this.loadOutcome(outcomeResolved);
             IDictionary<string, object> outcomeObj = this.outcome(outcomeResolved);
             outcomeResolved = this.safeOutcomeSymbol(null, outcomeObj);
-            messageHash = ("orders::" + outcomeResolved);
+            if ((outcomeResolved != null))
+            {
+                messageHash = ("orders::" + outcomeResolved);
+            }
         } else
         {
             // events arrive for whatever market the wallet traded, and the handler that resolves
@@ -3437,7 +3440,10 @@ public partial class predictfun : PredictionExchange
             await this.loadOutcome(outcomeResolved);
             IDictionary<string, object> outcomeObj = this.outcome(outcomeResolved);
             outcomeResolved = this.safeOutcomeSymbol(null, outcomeObj);
-            messageHash = ("myTrades::" + outcomeResolved);
+            if ((outcomeResolved != null))
+            {
+                messageHash = ("myTrades::" + outcomeResolved);
+            }
         } else
         {
             // same as watchOrders (): the fills come from the one wallet topic and are resolved by
@@ -3682,7 +3688,7 @@ public partial class predictfun : PredictionExchange
         int handlesLength = handles.Count;
         for (int i = 0; i < handlesLength; i++)
         {
-            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3678_32) ? cachedValue3678_32 : null);
+            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3684_32) ? cachedValue3684_32 : null);
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
             if ((this.safeString(info, "marketId") == marketId))
             {

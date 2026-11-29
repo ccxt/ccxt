@@ -324,7 +324,7 @@ public partial class myriad : PredictionExchange
         string? state = this.safeString(parameters, "state", this.safeString(this.options, "defaultMarketStatus", "open"));
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"limit", "state"});
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> rawMarkets = new List<object>() {};
+        List<Dictionary<string, object>> rawMarkets = new List<Dictionary<string, object>>() {};
         for (int i = 0; i < (queries?.Count ?? 0); i++)
         {
             string? q = ((string)queries[i]);
@@ -336,7 +336,7 @@ public partial class myriad : PredictionExchange
             List<object> found = this.safeList(response, "data", new List<object>() {});
             for (int j = 0; j < found.Count; j++)
             {
-                IDictionary<string, object> raw = ((IDictionary<string, object>)found[j]);
+                Dictionary<string, object> raw = ((Dictionary<string, object>)found[j]);
                 string networkId = this.safeString(raw, "networkId", "");
                 string? marketId = this.safeString(raw, "id", "");
                 string key = ((networkId + ":") + marketId);
@@ -347,7 +347,7 @@ public partial class myriad : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToDictList(rawMarkets);
+        return rawMarkets;
     }
 
     /**
@@ -525,7 +525,7 @@ public partial class myriad : PredictionExchange
         Int64? limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50));
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"limit"});
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> rawQuestions = new List<object>() {};
+        List<Dictionary<string, object>> rawQuestions = new List<Dictionary<string, object>>() {};
         for (int i = 0; i < (queries?.Count ?? 0); i++)
         {
             string? q = ((string)queries[i]);
@@ -536,7 +536,7 @@ public partial class myriad : PredictionExchange
             List<object> found = this.safeList(response, "data", new List<object>() {});
             for (int j = 0; j < found.Count; j++)
             {
-                IDictionary<string, object> raw = ((IDictionary<string, object>)found[j]);
+                Dictionary<string, object> raw = ((Dictionary<string, object>)found[j]);
                 string? questionId = this.safeString(raw, "id");
                 if (((questionId != null)) && !(((questionId != null) && seen.ContainsKey(questionId))))
                 {
@@ -545,7 +545,7 @@ public partial class myriad : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToDictList(rawQuestions);
+        return rawQuestions;
     }
 
     /**
@@ -564,7 +564,7 @@ public partial class myriad : PredictionExchange
         Int64? maxQuestions = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchEventsLimit", 1000));
         string? state = this.safeString2(parameters, "state", "status", this.safeString(this.options, "defaultMarketStatus", "open"));
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"state", "status", "limit", "tradingModel", "trading_model"});
-        List<object> allRawQuestions = new List<object>() {};
+        List<Dictionary<string, object>> allRawQuestions = new List<Dictionary<string, object>>() {};
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         int collected = 0;
         Int64 page = 1;
@@ -587,7 +587,7 @@ public partial class myriad : PredictionExchange
             }
             for (int i = 0; i < rawQuestionsLength; i++)
             {
-                IDictionary<string, object> rawQuestion = ((IDictionary<string, object>)(rawQuestions != null && i < rawQuestions.Count ? rawQuestions[i] : null));
+                Dictionary<string, object> rawQuestion = ((Dictionary<string, object>)(rawQuestions != null && i < rawQuestions.Count ? rawQuestions[i] : null));
                 string? questionId = this.safeString(rawQuestion, "id");
                 if (((questionId != null)) && (((questionId != null) && seen.ContainsKey(questionId))))
                 {
@@ -609,7 +609,7 @@ public partial class myriad : PredictionExchange
                 break;
             }
         }
-        return ccxt.BaseExchange.ToDictList(allRawQuestions);
+        return allRawQuestions;
     }
 
     /**

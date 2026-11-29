@@ -216,11 +216,21 @@ public partial class hyperliquid : ccxt.hyperliquid
         List<object> orders = new List<object>() {};
         for (int i = 0; i < statuses.Count; i++)
         {
-            object status = statuses[i];
-            orders.Add(ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
-                { "info", status },
-                { "status", status },
-            })));
+            IDictionary<string, object> statusDict = this.safeDict(statuses, i);
+            if ((statusDict != null))
+            {
+                orders.Add(ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
+                    { "info", statusDict },
+                    { "status", statusDict },
+                })));
+            } else
+            {
+                string? statusText = this.safeString(statuses, i);
+                orders.Add(ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
+                    { "info", statusText },
+                    { "status", statusText },
+                })));
+            }
         }
         return ccxt.BaseExchange.ToOrderList(orders);
     }

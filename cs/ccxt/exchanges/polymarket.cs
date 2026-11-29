@@ -1421,17 +1421,30 @@ public partial class polymarket : Exchange
         Int64? instrumentId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         bool isBuy = ((side is "buy"));
         string? quantity = this.amountToPrecision(symbol, amount);
-        string? priceString = null;
-        if ((price != null))
-        {
-            priceString = this.priceToPrecision(symbol, price);
-        }
+        string? priceString = this.priceToPrecision(symbol, price);
         bool? reduceOnlyValue = reduceOnly == true ? true : null;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        List<object> row = new List<object>() {instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId};
-        List<object> signable = this.compactSignable(row);
+        List<object> signable = new List<object>() {instrumentId, isBuy};
+        if ((priceString != null))
+        {
+            signable.Add(priceString);
+        }
+        if ((quantity != null))
+        {
+            signable.Add(quantity);
+        }
+        signable.Add(tif);
+        signable.Add(postOnly);
+        if ((reduceOnlyValue != null))
+        {
+            signable.Add(reduceOnlyValue);
+        }
+        if ((clientOrderId != null))
+        {
+            signable.Add(clientOrderId);
+        }
         Dictionary<string, object> entry = new Dictionary<string, object>() {
             { "iid", instrumentId },
             { "buy", isBuy },
@@ -3026,27 +3039,6 @@ public partial class polymarket : Exchange
             envelope["exp"] = exp;
         }
         return envelope;
-    }
-
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    public virtual List<object> compactSignable(IList<object> row)
-    {
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (row?.Count ?? 0); i++)
-        {
-            if (!(((object)(row[i])) == null))
-            {
-                result.Add(row[i]);
-            }
-        }
-        return result;
     }
 
     public override string? priceToPrecision(string symbol, object price)

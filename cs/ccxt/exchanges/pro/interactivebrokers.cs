@@ -656,12 +656,13 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string? historyMarketId = this.safeString(market, "id", "");
         string? url = await this.ibkrConnect();
         var client = this.client(url);
-        List<object> subHashes = new List<object>() {((("ohlcv::" + unifiedSymbol) + "::") + (timeframeVar)), ((("smh::" + historyMarketId) + "::") + (timeframeVar))};
+        string candlesHash = ((("ohlcv::" + unifiedSymbol) + "::") + (timeframeVar));
+        string seedHash = ((("smh::" + historyMarketId) + "::") + (timeframeVar));
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "topic", "ohlcv" },
             { "symbolsAndTimeframes", new List<object>() {new List<object>() {unifiedSymbol, timeframeVar}} },
         };
-        await this.ibkrUnsubscribe(client, subHashes, null, subscription);
+        await this.ibkrUnsubscribe(client, new List<object>() {candlesHash, seedHash}, null, subscription);
         await this.ibkrUnsubscribeMarketData(client, historyMarketId);
         return true;
     }
@@ -1511,7 +1512,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         var client = this.client(url);
         this.balance = new Dictionary<string, object>() {};
         string emptyArgs = "{}"; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return await this.ibkrUnsubscribe(client, new List<object>() {"balance", ("sld::" + (accountId))}, ((("uld+" + (accountId)) + "+") + emptyArgs), query);
+        string ledgerHash = ("sld::" + (accountId));
+        return await this.ibkrUnsubscribe(client, new List<object>() {"balance", ledgerHash}, ((("uld+" + (accountId)) + "+") + emptyArgs), query);
     }
 
     public virtual void handleBalance(WebSocketClient client, IDictionary<string, object> message)

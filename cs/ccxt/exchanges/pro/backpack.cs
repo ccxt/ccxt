@@ -389,14 +389,6 @@ public partial class backpack : ccxt.backpack
                 {
                     // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                     this.orders = null;
-                } else
-                {
-                    string symbol = messageHash.Replace("unsubscribe:orders:", (string)"");
-                    ccxt.pro.ArrayCache cache = this.orders;
-                    if (((this.orders != null)) && ((cache != null && cache.Contains(symbol))))
-                    {
-                        ((IDictionary<string,object>)cache).Remove(symbol);
-                    }
                 }
             } else if ((messageHash?.IndexOf("positions", StringComparison.Ordinal) ?? -1) >= 0)
             {
@@ -824,7 +816,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr35709 && ((hxArr35709 is IList<object>) || (hxArr35709 is not null && hxArr35709.GetType().IsGenericType && hxArr35709.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr35401 && ((hxArr35401 is IList<object>) || (hxArr35401 is not null && hxArr35401.GetType().IsGenericType && hxArr35401.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")) ;
         }
@@ -842,7 +834,7 @@ public partial class backpack : ccxt.backpack
             string? interval = this.safeString(this.timeframes, tf, tf);
             this.wsVenueMarketId("watchOHLCVForSymbols", market, query);
             topics.Add(((("kline." + interval) + ".") + this.safeString(market, "id", "")));
-            messageHashes.Add(((("candles:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + interval));
+            messageHashes.Add(((("candles:" + this.safeString(market, "symbol", "")) + ":") + interval));
         }
         var symboltimeframecandlesVariable = await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() {"stock", "source"}));
         var symbol = ((IList<object>) symboltimeframecandlesVariable)[0];
@@ -873,7 +865,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr38207 && ((hxArr38207 is IList<object>) || (hxArr38207 is not null && hxArr38207.GetType().IsGenericType && hxArr38207.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr37921 && ((hxArr37921 is IList<object>) || (hxArr37921 is not null && hxArr37921.GetType().IsGenericType && hxArr37921.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")) ;
         }
@@ -891,7 +883,7 @@ public partial class backpack : ccxt.backpack
             string? interval = this.safeString(this.timeframes, tf, tf);
             this.wsVenueMarketId("watchOHLCVForSymbols", market, query);
             topics.Add(((("kline." + interval) + ".") + this.safeString(market, "id", "")));
-            messageHashes.Add(((("unsubscribe:candles:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + interval));
+            messageHashes.Add(((("unsubscribe:candles:" + this.safeString(market, "symbol", "")) + ":") + interval));
         }
         return await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() {"stock", "source"}), true);
     }

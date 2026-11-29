@@ -3138,7 +3138,15 @@ public partial class BaseExchange
                 if (((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null) is IDictionary<string, object> inOpDict0 && rateKey != null && inOpDict0.ContainsKey(rateKey)))
                 {
                     string? previousCost = this.safeString(getValue((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null), rateKey), "cost");
-                    ((IDictionary<string,object>)getValue((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null), rateKey))["cost"] = Precise.stringAdd(previousCost, cost);
+                    Dictionary<string, object> summedRateFee = new Dictionary<string, object>() {
+                        { "currency", code },
+                        { "cost", Precise.stringAdd(previousCost, cost) },
+                    };
+                    if ((rate != null))
+                    {
+                        summedRateFee["rate"] = rate;
+                    }
+                    ((IDictionary<string,object>)(reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null))[(string)rateKey] = summedRateFee;
                 } else
                 {
                     Dictionary<string, object> newRateFee = new Dictionary<string, object>() {
@@ -3686,17 +3694,13 @@ public partial class BaseExchange
 
     public virtual IList<object> filterByKey(IList<object> objects, object key, string? value = null)
     {
-        if ((value == null))
-        {
-            return objects;
-        }
         List<object> result = new List<object>() {};
         for (int i = 0; i < (objects?.Count ?? 0); i++)
         {
-            string? objectValue = this.safeString((objects != null && i < objects.Count ? objects[i] : null), key);
-            if ((objectValue == value))
+            string? objectValue = this.safeString(objects[i], key);
+            if (((value == null)) || ((objectValue == value)))
             {
-                result.Add((objects != null && i < objects.Count ? objects[i] : null));
+                result.Add(objects[i]);
             }
         }
         return result;
@@ -3951,9 +3955,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen284894))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285128))
         {
-            for (int i = 0; i < hxLen284894.Count; i++)
+            for (int i = 0; i < hxLen285128.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -3967,11 +3971,12 @@ public partial class BaseExchange
             }
         } else
         {
-            List<object> keys = new List<object>(((IDictionary<string,object>)response).Keys);
+            Dictionary<string, object> tiersById = this.extend(new Dictionary<string, object>() {}, response);
+            List<object> keys = new List<object>(tiersById.Keys);
             for (int i = 0; i < keys.Count; i++)
             {
                 string? marketId = ((string)keys[i]);
-                object item = this.safeValue(response, marketId);
+                object item = this.safeValue(tiersById, marketId);
                 Dictionary<string, object> market = this.safeMarket(marketId, null, null, "swap");
                 string? symbol = this.safeString(market, "symbol", "");
                 bool? contract = this.safeBool(market, "contract", false);
@@ -5176,34 +5181,6 @@ public partial class BaseExchange
         return this.market(symbol);
     }
 
-    public virtual bool checkRequiredCredentials(bool? error = null)
-    {
-        /**
-        * @ignore
-        * @method
-        * @param {boolean} error throw an error that a credential is required if true
-        * @returns {boolean} true if all required credentials have been set, otherwise false or an error is thrown is param error=true
-        */
-        error ??= true;
-        List<object> keys = new List<object>(this.requiredCredentials.Keys);
-        for (int i = 0; i < keys.Count; i++)
-        {
-            string? key = ((string)keys[i]);
-            object credentialValue = getValue(this, key);
-            bool credentialMissing = ((credentialValue == null)) || ((credentialValue == null)) || ((credentialValue is false)) || ((credentialValue is ""));
-            if (((((object)((this.requiredCredentials != null && key != null && this.requiredCredentials.ContainsKey(key) ? this.requiredCredentials[key] : null))) is true)) && credentialMissing)
-            {
-                if (error == true)
-                {
-                    throw new AuthenticationError ((((this.id + " requires \"") + key) + "\" credential")) ;
-                } else
-                {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
 
     public virtual string? oath()
     {
@@ -6432,12 +6409,13 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> results = new List<object>() {};
-        List<object> marketIds = new List<object>(((IDictionary<string,object>)pricesData).Keys);
+        Dictionary<string, object> pricesDict = this.extend(new Dictionary<string, object>() {}, pricesData);
+        List<object> marketIds = new List<object>(pricesDict.Keys);
         for (int i = 0; i < marketIds.Count; i++)
         {
             string? marketId = ((string)marketIds[i]);
             Dictionary<string, object> market = this.safeMarket(marketId);
-            results.Add(this.extend(this.parseLastPrice(this.extend(new Dictionary<string, object>() {}, getValue(pricesData, marketId)), market), parameters));
+            results.Add(this.extend(this.parseLastPrice(this.extend(new Dictionary<string, object>() {}, (pricesDict != null && marketId != null && pricesDict.ContainsKey(marketId) ? pricesDict[marketId] : null)), market), parameters));
         }
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols), false), "symbol");
     }
@@ -7080,9 +7058,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen408439))
+        if ((isArray && response is System.Collections.IList hxLen408818))
         {
-            int responseLength = hxLen408439.Count;
+            int responseLength = hxLen408818.Count;
             numEntries = responseLength;
         } else
         {
@@ -7098,9 +7076,9 @@ public partial class BaseExchange
         {
             object dictionary = null;
             string? currencyId = null;
-            if (isArray)
+            if ((isArray && response is System.Collections.IList hxLen409312))
             {
-                dictionary = getValue(response, i);
+                dictionary = (i < hxLen409312.Count ? hxLen409312[i] : null);
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);

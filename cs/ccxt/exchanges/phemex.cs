@@ -1338,9 +1338,9 @@ public partial class phemex : Exchange
         //     }
         //
         IDictionary<string, object> v2ProductsData = this.safeDict(v2Products, "data", new Dictionary<string, object>() {});
-        List<object> products = this.safeList(v2ProductsData, "products", new List<object>() {});
+        List<object> spotProducts = this.safeList(v2ProductsData, "products", new List<object>() {});
         List<object> perpetualProductsV2 = this.safeList(v2ProductsData, "perpProductsV2", new List<object>() {});
-        products = this.arrayConcat(products, perpetualProductsV2);
+        List<object> products = this.arrayConcat(spotProducts, perpetualProductsV2);
         List<object> riskLimitsV1 = this.safeList(v2ProductsData, "riskLimits", new List<object>() {});
         List<object> riskLimitsV2 = this.safeList(v2ProductsData, "riskLimitsV2", new List<object>() {});
         List<object> riskLimits = this.arrayConcat(riskLimitsV1, riskLimitsV2);
@@ -2240,9 +2240,9 @@ public partial class phemex : Exchange
         string? symbol = this.safeString(marketResolved, "symbol");
         string? orderId = null;
         string? takerOrMaker = null;
-        if ((((trade is IList<object>) || (trade is not null && trade.GetType().IsGenericType && trade.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && trade is System.Collections.IList hxLen109531))
+        if ((((trade is IList<object>) || (trade is not null && trade.GetType().IsGenericType && trade.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && trade is System.Collections.IList hxLen109547))
         {
-            int tradeLength = hxLen109531.Count;
+            int tradeLength = hxLen109547.Count;
             timestamp = this.safeIntegerProduct(trade, 0, 0.000001);
             if (tradeLength > 4)
             {
@@ -3671,9 +3671,9 @@ public partial class phemex : Exchange
         }
         object data = this.safeValue(response, "data", new Dictionary<string, object>() {});
         object order = data;
-        if ((data is IList<object> hxList171405))
+        if ((data is IList<object> hxList171421))
         {
-            int numOrders = hxList171405.Count;
+            int numOrders = hxList171421.Count;
             if (numOrders < 1)
             {
                 if ((clientOrderId != null))

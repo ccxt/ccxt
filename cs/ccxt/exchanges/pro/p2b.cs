@@ -145,9 +145,11 @@ public partial class p2b : ccxt.p2b
         string nameOption = nameOptionparamsNameVariable.Item1;
         IDictionary<string, object> paramsName = (nameOptionparamsNameVariable.Item2);
         Dictionary<string, object> market = this.market(symbol);
-        ((IDictionary<string,object>)(this.options != null && this.options.ContainsKey("tickerSubs") ? this.options["tickerSubs"] : null))[(string)((string)(market.ContainsKey("id") ? market["id"] : null))] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         IDictionary<string, object> tickerSubs = this.safeDict(this.options, "tickerSubs", new Dictionary<string, object>() {});
+        string? tickerSubId = this.safeString(market, "id", "");
+        tickerSubs[(string)tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         List<object> request = new List<object>(tickerSubs.Keys);
+        this.options["tickerSubs"] = tickerSubs;
         return ccxt.BaseExchange.ToTicker(await this.subscribe<object>((nameOption + ".subscribe"), ((nameOption + "::") + this.safeString(market, "symbol", "")), request, paramsName));
     }
 

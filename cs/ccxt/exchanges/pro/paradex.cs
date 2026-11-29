@@ -1986,7 +1986,8 @@ public partial class paradex : ccxt.paradex
             this.balance = new Dictionary<string, object>() {};
         }
         List<object> reserved = new List<object>() {"free", "used", "total"};
-        List<object> keys = new List<object>(balance.Keys);
+        Dictionary<string, object> balanceCopy = this.extend(new Dictionary<string, object>() {}, balance);
+        List<object> keys = new List<object>(balanceCopy.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);

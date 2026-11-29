@@ -654,7 +654,7 @@ public partial class polymarket : PredictionExchange
         }
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"limit", "sort", "status", "searchIn", "eventId", "slug", "query", "queries", "searchPageSize", "maxSearchPages"});
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> rawEvents = new List<object>() {};
+        List<Dictionary<string, object>> rawEvents = new List<Dictionary<string, object>>() {};
         for (int qi = 0; qi < (queries?.Count ?? 0); qi++)
         {
             string? q = ((string)queries[qi]);
@@ -726,7 +726,7 @@ public partial class polymarket : PredictionExchange
             }
             for (int ei = 0; ei < (allEvents?.Count ?? 0); ei++)
             {
-                IDictionary<string, object> rawEvent = ((IDictionary<string, object>)allEvents[ei]);
+                Dictionary<string, object> rawEvent = ((Dictionary<string, object>)allEvents[ei]);
                 string? eventId = this.safeString(rawEvent, "id");
                 if (((eventId != null) && eventId != "") && !(((eventId != null) && seen.ContainsKey(eventId))))
                 {
@@ -735,7 +735,7 @@ public partial class polymarket : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToDictList(rawEvents);
+        return rawEvents;
     }
 
     /**
@@ -824,7 +824,7 @@ public partial class polymarket : PredictionExchange
         if (requestedTagsLength > 1)
         {
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
-            List<object> unioned = new List<object>() {};
+            List<Dictionary<string, object>> unioned = new List<Dictionary<string, object>>() {};
             for (int ti = 0; ti < requestedTagsLength; ti++)
             {
                 Dictionary<string, object> singleTagParams = this.extend(new Dictionary<string, object>() {}, parameters);
@@ -832,7 +832,7 @@ public partial class polymarket : PredictionExchange
                 List<Dictionary<string, object>> tagEvents = await this.FetchRawEventsList(singleTagParams);
                 for (int ei = 0; ei < (tagEvents?.Count ?? 0); ei++)
                 {
-                    IDictionary<string, object> rawEvent = ((IDictionary<string, object>)tagEvents[ei]);
+                    Dictionary<string, object> rawEvent = tagEvents[ei];
                     string? eventId = this.safeString(rawEvent, "id");
                     if (((eventId != null)) && !(((eventId != null) && seen.ContainsKey(eventId))))
                     {
@@ -841,7 +841,7 @@ public partial class polymarket : PredictionExchange
                     }
                 }
             }
-            return ccxt.BaseExchange.ToDictList(unioned);
+            return unioned;
         }
         if (requestedTagsLength > 0)
         {
