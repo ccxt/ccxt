@@ -4990,7 +4990,7 @@ export default class gate extends Exchange {
         if (account === 'spot') {
             if (!isLimitOrder) {
                 // exchange doesn't have market orders for spot
-                throw new InvalidOrder (this.id + ' editOrder() does not support ' + type + ' orders for ' + marketType + ' markets');
+                throw new InvalidOrder (this.id + ' editOrder() does not support ' + type + ' orders for spot markets');
             }
         }
         const request: Dict = {

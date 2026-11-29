@@ -919,6 +919,9 @@ export default class bingx extends bingxRest {
         }
         const market = this.market (symbol);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchOHLCV', market, params);
+        if (marketType === undefined) {
+            throw new BadRequest (this.id + ' watchOHLCV could not resolve the market type');
+        }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('watchOHLCV', market, paramsMarketType, 'linear');
         let url = this.safeString (this.urls['api']['ws'], marketType);
         if (marketType === 'swap') {
