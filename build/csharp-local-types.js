@@ -449,6 +449,8 @@ export const CORE_STRING_ARGS = {
     'withdrawRequest': [ 0, 3 ],
     'withdrawWs': [ 0, 2 ],
     'cancelOrderRequest': [ 1 ],
+    // lbank: both callers pass the `string secret` property and the body only measures it
+    'convertSecretToPem': [ 0 ],
     // fetchRestOrderBookSafe omitted: TS declares `symbol: any`, so the wrapper and the
     // hand-written WsBridge caller both pass `object` and cannot be narrowed here
 };
@@ -2612,6 +2614,13 @@ function wsOhlcvsBucketReadType (node) {
     const receiver = bucket.expression;
     if (receiver?.kind !== ts.SyntaxKind.PropertyAccessExpression || receiver.expression?.kind !== ts.SyntaxKind.ThisKeyword || receiver.name?.text !== 'ohlcvs') return undefined;
     return wsCacheElementSourceOk (node) ? 'ccxt.pro.ArrayCacheByTimestamp' : undefined;
+}
+// `bucket[timeframe]` where `const bucket = this.safeDict (this.ohlcvs, symbol)` is the local's only value: the same slot read through a named bucket
+function wsOhlcvsLocalBucketReadType (node) {
+    if (node?.kind !== ts.SyntaxKind.ElementAccessExpression || node.expression?.kind !== ts.SyntaxKind.Identifier || !wsCacheElementSourceOk (node)) { return undefined; }
+    const values = wsIdentifierWrites (node.expression, enclosingFunction (node));
+    if (values === undefined || values.length !== 1 || values[0]?.kind !== ts.SyntaxKind.CallExpression || !wsOhlcvsReceiver (values[0])) { return undefined; }
+    return 'ccxt.pro.ArrayCacheByTimestamp';
 }
 // whole-field read of a hand-written ws cache member (declared object): the local names, behind an exact cast, the box every same-file write stores (ArrayCache-family constructor,...
 const WS_CACHE_FIELD_READ_TYPES = [ 'positions', 'myLiquidations' ];
@@ -6967,7 +6976,7 @@ function csharpLocalTypeOf (csharp, declaration, context) {
         // `const x = Math.min (a, b)` / `Math.max (a, b)`: the helper hands back one of its operands unchanged, so only a box-exact operand pair is nameable (mathMinMaxBoxType)
         const mathBox = (integerBox === undefined && elementType === undefined) ? mathMinMaxBoxType (csharp, declaration.initializer, ctx) : undefined;
         // `this.trades[key]` / `this.ohlcvs[symmetric-read]` — the ws member cache element reads (see CSHARP_LOCAL_WS_CACHE_ELEMENT_TYPES): getValue's own C# type is `object`, so the prov...
-        const wsCacheElement = (elementType === undefined) ? (wsCacheElementReadType (declaration.initializer) ?? wsOhlcvsBucketReadType (declaration.initializer) ?? wsCacheBucketReadType (csharp, declaration.initializer)) : undefined;
+        const wsCacheElement = (elementType === undefined) ? (wsCacheElementReadType (declaration.initializer) ?? wsOhlcvsBucketReadType (declaration.initializer) ?? wsOhlcvsLocalBucketReadType (declaration.initializer) ?? wsCacheBucketReadType (csharp, declaration.initializer)) : undefined;
         // `this.positions[type]` — a ws cache member element read the file's own writers prove (wsCacheFieldElementBoxType): getValue's C# type is `object`, so the proven box is named beh...
         const wsCacheFieldElement = (elementType === undefined) ? wsCacheFieldElementBoxType (declaration.initializer) : undefined;
         // the ws order book subscriber core (`const orderbook = await this.watch (...)` + `return orderbook.limit ()`): the resolve proof is wsOrderBookWatchType above
