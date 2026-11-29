@@ -9075,10 +9075,7 @@ export class BaseExchange {
                 }
                 const responseLength: number = response.length;
                 if (this.verbose) {
-                    let cursorString = '';
-                    if (cursorValue !== undefined) {
-                        cursorString = cursorValue.toString ();
-                    }
+                    const cursorString = this.safeString (paramsOmitted, cursorSent, '');
                     const cursorMessage = 'Cursor pagination call ' + (i + 1).toString () + ' method ' + method + ' response length ' + responseLength.toString () + ' cursor ' + cursorString;
                     this.log (cursorMessage);
                 }
