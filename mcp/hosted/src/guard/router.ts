@@ -98,8 +98,8 @@ export class RouterGuard {
     }
 
     // throws RATE_LIMITED, or takes one token from the user's bucket and one from the
-    // server's; the user's bucket is checked first, so a refused user never spends the
-    // server's budget
+    // server's. The user's bucket is checked first, so a refused user never spends the
+    // server's budget; a request the server's budget refuses gives the user's token back
     private admit (now: number): void {
         const scope = currentCallScope ();
         const host = scope?.clientBudget === 'host';
@@ -121,6 +121,7 @@ export class RouterGuard {
         }
         const globalWait = this.limiter.take ('route:global', this.options.global, 1);
         if (globalWait !== undefined) {
+            this.limiter.give (identity, budget, 1);
             this.stats.refusedGlobal += 1;
             throw this.refuse ('the order router is busy on this shared server', globalWait);
         }

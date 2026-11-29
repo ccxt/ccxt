@@ -100,6 +100,11 @@ test ('router guard: the server-wide budget caps every user together, and a refu
     assert.equal (calls.length, 4);
     assert.equal (guard.stats.refusedClient, 5);
     assert.equal (guard.stats.refusedGlobal, 1);
+    // user e was refused server-wide, so it kept its own token: once the server's budget
+    // refills (4 a second), its next call goes through
+    t.advance (250);
+    await as ('ip:e', () => guard.fetchRoute ('USDT', 'E', { 'amountOut': 1 }));
+    assert.equal (calls.length, 5);
 });
 
 test ('router guard: identical requests are answered from the cache or coalesced, spending no budget', async () => {

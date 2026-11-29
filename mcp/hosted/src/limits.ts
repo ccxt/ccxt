@@ -98,6 +98,15 @@ export class RateLimiter {
         return Math.max (1, Math.ceil ((cost - bucket.tokens) / ratePerMs / 1000));
     }
 
+    // gives back tokens taken for a request that was then refused for another reason (a
+    // server-wide budget), so the user is not charged for it
+    give (key: string, budget: Budget, cost: number): void {
+        const bucket = this.buckets.get (key);
+        if (bucket !== undefined) {
+            bucket.tokens = Math.min (budget.burst, bucket.tokens + cost);
+        }
+    }
+
     get size (): number {
         return this.buckets.size;
     }
