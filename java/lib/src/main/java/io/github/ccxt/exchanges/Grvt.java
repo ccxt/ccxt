@@ -1549,7 +1549,7 @@ public class Grvt extends GrvtApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -1652,7 +1652,7 @@ public class Grvt extends GrvtApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", paramsPaginate, null)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -2178,7 +2178,7 @@ public class Grvt extends GrvtApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", null, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, null, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         if (!java.util.Objects.equals(limit, null))
         {
@@ -2863,7 +2863,7 @@ public class Grvt extends GrvtApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "sub_account_id", Grvt.this.getSubAccountId(paramsPaginate) );
@@ -3259,7 +3259,7 @@ public class Grvt extends GrvtApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchFundingHistory", symbol, since, limit, paramsPaginate, 1000L, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "sub_account_id", Grvt.this.getSubAccountId(paramsPaginate) );

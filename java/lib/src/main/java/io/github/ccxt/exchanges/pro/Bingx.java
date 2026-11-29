@@ -1110,8 +1110,8 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
             put( "interval", rawTimeframe );
             put( "params", paramsSubType );
         }};
-        Object result = (this.watch(url, messageHash, this.extend(request, paramsSubType), subscriptionHash, subscriptionArgs)).join();
-        Object ohlcv = Helpers.GetValue(result, 2);
+        List<Object> result = (List<Object>) (this.watch(url, messageHash, this.extend(request, paramsSubType), subscriptionHash, subscriptionArgs)).join();
+        Object ohlcv = (result == null || 2 >= result.size() ? null : result.get(2));
         Long limitResolved = limit;
         if (this.newUpdates)
         {
@@ -1534,6 +1534,10 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         Pair<Object, Map<String, Object>> subTypeparamsSubTypeVariable = this.handleSubTypeAndParams("watchPositions", market, paramsMarketType, "linear");
         String subType = (String) ((List<Object>) subTypeparamsSubTypeVariable).get(0);
         Map<String, Object> paramsSubType = subTypeparamsSubTypeVariable.second();
+        if (java.util.Objects.equals(type, null))
+        {
+            throw new NotSupported((this.id + " watchPositions could not resolve the market type")) ;
+        }
         if (java.util.Objects.equals(type, "spot"))
         {
             throw new NotSupported((this.id + " watchPositions is not supported for spot markets")) ;

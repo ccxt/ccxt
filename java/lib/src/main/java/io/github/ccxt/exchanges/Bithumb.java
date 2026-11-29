@@ -1537,7 +1537,7 @@ public class Bithumb extends BithumbApi
             Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
             if (Boolean.TRUE.equals(paginate))
             {
-                return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 200L)).join();
+                return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 200L)).join();
             }
             Long until = this.safeInteger(paramsGeneration, "until");
             Map<String, Object> requestParams = this.omit(paramsGeneration, new ArrayList<Object>(Arrays.asList("until", "paginate")));

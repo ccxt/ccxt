@@ -1130,7 +1130,7 @@ public class Hollaex extends HollaexApi
         Map<String, Object> paramsPaginate = paginateOptionparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginateOption))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
         }
         Long now = this.milliseconds();
         // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result

@@ -4350,12 +4350,12 @@ public class Myriad extends MyriadApi
         List<Object> resolvedSymbols = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; (symbolsLength != null && i < symbolsLength); i++)
         {
-            Map<String, Object> outcomeObj = this.outcome(this.safeString(outcomes, i, ""));
+            Map<String, Object> outcomeObj = this.outcome((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))));
             Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
             String networkId = this.safeString(info, "networkId", "");
             String marketId = this.safeString(info, "marketId", "");
             String channel = ((("prices:" + networkId) + ":") + marketId);
-            resolvedSymbols.add(this.safeOutcomeSymbol(this.safeString(outcomes, i, ""), outcomeObj));
+            resolvedSymbols.add(this.safeOutcomeSymbol((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))), outcomeObj));
             if (!(seenChannels.containsKey(channel)))
             {
                 seenChannels.put(channel, true);

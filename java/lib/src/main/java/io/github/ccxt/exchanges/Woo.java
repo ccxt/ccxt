@@ -2414,7 +2414,7 @@ public class Woo extends WooApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchOrders", symbol, since, limit, paramsPaginate, "page", 500L)).join();
+            return (this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", 500L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -3138,7 +3138,7 @@ public class Woo extends WooApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchMyTrades", symbol, since, limit, paramsPaginate, "page", 500L)).join();
+            return (this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -4346,7 +4346,7 @@ public class Woo extends WooApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchFundingHistory", symbol, since, limit, paramsPaginate, "page", 500L)).join();
+            return (this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -4613,7 +4613,7 @@ public class Woo extends WooApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, "page", 25L)).join();
+            return (this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join();
         }
         if (java.util.Objects.equals(symbol, null))
         {

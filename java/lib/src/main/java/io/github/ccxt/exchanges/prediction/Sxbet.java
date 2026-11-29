@@ -1551,14 +1551,12 @@ public class Sxbet extends SxbetApi
         String orderId = this.safeString2(order, "id", "orderId");
         String marketHash = this.safeString(order, "marketHash", "");
         Boolean isBettingOutcomeOne = this.safeBool(order, "isBettingOutcomeOne", true);
-        String outcomeId = null;
-        if (Boolean.TRUE.equals(isBettingOutcomeOne))
+        String outcomeSuffix = "";
+        if (!Boolean.TRUE.equals(isBettingOutcomeOne))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        String outcomeId = (marketHash + outcomeSuffix);
         Map<String, Object> outcomeObj = this.safeOutcome(outcomeId, market);
         String oneDenom = "100000000000000000000";
         String usdcDecimals = "1000000";
@@ -1865,14 +1863,12 @@ public class Sxbet extends SxbetApi
         //
         String marketHash = this.safeString(fill, "marketHash", "");
         Boolean isBettingOutcomeOne = this.safeBool(fill, "isBettingOutcomeOne", true);
-        String outcomeId = null;
-        if (Boolean.TRUE.equals(isBettingOutcomeOne))
+        String outcomeSuffix = "";
+        if (!Boolean.TRUE.equals(isBettingOutcomeOne))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        String outcomeId = (marketHash + outcomeSuffix);
         Map<String, Object> outcomeObj = this.safeOutcome(outcomeId, market);
         String oneDenom = "100000000000000000000";
         String usdcDecimals = "1000000";
@@ -2047,14 +2043,12 @@ public class Sxbet extends SxbetApi
         //
         String marketHash = this.safeString(raw, "marketHash", "");
         Boolean isOutcomeOneMaxWin = this.safeBool(raw, "isOutcomeOneMaxWin", true);
-        String outcomeId = null;
-        if (Boolean.TRUE.equals(isOutcomeOneMaxWin))
+        String outcomeSuffix = "";
+        if (!Boolean.TRUE.equals(isOutcomeOneMaxWin))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        String outcomeId = (marketHash + outcomeSuffix);
         Map<String, Object> outcomeObj = this.safeOutcome(outcomeId, null);
         String oneDenom = "100000000000000000000";
         String usdcDecimals = "1000000";
@@ -2172,14 +2166,12 @@ public class Sxbet extends SxbetApi
         //
         String marketHash = this.safeString(trade, "marketHash", "");
         Boolean isBettingOutcomeOne = this.safeBool(trade, "isBettingOutcomeOne", true);
-        String outcomeId = null;
-        if (Boolean.TRUE.equals(isBettingOutcomeOne))
+        String outcomeSuffix = "";
+        if (!Boolean.TRUE.equals(isBettingOutcomeOne))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        String outcomeId = (marketHash + outcomeSuffix);
         Map<String, Object> outcomeObj = this.safeOutcome(outcomeId, market);
         Map<String, Object> settlement = this.safeDict(trade, "settlement", new HashMap<String, Object>() {{}});
         Long winner = this.safeInteger(settlement, "outcome");
@@ -3188,14 +3180,12 @@ public class Sxbet extends SxbetApi
     {
         String marketHash = this.safeString(trade, "marketHash", "");
         Boolean isBettingOutcomeOne = this.safeBool(trade, "isBettingOutcomeOne", true);
-        String outcomeId = null;
-        if (Boolean.TRUE.equals(isBettingOutcomeOne))
+        String outcomeSuffix = "";
+        if (!Boolean.TRUE.equals(isBettingOutcomeOne))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        String outcomeId = (marketHash + outcomeSuffix);
         Map<String, Object> outcomeObj = this.safeOutcome(outcomeId, null);
         String oneDenom = "100000000000000000000";
         String usdcDecimals = "1000000";
@@ -3204,24 +3194,24 @@ public class Sxbet extends SxbetApi
         String stake = this.safeString(trade, "totalStake", "0");
         Double amount = this.parseNumber(Precise.stringDiv(stake, usdcDecimals, 6));
         Long timestamp = this.parse8601(this.safeString(trade, "betTime"));
-        HashMap<String, Object> mapLiteral16 = new HashMap<String, Object>();
-        mapLiteral16.put("id", this.safeString(trade, "tradeId"));
-        mapLiteral16.put("info", trade);
-        mapLiteral16.put("timestamp", timestamp);
-        mapLiteral16.put("datetime", this.iso8601(timestamp));
-        mapLiteral16.put("outcome", this.safeString(outcomeObj, "outcome"));
-        mapLiteral16.put("outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId));
-        mapLiteral16.put("label", this.safeString(outcomeObj, "label"));
-        mapLiteral16.put("market", this.safeString(outcomeObj, "market"));
-        mapLiteral16.put("order", null);
-        mapLiteral16.put("type", null);
-        mapLiteral16.put("side", "buy");
-        mapLiteral16.put("takerOrMaker", null);
-        mapLiteral16.put("price", price);
-        mapLiteral16.put("amount", amount);
-        mapLiteral16.put("cost", amount);
-        mapLiteral16.put("fee", null);
-        return this.safePredictionTrade(mapLiteral16, null);
+        return this.safePredictionTrade(new HashMap<String, Object>() {{
+            put( "id", Sxbet.this.safeString(trade, "tradeId") );
+            put( "info", trade );
+            put( "timestamp", timestamp );
+            put( "datetime", Sxbet.this.iso8601(timestamp) );
+            put( "outcome", Sxbet.this.safeString(outcomeObj, "outcome") );
+            put( "outcomeId", Sxbet.this.safeString(outcomeObj, "outcomeId", outcomeId) );
+            put( "label", Sxbet.this.safeString(outcomeObj, "label") );
+            put( "market", Sxbet.this.safeString(outcomeObj, "market") );
+            put( "order", null );
+            put( "type", null );
+            put( "side", "buy" );
+            put( "takerOrMaker", null );
+            put( "price", price );
+            put( "amount", amount );
+            put( "cost", amount );
+            put( "fee", null );
+        }}, null);
     }
 
     public void handleTrades(Client client, Object rows)

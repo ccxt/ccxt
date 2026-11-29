@@ -6576,7 +6576,7 @@ public Map<String, Object> describe()
         Object fee = this.safeValue(entry, "fee");
         if (!java.util.Objects.equals(fee, null))
         {
-            Helpers.addElementToObject(fee, "cost", this.safeNumber(fee, "cost", null));
+            fee = this.parseFeeNumeric(fee);
         }
         Long timestamp = this.safeInteger(entry, "timestamp");
         Map<String, Object> info = this.safeDict(entry, "info", new HashMap<String, Object>() {{}});
@@ -7184,27 +7184,22 @@ public Map<String, Object> describe()
                 reducedFees = new ArrayList<Object>(Arrays.asList());
             }
             Integer reducedLength = reducedFees.size();
+            List<Object> numericFees = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; (reducedLength != null && i < reducedLength); i++)
             {
-                reducedFees.set((int) (long) (i), this.parseFeeNumeric((reducedFees == null || i < 0 || i >= reducedFees.size() ? null : reducedFees.get(i))));
+                numericFees.add(this.parseFeeNumeric((reducedFees == null || i < 0 || i >= reducedFees.size() ? null : reducedFees.get(i))));
             }
             if (!Boolean.TRUE.equals(parseFee) && (java.util.Objects.equals(reducedLength, 0)))
             {
                 // copy fee to avoid modification by reference
-                Map<String,Object> feeCopy = this.deepExtend(fee);
-                feeCopy.put("cost", BaseExchange.this.safeNumber(feeCopy, "cost", null));
-                if (feeCopy.containsKey("rate"))
-                {
-                    feeCopy.put("rate", BaseExchange.this.safeNumber(feeCopy, "rate", null));
-                }
-                orderDict.put("fees", new ArrayList<Object>(Arrays.asList(feeCopy)));
+                orderDict.put("fees", new ArrayList<Object>(Arrays.asList(this.parseFeeNumeric(fee))));
             } else
             {
-                orderDict.put("fees", reducedFees);
+                orderDict.put("fees", numericFees);
             }
             if (Boolean.TRUE.equals(parseFee) && (java.util.Objects.equals(reducedLength, 1)))
             {
-                orderDict.put("fee", (reducedFees == null || 0 >= ((List<?>)reducedFees).size() ? null : ((List<?>)reducedFees).get(0)));
+                orderDict.put("fee", BaseExchange.this.parseFeeNumeric((reducedFees == null || 0 >= ((List<?>)reducedFees).size() ? null : ((List<?>)reducedFees).get(0))));
             }
         }
         if (java.util.Objects.equals(amount, null))
@@ -7295,13 +7290,10 @@ public Map<String, Object> describe()
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
+        List<Object> numericTrades = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < trades.size(); i++)
         {
-            Map<String, Object> entry = this.safeDict(trades, i, null);
-            if (java.util.Objects.equals(entry, null))
-            {
-                continue;
-            }
+            Map<String, Object> entry = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(trades, i, new HashMap<String, Object>() {{}}));
             entry.put("amount", BaseExchange.this.safeNumber(entry, "amount", null));
             entry.put("price", BaseExchange.this.safeNumber(entry, "price", null));
             entry.put("cost", BaseExchange.this.safeNumber(entry, "cost", null));
@@ -7318,7 +7310,9 @@ public Map<String, Object> describe()
             }
             entry.put("fees", entryFees);
             entry.put("fee", tradeFee);
+            numericTrades.add(entry);
         }
+        trades = numericTrades;
         String timeInForce = this.safeString(orderDict, "timeInForce");
         Object postOnly = this.safeValue(orderDict, "postOnly");
         // timeInForceHandling
@@ -12152,11 +12146,7 @@ public Map<String, Object> describe()
                 Integer responseLength = ((List<?>)response).size();
                 if (this.verbose)
                 {
-                    String cursorString = "";
-                    if (!java.util.Objects.equals(cursorValue, null))
-                    {
-                        cursorString = String.valueOf(cursorValue);
-                    }
+                    String cursorString = this.safeString(paramsOmitted, cursorSent, "");
                     String cursorMessage = ((((((("Cursor pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength)) + " cursor ") + cursorString);
                     this.log(cursorMessage);
                 }
@@ -12470,7 +12460,8 @@ public Map<String, Object> describe()
             Map<String, Object> currency = this.safeCurrency(currencyId, null);
             String marketId = (((java.util.Objects.equals(symbolKey, null)))) ? null : this.safeString((response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), symbolKey);
             Map<String, Object> market = this.safeMarket(marketId, null, null, "option");
-            optionStructures.put((String)market.get("symbol"), this.parseOption(this.safeDict(response, i, new HashMap<String, Object>() {{}}), currency, market));
+            String optionSymbol = this.safeString(market, "symbol", "");
+            optionStructures.put(optionSymbol, this.parseOption(this.safeDict(response, i, new HashMap<String, Object>() {{}}), currency, market));
         }
         return optionStructures;
     }
@@ -12486,7 +12477,8 @@ public Map<String, Object> describe()
             Map<String, Object> market = this.safeMarket(marketId, null, null, marketTypeResolved);
             if ((java.util.Objects.equals(symbols, null)) || this.inArray(market.get("symbol"), symbols))
             {
-                marginModeStructures.put((String)market.get("symbol"), this.parseMarginMode(this.safeDict(response, i, new HashMap<String, Object>() {{}}), market));
+                String marginModeSymbol = this.safeString(market, "symbol", "");
+                marginModeStructures.put(marginModeSymbol, this.parseMarginMode(this.safeDict(response, i, new HashMap<String, Object>() {{}}), market));
             }
         }
         return marginModeStructures;
@@ -12508,7 +12500,8 @@ public Map<String, Object> describe()
             Map<String, Object> market = this.safeMarket(marketId, null, null, marketTypeResolved);
             if ((java.util.Objects.equals(symbols, null)) || this.inArray(market.get("symbol"), symbols))
             {
-                leverageStructures.put((String)market.get("symbol"), this.parseLeverage(this.extend(new HashMap<String, Object>() {{}}, info), market));
+                String leverageSymbol = this.safeString(market, "symbol", "");
+                leverageStructures.put(leverageSymbol, this.parseLeverage(this.extend(new HashMap<String, Object>() {{}}, info), market));
             }
         }
         return leverageStructures;

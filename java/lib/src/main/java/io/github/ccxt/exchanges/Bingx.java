@@ -1754,7 +1754,7 @@ public class Bingx extends BingxApi
         {
             // klines return up to 1440 candles only for 1m, 1000 for 5m and above
             Long paginationLimit = (((java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1m")))) ? maxLimit : 1000L;
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, paginationLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, paginationLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -2512,7 +2512,7 @@ public class Bingx extends BingxApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", paramsPaginate, null)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -2610,7 +2610,7 @@ public class Bingx extends BingxApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchFundingHistory", symbol, since, limit, "24h", paramsPaginate, null)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchFundingHistory", this::fetchFundingHistory, null, symbol, since, limit, "24h", paramsPaginate, null)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "incomeType", "FUNDING_FEE" );
@@ -6053,7 +6053,7 @@ public class Bingx extends BingxApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", code, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<Object>(Arrays.asList("fromAccount", "toAccount")));
         if (!java.util.Objects.equals(since, null))

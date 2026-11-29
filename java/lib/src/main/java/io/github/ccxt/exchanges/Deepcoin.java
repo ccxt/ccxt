@@ -909,7 +909,7 @@ public class Deepcoin extends DeepcoinApi
             Map<String, Object> paramsExtended = this.extend(paramsPaginate, new HashMap<String, Object>() {{
                 put( "calculateUntil", true );
             }});
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsExtended, maxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsExtended, maxLimit)).join();
         }
         String bar = this.safeString(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m"));
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -2465,7 +2465,7 @@ public class Deepcoin extends DeepcoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         Boolean trigger = this.safeBool(paramsPaginate, "trigger", false);
         String methodName = this.safeString(paramsPaginate, "methodName", "fetchCanceledAndClosedOrders");
@@ -3672,7 +3672,7 @@ public class Deepcoin extends DeepcoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))

@@ -5244,7 +5244,7 @@ public class Whitebit extends WhitebitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         if (java.util.Objects.equals(this.markets, null))
         {

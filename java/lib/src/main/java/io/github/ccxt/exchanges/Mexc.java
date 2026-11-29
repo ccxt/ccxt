@@ -2300,7 +2300,7 @@ public class Mexc extends MexcApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
         }
         Map<String, Object> options = this.safeDict(this.options, "timeframes", new HashMap<String, Object>() {{}});
         Map<String, Object> timeframes = this.safeDict(options, market.get("type"), new HashMap<String, Object>() {{}});

@@ -1938,7 +1938,7 @@ public class Weex extends WeexApi
             Map<String, Object> paramsExtended = this.extend(paramsPaginate, new HashMap<String, Object>() {{
                 put( "historical", true );
             }});
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsExtended, Long.valueOf(maxHistoricalLimit))).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsExtended, Long.valueOf(maxHistoricalLimit))).join();
         }
         Long until = this.safeInteger(paramsPaginate, "until");
         Pair<Boolean, Map<String, Object>> historicalparamsHistoricalVariable = this.handleOptionBoolAndParams(paramsPaginate, "fetchOHLCV", "historical", false);
@@ -2589,7 +2589,7 @@ public class Weex extends WeexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", code, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         if (!java.util.Objects.equals(since, null))
         {
@@ -3401,7 +3401,7 @@ public class Weex extends WeexApi
             {
                 throw new NotSupported((this.id + " fetchOpenOrders() pagination is not supported for spot markets")) ;
             }
-            return (this.fetchPaginatedCallDynamic("fetchOpenOrders", symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(symbol, null))
@@ -3659,7 +3659,7 @@ public class Weex extends WeexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchOrders", symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -3745,7 +3745,7 @@ public class Weex extends WeexApi
         Long maxLimit = 1000L;
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(symbol, null))
@@ -4101,7 +4101,7 @@ public class Weex extends WeexApi
         Long maxLimit = 100L;
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(symbol, null))
@@ -4205,7 +4205,7 @@ public class Weex extends WeexApi
         Long maxLimit = 100L;
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchLedger", code, since, limit, paramsPaginate, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, maxLimit, true)).join();
         }
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchLedger", null, paramsPaginate, null);
         String marketType = marketTypeparamsMarketTypeVariable.first();
@@ -4414,7 +4414,7 @@ public class Weex extends WeexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchFundingHistory", symbol, since, limit, paramsPaginate, 100L, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, 100L, true)).join();
         }
         Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>() {{

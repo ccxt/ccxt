@@ -706,7 +706,10 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             }
             snapshot.put("nonce", nonce);
             Long snapshotTimestamp = this.safeInteger(message, "ts");
-            Helpers.addElementToObject(subscription, "lastTimestamp", snapshotTimestamp);
+            if (!java.util.Objects.equals(snapshotTimestamp, null))
+            {
+                subscription.put("lastTimestamp", snapshotTimestamp);
+            }
             Long snapshotLimit = this.safeInteger(subscription, "limit");
             io.github.ccxt.ws.WsOrderBook snapshotOrderBook = this.orderBook(snapshot, snapshotLimit);
             client.resolve(snapshotOrderBook, id);

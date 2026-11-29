@@ -4060,7 +4060,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchUTAOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, Long.valueOf(maxLimit))).join();
+            return (this.fetchPaginatedCallDeterministic("fetchUTAOHLCV", null, this::fetchUTAOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, Long.valueOf(maxLimit))).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4168,7 +4168,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchSpotOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, Long.valueOf(maxLimit))).join();
+            return (this.fetchPaginatedCallDeterministic("fetchSpotOHLCV", null, this::fetchSpotOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, Long.valueOf(maxLimit))).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4243,7 +4243,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchContractOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, Long.valueOf(maxLimit))).join();
+            return (this.fetchPaginatedCallDeterministic("fetchContractOHLCV", null, this::fetchContractOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, Long.valueOf(maxLimit))).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -6869,12 +6869,11 @@ public class Kucoin extends KucoinApi
                     put( "type", "contract" );
                 }});
             }
-            Map<String, Object> paginatedMethods = new HashMap<String, Object>() {{
-                put( "active", "fetchOpenOrders" );
-                put( "open", "fetchOpenOrders" );
-            }};
-            String paginatedMethod = this.safeString(paginatedMethods, status, "fetchClosedOrders");
-            return (this.fetchPaginatedCallDynamic(paginatedMethod, symbol, since, limit, paramsContract, null, true)).join();
+            if ((java.util.Objects.equals(status, "active")) || (java.util.Objects.equals(status, "open")))
+            {
+                return (this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsContract, null, true)).join();
+            }
+            return (this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsContract, null, true)).join();
         }
         Boolean trigger = this.safeBool2(paramsPaginate, "stop", "trigger", null);
         Long until = this.safeInteger(paramsPaginate, "until");
@@ -7007,7 +7006,22 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchOrdersByStatus", symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            Map<String, Object> paramsUtaPaginate = this.extend(paramsPaginate, new HashMap<String, Object>() {{
+                put( "paginate", false );
+                put( "uta", true );
+            }});
+            if (java.util.Objects.equals(symbol, null))
+            {
+                paramsUtaPaginate = this.extend(paramsUtaPaginate, new HashMap<String, Object>() {{
+                    put( "type", Kucoin.this.safeString(paramsPaginate, "marketType") );
+                }});
+            }
+            if ((java.util.Objects.equals(status, "active")) || (java.util.Objects.equals(status, "open")))
+            {
+                return (this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsUtaPaginate, maxLimit, true)).join();
+            }
+            return (this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsUtaPaginate, maxLimit, true)).join();
         }
         String accountMode = "unified";
         Pair<String, Map<String, Object>> accountModeOptionparamsAccountModeVariable = this.handleOptionStringAndParams(paramsPaginate, "fetchUtaOrdersByStatus", "accountMode", accountMode);
@@ -7162,7 +7176,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchClosedOrders", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         return (this.fetchOrdersByStatus("done", symbol, since, limit, paramsPaginate)).join();
 
@@ -7212,7 +7226,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchOpenOrders", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         return (this.fetchOrdersByStatus("active", symbol, since, limit, paramsPaginate)).join();
 
@@ -8258,7 +8272,7 @@ public class Kucoin extends KucoinApi
         paramsRequest = paginateparamsRequestVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsRequest, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsRequest, null, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Boolean hf = null;
@@ -8420,7 +8434,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -8518,7 +8532,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsRequest = paginateparamsRequestVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsRequest, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsRequest, null, true)).join();
         }
         String marketType = this.safeString(paramsRequest, "marketType");
         Map<String, Object> paramsOmitted = (((!java.util.Objects.equals(marketType, null)))) ? this.omit(paramsRequest, "marketType") : paramsRequest;
@@ -9470,7 +9484,7 @@ public class Kucoin extends KucoinApi
         paramsRequest = paginateparamsRequestVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchDeposits", code, since, limit, paramsRequest, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchDeposits", this::fetchDeposits, code, since, limit, paramsRequest, null, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> currency = null;
@@ -9670,7 +9684,7 @@ public class Kucoin extends KucoinApi
         paramsRequest = paginateparamsRequestVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchWithdrawals", code, since, limit, paramsRequest, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchWithdrawals", this::fetchWithdrawals, code, since, limit, paramsRequest, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> currency = null;
@@ -10971,7 +10985,7 @@ public class Kucoin extends KucoinApi
         paramsRequest = paginateparamsRequestVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchLedger", code, since, limit, paramsRequest, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsRequest, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(since, null))
@@ -14053,7 +14067,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsPaginate = paginateOptionparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginateOption))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "5m"), paramsPaginate, maxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", null, this::fetchOpenInterestHistory, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "5m"), paramsPaginate, maxLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", market.get("id"));
@@ -14297,7 +14311,7 @@ public class Kucoin extends KucoinApi
         Map<String, Object> paramsRequest = paginateparamsRequestVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", code, since, limit, paramsRequest, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsRequest, null, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "bizType", "TRANSFER" );

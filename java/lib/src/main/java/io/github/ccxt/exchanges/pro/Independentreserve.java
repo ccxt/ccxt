@@ -326,6 +326,10 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
         String digits = (padded == null ? null : ((String)padded).replaceFirst(java.util.regex.Pattern.quote("."), ""));
         // remove leading zeros
         String result = this.numberToString(this.parseNumber(digits));
+        if (java.util.Objects.equals(result, null))
+        {
+            return "";
+        }
         return result;
     }
 

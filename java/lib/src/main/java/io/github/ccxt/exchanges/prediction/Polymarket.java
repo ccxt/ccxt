@@ -1476,16 +1476,11 @@ public class Polymarket extends PolymarketApi
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
-        List<String> targets = new ArrayList<String>(Arrays.asList());
-        for (var oi = 0; oi < outcomes.size(); oi++)
-        {
-            targets.add((outcomes == null || oi < 0 || oi >= outcomes.size() ? null : outcomes.get(oi)));
-        }
         Map<String, Object> outcomesByTokenId = new HashMap<String, Object>() {{}};
         List<String> tokenIds = new ArrayList<String>(Arrays.asList());
-        for (var i = 0; i < targets.size(); i++)
+        for (var i = 0; i < outcomes.size(); i++)
         {
-            Map<String, Object> outcomeObj = this.outcome((String) ((targets == null || i < 0 || i >= targets.size() ? null : targets.get(i))));
+            Map<String, Object> outcomeObj = this.outcome((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))));
             String tokenId = this.safeString(outcomeObj, "outcomeId");
             if ((!java.util.Objects.equals(tokenId, null)) && !(outcomesByTokenId.containsKey(tokenId)))
             {
@@ -4002,7 +3997,7 @@ public class Polymarket extends PolymarketApi
             Map<String, Object> a = this.safeDict(rawAsks, j, null);
             asks.add(new ArrayList<Object>(Arrays.asList(this.safeNumber(a, "price", null), this.safeNumber(a, "size", null))));
         }
-        Map<String, Object> outcomeObj = this.safeOutcome(outcome, null);
+        Map<String, Object> outcomeObj = this.safeOutcome(tokenId, null);
         HashMap<String, Object> mapLiteral15 = new HashMap<String, Object>();
         mapLiteral15.put("bids", bids);
         mapLiteral15.put("asks", asks);

@@ -402,8 +402,8 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "granularity", Nado.this.safeInteger(Nado.this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), Nado.this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"))) );
         }};
-        Object result = (this.watchPublic("latest_candlestick", market, messageHash, this.extend(request, parameters))).join();
-        Object stored = Helpers.GetValue(result, 2);
+        List<Object> result = (List<Object>) (this.watchPublic("latest_candlestick", market, messageHash, this.extend(request, parameters))).join();
+        Object stored = (result == null || 2 >= result.size() ? null : result.get(2));
         Long limitResolved = limit;
         if (this.newUpdates)
         {

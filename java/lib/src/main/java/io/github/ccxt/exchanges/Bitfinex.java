@@ -1928,7 +1928,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchTrades", symbol, since, limit, paramsPaginate, 10000L, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, 10000L, true)).join();
         }
         Map<String, Object> market = this.market(symbol);
         String sort = "-1";
@@ -2003,7 +2003,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, java.util.Objects.requireNonNullElse(limit, 100L), java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 10000L)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, java.util.Objects.requireNonNullElse(limit, 100L), java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 10000L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Long limitResolved = (((java.util.Objects.equals(java.util.Objects.requireNonNullElse(limit, 100L), null)))) ? 10000L : Math.min(java.util.Objects.requireNonNullElse(limit, 100L), 10000L);
@@ -2844,7 +2844,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchClosedOrders", symbol, since, limit, paramsPaginate, null, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsPaginate, null, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(since, null))
@@ -3964,7 +3964,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchLedger", code, since, limit, paramsPaginate, 2500L, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, 2500L, true)).join();
         }
         Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -4123,7 +4123,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", paramsPaginate, 5000L)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, 5000L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4348,7 +4348,8 @@ public class Bitfinex extends BitfinexApi
             String interestSymbol = this.safeSymbol(this.safeString(this.safeList(interestRows, i, new ArrayList<Object>(Arrays.asList())), 0), null, null, "swap");
             if (!java.util.Objects.equals(interestSymbol, null))
             {
-                openInterests.put(interestSymbol, this.parseOpenInterestRow(this.safeList(interestRows, i, new ArrayList<Object>(Arrays.asList())), null));
+                List<Object> interestRow = this.safeList(interestRows, i, new ArrayList<Object>(Arrays.asList()));
+                openInterests.put(interestSymbol, this.parseOpenInterestRow(interestRow, null));
             }
         }
         return this.indexBy(this.filterByArray(openInterests, "symbol", symbolsNormalized, false), "symbol");
@@ -4447,7 +4448,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", symbol, since, limit, "8h", paramsPaginate, 5000L)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", null, this::fetchOpenInterestHistory, symbol, since, limit, "8h", paramsPaginate, 5000L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4498,7 +4499,8 @@ public class Bitfinex extends BitfinexApi
         List<Object> historyRows = this.toArray(response);
         for (var i = 0; i < historyRows.size(); i++)
         {
-            interests.add(this.parseOpenInterestRow(this.safeList(historyRows, i, new ArrayList<Object>(Arrays.asList())), market));
+            List<Object> historyRow = this.safeList(historyRows, i, new ArrayList<Object>(Arrays.asList()));
+            interests.add(this.parseOpenInterestRow(historyRow, market));
         }
         List<Object> sortedInterests = this.sortBy(interests, "timestamp");
         return this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, "symbol"), since, limit, false);
@@ -4609,7 +4611,7 @@ public class Bitfinex extends BitfinexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchLiquidations", symbol, since, limit, "8h", paramsPaginate, 500L)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchLiquidations", this::fetchLiquidations, null, symbol, since, limit, "8h", paramsPaginate, 500L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{}};

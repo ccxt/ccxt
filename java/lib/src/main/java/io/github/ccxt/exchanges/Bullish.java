@@ -1210,7 +1210,7 @@ public class Bullish extends BullishApi
         if (Boolean.TRUE.equals(paginate))
         {
             Map<String, Object> paramsPagination = (Map<String, Object>) this.handlePaginationParams("fetchTrades", since, paramsPaginate);
-            return (this.fetchPaginatedCallDynamic("fetchTrades", symbol, since, limit, paramsPagination, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPagination, maxLimit, true)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -1289,7 +1289,7 @@ public class Bullish extends BullishApi
             if (Boolean.TRUE.equals(paginate))
             {
                 Map<String, Object> paramsPagination = (Map<String, Object>) this.handlePaginationParams("fetchMyTrades", since, paramsPaginate);
-                return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPagination, 100L, true)).join();
+                return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPagination, 100L, true)).join();
             }
             Map<String, Object> paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate, "createdAtDatetime[gte]", "createdAtDatetime[lte]");
             if (!java.util.Objects.equals(limit, null))
@@ -1591,12 +1591,12 @@ public class Bullish extends BullishApi
         }}, marketResolved);
     }
 
-    public CompletableFuture<Object> safeDeterministicCall(Object method, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
+    public CompletableFuture<Object> safeDeterministicCall(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
     {
-        return BaseExchange.supplyAsync(() -> this.safeDeterministicCallCore(method, symbol, since, limit, timeframe, parameters));
+        return BaseExchange.supplyAsync(() -> this.safeDeterministicCallCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters));
     }
 
-    private Object safeDeterministicCallCore(Object method, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
+    private Object safeDeterministicCallCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
     {
 
         List<Object> maxRetriesparamsMaxRetriesVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, (String) (method), "maxRetries", 3L);
@@ -1683,7 +1683,7 @@ public class Bullish extends BullishApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -1775,7 +1775,7 @@ public class Bullish extends BullishApi
         if (Boolean.TRUE.equals(paginate))
         {
             Map<String, Object> paramsPagination = (Map<String, Object>) this.handlePaginationParams("fetchFundingRateHistory", since, paramsPaginate);
-            return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", symbol, since, limit, paramsPagination, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPagination, maxLimit, true)).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
@@ -1854,7 +1854,7 @@ public class Bullish extends BullishApi
         if (Boolean.TRUE.equals(paginate))
         {
             Map<String, Object> paramsPagination = (Map<String, Object>) this.handlePaginationParams("fetchOrders", since, parameters);
-            return (this.fetchPaginatedCallDynamic("fetchOrders", symbol, since, limit, paramsPagination, 100L, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPagination, 100L, true)).join();
         }
         Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -3246,7 +3246,7 @@ public class Bullish extends BullishApi
         if (Boolean.TRUE.equals(paginate))
         {
             Map<String, Object> paramsPagination = (Map<String, Object>) this.handlePaginationParams("fetchTransfers", since, paramsPaginate);
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", code, since, limit, paramsPagination, maxLimit, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPagination, maxLimit, true)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "tradingAccountId", tradingAccountId );

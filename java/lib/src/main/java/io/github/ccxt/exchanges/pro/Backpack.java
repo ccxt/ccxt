@@ -469,8 +469,8 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
     private Object watchTickerCore(String symbol, Map<String, Object> parameters)
     {
 
-        Object tickers = (this.subscribeWsTickers("watchTicker", new ArrayList<String>(Arrays.asList(symbol)), parameters, false, false)).join();
-        return Helpers.GetValue(tickers, this.symbol(symbol));
+        Map<String, Object> tickers = (Map<String, Object>) (this.subscribeWsTickers("watchTicker", new ArrayList<String>(Arrays.asList(symbol)), parameters, false, false)).join();
+        return (tickers == null ? null : tickers.get(this.symbol(symbol)));
 
     }
 

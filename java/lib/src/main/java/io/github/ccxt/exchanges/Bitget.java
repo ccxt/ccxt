@@ -6951,7 +6951,7 @@ public class Bitget extends BitgetApi
             HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
             mapLiteral12.put("uta", uta);
             Map<String, Object> paramsWithUta = this.extend(paramsUTA, mapLiteral12);
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsWithUta, limitForPagination)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsWithUta, limitForPagination)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -12300,7 +12300,7 @@ public class Bitget extends BitgetApi
             paramsProductType = paginateparamsProductTypeVariable.second();
             if (Boolean.TRUE.equals(paginate))
             {
-                return (this.fetchPaginatedCallIncremental("fetchFundingRateHistory", symbol, since, limit, paramsProductType, "pageNo", 100L)).join();
+                return (this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsProductType, "pageNo", 100L)).join();
             }
             if (!java.util.Objects.equals(limit, null))
             {

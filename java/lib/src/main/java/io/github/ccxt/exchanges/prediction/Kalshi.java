@@ -2105,13 +2105,10 @@ public class Kalshi extends KalshiApi
         }
         Boolean tickerMissing = (java.util.Objects.equals(ticker, null));
         Boolean useHeldYesTicker = (Boolean.TRUE.equals(heldYes) || Boolean.TRUE.equals(tickerMissing));
-        String heldTicker = null;
-        if (Boolean.TRUE.equals(useHeldYesTicker))
+        String heldTicker = ticker;
+        if (!Boolean.TRUE.equals(useHeldYesTicker))
         {
-            heldTicker = ticker;
-        } else
-        {
-            heldTicker = ((ticker + "-NO"));
+            heldTicker = (this.safeString(settlement, "ticker", "") + "-NO");
         }
         Map<String, Object> mkt = this.safeOutcome(heldTicker, market);
         // which leg won; market_result is yes or no

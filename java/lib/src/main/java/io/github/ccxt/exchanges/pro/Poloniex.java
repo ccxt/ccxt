@@ -950,8 +950,16 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
         if (!(((Map<?, ?>)this.balance).containsKey("info")))
         {
             Helpers.addElementToObject(this.balance, "info", ((Map<String, Object>)response).get("info"));
-            Helpers.addElementToObject(this.balance, "timestamp", this.safeInteger(response, "timestamp"));
-            Helpers.addElementToObject(this.balance, "datetime", this.safeString(response, "datetime"));
+            Long snapshotTimestamp = this.safeInteger(response, "timestamp");
+            if (!java.util.Objects.equals(snapshotTimestamp, null))
+            {
+                this.balance.put("timestamp", snapshotTimestamp);
+            }
+            String snapshotDatetime = this.safeString(response, "datetime");
+            if (!java.util.Objects.equals(snapshotDatetime, null))
+            {
+                this.balance.put("datetime", snapshotDatetime);
+            }
         }
         this.balance = this.safeBalance(this.balance);
         // don't remove the future from the .futures cache

@@ -1957,7 +1957,7 @@ public class Deribit extends DeribitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 5000L)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 5000L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4087,7 +4087,7 @@ public class Deribit extends DeribitApi
             Map<String, Object> paginationParams = this.extend(paramsPaginate, new HashMap<String, Object>() {{
                 put( "isDeribitPaginationCall", true );
             }});
-            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, eachItemDuration, paginationParams, maxEntriesPerRequest)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, eachItemDuration, paginationParams, maxEntriesPerRequest)).join();
         }
         Long duration = (((long) this.parseTimeframe(eachItemDuration)) * 1000L);
         Long now = this.milliseconds();

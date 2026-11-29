@@ -1242,15 +1242,15 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
                 {
                     if ((bidsLength != null && i < bidsLength))
                     {
-                        Object bidLevel = (storedBids == null || i < 0 || i >= storedBids.size() ? null : storedBids.get(i));
-                        Object bidParts = Helpers.GetValue(bidLevel, 2);
+                        List<Object> bidLevel = (List<Object>) ((storedBids == null || i < 0 || i >= storedBids.size() ? null : storedBids.get(i)));
+                        Object bidParts = (bidLevel == null || 2 >= bidLevel.size() ? null : bidLevel.get(2));
                         payloadArray.add(this.safeString(bidParts, 0, ""));
                         payloadArray.add(this.safeString(bidParts, 1, ""));
                     }
                     if ((asksLength != null && i < asksLength))
                     {
-                        Object askLevel = (storedAsks == null || i < 0 || i >= storedAsks.size() ? null : storedAsks.get(i));
-                        Object askParts = Helpers.GetValue(askLevel, 2);
+                        List<Object> askLevel = (List<Object>) ((storedAsks == null || i < 0 || i >= storedAsks.size() ? null : storedAsks.get(i)));
+                        Object askParts = (askLevel == null || 2 >= askLevel.size() ? null : askLevel.get(2));
                         payloadArray.add(this.safeString(askParts, 0, ""));
                         payloadArray.add(this.safeString(askParts, 1, ""));
                     }

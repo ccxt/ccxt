@@ -1257,7 +1257,8 @@ public class Pacifica extends PacificaApi
         //   "error": null,
         //   "code": null
         // }
-        return this.parseAccountSettings(this.safeList(response, "data", new ArrayList<Object>(Arrays.asList())));
+        List<Object> settings = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        return this.parseAccountSettings(settings);
 
     }
 
@@ -1584,7 +1585,7 @@ public class Pacifica extends PacificaApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, defaultMaxLimit)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, defaultMaxLimit)).join();
         }
         Long limitValue = (((java.util.Objects.equals(limit, null)))) ? defaultMaxLimit : limit;
         String tf = this.safeString(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m"));

@@ -3325,9 +3325,9 @@ public class Interactivebrokers extends InteractivebrokersApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        var fieldsqueryVariable = this.handleOptionAndParams(parameters, "fetchTickers", "fields", null);
+        List<Object> fieldsqueryVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchTickers", "fields", null);
         var fields = ((List<Object>) fieldsqueryVariable).get(0);
-        var query = ((List<Object>) fieldsqueryVariable).get(1);
+        Map<String, Object> query = (Map<String, Object>) ((List<Object>) fieldsqueryVariable).get(1);
         List<String> fieldsList = (List<String>) (List<?>) this.safeStringList(new ArrayList<Object>(Arrays.asList(fields)), new ArrayList<Object>(Arrays.asList(0)));
         String fieldsString = "";
         if (!java.util.Objects.equals(fieldsList, null))
@@ -3335,7 +3335,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             fieldsString = String.join(",", fieldsList);
         }
         List<String> readyFields = new ArrayList<String>(Arrays.asList("31", "84", "86"));
-        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, ((Map<String, Object>) (switch ((Object) (query)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v2 -> (Map<String, Object>) hx4J40v2; case Object hx4J40v2 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v2.getClass().getName()); })))).join();
+        Object response = (this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, query)).join();
         //
         //     [
         //         {

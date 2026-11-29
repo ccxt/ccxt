@@ -1304,7 +1304,7 @@ public class Binance extends BinanceApi
         String pageKey = "ccxtPageKey";
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchOpenOrders", outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join();
+            return (this.fetchPaginatedCallIncremental("fetchOpenOrders", this::fetchOpenOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join();
         }
         Long page = (this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1) - 1L);
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -1403,7 +1403,7 @@ public class Binance extends BinanceApi
         String pageKey = "ccxtPageKey";
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchOrders", outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join();
+            return (this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join();
         }
         Long page = (this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1) - 1L);
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -1708,7 +1708,7 @@ public class Binance extends BinanceApi
         String pageKey = "ccxtPageKey";
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallIncremental("fetchMyTrades", outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join();
+            return (this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join();
         }
         Long page = (this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1) - 1L);
         Map<String, Object> request = new HashMap<String, Object>() {{

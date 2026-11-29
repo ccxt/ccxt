@@ -3982,7 +3982,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 1000L)).join();
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, 1000L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4292,7 +4292,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, 200L, true)).join();
+            return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 200L, true)).join();
         }
         Long limitResolved = (((java.util.Objects.equals(limit, null)))) ? 200 : limit;
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -6064,13 +6064,16 @@ public class Bybit extends BybitApi
         Map<String, Object> retInfo = this.safeDict(response, "retExtInfo", new HashMap<String, Object>() {{}});
         List<Object> codes = this.safeList(retInfo, "list", new ArrayList<Object>(Arrays.asList()));
         // extend the error with the unsuccessful orders
-        for (var i = 0; i < codes.size(); i++)
+        List<Object> rows = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < data.size(); i++)
         {
-            Object code = (codes == null || i < 0 || i >= codes.size() ? null : codes.get(i));
-            Long retCode = this.safeInteger(code, "code");
+            Long retCode = this.safeInteger(this.safeDict(codes, i, null), "code");
             if ((retCode == null || retCode != 0))
             {
-                Helpers.addElementToObject(data, i, this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), code));
+                rows.add(this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), this.safeDict(codes, i, new HashMap<String, Object>() {{}})));
+            } else
+            {
+                rows.add((data == null || i < 0 || i >= data.size() ? null : data.get(i)));
             }
         }
         //
@@ -6110,7 +6113,7 @@ public class Bybit extends BybitApi
         //     "time":1698075516029
         // }
         //
-        return this.parseOrders(data, null, null, null, new HashMap<String, Object>() {{}});
+        return this.parseOrders(rows, null, null, null, new HashMap<String, Object>() {{}});
 
     }
 
@@ -6317,13 +6320,16 @@ public class Bybit extends BybitApi
         Map<String, Object> retInfo = this.safeDict(response, "retExtInfo", new HashMap<String, Object>() {{}});
         List<Object> codes = this.safeList(retInfo, "list", new ArrayList<Object>(Arrays.asList()));
         // extend the error with the unsuccessful orders
-        for (var i = 0; i < codes.size(); i++)
+        List<Object> rows = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < data.size(); i++)
         {
-            Object code = (codes == null || i < 0 || i >= codes.size() ? null : codes.get(i));
-            Long retCode = this.safeInteger(code, "code");
+            Long retCode = this.safeInteger(this.safeDict(codes, i, null), "code");
             if ((retCode == null || retCode != 0))
             {
-                Helpers.addElementToObject(data, i, this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), code));
+                rows.add(this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), this.safeDict(codes, i, new HashMap<String, Object>() {{}})));
+            } else
+            {
+                rows.add((data == null || i < 0 || i >= data.size() ? null : data.get(i)));
             }
         }
         //
@@ -6361,7 +6367,7 @@ public class Bybit extends BybitApi
         //     "time": 1672222808060
         // }
         //
-        return this.parseOrders(data, null, null, null, new HashMap<String, Object>() {{}});
+        return this.parseOrders(rows, null, null, null, new HashMap<String, Object>() {{}});
 
     }
 
