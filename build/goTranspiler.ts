@@ -13262,9 +13262,61 @@ function goUntilReceiverNeverNil (masked: string[], start: number, k: number, ma
 // for a nil map and a non-nil slice for an empty one; `Remove(m, k)` -> delete (helper: plain delete).
 function goNativeKeysAndRemove (content: string): string {
     return goRewriteEachFunc (content, /\b(?:ObjectKeys|Remove)\(/.test (content), (lines, masked, start, end) => {
+        goKeysReceiverMapJoin (lines, masked, start, end);
         const { maskedFunc, typeAt } = goFuncTypeAt (lines, masked, start, end);
         for (let k = start + 1; k < end; k++) { lines[k] = goNativeKeysRewriteLine (lines[k], masked[k], k, maskedFunc, typeAt).join ('\n'); }
     });
+}
+
+// the `any` receiver of `var ks []string = ObjectKeys(x)` whose every write is a map[string]any (a `{}` literal, a map
+// field, a map local, the map form of a struct channel value) and whose every read is a nil-folding reader: x is that
+// map, and `IsEqual(x, nil)` in an `if` head is the map's own nil test (the helper folds a nil map to nil)
+function goKeysReceiverMapJoin (lines: string[], masked: string[], start: number, end: number) {
+    for (let k = start + 1; k < end; k++) {
+        const keys = (masked[k].indexOf ('ObjectKeys(') >= 0) ? /^\s*var \w+ \[\]string = (?:ccxt\.)?ObjectKeys\((\w+)\)$/.exec (masked[k]) : null;
+        if (keys === null) { continue; }
+        const n = keys[1];
+        const { declOf } = goFuncTypeAt (lines, masked, start, end);
+        const decl = declOf (n);
+        if ((decl === undefined) || (decl.type !== 'any') || (decl.index === undefined)) { continue; }
+        const declRx = new RegExp ('^(\\s*var ' + n + ' )any((?: = (?:nil|map\\[string\\]any\\{\\}))?)$');
+        const writeRx = new RegExp ('^(\\s*' + n + ' = )(.*)$');
+        const guardRx = new RegExp ('^(\\s*if )(?:ccxt\\.)?IsEqual\\(' + n + ', nil\\)( \\{)$');
+        const mention = new RegExp ('(?<![\\w.])' + n + '(?!\\w)', 'g');
+        const reads = new RegExp ('(?<![\\w.])(?:(?:ccxt\\.)?(?:ObjectKeys|GetValue|InOp|SafeMapTyped)|this\\.Safe\\w+)\\(' + n + '(?=[,)])', 'g');
+        const edits: [number, string][] = [];
+        let safe = true;
+        let mapWrites = 0;
+        for (let j = start + 1; (j < end) && safe; j++) {
+            const m = masked[j];
+            const count = (m.match (mention) ?? []).length;
+            if (count === 0) { continue; }
+            const d = declRx.exec (m);
+            const w = writeRx.exec (m);
+            const g = guardRx.exec (m);
+            if (d !== null) {
+                safe = (lines[j] === m);
+                edits.push ([ j, d[1] + 'map[string]any' + d[2] ]);
+            } else if (w !== null) {
+                const box = /^((?:ccxt\.)?)StructBox\((r\d*\.Value, (?:ccxt\.)?\w+ToMap)\)$/.exec (w[2]);
+                const isMap = (w[2] === 'map[string]any{}') || /^this\.(?:Markets|Markets_by_id|Currencies|Currencies_by_id|Timeframes|RequiredCredentials|Outcomes)$/.test (w[2])
+                    || (/^\w+$/.test (w[2]) && (declOf (w[2])?.type === 'map[string]any'));
+                safe = (count === 1) && (lines[j] === m) && ((box !== null) || isMap);
+                mapWrites++;
+                if (box !== null) { edits.push ([ j, w[1] + box[1] + 'StructResultMap(' + box[2] + ')' ]); }
+            } else if (g !== null) {
+                safe = (count === 1) && (lines[j] === m);
+                edits.push ([ j, g[1] + n + ' == nil' + g[2] ]);
+            } else {
+                safe = ((m.match (reads) ?? []).length === count);
+            }
+        }
+        if (!safe || (mapWrites === 0)) { continue; }
+        for (const [ j, text ] of edits) {
+            lines[j] = text;
+            masked[j] = text;
+        }
+    }
 }
 
 // the func's masked text, its single-declaration lookup, and the declared type of a name as seen at line k
@@ -13303,8 +13355,9 @@ function goNativeKeysRewriteLine (line: string, m: string, k: number, maskedFunc
         ];
     }
     // the *Client param's map[string]*Future Futures: derefScalar does not fold that type, so the helper answers an empty non-nil slice for a nil map: no nil guard
-    const field = /^(\s*)var (\w+) \[\]string = (?:ccxt\.)?ObjectKeys\((client\.Futures)\)$/.exec (m.replace (/\s+$/, ''));
-    if (field && (line.replace (/\s+$/, '') === m.replace (/\s+$/, '')) && !/\bobjectKey\b/.test (maskedFunc)
+    const field = /^(\s*)var (\w+) \[\]string = (?:ccxt\.)?ObjectKeys\((client\.Futures|\w+\.\(\*(?:ccxt\.)?ArrayCache\)\.Hashmap)\)$/.exec (m.replace (/\s+$/, ''));
+    // an ArrayCache's Hashmap (map[string]map[string]any, made by the constructor): its symbol keys, in a loop-scoped range variable
+    if (field && (line.replace (/\s+$/, '') === m.replace (/\s+$/, '')) && (field[3].endsWith ('.Hashmap') || !/\bobjectKey\b/.test (maskedFunc))
         && (!field[3].startsWith ('client.') || /^func \(this \*\w+\) \w+\(client \*(?:ccxt\.)?Client\b/.test (maskedFunc) && !/\bclient\s*(?::=|=[^=])/.test (maskedFunc))) {
         const [ , ind, ks, recv ] = field;
         return [
@@ -13315,8 +13368,9 @@ function goNativeKeysRewriteLine (line: string, m: string, k: number, maskedFunc
         ];
     }
     // `x = ObjectKeys(this.Currencies)` into an `any` local: the box holds the same []string (typed nil for a nil map)
-    const anyAsg = /^(\s*)(\w+) = (?:ccxt\.)?ObjectKeys\((this\.Currencies)\)$/.exec (m.replace (/\s+$/, ''));
-    if (anyAsg && (line.replace (/\s+$/, '') === m.replace (/\s+$/, '')) && (typeAt (anyAsg[2], k) === 'any') && !/\bobjectKeys?\b/.test (maskedFunc)) {
+    const anyAsg = /^(\s*)(\w+) = (?:ccxt\.)?ObjectKeys\((this\.Currencies|\w+)\)$/.exec (m.replace (/\s+$/, ''));
+    if (anyAsg && (line.replace (/\s+$/, '') === m.replace (/\s+$/, '')) && (typeAt (anyAsg[2], k) === 'any') && !/\bobjectKeys?\b/.test (maskedFunc)
+        && (anyAsg[3].startsWith ('this.') || (typeAt (anyAsg[3], k) === 'map[string]any'))) {
         const [ , ind, x, recv ] = anyAsg;
         return [
             ind + 'var objectKeys []string = nil',
@@ -14585,6 +14639,18 @@ function goTypedAddElemRetypeCheck (ok: SelfTestOk): void {
     ok (r.includes ('var q any = ') && r.includes ('ObjectKeys(q)'), 'nil-capable ObjectKeys receiver keeps the box: ' + r);
     r = goNativeKeysAndRemove ('func (this *X) f() any {\n\tvar c any = []any{}\n\tif true {\n\t\tc = ObjectKeys(this.Currencies)\n\t}\n\treturn c\n}\n');
     ok (r.includes ('\t\tc = objectKeys') && !r.includes ('ObjectKeys('), 'Currencies keys into an any local: ' + r);
+    r = goNativeKeysAndRemove (f ('\tvar m map[string]any = this.Extend(p)\n\tvar c any = []any{}\n\tc = ObjectKeys(m)\n\tvar d any = []any{}\n\td = ObjectKeys(p)\n\t_ = c\n\t_ = d\n'));
+    ok (r.includes ('\tfor objectKey := range m {') && r.includes ('\tc = objectKeys') && r.includes ('d = ObjectKeys(p)'), 'map local keys into an any local, an any receiver keeps the helper: ' + r);
+    r = goNativeKeysAndRemove (f ('\tvar o WsArrayCache = this.Orders\n\tvar ks []string = ObjectKeys(o.(*ArrayCache).Hashmap)\n\t_ = ks\n'));
+    ok (r.includes ('\tvar ks []string = make([]string, 0, len(o.(*ArrayCache).Hashmap))\n\tfor objectKey := range o.(*ArrayCache).Hashmap {') && !r.includes ('ObjectKeys('), 'ArrayCache Hashmap keys: ' + r);
+    r = goNativeKeysAndRemove (f ('\tvar t map[string]any = GetArgMap(optionalArgs, 0, nil)\n\tvar x any\n\tif t == nil {\n\t\tx = this.Timeframes\n\t} else {\n\t\tx = t\n\t}\n\tif IsEqual(x, nil) {\n\t\tpanic(p)\n\t}\n\tvar ks []string = ObjectKeys(x)\n\t_ = GetValue(x, ks[0])\n'));
+    ok (r.includes ('\tvar x map[string]any\n') && r.includes ('\tif x == nil {\n') && r.includes ('for objectKey := range x {') && !r.includes ('ObjectKeys('), 'map join receiver is typed: ' + r);
+    r = goNativeKeysAndRemove (f ('\tvar x any = nil\n\tif !StructAbsent(r.Value) {\n\t\tx = StructBox(r.Value, BalancesToMap)\n\t}\n\tvar ks []string = ObjectKeys(x)\n\t_ = this.SafeString(x, \"a\")\n\t_ = ks\n'));
+    ok (r.includes ('\tvar x map[string]any = nil\n') && r.includes ('\t\tx = StructResultMap(r.Value, BalancesToMap)\n') && !r.includes ('ObjectKeys('), 'struct box receiver is typed: ' + r);
+    r = goNativeKeysAndRemove (f ('\tvar x any = map[string]any{}\n\tif true {\n\t\tx = p\n\t}\n\tvar ks []string = ObjectKeys(x)\n\t_ = ks\n'))
+        + goNativeKeysAndRemove (f ('\tvar x any = map[string]any{}\n\tx = this.Timeframes\n\tvar ks []string = ObjectKeys(x)\n\tthis.Use(x)\n\t_ = ks\n'))
+        + goNativeKeysAndRemove (f ('\tvar x any = map[string]any{}\n\tx = this.Timeframes\n\tvar ks []string = ObjectKeys(x)\n\tif x == nil {\n\t\treturn ks\n\t}\n'));
+    ok ((r.match (/var x any = /g) ?? []).length === 3 && (r.match (/ObjectKeys\(x\)/g) ?? []).length === 3, 'an any write, an escaping read or a raw nil test keeps the box: ' + r);
 }
 
 function goTypedAddElemRetypeMapLocals (content: string): string {
