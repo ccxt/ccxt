@@ -9603,6 +9603,7 @@ export function installCsharpNullableInOpKeyGuard (csharp) {
         const named = (typeof csharp.csharpTypedLocalType === 'function') ? csharp.csharpTypedLocalType (identifier) : undefined;
         const type = local ?? named;
         if (type !== 'string?') { return printed; }
+        if (printed.includes (' && ' + match[2] + ' != null && ')) { return printed; } // the printer already tests the key
         return '((' + match[2] + ' != null) && ' + printed + ')';
     };
     csharp._nullableInOpKeyGuardPatched = true;

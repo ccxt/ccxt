@@ -523,12 +523,6 @@ public partial class BaseExchange
         return AsTaskOfObject(res) ?? res;
     }
 
-    // S58 identity twin: a Dictionary<string, object> is not an IList, so the object overload
-    // reaches its IDictionary branch — ContainsKey(key) behind the same null -> false guards.
-    public bool inOp(Dictionary<string, object> obj, string key) => (obj != null) && (key != null) && obj.ContainsKey(key);
-
-    public bool inOp(object obj, object key) => InOp(obj, key);
-
     public static bool InOp(object obj, object key)
     {
         if (obj == null || key == null)
