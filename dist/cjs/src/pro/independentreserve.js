@@ -265,6 +265,9 @@ class independentreserve extends independentreserve$1["default"] {
         const digits = padded.replace('.', '');
         // remove leading zeros
         const result = this.numberToString(this.parseNumber(digits));
+        if (result === undefined) {
+            return '';
+        }
         return result;
     }
     handleDelta(bookside, delta) {

@@ -1239,13 +1239,11 @@ export default class sxbet extends Exchange {
         const orderId = this.safeString2(order, 'id', 'orderId');
         const marketHash = this.safeString(order, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(order, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId, market);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -1485,13 +1483,11 @@ export default class sxbet extends Exchange {
         //
         const marketHash = this.safeString(fill, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(fill, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId, market);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -1634,13 +1630,11 @@ export default class sxbet extends Exchange {
         //
         const marketHash = this.safeString(raw, 'marketHash', '');
         const isOutcomeOneMaxWin = this.safeBool(raw, 'isOutcomeOneMaxWin', true);
-        let outcomeId = undefined;
-        if (isOutcomeOneMaxWin) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isOutcomeOneMaxWin) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -1739,13 +1733,11 @@ export default class sxbet extends Exchange {
         //
         const marketHash = this.safeString(trade, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(trade, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId, market);
         const settlement = this.safeDict(trade, 'settlement', {});
         const winner = this.safeInteger(settlement, 'outcome');
@@ -2519,13 +2511,11 @@ export default class sxbet extends Exchange {
     parseSxbetV3PublicTrade(trade) {
         const marketHash = this.safeString(trade, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(trade, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';

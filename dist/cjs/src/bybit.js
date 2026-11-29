@@ -4704,11 +4704,14 @@ class bybit extends bybit$1["default"] {
         const retInfo = this.safeDict(response, 'retExtInfo', {});
         const codes = this.safeList(retInfo, 'list', []);
         // extend the error with the unsuccessful orders
-        for (let i = 0; i < codes.length; i++) {
-            const code = codes[i];
-            const retCode = this.safeInteger(code, 'code');
+        const rows = [];
+        for (let i = 0; i < data.length; i++) {
+            const retCode = this.safeInteger(this.safeDict(codes, i), 'code');
             if (retCode !== 0) {
-                data[i] = this.extend(data[i], code);
+                rows.push(this.extend(data[i], this.safeDict(codes, i, {})));
+            }
+            else {
+                rows.push(data[i]);
             }
         }
         //
@@ -4748,7 +4751,7 @@ class bybit extends bybit$1["default"] {
         //     "time":1698075516029
         // }
         //
-        return this.parseOrders(data);
+        return this.parseOrders(rows);
     }
     editOrderRequest(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         if (type === undefined) {
@@ -4927,11 +4930,14 @@ class bybit extends bybit$1["default"] {
         const retInfo = this.safeDict(response, 'retExtInfo', {});
         const codes = this.safeList(retInfo, 'list', []);
         // extend the error with the unsuccessful orders
-        for (let i = 0; i < codes.length; i++) {
-            const code = codes[i];
-            const retCode = this.safeInteger(code, 'code');
+        const rows = [];
+        for (let i = 0; i < data.length; i++) {
+            const retCode = this.safeInteger(this.safeDict(codes, i), 'code');
             if (retCode !== 0) {
-                data[i] = this.extend(data[i], code);
+                rows.push(this.extend(data[i], this.safeDict(codes, i, {})));
+            }
+            else {
+                rows.push(data[i]);
             }
         }
         //
@@ -4969,7 +4975,7 @@ class bybit extends bybit$1["default"] {
         //     "time": 1672222808060
         // }
         //
-        return this.parseOrders(data);
+        return this.parseOrders(rows);
     }
     cancelOrderRequest(id, symbol = undefined, params = {}) {
         const market = this.market(symbol);

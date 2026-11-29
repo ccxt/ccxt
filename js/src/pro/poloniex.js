@@ -694,8 +694,14 @@ export default class poloniex extends poloniexRest {
         }
         if (!('info' in this.balance)) {
             this.balance['info'] = response['info'];
-            this.balance['timestamp'] = this.safeInteger(response, 'timestamp');
-            this.balance['datetime'] = this.safeString(response, 'datetime');
+            const snapshotTimestamp = this.safeInteger(response, 'timestamp');
+            if (snapshotTimestamp !== undefined) {
+                this.balance['timestamp'] = snapshotTimestamp;
+            }
+            const snapshotDatetime = this.safeString(response, 'datetime');
+            if (snapshotDatetime !== undefined) {
+                this.balance['datetime'] = snapshotDatetime;
+            }
         }
         this.balance = this.safeBalance(this.balance);
         // don't remove the future from the .futures cache

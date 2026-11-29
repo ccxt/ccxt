@@ -3880,9 +3880,9 @@ class BaseExchange {
                 }
             }
         }
-        const fee = this.safeValue(entry, 'fee');
+        let fee = this.safeValue(entry, 'fee');
         if (fee !== undefined) {
-            fee['cost'] = this.safeNumber(fee, 'cost');
+            fee = this.parseFeeNumeric(fee);
         }
         const timestamp = this.safeInteger(entry, 'timestamp');
         const info = this.safeDict(entry, 'info', {});
@@ -4406,23 +4406,19 @@ class BaseExchange {
                 reducedFees = [];
             }
             const reducedLength = reducedFees.length;
+            const numericFees = [];
             for (let i = 0; i < reducedLength; i++) {
-                reducedFees[i] = this.parseFeeNumeric(reducedFees[i]);
+                numericFees.push(this.parseFeeNumeric(reducedFees[i]));
             }
             if (!parseFee && (reducedLength === 0)) {
                 // copy fee to avoid modification by reference
-                const feeCopy = this.deepExtend(fee);
-                feeCopy['cost'] = this.safeNumber(feeCopy, 'cost');
-                if ('rate' in feeCopy) {
-                    feeCopy['rate'] = this.safeNumber(feeCopy, 'rate');
-                }
-                orderDict['fees'] = [feeCopy];
+                orderDict['fees'] = [this.parseFeeNumeric(fee)];
             }
             else {
-                orderDict['fees'] = reducedFees;
+                orderDict['fees'] = numericFees;
             }
             if (parseFee && (reducedLength === 1)) {
-                orderDict['fee'] = reducedFees[0];
+                orderDict['fee'] = this.parseFeeNumeric(reducedFees[0]);
             }
         }
         if (amount === undefined) {
@@ -4500,11 +4496,9 @@ class BaseExchange {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
+        const numericTrades = [];
         for (let i = 0; i < trades.length; i++) {
-            const entry = this.safeDict(trades, i);
-            if (entry === undefined) {
-                continue;
-            }
+            const entry = this.extend({}, this.safeDict(trades, i, {}));
             entry['amount'] = this.safeNumber(entry, 'amount');
             entry['price'] = this.safeNumber(entry, 'price');
             entry['cost'] = this.safeNumber(entry, 'cost');
@@ -4519,7 +4513,9 @@ class BaseExchange {
             }
             entry['fees'] = entryFees;
             entry['fee'] = tradeFee;
+            numericTrades.push(entry);
         }
+        trades = numericTrades;
         let timeInForce = this.safeString(orderDict, 'timeInForce');
         let postOnly = this.safeValue(orderDict, 'postOnly');
         // timeInForceHandling
@@ -8252,10 +8248,7 @@ class BaseExchange {
                 }
                 const responseLength = response.length;
                 if (this.verbose) {
-                    let cursorString = '';
-                    if (cursorValue !== undefined) {
-                        cursorString = cursorValue.toString();
-                    }
+                    const cursorString = this.safeString(paramsOmitted, cursorSent, '');
                     const cursorMessage = 'Cursor pagination call ' + (i + 1).toString() + ' method ' + method + ' response length ' + responseLength.toString() + ' cursor ' + cursorString;
                     this.log(cursorMessage);
                 }
@@ -8500,7 +8493,8 @@ class BaseExchange {
             const currency = this.safeCurrency(currencyId);
             const marketId = (symbolKey === undefined) ? undefined : this.safeString(response[i], symbolKey);
             const market = this.safeMarket(marketId, undefined, undefined, 'option');
-            optionStructures[market['symbol']] = this.parseOption(this.safeDict(response, i, {}), currency, market);
+            const optionSymbol = this.safeString(market, 'symbol', '');
+            optionStructures[optionSymbol] = this.parseOption(this.safeDict(response, i, {}), currency, market);
         }
         return optionStructures;
     }
@@ -8512,7 +8506,8 @@ class BaseExchange {
             const marketId = (symbolKey === undefined) ? undefined : this.safeString(info, symbolKey);
             const market = this.safeMarket(marketId, undefined, undefined, marketTypeResolved);
             if ((symbols === undefined) || this.inArray(market['symbol'], symbols)) {
-                marginModeStructures[market['symbol']] = this.parseMarginMode(this.safeDict(response, i, {}), market);
+                const marginModeSymbol = this.safeString(market, 'symbol', '');
+                marginModeStructures[marginModeSymbol] = this.parseMarginMode(this.safeDict(response, i, {}), market);
             }
         }
         return marginModeStructures;
@@ -8528,7 +8523,8 @@ class BaseExchange {
             const marketId = (symbolKey === undefined) ? undefined : this.safeString(info, symbolKey);
             const market = this.safeMarket(marketId, undefined, undefined, marketTypeResolved);
             if ((symbols === undefined) || this.inArray(market['symbol'], symbols)) {
-                leverageStructures[market['symbol']] = this.parseLeverage(this.extend({}, info), market);
+                const leverageSymbol = this.safeString(market, 'symbol', '');
+                leverageStructures[leverageSymbol] = this.parseLeverage(this.extend({}, info), market);
             }
         }
         return leverageStructures;

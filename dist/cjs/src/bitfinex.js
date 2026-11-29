@@ -3528,7 +3528,8 @@ class bitfinex extends bitfinex$1["default"] {
         for (let i = 0; i < interestRows.length; i++) {
             const interestSymbol = this.safeSymbol(this.safeString(this.safeList(interestRows, i, []), 0), undefined, undefined, 'swap');
             if (interestSymbol !== undefined) {
-                openInterests[interestSymbol] = this.parseOpenInterestRow(this.safeList(interestRows, i, []));
+                const interestRow = this.safeList(interestRows, i, []);
+                openInterests[interestSymbol] = this.parseOpenInterestRow(interestRow);
             }
         }
         return this.indexBy(this.filterByArray(openInterests, 'symbol', symbolsNormalized, false), 'symbol');
@@ -3650,7 +3651,8 @@ class bitfinex extends bitfinex$1["default"] {
         const interests = [];
         const historyRows = this.toArray(response);
         for (let i = 0; i < historyRows.length; i++) {
-            interests.push(this.parseOpenInterestRow(this.safeList(historyRows, i, []), market));
+            const historyRow = this.safeList(historyRows, i, []);
+            interests.push(this.parseOpenInterestRow(historyRow, market));
         }
         const sortedInterests = this.sortBy(interests, 'timestamp');
         return this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, 'symbol'), since, limit);

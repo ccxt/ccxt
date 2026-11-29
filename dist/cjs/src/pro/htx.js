@@ -565,7 +565,9 @@ class htx extends htx$1["default"] {
             }
             snapshot['nonce'] = nonce;
             const snapshotTimestamp = this.safeInteger(message, 'ts');
-            subscription['lastTimestamp'] = snapshotTimestamp;
+            if (snapshotTimestamp !== undefined) {
+                subscription['lastTimestamp'] = snapshotTimestamp;
+            }
             const snapshotLimit = this.safeInteger(subscription, 'limit');
             const snapshotOrderBook = this.orderBook(snapshot, snapshotLimit);
             client.resolve(snapshotOrderBook, id);

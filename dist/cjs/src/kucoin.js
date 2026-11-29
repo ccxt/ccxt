@@ -5730,12 +5730,10 @@ class kucoin extends kucoin$1["default"] {
             if (symbol === undefined) {
                 paramsContract = this.extend(paramsContract, { 'type': 'contract' });
             }
-            const paginatedMethods = {
-                'active': 'fetchOpenOrders',
-                'open': 'fetchOpenOrders',
-            };
-            const paginatedMethod = this.safeString(paginatedMethods, status, 'fetchClosedOrders');
-            return await this.fetchPaginatedCallDynamic(paginatedMethod, symbol, since, limit, paramsContract);
+            if ((status === 'active') || (status === 'open')) {
+                return await this.fetchPaginatedCallDynamic('fetchOpenOrders', symbol, since, limit, paramsContract);
+            }
+            return await this.fetchPaginatedCallDynamic('fetchClosedOrders', symbol, since, limit, paramsContract);
         }
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const until = this.safeInteger(paramsPaginate, 'until');
@@ -5850,7 +5848,15 @@ class kucoin extends kucoin$1["default"] {
         const maxLimit = 200;
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOrdersByStatus', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic('fetchOrdersByStatus', symbol, since, limit, paramsPaginate, maxLimit);
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            let paramsUtaPaginate = this.extend(paramsPaginate, { 'paginate': false, 'uta': true });
+            if (symbol === undefined) {
+                paramsUtaPaginate = this.extend(paramsUtaPaginate, { 'type': this.safeString(paramsPaginate, 'marketType') });
+            }
+            if ((status === 'active') || (status === 'open')) {
+                return await this.fetchPaginatedCallDynamic('fetchOpenOrders', symbol, since, limit, paramsUtaPaginate, maxLimit);
+            }
+            return await this.fetchPaginatedCallDynamic('fetchClosedOrders', symbol, since, limit, paramsUtaPaginate, maxLimit);
         }
         const accountMode = 'unified';
         const [accountModeOption, paramsAccountMode] = this.handleOptionStringAndParams(paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', accountMode);

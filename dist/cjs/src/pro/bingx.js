@@ -1249,6 +1249,9 @@ class bingx extends bingx$1["default"] {
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchPositions', market, params, 'swap');
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchPositions', market, paramsMarketType, 'linear');
+        if (type === undefined) {
+            throw new errors.NotSupported(this.id + ' watchPositions could not resolve the market type');
+        }
         if (type === 'spot') {
             throw new errors.NotSupported(this.id + ' watchPositions is not supported for spot markets');
         }
