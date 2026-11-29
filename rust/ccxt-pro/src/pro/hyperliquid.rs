@@ -461,13 +461,23 @@ impl Hyperliquid {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (statuses.len() as i64) } {
-            let status: Value = statuses.get(i as usize).cloned().unwrap_or(Value::Null);
-            orders.push(Value::Dict(self.safe_order(Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), status.clone());
-                    m.insert("status".to_string(), status);
-                m
-            }), None)));
+            let mut statusDict: Option<crate::value::Dict> = (match statuses.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
+            if (statusDict.is_some()) {
+                orders.push(Value::Dict(self.safe_order(Value::Map({
+                    let mut m = indexmap::IndexMap::new();
+                        m.insert("info".to_string(), statusDict.clone().map_or(Value::Null, Value::Dict));
+                        m.insert("status".to_string(), statusDict.map_or(Value::Null, Value::Dict));
+                    m
+                }), None)));
+            }  else {
+                let statusText: Option<String> = self.safe_string_opt(&statuses, Value::Int(i), &[]);
+                orders.push(Value::Dict(self.safe_order(Value::Map({
+                    let mut m = indexmap::IndexMap::new();
+                        m.insert("info".to_string(), Value::from(statusText.as_deref()));
+                        m.insert("status".to_string(), statusText.map(Value::from).unwrap_or(Value::Null));
+                    m
+                }), None)));
+            }
         }
         }
         return Value::from(orders);

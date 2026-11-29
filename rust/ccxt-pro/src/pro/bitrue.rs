@@ -689,13 +689,15 @@ impl Bitrue {
 }
 
     pub fn parse_contract_bids_asks(&self, bidsAsks: impl Into<crate::Value>, symbol: &str) -> crate::value::List {
-        let bidsAsks: Value = bidsAsks.into();
+        let mut bidsAsks: Value = bidsAsks.into();
+        let __bidsAsks_empty = Vec::new();
+        let bidsAsks = bidsAsks.as_array().unwrap_or(&__bidsAsks_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (bidsAsks.len() as i64) } {
-            let level: crate::value::List = self.safe_list_t(&bidsAsks, Value::Int(i));
+            let level: crate::value::List = self.safe_list_t(bidsAsks, Value::Int(i));
             let price: Option<f64> = self.safe_number(&level, Value::Int(0), &[]).as_f64();
             let rawAmount: Option<f64> = self.safe_number(&level, Value::Int(1), &[]).as_f64();
             let amount: Value = self.convert_from_raw_quantity(symbol, Value::from(rawAmount));

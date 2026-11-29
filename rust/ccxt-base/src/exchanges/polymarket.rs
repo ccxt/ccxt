@@ -673,7 +673,6 @@ impl crate::exchange_generated::ExchangeBase for Polymarket {
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "compact_signable" => Value::Arr(self.compact_signable(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_order_request" => crate::Value::Dict(self.create_order_request(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null),
@@ -2234,16 +2233,26 @@ impl Polymarket {
         let instrumentId: Option<i64> = self.parse_to_int(crate::Value::from(market).as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
         let isBuy: bool = (side.as_str() == Some("buy"));
         let quantity: Option<String> = self.amount_to_precision(symbol.as_deref(), Value::from(amount));
-        let mut priceString: Option<String> = None;
-        if (price != Value::Null) {
-            priceString = self.price_to_precision(symbol.as_deref(), price);
-        }
+        let priceString: Option<String> = self.price_to_precision(symbol.as_deref(), price);
         let mut reduceOnlyValue: Option<bool> = (if reduceOnly { Some(true) } else { None });
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        let row: Value = Value::from(vec![Value::from(instrumentId), Value::Bool(isBuy), Value::from(priceString.as_deref()), Value::from(quantity.as_deref()), Value::from(tif.as_deref()), postOnly.clone(), reduceOnlyValue.map_or(Value::Null, Value::Bool), Value::from(clientOrderId.as_deref())]);
-        let signable: crate::value::List = self.compact_signable(row);
+        let mut signable: Vec<Value> = vec![Value::from(instrumentId), Value::Bool(isBuy)];
+        if (priceString.is_some()) {
+            signable.push(Value::from(priceString.as_deref()));
+        }
+        if (quantity.is_some()) {
+            signable.push(Value::from(quantity.as_deref()));
+        }
+        signable.push(Value::from(tif.as_deref()));
+        signable.push(postOnly.clone());
+        if (reduceOnlyValue.is_some()) {
+            signable.push(reduceOnlyValue.map_or(Value::Null, Value::Bool));
+        }
+        if (clientOrderId.is_some()) {
+            signable.push(Value::from(clientOrderId.as_deref()));
+        }
         let mut entry: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("iid".to_string(), Value::from(instrumentId));
@@ -2264,7 +2273,7 @@ impl Polymarket {
         }
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
-        m.insert("signable".to_string(), Value::Arr(signable));
+        m.insert("signable".to_string(), Value::from(signable));
         m.insert("entry".to_string(), Value::Map(entry));
         m.insert("params".to_string(), paramsOmitted);
     m
@@ -2466,7 +2475,7 @@ impl Polymarket {
     pub async fn cancel_orders(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
         let __args: Vec<Value> = vec![Value::from(Some(ids)), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let ids = __it.next().unwrap_or_default();
+        let mut ids = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2475,6 +2484,8 @@ impl Polymarket {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut clientOrderIds: Value = self.safe_list2(&params, Value::Str("clientOrderIds".into()), Value::Str("clientOrderId".into()), &[]);
         if (clientOrderIds == Value::Null) {
@@ -2503,7 +2514,7 @@ impl Polymarket {
                                 let mut i: i64 = 0;
                 let mut __for_first_10: bool = true;
                 while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (ids.len() as i64) } {
-                if let Value::Arr(__a) = &mut numericIds { std::sync::Arc::make_mut(__a).push(Value::from(self.parse_to_int(self.safe_string(&ids, Value::Int(i), &[])))); };
+                if let Value::Arr(__a) = &mut numericIds { std::sync::Arc::make_mut(__a).push(Value::from(self.parse_to_int(self.safe_string(ids, Value::Int(i), &[])))); };
             }
             }
             signable = Value::from(vec![Value::Str("cancelOrders".into()), numericIds.clone()]);
@@ -3927,31 +3938,6 @@ impl Polymarket {
             envelope.insert("exp".into(), Value::from(exp));
         }
         return std::sync::Arc::new(envelope);
-}
-
-/*
- * @method
- * @ignore
- * @name polymarket#compactSignable
- * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
- * @param {any[]} row the positional array to compact
- * @returns {any[]} the compacted array
- */
-    pub fn compact_signable(&self, row: impl Into<crate::Value>) -> crate::value::List {
-        let mut row: Value = row.into();
-        let __row_empty = Vec::new();
-        let row = row.as_array().unwrap_or(&__row_empty);
-        let mut result: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_16: bool = true;
-            while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (row.len() as i64) } {
-            if (row.get(i as usize).cloned().unwrap_or(Value::Null) != Value::Null) {
-                result.push(row.get(i as usize).cloned().unwrap_or(Value::Null));
-            }
-        }
-        }
-        return std::sync::Arc::new(result);
 }
 
     pub fn price_to_precision(&self, symbol: Option<&str>, price: impl crate::value::ScalarArg) -> Option<String> {

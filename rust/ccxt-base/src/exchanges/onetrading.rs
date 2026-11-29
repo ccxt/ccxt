@@ -1540,14 +1540,16 @@ impl Onetrading {
 }
 
     pub fn parse_fee_tiers(&self, feeTiers: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
-        let feeTiers: Value = feeTiers.into();
+        let mut feeTiers: Value = feeTiers.into();
+        let __feeTiers_empty = Vec::new();
+        let feeTiers = feeTiers.as_array().unwrap_or(&__feeTiers_empty);
         let mut takerFees: Vec<Value> = Vec::new();
         let mut makerFees: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (feeTiers.len() as i64) } {
-            let tier: crate::value::Dict = self.safe_dict_t(&feeTiers, Value::Int(i));
+            let tier: crate::value::Dict = self.safe_dict_t(feeTiers, Value::Int(i));
             let volume: Option<f64> = self.safe_number_k(&tier, "volume", &[]).as_f64();
             let mut taker: Option<String> = self.safe_string_k_opt(&tier, "taker_fee", &[]);
             let mut maker: Option<String> = self.safe_string_k_opt(&tier, "maker_fee", &[]);

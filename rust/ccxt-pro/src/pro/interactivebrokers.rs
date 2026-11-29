@@ -948,14 +948,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let historyMarketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let url: Option<String> = self.ibkr_connect().await.as_str().map(str::to_owned);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        let subHashes: Value = Value::from(vec![Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", unifiedSymbol).into()), "::").into()), timeframe).into()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "smh::", historyMarketId).into()), "::").into()), timeframe).into())]);
+        let candlesHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", unifiedSymbol).into()), "::").into()), timeframe);
+        let seedHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "smh::", historyMarketId).into()), "::").into()), timeframe);
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("topic".to_string(), Value::Str("ohlcv".into()));
                 m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(vec![Value::from(unifiedSymbol), timeframe])]));
             m
         });
-        self.ibkr_unsubscribe(&client.as_value(), subHashes.as_array().map(Vec::as_slice).unwrap_or_default(), Value::Null, &[Value::Map(subscription)]).await;
+        self.ibkr_unsubscribe(&client.as_value(), &[Value::from(candlesHash), Value::from(seedHash)], Value::Null, &[Value::Map(subscription)]).await;
         self.ibkr_unsubscribe_market_data(&client.as_value(), Some(historyMarketId.as_str())).await;
         return Value::Bool(true);
         Value::Null
@@ -1028,7 +1029,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut timestamp: i64 = self.safe_integer(&parsed, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
             if timestamp < 100000000000 {
                 timestamp = (timestamp * 1000); // seconds
-                add_element_to_object(&mut parsed, &Value::Int(0), Value::from(timestamp));
+                if let Value::Arr(__rla) = &mut parsed { std::sync::Arc::make_mut(__rla)[0] = Value::from(timestamp); }
             }
             bars.push(parsed);
             if (lastHistoryTimestamp.is_none()) {
@@ -1900,7 +1901,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         let emptyArgs: String = "{}".to_string(); // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return self.ibkr_unsubscribe(&client.as_value(), &[Value::Str("balance".into()), Value::Str(format!("{}{}", "sld::", accountId.as_deref().unwrap_or("null")).into())], Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "uld+", accountId.as_deref().unwrap_or("null")).into()), "+").into()), emptyArgs).into()), &[Value::Dict(query)]).await;
+        let ledgerHash: String = format!("{}{}", "sld::", accountId.as_deref().unwrap_or("null"));
+        return self.ibkr_unsubscribe(&client.as_value(), &[Value::Str("balance".into()), Value::from(ledgerHash)], Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "uld+", accountId.as_deref().unwrap_or("null")).into()), "+").into()), emptyArgs).into()), &[Value::Dict(query)]).await;
 
     Value::Null
 }

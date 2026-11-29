@@ -866,7 +866,9 @@ impl Gemini {
 }
 
     pub fn handle_order_book_for_multidata(&mut self, client: &Value, rawOrderBookChanges: impl Into<crate::Value>, mut timestamp: Value, mut nonce: Value) {
-        let rawOrderBookChanges: Value = rawOrderBookChanges.into();
+        let mut rawOrderBookChanges: Value = rawOrderBookChanges.into();
+        let __rawOrderBookChanges_empty = Vec::new();
+        let rawOrderBookChanges = rawOrderBookChanges.as_array().unwrap_or(&__rawOrderBookChanges_empty);
         //
         // rawOrderBookChanges
         //
@@ -882,7 +884,7 @@ impl Gemini {
         //   },
         //   ...
         //
-        let firstChange: crate::value::Dict = rawOrderBookChanges.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).into_dict();
+        let firstChange: crate::value::Dict = rawOrderBookChanges.get(0).cloned().unwrap_or(Value::Null).into_dict();
         let marketId: String = self.safe_string_k(&firstChange, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_lowercase();
         let market: crate::types::Market = self.safe_market(Some(marketId.as_str()), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -898,7 +900,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (rawOrderBookChanges.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&rawOrderBookChanges, Value::Int(i));
+            let entry: crate::value::Dict = self.safe_dict_t(rawOrderBookChanges, Value::Int(i));
             let price: Option<f64> = self.safe_number_k(&entry, "price", &[]).as_f64();
             let size: Option<f64> = self.safe_number_k(&entry, "remaining", &[]).as_f64();
             let rawSide: Option<String> = self.safe_string_k_opt(&entry, "side", &[]);
@@ -1033,6 +1035,8 @@ impl Gemini {
 }
 
     pub fn handle_order(&mut self, client: &Value, mut message: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         //     [
         //         {
@@ -1065,7 +1069,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_9: bool = true;
             while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (message.len() as i64) } {
-            let order: crate::value::Dict = self.parse_ws_order(self.safe_dict(&message, Value::Int(i), &[Value::Map({
+            let order: crate::value::Dict = self.parse_ws_order(self.safe_dict(message, Value::Int(i), &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             })]), None);

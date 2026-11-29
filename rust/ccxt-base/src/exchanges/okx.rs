@@ -1920,7 +1920,7 @@ impl crate::exchange::DerivedExchange for Okx {
         let mut url: String = format!("{}{}", self.implode_hostname(baseApiUrl.map(Value::from).unwrap_or(Value::Null)), request);
         let mut privateHeaders: Value = Value::Null;
         let mut hasJsonBody: bool = false;
-        let mut jsonBody: Option<String> = None;
+        let mut jsonBody: Option<String> = Some("".to_string());
         // const type = this.getPathAuthenticationType (path);
         if (apiName.as_deref() == Some("public")) {
             if !(self.is_empty(&query).as_bool() == Some(true)) {
@@ -1958,8 +1958,13 @@ impl crate::exchange::DerivedExchange for Okx {
                 }
             }
             hasJsonBody = (method.as_str() != Some("GET")) && (isArray || (!(self.is_empty(&query).as_bool() == Some(true))));
-            jsonBody = (if hasJsonBody { json_stringify(&query).as_str().map(str::to_owned) } else { None });
+            if hasJsonBody {
+                jsonBody = json_stringify(&query).as_str().map(str::to_owned);
+            }
             let timestamp: Option<String> = self.iso8601(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self))).as_str().map(str::to_owned);
+            if (timestamp.is_none()) {
+                panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " sign() could not format the request timestamp")));
+            }
             privateHeaders = Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("OK-ACCESS-KEY".to_string(), self.apiKey.clone());
@@ -10931,7 +10936,9 @@ impl Okx {
 
 
     pub fn parse_borrow_rate_histories(&self, response: impl Into<crate::Value>, mut codes: Value, since: Option<i64>, limit: Option<i64>) -> crate::value::Dict {
-        let response: Value = response.into();
+        let mut response: Value = response.into();
+        let __response_empty = Vec::new();
+        let response = response.as_array().unwrap_or(&__response_empty);
         //
         //    [
         //        {
@@ -10951,7 +10958,7 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_26: bool = true;
             while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < (response.len() as i64) } {
-            let mut item: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::Int(i));
+            let mut item: Option<crate::value::Dict> = self.safe_dict_o(response, Value::Int(i));
             let mut code: Option<String> = self.safe_currency_code(self.safe_string_k(&item, "ccy", &[]).as_str(), None);
             if (code.is_some()) && ((codes == Value::Null) || self.in_array(&code, &codes)) {
                 if !(matches!(code.as_deref(), Some(__k) if borrowRateHistories.contains_key(__k))) {
@@ -12265,7 +12272,9 @@ impl Okx {
 }
 
     pub fn parse_settlements(&self, settlements: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::List {
-        let settlements: Value = settlements.into();
+        let mut settlements: Value = settlements.into();
+        let __settlements_empty = Vec::new();
+        let settlements = settlements.as_array().unwrap_or(&__settlements_empty);
         //
         //     {
         //         "details": [
@@ -12283,7 +12292,7 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_35: bool = true;
             while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (settlements.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&settlements, Value::Int(i));
+            let entry: crate::value::Dict = self.safe_dict_t(settlements, Value::Int(i));
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "ts", &[]).as_i64();
             let details: crate::value::List = self.safe_list_k_t(&entry, "details");
             {

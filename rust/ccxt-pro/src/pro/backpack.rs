@@ -65,7 +65,7 @@ impl crate::exchange_generated::ExchangeBase for Backpack {
                 "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_stock_ticker" => self.handle_stock_ticker(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default())),
-                "handle_unsubscriptions" => { self.handle_unsubscriptions(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
+                "handle_unsubscriptions" => { self.handle_unsubscriptions(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
                 "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ohlcv" => Value::Arr(self.parse_ws_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_order" => Value::Dict(self.parse_ws_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -95,8 +95,8 @@ impl crate::exchange_generated::ExchangeBase for Backpack {
                 "watch_order_book_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "watch_orders" => crate::types::IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_positions" => crate::types::IntoRaw::into_raw(self.watch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "watch_private" => self.watch_private(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..]).await,
-                "watch_public" => self.watch_public(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..]).await,
+                "watch_private" => self.watch_private(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[2.min(args.len())..]).await,
+                "watch_public" => self.watch_public(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[2.min(args.len())..]).await,
                 "watch_ticker" => crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_tickers" => crate::types::IntoRaw::into_raw(self.watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_trades" => crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -445,7 +445,7 @@ impl Backpack {
                 client.resolve(Value::Bool(true), messageHash.as_str());
             }
         }  else {
-            self.watch_public(Value::Arr(topics), Value::from(messageHashes), &[Value::Dict(payload)]).await;
+            self.watch_public(Value::Arr(topics), &messageHashes, &[Value::Dict(payload)]).await;
         }
         if bidAsk.as_bool() == Some(true) {
             return Value::Dict(self.filter_by_array_dict(&self.bidsasks, Value::Str("symbol".into()), Value::from(symbolsResolved)));
@@ -455,7 +455,7 @@ impl Backpack {
     Value::Null
 }
 
-    pub async fn watch_public(&mut self, mut topics: Value, mut messageHashes: Value, optional_args: &[Value]) -> Value {
+    pub async fn watch_public(&mut self, mut topics: Value, messageHashes: &[crate::Value], optional_args: &[Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -479,15 +479,15 @@ impl Backpack {
         });
         let message: Value = self.deep_extend(Value::Map(request), &[params]);
         if unwatch {
-            self.handle_unsubscriptions(url.as_str(), messageHashes.clone(), message.clone()).await;
+            self.handle_unsubscriptions(url.as_str(), messageHashes, message.clone()).await;
             return Value::Null;
         }
-        return self.watch_multiple(url.as_str(), &messageHashes, message, &messageHashes, Value::Null).await;
+        return self.watch_multiple(url.as_str(), messageHashes, message, messageHashes, Value::Null).await;
 
     Value::Null
 }
 
-    pub async fn watch_private(&mut self, mut topics: Value, mut messageHashes: Value, optional_args: &[Value]) -> Value {
+    pub async fn watch_private(&mut self, mut topics: Value, messageHashes: &[crate::Value], optional_args: &[Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -517,23 +517,23 @@ impl Backpack {
         });
         let message: Value = self.deep_extend(Value::Map(request), &[params]);
         if unwatch {
-            self.handle_unsubscriptions(url.as_str(), messageHashes.clone(), message.clone()).await;
+            self.handle_unsubscriptions(url.as_str(), messageHashes, message.clone()).await;
             return Value::Null;
         }
-        return self.watch_multiple(url.as_str(), &messageHashes, message, &messageHashes, Value::Null).await;
+        return self.watch_multiple(url.as_str(), messageHashes, message, messageHashes, Value::Null).await;
 
     Value::Null
 }
 
-    pub async fn handle_unsubscriptions(&mut self, url: &str, mut messageHashes: Value, message: impl Into<crate::Value>) {
+    pub async fn handle_unsubscriptions(&mut self, url: &str, messageHashes: &[crate::Value], message: impl Into<crate::Value>) {
         let message: Value = message.into();
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url));
-        self.watch_multiple(url, &messageHashes, message, &messageHashes, Value::Null).await;
+        self.watch_multiple(url, messageHashes, message, messageHashes, Value::Null).await;
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (messageHashes.len() as i64) } {
-            let mut messageHash: String = self.safe_string(&messageHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let mut messageHash: String = self.safe_string(messageHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let subMessageHash: String = messageHash.replace("unsubscribe:", "");
             self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash.as_str()), &[]);
             if messageHash.contains("ticker") {
@@ -569,12 +569,6 @@ impl Backpack {
                 if (messageHash == "unsubscribe:orders") {
                     // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                     self.orders = None;
-                }  else {
-                    let symbol: String = messageHash.replace("unsubscribe:orders:", "");
-                    let mut cache: Value = Value::from(&self.orders);
-                    if (self.orders.is_some()) && (matches!((&cache, Some(symbol.as_str())), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
-                        if let Value::Dict(__d) = &mut cache { std::sync::Arc::make_mut(__d).shift_remove(symbol.as_str()); };
-                    }
                 }
             }  else if messageHash.contains("positions") {
                 // the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
@@ -1114,7 +1108,7 @@ impl Backpack {
     pub async fn watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OHLCVsBySymbol> {
         let __args: Vec<Value> = vec![Value::from(Some(symbolsAndTimeframes)), Value::from(since), Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbolsAndTimeframes = __it.next().unwrap_or_default();
+        let mut symbolsAndTimeframes = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1124,9 +1118,11 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __symbolsAndTimeframes_empty = Vec::new();
+        let symbolsAndTimeframes = symbolsAndTimeframes.as_array().unwrap_or(&__symbolsAndTimeframes_empty);
         let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCVForSymbols", params).await;
         let symbolsLength: i64 = symbolsAndTimeframes.len() as i64;
-        if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
+        if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.get(0).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")));
         }
         if (self.markets.is_none()) {
@@ -1138,16 +1134,16 @@ impl Backpack {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < symbolsLength } {
-            let marketId: Option<String> = self.safe_string_opt(self.safe_list(&symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(0), &[]);
+            let marketId: Option<String> = self.safe_string_opt(self.safe_list(symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(0), &[]);
             let mut market: crate::types::Market = (match self.market(marketId.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let tf: String = self.safe_string(self.safe_list(&symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let tf: String = self.safe_string(self.safe_list(symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let interval: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(tf.as_str()), &[&tf]);
             self.ws_venue_market_id(Value::Str("watchOHLCVForSymbols".into()), Some(&market), &query).map(Value::from).unwrap_or(Value::Null);
             topics.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "kline.", interval.as_deref().unwrap_or("null")).into()), ".").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()));
-            messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "candles:", (market).symbol).into()), ":").into()), interval.as_deref().unwrap_or("null")).into()));
+            messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("candles:".into()), Value::from((market).symbol.as_str())).into()), ":").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let symboltimeframecandlesVariable: Vec<Value> = self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[])]).await.as_array().cloned().unwrap_or_default();
+        let symboltimeframecandlesVariable: Vec<Value> = self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[])]).await.as_array().cloned().unwrap_or_default();
         let symbol: Option<String> = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
         let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
         let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
@@ -1175,7 +1171,7 @@ impl Backpack {
     pub async fn un_watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
         let __args: Vec<Value> = vec![Value::from(Some(symbolsAndTimeframes)), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbolsAndTimeframes = __it.next().unwrap_or_default();
+        let mut symbolsAndTimeframes = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -1183,9 +1179,11 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __symbolsAndTimeframes_empty = Vec::new();
+        let symbolsAndTimeframes = symbolsAndTimeframes.as_array().unwrap_or(&__symbolsAndTimeframes_empty);
         let query: crate::value::Dict = self.prepare_ws_stock_params("watchOHLCVForSymbols", params).await;
         let symbolsLength: i64 = symbolsAndTimeframes.len() as i64;
-        if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
+        if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.get(0).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")));
         }
         if (self.markets.is_none()) {
@@ -1197,16 +1195,16 @@ impl Backpack {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < symbolsLength } {
-            let marketId: Option<String> = self.safe_string_opt(self.safe_list(&symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(0), &[]);
+            let marketId: Option<String> = self.safe_string_opt(self.safe_list(symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(0), &[]);
             let mut market: crate::types::Market = (match self.market(marketId.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let tf: String = self.safe_string(self.safe_list(&symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let tf: String = self.safe_string(self.safe_list(symbolsAndTimeframes, Value::Int(i), &[]), Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let interval: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(tf.as_str()), &[&tf]);
             self.ws_venue_market_id(Value::Str("watchOHLCVForSymbols".into()), Some(&market), &query).map(Value::from).unwrap_or(Value::Null);
             topics.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "kline.", interval.as_deref().unwrap_or("null")).into()), ".").into()), Value::from((market).id.as_deref().unwrap_or(""))).into()));
-            messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:candles:", (market).symbol).into()), ":").into()), interval.as_deref().unwrap_or("null")).into()));
+            messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("unsubscribe:candles:".into()), Value::from((market).symbol.as_str())).into()), ":").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        return self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[]), Value::Bool(true)]).await;
+        return self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[]), Value::Bool(true)]).await;
         Value::Null
         }).await?))
     }
@@ -1365,7 +1363,7 @@ impl Backpack {
             messageHashes.push(Value::Str(format!("{}{}", "trades:", symbol.as_deref().unwrap_or("null")).into()));
         }
         }
-        let mut trades: Value = self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[])]).await;
+        let mut trades: Value = self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[])]).await;
         let first: crate::value::Dict = self.safe_dict_t(&trades, Value::Int(0));
         let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
         let mut limitResolved: Option<i64> = limit;
@@ -1422,7 +1420,7 @@ impl Backpack {
             messageHashes.push(Value::Str(format!("{}{}", "unsubscribe:trades:", symbol.as_deref().unwrap_or("null")).into()));
         }
         }
-        return self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[]), Value::Bool(true)]).await;
+        return self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[]), Value::Bool(true)]).await;
         Value::Null
         }).await?))
     }
@@ -1607,7 +1605,7 @@ impl Backpack {
             }
         }
         }
-        let mut orderbook: Value = self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[])]).await;
+        let mut orderbook: Value = self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[])]).await;
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1680,7 +1678,7 @@ impl Backpack {
             topics.push(Value::Str(format!("{}{}", Value::Str("depth.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()));
         }
         }
-        return self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[]), Value::Bool(true)]).await;
+        return self.watch_public(Value::from(topics), &messageHashes, &[self.omit(&query, &["stock", "source"], &[]), Value::Bool(true)]).await;
         Value::Null
         }).await?))
     }
@@ -1847,7 +1845,7 @@ impl Backpack {
         if (market.is_none()) {
             topics.push(Value::Str("account.rfqUpdate".into()));
         }
-        let mut orders: Value = self.watch_private(Value::from(topics), Value::from(vec![Value::from(messageHash)]), &[self.omit(&query, Value::Str("stock".into()), &[])]).await;
+        let mut orders: Value = self.watch_private(Value::from(topics), &[Value::from(messageHash)], &[self.omit(&query, Value::Str("stock".into()), &[])]).await;
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
@@ -1904,7 +1902,7 @@ impl Backpack {
         if (market.is_none()) {
             topics.push(Value::Str("account.rfqUpdate".into()));
         }
-        return self.watch_private(Value::from(topics), Value::from(vec![Value::from(messageHash)]), &[self.omit(&query, Value::Str("stock".into()), &[]), Value::Bool(true)]).await;
+        return self.watch_private(Value::from(topics), &[Value::from(messageHash)], &[self.omit(&query, Value::Str("stock".into()), &[]), Value::Bool(true)]).await;
         Value::Null
         }).await?))
     }
@@ -2026,7 +2024,7 @@ impl Backpack {
         if stock && (self.safe_list_k(&self.options, "securities", &[]) == Value::Null) {
             self.parent.fetch_securities(&[]).await;
         }
-        let response: Value = self.watch_private(Value::from(vec![Value::Str("account.balanceUpdate".into())]), Value::from(vec![Value::Str("balance".into())]), &[self.omit(&query, Value::Str("stock".into()), &[])]).await;
+        let response: Value = self.watch_private(Value::from(vec![Value::Str("account.balanceUpdate".into())]), &[Value::Str("balance".into())], &[self.omit(&query, Value::Str("stock".into()), &[])]).await;
         let balances: crate::value::Dict = self.safe_dict_t(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("balances".to_string(), response);
@@ -2078,7 +2076,7 @@ impl Backpack {
     m
 }));
         let query: crate::value::Dict = self.prepare_ws_stock_params("watchBalance", params).await;
-        return self.watch_private(Value::from(vec![Value::Str("account.balanceUpdate".into())]), Value::from(vec![Value::Str("unsubscribe:balance".into())]), &[self.omit(&query, Value::Str("stock".into()), &[]), Value::Bool(true)]).await;
+        return self.watch_private(Value::from(vec![Value::Str("account.balanceUpdate".into())]), &[Value::Str("unsubscribe:balance".into())], &[self.omit(&query, Value::Str("stock".into()), &[]), Value::Bool(true)]).await;
 
     Value::Null
 }
@@ -2284,7 +2282,7 @@ impl Backpack {
             messageHashes.push(Value::Str("positions".into()));
             topics.push(Value::Str("account.positionUpdate".into()));
         }
-        let positions: Value = self.watch_private(Value::from(topics), Value::from(messageHashes), &[params]).await;
+        let positions: Value = self.watch_private(Value::from(topics), &messageHashes, &[params]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return positions;
         }
@@ -2334,7 +2332,7 @@ impl Backpack {
             messageHashes.push(Value::Str("unsubscribe:positions".into()));
             topics.push(Value::Str("account.positionUpdate".into()));
         }
-        return self.watch_private(Value::from(topics), Value::from(messageHashes), &[params, Value::Bool(true)]).await;
+        return self.watch_private(Value::from(topics), &messageHashes, &[params, Value::Bool(true)]).await;
         Value::Null
         }).await?))
     }

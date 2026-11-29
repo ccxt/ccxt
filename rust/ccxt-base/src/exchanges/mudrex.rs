@@ -2123,7 +2123,7 @@ impl Mudrex {
                 if ((transactionKey.as_deref() == self.safe_string(&rebateKeys, Value::Int(j), &[]).as_str())) {
                     rebate = self.safe_string_opt(&rebateAmounts, Value::Int(j), &[]);
                     // blank the consumed key so the next equal fill matches the next rebate, never the same one twice
-                    add_element_to_object(&mut rebateKeys, &Value::Int(j), Value::Str("".into()));
+                    if let Value::Arr(__rla) = &mut rebateKeys { std::sync::Arc::make_mut(__rla)[j as usize] = Value::Str("".into()); }
                     break;
                 }
             }

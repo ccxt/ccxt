@@ -3232,11 +3232,13 @@ impl Bybit {
 }
 
     pub async fn watch_topics(&mut self, url: &str, messageHashes: &[crate::Value], topics: impl Into<crate::Value>, optional_args: &[&Value]) -> Value {
-        let topics: Value = topics.into();
+        let mut topics: Value = topics.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __topics_empty = Vec::new();
+        let topics = topics.as_array().unwrap_or(&__topics_empty);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url));
         let mut newTopics: Vec<Value> = Vec::new();
         let topicsLength: i64 = topics.len() as i64;
@@ -3248,7 +3250,7 @@ impl Bybit {
                 while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < messageHashesLength } {
                 let messageHash: Option<String> = messageHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 if !(client.has_subscription(messageHash.as_deref())) {
-                    newTopics.push(self.safe_string(&topics, Value::Int(i), &[Value::Str("".into())]));
+                    newTopics.push(self.safe_string(topics, Value::Int(i), &[Value::Str("".into())]));
                 }
             }
             }
@@ -3282,7 +3284,7 @@ impl Bybit {
                                 let mut i: i64 = 0;
                 let mut __for_first_28: bool = true;
                 while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < topicsLength } {
-                let mut topic: Option<String> = topics.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                let mut topic: Option<String> = topics.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 if !(matches!(topic.as_deref(), Some(__k) if subscribedTopics.contains_key(__k))) {
                     newTopics.push(topic.map(Value::from).unwrap_or(Value::Null));
                 }

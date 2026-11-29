@@ -3051,7 +3051,9 @@ impl Coinbaseinternational {
 
     pub fn parse_balance_list(&self, response: impl Into<crate::Value>, summaries: impl Into<crate::Value>) -> crate::value::Dict {
         let response: Value = response.into();
-        let summaries: Value = summaries.into();
+        let mut summaries: Value = summaries.into();
+        let __summaries_empty = Vec::new();
+        let summaries = summaries.as_array().unwrap_or(&__summaries_empty);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("info".to_string(), response);
@@ -3061,7 +3063,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (summaries.len() as i64) } {
-            let data: crate::value::Dict = self.safe_dict_t(&summaries, Value::Int(i));
+            let data: crate::value::Dict = self.safe_dict_t(summaries, Value::Int(i));
             let currencyId: Option<String> = self.safe_string_k_opt(&data, "currency", &[]);
             let currencyCode: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());

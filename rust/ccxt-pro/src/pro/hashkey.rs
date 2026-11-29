@@ -1210,7 +1210,8 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
 }
 
     pub fn handle_list_message(&mut self, mut client: Value, message: crate::value::List) {
-        let __ws_arg_3 = self.safe_dict(Value::from(&message), Value::Int(0), &[Value::Map({
+        let message: &[Value] = &message;
+        let __ws_arg_3 = self.safe_dict(message, Value::Int(0), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]);

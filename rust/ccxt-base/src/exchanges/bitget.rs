@@ -11392,6 +11392,8 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __orders_empty = Vec::new();
+        let orders = orders.as_array().unwrap_or(&__orders_empty);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -11402,7 +11404,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_16: bool = true;
             while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (orders.len() as i64) } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             if (symbol.is_none()) {
                 symbol = marketId.clone();
@@ -12135,7 +12137,7 @@ if _try_result.is_err() {
     pub async fn cancel_orders(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
         let __args: Vec<Value> = vec![Value::from(Some(ids)), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let ids = __it.next().unwrap_or_default();
+        let mut ids = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -12144,6 +12146,8 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " cancelOrders() requires a symbol argument")));
         }
@@ -12155,7 +12159,7 @@ if _try_result.is_err() {
         let mut paramsUTA: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_uta_and_params(params, Some("cancelOrders"), &[&Value::Bool(false)]).await; uta = __destr_tmp.0.as_bool() == Some(true); paramsUTA = __destr_tmp.1; }
         if (uta == true) {
-            return self.cancel_uta_orders(ids.as_array().map(Vec::as_slice).unwrap_or_default(), symbol.as_str(), &[&Value::from(&paramsUTA)]).await;
+            return self.cancel_uta_orders(ids, symbol.as_str(), &[&Value::from(&paramsUTA)]).await;
         }
         let mut marginMode: Option<String> = None;
         { let __destr_tmp = self.handle_margin_mode_and_params(Value::Str("cancelOrders".into()), &[&Value::from(&paramsUTA)]); marginMode = __destr_tmp.0.as_str().map(str::to_owned); paramsUTA = __destr_tmp.1; }
@@ -12166,7 +12170,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (ids.len() as i64) } {
-            let individualId: Option<String> = self.safe_string_opt(&ids, Value::Int(i), &[]);
+            let individualId: Option<String> = self.safe_string_opt(ids, Value::Int(i), &[]);
             let orderId: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("orderId".to_string(), individualId.map(Value::from).unwrap_or(Value::Null));
@@ -15035,15 +15039,17 @@ if _try_result.is_err() {
 }
 
     pub fn parse_funding_histories(&self, contracts: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
-        let contracts: Value = contracts.into();
+        let mut contracts: Value = contracts.into();
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
+        let __contracts_empty = Vec::new();
+        let contracts = contracts.as_array().unwrap_or(&__contracts_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_22: bool = true;
             while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (contracts.len() as i64) } {
-            let contract: crate::value::Dict = self.safe_dict_t(&contracts, Value::Int(i));
+            let contract: crate::value::Dict = self.safe_dict_t(contracts, Value::Int(i));
             // for non-uta, we've set bussinessType in request payload. Not sure why this existed.
             // const business = this.safeString (contract, 'businessType');
             // if (business !== 'contract_settle_fee') {

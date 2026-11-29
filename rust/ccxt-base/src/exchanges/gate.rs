@@ -6556,13 +6556,15 @@ if _try_result.is_err() {
     }
 
     pub fn parse_funding_histories(&self, response: impl Into<crate::Value>, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>) -> crate::value::List {
-        let response: Value = response.into();
+        let mut response: Value = response.into();
+        let __response_empty = Vec::new();
+        let response = response.as_array().unwrap_or(&__response_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_15: bool = true;
             while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (response.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let entry: crate::value::Dict = self.safe_dict_t(response, Value::Int(i));
             let funding: crate::value::Dict = self.parse_funding_history(Some(&entry), None);
             result.push(Value::Dict(funding));
         }
@@ -7975,6 +7977,8 @@ if _try_result.is_err() {
 
     pub fn create_orders_request(&self, mut orders: Value, optional_args: &[&Value]) -> crate::value::List {
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let __orders_empty = Vec::new();
+        let orders = orders.as_array().unwrap_or(&__orders_empty);
         let mut ordersRequests: Vec<Value> = Vec::new();
         let mut orderSymbols: Vec<Value> = Vec::new();
         let ordersLength: i64 = orders.len() as i64;
@@ -7988,7 +7992,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (orders.len() as i64) } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             orderSymbols.push(Value::from(marketId.as_deref()));
             let type_var: Option<String> = self.safe_string_k_opt(&rawOrder, "type", &[]);
@@ -8409,7 +8413,7 @@ if _try_result.is_err() {
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
         let mut accountParsed: Option<String> = None;
         if (marketType.is_some()) {
-            accountParsed = self.convert_type_to_account(marketType.clone().map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
+            accountParsed = self.convert_type_to_account(marketType.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
         }
         let isUnifiedAccountparamsUnifiedAccountVariable = self.handle_option_bool_and_params(&paramsMarketType, Value::Str("editOrder".into()), Value::Str("unifiedAccount".into()), &[Value::Bool(false)]);
         let isUnifiedAccount: bool = isUnifiedAccountparamsUnifiedAccountVariable.0 == Some(true);
@@ -8418,7 +8422,7 @@ if _try_result.is_err() {
         let isLimitOrder: bool = type_var == "limit";
         if (account.as_deref() == Some("spot")) {
             if !isLimitOrder {
-                panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " editOrder() does not support ").into()), Value::from(type_var)).into()), " orders for ").into()), marketType.map(Value::from).unwrap_or(Value::Null)).into()), " markets")));
+                panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " editOrder() does not support ").into()), Value::from(type_var)).into()), " orders for spot markets")));
             }
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -9118,7 +9122,7 @@ if _try_result.is_err() {
     pub async fn cancel_orders(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
         let __args: Vec<Value> = vec![Value::from(Some(ids)), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let ids = __it.next().unwrap_or_default();
+        let mut ids = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -9127,6 +9131,8 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -9156,7 +9162,7 @@ if _try_result.is_err() {
                                 let mut i: i64 = 0;
                 let mut __for_first_23: bool = true;
                 while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (ids.len() as i64) } {
-                let id: String = self.safe_string(&ids, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                let id: String = self.safe_string(ids, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 let orderItem: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("id".to_string(), Value::from(id));
@@ -9178,7 +9184,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_24: bool = true;
             while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < (ids.len() as i64) } {
-            finalList.push(self.safe_string(&ids, Value::Int(i), &[Value::Str("".into())]));
+            finalList.push(self.safe_string(ids, Value::Int(i), &[Value::Str("".into())]));
         }
         }
         let response: crate::value::List = self.private_futures_post_settle_batch_cancel_orders(&[&Value::from(finalList)]).await.unwrap_or_default();

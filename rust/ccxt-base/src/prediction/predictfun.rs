@@ -489,7 +489,7 @@ impl crate::exchange_generated::ExchangeBase for Predictfun {
                 "fetch_orders_helper" => self.fetch_orders_helper(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "fetch_position" => crate::types::IntoRaw::into_raw(self.fetch_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_raw_topics_by_queries" => crate::Value::Arr(self.fetch_raw_topics_by_queries(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "fetch_raw_topics_by_queries" => crate::Value::Arr(self.fetch_raw_topics_by_queries(args.get(0).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_ticker" => crate::types::IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -1065,7 +1065,7 @@ impl Predictfun {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            rawTopics = self.fetch_raw_topics_by_queries(Value::from(&queries), &[&Value::from(&paramsValue)]).await;
+            rawTopics = self.fetch_raw_topics_by_queries(&queries, &[&Value::from(&paramsValue)]).await;
         }  else {
             let mut request: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1337,7 +1337,7 @@ impl Predictfun {
  * @param {string} [params.status] anything other than 'active' asks the venue to include resolved rows
  * @returns {object[]} an array of raw market topics, each with a nested markets list
  */
-    pub async fn fetch_raw_topics_by_queries(&mut self, mut queries: Value, optional_args: &[&Value]) -> crate::value::List {
+    pub async fn fetch_raw_topics_by_queries(&mut self, queries: &[crate::Value], optional_args: &[&Value]) -> crate::value::List {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1375,7 +1375,7 @@ impl Predictfun {
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < queriesLength } {
             let request: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("query".to_string(), self.safe_string(&queries, Value::Int(i), &[Value::Str("".into())]));
+                    m.insert("query".to_string(), self.safe_string(queries, Value::Int(i), &[Value::Str("".into())]));
                     m.insert("limit".to_string(), Value::from(limit));
                     m.insert("includeResolved".to_string(), Value::from(includeResolved.as_str()));
                 m
@@ -4052,7 +4052,9 @@ impl Predictfun {
             self.load_outcome(outcomeResolved.as_deref(), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcomeResolved.as_deref());
             outcomeResolved = self.safe_outcome_symbol(Value::Null, &[crate::Value::from(outcomeObj.as_ref())]).as_str().map(str::to_owned);
-            messageHash = format!("{}{}", "orders::", outcomeResolved.as_deref().unwrap_or("null"));
+            if (outcomeResolved.is_some()) {
+                messageHash = format!("{}{}", "orders::", outcomeResolved.as_deref().unwrap_or("null"));
+            }
         }  else {
             // events arrive for whatever market the wallet traded, and the handler that resolves
             // them is synchronous - so the universe is warmed here, while there is still a place to
@@ -4098,7 +4100,9 @@ impl Predictfun {
             self.load_outcome(outcomeResolved.as_deref(), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcomeResolved.as_deref());
             outcomeResolved = self.safe_outcome_symbol(Value::Null, &[crate::Value::from(outcomeObj.as_ref())]).as_str().map(str::to_owned);
-            messageHash = format!("{}{}", "myTrades::", outcomeResolved.as_deref().unwrap_or("null"));
+            if (outcomeResolved.is_some()) {
+                messageHash = format!("{}{}", "myTrades::", outcomeResolved.as_deref().unwrap_or("null"));
+            }
         }  else {
             // same as watchOrders (): the fills come from the one wallet topic and are resolved by
             // a synchronous handler, so the cache is warmed here rather than on the first event

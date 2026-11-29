@@ -123,19 +123,21 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
 }
 
     fn require_event_query(&self, optional_args: &[&Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
+        let mut params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __params_empty = indexmap::IndexMap::new();
+        let params = params.as_map().unwrap_or(&__params_empty);
         // fetchEvents must be scoped by at least one selector — an unfiltered call would page the
         // entire exchange. require one of query / queries / tags / eventId / slug, or one of the
         // venue-specific scope params an exchange declares in options['eventScopeParams'],
         // e.g. kalshi's category / series_ticker
-        let query: Option<String> = self.safe_string_k_opt(&params, "query", &[]);
-        let queries: crate::value::List = self.safe_list_k_t(&params, "queries");
-        let tags: crate::value::List = self.safe_list_k_t(&params, "tags");
-        let eventId: Option<String> = self.safe_string_k_opt(&params, "eventId", &[]);
-        let slug: Option<String> = self.safe_string_k_opt(&params, "slug", &[]);
+        let query: Option<String> = (match params.get("query") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        let queries: crate::value::List = params.key_list("queries");
+        let tags: crate::value::List = params.key_list("tags");
+        let eventId: Option<String> = (match params.get("eventId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        let slug: Option<String> = (match params.get("slug") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let queriesLength: i64 = queries.len() as i64;
         let tagsLength: i64 = tags.len() as i64;
         if (query.is_some()) || (queriesLength > 0) || (tagsLength > 0) || (eventId.is_some()) || (slug.is_some()) {
@@ -148,11 +150,11 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < extraScopeParamsLength } {
-            let scopeKey: Value = extraScopeParams.get(i as usize).cloned().unwrap_or(Value::Null);
-            if (matches!((&params, &scopeKey), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+            let scopeKey: String = self.safe_string(&extraScopeParams, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            if (params.contains_key(scopeKey.as_str())) {
                 return Value::Null;
             }
-            extraNames = format!("{}{}", Value::Str(format!("{}{}", extraNames, ", ").into()), self.safe_string(&extraScopeParams, Value::Int(i), &[Value::Str("".into())]));
+            extraNames = format!("{}{}", Value::Str(format!("{}{}", extraNames, ", ").into()), scopeKey);
         }
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchEvents() requires at least one of query, queries, tags, eventId, slug").into()), extraNames).into()), " to scope the search")));
@@ -2547,12 +2549,14 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     fn rlp_encode_list(&self, mut items: Value) -> Value {
+        let __items_empty = Vec::new();
+        let items = items.as_array().unwrap_or(&__items_empty);
         let mut concatenated: String = "".to_string();
         {
                         let mut i: i64 = 0;
             let mut __for_first_32: bool = true;
             while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (items.len() as i64) } {
-            concatenated = format!("{}{}", concatenated, self.safe_string(&items, Value::Int(i), &[Value::Str("".into())]));
+            concatenated = format!("{}{}", concatenated, self.safe_string(items, Value::Int(i), &[Value::Str("".into())]));
         }
         }
         let byteLength: Option<i64> = self.parse_to_int(Value::Float(((((concatenated.chars().count() as i64)) as f64) / 2.0)));

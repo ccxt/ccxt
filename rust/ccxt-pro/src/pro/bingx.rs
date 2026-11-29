@@ -1252,6 +1252,9 @@ impl Bingx {
         let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("watchOHLCV".into()), Some(&market), &[&params]);
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
+        if (marketType.is_none()) {
+            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " watchOHLCV could not resolve the market type")));
+        }
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("watchOHLCV".into()), Some(&market), &[&Value::from(&paramsMarketType), &Value::Str("linear".into())]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
@@ -2322,7 +2325,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     }
         //
         let a: crate::value::Dict = __pro_message.key_dict("a");
-        let data: crate::value::List = self.safe_list_k_t(&a, "B");
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&a, "B"));
         let timestamp: Option<i64> = self.safe_integer2(&message, Value::Str("T".into()), Value::Str("E".into()), &[]).as_i64();
         let spotUrl: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null), "spot", &[]);
         let isSpot: bool = (spotUrl.is_some()) && (Value::Int(__ch.url.as_str().zip(spotUrl.as_deref()).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64() == Some(0.0));
@@ -2340,14 +2343,14 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         })).as_map().cloned().unwrap_or_default();
-        typeBalance.insert("info".into(), Value::from(&data));
+        typeBalance.insert("info".into(), self.safe_list_k(&a, "B", &[Value::from(vec![])]));
         typeBalance.insert("timestamp".into(), Value::from(timestamp));
         typeBalance.insert("datetime".into(), self.iso8601(timestamp));
         {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (data.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&data, Value::Int(i));
+            let balance: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "a", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());

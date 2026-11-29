@@ -3014,12 +3014,14 @@ impl Poloniex {
 }
 
     pub fn parse_open_orders(&self, orders: impl Into<crate::Value>, mut market: Value, mut result: Value) -> Value {
-        let orders: Value = orders.into();
+        let mut orders: Value = orders.into();
+        let __orders_empty = Vec::new();
+        let orders = orders.as_array().unwrap_or(&__orders_empty);
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (orders.len() as i64) } {
-            let order: indexmap::IndexMap<String, Value> = self.safe_dict(&orders, Value::Int(i), &[Value::Map({
+            let order: indexmap::IndexMap<String, Value> = self.safe_dict(orders, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();

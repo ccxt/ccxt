@@ -5438,15 +5438,17 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub fn parse_funding_histories(&self, contracts: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
-        let contracts: Value = contracts.into();
+        let mut contracts: Value = contracts.into();
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
+        let __contracts_empty = Vec::new();
+        let contracts = contracts.as_array().unwrap_or(&__contracts_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (contracts.len() as i64) } {
-            let contract: crate::value::Dict = self.safe_dict_t(&contracts, Value::Int(i));
+            let contract: crate::value::Dict = self.safe_dict_t(contracts, Value::Int(i));
             result.push(Value::Dict(self.parse_funding_history(Some(&contract), market)));
         }
         }

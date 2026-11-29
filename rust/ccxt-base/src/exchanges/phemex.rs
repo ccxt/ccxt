@@ -3195,9 +3195,9 @@ impl Phemex {
         //     }
         //
         let v2ProductsData: crate::value::Dict = self.safe_dict_k_t(&v2Products, "data");
-        let mut products: crate::value::List = self.safe_list_k_t(&v2ProductsData, "products");
+        let spotProducts: crate::value::List = self.safe_list_k_t(&v2ProductsData, "products");
         let perpetualProductsV2: crate::value::List = self.safe_list_k_t(&v2ProductsData, "perpProductsV2");
-        products = self.array_concat_t(Value::Arr(products), &perpetualProductsV2);
+        let products: crate::value::List = self.array_concat_t(&spotProducts, &perpetualProductsV2);
         let riskLimitsV1: crate::value::List = self.safe_list_k_t(&v2ProductsData, "riskLimits");
         let riskLimitsV2: crate::value::List = self.safe_list_k_t(&v2ProductsData, "riskLimitsV2");
         let riskLimits: crate::value::List = self.array_concat_t(&riskLimitsV1, &riskLimitsV2);

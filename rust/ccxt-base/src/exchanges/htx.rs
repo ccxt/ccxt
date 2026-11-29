@@ -101,8 +101,7 @@ impl crate::exchange::DerivedExchange for Htx {
         //     }
         //
         let marketId: Option<String> = self.safe_string2_opt(&ticker, Value::Str("symbol".into()), Value::Str("contract_code".into()), &[]);
-        let mut symbol: Value = self.safe_symbol(marketId.as_deref(), market, &[]);
-        symbol = self.try_get_symbol_from_future_markets(symbol.as_str().unwrap_or_default());
+        let symbol: Value = self.try_get_symbol_from_future_markets(self.safe_symbol(marketId.as_deref(), market, &[]).as_str().unwrap_or_default());
         let timestamp: Option<i64> = self.safe_integer2(&ticker, Value::Str("ts".into()), Value::Str("quoteTime".into()), &[]).as_i64();
         let mut bid: Option<String> = None;
         let mut bidVolume: Option<String> = None;
@@ -1711,12 +1710,14 @@ impl crate::exchange::DerivedExchange for Htx {
     None
 }
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
-        let api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
+        let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
         let mut params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __api_empty = Vec::new();
+        let api = api.as_array().unwrap_or(&__api_empty);
         let mut signedHeaders: Option<crate::value::Dict> = None;
         let mut signedBody: Option<String> = None;
         let pathString: String = path.to_string();
@@ -1732,7 +1733,7 @@ impl crate::exchange::DerivedExchange for Htx {
         let apiLength: i64 = api.len() as i64;
         if (apiLength == 1) {
             // signing implementation for the old endpoints
-            let apiName: Option<String> = api.as_array().into_iter().flatten().nth(0).and_then(Value::as_str).map(str::to_owned);
+            let apiName: Option<String> = api.get(0).and_then(Value::as_str).map(str::to_owned);
             if (apiName.as_deref() == Some("public")) || (apiName.as_deref() == Some("private")) {
                 url = Value::Str(format!("{}{}", url, self.version).into());
             }  else if (apiName.as_deref() == Some("v2Public")) || (apiName.as_deref() == Some("v2Private")) {
@@ -1803,9 +1804,9 @@ impl crate::exchange::DerivedExchange for Htx {
         }  else {
             // signing implementation for the new endpoints
             // const [ type, access ] = api;
-            let type_var: Option<String> = api.as_array().into_iter().flatten().nth(0).and_then(Value::as_str).map(str::to_owned);
-            let access: Option<String> = self.safe_string_opt(&api, Value::Int(1), &[]);
-            let levelOneNestedPath: Option<String> = self.safe_string_opt(&api, Value::Int(2), &[]);
+            let type_var: Option<String> = api.get(0).and_then(Value::as_str).map(str::to_owned);
+            let access: Option<String> = self.safe_string_opt(api, Value::Int(1), &[]);
+            let levelOneNestedPath: Option<String> = self.safe_string_opt(api, Value::Int(2), &[]);
             let levelTwoNestedPath: Option<String> = self.safe_string_opt(api, Value::Int(3), &[]);
             let mut hostnames: Value = self.safe_value(self.urls.get("hostnames").cloned().unwrap_or(Value::Null), Value::from(type_var.as_deref()), &[]);
             if !matches!(&hostnames, Value::Str(_)) {
@@ -6074,7 +6075,7 @@ impl Htx {
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();
-                futureMarketIdsForSymbolsDict1.insert(crate::runtime::stringify_param(&Value::from(symbolOrMarketId)), Value::from(marketSymbol.as_str()));
+                futureMarketIdsForSymbolsDict1.insert(constructedId, Value::from(marketSymbol.as_str()));
                 { let __d = unsafe { crate::runtime::coerce_value_to_mut(&self.options) }; std::sync::Arc::make_mut(__d).insert("futureMarketIdsForSymbols".into(), Value::Map(futureMarketIdsForSymbolsDict1)); }
                 return Value::from(marketSymbol);
             }
@@ -12690,7 +12691,9 @@ impl Htx {
 
 
     pub fn parse_settlements(&self, settlements: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::List {
-        let settlements: Value = settlements.into();
+        let mut settlements: Value = settlements.into();
+        let __settlements_empty = Vec::new();
+        let settlements = settlements.as_array().unwrap_or(&__settlements_empty);
         //
         // coin-m swap, fetchSettlementHistory
         //
@@ -12743,8 +12746,8 @@ impl Htx {
         {
                         let mut i: i64 = 0;
             let mut __for_first_29: bool = true;
-            while { if !__for_first_29 { i += 1; } __for_first_29 = false; (i as f64) < Value::Int(settlements.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let settlement: crate::value::Dict = self.safe_dict_t(&settlements, Value::Int(i));
+            while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (settlements.len() as i64) } {
+            let settlement: crate::value::Dict = self.safe_dict_t(settlements, Value::Int(i));
             let list: Option<crate::value::List> = self.safe_list_k_o(&settlement, "list");
             if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
                 result.push(Value::Dict(self.parse_settlement(&settlement, market)));

@@ -4201,6 +4201,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn create_orders_request(&mut self, mut orders: Value, optional_args: &[&Value]) -> crate::value::Dict {
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let __orders_empty = Vec::new();
+        let orders = orders.as_array().unwrap_or(&__orders_empty);
         /*
          * @method
          * @name hyperliquid#createOrdersRequest
@@ -4218,7 +4220,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_17: bool = true;
             while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
             let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
             let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
             if (clientOrderId.is_some()) {
@@ -4231,7 +4233,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_18: bool = true;
                 while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < ordersLength } {
-                let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+                let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
                 let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
                 let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
                 if (clientOrderId.is_none()) {
@@ -4249,7 +4251,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             let mut market: crate::types::Market = (match self.market(marketId.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -4819,6 +4821,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn edit_orders_request(&mut self, mut orders: Value, optional_args: &[&Value]) -> crate::value::Dict {
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        let __orders_empty = Vec::new();
+        let orders = orders.as_array().unwrap_or(&__orders_empty);
         self.check_required_credentials(&[]);
         let mut hasClientOrderId: bool = false;
         let ordersLength: i64 = orders.len() as i64;
@@ -4826,7 +4830,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_25: bool = true;
             while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
             let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
             let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
             if (clientOrderId.is_some()) {
@@ -4839,7 +4843,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_26: bool = true;
                 while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < ordersLength } {
-                let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+                let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
                 let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
                 let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
                 if (clientOrderId.is_none()) {
@@ -4854,7 +4858,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_27: bool = true;
             while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
             let id: Option<String> = self.safe_string_k_opt(&rawOrder, "id", &[]);
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             let mut market: crate::types::Market = (match self.market(marketId.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -8282,13 +8286,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     pub fn extract_type_from_delta(&self, data: impl Into<crate::Value>) -> crate::value::List {
-        let data: Value = data.into();
+        let mut data: Value = data.into();
+        let __data_empty = Vec::new();
+        let data = data.as_array().unwrap_or(&__data_empty);
         let mut records: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_44: bool = true;
             while { if !__for_first_44 { i += 1; } __for_first_44 = false; i < (data.len() as i64) } {
-            let mut record: crate::value::Dict = self.safe_dict_t(&data, Value::Int(i));
+            let mut record: crate::value::Dict = self.safe_dict_t(data, Value::Int(i));
             let delta: indexmap::IndexMap<String, Value> = self.safe_dict_k(&record, "delta", &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m

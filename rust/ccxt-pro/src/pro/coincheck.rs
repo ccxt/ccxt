@@ -188,6 +188,8 @@ impl Coincheck {
     }
 
     pub fn handle_order_book(&mut self, mut client: Value, mut message: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         //     [
         //         "btc_jpy",
@@ -208,7 +210,7 @@ impl Coincheck {
         //         }
         //     ]
         //
-        let symbol: String = self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(&message, Value::Int(0), &[])).as_str().unwrap_or_default())), Value::Str("symbol".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let symbol: String = self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(message, Value::Int(0), &[])).as_str().unwrap_or_default())), Value::Str("symbol".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let data: crate::value::Dict = self.safe_dict_t(message, Value::Int(1));
         let timestamp: Option<i64> = self.safe_timestamp_k(&data, "last_update_at", &[]).as_i64();
         let snapshot: crate::value::Dict = self.parse_order_book(&data, Value::from(symbol.as_str()), &[Value::from(timestamp)]);
@@ -263,6 +265,8 @@ impl Coincheck {
     }
 
     pub fn handle_trades(&mut self, client: &Value, mut message: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         //     [
         //         [
@@ -277,7 +281,7 @@ impl Coincheck {
         //         ]
         //     ]
         //
-        let first: crate::value::List = self.safe_list_t(&message, Value::Int(0));
+        let first: crate::value::List = self.safe_list_t(message, Value::Int(0));
         let symbol: String = self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(&first, Value::Int(2), &[])).as_str().unwrap_or_default())), Value::Str("symbol".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
         if (stored.is_none()) {
@@ -289,7 +293,7 @@ impl Coincheck {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (message.len() as i64) } {
-            let data: Value = self.safe_value(&message, Value::Int(i), &[]);
+            let data: Value = self.safe_value(message, Value::Int(i), &[]);
             let trade: crate::value::Dict = self.parse_ws_trade(data, None);
             stored.append(Value::Dict(trade));
         }

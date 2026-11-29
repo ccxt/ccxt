@@ -1375,12 +1375,14 @@ impl Coinbase {
 }
 
     pub fn handle_order_book_helper(&self, mut orderbook: Value, updates: impl Into<crate::Value>) {
-        let updates: Value = updates.into();
+        let mut updates: Value = updates.into();
+        let __updates_empty = Vec::new();
+        let updates = updates.as_array().unwrap_or(&__updates_empty);
         {
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (updates.len() as i64) } {
-            let trade: crate::value::Dict = self.safe_dict_t(&updates, Value::Int(i));
+            let trade: crate::value::Dict = self.safe_dict_t(updates, Value::Int(i));
             let sideId: Option<String> = self.safe_string_k_opt(&trade, "side", &[]);
             let side: Option<String> = self.safe_string_opt(self.options.get("sides").cloned().unwrap_or(Value::Null), sideId.map(Value::from).unwrap_or(Value::Null), &[]);
             let price: Option<f64> = self.safe_number_k(&trade, "price_level", &[]).as_f64();

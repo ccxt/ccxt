@@ -3528,10 +3528,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (forexCurrencies.len() as i64) } {
-            let fxCurrency: Value = forexCurrencies.get(i as usize).cloned().unwrap_or(Value::Null);
+            let fxCurrency: String = self.safe_string(&forexCurrencies, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let pairsRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("currency".to_string(), fxCurrency);
+                    m.insert("currency".to_string(), Value::from(fxCurrency));
                 m
             });
             let __ws_arg_4 = self.extend(Value::Map(pairsRequest), &[&params]);
@@ -3584,10 +3584,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (cryptoSpotSymbols.len() as i64) } {
-            let cryptoSymbol: Value = cryptoSpotSymbols.get(i as usize).cloned().unwrap_or(Value::Null);
+            let cryptoSymbol: String = self.safe_string(&cryptoSpotSymbols, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let searchRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("symbol".to_string(), cryptoSymbol);
+                    m.insert("symbol".to_string(), Value::from(cryptoSymbol));
                     m.insert("secType".to_string(), Value::Str("CRYPTO".into()));
                 m
             });

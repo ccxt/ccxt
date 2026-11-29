@@ -4505,7 +4505,7 @@ if _try_result.is_err() {
                 })]).as_map().cloned().unwrap_or_default();
                 lastInfo.insert("next_starting_after".into(), cursor.map(Value::from).unwrap_or(Value::Null));
                 if let Some(__d) = &mut last { std::sync::Arc::make_mut(__d).insert("info".into(), Value::Map(lastInfo)); }
-                add_element_to_object(&mut ledger, &Value::from(lastIndex), last.map_or(Value::Null, Value::Dict));
+                if let Value::Arr(__rla) = &mut ledger { std::sync::Arc::make_mut(__rla)[lastIndex as usize] = last.map_or(Value::Null, Value::Dict); }
             }
         }
         return self.to_array(ledger);

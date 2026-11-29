@@ -1541,7 +1541,9 @@ impl Bitvavo {
     }
 
     pub fn parse_markets(&self, markets: impl Into<crate::Value>) -> crate::value::List {
-        let markets: Value = markets.into();
+        let mut markets: Value = markets.into();
+        let __markets_empty = Vec::new();
+        let markets = markets.as_array().unwrap_or(&__markets_empty);
         let mut result: Vec<Value> = Vec::new();
         let defaultFees: Value = self.safe_dict_k(&self.fees, "trading", &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -1552,7 +1554,7 @@ impl Bitvavo {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (markets.len() as i64) } {
-            let mut market: Option<crate::value::Dict> = self.safe_dict_o(&markets, Value::Int(i));
+            let mut market: Option<crate::value::Dict> = self.safe_dict_o(markets, Value::Int(i));
             let id: Option<String> = self.safe_string_k_opt(&market, "market", &[]);
             let baseId: Option<String> = self.safe_string_k_opt(&market, "base", &[]);
             let quoteId: Option<String> = self.safe_string_k_opt(&market, "quote", &[]);

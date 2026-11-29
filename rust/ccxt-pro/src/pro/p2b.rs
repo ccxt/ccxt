@@ -290,12 +290,14 @@ impl P2b {
         let nameOption: Option<String> = nameOptionparamsNameVariable.0.as_str().map(str::to_owned);
         let paramsName: crate::value::Dict = nameOptionparamsNameVariable.1;
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        add_element_to_object(std::sync::Arc::make_mut(&mut self.options).entry("tickerSubs".to_string()).or_insert(Value::Null), &Value::from((market).id.as_deref()), Value::Bool(true)); // we need to re-subscribe to all tickers upon watching a new ticker
-        let tickerSubs: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "tickerSubs", &[Value::Map({
+        let mut tickerSubs: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "tickerSubs", &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
+        let tickerSubId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        tickerSubs.insert(tickerSubId, Value::Bool(true)); // we need to re-subscribe to all tickers upon watching a new ticker
         let request: crate::value::List = crate::value::List::new(tickerSubs.keys().cloned().map(Value::from).collect());
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("tickerSubs".into(), Value::Map(tickerSubs)); }
         return self.subscribe(Value::Str(format!("{}{}", nameOption.as_deref().unwrap_or("null"), ".subscribe").into()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", nameOption.as_deref().unwrap_or("null"), "::").into()), Value::from((market).symbol.as_str())).into()), &request, &[Value::Dict(paramsName)]).await;
         Value::Null
         }).await?))

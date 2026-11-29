@@ -4603,12 +4603,13 @@ if _try_result.is_err() {
 }
 
     pub fn handle_list_message(&mut self, mut client: Value, message: crate::value::List) {
+        let message: &[Value] = &message;
         {
                         let mut i: i64 = 0;
             let mut __for_first_47: bool = true;
-            while { if !__for_first_47 { i += 1; } __for_first_47 = false; i < (Value::from(&message).len() as i64) } {
+            while { if !__for_first_47 { i += 1; } __for_first_47 = false; i < (message.len() as i64) } {
             // a non-object element reads as {}, which carries no event_type and is ignored
-            let __ws_arg_36 = self.safe_dict(Value::from(&message), Value::Int(i), &[Value::Map({
+            let __ws_arg_36 = self.safe_dict(message, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);

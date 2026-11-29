@@ -4835,15 +4835,16 @@ impl Backpack {
 }
 
 
-    pub fn generate_batch_payload(&self, params: impl Into<crate::Value>, ts: &str, recvWindow: &str, instruction: &str) -> Option<String> {
-        let params: Value = params.into();
+    pub fn generate_batch_payload(&self, mut params: Value, ts: &str, recvWindow: &str, instruction: &str) -> Option<String> {
+        let __params_empty = Vec::new();
+        let params = params.as_array().unwrap_or(&__params_empty);
         let mut payload: String = "".to_string();
-        let paramsLength: i64 = get_array_length(&params).as_i64().unwrap_or_default();
+        let paramsLength: i64 = params.len() as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < paramsLength } {
-            let order: crate::value::Dict = self.safe_dict_t(&params, Value::Int(i));
+            let order: crate::value::Dict = self.safe_dict_t(params, Value::Int(i));
             let sortedOrder: crate::value::Dict = self.keysort_t(Value::Dict(order), &[]);
             let orderQuery: String = self.urlencode(&sortedOrder, &[]);
             payload.push_str(&format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "instruction=", Value::from(instruction)).into()), "&").into()), orderQuery).into()), "&"));

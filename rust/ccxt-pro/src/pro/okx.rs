@@ -3443,7 +3443,7 @@ impl Okx {
     pub async fn cancel_orders_ws(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
         let __args: Vec<Value> = vec![Value::from(Some(ids)), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let ids = __it.next().unwrap_or_default();
+        let mut ids = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3452,6 +3452,8 @@ impl Okx {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         let idsLength: i64 = ids.len() as i64;
         if idsLength > 20 {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " cancelOrdersWs() accepts up to 20 ids at a time")));
@@ -3477,7 +3479,7 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_31: bool = true;
             while { if !__for_first_31 { i += 1; } __for_first_31 = false; i < idsLength } {
-            let __ws_arg_8 = self.safe_string(&ids, Value::Int(i), &[]);
+            let __ws_arg_8 = self.safe_string(ids, Value::Int(i), &[]);
             let arg: crate::value::Dict = self.extend_t(&instParams, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("ordId".to_string(), __ws_arg_8);

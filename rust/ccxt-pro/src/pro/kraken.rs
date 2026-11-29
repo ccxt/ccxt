@@ -116,7 +116,7 @@ impl Kraken {
             "cancel_order_ws" => crate::exchange_stubs::enqueue_spawn("cancel_order_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "cancel_orders_ws" => crate::exchange_stubs::enqueue_spawn("cancel_orders_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "create_order_ws" => crate::exchange_stubs::enqueue_spawn("create_order_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "custom_handle_deltas" => { self.custom_handle_deltas(crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "custom_handle_deltas" => { self.custom_handle_deltas(crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()); },
             "edit_order_ws" => crate::exchange_stubs::enqueue_spawn("edit_order_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_cancel_all_orders" => { self.handle_cancel_all_orders(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
@@ -1587,7 +1587,7 @@ impl Kraken {
                 let deltas: crate::value::List = self.safe_list_t(&first, Value::from(key.as_deref()));
                 let deltasLength: i64 = deltas.len() as i64;
                 if deltasLength > 0 {
-                    self.custom_handle_deltas(bookside, Value::Arr(deltas));
+                    self.custom_handle_deltas(bookside, &deltas);
                 }
             }
             }
@@ -1641,13 +1641,12 @@ impl Kraken {
         client.resolve(Value::from(&orderbook), messageHash.as_deref());
 }
 
-    pub fn custom_handle_deltas(&self, mut bookside: crate::pro::order_book::Side, deltas: impl Into<crate::Value>) {
-        let deltas: Value = deltas.into();
+    pub fn custom_handle_deltas(&self, mut bookside: crate::pro::order_book::Side, deltas: &[crate::Value]) {
         {
                         let mut j: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < (deltas.len() as i64) } {
-            let delta: crate::value::Dict = self.safe_dict_t(&deltas, Value::Int(j));
+            let delta: crate::value::Dict = self.safe_dict_t(deltas, Value::Int(j));
             let price: Option<f64> = self.safe_number_k(&delta, "price", &[]).as_f64();
             let amount: Option<f64> = self.safe_number_k(&delta, "qty", &[]).as_f64();
             bookside.store(price, amount);

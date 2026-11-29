@@ -99,7 +99,7 @@ impl Bitfinex {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
             "handle_authentication_message" => { self.handle_authentication_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_checksum" => { self.handle_checksum(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_checksum" => { self.handle_checksum(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_my_trade" => { self.handle_my_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
@@ -407,6 +407,8 @@ impl Bitfinex {
     }
 
     pub fn handle_ohlcv(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value, mut subscription: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         let __subscription_empty = indexmap::IndexMap::new();
         let subscription = subscription.as_map().unwrap_or(&__subscription_empty);
         //
@@ -632,6 +634,8 @@ impl Bitfinex {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         // trade execution
         // [
@@ -676,6 +680,8 @@ impl Bitfinex {
 }
 
     pub fn handle_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value, mut subscription: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         // initial snapshot
         //
@@ -737,7 +743,7 @@ impl Bitfinex {
             }
         }  else {
             // update
-            let type_var: Option<String> = self.safe_string_opt(message.clone(), Value::Int(1), &[]);
+            let type_var: Option<String> = self.safe_string_opt(message, Value::Int(1), &[]);
             if (type_var.as_deref() == Some("tu")) {
                 return;
             }
@@ -874,6 +880,8 @@ impl Bitfinex {
 }
 
     pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value, mut subscription: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         // [
         //    340432, // channel ID
@@ -994,6 +1002,8 @@ impl Bitfinex {
     }
 
     pub fn handle_order_book(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value, mut subscription: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         // first message (snapshot)
         //
@@ -1049,7 +1059,7 @@ impl Bitfinex {
                                         let mut i: i64 = 0;
                     let mut __for_first_2: bool = true;
                     while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (deltas.len() as i64) } {
-                    let rawDelta: crate::value::List = crate::value::KeyRead::read(&&deltas, &Value::Int(i)).into_list();
+                    let rawDelta: crate::value::List = (if let Some(Value::Arr(__l)) = deltas.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                     let delta2: Option<f64> = self.safe_number(&rawDelta, Value::Int(2), &[]).as_f64();
                     let size: Option<f64> = (if ((delta2.is_some()) && (delta2.is_some() && delta2 < Some(0.0))) { (if let Some(__v) = delta2 { Some(-__v) } else { None }) } else { delta2 });
                     let side: String = (if ((delta2.is_some()) && (delta2.is_some() && delta2 < Some(0.0))) { "asks".to_string() } else { "bids".to_string() });
@@ -1108,7 +1118,9 @@ impl Bitfinex {
         }
 }
 
-    pub fn handle_checksum(&mut self, client: &mut crate::pro::ws_client::ClientHandle, mut message: Value, mut subscription: Value) {
+    pub fn handle_checksum(&mut self, client: &mut crate::pro::ws_client::ClientHandle, message: &Value, mut subscription: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         // [ 173904, "cs", -890884919 ]
         //
@@ -1305,6 +1317,8 @@ impl Bitfinex {
 }
 
     pub fn parse_ws_balance(&self, mut balance: Value) -> crate::value::Dict {
+        let __balance_empty = Vec::new();
+        let balance = balance.as_array().unwrap_or(&__balance_empty);
         //
         //     [
         //         "exchange",
@@ -1316,7 +1330,7 @@ impl Bitfinex {
         //         null,
         //     ]
         //
-        let totalBalance: Option<String> = self.safe_string_opt(&balance, Value::Int(2), &[]);
+        let totalBalance: Option<String> = self.safe_string_opt(balance, Value::Int(2), &[]);
         let availableBalance: Option<String> = self.safe_string_opt(balance, Value::Int(4), &[]);
         let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
         if (availableBalance.is_some()) {
@@ -1511,6 +1525,8 @@ impl Bitfinex {
     }
 
     pub fn handle_orders(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value, mut subscription: Value) {
+        let __message_empty = Vec::new();
+        let message = message.as_array().unwrap_or(&__message_empty);
         //
         // limit order
         //    [
@@ -1551,7 +1567,7 @@ impl Bitfinex {
         //        ]
         //    ]
         //
-        let data: crate::value::List = self.safe_list_t(&message, Value::Int(2));
+        let data: crate::value::List = self.safe_list_t(message, Value::Int(2));
         let messageType: Option<String> = self.safe_string_opt(message, Value::Int(1), &[]);
         if (self.orders.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);

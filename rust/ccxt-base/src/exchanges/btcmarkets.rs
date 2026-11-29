@@ -1612,6 +1612,8 @@ impl Btcmarkets {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -1621,7 +1623,7 @@ impl Btcmarkets {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (ids.len() as i64) } {
             // numericIds[i] = parseInt (ids[i]);
-            numericIds.push(Value::from(self.parse_to_int(self.safe_string(&ids, Value::Int(i), &[]))));
+            numericIds.push(Value::from(self.parse_to_int(self.safe_string(ids, Value::Int(i), &[]))));
         }
         }
         let request: indexmap::IndexMap<String, Value> = ({

@@ -92,7 +92,7 @@ impl crate::exchange_generated::ExchangeBase for Paradex {
                 "send_request" => self.send_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref()).await,
                 "send_unsubscribe" => self.send_unsubscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).and_then(crate::Value::as_map).unwrap_or(&Default::default()), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "subscribe_channels" => self.subscribe_channels(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                "subscribe_markets_summary" => self.subscribe_markets_summary(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "subscribe_markets_summary" => self.subscribe_markets_summary(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "subscribe_request" => crate::Value::Dict(self.subscribe_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "un_watch_bids_asks" => crate::types::IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_funding_rate" => crate::types::IntoRaw::into_raw(self.un_watch_funding_rate(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -1561,7 +1561,7 @@ if _try_result.is_err() {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let messageHash: String = format!("{}{}", "markets_summary.", (market).symbol);
-        return self.subscribe_markets_summary(Value::from(vec![Value::from((market).symbol.clone())]), Value::from(vec![Value::from(messageHash)]), &[&Value::Dict(params)]).await;
+        return self.subscribe_markets_summary(Value::from(vec![Value::from((market).symbol.clone())]), &[Value::from(messageHash)], &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -1605,7 +1605,7 @@ if _try_result.is_err() {
                 messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), symbolsNormalized.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).into()));
             }
             }
-            newTicker = self.subscribe_markets_summary(symbolsNormalized.clone(), Value::from(messageHashes), &[&params]).await;
+            newTicker = self.subscribe_markets_summary(symbolsNormalized.clone(), &messageHashes, &[&params]).await;
         }  else {
             // every listed market, options included
             let url: Option<String> = self.get_ws_url().as_str().map(str::to_owned);
@@ -1808,7 +1808,7 @@ if _try_result.is_err() {
  * @param {object} [params] extra parameters merged into the request
  * @returns {object} the first [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure} updated
  */
-    pub async fn subscribe_markets_summary(&mut self, mut symbols: Value, mut messageHashes: Value, optional_args: &[&Value]) -> Value {
+    pub async fn subscribe_markets_summary(&mut self, mut symbols: Value, messageHashes: &[crate::Value], optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1848,7 +1848,7 @@ if _try_result.is_err() {
             subscribeHashes.push(Value::from(subscribeHash.as_str()));
             if !(client.has_subscription(subscribeHash.as_str())) {
                 missing.push(Value::from(marketId));
-                missingHashes.push(self.safe_string(&messageHashes, Value::Int(i), &[Value::Str("".into())]));
+                missingHashes.push(self.safe_string(messageHashes, Value::Int(i), &[Value::Str("".into())]));
             }
         }
         }
@@ -2518,7 +2518,11 @@ if _try_result.is_err() {
             });
         }
         let reserved: crate::value::List = std::sync::Arc::new(vec![Value::Str("free".into()), Value::Str("used".into()), Value::Str("total".into())]);
-        let mut keys: Vec<Value> = Value::Array(balance.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let balanceCopy: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&balance]);
+        let mut keys: Vec<Value> = Value::Array(balanceCopy.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_28: bool = true;
@@ -3373,6 +3377,8 @@ if _try_result.is_err() {
 }
 
     pub fn sbe_read_flags(&self, mut frameHex: Value, mut offset: Value, mut names: Value) -> crate::value::List {
+        let __names_empty = Vec::new();
+        let names = names.as_array().unwrap_or(&__names_empty);
         // a uint8 bitset, names[bit] for each set bit, an empty name for a bit the schema leaves unused
         let mut flags: Vec<Value> = Vec::new();
         let mut bits: Option<i64> = self.parse_to_int(self.sbe_read_uint(frameHex.as_str().unwrap_or_default(), offset, Value::Int(1)));
@@ -3381,7 +3387,7 @@ if _try_result.is_err() {
             let mut __for_first_35: bool = true;
             while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (names.len() as i64) } {
             let bit: Option<i64> = self.parse_to_int(Value::from((if let Some(__l) = bits { Some(__l % 2) } else { None })));
-            let name: String = self.safe_string(&names, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let name: String = self.safe_string(names, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if (bit == Some(1)) && (name != "") {
                 flags.push(Value::from(name));
             }

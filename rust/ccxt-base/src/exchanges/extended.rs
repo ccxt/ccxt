@@ -2346,15 +2346,17 @@ impl Extended {
 }
 
     pub fn parse_funding_histories(&self, histories: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> crate::value::List {
-        let histories: Value = histories.into();
+        let mut histories: Value = histories.into();
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
+        let __histories_empty = Vec::new();
+        let histories = histories.as_array().unwrap_or(&__histories_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (histories.len() as i64) } {
-            result.push(Value::Dict(self.parse_funding_history(self.safe_dict(&histories, Value::Int(i), &[Value::Map({
+            result.push(Value::Dict(self.parse_funding_history(self.safe_dict(histories, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]), market)));

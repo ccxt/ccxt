@@ -1583,12 +1583,14 @@ impl Mercado {
     }
 
     pub fn orders_to_trades(&self, mut orders: Value) -> crate::value::List {
+        let __orders_empty = Vec::new();
+        let orders = orders.as_array().unwrap_or(&__orders_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (orders.len() as i64) } {
-            let trades: crate::value::List = self.safe_list_t(self.safe_dict(&orders, Value::Int(i), &[]), Value::Str("trades".into()));
+            let trades: crate::value::List = self.safe_list_t(self.safe_dict(orders, Value::Int(i), &[]), Value::Str("trades".into()));
             {
                                 let mut y: i64 = 0;
                 let mut __for_first_3: bool = true;

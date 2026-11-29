@@ -129,7 +129,7 @@ impl Mexc {
             "handle_ticker" => { self.handle_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_tickers" => { self.handle_tickers(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_trades" => { self.handle_trades(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_unsubscriptions" => { self.handle_unsubscriptions(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_unsubscriptions" => { self.handle_unsubscriptions(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()); },
             "keep_alive_listen_key" => crate::exchange_stubs::enqueue_spawn("keep_alive_listen_key", args.iter().copied().cloned().collect::<Vec<_>>()),
             "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ohlcv" => { Value::Arr(self.parse_ws_ohlcv(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
@@ -2186,7 +2186,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let url: Option<String> = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "swap").as_str().map(str::to_owned);
         self.spawn(&[Value::Str("watch_swap_public".into()), Value::from(channel), Value::from(messageHash.as_str()), Value::Map(requestParams), params]);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        self.handle_unsubscriptions(client.as_value(), Value::from(vec![Value::from(messageHash)]));
+        self.handle_unsubscriptions(client.as_value(), &[Value::from(messageHash)]);
         return Value::Null;
         Value::Null
         }).await?))
@@ -2257,7 +2257,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.spawn(&[Value::Str("watch_swap_public".into()), channel.map(Value::from).unwrap_or(Value::Null), Value::from(messageHash.as_str()), Value::Map(requestParams), params]);
         }
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        self.handle_unsubscriptions(client.as_value(), Value::from(vec![Value::from(messageHash)]));
+        self.handle_unsubscriptions(client.as_value(), &[Value::from(messageHash)]);
         return Value::Null;
         Value::Null
         }).await?))
@@ -2314,7 +2314,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(&url));
         let __ws_arg_8 = self.extend(Value::Map(request), &[&paramsMarketType]);
         self.watch_multiple(&url, &messageHashes, __ws_arg_8, &messageHashes, Value::Null).await;
-        self.handle_unsubscriptions(client.as_value(), Value::Arr(messageHashes));
+        self.handle_unsubscriptions(client.as_value(), &messageHashes);
         return Value::Null;
         Value::Null
         }).await?))
@@ -2381,7 +2381,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsMarketType]);
         self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_9, &messageHashes, Value::Null).await;
-        self.handle_unsubscriptions(client.as_value(), Value::Arr(messageHashes));
+        self.handle_unsubscriptions(client.as_value(), &messageHashes);
         return Value::Null;
         Value::Null
         }).await?))
@@ -2435,7 +2435,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.spawn(&[Value::Str("watch_swap_public".into()), Value::from(channel), Value::from(messageHash.as_str()), Value::Map(requestParams), params]);
         }
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        self.handle_unsubscriptions(client.as_value(), Value::from(vec![Value::from(messageHash)]));
+        self.handle_unsubscriptions(client.as_value(), &[Value::from(messageHash)]);
         return Value::Null;
         Value::Null
         }).await?))
@@ -2486,7 +2486,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.spawn(&[Value::Str("watch_swap_public".into()), Value::from(channel), Value::from(messageHash.as_str()), Value::Map(requestParams), params]);
         }
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        self.handle_unsubscriptions(client.as_value(), Value::from(vec![Value::from(messageHash)]));
+        self.handle_unsubscriptions(client.as_value(), &[Value::from(messageHash)]);
         return Value::Null;
         Value::Null
         }).await?))
@@ -2534,18 +2534,18 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.spawn(&[Value::Str("watch_swap_public".into()), Value::from(channel), Value::from(messageHash.as_str()), Value::Map(requestParams), params]);
         }
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
-        self.handle_unsubscriptions(client.as_value(), Value::from(vec![Value::from(messageHash)]));
+        self.handle_unsubscriptions(client.as_value(), &[Value::from(messageHash)]);
         return Value::Null;
         Value::Null
         }).await?))
     }
 
-    pub fn handle_unsubscriptions(&mut self, mut client: Value, mut messageHashes: Value) {
+    pub fn handle_unsubscriptions(&mut self, mut client: Value, messageHashes: &[crate::Value]) {
         {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (messageHashes.len() as i64) } {
-            let mut messageHash: String = self.safe_string(&messageHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let mut messageHash: String = self.safe_string(messageHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let subMessageHash: String = messageHash.replace("unsubscribe:", "");
             self.clean_unsubscription(&client, Value::from(subMessageHash), Value::from(messageHash.as_str()), &[]);
             if messageHash.contains("ticker") {

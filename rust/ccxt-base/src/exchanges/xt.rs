@@ -3632,13 +3632,15 @@ impl Xt {
 }
 
     pub fn parse_markets(&self, markets: impl Into<crate::Value>) -> crate::value::List {
-        let markets: Value = markets.into();
+        let mut markets: Value = markets.into();
+        let __markets_empty = Vec::new();
+        let markets = markets.as_array().unwrap_or(&__markets_empty);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (markets.len() as i64) } {
-            let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, self.safe_value(&markets, Value::Int(i), &[])).map_or(Value::Null, Value::Dict);
+            let parsed: Value = <Self as crate::exchange::DerivedExchange>::parse_market(self, self.safe_value(markets, Value::Int(i), &[])).map_or(Value::Null, Value::Dict);
             if (parsed != Value::Null) {
                 result.push(parsed);
             }

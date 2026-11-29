@@ -1425,14 +1425,16 @@ impl Bitvavo {
 
     pub fn handle_order_book_subscriptions(&mut self, client: &Value, message: &Value, mut marketIds: Value) {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+        let __marketIds_empty = Vec::new();
+        let marketIds = marketIds.as_array().unwrap_or(&__marketIds_empty);
         let name: String = "book".to_string();
         {
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (marketIds.len() as i64) } {
-            let marketId: Option<String> = self.safe_string_opt(&marketIds, Value::Int(i), &[]);
+            let marketId: Option<String> = self.safe_string_opt(marketIds, Value::Int(i), &[]);
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[Value::Str("-".into())]).as_str().map(str::to_owned);
-            let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), self.safe_string(&marketIds, Value::Int(i), &[Value::Str("".into())]));
+            let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), self.safe_string(marketIds, Value::Int(i), &[Value::Str("".into())]));
             if !(self.orderbooks.has(&symbol)) {
                 let subscription: Value = self.safe_dict(&__ch.subscriptions, Value::from(messageHash.as_str()), &[Value::Map({
                     let m = indexmap::IndexMap::new();

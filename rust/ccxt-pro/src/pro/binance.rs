@@ -2425,10 +2425,10 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             }
             }
             let stockRes: Value = self.watch_stock_market_stream(Value::from(stockStreams), &stockMessageHashes, &[&Value::from(&paramsStock)]).await;
-            let stockSymbolstockTimeframestockCandlesVariable = stockRes;
-            let stockSymbol: Value = get_value(&stockSymbolstockTimeframestockCandlesVariable, &Value::Int(0));
-            let stockTimeframe: Value = get_value(&stockSymbolstockTimeframestockCandlesVariable, &Value::Int(1));
-            let mut stockCandles: Value = get_value(&stockSymbolstockTimeframestockCandlesVariable, &Value::Int(2));
+            let stockSymbolstockTimeframestockCandlesVariable: Vec<Value> = stockRes.as_array().cloned().unwrap_or_default();
+            let stockSymbol: Value = stockSymbolstockTimeframestockCandlesVariable.get(0).cloned().unwrap_or(Value::Null);
+            let stockTimeframe: Value = stockSymbolstockTimeframestockCandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+            let mut stockCandles: Value = stockSymbolstockTimeframestockCandlesVariable.get(2).cloned().unwrap_or(Value::Null);
             let mut stockLimit: Option<i64> = limit;
             if self.newUpdates.as_bool() == Some(true) {
                 stockLimit = stockCandles.get_limit(stockSymbol.as_str(), limit);
@@ -2504,10 +2504,10 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsTimezone, Value::Str("callerMethodName".into()), &[]);
         let __ws_arg_10 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let res: Value = self.watch_multiple(url.as_str(), Value::from(messageHashes), __ws_arg_10, Value::from(subscribeHashes), Value::Map(subscribe)).await;
-        let symboltimeframecandlesVariable = res;
-        let symbol: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(0));
-        let timeframe: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(1));
-        let mut candles: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(2));
+        let symboltimeframecandlesVariable: Vec<Value> = res.as_array().cloned().unwrap_or_default();
+        let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
+        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut candles: Value = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_str(), limit);
@@ -4337,8 +4337,8 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                 let cachedListenKey: Option<String> = self.safe_string_k_opt(&optionsType, "listenKey", &[]);
                 url = self.get_private_ws_url(urlType.as_deref(), cachedListenKey.as_deref());
             }
-            let mut client: Value = self.client(url.as_deref());
-            let messageHashes: Vec<Value> = Value::Array(get_value(&client, &Value::Str("futures".into())).as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+            let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
+            let messageHashes: Vec<Value> = client.future_keys();
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_18: bool = true;
@@ -4387,8 +4387,8 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (clients.len() as i64) } {
-            let client: crate::value::Dict = clients.get(i as usize).cloned().unwrap_or_default();
-            let clientSubscriptions: indexmap::IndexMap<String, Value> = self.safe_dict_k(&client, "subscriptions", &[Value::Map({
+            let clientEntry: crate::value::Dict = clients.get(i as usize).cloned().unwrap_or_default();
+            let clientSubscriptions: indexmap::IndexMap<String, Value> = self.safe_dict_k(&clientEntry, "subscriptions", &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             })]).as_map().cloned().unwrap_or_default();

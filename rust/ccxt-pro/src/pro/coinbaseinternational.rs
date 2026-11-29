@@ -88,7 +88,7 @@ impl crate::exchange_generated::ExchangeBase for Coinbaseinternational {
                 "resubscribe_order_book" => self.resubscribe_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null)).await,
                 "set_cancel_on_disconnect" => self.set_cancel_on_disconnect(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "set_heartbeat" => self.set_heartbeat(&args[..]).await,
-                "subscribe" => self.subscribe(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..]).await,
+                "subscribe" => self.subscribe(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[2.min(args.len())..]).await,
                 "un_subscribe" => self.un_subscribe(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_watch_bids_asks" => crate::types::IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_funding_rate" => crate::types::IntoRaw::into_raw(self.un_watch_funding_rate(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -419,7 +419,7 @@ impl Coinbaseinternational {
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @returns {object} the subscription result
  */
-    pub async fn subscribe(&mut self, mut channels: Value, mut messageHashes: Value, optional_args: &[Value]) -> Value {
+    pub async fn subscribe(&mut self, mut channels: Value, messageHashes: &[crate::Value], optional_args: &[Value]) -> Value {
         let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -451,7 +451,7 @@ impl Coinbaseinternational {
         let extendedRequest: crate::value::Dict = self.deep_extend_t(Value::Map(request), &[&paramsResolved]);
         let channelsLength: i64 = channels.len() as i64;
         if (channelsLength == 1) {
-            let __ws_arg_0 = self.safe_string(&messageHashes, Value::Int(0), &[Value::Str("".into())]);
+            let __ws_arg_0 = self.safe_string(messageHashes, Value::Int(0), &[Value::Str("".into())]);
             let __ws_arg_1 = self.safe_string(&channels, Value::Int(0), &[Value::Str("".into())]);
             return self.watch(&url, &(__ws_arg_0), &extendedRequest, &(__ws_arg_1), &extendedRequest).await;
         }
@@ -551,7 +551,7 @@ impl Coinbaseinternational {
         let currency: Option<String> = currencyparamsCurrencyVariable.0.as_str().map(str::to_owned);
         let paramsCurrency: crate::value::Dict = currencyparamsCurrencyVariable.1;
         let channel: String = format!("{}{}", "user.portfolio.", currency.as_deref().unwrap_or("null"));
-        return self.subscribe(Value::from(vec![Value::from(channel)]), Value::from(vec![Value::Str("balance".into())]), &[Value::Bool(true), Value::Dict(paramsCurrency)]).await;
+        return self.subscribe(Value::from(vec![Value::from(channel)]), &[Value::Str("balance".into())], &[Value::Bool(true), Value::Dict(paramsCurrency)]).await;
         Value::Null
         }).await?))
     }
@@ -605,7 +605,7 @@ impl Coinbaseinternational {
             symbolResolved = Some((market).symbol.clone());
             channel = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("user.trades.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null"));
         }
-        let trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(vec![Value::from(channel.as_str())]), Value::from(vec![Value::from(channel.as_str())]), &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
+        let trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(vec![Value::from(channel.as_str())]), &[Value::from(channel.as_str())], &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
         return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbolResolved.as_deref(), since, limit, &[Value::Bool(true)]));
         Value::Null
         }).await?))
@@ -710,7 +710,7 @@ impl Coinbaseinternational {
             symbolResolved = Some((market).symbol.clone());
             channel = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("user.orders.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null"));
         }
-        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(vec![Value::from(channel.as_str())]), Value::from(vec![Value::from(channel.as_str())]), &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
+        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::from(vec![Value::from(channel.as_str())]), &[Value::from(channel.as_str())], &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
@@ -764,7 +764,7 @@ impl Coinbaseinternational {
                 Value::Str("id".into()), &[Value::Str("".into())])).into()), ".").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
+        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(true), Value::Dict(paramsInterval)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(None::<&str>, limit);
@@ -891,7 +891,7 @@ impl Coinbaseinternational {
         }  else {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", "user.changes.any.any.", interval.as_deref().unwrap_or("null")).into()));
         }
-        let positions: Value = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(true), Value::Dict(paramsInterval)]).await;
+        let positions: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(true), Value::Dict(paramsInterval)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return positions;
         }
@@ -1167,7 +1167,7 @@ impl Coinbaseinternational {
         let paramsInterval: crate::value::Dict = intervalparamsIntervalVariable.1;
         let isPrivate: bool = interval.as_deref() == Some("raw");
         let channel: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("ticker.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null"));
-        return self.subscribe(Value::from(vec![Value::from(channel.as_str())]), Value::from(vec![Value::from(channel.as_str())]), &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await;
+        return self.subscribe(Value::from(vec![Value::from(channel.as_str())]), &[Value::from(channel.as_str())], &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await;
         Value::Null
         }).await?))
     }
@@ -1242,7 +1242,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("ticker.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let ticker: Value = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await;
+        let ticker: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1455,7 +1455,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str("quote.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()));
         }
         }
-        let ticker: Value = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
+        let ticker: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1642,7 +1642,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("chart.trades.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), resolution.as_deref().unwrap_or("null")).into()));
         }
         }
-        let resolved: Value = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
+        let resolved: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
         let symbol: Option<String> = self.safe_string_opt(&resolved, Value::Int(0), &[]);
         let timeframe: Option<String> = self.safe_string_opt(&resolved, Value::Int(1), &[]);
         let mut ohlcv: Value = self.safe_value(&resolved, Value::Int(2), &[]);
@@ -1837,7 +1837,7 @@ impl Coinbaseinternational {
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("trades.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), ".").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), Value::Dict(paramsInterval)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             let first: crate::value::Dict = self.safe_dict_t(Value::from(&trades), Value::Int(0));
@@ -2000,7 +2000,7 @@ impl Coinbaseinternational {
     pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
         let __args: Vec<Value> = vec![Value::from(Some(symbols)), Value::from(limit), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbols = __it.next().unwrap_or_default();
+        let mut symbols = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2009,6 +2009,8 @@ impl Coinbaseinternational {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __symbols_empty = Vec::new();
+        let symbols = symbols.as_array().unwrap_or(&__symbols_empty);
         let paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOrderBookForSymbols", &[&params]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2038,11 +2040,11 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < symbolsLength } {
-            let mut market: crate::types::Market = (match self.market((self.safe_string(&symbols, Value::Int(i), &[Value::Str("".into())])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let mut market: crate::types::Market = (match self.market((self.safe_string(symbols, Value::Int(i), &[Value::Str("".into())])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             std::sync::Arc::make_mut(&mut channels).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), descriptor).into()));
         }
         }
-        let mut orderbook: Value = self.subscribe(Value::Arr(channels.clone()), Value::Arr(channels), &[Value::Bool(isPrivate), paramsChannel]).await;
+        let mut orderbook: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(isPrivate), paramsChannel]).await;
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -2090,7 +2092,7 @@ impl Coinbaseinternational {
     pub async fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
         let __args: Vec<Value> = vec![Value::from(Some(symbols)), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let symbols = __it.next().unwrap_or_default();
+        let mut symbols = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2098,6 +2100,8 @@ impl Coinbaseinternational {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __symbols_empty = Vec::new();
+        let symbols = symbols.as_array().unwrap_or(&__symbols_empty);
         let paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchOrderBookForSymbols", &[&params]);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -2126,7 +2130,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < symbolsLength } {
-            channels.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(&symbols, Value::Int(i), &[Value::Str("".into())])).as_str().unwrap_or_default())), Value::Str("id".into()), &[Value::Str("".into())])).into()), descriptor).into()));
+            channels.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("book.".into()), self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(symbols, Value::Int(i), &[Value::Str("".into())])).as_str().unwrap_or_default())), Value::Str("id".into()), &[Value::Str("".into())])).into()), descriptor).into()));
         }
         }
         return self.un_subscribe(Value::from(channels), &[&Value::Bool(interval.as_deref() == Some("raw")), &paramsChannel]).await;
@@ -2219,7 +2223,7 @@ impl Coinbaseinternational {
         if (client.has_subscription(&channel)) {
             client.remove_subscription(&channel);
         }
-        self.subscribe(Value::from(vec![channel.clone()]), Value::from(vec![channel]), &[Value::Bool(isPrivate), Value::Map({
+        self.subscribe(Value::from(vec![channel.clone()]), &[channel], &[Value::Bool(isPrivate), Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).await;

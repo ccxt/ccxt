@@ -12972,10 +12972,12 @@ impl Kucoin {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __api_empty = Vec::new();
+        let api = api.as_array().unwrap_or(&__api_empty);
         let __config_empty = indexmap::IndexMap::new();
         let config = config.as_map().unwrap_or(&__config_empty);
         let versions: crate::value::Dict = self.safe_dict_k_t(&self.options, "versions");
-        let apiVersions: crate::value::Dict = self.safe_dict_t(&versions, self.safe_string(&api, Value::Int(0), &[]));
+        let apiVersions: crate::value::Dict = self.safe_dict_t(&versions, self.safe_string(api, Value::Int(0), &[]));
         let methodVersions: crate::value::Dict = (if let Some(Value::Dict(__m)) = apiVersions.get(method) { std::sync::Arc::clone(__m) } else { Default::default() });
         let defaultVersion: Option<String> = self.safe_string_opt(&methodVersions, &path, &[&self.options.get("version").cloned().unwrap_or(Value::Null)]);
         let version: Option<String> = self.safe_string_k_opt(&params, "version", &[&defaultVersion]);
@@ -13275,7 +13277,9 @@ impl Kucoin {
 }
 
     pub fn parse_borrow_rate_histories(&self, response: impl Into<crate::Value>, mut codes: Value, since: Option<i64>, limit: Option<i64>) -> crate::value::Dict {
-        let response: Value = response.into();
+        let mut response: Value = response.into();
+        let __response_empty = Vec::new();
+        let response = response.as_array().unwrap_or(&__response_empty);
         //
         //     [
         //         {
@@ -13294,7 +13298,7 @@ impl Kucoin {
                         let mut i: i64 = 0;
             let mut __for_first_16: bool = true;
             while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (response.len() as i64) } {
-            let mut item: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::Int(i));
+            let mut item: Option<crate::value::Dict> = self.safe_dict_o(response, Value::Int(i));
             let mut code: Option<String> = self.safe_currency_code(self.safe_string_k(&item, "currency", &[]).as_str(), None);
             if (code.is_some()) && ((codes == Value::Null) || self.in_array(&code, &codes)) {
                 if !(matches!(code.as_deref(), Some(__k) if borrowRateHistories.contains_key(__k))) {
@@ -14630,12 +14634,14 @@ impl Kucoin {
     pub async fn cancel_orders(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
         let __args: Vec<Value> = vec![Value::from(Some(ids)), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let ids = __it.next().unwrap_or_default();
+        let mut ids = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -14679,7 +14685,7 @@ impl Kucoin {
                         let mut i: i64 = 0;
             let mut __for_first_21: bool = true;
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (ids.len() as i64) } {
-            let orderId: Option<String> = self.safe_string_opt(&ids, Value::Int(i), &[]);
+            let orderId: Option<String> = self.safe_string_opt(ids, Value::Int(i), &[]);
             if uta {
                 std::sync::Arc::make_mut(&mut ordersRequests).push(Value::Map({
                     let mut m = indexmap::IndexMap::new();

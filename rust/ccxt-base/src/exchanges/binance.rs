@@ -11125,15 +11125,17 @@ impl Binance {
     }
 
     pub fn parse_tickers_for_rolling(&self, response: impl Into<crate::Value>, mut symbols: Value) -> Value {
-        let response: Value = response.into();
+        let mut response: Value = response.into();
+        let __response_empty = Vec::new();
+        let response = response.as_array().unwrap_or(&__response_empty);
         let mut results: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_16: bool = true;
             while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (response.len() as i64) } {
-            let marketId: Option<String> = self.safe_string_k_opt(self.safe_dict(&response, Value::Int(i), &[]), "symbol", &[]);
+            let marketId: Option<String> = self.safe_string_k_opt(self.safe_dict(response, Value::Int(i), &[]), "symbol", &[]);
             let tickerMarket: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::Str("spot".into())]);
-            let mut parsedTicker: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_ticker(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.safe_dict(&response, Value::Int(i), &[Value::Map({
+            let mut parsedTicker: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_ticker(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.safe_dict(response, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })])).as_ref(), None).unwrap_or_default();

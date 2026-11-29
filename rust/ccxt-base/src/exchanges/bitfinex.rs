@@ -2100,9 +2100,11 @@ impl Bitfinex {
     }
 
     pub fn parse_currencies_custom(&self, ids: impl Into<crate::Value>, indexed: impl Into<crate::Value>, indexedNetworks: impl Into<crate::Value>) -> crate::value::Dict {
-        let ids: Value = ids.into();
+        let mut ids: Value = ids.into();
         let indexed: Value = indexed.into();
         let indexedNetworks: Value = indexedNetworks.into();
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -2111,7 +2113,7 @@ impl Bitfinex {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (ids.len() as i64) } {
-            let id: String = self.safe_string(&ids, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let id: String = self.safe_string(ids, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if (id.ends_with("F0")) {
                 continue;
             }
@@ -3354,6 +3356,8 @@ impl Bitfinex {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
+        let __ids_empty = Vec::new();
+        let ids = ids.as_array().unwrap_or(&__ids_empty);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -3363,7 +3367,7 @@ impl Bitfinex {
             let mut __for_first_11: bool = true;
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (ids.len() as i64) } {
             // numericIds[i] = this.parseToNumeric (ids[i]);
-            numericIds.push(self.parse_to_numeric(self.safe_string(&ids, Value::Int(i), &[])));
+            numericIds.push(self.parse_to_numeric(self.safe_string(ids, Value::Int(i), &[])));
         }
         }
         let request: indexmap::IndexMap<String, Value> = ({
@@ -5380,6 +5384,8 @@ impl Bitfinex {
     }
 
     pub fn parse_liquidation_row(&self, mut liquidation: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
+        let __liquidation_empty = Vec::new();
+        let liquidation = liquidation.as_array().unwrap_or(&__liquidation_empty);
         //
         //     [
         //         [

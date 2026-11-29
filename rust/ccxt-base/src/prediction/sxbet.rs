@@ -3575,7 +3575,9 @@ impl Sxbet {
     }
 
     pub fn handle_ticker(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
-        let rows: Value = rows.into();
+        let mut rows: Value = rows.into();
+        let __rows_empty = Vec::new();
+        let rows = rows.as_array().unwrap_or(&__rows_empty);
         //
         //     {
         //         "marketHash": "0xbf06...16a2eb",
@@ -3590,7 +3592,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_38: bool = true;
             while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < rowsLength } {
-            let entry: crate::value::Dict = self.safe_dict_t(&rows, Value::Int(i));
+            let entry: crate::value::Dict = self.safe_dict_t(rows, Value::Int(i));
             let marketHash: Option<String> = self.safe_string_k_opt(&entry, "marketHash", &[]);
             if (marketHash.is_none()) {
                 continue;

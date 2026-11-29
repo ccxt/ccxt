@@ -1584,7 +1584,7 @@ impl Kalshi {
                         // direct push on eventEntry['markets'] loses the element in go
                         let mut entryMarkets: Value = eventEntry.as_map().and_then(|__m| __m.get("markets")).cloned().unwrap_or(Value::Null);
                         if let Value::Arr(__a) = &mut entryMarkets { std::sync::Arc::make_mut(__a).push(m); }
-                        add_element_to_object(&mut eventEntry, &Value::Str("markets".into()), entryMarkets);
+                        if let Value::Dict(__rda) = &mut eventEntry { std::sync::Arc::make_mut(__rda).insert("markets".to_string(), entryMarkets); }
                     }
                 }
                 }
