@@ -9381,7 +9381,8 @@ const GO_PROVEN_LIST_METHODS = ('ParseOrders ParseTrades ParseTradesHelper Parse
     + 'FilterByArrayADLRanks FilterByArrayPositions ParseConversions ParseLongShortRatioHistory ParseAccounts ParsePredictionOrders '
     + 'FilterByOutcomeSinceLimit ParseFundingRateHistories ParseIncomes ParseFundingHistories ParsePredictionTrades ParsePredictionPositions '
     + 'ParseDepositAddresses ParseDepositMethodIds ParsePortfolioDetails ParseOrderBookBidAsk ReduceFeesByCurrency EventsList '
-    + 'ParseOrderBookBidsAsks ParseBorrowInterests ParseMarginModifications').split (' ');
+    + 'ParseOrderBookBidsAsks ParseBorrowInterests ParseMarginModifications'
+    + ' ParseWsTrades').split (' ');
 function goProvenListMethods (): string[] { return GO_PROVEN_LIST_METHODS; }
 
 const GO_PROVEN_MAP_COLLECTION = ('ParseBalance ParseTickers ParseCurrencies FilterByArrayTickers ParseFundingRate ParseFundingRates '
@@ -15340,6 +15341,29 @@ function goTypedLenDeclType (lines: string[], at: number, name: string): string 
     return undefined;
 }
 
+// `x := rN.Value` right under `rN := <-promiseAll(..)` is the AsyncResult[[]any] value: the nearest in-scope
+// declaration of x decides, any other short declaration of the name answers false.
+function goTypedLenPromiseAllSlice (lines: string[], at: number, name: string): boolean {
+    const indent = (l: string) => (/^\t*/.exec (l) as RegExpExecArray)[0].length;
+    let min = indent (lines[at]);
+    const declares = new RegExp ('^\\t*(?:var ' + name + '\\b|(?:for )?(?:\\w+, )*' + name + '(?:, \\w+)* := )');
+    for (let k = at - 1; k >= 0; k--) {
+        const l = lines[k];
+        if (l.trim () === '') { continue; }
+        if (/^func /.test (l)) { return false; }
+        const i = indent (l);
+        if (i < min) { min = i; }
+        if ((i > min) || !declares.test (l)) { continue; }
+        const bound = new RegExp ('^(\\t*)' + name + ' := (r\\d*)\\.Value$').exec (l);
+        if (bound === null) { return false; }
+        for (let j = k - 1; (j >= 0) && (j >= k - 6); j--) {
+            if (lines[j].startsWith (bound[1] + bound[2] + ' := ')) { return /^\t*r\d* := <-(?:ccxt\.)?[pP]romiseAll\(/.test (lines[j]); }
+        }
+        return false;
+    }
+    return false;
+}
+
 function goTypedLenFunc (fn: string): string {
     const nameRe = '(\\w+)';
     const call = new RegExp ('(?<![\\w.])(?:ccxt\\.)?(GetArrayLength|GetLength)\\((?:\\(' + nameRe + '\\)|' + nameRe + ')\\)', 'g');
@@ -15350,7 +15374,9 @@ function goTypedLenFunc (fn: string): string {
     for (let k = 0; k < lines.length; k++) {
         lines[k] = lines[k].replace (call, ((m: string, h: string, xp: string, xb: string, at: number, line: string) => {
             const x = xp || xb;
-            if (((line.substring (0, at).match (/(?<!\\)"/g) || []).length % 2) === 1 || /^\s*\/\//.test (line) || rebinds (x)) { return m; }
+            if (((line.substring (0, at).match (/(?<!\\)"/g) || []).length % 2) === 1 || /^\s*\/\//.test (line)) { return m; }
+            if ((h === 'GetArrayLength') && goTypedLenPromiseAllSlice (lines, k, x) && !new RegExp ('&' + x + '\\b|\\bfunc\\b[^{\\n]*[(,]\\s*' + x + ' ').test (fn)) { return 'len(' + x + ')'; }
+            if (rebinds (x)) { return m; }
             const t = goTypedLenDeclType (lines, k, x);
             if (t === undefined) { return m; }
             if (h === 'GetArrayLength' && slices.includes (t)) { return 'len(' + x + ')'; }
@@ -15385,6 +15411,11 @@ function goTypedLenSelfTest (ok: SelfTestOk): void {
     ok (f ('', '\tif a {\n\t\tvar d []any = SafeListTyped(m, "d")\n\t\t_ = d\n\t} else {\n\t\tvar d any = this.SafeValue(m, "d")\n\t\tn := GetArrayLength(d)\n\t}\n').includes ('GetArrayLength(d)'), 'sibling block any keeps helper');
     ok (f ('', '\tif a {\n\t\tvar d []any = SafeListTyped(m, "d")\n\t\tn := GetArrayLength(d)\n\t}\n').includes ('n := len(d)'), 'block []any');
     ok (f ('s []string', '\tfor _, s := range t {\n\t\tn := GetArrayLength(s)\n\t}\n').includes ('GetArrayLength(s)'), 'range rebind keeps helper');
+    const all = (call: string, tail: string) => '\tif a {\n\t\tr1 := <-' + call + '\n\t\tif r1.Err != nil {\n\t\t\tpanic(r1.Err)\n\t\t}\n\t\trs := r1.Value\n' + tail + '\t}\n';
+    ok (f ('', all ('promiseAll(ps)', '\t\tn := GetArrayLength(rs)\n') + all ('promiseAll(ps)', '\t\t_ = rs\n')).includes ('n := len(rs)'), 'promiseAll value');
+    ok (f ('', all ('this.CallDynamically(m)', '\t\tn := GetArrayLength(rs)\n')).includes ('GetArrayLength(rs)'), 'other receive keeps helper');
+    ok (f ('', all ('promiseAll(ps)', '\t\tfor _, rs := range t {\n\t\t\tn := GetArrayLength(rs)\n\t\t}\n')).includes ('GetArrayLength(rs)'), 'range rebind under promiseAll keeps helper');
+    ok (f ('', all ('promiseAll(ps)', '\t\t_ = rs\n') + '\tn := GetArrayLength(rs)\n').includes ('GetArrayLength(rs)'), 'out of scope keeps helper');
     ok (f ('', '\tvar u int = ccxt.GetLength(client.(ccxt.ClientInterface).GetUrl())\n').includes ('len(client.(ccxt.ClientInterface).GetUrl())'), 'GetUrl string');
     ok (f ('', '\tif (ccxt.GetLength(this.Secret) == 88) || (GetLength(this.ApiKey) == 8) {\n\t}\n').includes ('(len(this.Secret) == 88) || (len(this.ApiKey) == 8)'), 'credential string field');
     ok (f ('', '\tn := GetLength(this.Token)\n\tm := GetLength(this.Secrets)\n\tk := GetLength(that.Secret)\n').split ('GetLength(').length === 4, 'boxed or foreign field keeps helper');
