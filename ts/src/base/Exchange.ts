@@ -5444,11 +5444,10 @@ export class BaseExchange {
 
     addKeyInArrayItems (obj: any, keyName: any): Dict[] {
         const result: Dict[] = [];
-        const objDict: Dict = this.extend ({}, obj);
-        const keys = Object.keys (objDict);
+        const keys = Object.keys (obj);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const item = this.safeValue (objDict, key);
+            const item = obj[key];
             if (item === undefined) {
                 continue;
             }
