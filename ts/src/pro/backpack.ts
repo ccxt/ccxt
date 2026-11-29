@@ -721,7 +721,7 @@ export default class backpack extends backpackRest {
             const interval = this.safeString (this.timeframes, tf, tf);
             this.wsVenueMarketId ('watchOHLCVForSymbols', market, query);
             topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
-            messageHashes.push ('candles:' + market['symbol'] + ':' + interval);
+            messageHashes.push ('candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
         }
         const [ symbol, timeframe, candles ] = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
         let limitResolved: Int = limit;
@@ -761,7 +761,7 @@ export default class backpack extends backpackRest {
             const interval = this.safeString (this.timeframes, tf, tf);
             this.wsVenueMarketId ('watchOHLCVForSymbols', market, query);
             topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
-            messageHashes.push ('unsubscribe:candles:' + market['symbol'] + ':' + interval);
+            messageHashes.push ('unsubscribe:candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
         }
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }

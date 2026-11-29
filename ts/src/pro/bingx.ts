@@ -1835,7 +1835,7 @@ export default class bingx extends bingxRest {
             this.balance[type] = {};
         }
         const typeBalance = this.safeDict (this.balance, type, {});
-        typeBalance['info'] = data;
+        typeBalance['info'] = this.safeList (a, 'B', []);
         typeBalance['timestamp'] = timestamp;
         typeBalance['datetime'] = this.iso8601 (timestamp);
         for (let i = 0; i < data.length; i++) {
