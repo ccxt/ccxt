@@ -978,16 +978,32 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
             List<Object> ask = this.safeList(asks, i, null);
             if (!java.util.Objects.equals(bid, null))
             {
-                stringArray.add(this.numberToString(this.safeNumber(bid, idToCheck, null)));
-                stringArray.add(this.numberToString(this.safeNumber(bid, 1, null)));
+                String bidId = this.numberToString(this.safeNumber(bid, idToCheck, null));
+                if (!java.util.Objects.equals(bidId, null))
+                {
+                    stringArray.add(bidId);
+                }
+                String bidAmount = this.numberToString(this.safeNumber(bid, 1, null));
+                if (!java.util.Objects.equals(bidAmount, null))
+                {
+                    stringArray.add(bidAmount);
+                }
             }
             if (!java.util.Objects.equals(ask, null))
             {
-                stringArray.add(this.numberToString(this.safeNumber(ask, idToCheck, null)));
+                String askId = this.numberToString(this.safeNumber(ask, idToCheck, null));
+                if (!java.util.Objects.equals(askId, null))
+                {
+                    stringArray.add(askId);
+                }
                 Double aski1 = this.safeNumber(ask, 1, null);
                 if (!java.util.Objects.equals(aski1, null))
                 {
-                    stringArray.add(this.numberToString((-aski1)));
+                    String askAmount = this.numberToString((-aski1));
+                    if (!java.util.Objects.equals(askAmount, null))
+                    {
+                        stringArray.add(askAmount);
+                    }
                 }
             }
         }

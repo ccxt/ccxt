@@ -2786,8 +2786,7 @@ public class Sxbet extends SxbetApi
             String line = (String) (lines == null || i < 0 || i >= lines.size() ? null : lines.get(i));
             if (line.length() > 0)
             {
-                Object parsed = Helpers.parseJson(line);
-                this.handleCentrifugoFrame(client, (Map<String, Object>) (parsed));
+                this.handleCentrifugoFrame(client, this.extend(new HashMap<String, Object>() {{}}, Helpers.parseJson(line)));
             }
         }
     }
@@ -3398,11 +3397,15 @@ public class Sxbet extends SxbetApi
             return null;
         }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        Object messageList = this.safeList(response, "message", new ArrayList<Object>(Arrays.asList()));
+        List<String> messageList = (List<String>) (List<?>) this.safeStringList(response, new ArrayList<Object>(Arrays.asList("message")));
         String messageString = this.safeString(response, "message");
-        if (!java.util.Objects.equals(this.safeString(messageList, 0), null))
+        if (!java.util.Objects.equals(messageList, null))
         {
-            messageString = String.join(", ", (List<String>)messageList);
+            String messageJoined = String.join(", ", messageList);
+            if (!java.util.Objects.equals(messageJoined, ""))
+            {
+                messageString = messageJoined;
+            }
         }
         if (java.util.Objects.equals(messageString, null))
         {

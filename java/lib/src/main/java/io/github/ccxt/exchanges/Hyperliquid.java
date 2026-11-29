@@ -5653,9 +5653,10 @@ public class Hyperliquid extends HyperliquidApi
             }
             String strAmount = this.numberToString(amount);
             String vaultAddressRaw = this.safeString2(parameters, "vaultAddress", "subAccountAddress");
-            if (!java.util.Objects.equals(vaultAddressRaw, null))
+            String vaultAddressFormatted = this.formatVaultAddress(vaultAddressRaw);
+            if (!java.util.Objects.equals(vaultAddressFormatted, null))
             {
-                strAmount = ((strAmount + " subaccount:") + this.formatVaultAddress(vaultAddressRaw));
+                strAmount = ((strAmount + " subaccount:") + vaultAddressFormatted);
             }
             String strAmountFinal = strAmount; // java req
             Boolean toPerp = (java.util.Objects.equals(toAccount, "perp")) || (java.util.Objects.equals(toAccount, "swap"));

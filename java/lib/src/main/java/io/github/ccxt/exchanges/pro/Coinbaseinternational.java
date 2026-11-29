@@ -2478,7 +2478,8 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         Integer summariesLength = summaries.size();
         for (var i = 0; (summariesLength != null && i < summariesLength); i++)
         {
-            balance = this.deepExtend(balance, this.parseBalanceList((summaries == null || i < 0 || i >= summaries.size() ? null : summaries.get(i)), new ArrayList<Object>(Arrays.asList(this.safeDict(summaries, i, new HashMap<String, Object>() {{}})))));
+            Map<String, Object> summary = this.safeDict(summaries, i, new HashMap<String, Object>() {{}});
+            balance = this.deepExtend(balance, this.parseBalanceList(summary, new ArrayList<Object>(Arrays.asList(summary))));
         }
         return this.safeBalance(balance);
 

@@ -874,8 +874,7 @@ public class Poloniex extends PoloniexApi
         //             "1740770099999",
         //           ],
         //
-        Integer ohlcvLength = (switch ((Object)(ohlcv)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; });
-        Boolean isContract = (ohlcvLength != null && ohlcvLength == 9);
+        Boolean isContract = java.util.Objects.equals(this.safeString(ohlcv, 9), null);
         if (Boolean.TRUE.equals(isContract))
         {
             return new ArrayList<Object>(Arrays.asList(this.safeInteger(ohlcv, 7), this.safeNumber(ohlcv, 2, null), this.safeNumber(ohlcv, 1, null), this.safeNumber(ohlcv, 0, null), this.safeNumber(ohlcv, 3, null), this.safeNumber(ohlcv, 5, null)));

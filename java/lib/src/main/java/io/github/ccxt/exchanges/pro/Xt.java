@@ -274,6 +274,10 @@ public class Xt extends io.github.ccxt.exchanges.Xt
             } else
             {
                 String listenKey = (this.getListenKey(isContract)).join();
+                if (java.util.Objects.equals(listenKey, null))
+                {
+                    throw new AuthenticationError((this.id + " subscribe() requires a listen key")) ;
+                }
                 String param = ((name + "@") + listenKey);
                 subscribe.put("params", new ArrayList<Object>(Arrays.asList(param)));
             }
@@ -351,6 +355,10 @@ public class Xt extends io.github.ccxt.exchanges.Xt
             } else
             {
                 String listenKey = (this.getListenKey(isContract)).join();
+                if (java.util.Objects.equals(listenKey, null))
+                {
+                    throw new AuthenticationError((this.id + " unSubscribe() requires a listen key")) ;
+                }
                 String param = ((name + "@") + listenKey);
                 unsubscribe.put("params", new ArrayList<Object>(Arrays.asList(param)));
             }
@@ -1298,7 +1306,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
             List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote("::"))));
             String symbolsString = (String) (parts == null || 2 >= parts.size() ? null : parts.get(2));
             List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolsString.split(java.util.regex.Pattern.quote(","))));
-            Map<String, Object> tickers = (Map<String, Object>) this.filterByArray(newTickers, "symbol", symbols, true);
+            Map<String,Object> tickers = this.indexBy(this.filterByArray(newTickers, "symbol", symbols, false), "symbol");
             List<String> tickersSymbols = new ArrayList<String>(tickers.keySet());
             Integer numTickers = tickersSymbols.size();
             if ((numTickers != null && numTickers > 0))

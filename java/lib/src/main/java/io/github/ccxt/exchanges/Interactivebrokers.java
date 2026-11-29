@@ -3328,7 +3328,12 @@ public class Interactivebrokers extends InteractivebrokersApi
         var fieldsqueryVariable = this.handleOptionAndParams(parameters, "fetchTickers", "fields", null);
         var fields = ((List<Object>) fieldsqueryVariable).get(0);
         var query = ((List<Object>) fieldsqueryVariable).get(1);
-        String fieldsString = String.join(",", (List<String>)(List<String>)(fields));
+        List<String> fieldsList = (List<String>) (List<?>) this.safeStringList(new ArrayList<Object>(Arrays.asList(fields)), new ArrayList<Object>(Arrays.asList(0)));
+        String fieldsString = "";
+        if (!java.util.Objects.equals(fieldsList, null))
+        {
+            fieldsString = String.join(",", fieldsList);
+        }
         List<String> readyFields = new ArrayList<String>(Arrays.asList("31", "84", "86"));
         Object response = (this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, ((Map<String, Object>) (switch ((Object) (query)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v2 -> (Map<String, Object>) hx4J40v2; case Object hx4J40v2 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v2.getClass().getName()); })))).join();
         //
@@ -4367,8 +4372,12 @@ public class Interactivebrokers extends InteractivebrokersApi
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
             String replyId = this.safeString(first, "id");
-            List<String> messages = (List<String>) this.safeList(first, "message", new ArrayList<Object>(Arrays.asList()));
-            String message = String.join(" ", messages);
+            List<String> messages = (List<String>) (List<?>) this.safeStringList(first, new ArrayList<Object>(Arrays.asList("message")));
+            String message = "";
+            if (!java.util.Objects.equals(messages, null))
+            {
+                message = String.join(" ", messages);
+            }
             if (java.util.Objects.equals(replyId, null))
             {
                 throw new InvalidOrder(((errorPrefix + "unexpected response: ") + this.json(current))) ;

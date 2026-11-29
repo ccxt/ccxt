@@ -7164,12 +7164,12 @@ public class Bingx extends BingxApi
                 String arrStr = "[";
                 for (var j = 0; j < ((List<?>)value).size(); j++)
                 {
-                    Object arrayElement = (value == null || j < 0 || j >= ((List<?>)value).size() ? null : ((List<?>)value).get(j));
+                    String elementStr = this.safeString(value, j, "");
                     if (j > 0)
                     {
                         arrStr = (arrStr + ",");
                     }
-                    arrStr = (arrStr + String.valueOf(arrayElement));
+                    arrStr = (arrStr + elementStr);
                 }
                 arrStr = (arrStr + "]");
                 copied.put(key, arrStr);
@@ -7794,25 +7794,17 @@ public class Bingx extends BingxApi
                 {
                     Object arrayElement = (value == null || j < 0 || j >= ((List<?>)value).size() ? null : ((List<?>)value).get(j));
                     Boolean isString = ((arrayElement instanceof String));
+                    String piece = this.safeString(value, j, "");
                     if (Boolean.TRUE.equals(isString))
                     {
-                        String elementStr = this.safeString(value, j, "");
-                        if (j > 0)
-                        {
-                            arrStr = (arrStr + ((("," + "\"") + elementStr) + "\""));
-                        } else
-                        {
-                            arrStr = (("\"" + elementStr) + "\"");
-                        }
+                        piece = (("\"" + piece) + "\"");
+                    }
+                    if (j > 0)
+                    {
+                        arrStr = (arrStr + ("," + piece));
                     } else
                     {
-                        if (j > 0)
-                        {
-                            arrStr = (arrStr + ("," + String.valueOf(arrayElement)));
-                        } else
-                        {
-                            arrStr = String.valueOf(arrayElement);
-                        }
+                        arrStr = ("" + piece);
                     }
                 }
                 adjustedValue = (("[" + arrStr) + "]");

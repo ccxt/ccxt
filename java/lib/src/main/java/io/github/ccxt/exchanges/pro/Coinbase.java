@@ -105,11 +105,14 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         Map<String, Object> market = null;
         String messageHash = name;
         List<String> productIds = new ArrayList<String>(Arrays.asList());
+        List<String> authIds = new ArrayList<String>(Arrays.asList());
         if (!java.util.Objects.equals(symbol, null))
         {
             market = this.market(symbol);
             messageHash = ((name + "::") + symbol);
-            productIds = new ArrayList<String>(Arrays.asList(this.safeString(market, "id")));
+            String marketId = this.safeString(market, "id", "");
+            productIds = new ArrayList<String>(Arrays.asList(marketId));
+            authIds.add(marketId);
         }
         String url = (String) ((Map<String, Object>)this.urls.get("api")).get("ws");
         Map<String, Object> subscribe = new HashMap<String, Object>();
@@ -118,7 +121,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         subscribe.put("channel", name);
         if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(isPrivate, false)))
         {
-            subscribe = this.extend(subscribe, this.createWSAuth(name, productIds));
+            subscribe = this.extend(subscribe, this.createWSAuth(name, (String) (String.join(",", (List<String>)authIds))));
         }
         return (this.watch(url, messageHash, subscribe, messageHash, null)).join();
 
@@ -156,13 +159,16 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         String watchMessageHash = name;
         String unWatchMessageHash = ("unsubscribe:" + name);
         List<String> productIds = new ArrayList<String>(Arrays.asList());
+        List<String> authIds = new ArrayList<String>(Arrays.asList());
         List<Object> subscriptionSymbols = new ArrayList<Object>(Arrays.asList());
         if (!java.util.Objects.equals(symbol, null))
         {
             market = this.market(symbol);
             watchMessageHash = ((name + "::") + symbol);
             unWatchMessageHash = ((("unsubscribe:" + name) + "::") + symbol);
-            productIds = new ArrayList<String>(Arrays.asList(this.safeString(market, "id")));
+            String marketId = this.safeString(market, "id", "");
+            productIds = new ArrayList<String>(Arrays.asList(marketId));
+            authIds.add(marketId);
             subscriptionSymbols.add(market.get("symbol"));
         }
         String url = (String) ((Map<String, Object>)this.urls.get("api")).get("ws");
@@ -179,7 +185,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         subscription.put("symbols", subscriptionSymbols);
         if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(isPrivate, false)))
         {
-            message = this.extend(message, this.createWSAuth(name, productIds));
+            message = this.extend(message, this.createWSAuth(name, (String) (String.join(",", (List<String>)authIds))));
         }
         this.options.put("unSubscription", subscription);
         Object res = (this.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription)).join();
@@ -213,14 +219,16 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> productIds = new ArrayList<String>(Arrays.asList());
+        List<String> authIds = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         for (var i = 0; i < symbolsNormalized.size(); i++)
         {
             String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
             Map<String, Object> market = this.market(symbol);
-            String marketId = (String) market.get("id");
+            String marketId = this.safeString(market, "id", "");
             productIds.add(marketId);
+            authIds.add(marketId);
             messageHashes.add(((name + "::") + symbol));
         }
         String url = (String) ((Map<String, Object>)this.urls.get("api")).get("ws");
@@ -230,7 +238,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         subscribe.put("channel", name);
         if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(isPrivate, false)))
         {
-            subscribe = this.extend(subscribe, this.createWSAuth(name, productIds));
+            subscribe = this.extend(subscribe, this.createWSAuth(name, (String) (String.join(",", (List<String>)authIds))));
         }
         return (this.watchMultiple(url, messageHashes, subscribe, messageHashes, null)).join();
 
@@ -266,6 +274,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> productIds = new ArrayList<String>(Arrays.asList());
+        List<String> authIds = new ArrayList<String>(Arrays.asList());
         List<String> watchMessageHashes = new ArrayList<String>(Arrays.asList());
         List<String> unWatchMessageHashes = new ArrayList<String>(Arrays.asList());
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
@@ -273,8 +282,9 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         {
             String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
             Map<String, Object> market = this.market(symbol);
-            String marketId = (String) market.get("id");
+            String marketId = this.safeString(market, "id", "");
             productIds.add(marketId);
+            authIds.add(marketId);
             watchMessageHashes.add(((name + "::") + symbol));
             unWatchMessageHashes.add(((("unsubscribe:" + name) + "::") + symbol));
         }
@@ -285,7 +295,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         message.put("channel", name);
         if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(isPrivate, false)))
         {
-            message = this.extend(message, this.createWSAuth(name, productIds));
+            message = this.extend(message, this.createWSAuth(name, (String) (String.join(",", (List<String>)authIds))));
         }
         Map<String, Object> subscription = new HashMap<String, Object>() {{
             put( "messageHashes", unWatchMessageHashes );
@@ -302,14 +312,14 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
 
     }
 
-    public Map<String, Object> createWSAuth(String name, Object productIds)
+    public Map<String, Object> createWSAuth(String name, String productIdsJoined)
     {
         Map<String, Object> subscribe = new HashMap<String, Object>() {{}};
         String timestamp = this.numberToString(this.seconds());
         this.checkRequiredCredentials(true);
         Boolean isCloudAPiKey = (((String)this.apiKey).indexOf("organizations/") >= 0) || (((String)this.secret).startsWith("-----BEGIN"));
         Boolean isV2CloudAPiKey = this.isEddsaApiKey();
-        Object auth = ((timestamp + name) + String.join(",", (List<String>)productIds));
+        Object auth = ((timestamp + name) + productIdsJoined);
         if (!Boolean.TRUE.equals(isCloudAPiKey) && !Boolean.TRUE.equals(isV2CloudAPiKey))
         {
             subscribe.put("api_key", this.apiKey);

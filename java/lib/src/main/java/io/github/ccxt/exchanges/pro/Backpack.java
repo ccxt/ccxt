@@ -434,16 +434,8 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
             {
                 if (java.util.Objects.equals(messageHash, "unsubscribe:orders"))
                 {
-                    Object cache = this.orders;
-                    if (!java.util.Objects.equals(this.orders, null))
-                    {
-                        List<String> keys = new ArrayList<String>(((Map<String, Object>)cache).keySet());
-                        for (var j = 0; j < keys.size(); j++)
-                        {
-                            String symbol = (keys == null || j < 0 || j >= keys.size() ? null : keys.get(j));
-                            ((Map<String,Object>)cache).remove(symbol);
-                        }
-                    }
+                    // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    this.orders = null;
                 } else
                 {
                     String symbol = messageHash.replaceFirst("unsubscribe:orders:", "");

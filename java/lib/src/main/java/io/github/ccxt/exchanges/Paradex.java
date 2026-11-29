@@ -1208,6 +1208,10 @@ public class Paradex extends ParadexApi
             strike = (strikeId == null ? null : ((String)strikeId).replaceFirst("_", "."));
             optionType = this.safeString(parts, 4, "");
         }
+        if (java.util.Objects.equals(expiryDate, null))
+        {
+            throw new BadSymbol(((this.id + " does not have market symbol ") + symbol)) ;
+        }
         // the id carries the day without a leading zero, 6NOV26
         Object idDate = ((String)this.convertExpireDateToMarketIdDate(expiryDate));
         if (((String)idDate).startsWith("0"))

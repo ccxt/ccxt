@@ -1129,12 +1129,16 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
             String messageHash = ((name + "@") + this.safeString(marketIds, i, ""));
             if (!(this.orderbooks.containsKey(symbol)))
             {
-                Object subscription = this.safeValue(client.subscriptions, messageHash);
-                Object method = this.safeValue(subscription, "method");
+                Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, new HashMap<String, Object>() {{}});
+                String method = this.safeString(subscription, "method");
                 if (!java.util.Objects.equals(method, null))
                 {
-                    Helpers.callDynamically(this, method, new Object[] {client, message, subscription});
-                } else if (!java.util.Objects.equals(subscription, null))
+                    switch (method)
+                    {
+                        case "handleOrderBookSubscription" -> this.handleOrderBookSubscription(client, message, subscription);
+                        case null, default -> throw new RuntimeException("Method not found: " + method + " with 3 args on " + this.getClass().getName());
+                    }
+                } else if (!java.util.Objects.equals(this.safeValue(client.subscriptions, messageHash), null))
                 {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly

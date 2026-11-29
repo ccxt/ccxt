@@ -1069,7 +1069,7 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
                         HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
                         mapLiteral3.put("status", status);
                         mapLiteral3.put("info", info);
-                        Helpers.addElementToObject(orders, i, this.extend(currentOrder, mapLiteral3));
+                        orders.set(i, this.extend(currentOrder, mapLiteral3));
                         client.resolve(orders, messageHash);
                         client.resolve(orders, ((messageHash + ":") + this.safeString(currentOrder, "symbol", "")));
                         break;

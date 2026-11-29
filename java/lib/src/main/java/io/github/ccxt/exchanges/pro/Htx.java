@@ -2580,10 +2580,15 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         Map<String, Object> subscription = this.safeDict(subscriptionsById, id, null);
         if (!java.util.Objects.equals(subscription, null))
         {
-            Object method = this.safeValue(subscription, "method");
+            String method = this.safeString(subscription, "method");
             if (!java.util.Objects.equals(method, null))
             {
-                Helpers.callDynamically(this, method, new Object[] {client, message, subscription});
+                switch (method)
+                {
+                    case "handleOrderBookSnapshot" -> this.handleOrderBookSnapshot(client, message, subscription);
+                    case "handleOrderBookSubscription" -> this.handleOrderBookSubscription(client, message, subscription);
+                    case null, default -> throw new RuntimeException("Method not found: " + method + " with 3 args on " + this.getClass().getName());
+                }
             }
             // clean up
             if (client.subscriptions.containsKey(id))

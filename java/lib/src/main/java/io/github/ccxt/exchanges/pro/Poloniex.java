@@ -1342,7 +1342,9 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
                     {
                         String stringOrderCost = this.safeString(previousOrder.get("fee"), "cost");
                         String stringTradeCost = this.numberToString(this.safeNumber(trade.get("fee"), "cost", null));
-                        Helpers.addElementToObject(previousOrder.get("fee"), "cost", Precise.stringAdd(stringOrderCost, stringTradeCost));
+                        previousOrder.put("fee", this.extend(this.safeDict(previousOrder, "fee", new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
+    put( "cost", Precise.stringAdd(stringOrderCost, stringTradeCost) );
+}}));
                     }
                     String rawState = this.safeString(order, "state");
                     String state = this.parseStatus(rawState);

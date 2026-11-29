@@ -1905,7 +1905,9 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
         {
             this.balance.put(type, new HashMap<String, Object>() {{}});
         }
-        Helpers.addElementToObject((this.balance == null ? null : ((Map<?, ?>)this.balance).get(type)), "info", data);
+        this.balance.put(type, this.extend(this.safeDict(this.balance, type, new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
+    put( "info", data );
+}}));
         Map<String, Object> balance = this.safeDict(this.balance, type, new HashMap<String, Object>() {{}});
         balance.put("timestamp", timestamp);
         balance.put("datetime", this.iso8601(timestamp));

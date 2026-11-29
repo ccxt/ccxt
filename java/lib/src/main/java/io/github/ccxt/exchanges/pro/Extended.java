@@ -206,15 +206,19 @@ public class Extended extends io.github.ccxt.exchanges.Extended
             this.extendExchangeOptions(defaultOptions);
             Map<String, Object> originalOptions = this.safeDict(this.options.get("ws"), "options", null);
             Map<String, Object> originalHeaders = this.safeDict(originalOptions, "headers", new HashMap<String, Object>() {{}});
-            Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("ws")), "options", this.extend(this.extend(new HashMap<String, Object>() {{}}, originalOptions), new HashMap<String, Object>() {{
-    put( "headers", Extended.this.extend(Extended.this.extend(new HashMap<String, Object>() {{
-        put( "User-Agent", ((Map<String, Object>)Extended.this.userAgents).get("chrome") );
-    }}, originalHeaders), new HashMap<String, Object>() {{
-        put( "X-Api-Key", Extended.this.apiKey );
+            this.options.put("ws", this.extend(this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
+    put( "options", Extended.this.extend(Extended.this.extend(new HashMap<String, Object>() {{}}, originalOptions), new HashMap<String, Object>() {{
+        put( "headers", Extended.this.extend(Extended.this.extend(new HashMap<String, Object>() {{
+            put( "User-Agent", ((Map<String, Object>)Extended.this.userAgents).get("chrome") );
+        }}, originalHeaders), new HashMap<String, Object>() {{
+            put( "X-Api-Key", Extended.this.apiKey );
+        }}) );
     }}) );
 }}));
             this.client(url);
-            Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("ws")), "options", originalOptions);
+            this.options.put("ws", this.extend(this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
+    put( "options", originalOptions );
+}}));
         }
         return (this.watch(url, messageHash, null, messageHash, subscription)).join();
 

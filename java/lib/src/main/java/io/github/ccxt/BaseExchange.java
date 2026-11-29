@@ -6358,7 +6358,9 @@ public Map<String, Object> describe()
             // default 'GTC' to true
             if (java.util.Objects.equals(this.safeBool(createOrder.get("timeInForce"), "GTC", null), null))
             {
-                Helpers.addElementToObject(createOrder.get("timeInForce"), "GTC", true);
+                createOrder.put("timeInForce", BaseExchange.this.extend(this.safeDict(createOrder, "timeInForce", new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
+    put( "GTC", true );
+}}));
             }
             featuresObj.put("createOrder", createOrder);
         }
@@ -7758,7 +7760,7 @@ public Map<String, Object> describe()
                     {
                         newRateFee.put("rate", rate);
                     }
-                    Helpers.addElementToObject((reduced == null || feeCurrencyCode == null ? null : reduced.get(feeCurrencyCode)), rateKey, newRateFee);
+                    reduced.get(feeCurrencyCode).put(rateKey, newRateFee);
                 }
             }
         }

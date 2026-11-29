@@ -9508,7 +9508,6 @@ public class Htx extends HtxApi
             String access = this.safeString(api, 1);
             String levelOneNestedPath = this.safeString(api, 2);
             String levelTwoNestedPath = this.safeString(api, 3);
-            Object hostname = null;
             Object hostnames = this.safeValue(this.urls.get("hostnames"), type);
             if (!(hostnames instanceof String))
             {
@@ -9518,7 +9517,7 @@ public class Htx extends HtxApi
                     hostnames = this.safeValue(hostnames, levelTwoNestedPath);
                 }
             }
-            hostname = hostnames;
+            String hostname = this.safeString(new ArrayList<Object>(Arrays.asList(hostnames)), 0, "");
             url = (url + this.implodeParams(path, parameters));
             if (java.util.Objects.equals(access, "public"))
             {
@@ -9571,7 +9570,7 @@ public class Htx extends HtxApi
                 }
                 String auth = this.urlencode(request, true).replaceFirst("%2c", "%2C"); // in c# it manually needs to be uppercased
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                Object content2 = new ArrayList<Object>(Arrays.asList(java.util.Objects.requireNonNullElse(method, "GET"), hostname, url, auth));
+                List<String> content2 = new ArrayList<String>(Arrays.asList(java.util.Objects.requireNonNullElse(method, "GET"), hostname, url, auth));
                 String payload = String.join("\n", (List<String>)content2); // eslint-disable-line quotes
                 String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256(), "base64");
                 auth = (auth + ("&" + this.urlencode(new HashMap<String, Object>() {{
@@ -9606,7 +9605,7 @@ public class Htx extends HtxApi
                     }};
                 }
             }
-            Object finalHostname = hostname; // java req
+            String finalHostname = hostname; // java req
             String baseApiUrl2 = this.safeString(this.urls.get("api"), type);
             if (java.util.Objects.equals(baseApiUrl2, null))
             {

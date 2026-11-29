@@ -340,7 +340,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         }
         if (java.util.Objects.equals(type, "linear"))
         {
-            return ((this.getWsUrl(type, "private") + "?listenKey=") + listenKey);
+            return ((this.getWsUrl("linear", "private") + "?listenKey=") + listenKey);
         }
         Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
         Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
@@ -367,11 +367,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
     public String getStockTickerFromSymbol(String symbol)
     {
         Map<String, Object> market = this.market(symbol);
-        String base = this.safeString2(market, "base", "id");
-        if (java.util.Objects.equals(base, null))
-        {
-            return null;
-        }
+        String base = this.safeString2(market, "base", "id", "");
         return base.toLowerCase();
     }
 
@@ -1483,10 +1479,14 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         String id = this.safeString(message, "id");
         Map<String,Object> subscriptionsById = this.indexBy(client.subscriptions, "id");
         Map<String, Object> subscription = this.safeDict(subscriptionsById, id, new HashMap<String, Object>() {{}});
-        Object method = this.safeValue(subscription, "method");
+        String method = this.safeString(subscription, "method");
         if (!java.util.Objects.equals(method, null))
         {
-            Helpers.callDynamically(this, method, new Object[] {client, message, subscription});
+            switch (method)
+            {
+                case "handleOrderBookSubscription" -> this.handleOrderBookSubscription(client, message, subscription);
+                case null, default -> throw new RuntimeException("Method not found: " + method + " with 3 args on " + this.getClass().getName());
+            }
         }
         Boolean isUnSubMessage = this.safeBool(subscription, "unsubscribe", false);
         if (Boolean.TRUE.equals(isUnSubMessage))
@@ -2997,7 +2997,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> paramsSubType = subTypeparamsSubTypeVariable.second();
         // use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         Boolean isOptionMarkPrice = (Boolean.TRUE.equals(isMarkPrice) && java.util.Objects.equals(marketType, "option"));
-        String rawMarketType = null;
+        String rawMarketType = "spot";
         if (java.util.Objects.equals(marketType, "option"))
         {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
@@ -3011,7 +3011,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             rawMarketType = "inverse";
         } else if (java.util.Objects.equals(marketType, "spot"))
         {
-            rawMarketType = marketType;
+            rawMarketType = "spot";
         } else
         {
             throw new NotSupported((((this.id + " ") + methodName) + "() does not support options markets")) ;
@@ -7181,14 +7181,43 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         // user subscription wraps message in subscriptionId and event
         String id = this.safeString(messageValue, "id");
         Map<String, Object> subscriptions = this.safeDict(client.subscriptions, id, null);
-        Object method = this.safeValue(subscriptions, "method");
+        String method = this.safeString(subscriptions, "method");
         if (!java.util.Objects.equals(method, null))
         {
-            Helpers.callDynamically(this, method, new Object[] {client, messageValue});
+            switch (method)
+            {
+                case "handleAccountStatusWs" -> this.handleAccountStatusWs(client, messageValue);
+                case "handleAcountUpdate" -> this.handleAcountUpdate(client, messageValue);
+                case "handleBalance" -> this.handleBalance(client, messageValue);
+                case "handleBalanceWs" -> this.handleBalanceWs(client, messageValue);
+                case "handleBidsAsks" -> this.handleBidsAsks(client, messageValue);
+                case "handleEditOrderWs" -> this.handleEditOrderWs(client, messageValue);
+                case "handleEventStreamTerminated" -> this.handleEventStreamTerminated(client, messageValue);
+                case "handleFetchOHLCV" -> this.handleFetchOHLCV(client, messageValue);
+                case "handleFetchOrderBook" -> this.handleFetchOrderBook(client, messageValue);
+                case "handleLiquidation" -> this.handleLiquidation(client, messageValue);
+                case "handleMarkPrices" -> this.handleMarkPrices(client, messageValue);
+                case "handleOHLCV" -> this.handleOHLCV(client, messageValue);
+                case "handleOptionsAccountUpdate" -> this.handleOptionsAccountUpdate(client, messageValue);
+                case "handleOrderBook" -> this.handleOrderBook(client, messageValue);
+                case "handleOrderBookSubscription" -> this.handleOrderBookSubscription(client, messageValue, new HashMap<String, Object>());
+                case "handleOrderUpdate" -> this.handleOrderUpdate(client, messageValue);
+                case "handleOrderWs" -> this.handleOrderWs(client, messageValue);
+                case "handleOrdersWs" -> this.handleOrdersWs(client, messageValue);
+                case "handlePositionsWs" -> this.handlePositionsWs(client, messageValue);
+                case "handleStockPrice" -> this.handleStockPrice(client, messageValue);
+                case "handleStockQuote" -> this.handleStockQuote(client, messageValue);
+                case "handleTickerWs" -> this.handleTickerWs(client, messageValue);
+                case "handleTickers" -> this.handleTickers(client, messageValue);
+                case "handleTrade" -> this.handleTrade(client, messageValue);
+                case "handleTradesWs" -> this.handleTradesWs(client, messageValue);
+                case "handleUserDataStreamSubscribe" -> this.handleUserDataStreamSubscribe(client, messageValue);
+                case null, default -> throw new RuntimeException("Method not found: " + method + " with 2 args on " + this.getClass().getName());
+            }
             return;
         }
         // handle other APIs
-        Map<String, Object> methods = new HashMap<String, Object>() {{
+        Map<String, String> methods = new HashMap<String, String>() {{
             put( "depthUpdate", "handleOrderBook");
             put( "trade", "handleTrade");
             put( "aggTrade", "handleTrade");
@@ -7232,7 +7261,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             String arrayEvent = this.safeString(arrayMessage, "e", "");
             eventVar = (arrayEvent + "@arr");
         }
-        method = this.safeValue(methods, eventVar);
+        method = methods.get(eventVar);
         if (java.util.Objects.equals(method, null))
         {
             String requestId = this.safeString(messageValue, "id");
@@ -7258,7 +7287,36 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             }
         } else
         {
-            Helpers.callDynamically(this, method, new Object[] {client, messageValue});
+            switch (method)
+            {
+                case "handleAccountStatusWs" -> this.handleAccountStatusWs(client, messageValue);
+                case "handleAcountUpdate" -> this.handleAcountUpdate(client, messageValue);
+                case "handleBalance" -> this.handleBalance(client, messageValue);
+                case "handleBalanceWs" -> this.handleBalanceWs(client, messageValue);
+                case "handleBidsAsks" -> this.handleBidsAsks(client, messageValue);
+                case "handleEditOrderWs" -> this.handleEditOrderWs(client, messageValue);
+                case "handleEventStreamTerminated" -> this.handleEventStreamTerminated(client, messageValue);
+                case "handleFetchOHLCV" -> this.handleFetchOHLCV(client, messageValue);
+                case "handleFetchOrderBook" -> this.handleFetchOrderBook(client, messageValue);
+                case "handleLiquidation" -> this.handleLiquidation(client, messageValue);
+                case "handleMarkPrices" -> this.handleMarkPrices(client, messageValue);
+                case "handleOHLCV" -> this.handleOHLCV(client, messageValue);
+                case "handleOptionsAccountUpdate" -> this.handleOptionsAccountUpdate(client, messageValue);
+                case "handleOrderBook" -> this.handleOrderBook(client, messageValue);
+                case "handleOrderBookSubscription" -> this.handleOrderBookSubscription(client, messageValue, new HashMap<String, Object>());
+                case "handleOrderUpdate" -> this.handleOrderUpdate(client, messageValue);
+                case "handleOrderWs" -> this.handleOrderWs(client, messageValue);
+                case "handleOrdersWs" -> this.handleOrdersWs(client, messageValue);
+                case "handlePositionsWs" -> this.handlePositionsWs(client, messageValue);
+                case "handleStockPrice" -> this.handleStockPrice(client, messageValue);
+                case "handleStockQuote" -> this.handleStockQuote(client, messageValue);
+                case "handleTickerWs" -> this.handleTickerWs(client, messageValue);
+                case "handleTickers" -> this.handleTickers(client, messageValue);
+                case "handleTrade" -> this.handleTrade(client, messageValue);
+                case "handleTradesWs" -> this.handleTradesWs(client, messageValue);
+                case "handleUserDataStreamSubscribe" -> this.handleUserDataStreamSubscribe(client, messageValue);
+                case null, default -> throw new RuntimeException("Method not found: " + method + " with 2 args on " + this.getClass().getName());
+            }
         }
     }
 }

@@ -3087,7 +3087,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         String messageHash = requestIdResolved;
         Long time = this.seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        String signatureString = String.join("\n", (List<String>)(List)new ArrayList<Object>(Arrays.asList(eventVar, channel, this.json(reqParams), String.valueOf(time)))); // eslint-disable-line quotes
+        String channelString = this.safeString(new ArrayList<Object>(Arrays.asList(channel)), 0, "");
+        Object signatureParts = new ArrayList<Object>(Arrays.asList(eventVar, channelString, this.json(reqParams), String.valueOf(time)));
+        String signatureString = String.join("\n", (List<String>)signatureParts); // eslint-disable-line quotes
         String signature = this.hmac(this.encode(signatureString), this.encode(this.secret), sha512(), "hex");
         Map<String, Object> payload = new HashMap<String, Object>() {{
             put( "req_id", requestIdResolved );

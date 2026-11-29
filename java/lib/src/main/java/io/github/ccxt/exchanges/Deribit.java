@@ -850,9 +850,9 @@ public class Deribit extends DeribitApi
             base = this.safeString(optionParts, 0, "");
             expiry = this.convertMarketIdExpireDate(this.safeString(optionParts, 1));
         }
-        if (java.util.Objects.equals(base, null))
+        if ((java.util.Objects.equals(base, null)) || (java.util.Objects.equals(expiry, null)))
         {
-            throw new ExchangeError((this.id + " createExpiredOptionMarket() missing base")) ;
+            throw new ExchangeError((this.id + " createExpiredOptionMarket() missing base or expiry")) ;
         }
         // the slash form of a usdc instrument carries its settlement currency in the base
         String baseSuffix = "";
