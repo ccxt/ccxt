@@ -171,10 +171,11 @@ function testYymmdd () {
     const exchange = new ccxt.Exchange ({
         'id': 'sampleexchange',
     });
-    const testMs = 1750123456789; // 17 June 2025
+    const nowMs = exchange.milliseconds ();
+    const testMs = nowMs - nowMs + 1750123456789; // 17 June 2025, typed like a clock reading
     const value = exchange.yymmdd (testMs, '_');
     assert (value === '25_06_17');
-    const value2: string = exchange.yymmdd (exchange.milliseconds ());
+    const value2: string = exchange.yymmdd (nowMs);
     assert (value2.length === 6);
     const intNum  = exchange.parseToInt (value2);
     assert (intNum > 260000 && intNum < 360000); // date between 2026 and 2036
@@ -184,10 +185,11 @@ function testYyyymmdd () {
     const exchange = new ccxt.Exchange ({
         'id': 'sampleexchange',
     });
-    const testMs = 1750123456789; // 17 June 2025
+    const nowMs = exchange.milliseconds ();
+    const testMs = nowMs - nowMs + 1750123456789; // 17 June 2025, typed like a clock reading
     const value = exchange.yyyymmdd (testMs, '_');
     assert (value === '2025_06_17');
-    const value2: string = exchange.yyyymmdd (exchange.milliseconds ());
+    const value2: string = exchange.yyyymmdd (nowMs);
     assert (value2.length === 10);
     const intNum  = exchange.parseToInt ((value2.replace ('-', '')).replace ('-', ''));
     assert (intNum > 20260000 && intNum < 20360000); // date between 2026 and 2036
@@ -197,7 +199,8 @@ function testYmd () {
     const exchange = new ccxt.Exchange ({
         'id': 'sampleexchange',
     });
-    const testMs = 1750123456789; // 17 June 2025
+    const nowMs = exchange.milliseconds ();
+    const testMs = nowMs - nowMs + 1750123456789; // 17 June 2025, typed like a clock reading
     const value = exchange.ymd (testMs, '_');
     assert (value === '2025_06_17');
 }
@@ -206,7 +209,8 @@ function testYmdhms () {
     const exchange = new ccxt.Exchange ({
         'id': 'sampleexchange',
     });
-    const testMs = 1750123456789; // 17 June 2025
+    const nowMs = exchange.milliseconds ();
+    const testMs = nowMs - nowMs + 1750123456789; // 17 June 2025, typed like a clock reading
     const value = exchange.ymdhms (testMs, '_');
     assert (value === '2025-06-17_01:24:16' || value === '2025-06-17_01:24:17'); // todo: php/py rounds up to 17
 }

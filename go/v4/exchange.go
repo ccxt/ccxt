@@ -2097,6 +2097,10 @@ func (this *BaseExchange) newWsClient(url any) *WSClient {
 	)
 	var proxyUrl string = this.getWsProxy()
 	client := NewWSClient(url.(string), this.WsDispatch, this.DerivedExchange.OnError, this.DerivedExchange.OnClose, this.DerivedExchange.OnConnected, proxyUrl, options)
+	// the streaming / ws options may override the default ping-pong rate
+	if keepAlive := this.SafeInteger(options, "keepAlive"); keepAlive != nil {
+		client.SetKeepAlive(keepAlive)
+	}
 
 	return client
 }

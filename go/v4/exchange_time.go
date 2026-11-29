@@ -158,8 +158,7 @@ func (this *BaseExchange) Iso8601(ts any) *string {
 // 	return date.Format("2006-01-02" + infix.(string) + "15:04:05")
 // }
 
-func (this *BaseExchange) Ymdhms(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Ymdhms(ts *int64, args ...any) string {
 	infix := GetArg(args, 0, nil)
 	if infix == nil {
 		infix = " "
@@ -167,14 +166,13 @@ func (this *BaseExchange) Ymdhms(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("2006-01-02" + infix.(string) + "15:04:05")
 }
 
 // yyyymmdd converts a timestamp to a formatted date string "yyyy-MM-dd".
-func (this *BaseExchange) Yyyymmdd(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Yyyymmdd(ts *int64, args ...any) string {
 	infix := GetArg(args, 0, nil)
 	if infix == nil {
 		infix = "-"
@@ -182,14 +180,13 @@ func (this *BaseExchange) Yyyymmdd(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("2006" + infix.(string) + "01" + infix.(string) + "02")
 }
 
 // yymmdd converts a timestamp to a formatted date string "yy-MM-dd".
-func (this *BaseExchange) Yymmdd(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Yymmdd(ts *int64, args ...any) string {
 	infix := GetArg(args, 0, nil)
 	if infix == nil {
 		infix = ""
@@ -197,14 +194,13 @@ func (this *BaseExchange) Yymmdd(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("06" + infix.(string) + "01" + infix.(string) + "02")
 }
 
 // ymd converts a timestamp to a formatted date string "yyyy-MM-dd".
-func (this *BaseExchange) Ymd(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Ymd(ts *int64, args ...any) string {
 	infix := GetArg(args, 1, nil)
 	if infix == nil {
 		infix = "-"
@@ -212,7 +208,7 @@ func (this *BaseExchange) Ymd(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("2006" + infix.(string) + "01" + infix.(string) + "02")
 }

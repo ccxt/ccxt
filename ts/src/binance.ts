@@ -14525,10 +14525,11 @@ export default class binance extends Exchange {
         const request: Dict = {};
         if (this.safeBool (market, 'option', false)) {
             request['underlyingAsset'] = market['baseId'];
-            if (this.safeInteger (market, 'expiry') === undefined) {
+            const expiry = this.safeInteger (market, 'expiry');
+            if (expiry === undefined) {
                 throw new NotSupported (this.id + ' fetchOpenInterest does not support ' + symbol);
             }
-            request['expiration'] = this.yymmdd (market['expiry']);
+            request['expiration'] = this.yymmdd (expiry);
         } else {
             request['symbol'] = market['id'];
         }

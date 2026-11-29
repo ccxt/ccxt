@@ -994,7 +994,8 @@ export default class ndax extends Exchange {
         const now = this.milliseconds ();
         if (since === undefined) {
             if (limit !== undefined) {
-                request['FromDate'] = this.ymdhms (now - duration * limit * 1000);
+                const fromMs = now - duration * limit * 1000;
+                request['FromDate'] = this.ymdhms (fromMs);
                 request['ToDate'] = this.ymdhms (now);
             }
         } else {
@@ -1002,7 +1003,8 @@ export default class ndax extends Exchange {
             if (limit === undefined) {
                 request['ToDate'] = this.ymdhms (now);
             } else {
-                request['ToDate'] = this.ymdhms (this.sum (since, duration * limit * 1000));
+                const toMs = this.sum (since, duration * limit * 1000);
+                request['ToDate'] = this.ymdhms (toMs);
             }
         }
         const response = await this.publicGetGetTickerHistory (this.extend (request, params));

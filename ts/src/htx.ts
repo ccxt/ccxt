@@ -7649,7 +7649,8 @@ export default class htx extends Exchange {
             url += '/' + this.implodeParams (path, params);
             if (apiName === 'private' || apiName === 'v2Private') {
                 this.checkRequiredCredentials ();
-                const timestamp = this.ymdhms (this.nonce (), 'T');
+                const signMs = this.nonce ();
+                const timestamp = this.ymdhms (signMs, 'T');
                 let request: Dict = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
@@ -7737,7 +7738,8 @@ export default class htx extends Exchange {
                         }
                     }
                 }
-                const timestamp = this.ymdhms (this.nonce (), 'T');
+                const signMs = this.nonce ();
+                const timestamp = this.ymdhms (signMs, 'T');
                 let request: Dict = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
