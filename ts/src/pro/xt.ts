@@ -216,6 +216,9 @@ export default class xt extends xtRest {
                 subscribe['listenKey'] = await this.getListenKey (isContract);
             } else {
                 const listenKey = await this.getListenKey (isContract);
+                if (listenKey === undefined) {
+                    throw new AuthenticationError (this.id + ' subscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 subscribe['params'] = [ param ];
             }
@@ -276,6 +279,9 @@ export default class xt extends xtRest {
                 unsubscribe['listenKey'] = await this.getListenKey (isContract);
             } else {
                 const listenKey = await this.getListenKey (isContract);
+                if (listenKey === undefined) {
+                    throw new AuthenticationError (this.id + ' unSubscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 unsubscribe['params'] = [ param ];
             }

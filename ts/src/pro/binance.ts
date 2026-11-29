@@ -325,12 +325,9 @@ export default class binance extends binanceRest {
         return baseUrl;
     }
 
-    getStockTickerFromSymbol (symbol: Str): Str {
+    getStockTickerFromSymbol (symbol: Str): string {
         const market = this.market (symbol);
-        const base = this.safeString2 (market, 'base', 'id');
-        if (base === undefined) {
-            return undefined;
-        }
+        const base: string = this.safeString2 (market, 'base', 'id', '');
         return base.toLowerCase ();
     }
 

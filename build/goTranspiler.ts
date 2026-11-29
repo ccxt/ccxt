@@ -13794,6 +13794,11 @@ function goAddStringLocals (fn: string, masked: string, fileIndex: GoFileAddInde
     goRowStringLocals (fn, masked, fileIndex).forEach ((n: string) => { out.add (n); });
     goAddIntLocals (masked, fileIndex).forEach ((n: string) => { out.add ('#i:' + n); });
     goOnceTypedLocals (masked, fileIndex, '\\[\\]string', true).forEach ((n: string) => { out.add ('#s:' + n); });
+    // an unwritten `*BaseExchange` parameter: its identity fields are the Go `string` fields `this.<F>` reads
+    const peerBrace = masked.indexOf ('{');
+    for (const p of masked.slice (0, peerBrace < 0 ? masked.length : peerBrace).matchAll (/[(,]\s*(\w+) \*(?:ccxt\.)?BaseExchange(?=[,)])/g)) {
+        if (!new RegExp ('(?<![\\w.])' + p[1] + '\\s*:?=(?!=)').test (masked)) { out.add ('#x:' + p[1]); }
+    }
     return out;
 }
 
@@ -13825,6 +13830,8 @@ function goAddStringLeaf (text: string, masked: string, locals: Set<string>, ove
     if (goStringAddLeaf (t, mt, locals, overridden)) { return true; }
     const field = t.match (/^this\.(\w+)$/);
     if (field) { return goAddStringFields ().has (field[1]); }
+    const peer = t.match (/^(\w+)\.(\w+)$/);
+    if (peer) { return locals.has ('#x:' + peer[1]) && goAddStringFields ().has (peer[2]); }
     const call = t.match (/^(this\.(\w+)|(ccxt\.)?ToString)\(/);
     if (call && goMatchingCloseText (mt, mt.indexOf ('(')) === mt.length - 1) { return (call[2] === undefined) || (goAddStringMethods ().has (call[2]) && !overridden.has (call[2])); }
     if (t.startsWith ('(') && goMatchingCloseText (mt, 0) === mt.length - 1) { return goAddStringSum (t.slice (1, -1), mt.slice (1, -1), locals, overridden) !== null; }
@@ -16993,6 +17000,9 @@ function goStringAddLeafSelfTest (ok: SelfTestOk): void {
     ok (f ('\treturn Add("0x", this.ReadDhParam(p))\n').indexOf ('return "0x" + this.ReadDhParam(p)') >= 0, 'ReadDhParam is a string');
     ok (f ('\tvar xs []string = this.G()\n\treturn Add("a", xs[i])\n').indexOf ('return "a" + xs[i]') >= 0, '[]string element is a string');
     ok (f ('\tvar xs []any = this.G()\n\treturn Add("a", xs[i])\n').indexOf ('Add("a", xs[i])') >= 0, '[]any element keeps Add');
+    ok (f ('\treturn Add(Add(this.Id+" (got ", other.Id), ")")\n', 'other *BaseExchange').indexOf ('return this.Id + " (got " + other.Id + ")"') >= 0, 'peer exchange Id is a string');
+    ok (f ('\treturn Add("a", other.Id)\n', 'other any').indexOf ('Add("a", other.Id)') >= 0, 'untyped peer keeps Add');
+    ok (f ('\tother = nil\n\treturn Add("a", other.Id)\n', 'other *BaseExchange').indexOf ('Add("a", other.Id)') >= 0, 'rewritten peer keeps Add');
     const acct = 'func (this *X) ParseAccountType(account string) *string {\n\tvar m map[string]any = map[string]any{}\n\treturn this.SafeString(m, account, account)\n}\n\n';
     ok (f ('\tvar a *string = this.ParseAccountType(x)\n\treturn Add("a", a)\n', 'x string', acct).indexOf ('return "a" + *a') >= 0, 'string-defaulted producer derefs');
     ok (f ('\tvar a *string = this.ParseAccountType(x)\n\treturn Add("a", a)\n', 'x string', acct.replace ('account, account)', 'account)')).indexOf ('Add("a", a)') >= 0, 'producer without default keeps Add');
