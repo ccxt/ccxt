@@ -3170,9 +3170,9 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        var fieldsqueryVariable = this.handleOptionAndParams(parameters, "fetchTickers", "fields");
-        var fields = ((IList<object>) fieldsqueryVariable)[0];
-        var query = ((IList<object>) fieldsqueryVariable)[1];
+        IList<object> fieldsqueryVariable = (IList<object>)this.handleOptionAndParams(parameters, "fetchTickers", "fields");
+        var fields = fieldsqueryVariable[0];
+        IDictionary<string, object> query = ((IDictionary<string, object>)fieldsqueryVariable[1]);
         List<object> fieldsList = this.safeStringList(new List<object>() {fields}, new List<object>() {0});
         string fieldsString = "";
         if ((fieldsList != null))
@@ -3214,7 +3214,7 @@ public partial class interactivebrokers : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} the raw snapshot items
      */
-    public async virtual Task<List<object>> ibkrFetchSnapshot(IList<object> symbols, object fields, IList<object> readyFields, object parameters = null)
+    public async virtual Task<List<object>> ibkrFetchSnapshot(IList<object> symbols, object fields, IList<object> readyFields, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> conids = new List<object>() {};

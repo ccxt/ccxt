@@ -293,6 +293,10 @@ public partial class independentreserve : ccxt.independentreserve
         string digits = padded.Replace(".", (string)"");
         // remove leading zeros
         string? result = this.numberToString(this.parseNumber(digits));
+        if ((result == null))
+        {
+            return "";
+        }
         return result;
     }
 

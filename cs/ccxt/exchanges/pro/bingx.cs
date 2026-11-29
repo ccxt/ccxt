@@ -1418,11 +1418,15 @@ public partial class bingx : ccxt.bingx
             messageHash = ("::" + String.Join(",", symbolsNormalized.ToArray()));
         }
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchPositions", market, parameters, "swap");
-        string type = (string)typeparamsMarketTypeVariable[0];
+        string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
         IList<object> subTypeparamsSubTypeVariable = (IList<object>)this.handleSubTypeAndParams("watchPositions", market, paramsMarketType, "linear");
         string? subType = (string)subTypeparamsSubTypeVariable[0];
         IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)subTypeparamsSubTypeVariable[1]);
+        if ((type == null))
+        {
+            throw new NotSupported ((this.id + " watchPositions could not resolve the market type")) ;
+        }
         if ((type == "spot"))
         {
             throw new NotSupported ((this.id + " watchPositions is not supported for spot markets")) ;

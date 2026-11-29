@@ -1426,14 +1426,12 @@ public partial class sxbet : PredictionExchange
         string? orderId = this.safeString2(order, "id", "orderId");
         string marketHash = this.safeString(order, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(order, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (isBettingOutcomeOne != true)
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId, market);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
@@ -1711,14 +1709,12 @@ public partial class sxbet : PredictionExchange
         //
         string marketHash = this.safeString(fill, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(fill, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (isBettingOutcomeOne != true)
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId, market);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
@@ -1881,14 +1877,12 @@ public partial class sxbet : PredictionExchange
         //
         string marketHash = this.safeString(raw, "marketHash", "");
         bool? isOutcomeOneMaxWin = this.safeBool(raw, "isOutcomeOneMaxWin", true);
-        string? outcomeId = null;
-        if ((isOutcomeOneMaxWin == true))
+        string outcomeSuffix = "";
+        if (isOutcomeOneMaxWin != true)
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
@@ -2000,14 +1994,12 @@ public partial class sxbet : PredictionExchange
         //
         string marketHash = this.safeString(trade, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(trade, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (isBettingOutcomeOne != true)
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId, market);
         IDictionary<string, object> settlement = this.safeDict(trade, "settlement", new Dictionary<string, object>() {});
         Int64? winner = this.safeInteger(settlement, "outcome");
@@ -2930,14 +2922,12 @@ public partial class sxbet : PredictionExchange
     {
         string marketHash = this.safeString(trade, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(trade, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (isBettingOutcomeOne != true)
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";

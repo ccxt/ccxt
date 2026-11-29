@@ -804,8 +804,16 @@ public partial class poloniex : ccxt.poloniex
         if (!((this.balance != null && this.balance.ContainsKey("info"))))
         {
             this.balance["info"] = (response != null && response.ContainsKey("info") ? response["info"] : null);
-            this.balance["timestamp"] = this.safeInteger(response, "timestamp");
-            this.balance["datetime"] = this.safeString(response, "datetime");
+            Int64? snapshotTimestamp = this.safeInteger(response, "timestamp");
+            if ((snapshotTimestamp != null))
+            {
+                this.balance["timestamp"] = snapshotTimestamp;
+            }
+            string? snapshotDatetime = this.safeString(response, "datetime");
+            if ((snapshotDatetime != null))
+            {
+                this.balance["datetime"] = snapshotDatetime;
+            }
         }
         this.balance = this.safeBalance(this.balance);
         // don't remove the future from the .futures cache

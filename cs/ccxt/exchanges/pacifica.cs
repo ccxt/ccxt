@@ -1171,7 +1171,8 @@ public partial class pacifica : Exchange
         //   "error": null,
         //   "code": null
         // }
-        return this.parseAccountSettings(this.safeList(response, "data", new List<object>() {}));
+        List<object> settings = this.safeList(response, "data", new List<object>() {});
+        return this.parseAccountSettings(settings);
     }
 
     public async virtual Task loadAccountSettings(bool? refresh = null, IDictionary<string, object>? parameters = null)
@@ -4279,12 +4280,12 @@ public partial class pacifica : Exchange
                 result[(string)key] = this.sortJsonKeys((valueCopy != null && key != null && valueCopy.ContainsKey(key) ? valueCopy[key] : null));
             }
             return result;
-        } else if ((value is System.Collections.IList hxList175389 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        } else if ((value is System.Collections.IList hxList175424 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             List<object> sortedList = new List<object>() {};
-            for (int i = 0; i < hxList175389.Count; i++)
+            for (int i = 0; i < hxList175424.Count; i++)
             {
-                sortedList.Add(this.sortJsonKeys(hxList175389[i]));
+                sortedList.Add(this.sortJsonKeys(hxList175424[i]));
             }
             return sortedList;
         } else

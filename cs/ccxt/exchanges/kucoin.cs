@@ -6523,12 +6523,11 @@ public partial class kucoin : Exchange
                     { "type", "contract" },
                 });
             }
-            Dictionary<string, object> paginatedMethods = new Dictionary<string, object>() {
-                { "active", "fetchOpenOrders" },
-                { "open", "fetchOpenOrders" },
-            };
-            string? paginatedMethod = this.safeString(paginatedMethods, status, "fetchClosedOrders");
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic(paginatedMethod, symbol, since, limit, paramsContract));
+            if (((status == "active")) || ((status == "open")))
+            {
+                return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOpenOrders", symbol, since, limit, paramsContract));
+            }
+            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchClosedOrders", symbol, since, limit, paramsContract));
         }
         bool? trigger = this.safeBool2(paramsPaginate, "stop", "trigger");
         Int64? until = this.safeInteger(paramsPaginate, "until");
@@ -6655,7 +6654,22 @@ public partial class kucoin : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOrdersByStatus", symbol, since, limit, paramsPaginate, maxLimit));
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            Dictionary<string, object> paramsUtaPaginate = this.extend(paramsPaginate, new Dictionary<string, object>() {
+                { "paginate", false },
+                { "uta", true },
+            });
+            if ((symbol == null))
+            {
+                paramsUtaPaginate = this.extend(paramsUtaPaginate, new Dictionary<string, object>() {
+                    { "type", this.safeString(paramsPaginate, "marketType") },
+                });
+            }
+            if (((status == "active")) || ((status == "open")))
+            {
+                return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOpenOrders", symbol, since, limit, paramsUtaPaginate, maxLimit));
+            }
+            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchClosedOrders", symbol, since, limit, paramsUtaPaginate, maxLimit));
         }
         string accountMode = "unified";
         (string?, IDictionary<string, object>) accountModeOptionparamsAccountModeVariable = this.handleOptionStringAndParams(paramsPaginate, "fetchUtaOrdersByStatus", "accountMode", accountMode);

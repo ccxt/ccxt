@@ -1979,13 +1979,10 @@ public partial class kalshi : PredictionExchange
         }
         bool tickerMissing = ((ticker == null));
         bool useHeldYesTicker = (heldYes || tickerMissing);
-        string? heldTicker = null;
-        if (useHeldYesTicker)
+        string? heldTicker = ticker;
+        if (!useHeldYesTicker)
         {
-            heldTicker = ticker;
-        } else
-        {
-            heldTicker = ((ticker == null ? null : ticker + "-NO"));
+            heldTicker = (this.safeString(settlement, "ticker", "") + "-NO");
         }
         IDictionary<string, object> mkt = this.safeOutcome(heldTicker, market);
         // which leg won; market_result is yes or no

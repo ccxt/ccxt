@@ -5871,13 +5871,16 @@ public partial class bybit : Exchange
         IDictionary<string, object> retInfo = this.safeDict(response, "retExtInfo", new Dictionary<string, object>() {});
         List<object> codes = this.safeList(retInfo, "list", new List<object>() {});
         // extend the error with the unsuccessful orders
-        for (int i = 0; i < codes.Count; i++)
+        List<object> rows = new List<object>() {};
+        for (int i = 0; i < data.Count; i++)
         {
-            object code = codes[i];
-            Int64? retCode = this.safeInteger(code, "code");
+            Int64? retCode = this.safeInteger(this.safeDict(codes, i), "code");
             if ((retCode != 0))
             {
-                ((List<object>)data)[Convert.ToInt32(i)] = this.extend((data != null && i < data.Count ? data[i] : null), code);
+                rows.Add(this.extend(data[i], this.safeDict(codes, i, new Dictionary<string, object>() {})));
+            } else
+            {
+                rows.Add(data[i]);
             }
         }
         //
@@ -5917,7 +5920,7 @@ public partial class bybit : Exchange
         //     "time":1698075516029
         // }
         //
-        return this.parseOrders(data);
+        return this.parseOrders(rows);
     }
 
     public virtual Dictionary<string, object> editOrderRequest(string? id, string? symbol, string? type, string? side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
@@ -6110,13 +6113,16 @@ public partial class bybit : Exchange
         IDictionary<string, object> retInfo = this.safeDict(response, "retExtInfo", new Dictionary<string, object>() {});
         List<object> codes = this.safeList(retInfo, "list", new List<object>() {});
         // extend the error with the unsuccessful orders
-        for (int i = 0; i < codes.Count; i++)
+        List<object> rows = new List<object>() {};
+        for (int i = 0; i < data.Count; i++)
         {
-            object code = codes[i];
-            Int64? retCode = this.safeInteger(code, "code");
+            Int64? retCode = this.safeInteger(this.safeDict(codes, i), "code");
             if ((retCode != 0))
             {
-                ((List<object>)data)[Convert.ToInt32(i)] = this.extend((data != null && i < data.Count ? data[i] : null), code);
+                rows.Add(this.extend(data[i], this.safeDict(codes, i, new Dictionary<string, object>() {})));
+            } else
+            {
+                rows.Add(data[i]);
             }
         }
         //
@@ -6154,7 +6160,7 @@ public partial class bybit : Exchange
         //     "time": 1672222808060
         // }
         //
-        return this.parseOrders(data);
+        return this.parseOrders(rows);
     }
 
     public virtual Dictionary<string, object> cancelOrderRequest(string? id, string symbol = null, IDictionary<string, object> parameters = null)

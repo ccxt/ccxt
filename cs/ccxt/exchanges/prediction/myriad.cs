@@ -4044,12 +4044,12 @@ public partial class myriad : PredictionExchange
         List<object> resolvedSymbols = new List<object>() {};
         for (int i = 0; i < symbolsLength; i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome(this.safeString(outcomes, i, ""));
+            IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
             string? networkId = this.safeString(info, "networkId", "");
             string? marketId = this.safeString(info, "marketId", "");
             string channel = ((("prices:" + networkId) + ":") + marketId);
-            resolvedSymbols.Add(this.safeOutcomeSymbol(this.safeString(outcomes, i, ""), outcomeObj));
+            resolvedSymbols.Add(this.safeOutcomeSymbol((outcomes != null && i < outcomes.Count ? outcomes[i] : null), outcomeObj));
             if (!(seenChannels.ContainsKey(channel)))
             {
                 seenChannels[(string)channel] = true;
@@ -4086,7 +4086,7 @@ public partial class myriad : PredictionExchange
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
         List<object> trades = ccxt.BaseExchange.FromTradeList(await this.WatchTrades(outcome, since, limit, parameters));
-        List<object> ohlcvc = this.buildOHLCVC(this.toArray(((object)trades)),timeframeVar, 0L, 2147483647L);
+        List<object> ohlcvc = this.buildOHLCVC(trades,timeframeVar, 0L, 2147483647L);
         List<object> result = new List<object>() {};
         int ohlcvcLength = (ohlcvc?.Count ?? 0);
         for (int i = 0; i < ohlcvcLength; i++)

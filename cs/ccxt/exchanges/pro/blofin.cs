@@ -932,7 +932,7 @@ public partial class blofin : ccxt.blofin
         client.resolve(fundingRate, messageHash);
     }
 
-    public async virtual Task<T> watchMultipleWrapper<T>(bool? isPublic, object channelName, object callerMethodName, object symbolsArray = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> watchMultipleWrapper<T>(bool? isPublic, object channelName, object callerMethodName, IList<object> symbolsArray = null, IDictionary<string, object>? parameters = null)
     {
         // underlier method for all watch-multiple symbols
         parameters ??= new Dictionary<string, object>();
@@ -945,8 +945,8 @@ public partial class blofin : ccxt.blofin
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)callerMethodNameOptionparamsCallerMethodNameVariable[1]);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         bool isOHLCV = ((channelName is "candle"));
-        object symbolsRaw = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
-        IList<object> symbols = this.marketSymbols(this.toArray(symbolsRaw), null, true, true);
+        IList<object> symbolsRaw = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        IList<object> symbols = this.marketSymbols(symbolsRaw, null, true, true);
         IDictionary<string, object> firstMarket = null;
         string? firstSymbol = this.safeString(symbols, 0);
         if ((firstSymbol != null))

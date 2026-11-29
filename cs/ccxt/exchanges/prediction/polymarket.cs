@@ -1404,16 +1404,11 @@ public partial class polymarket : PredictionExchange
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         await this.loadOutcomes(outcomes);
-        List<object> targets = new List<object>() {};
-        for (int oi = 0; oi < (outcomes?.Count ?? 0); oi++)
-        {
-            targets.Add((outcomes != null && oi < outcomes.Count ? outcomes[oi] : null));
-        }
         Dictionary<string, object> outcomesByTokenId = new Dictionary<string, object>() {};
         List<object> tokenIds = new List<object>() {};
-        for (int i = 0; i < (targets?.Count ?? 0); i++)
+        for (int i = 0; i < (outcomes?.Count ?? 0); i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome(targets[i]);
+            IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
             string? tokenId = this.safeString(outcomeObj, "outcomeId");
             if (((tokenId != null)) && !(((tokenId != null) && outcomesByTokenId.ContainsKey(tokenId))))
             {
@@ -3378,7 +3373,7 @@ public partial class polymarket : PredictionExchange
             List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr152484 && ((hxArr152484 is IList<object>) || (hxArr152484 is not null && hxArr152484.GetType().IsGenericType && hxArr152484.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr152345 && ((hxArr152345 is IList<object>) || (hxArr152345 is not null && hxArr152345.GetType().IsGenericType && hxArr152345.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }
@@ -3761,7 +3756,7 @@ public partial class polymarket : PredictionExchange
             IDictionary<string, object> a = this.safeDict(rawAsks, j);
             asks.Add(new List<object> {this.safeNumber(a, "price"), this.safeNumber(a, "size")});
         }
-        IDictionary<string, object> outcomeObj = this.safeOutcome(outcome);
+        IDictionary<string, object> outcomeObj = this.safeOutcome(tokenId);
         (orderbook as IOrderBook).reset(new Dictionary<string, object>() {
             { "bids", bids },
             { "asks", asks },

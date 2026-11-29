@@ -638,7 +638,10 @@ public partial class htx : ccxt.htx
             }
             snapshot.nonce = ccxt.BaseExchange.StructInt64(nonce);
             Int64? snapshotTimestamp = this.safeInteger(message, "ts");
-            ((IDictionary<string,object>)subscription)["lastTimestamp"] = snapshotTimestamp;
+            if ((snapshotTimestamp != null))
+            {
+                ((IDictionary<string,object>)subscription)["lastTimestamp"] = snapshotTimestamp;
+            }
             Int64? snapshotLimit = this.safeInteger(subscription, "limit");
             ccxt.pro.OrderBook snapshotOrderBook = this.orderBook(ccxt.BaseExchange.FromOrderBook(snapshot), snapshotLimit);
             client.resolve(snapshotOrderBook, id);

@@ -4109,7 +4109,8 @@ public partial class bitfinex : Exchange
             string? interestSymbol = this.safeSymbol(this.safeString(this.safeList(interestRows, i, new List<object>() {}), 0), null, null, "swap");
             if ((interestSymbol != null))
             {
-                openInterests[(string)interestSymbol] = this.parseOpenInterestRow(this.safeList(interestRows, i, new List<object>() {}));
+                List<object> interestRow = this.safeList(interestRows, i, new List<object>() {});
+                openInterests[(string)interestSymbol] = this.parseOpenInterestRow(interestRow);
             }
         }
         return ccxt.BaseExchange.ToOpenInterests(this.indexBy(this.filterByArray(openInterests, "symbol", symbolsNormalized, false), "symbol"));
@@ -4249,7 +4250,8 @@ public partial class bitfinex : Exchange
         IList<object> historyRows = response;
         for (int i = 0; i < (historyRows?.Count ?? 0); i++)
         {
-            interests.Add(this.parseOpenInterestRow(this.safeList(historyRows, i, new List<object>() {}), market));
+            List<object> historyRow = this.safeList(historyRows, i, new List<object>() {});
+            interests.Add(this.parseOpenInterestRow(historyRow, market));
         }
         List<object> sortedInterests = this.sortBy(interests, "timestamp");
         return ccxt.BaseExchange.ToOpenInterestList(this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, "symbol"), since, limit));

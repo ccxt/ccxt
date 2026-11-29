@@ -3995,11 +3995,11 @@ public partial class deribit : Exchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         string? cursor = this.safeString(result, "continuation");
         List<object> settlements = this.safeList(result, "settlements", new List<object>() {});
-        object settlementsWithCursor = this.addPaginationCursorToResult(cursor, settlements);
-        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(this.toArray(settlementsWithCursor), market, since, limit));
+        IList<object> settlementsWithCursor = this.addPaginationCursorToResult(cursor, settlements);
+        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(settlementsWithCursor, market, since, limit));
     }
 
-    public virtual object addPaginationCursorToResult(string? cursor, IList<object> data)
+    public virtual IList<object> addPaginationCursorToResult(string? cursor, IList<object> data)
     {
         if ((cursor != null))
         {
