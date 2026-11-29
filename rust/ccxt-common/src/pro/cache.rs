@@ -147,6 +147,14 @@ impl CacheKey for Option<String> {
     fn strict(&self) -> Option<&str> { self.as_deref() }
     fn text(&self) -> std::borrow::Cow<'_, str> { self.as_deref().unwrap_or("null").into() }
 }
+impl CacheKey for &str {
+    fn strict(&self) -> Option<&str> { Some(self) }
+    fn text(&self) -> std::borrow::Cow<'_, str> { (*self).into() }
+}
+impl CacheKey for Option<&str> {
+    fn strict(&self) -> Option<&str> { *self }
+    fn text(&self) -> std::borrow::Cow<'_, str> { self.unwrap_or("null").into() }
+}
 
 /// Keyed access to a map of ws handles (`CacheMap`, `BookMap`), with the semantics the untyped
 /// dict had for the same key: `has` / `at` / `forget` match string keys only, `lookup` / `put` stringify.
