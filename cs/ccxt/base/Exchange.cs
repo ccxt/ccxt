@@ -519,7 +519,12 @@ public partial class BaseExchange
     }
     public int binaryLength(object binary)
     {
-        return getArrayLength(binary);
+        // callers pass a byte[] or the string `encode` hands back; anything else measures 0
+        if (binary is byte[] bytes)
+        {
+            return bytes.Length;
+        }
+        return (binary is string text) ? text.Length : 0;
     }
     // Spelled out (never the `dict` alias) so the generated overrides aligned to this signature copy
     // the same C# type token the classifier's type tables name.
