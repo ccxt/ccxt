@@ -5541,7 +5541,14 @@ export class BaseExchange {
                 const rateKey: string = (rate === undefined) ? '' : rate;
                 if (rateKey in reduced[feeCurrencyCode]) {
                     const previousCost = this.safeString (reduced[feeCurrencyCode][rateKey], 'cost');
-                    reduced[feeCurrencyCode][rateKey]['cost'] = Precise.stringAdd (previousCost, cost);
+                    const summedRateFee: Dict = {
+                        'currency': code,
+                        'cost': Precise.stringAdd (previousCost, cost),
+                    };
+                    if (rate !== undefined) {
+                        summedRateFee['rate'] = rate;
+                    }
+                    reduced[feeCurrencyCode][rateKey] = summedRateFee;
                 } else {
                     const newRateFee: Dict = {
                         'currency': code,
