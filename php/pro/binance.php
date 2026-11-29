@@ -309,7 +309,7 @@ class binance extends \ccxt\async\binance {
             throw new AuthenticationError($this->id . ' getPrivateWsUrl() requires a listenKey from authenticate()');
         }
         if ($type === 'linear') {
-            return $this->get_ws_url($type, 'private') . '?listenKey=' . $listenKey;
+            return $this->get_ws_url('linear', 'private') . '?listenKey=' . $listenKey;
         }
         $urlsApi = $this->safe_dict($this->urls, 'api', array());
         $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
@@ -330,12 +330,9 @@ class binance extends \ccxt\async\binance {
         return $baseUrl;
     }
 
-    public function get_stock_ticker_from_symbol(?string $symbol): ?string {
+    public function get_stock_ticker_from_symbol(?string $symbol): string {
         $market = $this->market($symbol);
-        $base = $this->safe_string_2($market, 'base', 'id');
-        if ($base === null) {
-            return null;
-        }
+        $base = $this->safe_string_2($market, 'base', 'id', '');
         return strtolower($base);
     }
 
@@ -2586,7 +2583,7 @@ class binance extends \ccxt\async\binance {
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params($methodName, $firstMarket, $paramsMarketType);
         // use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         $isOptionMarkPrice = ($isMarkPrice && $marketType === 'option');
-        $rawMarketType = null;
+        $rawMarketType = 'spot';
         if ($marketType === 'option') {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             // eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
@@ -2596,7 +2593,7 @@ class binance extends \ccxt\async\binance {
         } elseif ($this->isInverse($marketType, $subType)) {
             $rawMarketType = 'inverse';
         } elseif ($marketType === 'spot') {
-            $rawMarketType = $marketType;
+            $rawMarketType = 'spot';
         } else {
             throw new NotSupported($this->id . ' ' . $methodName . '() does not support options markets');
         }

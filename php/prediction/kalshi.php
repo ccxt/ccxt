@@ -1070,7 +1070,7 @@ class kalshi extends Exchange {
                 }
                 $grouped = $outcomesByTicker[$marketTicker];
                 for ($j = 0; $j < count($grouped); $j++) {
-                    $ticker = $this->parse_prediction_ticker($raw, $grouped[$j]);
+                    $ticker = $this->parse_prediction_ticker($raw, $this->safe_dict($grouped, $j));
                     $symbolKey = $this->safe_string($ticker, 'outcome');
                     if ($symbolKey !== null) {
                         $result[$symbolKey] = $ticker;

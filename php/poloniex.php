@@ -648,8 +648,7 @@ class poloniex extends Exchange {
         //             "1740770099999",
         //           ],
         //
-        $ohlcvLength = count($ohlcv);
-        $isContract = $ohlcvLength === 9;
+        $isContract = $this->safe_string($ohlcv, 9) === null;
         if ($isContract) {
             return array(
                 $this->safe_integer($ohlcv, 7),

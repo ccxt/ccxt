@@ -1735,7 +1735,9 @@ class mexc extends \ccxt\async\mexc {
         if (!(is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             $this->balance[$type] = array();
         }
-        $this->balance[$type]['info'] = $data;
+        $this->balance[$type] = $this->extend($this->safe_dict($this->balance, $type, array()), array(
+            'info' => $data,
+        ));
         $balance = $this->safe_dict($this->balance, $type, array());
         $balance['timestamp'] = $timestamp;
         $balance['datetime'] = $this->iso8601($timestamp);

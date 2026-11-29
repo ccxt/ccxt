@@ -6538,11 +6538,11 @@ class bingx extends Exchange {
             if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
                 $arrStr = '[';
                 for ($j = 0; $j < count($value); $j++) {
-                    $arrayElement = $value[$j];
+                    $elementStr = $this->safe_string($value, $j, '');
                     if ($j > 0) {
                         $arrStr .= ',';
                     }
-                    $arrStr .= (string) $arrayElement;
+                    $arrStr .= $elementStr;
                 }
                 $arrStr .= ']';
                 $copied[$key] = $arrStr;
@@ -7233,19 +7233,14 @@ class bingx extends Exchange {
                 for ($j = 0; $j < count($value); $j++) {
                     $arrayElement = $value[$j];
                     $isString = (gettype($arrayElement) === 'string');
+                    $piece = $this->safe_string($value, $j, '');
                     if ($isString) {
-                        $elementStr = $this->safe_string($value, $j, '');
-                        if ($j > 0) {
-                            $arrStr .= ',' . '"' . $elementStr . '"';
-                        } else {
-                            $arrStr = '"' . $elementStr . '"';
-                        }
+                        $piece = '"' . $piece . '"';
+                    }
+                    if ($j > 0) {
+                        $arrStr .= ',' . $piece;
                     } else {
-                        if ($j > 0) {
-                            $arrStr .= ',' . (string) $arrayElement;
-                        } else {
-                            $arrStr = (string) $arrayElement;
-                        }
+                        $arrStr = '' . $piece;
                     }
                 }
                 $adjustedValue = '[' . $arrStr . ']';

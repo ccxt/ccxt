@@ -7914,7 +7914,6 @@ class htx extends Exchange {
             $access = $this->safe_string($api, 1);
             $levelOneNestedPath = $this->safe_string($api, 2);
             $levelTwoNestedPath = $this->safe_string($api, 3);
-            $hostname = null;
             $hostnames = $this->safe_value($this->urls['hostnames'], $type);
             if (gettype($hostnames) !== 'string') {
                 $hostnames = $this->safe_value($hostnames, $levelOneNestedPath);
@@ -7922,7 +7921,7 @@ class htx extends Exchange {
                     $hostnames = $this->safe_value($hostnames, $levelTwoNestedPath);
                 }
             }
-            $hostname = $hostnames;
+            $hostname = $this->safe_string(array( $hostnames ), 0, '');
             $url .= $this->implode_params($path, $params);
             if ($access === 'public') {
                 if (count($query) > 0) {

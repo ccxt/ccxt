@@ -2036,7 +2036,8 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $balance = array( 'info' => $result );
         $summariesLength = count($summaries);
         for ($i = 0; $i < $summariesLength; $i++) {
-            $balance = $this->deep_extend($balance, $this->parseBalanceList($summaries[$i], array( $this->safe_dict($summaries, $i, array()) )));
+            $summary = $this->safe_dict($summaries, $i, array());
+            $balance = $this->deep_extend($balance, $this->parseBalanceList($summary, array( $summary )));
         }
         return $this->safe_balance($balance);
     }

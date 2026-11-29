@@ -542,8 +542,8 @@ class deribit extends Exchange {
             $base = $this->safe_string($optionParts, 0, '');
             $expiry = $this->convert_market_id_expire_date($this->safe_string($optionParts, 1));
         }
-        if ($base === null) {
-            throw new ExchangeError($this->id . ' createExpiredOptionMarket() missing base');
+        if (($base === null) || ($expiry === null)) {
+            throw new ExchangeError($this->id . ' createExpiredOptionMarket() missing base or expiry');
         }
         // the slash form of a usdc instrument carries its settlement currency in the base
         $baseSuffix = '';

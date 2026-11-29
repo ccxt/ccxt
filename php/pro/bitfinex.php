@@ -834,14 +834,26 @@ class bitfinex extends \ccxt\async\bitfinex {
             $bid = $this->safe_list($bids, $i);
             $ask = $this->safe_list($asks, $i);
             if ($bid !== null) {
-                $stringArray[] = $this->number_to_string($this->safe_number($bid, $idToCheck));
-                $stringArray[] = $this->number_to_string($this->safe_number($bid, 1));
+                $bidId = $this->number_to_string($this->safe_number($bid, $idToCheck));
+                if ($bidId !== null) {
+                    $stringArray[] = $bidId;
+                }
+                $bidAmount = $this->number_to_string($this->safe_number($bid, 1));
+                if ($bidAmount !== null) {
+                    $stringArray[] = $bidAmount;
+                }
             }
             if ($ask !== null) {
-                $stringArray[] = $this->number_to_string($this->safe_number($ask, $idToCheck));
+                $askId = $this->number_to_string($this->safe_number($ask, $idToCheck));
+                if ($askId !== null) {
+                    $stringArray[] = $askId;
+                }
                 $aski1 = $this->safe_number($ask, 1);
                 if ($aski1 !== null) {
-                    $stringArray[] = $this->number_to_string(-$aski1);
+                    $askAmount = $this->number_to_string(-$aski1);
+                    if ($askAmount !== null) {
+                        $stringArray[] = $askAmount;
+                    }
                 }
             }
         }

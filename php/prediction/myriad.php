@@ -3340,8 +3340,7 @@ class myriad extends Exchange {
         for ($i = 0; $i < $linesLength; $i++) {
             $line = $lines[$i];
             if ($line !== '') {
-                $parsed = json_decode($line, $as_associative_array = true);
-                $this->handle_centrifugo_frame($client, $parsed);
+                $this->handle_centrifugo_frame($client, $this->extend(array(), json_decode($line, $as_associative_array = true)));
             }
         }
     }

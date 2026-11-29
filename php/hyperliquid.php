@@ -4721,8 +4721,9 @@ class hyperliquid extends Exchange {
             }
             $strAmount = $this->number_to_string($amount);
             $vaultAddressRaw = $this->safe_string_2($params, 'vaultAddress', 'subAccountAddress');
-            if ($vaultAddressRaw !== null) {
-                $strAmount = $strAmount . ' subaccount:' . $this->format_vault_address($vaultAddressRaw);
+            $vaultAddressFormatted = $this->format_vault_address($vaultAddressRaw);
+            if ($vaultAddressFormatted !== null) {
+                $strAmount = $strAmount . ' subaccount:' . $vaultAddressFormatted;
             }
             $strAmountFinal = $strAmount; // java req
             $toPerp = ($toAccount === 'perp') || ($toAccount === 'swap');

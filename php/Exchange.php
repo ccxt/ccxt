@@ -4638,7 +4638,9 @@ class BaseExchange {
             }
             // default 'GTC' to true
             if ($this->safe_bool($createOrder['timeInForce'], 'GTC') === null) {
-                $createOrder['timeInForce']['GTC'] = true;
+                $createOrder['timeInForce'] = $this->extend($this->safe_dict($createOrder, 'timeInForce', array()), array(
+                    'GTC' => true,
+                ));
             }
             $featuresObj['createOrder'] = $createOrder;
         }

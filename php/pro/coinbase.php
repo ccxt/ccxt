@@ -84,10 +84,13 @@ class coinbase extends \ccxt\async\coinbase {
         $market = null;
         $messageHash = $name;
         $productIds = array();
+        $authIds = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $messageHash = $name . '::' . $symbol;
-            $productIds = array( $this->safe_string($market, 'id') );
+            $marketId = $this->safe_string($market, 'id', '');
+            $productIds = array( $marketId );
+            $authIds[] = $marketId;
         }
         $url = $this->urls['api']['ws'];
         $subscribe = array(
@@ -99,7 +102,7 @@ class coinbase extends \ccxt\async\coinbase {
             // 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         );
         if ($isPrivate) {
-            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, $productIds));
+            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         return Async\await($this->watch($url, $messageHash, $subscribe, $messageHash));
     }
@@ -132,12 +135,15 @@ class coinbase extends \ccxt\async\coinbase {
         $watchMessageHash = $name;
         $unWatchMessageHash = 'unsubscribe:' . $name;
         $productIds = array();
+        $authIds = array();
         $subscriptionSymbols = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $watchMessageHash = $name . '::' . $symbol;
             $unWatchMessageHash = 'unsubscribe:' . $name . '::' . $symbol;
-            $productIds = array( $this->safe_string($market, 'id') );
+            $marketId = $this->safe_string($market, 'id', '');
+            $productIds = array( $marketId );
+            $authIds[] = $marketId;
             $subscriptionSymbols[] = $market['symbol'];
         }
         $url = $this->urls['api']['ws'];
@@ -155,7 +161,7 @@ class coinbase extends \ccxt\async\coinbase {
             'symbols' => $subscriptionSymbols,
         );
         if ($isPrivate) {
-            $message = $this->extend($message, $this->create_ws_auth($name, $productIds));
+            $message = $this->extend($message, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         $this->options['unSubscription'] = $subscription;
         $res = Async\await($this->watch($url, $unWatchMessageHash, $message, $unWatchMessageHash, $subscription));
@@ -185,13 +191,15 @@ class coinbase extends \ccxt\async\coinbase {
             Async\await($this->load_markets());
         }
         $productIds = array();
+        $authIds = array();
         $messageHashes = array();
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $marketId = $market['id'];
+            $marketId = $this->safe_string($market, 'id', '');
             $productIds[] = $marketId;
+            $authIds[] = $marketId;
             $messageHashes[] = $name . '::' . $symbol;
         }
         $url = $this->urls['api']['ws'];
@@ -201,7 +209,7 @@ class coinbase extends \ccxt\async\coinbase {
             'channel' => $name,
         );
         if ($isPrivate) {
-            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, $productIds));
+            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         return Async\await($this->watch_multiple($url, $messageHashes, $subscribe, $messageHashes));
     }
@@ -232,14 +240,16 @@ class coinbase extends \ccxt\async\coinbase {
             Async\await($this->load_markets());
         }
         $productIds = array();
+        $authIds = array();
         $watchMessageHashes = array();
         $unWatchMessageHashes = array();
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $marketId = $market['id'];
+            $marketId = $this->safe_string($market, 'id', '');
             $productIds[] = $marketId;
+            $authIds[] = $marketId;
             $watchMessageHashes[] = $name . '::' . $symbol;
             $unWatchMessageHashes[] = 'unsubscribe:' . $name . '::' . $symbol;
         }
@@ -250,7 +260,7 @@ class coinbase extends \ccxt\async\coinbase {
             'channel' => $name,
         );
         if ($isPrivate) {
-            $message = $this->extend($message, $this->create_ws_auth($name, $productIds));
+            $message = $this->extend($message, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         $subscription = array(
             'messageHashes' => $unWatchMessageHashes,
@@ -266,13 +276,13 @@ class coinbase extends \ccxt\async\coinbase {
         return $res;
     }
 
-    public function create_ws_auth(string $name, array $productIds): array {
+    public function create_ws_auth(string $name, string $productIdsJoined): array {
         $subscribe = array();
         $timestamp = $this->number_to_string($this->seconds());
         $this->check_required_credentials();
         $isCloudAPiKey = (mb_strpos($this->apiKey, 'organizations/') !== false) || (str_starts_with($this->secret, '-----BEGIN'));
         $isV2CloudAPiKey = $this->isEddsaApiKey();
-        $auth = $timestamp . $name . implode(',', $productIds);
+        $auth = $timestamp . $name . $productIdsJoined;
         if (!$isCloudAPiKey && !$isV2CloudAPiKey) {
             $subscribe['api_key'] = $this->apiKey;
             $subscribe['timestamp'] = $timestamp;

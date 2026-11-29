@@ -1171,7 +1171,9 @@ class poloniex extends \ccxt\async\poloniex {
                     if (($this->safe_string($previousOrder['fee'], 'cost') !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
                         $stringOrderCost = $this->safe_string($previousOrder['fee'], 'cost');
                         $stringTradeCost = $this->number_to_string($this->safe_number($trade['fee'], 'cost'));
-                        $previousOrder['fee']['cost'] = Precise::string_add($stringOrderCost, $stringTradeCost);
+                        $previousOrder['fee'] = $this->extend($this->safe_dict($previousOrder, 'fee', array()), array(
+                            'cost' => Precise::string_add($stringOrderCost, $stringTradeCost),
+                        ));
                     }
                     $rawState = $this->safe_string($order, 'state');
                     $state = $this->parse_status($rawState);

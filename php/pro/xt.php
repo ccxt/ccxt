@@ -233,6 +233,9 @@ class xt extends \ccxt\async\xt {
                 $subscribe['listenKey'] = Async\await($this->get_listen_key($isContract));
             } else {
                 $listenKey = Async\await($this->get_listen_key($isContract));
+                if ($listenKey === null) {
+                    throw new AuthenticationError($this->id . ' subscribe() requires a listen key');
+                }
                 $param = $name . '@' . $listenKey;
                 $subscribe['params'] = array( $param );
             }
@@ -298,6 +301,9 @@ class xt extends \ccxt\async\xt {
                 $unsubscribe['listenKey'] = Async\await($this->get_listen_key($isContract));
             } else {
                 $listenKey = Async\await($this->get_listen_key($isContract));
+                if ($listenKey === null) {
+                    throw new AuthenticationError($this->id . ' unSubscribe() requires a listen key');
+                }
                 $param = $name . '@' . $listenKey;
                 $unsubscribe['params'] = array( $param );
             }
@@ -1111,7 +1117,7 @@ class xt extends \ccxt\async\xt {
             $parts = explode('::', $messageHash);
             $symbolsString = $parts[2];
             $symbols = explode(',', $symbolsString);
-            $tickers = $this->filter_by_array($newTickers, 'symbol', $symbols);
+            $tickers = $this->index_by($this->filter_by_array($newTickers, 'symbol', $symbols, false), 'symbol');
             $tickersSymbols = is_array($tickers) ? array_keys($tickers) : array();
             $numTickers = count($tickersSymbols);
             if ($numTickers > 0) {

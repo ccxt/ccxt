@@ -873,6 +873,9 @@ class paradex extends Exchange {
             $strike = str_replace('_', '.', $strikeId);
             $optionType = $this->safe_string($parts, 4, '');
         }
+        if ($expiryDate === null) {
+            throw new BadSymbol($this->id . ' does not have market symbol ' . $symbol);
+        }
         // the id carries the day without a leading zero, 6NOV26
         $idDate = $this->convert_expire_date_to_market_id_date($expiryDate);
         if (str_starts_with($idDate, '0')) {

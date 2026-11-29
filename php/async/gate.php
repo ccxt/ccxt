@@ -7429,12 +7429,8 @@ class gate extends Exchange {
             $settle = $this->safe_dict($params, 0);
             $pathImploded = $this->implode_params($path, $settle);
             // remove the first element from params
-            $newParams = array();
             $anyParams = $this->to_array($params);
-            for ($i = 1; $i < count($anyParams); $i++) {
-                $newParams[] = $params[$i];
-            }
-            $query = $newParams;
+            $query = $this->array_slice($anyParams, 1);
         } elseif ((gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params)))) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements

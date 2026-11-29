@@ -988,11 +988,11 @@ class bitvavo extends \ccxt\async\bitvavo {
             $symbol = $this->safe_symbol($marketId, null, '-');
             $messageHash = $name . '@' . $this->safe_string($marketIds, $i, '');
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-                $subscription = $this->safe_value($client->subscriptions, $messageHash);
+                $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
                 $method = $this->safe_value($subscription, 'method');
                 if ($method !== null) {
                     $method($client, $message, $subscription);
-                } elseif ($subscription !== null) {
+                } elseif ($this->safe_value($client->subscriptions, $messageHash) !== null) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
                     $limit = $this->safe_integer($subscription, 'limit');

@@ -2621,7 +2621,9 @@ class gate extends \ccxt\async\gate {
         $messageHash = $requestIdResolved;
         $time = $this->seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        $signatureString = implode("\n", array($event, $channel, $this->json($reqParams), (string) $time)); // eslint-disable-line quotes
+        $channelString = $this->safe_string(array( $channel ), 0, '');
+        $signatureParts = array( $event, $channelString, $this->json($reqParams), (string) $time );
+        $signatureString = implode("\n", $signatureParts); // eslint-disable-line quotes
         $signature = $this->hmac($this->encode($signatureString), $this->encode($this->secret), 'sha512', 'hex');
         $payload = array(
             'req_id' => $requestIdResolved,

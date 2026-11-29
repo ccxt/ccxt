@@ -2710,7 +2710,11 @@ class interactivebrokers extends Exchange {
         }
         $symbolsNormalized = $this->market_symbols($symbols);
         list($fields, $query) = $this->handle_option_and_params($params, 'fetchTickers', 'fields');
-        $fieldsString = implode(',', ($fields));
+        $fieldsList = $this->safe_string_list(array( $fields ), array( 0 ));
+        $fieldsString = '';
+        if ($fieldsList !== null) {
+            $fieldsString = implode(',', $fieldsList);
+        }
         $readyFields = array( '31', '84', '86' );
         $response = Async\await($this->ibkr_fetch_snapshot($symbolsNormalized, $fieldsString, $readyFields, $query));
         //
@@ -3614,8 +3618,11 @@ class interactivebrokers extends Exchange {
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
             $replyId = $this->safe_string($first, 'id');
-            $messages = $this->safe_list($first, 'message', array());
-            $message = implode(' ', $messages);
+            $messages = $this->safe_string_list($first, array( 'message' ));
+            $message = '';
+            if ($messages !== null) {
+                $message = implode(' ', $messages);
+            }
             if ($replyId === null) {
                 throw new InvalidOrder($errorPrefix . 'unexpected response => ' . $this->json($current));
             }

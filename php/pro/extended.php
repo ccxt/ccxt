@@ -170,15 +170,19 @@ class extended extends \ccxt\async\extended {
             $this->extend_exchange_options($defaultOptions);
             $originalOptions = $this->safe_dict($this->options['ws'], 'options');
             $originalHeaders = $this->safe_dict($originalOptions, 'headers', array());
-            $this->options['ws']['options'] = $this->extend($this->extend(array(), $originalOptions), array(
-                'headers' => $this->extend($this->extend(array(
-                    'User-Agent' => $this->userAgents['chrome'],
-                ), $originalHeaders), array(
-                    'X-Api-Key' => $this->apiKey,
+            $this->options['ws'] = $this->extend($this->safe_dict($this->options, 'ws', array()), array(
+                'options' => $this->extend($this->extend(array(), $originalOptions), array(
+                    'headers' => $this->extend($this->extend(array(
+                        'User-Agent' => $this->userAgents['chrome'],
+                    ), $originalHeaders), array(
+                        'X-Api-Key' => $this->apiKey,
+                    )),
                 )),
             ));
             $this->client($url);
-            $this->options['ws']['options'] = $originalOptions;
+            $this->options['ws'] = $this->extend($this->safe_dict($this->options, 'ws', array()), array(
+                'options' => $originalOptions,
+            ));
         }
         return Async\await($this->watch($url, $messageHash, null, $messageHash, $subscription));
     }

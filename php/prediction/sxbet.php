@@ -2314,8 +2314,7 @@ class sxbet extends Exchange {
         for ($i = 0; $i < $linesLength; $i++) {
             $line = $lines[$i];
             if (strlen($line) > 0) {
-                $parsed = json_decode($line, $as_associative_array = true);
-                $this->handle_centrifugo_frame($client, $parsed);
+                $this->handle_centrifugo_frame($client, $this->extend(array(), json_decode($line, $as_associative_array = true)));
             }
         }
     }
@@ -2828,10 +2827,13 @@ class sxbet extends Exchange {
             return null;
         }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        $messageList = $this->safe_list($response, 'message', array());
+        $messageList = $this->safe_string_list($response, array( 'message' ));
         $messageString = $this->safe_string($response, 'message');
-        if ($this->safe_string($messageList, 0) !== null) {
-            $messageString = implode(', ', $messageList);
+        if ($messageList !== null) {
+            $messageJoined = implode(', ', $messageList);
+            if ($messageJoined !== '') {
+                $messageString = $messageJoined;
+            }
         }
         if ($messageString === null) {
             return null;

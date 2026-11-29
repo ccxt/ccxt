@@ -333,14 +333,8 @@ class backpack extends \ccxt\async\backpack {
                 }
             } elseif (mb_strpos($messageHash, 'orders') !== false) {
                 if ($messageHash === 'unsubscribe:orders') {
-                    $cache = $this->orders;
-                    if ($this->orders !== null) {
-                        $keys = is_array($cache) ? array_keys($cache) : array();
-                        for ($j = 0; $j < count($keys); $j++) {
-                            $symbol = $keys[$j];
-                            unset($cache[$symbol]);
-                        }
-                    }
+                    // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    $this->orders = null;
                 } else {
                     $symbol = str_replace('unsubscribe:orders:', '', $messageHash);
                     $cache = $this->orders;
