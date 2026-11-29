@@ -887,13 +887,13 @@ class bitopro(Exchange, ImplicitAPI):
         if limit is not None:
             limitResolved = self.parse_to_int(min(limit, 75000))
         timeframeInSeconds = self.parse_timeframe(timeframe)
+        timeframeInMilliseconds = timeframeInSeconds * 1000
         alignedSince = None
         if since is None:
             toSeconds = self.seconds()
             request['to'] = toSeconds
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds)
         else:
-            timeframeInMilliseconds = timeframeInSeconds * 1000
             alignedSince = self.parse_to_int(int(math.floor(since / timeframeInMilliseconds))) * timeframeInMilliseconds
             fromSeconds = int(math.floor(since / 1000))
             request['from'] = fromSeconds
@@ -915,7 +915,7 @@ class bitopro(Exchange, ImplicitAPI):
         #     }
         #
         sparse = self.parse_ohlcvs(data, market, timeframe, since, limitResolved)
-        return self.insert_missing_candles(sparse, timeframeInSeconds * 1000, alignedSince, limitResolved)
+        return self.insert_missing_candles(sparse, timeframeInMilliseconds, alignedSince, limitResolved)
 
     def insert_missing_candles(self, candles: list[object], distanceInMs: float, since: Int, limit: float) -> list[object]:
         # the exchange doesn't send zero volume candles so we emulate them instead

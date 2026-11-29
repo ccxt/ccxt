@@ -1945,7 +1945,8 @@ class lbank(Exchange, ImplicitAPI):
             request['size'] = limit
         if sinceValue is not None:
             request['start_date'] = self.ymd(sinceValue, '-')  # max query 2 days ago
-            request['end_date'] = self.ymd(sinceValue + 86400000, '-')  # will cover 2 days
+            endValue = sinceValue + 86400000
+            request['end_date'] = self.ymd(endValue, '-')  # will cover 2 days
         response = self.spotPrivatePostTransactionHistory(self.extend(request, paramsOmitted))
         #
         #      {

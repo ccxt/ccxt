@@ -2792,7 +2792,8 @@ class htx(ccxt.async_support.htx):
         future = client.reusableFuture(messageHash)
         authenticated = self.safe_value(client.subscriptions, messageHash)
         if authenticated is None:
-            timestamp = self.ymdhms(self.milliseconds(), 'T')
+            signMs = self.milliseconds()
+            timestamp = self.ymdhms(signMs, 'T')
             signatureParams = None
             if type == 'spot':
                 signatureParams = {

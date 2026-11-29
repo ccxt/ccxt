@@ -1052,7 +1052,10 @@ class lbank(ccxt.async_support.lbank):
                     result = self.safe_string(response, 'result')
                     if result != 'true':
                         raise ExchangeError(self.id + ' failed to refresh the SubscribeKey')
-                    client.subscriptions['authenticated']['expires'] = self.sum(now, 3300000)  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': self.safe_string(authenticated, 'key'),
+                        'expires': self.sum(now, 3300000),  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    }
             # settle the flight through the client so that every write to the
             # futures map happens inside the base class
             client.resolve(self.safe_string(self.safe_dict(client.subscriptions, 'authenticated'), 'key'), messageHash)

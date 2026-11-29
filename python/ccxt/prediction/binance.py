@@ -1256,7 +1256,8 @@ class binance(PredictionExchange, ImplicitAPI):
             outcome = self.safe_string_upper(position, 'outcomeName')
             market = self.safe_market(marketId)
             marketName = self.safe_string(market, 'market', marketId)
-            outcomeObjResolved = self.safe_outcome(marketName + ':' + outcome)
+            outcomeKey = marketName + ':' + outcome
+            outcomeObjResolved = self.safe_outcome(outcomeKey)
         timestamp = self.safe_integer(position, 'createdTime')
         totalCost = self.parse_number(self.safe_string(position, 'totalCost'))
         return self.safe_prediction_position({

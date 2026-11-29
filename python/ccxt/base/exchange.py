@@ -4118,14 +4118,13 @@ class BaseExchange(object):
         if dictionary is None:
             # if the value is not dictionary but a scalar value (or undefined), return as is
             return methodDict[parentKey]
-        else:
-            # return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if subKey is None:
-                return methodDict[parentKey]
-            # throw an exception for unsupported subKey
-            if not (subKey in dictionary):
-                return defaultValue  # unsupported subKey, check "exchange.features" for details
-            return self.safe_value(dictionary, subKey)
+        # return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if subKey is None:
+            return methodDict[parentKey]
+        # throw an exception for unsupported subKey
+        if not (subKey in dictionary):
+            return defaultValue  # unsupported subKey, check "exchange.features" for details
+        return self.safe_value(dictionary, subKey)
 
     def orderbook_checksum_message(self, symbol: Str):
         if symbol is None:
@@ -4448,7 +4447,7 @@ class BaseExchange(object):
     def set_markets_from_exchange(self, sourceExchange: object):
         # Validate that both exchanges are of the same type
         if self.id != sourceExchange.id:
-            raise ArgumentsRequired(self.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange['id'] + ')')
+            raise ArgumentsRequired(self.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange.id + ')')
         # Validate that source exchange has loaded markets
         if (sourceExchange.markets is None) or (sourceExchange.markets is None):
             raise ExchangeError('setMarketsFromExchange() source exchange must have loaded markets first. Can call by using loadMarkets function')
@@ -6236,8 +6235,9 @@ class BaseExchange(object):
     def safe_currency(self, currencyId: Str = None, currency: Currency = None):
         if (currencyId is None) and (currency is not None):
             return currency
-        if (currencyId is not None) and (self.currencies_by_id is not None) and (currencyId in self.currencies_by_id) and (self.currencies_by_id[currencyId] is not None):
-            return self.currencies_by_id[currencyId]
+        if (currencyId is not None) and (self.currencies_by_id is not None) and (currencyId in self.currencies_by_id):
+            if self.currencies_by_id[currencyId] is not None:
+                return self.currencies_by_id[currencyId]
         code = currencyId
         if currencyId is not None:
             upperId = currencyId.upper()
@@ -6794,13 +6794,12 @@ class BaseExchange(object):
         numCurrencies = len(keys)
         if numCurrencies == 0:
             raise ExchangeError(self.id + ' currencies not loaded')
-        if isinstance(code, str):
-            currencies = self.currencies
-            currenciesById = self.currencies_by_id
-            if code in currencies:
-                return currencies[code]
-            elif (currenciesById is not None) and (code in currenciesById):
-                return currenciesById[code]
+        currencies = self.currencies
+        currenciesById = self.currencies_by_id
+        if code in currencies:
+            return currencies[code]
+        elif (currenciesById is not None) and (code in currenciesById):
+            return currenciesById[code]
         raise ExchangeError(self.id + ' does not have currency code ' + code)
 
     def market(self, symbol: Str):
@@ -7135,7 +7134,7 @@ class BaseExchange(object):
         for i in range(0, len(response)):
             rates.append(self.parse_funding_rate_history(response[i], market))
         sorted = self.sort_by(rates, 'timestamp')
-        symbol = None if (market is None) else market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
     def safe_symbol(self, marketId: Str, market: Market = None, delimiter: Str = None, marketType: Str = None):
@@ -7162,7 +7161,7 @@ class BaseExchange(object):
         for i in range(0, len(response)):
             rates.append(self.parse_long_short_ratio(self.extend({}, response[i]), market))
         sorted = self.sort_by(rates, 'timestamp')
-        symbol = None if (market is None) else market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
     def handle_trigger_prices_and_params(self, symbol: object, params: dict, omitParams=True):
@@ -7469,7 +7468,7 @@ class BaseExchange(object):
             responseLength = len(response)
             numEntries = responseLength
         else:
-            dictResponse = response
+            dictResponse = self.extend({}, response)
         keys = list(dictResponse.keys())
         if not isArray:
             keysLength = len(keys)
@@ -7483,7 +7482,7 @@ class BaseExchange(object):
                     currencyId = self.safe_string(dictionary, currencyIdKey)
             else:
                 currencyId = keys[i]
-                dictionary = response[currencyId]
+                dictionary = dictResponse[currencyId]
             currency = self.safe_currency(currencyId)
             code = self.safe_string(currency, 'code')
             if (codes is None) or (self.in_array(code, codes)):

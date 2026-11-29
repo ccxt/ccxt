@@ -1768,12 +1768,11 @@ class kraken(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_orders(self.safe_list(result, 'orders'))
 
-    def find_market_by_altname_or_id(self, id: object) -> MarketInterface:
+    def find_market_by_altname_or_id(self, id: Str) -> MarketInterface:
         marketsByAltname = self.safe_dict(self.options, 'marketsByAltname', {})
-        if id in marketsByAltname:
+        if (id is not None) and (id in marketsByAltname):
             return self.safe_dict(marketsByAltname, id)
-        else:
-            return self.safe_market(id)
+        return self.safe_market(id)
 
     def resolve_market_by_altname_or_id(self, marketId: Str, market: Market = None) -> Market:
         foundMarket = self.find_market_by_altname_or_id(marketId)

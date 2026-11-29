@@ -472,7 +472,7 @@ class modetrade(ccxt.async_support.modetrade):
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(market['symbol'], limit)
-        return self.filter_by_symbol_since_limit(trades, market['symbol'], since, limitResolved, True)
+        return self.filter_by_symbol_since_limit(trades, self.safe_string(market, 'symbol'), since, limitResolved, True)
 
     def handle_trade(self, client: Client, message: dict):
         #

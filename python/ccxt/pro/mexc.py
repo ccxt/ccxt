@@ -528,8 +528,8 @@ class mexc(ccxt.async_support.mexc):
         self.check_required_credentials()
         listenKey = await self.authenticate(channel)
         wsUrl = self.safe_string(self.urls['api']['ws'], 'spot')
-        if wsUrl is None:
-            raise ExchangeError(self.id + ' watchSpotPrivate() has no spot websocket url')
+        if (wsUrl is None) or (listenKey is None):
+            raise ExchangeError(self.id + ' watchSpotPrivate() requires a spot websocket url and a listen key')
         url = wsUrl + '?listenKey=' + listenKey
         request = {
             'method': 'SUBSCRIPTION',

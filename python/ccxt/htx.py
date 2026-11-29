@@ -7136,7 +7136,8 @@ class htx(Exchange, ImplicitAPI):
             url += '/' + self.implode_params(path, params)
             if apiName == 'private' or apiName == 'v2Private':
                 self.check_required_credentials()
-                timestamp = self.ymdhms(self.nonce(), 'T')
+                signMs = self.nonce()
+                timestamp = self.ymdhms(signMs, 'T')
                 request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
@@ -7210,7 +7211,8 @@ class htx(Exchange, ImplicitAPI):
                             clientOrderId = self.safe_string(params, 'client-order-id')
                             if clientOrderId is None:
                                 params['client-order-id'] = id + self.uuid()
-                timestamp = self.ymdhms(self.nonce(), 'T')
+                signMs = self.nonce()
+                timestamp = self.ymdhms(signMs, 'T')
                 request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',

@@ -969,14 +969,16 @@ class ndax(Exchange, ImplicitAPI):
         now = self.milliseconds()
         if since is None:
             if limit is not None:
-                request['FromDate'] = self.ymdhms(now - duration * limit * 1000)
+                fromMs = now - duration * limit * 1000
+                request['FromDate'] = self.ymdhms(fromMs)
                 request['ToDate'] = self.ymdhms(now)
         else:
             request['FromDate'] = self.ymdhms(since)
             if limit is None:
                 request['ToDate'] = self.ymdhms(now)
             else:
-                request['ToDate'] = self.ymdhms(self.sum(since, duration * limit * 1000))
+                toMs = self.sum(since, duration * limit * 1000)
+                request['ToDate'] = self.ymdhms(toMs)
         response = await self.publicGetGetTickerHistory(self.extend(request, params))
         #
         #     [

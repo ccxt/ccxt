@@ -5321,7 +5321,7 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
         trigger = self.safe_bool_2(params, 'trigger', 'stop')
         type = self.handle_market_type_and_params('fetchOrdersByStatus', market, params)[0]
         # don't omit here, omits done in prepareOrdersByStatusRequest
@@ -7074,7 +7074,7 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
         type, paramsMarketType = self.handle_market_type_and_params('fetchMySettlementHistory', market, params)
         isOption = type == 'option'
         isFuture = type == 'future'

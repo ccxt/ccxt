@@ -3262,7 +3262,8 @@ class kucoin(ccxt.async_support.kucoin):
             # Match the negotiation cache key; spot tokens can also contain "Futures".
             if client.url.find('connectId=' + type + 'Futures') >= 0:
                 type += 'Futures'
-            self.options['urls'][type] = None
+            urls = self.safe_dict(self.options, 'urls', {})
+            self.options['urls'] = self.omit(urls, type)
         self.handle_errors(1, '', client.url, '', {}, data, message, {}, None)
         return False
 

@@ -1142,7 +1142,8 @@ class indodax(Exchange, ImplicitAPI):
         if since is not None:
             startTime = self.yyyymmdd(since)
             request['start'] = startTime
-            request['end'] = self.yyyymmdd(self.milliseconds())
+            endMs = self.milliseconds()
+            request['end'] = self.yyyymmdd(endMs)
         response = self.privatePostTransHistory(self.extend(request, params))
         #
         #     {

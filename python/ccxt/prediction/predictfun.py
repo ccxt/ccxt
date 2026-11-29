@@ -2811,7 +2811,8 @@ class predictfun(PredictionExchange, ImplicitAPI):
             'messageHashes': messageHashes,
             'subscribeHash': topic,
         }
-        messageHash = 'unsubscribe::orderbook::' + self.safe_outcome_symbol(None, outcomeObj)
+        outcomeHandle = self.safe_outcome_symbol(None, outcomeObj)
+        messageHash = 'unsubscribe::orderbook::' + outcomeHandle
         url = self.socket_url()
         return await self.watch(url, messageHash, self.extend(request, params), messageHash, subscription)
 

@@ -70,8 +70,8 @@ class hashkey(ccxt.async_support.hashkey):
 
     def get_private_url(self, listenKey: Str) -> str:
         wsUrl = self.safe_string(self.urls['api']['ws'], 'private')
-        if wsUrl is None:
-            raise ExchangeError(self.id + ' getPrivateUrl() has no private websocket url')
+        if (wsUrl is None) or (listenKey is None):
+            raise ExchangeError(self.id + ' getPrivateUrl() requires a private websocket url and a listen key')
         return wsUrl + '/' + listenKey
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:

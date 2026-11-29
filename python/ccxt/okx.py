@@ -6850,7 +6850,7 @@ class okx(Exchange, ImplicitAPI):
         if since is not None:
             request['begin'] = since
         requestUntil, paramsUntil = self.handle_until_option('end', request, params)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
         type, query = self.handle_market_type_and_params('fetchFundingHistory', market, paramsUntil)
         if type == 'swap':
             requestUntil['instType'] = self.convert_to_instrument_type(type)

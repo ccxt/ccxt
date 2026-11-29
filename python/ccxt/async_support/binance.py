@@ -6988,7 +6988,7 @@ class binance(Exchange, ImplicitAPI):
                 batchOrders = self.safe_list(params, 'batchOrders', [])
                 checkedBatchOrders = []
                 for i in range(0, len(batchOrders)):
-                    batchOrder = batchOrders[i]
+                    batchOrder = self.extend({}, batchOrders[i])
                     batchClientOrderId = self.safe_string(batchOrder, batchClientOrderIdKey)
                     if batchClientOrderId is None:
                         batchOrder[batchClientOrderIdKey] = self.generate_client_order_id(None, api, path)
@@ -12132,7 +12132,7 @@ class binance(Exchange, ImplicitAPI):
         if type != 'option':
             raise NotSupported(self.id + ' fetchSettlementHistory() supports option markets only')
         request = {}
-        symbolResolved = self.safe_string(market, 'symbol') if (symbol is not None) else symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (symbol is not None) else None
         if symbol is not None:
             request['underlying'] = self.safe_string(market, 'baseId', '') + self.safe_string(market, 'quoteId', '')
         if since is not None:
@@ -12178,7 +12178,7 @@ class binance(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             request['symbol'] = self.safe_string(market, 'id')
-        symbolResolved = self.safe_string(market, 'symbol') if (symbol is not None) else symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (symbol is not None) else None
         if since is not None:
             request['startTime'] = since
         if limit is not None:
@@ -13560,9 +13560,10 @@ class binance(Exchange, ImplicitAPI):
         request = {}
         if self.safe_bool(market, 'option', False):
             request['underlyingAsset'] = market['baseId']
-            if self.safe_integer(market, 'expiry') is None:
+            expiry = self.safe_integer(market, 'expiry')
+            if expiry is None:
                 raise NotSupported(self.id + ' fetchOpenInterest does not support ' + symbol)
-            request['expiration'] = self.yymmdd(market['expiry'])
+            request['expiration'] = self.yymmdd(expiry)
         else:
             request['symbol'] = market['id']
         if self.safe_bool(market, 'option', False):

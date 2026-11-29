@@ -791,7 +791,8 @@ class bit2c(Exchange, ImplicitAPI):
             request['take'] = limit
         request['take'] = limit
         if since is not None:
-            request['toTime'] = self.yyyymmdd(self.milliseconds(), '.')
+            toMs = self.milliseconds()
+            request['toTime'] = self.yyyymmdd(toMs, '.')
             request['fromTime'] = self.yyyymmdd(since, '.')
         if symbol is not None:
             market = self.market(symbol)

@@ -1652,8 +1652,10 @@ class nado(ccxt.async_support.nado):
             parts = messageHash.split(':')
             timeframe = self.safe_string(parts, 1)
             symbol = self.safe_string(parts, 2)
-            if (symbol is not None) and (timeframe is not None) and (symbol in self.ohlcvs) and (timeframe in self.ohlcvs[symbol]):
-                del self.ohlcvs[symbol][timeframe]
+            if (symbol is not None) and (timeframe is not None):
+                if symbol in self.ohlcvs:
+                    if timeframe in self.ohlcvs[symbol]:
+                        del self.ohlcvs[symbol][timeframe]
         elif messageHash.find('ticker:') == 0:
             symbol = messageHash.replace('ticker:', '')
             if symbol in self.tickers:

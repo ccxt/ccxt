@@ -1347,7 +1347,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             fxCurrency = forexCurrencies[i]
             pairs = self.safe_list(pairsResponse, fxCurrency, [])
             for j in range(0, len(pairs)):
-                pair = pairs[j]
+                pair = self.safe_dict(pairs, j, {})
                 conid = self.safe_string(pair, 'conid')
                 if conid is not None:
                     entries[conid] = pair

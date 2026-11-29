@@ -1950,7 +1950,8 @@ class bittrade(Exchange, ImplicitAPI):
         query = self.omit(params, self.extract_params(path))
         if apiName == 'private' or apiName == 'v2Private':
             self.check_required_credentials()
-            timestamp = self.ymdhms(self.milliseconds(), 'T')
+            signMs = self.milliseconds()
+            timestamp = self.ymdhms(signMs, 'T')
             request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',

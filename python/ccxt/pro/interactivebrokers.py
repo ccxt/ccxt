@@ -95,7 +95,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         await self.authenticate()
         useGateway = self.safe_bool(self.options, 'useGateway', False)
-        url = None
+        url = ''
         wsUrl = self.safe_string(self.urls['api'], 'ws', '')
         if useGateway:
             # wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
@@ -234,6 +234,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         :param str marketId: the conid
         :returns None:
         """
+        if marketId is None:
+            return None  # nothing to release without a conid
         keys = list(client.subscriptions.keys())
         for i in range(0, len(keys)):
             request = self.safe_string(client.subscriptions[keys[i]], 'request')
@@ -701,7 +703,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         messageHash = 'orderbook::' + unifiedSymbol
         # reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         future = client.reusableFuture(messageHash)
-        request = 'sbd+' + accountId + '+' + market['id']
+        bookMarketId = self.safe_string(market, 'id', '')
+        request = 'sbd+' + accountId + '+' + bookMarketId
         if bookExchange is not None:
             request = request + '+' + bookExchange
         await self.ibkr_subscribe(client, messageHash, request, {'conid': market['id'], 'symbol': unifiedSymbol, 'accountId': accountId})

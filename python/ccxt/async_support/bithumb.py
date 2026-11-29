@@ -1292,7 +1292,8 @@ class bithumb(Exchange, ImplicitAPI):
                 if (to is None) or (sinceEnd < to):
                     to = sinceEnd
             if to is not None:
-                request['to'] = self.ymdhms(self.sum(to, 32400000), ' ')
+                toKst = to + 32400000
+                request['to'] = self.ymdhms(toKst, ' ')
             if timeframe == '1d':
                 response = await self.publicGetV1CandlesDays(self.extend(request, requestParams))
             elif timeframe == '1w':

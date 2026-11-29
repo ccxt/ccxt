@@ -1264,7 +1264,8 @@ class aster(ccxt.async_support.aster):
             for i in range(0, len(messageHashes)):
                 messageHash = messageHashes[i]
                 client.reject(error, messageHash)
-            self.options['listenKey'][type] = None
+            staleListenKeys = self.safe_dict(self.options, 'listenKey', {})
+            self.options['listenKey'] = self.omit(staleListenKeys, type)
             lastAuthenticatedTimes = self.safe_dict(self.options, 'lastAuthenticatedTime', {})
             lastAuthenticatedTimes[type] = 0
             self.options['lastAuthenticatedTime'] = lastAuthenticatedTimes
