@@ -1655,7 +1655,7 @@ func (this *Coinbaseinternational) HandleOHLCV(client ccxt.ClientInterface, mess
 	if this.Ohlcvs[*symbol] == nil {
 		this.Ohlcvs[*symbol] = map[string]any{}
 	}
-	if ccxt.IsEqual(this.SafeValue(this.Ohlcvs[*symbol], timeframe), nil) {
+	if this.SafeValue(this.Ohlcvs[*symbol], timeframe) == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		if timeframe != nil && this.Ohlcvs[*symbol] != nil {
 			this.Ohlcvs[*symbol][*timeframe] = ccxt.NewArrayCacheByTimestamp(limit)

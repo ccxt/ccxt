@@ -19,11 +19,17 @@ func testFetchTradingFeesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var fees any = nil
+	var fees map[string]any = nil
 	if !ccxt.StructAbsent(r.Value) {
-		fees = ccxt.StructBox(r.Value, ccxt.TradingFeeInterfaceMapToMap)
+		fees = ccxt.StructResultMap(r.Value, ccxt.TradingFeeInterfaceMapToMap)
 	}
-	var symbols []string = ObjectKeys(fees)
+	var symbols []string = nil
+	if fees != nil {
+		symbols = make([]string, 0, len(fees))
+		for objectKey := range fees {
+			symbols = append(symbols, objectKey)
+		}
+	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, symbols)
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]

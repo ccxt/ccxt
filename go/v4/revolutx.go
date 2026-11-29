@@ -1139,7 +1139,7 @@ func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	//     ]
 	//
 	var payload any = response
-	if IsArray(payload) {
+	if _, isArr := payload.([]any); isArr {
 		payload = map[string]any{
 			"data": payload,
 		}

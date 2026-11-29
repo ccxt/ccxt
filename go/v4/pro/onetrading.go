@@ -1452,18 +1452,24 @@ func (this *Onetrading) HandleOHLCV(client ccxt.ClientInterface, message map[str
 func (this *Onetrading) FindTimeframeByGranularity(timeframe map[string]any, optionalArgs ...any) *string {
 	var timeframes map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = timeframes
-	var timeframesResolved any
+	var timeframesResolved map[string]any
 	if timeframes == nil {
 		timeframesResolved = this.Timeframes
 	} else {
 		timeframesResolved = timeframes
 	}
-	if ccxt.IsEqual(timeframesResolved, nil) {
+	if timeframesResolved == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " findTimeframeByGranularity() timeframes is required"))
 	}
 	var unit *string = this.SafeString(timeframe, "unit")
 	var period *string = this.SafeString(timeframe, "period")
-	var keys []string = ccxt.ObjectKeys(timeframesResolved)
+	var keys []string = nil
+	if timeframesResolved != nil {
+		keys = make([]string, 0, len(timeframesResolved))
+		for objectKey := range timeframesResolved {
+			keys = append(keys, objectKey)
+		}
+	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		var rowUnit *string = this.SafeString(ccxt.GetValue(timeframesResolved, key), "unit")

@@ -585,7 +585,8 @@ func (this *Myriad) fetchRawQuestionByIdBody(ch chan ccxt.AsyncResult[map[string
 					}
 					ret_ = func(this *Myriad) any {
 						// catch block:
-						if (ccxt.IsInstance(e, ccxt.RateLimitExceeded)) || (ccxt.IsInstance(e, ccxt.AuthenticationError)) {
+						eErr, _ := e.(*ccxt.Error)
+						if (eErr != nil && ccxt.RateLimitExceededFamily[eErr.Type]) || (eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type]) {
 							panic(e)
 						}
 						var keywordRequest map[string]any = map[string]any{
@@ -5463,7 +5464,11 @@ func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]
 		var prior *string = this.SafeString(balances, posId, "0")
 		var updated *string = ccxt.Precise.StringAdd(prior, deltaShares)
 		if posId != nil {
-			ccxt.AddElementToObject(balances, posId, updated)
+			if updated != nil {
+				balances[*posId] = *updated
+			} else {
+				balances[*posId] = nil
+			}
 		}
 		this.Options["positionBalances"] = balances
 		contracts = this.ParseNumber(updated)

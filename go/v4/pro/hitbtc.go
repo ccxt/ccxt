@@ -1061,16 +1061,16 @@ func (this *Hitbtc) HandleTrades(client ccxt.ClientInterface, message map[string
 				this.Trades[*symbol] = stored
 			}
 		}
-		var trades any = this.ParseWsTrades(this.SafeList(data, marketId, []any{}), market)
-		for j := 0; j < ccxt.GetArrayLength(trades); j++ {
-			stored.Append(ccxt.GetValue(trades, j))
+		var trades []any = this.ParseWsTrades(this.SafeList(data, marketId, []any{}), market)
+		for j := 0; j < len(trades); j++ {
+			stored.Append(trades[j])
 		}
 		var messageHash string = "trades::" + *symbol
 		client.Resolve(stored, messageHash)
 	}
 	return message
 }
-func (this *Hitbtc) ParseWsTrades(trades any, optionalArgs ...any) any {
+func (this *Hitbtc) ParseWsTrades(trades any, optionalArgs ...any) []any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
@@ -2207,8 +2207,9 @@ func (this *Hitbtc) HandleError(client ccxt.ClientInterface, message map[string]
 					if e := recover(); e != nil {
 						ret_ = func(this *Hitbtc) bool {
 							// catch block:
+							eErr, _ := e.(*ccxt.Error)
 							var id *string = this.SafeString(message, "id")
-							if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+							if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 								var messageHash string = "authenticated"
 								client.Reject(e, messageHash)
 								if client.SubscriptionHas(messageHash) {

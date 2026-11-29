@@ -2057,7 +2057,12 @@ func (this *Aster) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], option
 							var messageHash string = messageHashes[i]
 							client.Reject(error, messageHash)
 						}
-						ccxt.AddElementToObject(this.Options["listenKey"], typeVar, nil)
+						var staleListenKeys map[string]any
+						staleListenKeys, _ = this.Options["listenKey"].(map[string]any)
+						if staleListenKeys == nil {
+							staleListenKeys = map[string]any{}
+						}
+						this.Options["listenKey"] = this.Omit(staleListenKeys, typeVar)
 						var lastAuthenticatedTimes map[string]any
 						lastAuthenticatedTimes, _ = this.Options["lastAuthenticatedTime"].(map[string]any)
 						if lastAuthenticatedTimes == nil {

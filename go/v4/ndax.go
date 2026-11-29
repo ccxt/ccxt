@@ -1379,15 +1379,17 @@ func (this *Ndax) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 	var now int64 = this.Milliseconds()
 	if since == nil {
 		if limit != nil {
-			request["FromDate"] = this.Ymdhms(now - (duration**limit)*1000)
-			request["ToDate"] = this.Ymdhms(now)
+			var fromMs int64 = now - (duration**limit)*1000
+			request["FromDate"] = this.Ymdhms(&fromMs)
+			request["ToDate"] = this.Ymdhms(&now)
 		}
 	} else {
 		request["FromDate"] = this.Ymdhms(since)
 		if limit == nil {
-			request["ToDate"] = this.Ymdhms(now)
+			request["ToDate"] = this.Ymdhms(&now)
 		} else {
-			request["ToDate"] = this.Ymdhms(*since + (duration**limit)*1000)
+			var toMs int64 = *since + (duration**limit)*1000
+			request["ToDate"] = this.Ymdhms(&toMs)
 		}
 	}
 
@@ -1566,7 +1568,7 @@ func (this *Ndax) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 	}
 	var symbol *string = this.SafeSymbol(marketId, market)
-	var literal117331 map[string]any = map[string]any{
+	var literal117531 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           nil,
 		"symbol":       symbol,
@@ -1582,30 +1584,30 @@ func (this *Ndax) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          fee,
 	}
 	if id != nil {
-		literal117331["id"] = *id
+		literal117531["id"] = *id
 	}
 	if orderId != nil {
-		literal117331["order"] = *orderId
+		literal117531["order"] = *orderId
 	}
 	if typeVar != nil {
-		literal117331["type"] = *typeVar
+		literal117531["type"] = *typeVar
 	}
 	if side != nil {
-		literal117331["side"] = *side
+		literal117531["side"] = *side
 	}
 	if takerOrMaker != nil {
-		literal117331["takerOrMaker"] = *takerOrMaker
+		literal117531["takerOrMaker"] = *takerOrMaker
 	}
 	if priceString != nil {
-		literal117331["price"] = *priceString
+		literal117531["price"] = *priceString
 	}
 	if amountString != nil {
-		literal117331["amount"] = *amountString
+		literal117531["amount"] = *amountString
 	}
 	if costString != nil {
-		literal117331["cost"] = *costString
+		literal117531["cost"] = *costString
 	}
-	return this.SafeTrade(literal117331, market)
+	return this.SafeTrade(literal117531, market)
 }
 
 /**

@@ -455,13 +455,17 @@ func (this *Kalshi) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInter
 							"markets": []any{},
 						}
 					}
-					var eventEntry any = eventsDict[eventKey]
+					var eventEntry, _ = eventsDict[eventKey].(map[string]any)
 					// push through a local and write the slice back — the go transpiler's
-					// ccxt.AppendToArray reassigns only a local copy of a map-stored array, so a
+					// AppendToArray reassigns only a local copy of a map-stored array, so a
 					// direct push on eventEntry['markets'] loses the element in go
-					var entryMarkets any = ccxt.GetValue(eventEntry, "markets")
-					ccxt.AppendToArray(&entryMarkets, m)
-					ccxt.AddElementToObject(eventEntry, "markets", entryMarkets)
+					var entryMarkets, entryMarketsIsList = eventEntry["markets"].([]any)
+					if entryMarketsIsList {
+						entryMarkets = append(entryMarkets, m)
+					}
+					if entryMarketsIsList {
+						eventEntry["markets"] = entryMarkets
+					}
 				}
 			}
 		}
@@ -528,9 +532,10 @@ func (this *Kalshi) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOut
 						}
 						ret_ = func(this *Kalshi) any {
 							// catch block:
+							eErr, _ := e.(*ccxt.Error)
 							// an unknown ticker returns 'not_found', which handleErrors maps to ccxt.BadSymbol —
 							// fall through to the search-driven base resolution; let network failures propagate
-							if !(ccxt.IsInstance(e, ccxt.BadSymbol)) {
+							if !(eErr != nil && ccxt.BadSymbolFamily[eErr.Type]) {
 								panic(e)
 							}
 							response = nil
@@ -588,9 +593,10 @@ func (this *Kalshi) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOut
 							}
 							ret_ = func(this *Kalshi) any {
 								// catch block:
+								eErr, _ := e.(*ccxt.Error)
 								// an unknown series is a plain miss — the free-text fallback below still runs
 								// let network failures propagate
-								if !(ccxt.IsInstance(e, ccxt.BadSymbol)) {
+								if !(eErr != nil && ccxt.BadSymbolFamily[eErr.Type]) {
 									panic(e)
 								}
 								return nil
@@ -3272,7 +3278,8 @@ func (this *Kalshi) fetchEventsByQueryBody(ch chan ccxt.AsyncResult[[]map[string
 						}
 						ret_ = func(this *Kalshi) any {
 							// catch block:
-							if !(ccxt.IsInstance(e, ccxt.BadSymbol)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !(eErr != nil && ccxt.BadSymbolFamily[eErr.Type]) {
 								panic(e)
 							}
 							return nil

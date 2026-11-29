@@ -1083,7 +1083,7 @@ func (this *Coinbaseinternational) ParseCurrency(currency any) map[string]any {
 		var networkId *string = this.SafeString(rawNetwork, "resource_name")
 		var network *string = this.NetworkIdToCode(networkId, code)
 		if network != nil {
-			AddElementToObject(networks, network, this.SafeNetwork(map[string]any{
+			networks[*network] = this.SafeNetwork(map[string]any{
 				"info":      rawNetwork,
 				"id":        networkId,
 				"name":      this.SafeString(rawNetwork, "display_name"),
@@ -1103,7 +1103,7 @@ func (this *Coinbaseinternational) ParseCurrency(currency any) map[string]any {
 						"max": nil,
 					},
 				},
-			}))
+			})
 		}
 	}
 	return this.SafeCurrencyStructure(map[string]any{

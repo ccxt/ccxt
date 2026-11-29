@@ -2838,7 +2838,8 @@ func (this *Hyperliquid) waitForPendingUnsubscribeBody(ch chan ccxt.AsyncResult[
 								}
 								ret_ = func(this *Hyperliquid) any {
 									// catch block:
-									if !(ccxt.IsInstance(e, ccxt.RequestTimeout)) {
+									eErr, _ := e.(*ccxt.Error)
+									if !(eErr != nil && ccxt.RequestTimeoutFamily[eErr.Type]) {
 										panic(e)
 									}
 									return nil

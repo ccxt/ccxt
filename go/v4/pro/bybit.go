@@ -1261,7 +1261,7 @@ func (this *Bybit) HandleOHLCV(client ccxt.ClientInterface, message map[string]a
 	if _, ok := this.Ohlcvs[symbol]; !ok {
 		this.Ohlcvs[symbol] = map[string]any{}
 	}
-	if ccxt.IsEqual(this.SafeValue(this.SafeDict(this.Ohlcvs, symbol), timeframe), nil) {
+	if this.SafeValue(this.SafeDict(this.Ohlcvs, symbol), timeframe) == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		if this.Ohlcvs[symbol] != nil {
 			this.Ohlcvs[symbol][*timeframe] = ccxt.NewArrayCacheByTimestamp(limit)
@@ -3645,6 +3645,7 @@ func (this *Bybit) HandleErrorMessage(client ccxt.ClientInterface, message map[s
 				if error := recover(); error != nil {
 					ret_ = func(this *Bybit) bool {
 						// catch block:
+						errorErr, _ := error.(*ccxt.Error)
 						var reqId *string = this.SafeString2(message, "req_id", "reqId")
 						var foundSubscription bool = false
 						if reqId != nil {
@@ -3666,7 +3667,7 @@ func (this *Bybit) HandleErrorMessage(client ccxt.ClientInterface, message map[s
 						if !foundSubscription {
 							if reqId != nil {
 								client.Reject(error, reqId)
-							} else if ccxt.IsInstance(error, ccxt.AuthenticationError) {
+							} else if errorErr != nil && ccxt.AuthenticationErrorFamily[errorErr.Type] {
 								var authenticatedHash string = "authenticated"
 								client.Reject(error, authenticatedHash)
 								if client.SubscriptionHas(authenticatedHash) {

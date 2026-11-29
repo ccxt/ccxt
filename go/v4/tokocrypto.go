@@ -1553,7 +1553,7 @@ func (this *Tokocrypto) fetchTickersBody(ch chan AsyncResult[map[string]Ticker],
 		panic(r1.Err)
 	}
 	response := r1.Value
-	if !IsArray(response) {
+	if _, isArr := response.([]any); !isArr {
 
 		// a user-supplied symbol param makes the endpoint answer a single
 		// ticker object, the unified fetchTickers contract returns a
@@ -1639,7 +1639,7 @@ func (this *Tokocrypto) fetchTickerBody(ch chan AsyncResult[Ticker], symbol stri
 		panic(r1.Err)
 	}
 	response := r1.Value
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		var firstTicker map[string]any = this.SafeDictMap(response, 0, map[string]any{})
 
 		ch <- AsyncResult[Ticker]{Value: this.ParseTicker(firstTicker, market)}

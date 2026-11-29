@@ -1352,7 +1352,10 @@ func (this *Krakenfutures) HandleOrderSnapshot(client ccxt.ClientInterface, mess
 	// no longer open on the venue - it filled or was cancelled while we were
 	// disconnected. the snapshot does not say which, so mark it canceled
 	// instead of leaving it open in the cache forever
-	var cachedSymbols []string = ccxt.ObjectKeys(cachedOrders.(*ccxt.ArrayCache).Hashmap)
+	var cachedSymbols []string = make([]string, 0, len(cachedOrders.(*ccxt.ArrayCache).Hashmap))
+	for objectKey := range cachedOrders.(*ccxt.ArrayCache).Hashmap {
+		cachedSymbols = append(cachedSymbols, objectKey)
+	}
 	for i := 0; i < len(cachedSymbols); i++ {
 		var cachedSymbol string = cachedSymbols[i]
 		var ordersById map[string]any = cachedOrders.(*ccxt.ArrayCache).Hashmap[cachedSymbol]
@@ -1384,7 +1387,7 @@ func (this *Krakenfutures) HandleOrderSnapshot(client ccxt.ClientInterface, mess
 			}
 		}
 	}
-	var length int = ccxt.GetArrayLength(this.Orders)
+	var length int = len(this.Orders.ToArray())
 	if length > 0 {
 		client.Resolve(this.Orders, messageHash)
 		var keys []string = nil

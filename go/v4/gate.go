@@ -7830,7 +7830,7 @@ func (this *Gate) PrepareOrdersByStatusRequest(status *string, optionalArgs ...a
 	}
 	lastId, finalParams := this.HandleParamString2(query, "lastId", "last_id")
 	if lastId != nil {
-		AddElementToObject(request, "last_id", lastId)
+		request["last_id"] = *lastId
 	}
 	return request, finalParams
 }
@@ -7870,7 +7870,7 @@ func (this *Gate) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status s
 	if market != nil {
 		symbolResolved = this.SafeString(market, "symbol")
 	} else {
-		symbolResolved = symbol
+		symbolResolved = nil
 	}
 	var trigger *bool = this.SafeBool2(params, "trigger", "stop")
 	typeVar, _ := this.HandleMarketTypeAndParams("fetchOrdersByStatus", market, params)
@@ -10482,7 +10482,7 @@ func (this *Gate) fetchMySettlementHistoryBody(ch chan AsyncResult[[]map[string]
 	if market != nil {
 		symbolResolved = this.SafeString(market, "symbol")
 	} else {
-		symbolResolved = symbol
+		symbolResolved = nil
 	}
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchMySettlementHistory", market, params)
 	var isOption bool = (typeVar != nil && *typeVar == "option")

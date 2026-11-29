@@ -7621,7 +7621,7 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	}
 	//  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
 	var candles []any = []any{}
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		candles = ArrayTyped(response)
 	} else {
 		candles = ArrayTyped(this.SafeList(response, "data", []any{}))

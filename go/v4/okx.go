@@ -9833,7 +9833,7 @@ func (this *Okx) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], 
 	if market != nil {
 		symbolResolved = this.SafeString(market, "symbol")
 	} else {
-		symbolResolved = symbol
+		symbolResolved = nil
 	}
 	typeVar, query := this.HandleMarketTypeAndParams("fetchFundingHistory", market, paramsUntil)
 	if typeVar != nil && *typeVar == "swap" {

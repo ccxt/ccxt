@@ -364,7 +364,7 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 		return nil
 	}
 	var skipMessage any = nil
-	var supportedByExchange bool = (InOp(exchange.GetHas(), methodName)) && (!IsEqual(GetValue(exchange.GetHas(), methodName), nil)) && (!IsEqual(GetValue(exchange.GetHas(), methodName), false))
+	var supportedByExchange bool = (InOp(exchange.GetHas(), methodName)) && (GetValue(exchange.GetHas(), methodName) != nil) && (!IsEqual(GetValue(exchange.GetHas(), methodName), false))
 	if !isLoadMarkets && ((GetArrayLength(this.OnlySpecificTests) > 0) && !EvalTruthy(exchange.InArray(methodName, this.OnlySpecificTests))) {
 		skipMessage = "[INFO] IGNORED_TEST"
 	} else if !isLoadMarkets && !supportedByExchange && !isProxyTest && !isFeatureTest && !isConstructorTest {
@@ -1055,8 +1055,8 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 	var spotSymbols any = nil
 	var swapSymbols any = nil
 	// `has` values can be true, false, undefined or 'emulated', so only false/undefined mean unsupported
-	var hasSpot bool = (!IsEqual(GetValue(exchange.GetHas(), "spot"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "spot"), false))
-	var hasSwap bool = (!IsEqual(GetValue(exchange.GetHas(), "swap"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "swap"), false))
+	var hasSpot bool = (GetValue(exchange.GetHas(), "spot") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "spot"), false))
+	var hasSwap bool = (GetValue(exchange.GetHas(), "swap") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "swap"), false))
 	if providedSymbol != nil {
 		var market any = exchange.Market(SafeStringPtr(providedSymbol))
 		if IsEqual(GetValue(market, "spot"), true) {

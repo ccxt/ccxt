@@ -16,7 +16,7 @@ func TestCurrency(exchange ccxt.ICoreExchange, skippedProperties any, method any
 	// todo: remove fee from empty
 	var emptyAllowedFor []any = []any{"name", "fee"}
 	// todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-	var isNative bool = (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), false)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), "emulated"))
+	var isNative bool = (GetValue(exchange.GetHas(), "fetchCurrencies") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), false)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchCurrencies"), "emulated"))
 	var currencyType any = ccxt.DerefScalar(exchange.SafeString(entry, "type"))
 	if isNative {
 		format["info"] = map[string]any{}

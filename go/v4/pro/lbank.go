@@ -1563,7 +1563,10 @@ func (this *Lbank) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalA
 					if result == nil || *result != "true" {
 						panic(ccxt.ExchangeError(this.Id + " failed to refresh the SubscribeKey"))
 					}
-					ccxt.AddElementToObject(client.SubscriptionGet("authenticated"), "expires", now+3300000) // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+					client.SubscriptionSet("authenticated", map[string]any{
+						"key":     this.SafeString(authenticated, "key"),
+						"expires": now + 3300000,
+					})
 				}
 			}
 			// settle the flight through the client so that every write to the

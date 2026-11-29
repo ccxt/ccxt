@@ -3513,7 +3513,7 @@ func (this *Poloniex) ParseBalanceList(response any) map[string]any {
 		"datetime":  nil,
 	}
 	// for swap
-	if !IsArray(response) {
+	if _, isArr := response.([]any); !isArr {
 		var ts *int64 = this.SafeInteger(response, "uTime")
 		result["timestamp"] = ts
 		result["datetime"] = this.Iso8601(ts)
@@ -4679,7 +4679,9 @@ func (this *Poloniex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[strin
 			}
 		}
 		var currencyId *string = this.SafeString(currencies, 0)
-		AddElementToObject(data, currencyId, this.SafeValue(entry, currencyId))
+		if currencyId != nil {
+			data[*currencyId] = this.SafeValue(entry, currencyId)
+		}
 	}
 
 	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(this.ParseDepositWithdrawFees(data, codes))}

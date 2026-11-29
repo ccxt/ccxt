@@ -14,7 +14,7 @@ func testSignInBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, 
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "signIn"
-	if !IsEqual(GetValue(exchange.GetHas(), method), nil) && !IsEqual(GetValue(exchange.GetHas(), method), false) {
+	if (GetValue(exchange.GetHas(), method) != nil) && !IsEqual(GetValue(exchange.GetHas(), method), false) {
 
 		r := <-exchange.SignInAsync()
 		if r.Err != nil {

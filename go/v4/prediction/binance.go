@@ -1828,7 +1828,12 @@ func (this *Binance) ParsePredictionPosition(position map[string]any, optionalAr
 		var outcome *string = this.SafeStringUpper(position, "outcomeName")
 		var market map[string]any = this.SafeMarket(marketId)
 		var marketName *string = this.SafeString(market, "market", marketId)
-		outcomeObjResolved = this.SafeOutcome(ccxt.Add(ccxt.Add(marketName, ":"), outcome))
+		var outcomeKey *string = nil
+		if marketName != nil && outcome != nil {
+			outcomeKeyValue := *marketName + ":" + *outcome
+			outcomeKey = &outcomeKeyValue
+		}
+		outcomeObjResolved = this.SafeOutcome(outcomeKey)
 	}
 	var timestamp *int64 = this.SafeInteger(position, "createdTime")
 	var totalCost *float64 = this.ParseNumber(this.SafeString(position, "totalCost"))
@@ -1906,11 +1911,11 @@ func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes141319 []any = r.Value
-		if retRes141319 == nil {
+		var retRes141419 []any = r.Value
+		if retRes141419 == nil {
 			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: nil}
 		} else {
-			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(retRes141319)}
+			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(retRes141419)}
 		}
 		return nil
 	}

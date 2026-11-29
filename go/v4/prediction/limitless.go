@@ -450,15 +450,22 @@ func (this *Limitless) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketIn
 		var m any = this.ParseMarket(raw)
 		markets = append(markets, m)
 		if eventKey != "" {
-			var eventGroup any = this.SafeDict(eventGroups, eventKey, map[string]any{
-				"groupId": groupId,
-				"title":   this.SafeString2(raw, "groupTitle", "title", groupId),
-				"raw":     raw,
-				"markets": []any{},
-			})
-			var groupMarkets any = ccxt.GetValue(eventGroup, "markets")
-			ccxt.AppendToArray(&groupMarkets, m)
-			ccxt.AddElementToObject(eventGroup, "markets", groupMarkets)
+			var eventGroup, _ = eventGroups[eventKey].(map[string]any)
+			if eventGroup == nil {
+				eventGroup = map[string]any{
+					"groupId": groupId,
+					"title":   this.SafeString2(raw, "groupTitle", "title", groupId),
+					"raw":     raw,
+					"markets": []any{},
+				}
+			}
+			var groupMarkets, groupMarketsIsList = eventGroup["markets"].([]any)
+			if groupMarketsIsList {
+				groupMarkets = append(groupMarkets, m)
+			}
+			if groupMarketsIsList {
+				eventGroup["markets"] = groupMarkets
+			}
 			eventGroups[eventKey] = eventGroup
 		}
 	}
@@ -1760,7 +1767,7 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 	//     ]
 	//
 	var responseRows []any = []any{}
-	if ccxt.IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		responseRows = ccxt.ArrayTyped(response)
 	}
 	var rawHistory any = this.SafeList(response, "data", this.SafeList(response, "prices", responseRows))
@@ -3873,15 +3880,22 @@ func (this *Limitless) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		}
 		this.AddMarketsEntry(m["market"], m)
 		if eventKey != "" {
-			var eventGroup any = this.SafeDict(eventGroups, eventKey, map[string]any{
-				"groupId": groupId,
-				"title":   this.SafeString2(raw, "groupTitle", "title", groupId),
-				"raw":     raw,
-				"markets": []any{},
-			})
-			var groupMarkets any = ccxt.GetValue(eventGroup, "markets")
-			ccxt.AppendToArray(&groupMarkets, m)
-			ccxt.AddElementToObject(eventGroup, "markets", groupMarkets)
+			var eventGroup, _ = eventGroups[eventKey].(map[string]any)
+			if eventGroup == nil {
+				eventGroup = map[string]any{
+					"groupId": groupId,
+					"title":   this.SafeString2(raw, "groupTitle", "title", groupId),
+					"raw":     raw,
+					"markets": []any{},
+				}
+			}
+			var groupMarkets, groupMarketsIsList = eventGroup["markets"].([]any)
+			if groupMarketsIsList {
+				groupMarkets = append(groupMarkets, m)
+			}
+			if groupMarketsIsList {
+				eventGroup["markets"] = groupMarkets
+			}
 			eventGroups[eventKey] = eventGroup
 		}
 	}

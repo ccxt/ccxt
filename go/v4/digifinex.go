@@ -5981,9 +5981,12 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 				feeStructure["info"] = []any{}
 				depositWithdrawFees[*code] = feeStructure
 			}
-			var depositWithdrawFee any = depositWithdrawFees[*code]
-			var depositWithdrawInfo any = GetValue(depositWithdrawFee, "info")
-			AppendToArray(&depositWithdrawInfo, entry)
+			var depositWithdrawFee, _ = depositWithdrawFees[*code].(map[string]any)
+			var depositWithdrawInfo, depositWithdrawInfoIsList = depositWithdrawFee["info"].([]any)
+			if depositWithdrawInfoIsList {
+				depositWithdrawInfo = append(depositWithdrawInfo, entry)
+				depositWithdrawFee["info"] = depositWithdrawInfo
+			}
 			var networkId *string = this.SafeString(entry, "chain")
 			var withdrawFee *float64 = this.SafeNumber(entry, "min_withdraw_fee")
 			var withdrawResult map[string]any = map[string]any{
@@ -6001,7 +6004,7 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 			if networkId != nil {
 				var networkCode *string = this.NetworkIdToCode(networkId, code)
 				if networkCode != nil {
-					AddElementToObject(GetValue(depositWithdrawFee, "networks"), networkCode, map[string]any{
+					AddElementToObject(depositWithdrawFee["networks"], networkCode, map[string]any{
 						"withdraw": withdrawResult,
 						"deposit":  depositResult,
 					})

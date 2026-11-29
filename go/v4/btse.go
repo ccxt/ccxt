@@ -3058,7 +3058,7 @@ func (this *Btse) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, opti
 	}
 	// accept a bare order dict, a data envelope and a one element array
 	var order any = this.SafeValue(response, "data", response)
-	if IsArray(order) {
+	if _, isArr := order.([]any); isArr {
 		order = this.SafeDict(order, 0, map[string]any{})
 	}
 
@@ -4849,7 +4849,7 @@ func (this *Btse) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string
 	//     ]
 	//
 	var safeResponse []any = []any{}
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		safeResponse = ArrayTyped(response)
 	}
 	var result map[string]any = map[string]any{
@@ -4990,7 +4990,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		panic(ExchangeError(feedback))
 	}
 	var rows []any = []any{}
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		rows = ArrayTyped(response)
 	} else {
 		rows = []any{response}

@@ -511,7 +511,9 @@ func (this *Luno) IsOrderBookDeltaInSequence(client ccxt.ClientInterface, messag
 		// the cached book is kept so references returned by earlier
 		// watchOrderBook calls stay live: clearing its nonce discards
 		// deltas until the fresh snapshot resets the book in place
-		ccxt.AddElementToObject(orderbook, "nonce", nil)
+		if orderbook != nil {
+			orderbook.Fields().Nonce = nil
+		}
 		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
 		var symbolValue string = market.Symbol
 		var marketId string = ""

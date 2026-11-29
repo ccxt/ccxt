@@ -1061,9 +1061,10 @@ func (this *PredictionExchange) fetchOutcomeBody(ch chan AsyncResult[PredictionO
 						}
 						ret_ = func(this *PredictionExchange) any {
 							// catch block:
+							eErr, _ := e.(*Error)
 							// a query with zero matches surfaces as BadSymbol on some venues — treat it as a
 							// plain miss (the guidance-rich throw below); let real transport errors propagate
-							if !(IsInstance(e, BadSymbol)) {
+							if !(eErr != nil && BadSymbolFamily[eErr.Type]) {
 								panic(e)
 							}
 							return nil

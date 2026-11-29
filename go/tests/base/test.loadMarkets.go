@@ -48,7 +48,7 @@ func testLoadMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	}
 	for i := 0; i < len(marketTypes); i++ {
 		var mType string = marketTypes[i]
-		if !IsEqual(GetValue(exchange.GetHas(), mType), nil) && !IsEqual(GetValue(exchange.GetHas(), mType), false) {
+		if (GetValue(exchange.GetHas(), mType) != nil) && !IsEqual(GetValue(exchange.GetHas(), mType), false) {
 			var skipMarketTypes bool = (InOp(skippedProperties, "optionsNotLoadedByDefault")) && (mType == "option")
 			Assert(EvalTruthy(exchange.InArray(mType, collectedTypes)) || skipMarketTypes, "exchange.has["+mType+"] is true, but no markets of type "+mType+" were found in exchange.markets")
 		} else if GetValue(exchange.GetHas(), mType) == false {

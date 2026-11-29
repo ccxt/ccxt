@@ -10389,7 +10389,8 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 		url += "/" + this.ImplodeParams(path, params)
 		if (apiName == "private") || (apiName == "v2Private") {
 			this.CheckRequiredCredentials()
-			var timestamp string = this.Ymdhms(this.Nonce(), "T")
+			var signMs int64 = this.Nonce()
+			var timestamp string = this.Ymdhms(&signMs, "T")
 			var request map[string]any = map[string]any{
 				"SignatureMethod":  "HmacSHA256",
 				"SignatureVersion": "2",
@@ -10480,7 +10481,8 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 					}
 				}
 			}
-			var timestamp string = this.Ymdhms(this.Nonce(), "T")
+			var signMs int64 = this.Nonce()
+			var timestamp string = this.Ymdhms(&signMs, "T")
 			var request map[string]any = map[string]any{
 				"SignatureMethod":  "HmacSHA256",
 				"SignatureVersion": "2",
@@ -11280,11 +11282,11 @@ func (this *Htx) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArg
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes858719 []any = r1.Value
-		if retRes858719 == nil {
+		var retRes858919 []any = r1.Value
+		if retRes858919 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes858719)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes858919)}
 		}
 		return nil
 	}

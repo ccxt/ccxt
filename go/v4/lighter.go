@@ -569,7 +569,7 @@ func (this *Lighter) SetAuthEntry(accIdx string, keyIdx string, entry map[string
 	this.Options["auths"] = this.Extend(this.SafeDict(this.Options, "auths", map[string]any{}), auths)
 }
 func (this *Lighter) InitAuthObject(strAccountIndex string, strApiKeyIndex string) {
-	if IsEqual(this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), strAccountIndex, map[string]any{}), strApiKeyIndex), nil) {
+	if this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), strAccountIndex, map[string]any{}), strApiKeyIndex) == nil {
 		this.SetAuthEntry(strAccountIndex, strApiKeyIndex, map[string]any{
 			"signer":            nil,
 			"lighterPrivateKey": nil,

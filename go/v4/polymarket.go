@@ -1546,7 +1546,7 @@ func (this *Polymarket) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Fundin
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 
-	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, market["symbol"], since, limit))}
+	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, this.SafeString(market, "symbol"), since, limit))}
 	return nil
 }
 
@@ -4238,7 +4238,7 @@ func (this *Polymarket) HandleErrors(code int64, reason string, url string, meth
 	//     }
 	//
 	var source any = response
-	if IsArray(response) && (code >= 400) {
+	if _, isArr := response.([]any); isArr && (code >= 400) {
 		// request-level failures of the batch trade endpoints arrive
 		// wrapped into a single-element array of the same error shape
 		source = this.SafeDict(response, 0, map[string]any{})

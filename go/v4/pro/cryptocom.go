@@ -2071,7 +2071,8 @@ func (this *Cryptocom) HandleErrorMessage(client ccxt.ClientInterface, message m
 				if e := recover(); e != nil {
 					ret_ = func(this *Cryptocom) bool {
 						// catch block:
-						if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+						eErr, _ := e.(*ccxt.Error)
+						if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 							var messageHash string = "authenticated"
 							client.Reject(e, messageHash)
 							if client.SubscriptionHas(messageHash) {

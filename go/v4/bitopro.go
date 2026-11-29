@@ -1134,13 +1134,13 @@ func (this *Bitopro) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		limitResolved = this.ParseToInt(min(*limit, 75000))
 	}
 	var timeframeInSeconds int64 = this.ParseTimeframe(timeframe)
+	var timeframeInMilliseconds int64 = timeframeInSeconds * 1000
 	var alignedSince any = nil
 	if since == nil {
 		var toSeconds int64 = this.Seconds()
 		request["to"] = toSeconds
 		request["from"] = toSeconds - (limitResolved * timeframeInSeconds)
 	} else {
-		var timeframeInMilliseconds int64 = timeframeInSeconds * 1000
 		alignedSince = this.ParseToInt(math.Floor(float64(*since)/float64(timeframeInMilliseconds))) * timeframeInMilliseconds
 		var fromSeconds float64 = math.Floor(float64(*since) / 1000)
 		request["from"] = fromSeconds
@@ -1173,7 +1173,7 @@ func (this *Bitopro) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	//
 	var sparse []any = this.ParseOHLCVs(data, market, timeframe, since, limitResolved)
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.InsertMissingCandles(sparse, timeframeInSeconds*1000, alignedSince, limitResolved))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.InsertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved))}
 	return nil
 }
 func (this *Bitopro) InsertMissingCandles(candles []any, distanceInMs int64, since any, limit int64) []any {

@@ -4238,7 +4238,7 @@ func (this *Bitfinex) Sign(path string, optionalArgs ...any) map[string]any {
 func (this *Bitfinex) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	// ["error", 11010, "ratelimit: error"]
 	if response != nil {
-		if !IsArray(response) {
+		if _, isArr := response.([]any); !isArr {
 			var message *string = this.SafeString2(response, "message", "error")
 			var feedback string = this.Id + " " + body
 			this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)

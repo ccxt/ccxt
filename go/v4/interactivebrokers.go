@@ -1016,7 +1016,7 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 		panic(r1.Err)
 	}
 	var encryptionKey any = this.ReadFile(encryptionPemPath)
-	var dhPrime any = this.ConvertToBigInt(Add("0x", this.ReadDhParam(dhParamPemPath)))
+	var dhPrime any = this.ConvertToBigInt("0x" + this.ReadDhParam(dhParamPemPath))
 	// the access token secret is encrypted with the consumer's public encryption key
 	var decrypted any = this.DecryptPrivateKey(encryptionKey, this.Secret)
 	var accessTokenSecretHex string = this.BinaryToBase16(decrypted)
@@ -1438,7 +1438,8 @@ func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[an
 					}
 					ret_ = func(this *Interactivebrokers) any {
 						// catch block:
-						if IsInstance(e, ExchangeClosedByUser) {
+						eErr, _ := e.(*Error)
+						if eErr != nil && ExchangeClosedByUserFamily[eErr.Type] {
 
 							return nil
 						}
@@ -1541,7 +1542,8 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 					}
 					ret_ = func(this *Interactivebrokers) any {
 						// catch block:
-						if IsInstance(e, ExchangeClosedByUser) {
+						eErr, _ := e.(*Error)
+						if eErr != nil && ExchangeClosedByUserFamily[eErr.Type] {
 							this.Options["gatewayKeepAliveStarted"] = false
 
 							return nil
@@ -2185,7 +2187,10 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 		}
 		var pairs []any = SafeListTyped(pairsResponse, fxCurrency)
 		for j := 0; j < len(pairs); j++ {
-			var pair any = DerefScalar(pairs[j])
+			var pair, _ = pairs[j].(map[string]any)
+			if pair == nil {
+				pair = map[string]any{}
+			}
 			var conid *string = this.SafeString(pair, "conid")
 			if conid != nil {
 				entries[*conid] = pair
@@ -2966,7 +2971,8 @@ func (this *Interactivebrokers) marketsEndpointCallBody(ch chan AsyncResult[any]
 						}
 						ret_ = func(this *Interactivebrokers) any {
 							// catch block:
-							if IsInstance(e, NullResponse) {
+							eErr, _ := e.(*Error)
+							if eErr != nil && NullResponseFamily[eErr.Type] {
 								data = defaultValue
 							}
 							if data == nil {
@@ -4220,7 +4226,7 @@ func (this *Interactivebrokers) IbkrPeriod(duration int64, limit int64) string {
 func (this *Interactivebrokers) IbkrFormatTime(timestamp int64) string {
 	// YYYYMMDD-hh:mm:ss in UTC
 	var iso *string = this.Iso8601(timestamp)
-	return this.Yyyymmdd(timestamp, "") + "-" + func() string {
+	return this.Yyyymmdd(&timestamp, "") + "-" + func() string {
 		if iso == nil {
 			return ""
 		}
@@ -4816,7 +4822,7 @@ func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[m
 	var errorPrefix string = this.Id + " " + methodName + "() "
 	var current any = response
 	for i := 0; int64(i) <= maxReplies; i++ {
-		if !IsArray(current) {
+		if _, isArr := current.([]any); !isArr {
 			//
 			// advanced order reject
 			//
@@ -5055,10 +5061,11 @@ func (this *Interactivebrokers) fetchOrderBody(ch chan AsyncResult[Order], id st
 					}
 					ret_ = func(this *Interactivebrokers) any {
 						// catch block:
-						if IsInstance(ex, InvalidProxySettings) {
+						exErr, _ := ex.(*Error)
+						if exErr != nil && InvalidProxySettingsFamily[exErr.Type] {
 							panic(ex)
 						}
-						if IsInstance(ex, OperationFailed) {
+						if exErr != nil && OperationFailedFamily[exErr.Type] {
 							panic(ex)
 						}
 						var message string = this.ExceptionMessage(ex)

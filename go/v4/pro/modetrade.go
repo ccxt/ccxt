@@ -675,11 +675,8 @@ func (this *Modetrade) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], s
 			panic(r.Err)
 		}
 	}
-	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
-	var marketId string = ""
-	if market.Id != nil {
-		marketId = *market.Id
-	}
+	var market map[string]any = this.Market(&symbol)
+	var marketId string = *this.SafeString(market, "id", "")
 	var topic string = marketId + "@trade"
 	var request map[string]any = map[string]any{
 		"event": "subscribe",
@@ -694,10 +691,10 @@ func (this *Modetrade) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], s
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1.Value)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
-		limitResolved = ccxt.ToGetsLimit(trades).GetLimit(market.Symbol, limit)
+		limitResolved = ccxt.ToGetsLimit(trades).GetLimit(market["symbol"], limit)
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, market.Symbol, since, limitResolved, true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, this.SafeString(market, "symbol"), since, limitResolved, true))}
 	return nil
 }
 func (this *Modetrade) HandleTrade(client ccxt.ClientInterface, message map[string]any) {
@@ -1776,7 +1773,8 @@ func (this *Modetrade) HandleErrorMessage(client ccxt.ClientInterface, message m
 				if error := recover(); error != nil {
 					ret_ = func(this *Modetrade) bool {
 						// catch block:
-						if ccxt.IsInstance(error, ccxt.AuthenticationError) {
+						errorErr, _ := error.(*ccxt.Error)
+						if errorErr != nil && ccxt.AuthenticationErrorFamily[errorErr.Type] {
 							var messageHash string = "authenticated"
 							client.Reject(error, messageHash)
 							if client.SubscriptionHas(messageHash) {

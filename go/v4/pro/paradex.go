@@ -1106,7 +1106,9 @@ func (this *Paradex) HandleTrade(client ccxt.ClientInterface, message map[string
 		var liquidations any = this.SafeValue(caches, symbol)
 		if liquidations == nil {
 			liquidations = ccxt.NewArrayCache(this.SafeInteger(this.Options, "liquidationsLimit", 1000))
-			ccxt.AddElementToObject(caches, symbol, liquidations)
+			if symbol != nil {
+				caches[*symbol] = liquidations
+			}
 			this.Options["liquidationsBySymbol"] = caches
 		}
 		liquidations.(ccxt.Appender).Append(liquidation)
@@ -1612,7 +1614,7 @@ func (this *Paradex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	var newTicker any = nil
 	if symbolsLength > 0 {
 		for i := 0; i < symbolsLength; i++ {
-			messageHashes = append(messageHashes, ccxt.Add(channel+".", symbolsNormalized[i]))
+			messageHashes = append(messageHashes, channel+"."+symbolsNormalized[i])
 		}
 
 		r1 := <-this.SubscribeMarketsSummaryAsync(symbolsNormalized, messageHashes, params)
@@ -2975,7 +2977,9 @@ func (this *Paradex) HandleFundingRate(client ccxt.ClientInterface, message map[
 	}
 	var fundingRate any = this.ParseFundingRateWs(data)
 	var symbol *string = this.SafeString(fundingRate, "symbol")
-	ccxt.AddElementToObject(this.FundingRates, symbol, fundingRate)
+	if this.FundingRates != nil && symbol != nil {
+		this.FundingRates[*symbol] = fundingRate
+	}
 	// watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
 	// watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
 	client.Resolve(fundingRate, "funding_data")

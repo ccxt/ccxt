@@ -1278,10 +1278,10 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 			panic(r1.Err)
 		}
 		responses := r1.Value
-		var responsesLength int = GetArrayLength(responses)
+		var responsesLength int = len(responses)
 		for i := 0; i < responsesLength; i++ {
 			var response any = this.SafeValue(responses, i)
-			if this.IsDictionary(response) && (!IsEqual(this.SafeValue(response, "data"), nil)) {
+			if this.IsDictionary(response) && (this.SafeValue(response, "data") != nil) {
 				response = this.SafeValue(response, "data")
 			}
 			var expectedMarketId *string = this.SafeString(singleMarketIds, i)
@@ -1653,7 +1653,8 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 			}
 		}
 		if to != nil {
-			request["to"] = this.Ymdhms(*to+32400000, " ")
+			var toKst int64 = *to + 32400000
+			request["to"] = this.Ymdhms(&toKst, " ")
 		}
 		if timeframe == "1d" {
 
@@ -2826,7 +2827,7 @@ func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		timeInForce = &timeInForceStr
 		postOnly = true
 	}
-	var literal229231 map[string]any = map[string]any{
+	var literal229331 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 id,
 		"clientOrderId":      this.SafeString(order, "client_order_id"),
@@ -2850,12 +2851,12 @@ func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		"trades":             rawTrades,
 	}
 	if symbol != nil {
-		literal229231["symbol"] = *symbol
+		literal229331["symbol"] = *symbol
 	}
 	if side != nil {
-		literal229231["side"] = *side
+		literal229331["side"] = *side
 	}
-	return this.SafeOrder(literal229231, marketResolved)
+	return this.SafeOrder(literal229331, marketResolved)
 }
 
 /**
@@ -2909,12 +2910,12 @@ func (this *Bithumb) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	var response map[string]any = nil
 	if generation == 2 {
 		var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
-		var ternaryStr2344115 string = "wait"
+		var ternaryStr2345115 string = "wait"
 		if twap != nil && *twap {
-			ternaryStr2344115 = "progress"
+			ternaryStr2345115 = "progress"
 		}
 		r1 := <-this.FetchOrdersAsync(symbol, since, limit, this.Extend(paramsGeneration, map[string]any{
-			"state": ternaryStr2344115,
+			"state": ternaryStr2345115,
 		}))
 		if r1.Err != nil {
 			panic(r1.Err)
@@ -4349,16 +4350,16 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	}
-	var literal341215 map[string]any = map[string]any{
+	var literal341315 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal341215["body"] = *requestBody
+		literal341315["body"] = *requestBody
 	}
-	return literal341215
+	return literal341315
 }
 func (this *Bithumb) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {

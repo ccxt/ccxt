@@ -1047,7 +1047,13 @@ func (this *Kraken) ParseCurrency(rawCurrency any) map[string]any {
 			code = this.SafeCurrencyCode(altName)
 			// also, add map in commonCurrencies:
 			if (id != nil) && (code != nil) {
-				AddElementToObject(this.CommonCurrencies, id, code)
+				if this.CommonCurrencies != nil {
+					if code != nil {
+						this.CommonCurrencies[*id] = *code
+					} else {
+						this.CommonCurrencies[*id] = nil
+					}
+				}
 			}
 		} else {
 			code = this.SafeCurrencyCode(id)
@@ -2420,13 +2426,14 @@ func (this *Kraken) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(this.SafeList(result, "orders")))}
 	return nil
 }
-func (this *Kraken) FindMarketByAltnameOrId(id any) any {
+func (this *Kraken) FindMarketByAltnameOrId(id *string) any {
 	var marketsByAltname, _ = this.Options["marketsByAltname"].(map[string]any)
-	if InOp(marketsByAltname, id) {
-		return this.SafeDict(marketsByAltname, id)
-	} else {
-		return this.SafeMarket(id)
+	if id != nil {
+		if _, ok := marketsByAltname[*id]; ok {
+			return this.SafeDict(marketsByAltname, id)
+		}
 	}
+	return this.SafeMarket(id)
 }
 func (this *Kraken) ResolveMarketByAltnameOrId(marketId *string, optionalArgs ...any) any {
 	market := GetArg(optionalArgs, 0, nil)
@@ -2783,7 +2790,7 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	if amendId != nil {
 		isPostOnly = nil
 	}
-	var literal217831 map[string]any = map[string]any{
+	var literal217731 map[string]any = map[string]any{
 		"id":                  id,
 		"clientOrderId":       clientOrderId,
 		"info":                orderOmitted,
@@ -2811,24 +2818,24 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		"trades":              trades,
 	}
 	if symbol != nil {
-		literal217831["symbol"] = *symbol
+		literal217731["symbol"] = *symbol
 	}
 	if side != nil {
-		literal217831["side"] = *side
+		literal217731["side"] = *side
 	}
 	if takeProfitPrice != nil {
-		literal217831["takeProfitPrice"] = *takeProfitPrice
+		literal217731["takeProfitPrice"] = *takeProfitPrice
 	}
 	if stopLossPrice != nil {
-		literal217831["stopLossPrice"] = *stopLossPrice
+		literal217731["stopLossPrice"] = *stopLossPrice
 	}
 	if cost != nil {
-		literal217831["cost"] = *cost
+		literal217731["cost"] = *cost
 	}
 	if amount != nil {
-		literal217831["amount"] = *amount
+		literal217731["amount"] = *amount
 	}
-	return this.SafeOrder(literal217831, marketResolved)
+	return this.SafeOrder(literal217731, marketResolved)
 }
 func (this *Kraken) OrderRequest(method string, symbol *string, typeVar *string, request map[string]any, amount any, optionalArgs ...any) []any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3550,7 +3557,7 @@ func (this *Kraken) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 					}
 					ret_ = func(this *Kraken) any {
 						// catch block:
-						if (this.GetLast_http_response() != nil) && (!IsEqual(this.GetLast_http_response(), "")) {
+						if (this.GetLast_http_response() != nil) && (this.GetLast_http_response() == nil || *this.GetLast_http_response() != "") {
 							if strings.Index(*this.GetLast_http_response(), "EOrder:Unknown order") >= 0 {
 								panic(OrderNotFound(Add(this.Id+" cancelOrder() error ", this.GetLast_http_response())))
 							}
@@ -4310,11 +4317,11 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes323919 []any = r1.Value
-		if retRes323919 == nil {
+		var retRes323819 []any = r1.Value
+		if retRes323819 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes323919)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes323819)}
 		}
 		return nil
 	}
@@ -4391,11 +4398,11 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	if resultList != nil {
 		rawWithdrawals = resultList
 	} else {
-		responseDict330063, _ := response["result"].(map[string]any)
-		if responseDict330063 == nil {
-			responseDict330063 = map[string]any{}
+		responseDict329963, _ := response["result"].(map[string]any)
+		if responseDict329963 == nil {
+			responseDict329963 = map[string]any{}
 		}
-		rawWithdrawals = this.AddPaginationCursorToResult(responseDict330063)
+		rawWithdrawals = this.AddPaginationCursorToResult(responseDict329963)
 	}
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactionsByType("withdrawal", rawWithdrawals, code, since, limit))}

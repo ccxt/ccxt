@@ -1591,7 +1591,8 @@ func (this *Derive) HandleErrorMessage(client ccxt.ClientInterface, message map[
 				if error := recover(); error != nil {
 					ret_ = func(this *Derive) bool {
 						// catch block:
-						if ccxt.IsInstance(error, ccxt.AuthenticationError) {
+						errorErr, _ := error.(*ccxt.Error)
+						if errorErr != nil && ccxt.AuthenticationErrorFamily[errorErr.Type] {
 							var messageHash string = "authenticated"
 							client.Reject(error, messageHash)
 							if client.SubscriptionHas(messageHash) {

@@ -909,7 +909,7 @@ func (this *Polymarket) fetchRawEventsListBody(ch chan ccxt.AsyncResult[[]map[st
 		panic(r1.Err)
 	}
 	firstPageResponse := r1.Raw
-	var firstPageIsArray bool = ccxt.IsArray(firstPageResponse)
+	_, firstPageIsArray := firstPageResponse.([]any)
 	var firstPage any
 	if firstPageIsArray {
 		firstPage = firstPageResponse
@@ -1289,7 +1289,7 @@ func (this *Polymarket) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 				this.AddMarketsEntry(ccxt.GetValue(mkt, "market"), mkt)
 			}
 			this.PopulateOutcomes()
-			if !ccxt.IsEqual(this.SafeDict(this.Outcomes_by_id, outcomeSymbol), nil) {
+			if this.SafeDict(this.Outcomes_by_id, outcomeSymbol) != nil {
 
 				ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.SafeDictMap(this.Outcomes_by_id, outcomeSymbol))}
 				return nil
@@ -3676,7 +3676,7 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			panic(r.Err)
 		}
 		response := r.Raw
-		var responseIsArray bool = ccxt.IsArray(response)
+		_, responseIsArray := response.([]any)
 		if responseIsArray {
 			rawEvents = response
 		} else {

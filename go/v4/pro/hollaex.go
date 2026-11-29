@@ -726,7 +726,8 @@ func (this *Hollaex) HandleErrorMessage(client ccxt.ClientInterface, message map
 					}
 					ret_ = func(this *Hollaex) any {
 						// catch block:
-						if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+						eErr, _ := e.(*ccxt.Error)
+						if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 							return false
 						}
 						return nil

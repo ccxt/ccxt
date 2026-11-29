@@ -621,7 +621,7 @@ func (this *Deribit) HandleTrades(client ccxt.ClientInterface, message map[strin
 	var symbol *string = this.SafeSymbol(marketId)
 	var market map[string]any = this.SafeMarket(marketId)
 	var trades, _ = params["data"].([]any)
-	if ccxt.IsEqual(this.SafeDict(this.Trades, symbol), nil) {
+	if this.SafeDict(this.Trades, symbol) == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		if symbol != nil {
 			this.Trades[*symbol] = ccxt.NewArrayCache(limit)
@@ -1271,7 +1271,7 @@ func (this *Deribit) HandleOHLCV(client ccxt.ClientInterface, message map[string
 	if this.Ohlcvs[symbol] == nil {
 		this.Ohlcvs[symbol] = map[string]any{}
 	}
-	if ccxt.IsEqual(this.SafeDict(this.Ohlcvs[symbol], unifiedTimeframe), nil) {
+	if this.SafeDict(this.Ohlcvs[symbol], unifiedTimeframe) == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		if unifiedTimeframe != nil && this.Ohlcvs[symbol] != nil {
 			this.Ohlcvs[symbol][*unifiedTimeframe] = ccxt.NewArrayCacheByTimestamp(limit)

@@ -25,7 +25,7 @@ func testWatchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange
 		ch <- ccxt.AsyncResult[any]{Value: false}
 		return nil
 	}
-	if IsEqual(GetValue(exchange.GetHas(), method), nil) || IsEqual(GetValue(exchange.GetHas(), method), false) {
+	if (GetValue(exchange.GetHas(), method) == nil) || IsEqual(GetValue(exchange.GetHas(), method), false) {
 		var m2 any = (Add(Add(Add(exchange.GetId(), " does not support "), method), "() method"))
 		fmt.Println(m2)
 

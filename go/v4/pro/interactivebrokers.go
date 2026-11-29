@@ -111,7 +111,7 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[any]) a
 		panic(r.Err)
 	}
 	var useGateway *bool = this.SafeBool(this.Options, "useGateway", false)
-	var url string
+	var url string = ""
 	var wsUrl string = *this.SafeString(this.Urls["api"], "ws", "")
 	if useGateway != nil && *useGateway {
 		// wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
@@ -119,12 +119,12 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[any]) a
 		var replacedUrl string = strings.Replace(wsUrl, "wss://", "https://", 1)
 		var restUrl string = this.IbkrGatewayBaseUrl(replacedUrl, gatewayUrl)
 		url = strings.Replace(restUrl, "https://", "wss://", 1)
-		url = strings.ReplaceAll(url, "http://", "ws://")
+		url = strings.Replace(url, "http://", "ws://", 1)
 	} else {
 		// this.apiKey (the oauth consumer key) is unset in gateway mode, concatenating it here would crash in python/php
 		url = wsUrl + "?oauth_token=" + this.ApiKey
 	}
-	if !(ccxt.InOp(this.Clients, url)) {
+	if _, ok := this.Clients[url]; !ok {
 
 		r1 := <-this.WebapiPostV1ApiTickle()
 		if r1.Err != nil {
@@ -413,6 +413,11 @@ func (this *Interactivebrokers) IbkrUnsubscribeMarketDataAsync(client ccxt.Clien
 func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, marketId *string) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
+	if marketId == nil {
+
+		ch <- ccxt.AsyncResult[any]{Value: nil} // nothing to release without a conid
+		return nil
+	}
 	var keys []string = client.SubscriptionKeys()
 	for i := 0; i < len(keys); i++ {
 		var request *string = this.SafeString(client.SubscriptionGet(keys[i]), "request")
@@ -428,7 +433,7 @@ func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.Async
 	// the connection is open, the callers get the client from ibkrConnect ()
 	var emptyArgs string = "{}" // a separate literal, the php transpiler turns '+{}' into '+array()'
 
-	r := <-client.SendAsync(ccxt.Add(ccxt.Add(ccxt.Add("umd+", marketId), "+"), emptyArgs))
+	r := <-client.SendAsync("umd+" + *marketId + "+" + emptyArgs)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -732,12 +737,12 @@ func (this *Interactivebrokers) ibkrUnWatchMarketDataBody(ch chan ccxt.AsyncResu
 	for i := 0; i < len(marketSymbols); i++ {
 		subHashes = append(subHashes, topic+"::"+marketSymbols[i])
 	}
-	var ternaryStr42421 string = "ticker"
+	var ternaryStr42721 string = "ticker"
 	if topic == "bidask" {
-		ternaryStr42421 = "bidsasks"
+		ternaryStr42721 = "bidsasks"
 	}
 	var subscription map[string]any = map[string]any{
-		"topic":   ternaryStr42421,
+		"topic":   ternaryStr42721,
 		"symbols": ccxt.StringSliceToList(marketSymbols),
 	}
 
@@ -882,7 +887,7 @@ func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.O
 			this.Ohlcvs[unifiedSymbol] = map[string]any{}
 		}
 		var ohlcvLimit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
-		if !(ccxt.InOp(this.Ohlcvs[unifiedSymbol], timeframe)) {
+		if _, ok := this.Ohlcvs[unifiedSymbol][timeframe]; !ok {
 			ccxt.AddElementToObject(this.Ohlcvs[unifiedSymbol], timeframe, ccxt.NewArrayCacheByTimestamp(ohlcvLimit))
 		}
 		var options, _ = this.Options["watchOHLCV"].(map[string]any)
@@ -1264,9 +1269,10 @@ func (this *Interactivebrokers) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt
 	var messageHash string = "orderbook::" + unifiedSymbol
 	// reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
-	var request any = ccxt.Add("sbd+"+accountId+"+", market["id"])
+	var bookMarketId string = *this.SafeString(market, "id", "")
+	var request string = "sbd+" + accountId + "+" + bookMarketId
 	if bookExchange != nil {
-		request = ccxt.Add(ccxt.Add(request, "+"), bookExchange)
+		request = request + "+" + *bookExchange
 	}
 
 	r2 := <-this.IbkrSubscribeAsync(client, messageHash, request, map[string]any{
@@ -1646,9 +1652,9 @@ func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes103815 := r1.Value
+	retRes104215 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes103815.(type) {
+	switch resolvedBox := retRes104215.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:
@@ -1707,7 +1713,7 @@ func (this *Interactivebrokers) HandleOrders(client ccxt.ClientInterface, messag
 		if orderId != nil {
 			var previous map[string]any = this.SafeDictMap(rawOrders, orderId, map[string]any{})
 			merged = this.Extend(previous, rawOrder)
-			ccxt.AddElementToObject(rawOrders, orderId, merged)
+			rawOrders[*orderId] = merged
 		}
 		var parsed map[string]any = ccxt.OrderToMap(this.ParseOrder(this.Extend(map[string]any{}, merged)))
 		orders.Append(parsed)
@@ -1855,9 +1861,9 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes116615 := r1.Value
+	retRes117015 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes116615.(type) {
+	switch resolvedBox := retRes117015.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:

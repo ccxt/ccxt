@@ -1451,7 +1451,7 @@ func (this *Weex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 		}
 		response = r2.Raw
 	}
-	if !IsArray(response) {
+	if _, isArr := response.([]any); !isArr {
 		response = []any{response}
 	}
 

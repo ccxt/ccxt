@@ -1159,7 +1159,8 @@ func (this *Bit2c) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs 
 	}
 	request["take"] = limit
 	if since != nil {
-		request["toTime"] = this.Yyyymmdd(this.Milliseconds(), ".")
+		var toMs int64 = this.Milliseconds()
+		request["toTime"] = this.Yyyymmdd(&toMs, ".")
 		request["fromTime"] = this.Yyyymmdd(since, ".")
 	}
 	if symbol != nil {
@@ -1319,7 +1320,7 @@ func (this *Bit2c) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 	}
 	var marketResolved map[string]any = this.SafeMarket(nil, tradeMarket)
-	var literal98131 map[string]any = map[string]any{
+	var literal98231 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           nil,
 		"timestamp":    timestamp,
@@ -1335,18 +1336,18 @@ func (this *Bit2c) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          fee,
 	}
 	if id != nil {
-		literal98131["id"] = *id
+		literal98231["id"] = *id
 	}
 	if orderId != nil {
-		literal98131["order"] = *orderId
+		literal98231["order"] = *orderId
 	}
 	if price != nil {
-		literal98131["price"] = *price
+		literal98231["price"] = *price
 	}
 	if amount != nil {
-		literal98131["amount"] = *amount
+		literal98231["amount"] = *amount
 	}
-	return this.SafeTrade(literal98131, marketResolved)
+	return this.SafeTrade(literal98231, marketResolved)
 }
 func (this *Bit2c) IsFiat(code string) bool {
 	return (code == "NIS")

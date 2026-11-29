@@ -1637,7 +1637,8 @@ func (this *Indodax) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transact
 	if since != nil {
 		var startTime string = this.Yyyymmdd(since)
 		request["start"] = startTime
-		request["end"] = this.Yyyymmdd(this.Milliseconds())
+		var endMs int64 = this.Milliseconds()
+		request["end"] = this.Yyyymmdd(&endMs)
 	}
 
 	r1 := <-this.PrivatePostTransHistory(this.Extend(request, params))
@@ -1870,9 +1871,9 @@ func (this *Indodax) ParseTransaction(transaction map[string]any, optionalArgs .
 			"rate":     nil,
 		}
 	}
-	var ternaryStr140520 string = "deposit"
+	var ternaryStr140620 string = "deposit"
 	if depositId == nil {
-		ternaryStr140520 = "withdraw"
+		ternaryStr140620 = "withdraw"
 	}
 	return TransactionFromMap(map[string]any{
 		"id":          this.SafeString2(transaction, "withdraw_id", "deposit_id"),
@@ -1884,7 +1885,7 @@ func (this *Indodax) ParseTransaction(transaction map[string]any, optionalArgs .
 		"address":     this.SafeString(transaction, "withdraw_address"),
 		"addressTo":   nil,
 		"amount":      this.SafeNumberN(transaction, []any{"amount", "withdraw_amount", "deposit_amount"}),
-		"type":        ternaryStr140520,
+		"type":        ternaryStr140620,
 		"currency":    this.SafeCurrencyCode(nil, currency),
 		"status":      this.ParseTransactionStatus(status),
 		"updated":     nil,
@@ -2093,7 +2094,7 @@ func (this *Indodax) HandleErrors(code int64, reason string, url string, method 
 	// or
 	// [{ data, ... }, { ... }, ... ]
 	// {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		return nil // public endpoints may return []-arrays
 	}
 	var error *string = this.SafeString(response, "error", "")

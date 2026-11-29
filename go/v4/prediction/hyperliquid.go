@@ -244,8 +244,8 @@ func (this *Hyperliquid) ParseOutcomeDescription(description *string) map[string
  * @param {int} outcomeId integer outcome id
  * @returns {string} the outcome
  */
-func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId any) string {
-	var underlying *string = this.SafeString(desc, "underlying", "OUTCOME"+ccxt.ToString(outcomeId))
+func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId int64) string {
+	var underlying *string = this.SafeString(desc, "underlying", "OUTCOME"+strconv.FormatInt(outcomeId, 10))
 	var targetPrice string = *this.SafeString(desc, "targetPrice", "")
 	var expiry string = *this.SafeString(desc, "expiry", "")
 	// Parse expiry: "20260503-0600" → "20260503"
@@ -812,13 +812,19 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 	//
 	var mids any = this.SafeDict(allMids, "mids", allMids)
 	var tickers map[string]any = map[string]any{}
-	var outcomesMap any
+	var outcomesMap map[string]any
 	if this.Outcomes != nil {
 		outcomesMap = this.Outcomes
 	} else {
 		outcomesMap = map[string]any{}
 	}
-	var outcomeHandles []string = ccxt.ObjectKeys(outcomesMap)
+	var outcomeHandles []string = nil
+	if outcomesMap != nil {
+		outcomeHandles = make([]string, 0, len(outcomesMap))
+		for objectKey := range outcomesMap {
+			outcomeHandles = append(outcomeHandles, objectKey)
+		}
+	}
 	for i := 0; i < len(outcomeHandles); i++ {
 		var outcomeHandle string = outcomeHandles[i]
 		if _, ok := requestedOutcomeSymbols[outcomeHandle]; (outcomes != nil) && !ok {
@@ -2531,7 +2537,7 @@ func (this *Hyperliquid) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 			}
 		}
 		// push through a local and write the slice back — the go transpiler's
-		// ccxt.AppendToArray reassigns only a local copy of a map-stored array, so a
+		// AppendToArray reassigns only a local copy of a map-stored array, so a
 		// direct push on groupMap[parentSymbol] loses the element in go
 		var parentMarkets, _ = groupMap[*parentSymbol].([]any)
 		if parentMarkets == nil {

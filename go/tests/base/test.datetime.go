@@ -175,10 +175,11 @@ func TestYymmdd() {
 	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
 	}, map[string]any{}, exchange)
-	var testMs int = 1750123456789 // 17 June 2025
-	var value string = exchange.Yymmdd(testMs, "_")
+	var nowMs int64 = exchange.Milliseconds()
+	var testMs int64 = (nowMs - nowMs) + 1750123456789 // 17 June 2025, typed like a clock reading
+	var value string = exchange.Yymmdd(&testMs, "_")
 	Assert((value == "25_06_17"))
-	var value2 string = exchange.Yymmdd(exchange.Milliseconds())
+	var value2 string = exchange.Yymmdd(&nowMs)
 	Assert((len(value2) == 6))
 	var intNum any = exchange.ParseToInt(value2)
 	Assert(IsGreaterThan(intNum, 260000) && IsLessThan(intNum, 360000)) // date between 2026 and 2036
@@ -189,10 +190,11 @@ func TestYyyymmdd() {
 	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
 	}, map[string]any{}, exchange)
-	var testMs int = 1750123456789 // 17 June 2025
-	var value string = exchange.Yyyymmdd(testMs, "_")
+	var nowMs int64 = exchange.Milliseconds()
+	var testMs int64 = (nowMs - nowMs) + 1750123456789 // 17 June 2025, typed like a clock reading
+	var value string = exchange.Yyyymmdd(&testMs, "_")
 	Assert((value == "2025_06_17"))
-	var value2 string = exchange.Yyyymmdd(exchange.Milliseconds())
+	var value2 string = exchange.Yyyymmdd(&nowMs)
 	Assert((len(value2) == 10))
 	var intNum any = exchange.ParseToInt(strings.Replace((strings.Replace(value2, "-", "", 1)), "-", "", 1))
 	Assert(IsGreaterThan(intNum, 20260000) && IsLessThan(intNum, 20360000)) // date between 2026 and 2036
@@ -203,8 +205,9 @@ func TestYmd() {
 	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
 	}, map[string]any{}, exchange)
-	var testMs int = 1750123456789 // 17 June 2025
-	var value string = exchange.Ymd(testMs, "_")
+	var nowMs int64 = exchange.Milliseconds()
+	var testMs int64 = (nowMs - nowMs) + 1750123456789 // 17 June 2025, typed like a clock reading
+	var value string = exchange.Ymd(&testMs, "_")
 	Assert((value == "2025_06_17"))
 }
 func TestYmdhms() {
@@ -213,8 +216,9 @@ func TestYmdhms() {
 	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
 	}, map[string]any{}, exchange)
-	var testMs int = 1750123456789 // 17 June 2025
-	var value string = exchange.Ymdhms(testMs, "_")
+	var nowMs int64 = exchange.Milliseconds()
+	var testMs int64 = (nowMs - nowMs) + 1750123456789 // 17 June 2025, typed like a clock reading
+	var value string = exchange.Ymdhms(&testMs, "_")
 	Assert((value == "2025-06-17_01:24:16") || (value == "2025-06-17_01:24:17")) // todo: php/py rounds up to 17
 }
 func TestDatetime() {

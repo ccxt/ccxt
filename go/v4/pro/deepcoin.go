@@ -1194,8 +1194,12 @@ func (this *Deepcoin) HandleOrderBookMessage(client ccxt.ClientInterface, messag
 	if (currentTimestamp != nil) && (timestamp != nil && *timestamp > *currentTimestamp) {
 		var response []any = this.SafeListSlice(message, "r", []any{})
 		this.HandleBookDeltas(orderbook, response)
-		ccxt.AddElementToObject(orderbook, "timestamp", timestamp)
-		ccxt.AddElementToObject(orderbook, "datetime", this.Iso8601(timestamp))
+		if orderbook != nil {
+			orderbook.SetTimestamp(timestamp)
+		}
+		if orderbook != nil {
+			orderbook.SetDatetime(this.Iso8601(timestamp))
+		}
 	}
 }
 func (this *Deepcoin) HandleBookDelta(orderbook ccxt.OrderBookInterface, entry any) {

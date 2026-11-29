@@ -1073,7 +1073,7 @@ func (this *Bingx) HandleOHLCV(client ccxt.ClientInterface, message map[string]a
 		timeframes = map[string]any{}
 	}
 	var unifiedTimeframe *string = this.FindTimeframe(rawTimeframe, timeframes)
-	if ccxt.IsEqual(this.SafeValue(this.Ohlcvs[symbol], unifiedTimeframe), nil) {
+	if this.SafeValue(this.Ohlcvs[symbol], unifiedTimeframe) == nil {
 		var subscriptionHash *string = dataType
 		var subscription map[string]any = client.SubscriptionDict(subscriptionHash)
 		// subscription.limit is only set when watchOHLCV registers the subscription

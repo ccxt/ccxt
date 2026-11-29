@@ -6708,7 +6708,7 @@ func (this *Binance) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], o
 	} else {
 		panic(NotSupported(this.Id + " fetchBidsAsks() does not support " + *typeVar + " markets yet"))
 	}
-	if !IsArray(response) {
+	if _, isArr := response.([]any); !isArr {
 		response = []any{response}
 	}
 
@@ -9779,10 +9779,10 @@ func (this *Binance) HandleClientOrderId(params any, api string, path string, me
 			var batchOrders []any = SafeListTyped(params, "batchOrders")
 			var checkedBatchOrders []any = []any{}
 			for i := 0; i < len(batchOrders); i++ {
-				var batchOrder any = batchOrders[i]
+				var batchOrder map[string]any = this.Extend(map[string]any{}, batchOrders[i])
 				var batchClientOrderId *string = this.SafeString(batchOrder, batchClientOrderIdKey)
 				if batchClientOrderId == nil {
-					AddElementToObject(batchOrder, batchClientOrderIdKey, this.GenerateClientOrderId(nil, api, path))
+					batchOrder[batchClientOrderIdKey] = this.GenerateClientOrderId(nil, api, path)
 				}
 				checkedBatchOrders = append(checkedBatchOrders, batchOrder)
 			}
@@ -12087,7 +12087,7 @@ func (this *Binance) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalA
 		}
 		response = r13.Raw
 	}
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market))}
 		return nil
@@ -14279,7 +14279,7 @@ func (this *Binance) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface
 	//     }
 	//
 	var data any = response
-	if IsArray(data) {
+	if _, isArr := data.([]any); isArr {
 		data = this.SafeDict(data, 0, map[string]any{})
 	}
 	if data == nil {
@@ -16588,12 +16588,13 @@ func (this *Binance) setMarginModeBody(ch chan AsyncResult[map[string]any], marg
 					}
 					ret_ = func(this *Binance) any {
 						// catch block:
+						eErr, _ := e.(*Error)
 						// not an error
 						// https://github.com/ccxt/ccxt/issues/11268
 						// https://github.com/ccxt/ccxt/pull/11624
 						// POST https://fapi.binance.com/fapi/v1/marginType 400 Bad Request
 						// binanceusdm
-						if IsInstance(e, MarginModeAlreadySet) {
+						if eErr != nil && MarginModeAlreadySetFamily[eErr.Type] {
 							var throwMarginModeAlreadySet bool = this.HandleOption("setMarginMode", "throwMarginModeAlreadySet", false) == true
 							if throwMarginModeAlreadySet == true {
 								panic(e)
@@ -16918,7 +16919,7 @@ func (this *Binance) fetchSettlementHistoryBody(ch chan AsyncResult[[]map[string
 	if symbol != nil {
 		symbolResolved = this.SafeString(market, "symbol")
 	} else {
-		symbolResolved = symbol
+		symbolResolved = nil
 	}
 	if symbol != nil {
 		request["underlying"] = *this.SafeString(market, "baseId", "") + *this.SafeString(market, "quoteId", "")
@@ -17003,7 +17004,7 @@ func (this *Binance) fetchMySettlementHistoryBody(ch chan AsyncResult[[]map[stri
 	if symbol != nil {
 		symbolResolved = this.SafeString(market, "symbol")
 	} else {
-		symbolResolved = symbol
+		symbolResolved = nil
 	}
 	if since != nil {
 		request["startTime"] = *since
@@ -19079,10 +19080,11 @@ func (this *Binance) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], sy
 	var request map[string]any = map[string]any{}
 	if *this.SafeBool(market, "option", false) {
 		request["underlyingAsset"] = market["baseId"]
-		if this.SafeInteger(market, "expiry") == nil {
+		var expiry *int64 = this.SafeInteger(market, "expiry")
+		if expiry == nil {
 			panic(NotSupported(this.Id + " fetchOpenInterest does not support " + symbol))
 		}
-		request["expiration"] = this.Yymmdd(market["expiry"])
+		request["expiration"] = this.Yymmdd(expiry)
 	} else {
 		request["symbol"] = market["id"]
 	}
@@ -19234,11 +19236,11 @@ func (this *Binance) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation],
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1463319 []any = r1.Value
-		if retRes1463319 == nil {
+		var retRes1463419 []any = r1.Value
+		if retRes1463419 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes1463319)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes1463419)}
 		}
 		return nil
 	}
@@ -19556,14 +19558,14 @@ func (this *Binance) fetchGreeksBody(ch chan AsyncResult[Greeks], symbol string,
 	//         }
 	//     ]
 	//
-	var responseDict1489633 map[string]any
+	var responseDict1489733 map[string]any
 	if len(response) > 0 {
-		responseDict1489633, _ = response[0].(map[string]any)
+		responseDict1489733, _ = response[0].(map[string]any)
 	}
-	if responseDict1489633 == nil {
-		responseDict1489633 = map[string]any{}
+	if responseDict1489733 == nil {
+		responseDict1489733 = map[string]any{}
 	}
-	ch <- AsyncResult[Greeks]{Value: this.ParseGreeks(responseDict1489633, market)}
+	ch <- AsyncResult[Greeks]{Value: this.ParseGreeks(responseDict1489733, market)}
 	return nil
 }
 

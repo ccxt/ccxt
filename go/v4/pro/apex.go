@@ -1380,7 +1380,8 @@ func (this *Apex) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 				if error := recover(); error != nil {
 					ret_ = func(this *Apex) bool {
 						// catch block:
-						if ccxt.IsInstance(error, ccxt.AuthenticationError) {
+						errorErr, _ := error.(*ccxt.Error)
+						if errorErr != nil && ccxt.AuthenticationErrorFamily[errorErr.Type] {
 							var messageHash string = "authenticated"
 							client.Reject(error, messageHash)
 							if client.SubscriptionHas(messageHash) {

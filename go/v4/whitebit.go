@@ -2040,7 +2040,8 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 						}
 						ret_ = func(this *Whitebit) any {
 							// catch block:
-							if !(IsInstance(error, OrderNotFound)) {
+							errorErr, _ := error.(*Error)
+							if !(errorErr != nil && OrderNotFoundFamily[errorErr.Type]) {
 								panic(error)
 							}
 							return nil
@@ -2092,7 +2093,8 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 						}
 						ret_ = func(this *Whitebit) any {
 							// catch block:
-							if !(IsInstance(error, OrderNotFound)) {
+							errorErr, _ := error.(*Error)
+							if !(errorErr != nil && OrderNotFoundFamily[errorErr.Type]) {
 								panic(error)
 							}
 							return nil
@@ -2520,7 +2522,7 @@ func (this *Whitebit) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 	//         },
 	//     ]
 	//
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
 		return nil

@@ -2710,7 +2710,8 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 						}
 						ret_ = func(this *Hyperliquid) any {
 							// catch block:
-							if IsInstance(e, InvalidProxySettings) {
+							eErr, _ := e.(*Error)
+							if eErr != nil && InvalidProxySettingsFamily[eErr.Type] {
 								panic(e)
 							}
 							response = nil // ignore this error and assume unified margin is not enabled

@@ -1321,7 +1321,7 @@ func (this *Bit2me) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	//         { "id": "514bf92e-...", "orderType": "stop-limit", "status": "inactive", "price": 50892.91, "stopPrice": 51630.49, "orderGroupId": "9a28690c-...", ... }
 	//     ]
 	//
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		var takeProfitLeg map[string]any = this.SafeDictMap(response, 0, map[string]any{})
 		var ocoOrder map[string]any = OrderToMap(this.ParseOrder(takeProfitLeg, market))
 		ocoOrder["info"] = response

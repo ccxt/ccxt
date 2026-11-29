@@ -3990,7 +3990,7 @@ func (this *Phemex) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	}
 	var data any = this.SafeValue(response, "data", map[string]any{})
 	var order any = data
-	if IsArray(data) {
+	if _, isArr := data.([]any); isArr {
 		var numOrders int = GetArrayLength(data)
 		if numOrders < 1 {
 			if clientOrderId != nil {
@@ -4160,7 +4160,8 @@ func (this *Phemex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 					}
 					ret_ = func(this *Phemex) any {
 						// catch block:
-						if IsInstance(e, OrderNotFound) {
+						eErr, _ := e.(*Error)
+						if eErr != nil && OrderNotFoundFamily[eErr.Type] {
 
 							ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{})}
 							chSent = true

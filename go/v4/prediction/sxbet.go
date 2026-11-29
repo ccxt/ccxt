@@ -2636,18 +2636,18 @@ func (this *Sxbet) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} the raw bestOdds rows ({marketHash, outcomeOne, outcomeTwo})
  */
-func (this *Sxbet) FetchSxbetBestOddsAsync(marketHashes any, optionalArgs ...any) <-chan ccxt.AsyncResult[[]map[string]any] {
+func (this *Sxbet) FetchSxbetBestOddsAsync(marketHashes []string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]map[string]any] {
 	ch := make(chan ccxt.AsyncResult[[]map[string]any], 1)
 	go this.fetchSxbetBestOddsBody(ch, marketHashes, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchSxbetBestOddsBody(ch chan ccxt.AsyncResult[[]map[string]any], marketHashes any, optionalArgs ...any) any {
+func (this *Sxbet) fetchSxbetBestOddsBody(ch chan ccxt.AsyncResult[[]map[string]any], marketHashes []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var request map[string]any = map[string]any{
-		"marketHashes": ccxt.Join(marketHashes, ","),
+		"marketHashes": strings.Join(marketHashes, ","),
 	}
 
 	r := <-this.SxbetPrivateGetOrdersV3OddsBest(this.Extend(request, params))
@@ -2723,7 +2723,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 		outcomesList = outcomes
 	}
 	var outcomesLength int = len(outcomesList)
-	var hashesOrder []any = []any{}
+	var hashesOrder []string = []string{}
 	var seenHashes map[string]any = map[string]any{}
 	for i := 0; i < outcomesLength; i++ {
 		var outcomeItem string = outcomesList[i]
@@ -2738,7 +2738,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 			if marketHash != nil {
 				seenHashes[*marketHash] = true
 			}
-			hashesOrder = append(hashesOrder, marketHash)
+			hashesOrder = append(hashesOrder, *marketHash)
 		}
 	}
 	// both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
@@ -2749,9 +2749,9 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 	var hasApiKey bool = !this.IsEmptyString(this.ApiKey)
 	if !hasApiKey {
 		for i := 0; i < hashesLength; i++ {
-			var marketHash *string = this.SafeString(hashesOrder, i, "")
+			var marketHash string = hashesOrder[i]
 
-			r1 := <-this.FetchSxbetBookSnapshotAsync(marketHash)
+			r1 := <-this.FetchSxbetBookSnapshotAsync(&marketHash)
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
@@ -2759,9 +2759,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 			if r1.Value != nil {
 				snapshot = r1.Value
 			}
-			if marketHash != nil {
-				rowsByHash[*marketHash] = this.ParseSxbetSnapshotBestOdds(snapshot)
-			}
+			rowsByHash[marketHash] = this.ParseSxbetSnapshotBestOdds(snapshot)
 		}
 
 		ch <- ccxt.AsyncResult[map[string]ccxt.PredictionTicker]{Value: ccxt.PredictionTickerMapFromMap(this.ParseSxbetTickersByHash(outcomesList, rowsByHash))}
@@ -2779,7 +2777,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 		if chunkEnd > int64(hashesLength) {
 			end = this.ParseToInt(hashesLength)
 		}
-		var chunk []any = this.ArraySlice(hashesOrder, start, end)
+		var chunk []string = append([]string{}, hashesOrder[start:end]...)
 
 		r2 := <-this.FetchSxbetBestOddsAsync(chunk, params)
 		if r2.Err != nil {

@@ -1260,7 +1260,14 @@ func (this *Whitebit) watchMultipleSubscriptionBody(ch chan ccxt.AsyncResult[any
 			// resubscribe
 			var marketIdsNew any = []any{}
 			var subscribed map[string]any = this.Extend(map[string]any{}, subscription)
-			marketIdsNew = ccxt.ObjectKeys(subscribed)
+			var objectKeys []string = nil
+			if subscribed != nil {
+				objectKeys = make([]string, 0, len(subscribed))
+				for objectKey := range subscribed {
+					objectKeys = append(objectKeys, objectKey)
+				}
+			}
+			marketIdsNew = objectKeys
 			if isNested == true {
 				marketIdsNew = []any{marketIdsNew}
 			}
@@ -1471,7 +1478,8 @@ func (this *Whitebit) HandleErrorMessage(client ccxt.ClientInterface, message ma
 					}
 					ret_ = func(this *Whitebit) any {
 						// catch block:
-						if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+						eErr, _ := e.(*ccxt.Error)
+						if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 							client.Reject(e, "authenticated")
 							if client.SubscriptionHas("authenticated") {
 								client.SubscriptionDel("authenticated")

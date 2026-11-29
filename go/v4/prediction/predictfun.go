@@ -823,7 +823,7 @@ func (this *Predictfun) fetchRawTopicsByQueriesBody(ch chan ccxt.AsyncResult[[]m
 			if marketSlug != nil {
 				if _, ok := orphanMarkets[*marketSlug]; ok {
 					// push through a local and write the slice back - the go transpiler's
-					// ccxt.AppendToArray reassigns only a local copy of a map-stored array
+					// AppendToArray reassigns only a local copy of a map-stored array
 					var bucket, _ = orphanMarkets[*marketSlug].([]any)
 					bucket = append(bucket, rawMarket)
 					orphanMarkets[*marketSlug] = bucket
@@ -3726,7 +3726,12 @@ func (this *Predictfun) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], out
 		"messageHashes":    messageHashes,
 		"subscribeHash":    topic,
 	}
-	var messageHash *string = ccxt.SafeStringPtr(ccxt.Add("unsubscribe::orderbook::", this.SafeOutcomeSymbol(nil, outcomeObj)))
+	var outcomeHandle *string = this.SafeOutcomeSymbol(nil, outcomeObj)
+	var messageHash *string = nil
+	if outcomeHandle != nil {
+		messageHashValue := "unsubscribe::orderbook::" + *outcomeHandle
+		messageHash = &messageHashValue
+	}
 	var url string = this.SocketUrl()
 
 	r1 := <-this.Watch(url, messageHash, this.Extend(request, params), messageHash, subscription)
@@ -4575,7 +4580,7 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 	} else {
 		label = nil
 	}
-	var literal365215 map[string]any = map[string]any{
+	var literal365315 map[string]any = map[string]any{
 		"outcome":   nil,
 		"outcomeId": nil,
 		"market":    nil,
@@ -4584,9 +4589,9 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 		"info":      details,
 	}
 	if eventHandle != nil {
-		literal365215["event"] = *eventHandle
+		literal365315["event"] = *eventHandle
 	}
-	return literal365215
+	return literal365315
 }
 
 /**
@@ -4678,7 +4683,7 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		remaining = ccxt.Precise.StringSub(amount, filled)
 	}
 	var timestamp *int64 = this.SafeInteger(event, "timestamp")
-	var literal373941 map[string]any = map[string]any{
+	var literal374041 map[string]any = map[string]any{
 		"id":                  this.SafeString2(event, "orderHash", "orderId"),
 		"clientOrderId":       nil,
 		"timestamp":           timestamp,
@@ -4707,12 +4712,12 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		"info":                event,
 	}
 	if status != nil {
-		literal373941["status"] = *status
+		literal374041["status"] = *status
 	}
 	if side != nil {
-		literal373941["side"] = *side
+		literal374041["side"] = *side
 	}
-	return this.SafePredictionOrder(literal373941)
+	return this.SafePredictionOrder(literal374041)
 }
 
 /**
@@ -4964,16 +4969,16 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 		bodyValue = &jsonText
 	}
 	var headersExtended map[string]any = this.Extend(map[string]any{}, authHeaders)
-	var literal398515 map[string]any = map[string]any{
+	var literal398615 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersExtended,
 	}
 	if bodyValue != nil {
-		literal398515["body"] = *bodyValue
+		literal398615["body"] = *bodyValue
 	}
-	return literal398515
+	return literal398615
 }
 
 func NewPredictfun(userConfig map[string]any) *Predictfun {

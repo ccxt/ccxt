@@ -3108,7 +3108,8 @@ func (this *Bittrade) Sign(path string, optionalArgs ...any) map[string]any {
 	var query any = this.Omit(params, this.ExtractParams(path))
 	if (apiName == "private") || (apiName == "v2Private") {
 		this.CheckRequiredCredentials()
-		var timestamp string = this.Ymdhms(this.Milliseconds(), "T")
+		var signMs int64 = this.Milliseconds()
+		var timestamp string = this.Ymdhms(&signMs, "T")
 		var request map[string]any = map[string]any{
 			"SignatureMethod":  "HmacSHA256",
 			"SignatureVersion": "2",

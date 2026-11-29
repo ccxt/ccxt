@@ -14,7 +14,7 @@ func testFetchMyLiquidationsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.IC
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "fetchMyLiquidations"
-	if IsEqual(GetValue(exchange.GetHas(), "fetchMyLiquidations"), nil) || IsEqual(GetValue(exchange.GetHas(), "fetchMyLiquidations"), false) {
+	if (GetValue(exchange.GetHas(), "fetchMyLiquidations") == nil) || IsEqual(GetValue(exchange.GetHas(), "fetchMyLiquidations"), false) {
 
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil

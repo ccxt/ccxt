@@ -3122,7 +3122,8 @@ func (this *Htx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 						}
 						ret_ = func(this *Htx) any {
 							// catch block:
-							if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+							eErr, _ := e.(*ccxt.Error)
+							if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 								client.Reject(e, "auth")
 								var method string = "auth"
 								if client.SubscriptionHas(method) {
@@ -3746,7 +3747,8 @@ func (this *Htx) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArg
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
 	var authenticated bool = client.SubscriptionSafe(messageHash) != nil
 	if !authenticated {
-		var timestamp string = this.Ymdhms(this.Milliseconds(), "T")
+		var signMs int64 = this.Milliseconds()
+		var timestamp string = this.Ymdhms(&signMs, "T")
 		var signatureParams map[string]any = nil
 		if typeVar != nil && *typeVar == "spot" {
 			signatureParams = map[string]any{

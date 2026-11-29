@@ -2704,8 +2704,9 @@ func (this *Lbank) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs 
 		request["size"] = *limit
 	}
 	if sinceValue != nil {
-		request["start_date"] = this.Ymd(sinceValue, "-")         // max query 2 days ago
-		request["end_date"] = this.Ymd(*sinceValue+86400000, "-") // will cover 2 days
+		request["start_date"] = this.Ymd(sinceValue, "-") // max query 2 days ago
+		var endValue int64 = *sinceValue + 86400000
+		request["end_date"] = this.Ymd(&endValue, "-") // will cover 2 days
 	}
 
 	r1 := <-this.SpotPrivatePostTransactionHistory(this.Extend(request, paramsOmitted))
@@ -3452,7 +3453,7 @@ func (this *Lbank) ParseTransaction(transaction map[string]any, optionalArgs ...
 			"currency": code,
 		}
 	}
-	var literal254115 map[string]any = map[string]any{
+	var literal254215 map[string]any = map[string]any{
 		"info":        transaction,
 		"id":          id,
 		"txid":        txid,
@@ -3475,12 +3476,12 @@ func (this *Lbank) ParseTransaction(transaction map[string]any, optionalArgs ...
 		"fee":         fee,
 	}
 	if addressTo != nil {
-		literal254115["addressTo"] = *addressTo
+		literal254215["addressTo"] = *addressTo
 	}
 	if addressFrom != nil {
-		literal254115["addressFrom"] = *addressFrom
+		literal254215["addressFrom"] = *addressFrom
 	}
-	return TransactionFromMap(literal254115)
+	return TransactionFromMap(literal254215)
 }
 
 /**
@@ -3693,11 +3694,11 @@ func (this *Lbank) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any],
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes270223 map[string]any = r1.Value
-			if retRes270223 == nil {
+			var retRes270323 map[string]any = r1.Value
+			if retRes270323 == nil {
 				ch <- AsyncResult[map[string]any]{Value: nil}
 			} else {
-				ch <- AsyncResult[map[string]any]{Value: retRes270223}
+				ch <- AsyncResult[map[string]any]{Value: retRes270323}
 			}
 			return nil
 		}
@@ -3706,11 +3707,11 @@ func (this *Lbank) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any],
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes270419 map[string]any = r2.Value
-		if retRes270419 == nil {
+		var retRes270519 map[string]any = r2.Value
+		if retRes270519 == nil {
 			ch <- AsyncResult[map[string]any]{Value: nil}
 		} else {
-			ch <- AsyncResult[map[string]any]{Value: retRes270419}
+			ch <- AsyncResult[map[string]any]{Value: retRes270519}
 		}
 		return nil
 	}
@@ -3719,11 +3720,11 @@ func (this *Lbank) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any],
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	var retRes270615 map[string]any = r3.Value
-	if retRes270615 == nil {
+	var retRes270715 map[string]any = r3.Value
+	if retRes270715 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes270615}
+		ch <- AsyncResult[map[string]any]{Value: retRes270715}
 	}
 	return nil
 }
@@ -3887,7 +3888,13 @@ func (this *Lbank) fetchPublicTransactionFeesBody(ch chan AsyncResult[map[string
 			var fee *string = this.SafeString(item, "fee")
 			if (codeInner != nil) && (network != nil) {
 				var feesForCode map[string]any = map[string]any{}
-				AddElementToObject(feesForCode, network, this.ParseNumber(fee))
+				if network != nil {
+					if ptrValue := this.ParseNumber(fee); ptrValue != nil {
+						feesForCode[*network] = *ptrValue
+					} else {
+						feesForCode[*network] = nil
+					}
+				}
 				withdrawFees[*codeInner] = this.Extend(this.SafeDict(withdrawFees, codeInner, map[string]any{}), feesForCode)
 			}
 		}

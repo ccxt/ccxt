@@ -469,7 +469,7 @@ func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	var bestBid *float64 = nil
 	var bestAsk *float64 = nil
 	var usedMethod *string = nil
-	if (!IsEqual(GetValue(exchange.GetHas(), "fetchOrderBook"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchOrderBook"), false)) {
+	if (GetValue(exchange.GetHas(), "fetchOrderBook") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "fetchOrderBook"), false)) {
 		usedMethodStr := "fetchOrderBook"
 		usedMethod = &usedMethodStr
 
@@ -487,7 +487,7 @@ func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		var bestAskArray any = exchange.SafeList(asks, 0)
 		bestBid = exchange.SafeNumber(bestBidArray, 0)
 		bestAsk = exchange.SafeNumber(bestAskArray, 0)
-	} else if (!IsEqual(GetValue(exchange.GetHas(), "fetchBidsAsks"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchBidsAsks"), false)) {
+	} else if (GetValue(exchange.GetHas(), "fetchBidsAsks") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "fetchBidsAsks"), false)) {
 		usedMethodStr2 := "fetchBidsAsks"
 		usedMethod = &usedMethodStr2
 
@@ -502,7 +502,7 @@ func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		var ticker any = exchange.SafeDict(tickers, symbol)
 		bestBid = exchange.SafeNumber(ticker, "bid")
 		bestAsk = exchange.SafeNumber(ticker, "ask")
-	} else if (!IsEqual(GetValue(exchange.GetHas(), "fetchTicker"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchTicker"), false)) {
+	} else if (GetValue(exchange.GetHas(), "fetchTicker") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "fetchTicker"), false)) {
 		usedMethodStr3 := "fetchTicker"
 		usedMethod = &usedMethodStr3
 
@@ -516,7 +516,7 @@ func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 		bestBid = exchange.SafeNumber(ticker, "bid")
 		bestAsk = exchange.SafeNumber(ticker, "ask")
-	} else if (!IsEqual(GetValue(exchange.GetHas(), "fetchTickers"), nil)) && (!IsEqual(GetValue(exchange.GetHas(), "fetchTickers"), false)) {
+	} else if (GetValue(exchange.GetHas(), "fetchTickers") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "fetchTickers"), false)) {
 		usedMethodStr4 := "fetchTickers"
 		usedMethod = &usedMethodStr4
 
@@ -554,7 +554,7 @@ func fetchOrderBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, 
 	var methods_singular []string = []string{"fetchOrder", "fetchOpenOrder", "fetchClosedOrder", "fetchCanceledOrder"}
 	for i := 0; i < len(methods_singular); i++ {
 		var singularFetchName string = methods_singular[i]
-		if (!IsEqual(GetValue(exchange.GetHas(), singularFetchName), nil)) && (!IsEqual(GetValue(exchange.GetHas(), singularFetchName), false)) {
+		if (GetValue(exchange.GetHas(), singularFetchName) != nil) && (!IsEqual(GetValue(exchange.GetHas(), singularFetchName), false)) {
 
 			r := <-callDynamically(singularFetchName, originalId, symbol)
 			if r.Err != nil {
@@ -574,7 +574,7 @@ func fetchOrderBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, 
 		var methods_plural []string = []string{"fetchOrders", "fetchOpenOrders", "fetchClosedOrders", "fetchCanceledOrders"}
 		for i := 0; i < len(methods_plural); i++ {
 			var pluralFetchName string = methods_plural[i]
-			if (!IsEqual(GetValue(exchange.GetHas(), pluralFetchName), nil)) && (!IsEqual(GetValue(exchange.GetHas(), pluralFetchName), false)) {
+			if (GetValue(exchange.GetHas(), pluralFetchName) != nil) && (!IsEqual(GetValue(exchange.GetHas(), pluralFetchName), false)) {
 
 				r1 := <-callDynamically(pluralFetchName, symbol, sinceTime)
 				if r1.Err != nil {

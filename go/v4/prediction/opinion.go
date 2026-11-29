@@ -2628,7 +2628,7 @@ func (this *Opinion) OpinionOutcomeByMarketIdSide(marketId *int64, outcomeSide *
 	for i := 0; i < marketKeysLength; i++ {
 		var market map[string]any = ccxt.SafeMapTyped(this.Markets, marketKeys[i])
 		var info, _ = market["info"].(map[string]any)
-		if ccxt.IsEqual(this.SafeInteger(info, "marketId"), marketId) {
+		if this.SafeInteger(info, "marketId") == marketId || (this.SafeInteger(info, "marketId") != nil && marketId != nil && *this.SafeInteger(info, "marketId") == *marketId) {
 			var outcomes []any = ccxt.SafeListTyped(market, "outcomes")
 			var index int
 			if outcomeSide != nil && *outcomeSide == 2 {

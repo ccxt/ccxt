@@ -1741,7 +1741,8 @@ func (this *Bullish) safeDeterministicCallBody(ch chan AsyncResult[[]any], metho
 						}
 						ret_ = func(this *Bullish) any {
 							// catch block:
-							if IsInstance(e, RateLimitExceeded) {
+							eErr, _ := e.(*Error)
+							if eErr != nil && RateLimitExceededFamily[eErr.Type] {
 								panic(e)
 							}
 							errors = errors + 1

@@ -3540,7 +3540,8 @@ func (this *Bitget) HandleErrorMessage(client ccxt.ClientInterface, message map[
 				if e := recover(); e != nil {
 					ret_ = func(this *Bitget) bool {
 						// catch block:
-						if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+						eErr, _ := e.(*ccxt.Error)
+						if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 							var messageHash string = "authenticated"
 							client.Reject(e, messageHash)
 							if client.SubscriptionHas(messageHash) {

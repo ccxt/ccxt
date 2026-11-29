@@ -1198,16 +1198,22 @@ func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var response any = nil
+	var response map[string]any = nil
 	if !ccxt.StructAbsent(r.Value) {
-		response = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
+		response = ccxt.StructResultMap(r.Value, ccxt.BalancesToMap)
 	}
 	// merge the snapshot into the existing balance object per currency so
 	// the object keeps its identity and deltas that arrived while the
 	// snapshot was in flight are not overwritten; the free/used/total
 	// aggregates are rebuilt from the merged currencies by safeBalance
 	var reserved []string = []string{"info", "timestamp", "datetime", "free", "used", "total"}
-	var keys []string = ccxt.ObjectKeys(response)
+	var keys []string = nil
+	if response != nil {
+		keys = make([]string, 0, len(response))
+		for objectKey := range response {
+			keys = append(keys, objectKey)
+		}
+	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		if this.InArray(key, reserved) {
@@ -2129,7 +2135,8 @@ func (this *Poloniex) HandleErrorMessage(client ccxt.ClientInterface, message ma
 					if e := recover(); e != nil {
 						ret_ = func(this *Poloniex) bool {
 							// catch block:
-							if ccxt.IsInstance(e, ccxt.AuthenticationError) {
+							eErr, _ := e.(*ccxt.Error)
+							if eErr != nil && ccxt.AuthenticationErrorFamily[eErr.Type] {
 								var messageHash string = "authenticated"
 								client.Reject(e, messageHash)
 								if client.SubscriptionHas(messageHash) {

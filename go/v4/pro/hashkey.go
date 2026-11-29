@@ -97,7 +97,7 @@ func (this *Hashkey) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], messageHa
 		panic(r.Err)
 	}
 	var listenKey *string = r.Value
-	var url any = this.GetPrivateUrl(listenKey)
+	var url string = this.GetPrivateUrl(listenKey)
 
 	r1 := <-this.WatchList(url, messageHash, nil, messageHash)
 	if r1.Err != nil {
@@ -106,12 +106,12 @@ func (this *Hashkey) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], messageHa
 	ch <- ccxt.AsyncResult[[]any]{Value: r1.Value}
 	return nil
 }
-func (this *Hashkey) GetPrivateUrl(listenKey *string) any {
+func (this *Hashkey) GetPrivateUrl(listenKey *string) string {
 	var wsUrl *string = this.SafeString(this.UrlsApi["ws"], "private")
-	if wsUrl == nil {
-		panic(ccxt.ExchangeError(this.Id + " getPrivateUrl() has no private websocket url"))
+	if (wsUrl == nil) || (listenKey == nil) {
+		panic(ccxt.ExchangeError(this.Id + " getPrivateUrl() requires a private websocket url and a listen key"))
 	}
-	return ccxt.Add(*wsUrl+"/", listenKey)
+	return *wsUrl + "/" + *listenKey
 }
 
 /**
@@ -905,7 +905,7 @@ func (this *Hashkey) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 			messageHashes = append(messageHashes, messageHash+":"+symbol)
 		}
 	}
-	var url any = this.GetPrivateUrl(listenKey)
+	var url string = this.GetPrivateUrl(listenKey)
 
 	r2 := <-this.WatchMultiple(url, messageHashes, nil, messageHashes)
 	if r2.Err != nil {
@@ -1037,7 +1037,7 @@ func (this *Hashkey) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	var typeVar string = "spot"
 	typeMarketType, _ := this.HandleMarketTypeAndParams("watchBalance", nil, params, typeVar)
 	var messageHash string = "balance:" + *typeMarketType
-	var url any = this.GetPrivateUrl(listenKey)
+	var url string = this.GetPrivateUrl(listenKey)
 	var client ccxt.ClientInterface = this.Client(url)
 	this.SetBalanceCache(client, *typeMarketType, messageHash)
 	fetchBalanceSnapshot, _ := this.HandleOptionBoolAndParams(this.Options, "watchBalance", "fetchBalanceSnapshot", true)
@@ -1275,7 +1275,7 @@ func (this *Hashkey) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], list
 					}
 					ret_ = func(this *Hashkey) any {
 						// catch block:
-						var url any = this.GetPrivateUrl(listenKey)
+						var url string = this.GetPrivateUrl(listenKey)
 						var client ccxt.ClientInterface = this.Client(url)
 						this.Options["listenKey"] = nil
 						client.Reject(error)

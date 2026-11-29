@@ -668,10 +668,10 @@ func (this *Mexc) watchSpotPrivateBody(ch chan ccxt.AsyncResult[any], channel st
 	}
 	var listenKey *string = r.Value
 	var wsUrl *string = this.SafeString(this.UrlsApi["ws"], "spot")
-	if wsUrl == nil {
-		panic(ccxt.ExchangeError(this.Id + " watchSpotPrivate() has no spot websocket url"))
+	if (wsUrl == nil) || (listenKey == nil) {
+		panic(ccxt.ExchangeError(this.Id + " watchSpotPrivate() requires a spot websocket url and a listen key"))
 	}
-	var url *string = ccxt.SafeStringPtr(ccxt.Add(*wsUrl+"?listenKey=", listenKey))
+	var url string = *wsUrl + "?listenKey=" + *listenKey
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIPTION",
 		"params": []any{channel},
@@ -1787,7 +1787,9 @@ func (this *Mexc) HandleOrder(client ccxt.ClientInterface, message map[string]an
 		parsed = this.ParseWsOrder(data, market)
 		var sendTime *int64 = this.SafeInteger(message, "sendTime")
 		if sendTime != nil {
-			ccxt.AddElementToObject(parsed, "lastTradeTimestamp", sendTime)
+			if parsed != nil {
+				parsed["lastTradeTimestamp"] = *sendTime
+			}
 		}
 	} else if data != nil {
 		parsed = ccxt.OrderToMap(this.ParseOrder(this.Extend(map[string]any{}, data), market))

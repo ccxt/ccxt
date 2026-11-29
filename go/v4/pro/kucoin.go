@@ -146,7 +146,7 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 	// we store an awaitable to the url
 	// so that multiple calls don't asynchronously
 	// fetch different urls and overwrite each other
-	ccxt.AddElementToObject(urls, connectId, this.Spawn(this.NegotiateHelperAsync, privateChannel, connectId, params))
+	urls[connectId] = this.Spawn(this.NegotiateHelperAsync, privateChannel, connectId, params)
 	this.Options["urls"] = urls
 	future = ccxt.GetValue(urls, connectId)
 
@@ -4864,7 +4864,12 @@ func (this *Kucoin) HandleErrorMessage(client ccxt.ClientInterface, message map[
 		if strings.Index(client.GetUrl(), "connectId="+typeVar+"Futures") >= 0 {
 			typeVar += "Futures"
 		}
-		ccxt.AddElementToObject(this.Options["urls"], typeVar, nil)
+		var urls map[string]any
+		urls, _ = this.Options["urls"].(map[string]any)
+		if urls == nil {
+			urls = map[string]any{}
+		}
+		this.Options["urls"] = this.Omit(urls, typeVar)
 	}
 	this.HandleErrors(1, "", client.GetUrl(), "", map[string]any{}, *data, message, map[string]any{}, nil)
 	return false

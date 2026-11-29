@@ -1320,8 +1320,12 @@ func (this *Coinbaseexchange) HandleOrderBook(client ccxt.ClientInterface, messa
 			var bookside any = this.SafeValue(orderbook, side)
 			bookside.(ccxt.IOrderBookSide).Store(price, amount)
 		}
-		ccxt.AddElementToObject(orderbook, "timestamp", timestamp)
-		ccxt.AddElementToObject(orderbook, "datetime", this.Iso8601(timestamp))
+		if orderbook != nil {
+			orderbook.SetTimestamp(timestamp)
+		}
+		if orderbook != nil {
+			orderbook.SetDatetime(this.Iso8601(timestamp))
+		}
 		client.Resolve(orderbook, messageHash)
 	}
 }

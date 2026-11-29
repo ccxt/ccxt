@@ -1622,7 +1622,7 @@ func (this *Polymarket) HandleAck(client ccxt.ClientInterface, message map[strin
 	if errorMessage != nil {
 		error := ccxt.ExchangeError(this.Id + " " + *errorMessage)
 		for i := 0; i < len(messageHashes); i++ {
-			var messageHash any = ccxt.DerefScalar(messageHashes[i])
+			var messageHash any = messageHashes[i]
 			client.Reject(error, messageHash)
 			// clearing the awaited hash lets a later call resend, and a
 			// failed subscribe must also clear the shared hash the base
@@ -1675,7 +1675,7 @@ func (this *Polymarket) HandleAck(client ccxt.ClientInterface, message map[strin
 			}
 		}
 		for i := 0; i < len(messageHashes); i++ {
-			this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, i), ccxt.DerefScalar(messageHashes[i]))
+			this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, i), messageHashes[i])
 		}
 	}
 }

@@ -838,7 +838,7 @@ func (this *Bitbank) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	var request map[string]any = map[string]any{
 		"pair":       market["id"],
 		"candletype": this.SafeString(this.Timeframes, timeframe, timeframe),
-		"yyyymmdd":   this.Yyyymmdd(sinceResolved, ""),
+		"yyyymmdd":   this.Yyyymmdd(&sinceResolved, ""),
 	}
 
 	r1 := <-this.PublicGetPairCandlestickCandletypeYyyymmdd(this.Extend(request, params))
