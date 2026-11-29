@@ -124,7 +124,7 @@ export default class hyperliquid extends Exchange {
                 // a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes': true,
                 'sandboxMode': false,  // outcome markets currently deployed on testnet
-                'outcomeQuoteCurrency': 'USDH',
+                'outcomeQuoteCurrency': 'USDC',
                 'defaultSlippage': 0.05,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
                 'builderFee': true,
@@ -512,7 +512,7 @@ export default class hyperliquid extends Exchange {
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         const yesLabel = this.safeStringUpper (this.safeDict (sideSpecs, 0, {}), 'name', 'YES');
         const noLabel = this.safeStringUpper (this.safeDict (sideSpecs, 1, {}), 'name', 'NO');
-        const quoteCurrency = this.safeString (outcomeInfo, 'quoteToken', this.safeString (this.options, 'outcomeQuoteCurrency', 'USDH'));
+        const quoteCurrency = this.safeString (outcomeInfo, 'quoteToken', this.safeString (this.options, 'outcomeQuoteCurrency', 'USDC'));
         const szDecimals = 4;  // outcomes use 4 decimal places
         const active = true;
         // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
