@@ -7424,6 +7424,20 @@ function goInOpAliasReceiver (maskedFunc: string, name: string): string | undefi
     return goTypedMaplistTupleMap (maskedFunc, binds[0][1]) ? name : undefined;
 }
 
+// map stores of a raw endpoint response local: the receive is only spelled `x := rN.Raw` after the container pass ran
+function goLateNativeMapWrite (content: string): string {
+    if (!/\bAddElementToObject\(\w+, "[^"\\\n]*", \w+\)\n/.test (content) || !/\n\t+\w+ := r\d+\.Raw\n/.test (content)) { return content; }
+    return goRewriteEachFunc (content, true, (lines: string[], masked: string[], start: number, end: number) => {
+        const { maskedFunc, typeAt } = goFuncTypeAt (lines, masked, start, end);
+        const declOf = (name: string) => goAccessSingleDeclaration (maskedFunc, lines[start], name);
+        const notRebound = (name: string): boolean => !new RegExp ('(?:^|[^\\w.&*])' + goAccessEscape (name) + '\\s*=(?!=)|&\\s*' + goAccessEscape (name) + '\\b', 'm').test (maskedFunc);
+        for (let k = start + 1; k < end; k++) {
+            const call = /^\s*(?:ccxt\.)?AddElementToObject\(\w+, "[^"\\\n]*", (\w+)\)$/.exec (lines[k]);
+            if ((call !== null) && goMapWriteRawResponseLocal (maskedFunc, lines[start], call[1])) { goNativeMapWrite (lines, masked, start, end, k, maskedFunc, declOf, typeAt, notRebound); }
+        }
+    });
+}
+
 // InOp on map locals that goTypedRecvLocals / goTypedNilFoldLocals / goTypedEndpointNilLocals typed after the container pass ran
 function goLateNativeInOp (content: string): string {
     return goRewriteEachFunc (content, /\bInOp\(/.test (content), (lines: string[], masked: string[], start: number, end: number) => {
@@ -7631,9 +7645,12 @@ function goOrderBookSetterCheck (ok: SelfTestOk): void {
 function goNativeMapWrite (lines: string[], masked: string[], start: number, end: number, k: number, maskedFunc: string,
     declOf: (name: string) => any, typeAt: (name: string, k: number) => string | undefined, notRebound: (name: string) => boolean) {
     const m = masked[k];
-    const head = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+|this\.(?:Balance|CommonCurrencies|FundingRates)), /.exec (m);
+    const head = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+|this\.(?:Balance|CommonCurrencies|FundingRates|Outcomes)|this\.Ohlcvs\[\w+\]), /.exec (m);
     if ((head === null) || (lines[k].substring (0, head[0].length) !== head[0])) { return; }
     const name = head[2];
+    // this.Ohlcvs[symbol] is the symbol's `map[string]any` book (a missing symbol reads a nil map); this.Outcomes is a map only on PredictionExchange
+    const bookSlot = /^this\.Ohlcvs\[(\w+)\]$/.exec (name);
+    if (((bookSlot !== null) && (typeAt (bookSlot[1], k) !== 'string')) || ((name === 'this.Outcomes') && !lines[start].startsWith ('func (this *PredictionExchange) '))) { return; }
     // a typed-nil map makes the helper a no-op: pointer-value stores may guard the receiver instead;
     // the `map[string]any` field this.Balance (exchange.go) is always guarded, its writers may store nil
     const fieldReceiver = name.startsWith ('this.');  // Balance, CommonCurrencies, FundingRates: `map[string]any` fields (exchange.go)
@@ -7644,6 +7661,8 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         nilReceiverGuard = true;
     }
     nilReceiverGuard = nilReceiverGuard && !(!fieldReceiver && (typeAt (name, k) === 'map[string]any') && goOptionsDefaultedDictLocal (maskedFunc, declOf (name), name));
+    // the store is the first statement of its own `if m != nil {` block: the map local is non-nil right there
+    nilReceiverGuard = nilReceiverGuard && !(!fieldReceiver && (typeAt (name, k) === 'map[string]any') && new RegExp ('^\\s*if ' + goAccessEscape (name) + ' != nil \\{$').test (masked[k - 1]));
     // the call may span lines (a multi-line literal value): it must be the whole statement
     const tail = masked.slice (k, end).join ('\n');
     const open = m.indexOf ('(', head[1].length);
@@ -7697,6 +7716,18 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         valueOut = value; // every write is already deref'd (derefScalar is idempotent), so the helper's deref is a no-op
     } else if (goMapWriteKeyReadFromValue (lines, masked, start, k, key, value, typeAt)) { valueOut = value; } else if (goMapWriteMarketRowRead (maskedFunc, value, typeAt (value.replace (/\[[\s\S]*$/, ''), k))) {
         valueOut = value; // Market/Currency rows are pointer-free (MarketTyped): the helper's deref leaves the read unchanged
+    }
+    const derefArith = (valueOut === undefined) ? /^\*(\w+) ?([-+]) ?(\d+)$/.exec (value) : null;
+    if ((derefArith !== null) && (typeAt (derefArith[1], k) === '*int64')) {
+        valueOut = '*' + derefArith[1] + ' ' + derefArith[2] + ' ' + derefArith[3]; // the argument's own deref: a plain int64 sum
+    } else if ((valueOut === undefined) && /^\w+$/.test (value) && goMapWriteRawResponseLocal (maskedFunc, lines[start], value)) {
+        valueOut = value; // the decoded endpoint response holds no scalar pointer
+    } else if ((valueOut === undefined) && (valueType === 'map[string]any') && goMapWriteCommaOkGuardedLocal (maskedFunc, declOf (value), value)) {
+        valueOut = value; // a comma-ok map local behind its own nil exit is never nil
+    } else if ((valueOut === undefined) && /^(?:ccxt\.)?NewArrayCache\w*\(/.test (valueMasked) && (goMapWriteGroupEnd (valueMasked, valueMasked.indexOf ('(')) === valueMasked.length)) {
+        valueOut = value; // a cache constructor answers a struct pointer, which the deref leaves alone
+    } else if ((valueOut === undefined) && /^\w+$/.test (value) && goMapWriteRecoveredLocal (maskedFunc, value)) {
+        valueOut = value; // a recovered panic payload is an error value or a string, never a scalar pointer
     }
     if ((valueOut === undefined) && (lastLine === k) && (goDerefPointerValue (lines, value, valueMasked, typeAt (value, k)) !== undefined)) {
         // a pointer value: the helper stores *v, or nil for a nil pointer; print that store as a plain if/else
@@ -7880,6 +7911,34 @@ function goMapWriteKeyReadFromValue (lines: string[], masked: string[], start: n
         if (/\bfunc\s*\(/.test (masked[j]) || goTextWritesName (masked[j], value) || goTextWritesName (masked[j], key)) { return false; }
     }
     return false;
+}
+
+// a local bound once by `x := rN.Raw` and never written again: Raw is the decoded response exactly as
+// Fetch2Async delivered it (a map, a list or a string), so derefScalar leaves it unchanged
+function goMapWriteRawResponseLocal (maskedFunc: string, signature: string, name: string): boolean {
+    const n = goAccessEscape (name);
+    if ((n !== name) || new RegExp ('[(,]\\s*' + n + '\\b').test (signature)) { return false; }
+    const writes = maskedFunc.match (new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?:,\\s*\\w+\\s*)*:?=(?!=)|,\\s*' + n + '\\s*(?:,\\s*\\w+\\s*)*:?=(?!=)|&\\s*' + n + '\\b|\\bvar\\s+' + n + '\\b', 'gm')) ?? [];
+    return (writes.length === 1) && new RegExp ('^\\s*' + n + ' := r\\d+\\.Raw$', 'm').test (maskedFunc);
+}
+
+// `var x, _ = e.(map[string]any)` followed at once by `if x == nil {` + continue / return + `}`, x never written again
+function goMapWriteCommaOkGuardedLocal (maskedFunc: string, decl: any, name: string): boolean {
+    const n = goAccessEscape (name);
+    if ((decl === undefined) || (decl.index === undefined) || (n !== name)) { return false; }
+    const rest = maskedFunc.substring (decl.index).split ('\n', 4);
+    if ((rest.length < 4) || !rest[0].startsWith ('var ' + n + ', _ = ') || (rest[1].trim () !== 'if ' + n + ' == nil {')
+        || !/^(?:continue|return\b.*)$/.test (rest[2].trim ()) || (rest[3].trim () !== '}')) { return false; }
+    const other = maskedFunc.substring (0, decl.index) + ' '.repeat (rest[0].length) + maskedFunc.substring (decl.index + rest[0].length);
+    return !goMapLocalRebound (other, n) && !new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*=(?!=)', 'm').test (other);
+}
+
+// every binding of the local is `if e := recover(); e != nil {`
+function goMapWriteRecoveredLocal (maskedFunc: string, name: string): boolean {
+    const n = goAccessEscape (name);
+    const binds = maskedFunc.match (new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?:,\\s*\\w+\\s*)*:?=(?!=)|,\\s*' + n + '\\s*(?:,\\s*\\w+\\s*)*:?=(?!=)|\\bvar\\s+' + n + '\\b|[(,]\\s*' + n + ' [\\w\\[*.]|&\\s*' + n + '\\b', 'gm')) ?? [];
+    const recovers = maskedFunc.match (new RegExp ('\\bif ' + n + ' := recover\\(\\); ' + n + ' != nil \\{', 'g')) ?? [];
+    return (n === name) && (recovers.length > 0) && (binds.length === recovers.length);
 }
 
 // a single-declaration `any` local initialised by a map producer call
@@ -9655,6 +9714,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goTypedEndpointNilLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
     content = path.endsWith ('.go') ? goLateNativeInOp (content) : content;  // receivers typed by the three passes above
+    content = path.endsWith ('.go') ? goLateNativeMapWrite (content) : content;  // `x := rN.Raw` values exist only from here
     content = path.endsWith ('.go') ? goLateTypedMapRowReads (content) : content;  // SafeMapTyped on a map local the passes above typed
     content = path.endsWith ('.go') ? goNativeKeysAndRemove (content) : content;  // ObjectKeys of the late-typed map locals
     content = path.endsWith ('.go') ? goTypedLenNative (content) : content;  // list locals typed only by the late passes
@@ -16353,6 +16413,26 @@ function goMapWriteNilGuardSelfTest (ok: SelfTestOk): void {
     ok (anyRun ('\tvar id string = "a"\n\tAddElementToObject(result, id, this.Spawn(this.Foo, id))\n').includes ('result[id] = this.Spawn(this.Foo, id)'), 'a spawned future is a plain value');
     ok (anyRun ('\tvar id *string = this.SafeString(p, "id")\n\tvar item any = this.SafeDict(p, "k")\n\tAddElementToObject(this.FundingRates, id, item)\n\tAddElementToObject(this.Other, id, item)\n').includes ('if this.FundingRates != nil && id != nil {\n\t\tthis.FundingRates[*id] = item\n\t}\n\tAddElementToObject(this.Other, id, item)'), 'a map field store guards the field and the key, an unknown field keeps the helper');
     ok (anyRun ('\tvar m map[string]any = nil\n\tvar since *int64 = this.SafeInteger(p, "s")\n\tif p != nil {\n\t\tm = this.Foo(p)\n\t}\n\tif since != nil {\n\t\tAddElementToObject(m, "s", since)\n\t}\n').includes ('if m != nil {\n\t\t\tm["s"] = *since\n\t\t}'), 'a rebound map local is guarded at the store');
+    const late = (bind: string) => goLateNativeMapWrite ('func (this *X) f(p any) any {\n\tr1 := <-this.Foo(p)\n\tresponse := r1.' + bind + '\n\tvar balance map[string]any = this.Bar(p)\n\tAddElementToObject(balance, "info", response)\n\treturn balance\n}\n');
+    ok (late ('Raw').includes ('\tif balance != nil {\n\t\tbalance["info"] = response\n\t}'), 'a late-spelled raw response store is guarded on its map: ' + late ('Raw'));
+    ok (late ('Value').includes ('AddElementToObject(balance, "info", response)'), 'the late pass leaves a typed channel value alone');
+    const pred = (body: string, recv = 'PredictionExchange') => nativeTypedContainerAccess ('func (this *' + recv + ') f(p []any) any {\n\tvar result map[string]any = map[string]any{}\n' + body + '\treturn result\n}');
+    const ocBody = '\tfor j := 0; j < len(p); j++ {\n\t\tvar oc, _ = p[j].(map[string]any)\n\t\tif oc == nil {\n\t\t\tcontinue\n\t\t}\n\t\tvar id *string = this.SafeString(result, "id")\n\t\tAddElementToObject(this.Outcomes, id, oc)\n\t}\n';
+    ok (pred (ocBody).includes ('if this.Outcomes != nil && id != nil {\n\t\t\tthis.Outcomes[*id] = oc\n\t\t}'), 'the prediction outcomes map takes a nil-exited comma-ok map: ' + pred (ocBody));
+    ok (pred (ocBody, 'X').includes ('AddElementToObject(this.Outcomes, id, oc)'), 'this.Outcomes outside PredictionExchange keeps the helper');
+    ok (pred (ocBody.replace ('\t\tif oc == nil {\n\t\t\tcontinue\n\t\t}\n', '')).includes ('AddElementToObject(this.Outcomes, id, oc)'), 'a comma-ok map with no nil exit keeps the helper');
+    ok (pred (ocBody.replace ('\t\tvar id *string', '\t\toc = this.Foo(p)\n\t\tvar id *string')).includes ('AddElementToObject(this.Outcomes, id, oc)'), 'a rebound comma-ok map keeps the helper');
+    ok (anyRun ('\tvar s string = "a"\n\tvar t string = "1m"\n\tccxt.AddElementToObject(this.Ohlcvs[s], t, ccxt.NewArrayCacheByTimestamp(p))\n').includes ('if this.Ohlcvs[s] != nil {\n\t\tthis.Ohlcvs[s][t] = ccxt.NewArrayCacheByTimestamp(p)\n\t}'), 'a symbol book slot takes a cache under its nil test');
+    ok (anyRun ('\tvar t string = "1m"\n\tccxt.AddElementToObject(this.Ohlcvs[p], t, ccxt.NewArrayCacheByTimestamp(p))\n').includes ('AddElementToObject(this.Ohlcvs[p], t,'), 'a book slot under an any symbol keeps the helper');
+    ok (anyRun ('\tvar s string = "a"\n\tccxt.AddElementToObject(this.Ohlcvs[s], p, ccxt.NewArrayCacheByTimestamp(p))\n').includes ('AddElementToObject(this.Ohlcvs[s], p,'), 'a book slot store under an any key keeps the helper');
+    const rec = (bind: string) => anyRun ('\tvar m map[string]any = nil\n\tif p != nil {\n\t\tm = this.Foo(p)\n\t}\n\tdefer func() {\n\t\t' + bind + '\n\t\t\tif m != nil {\n\t\t\t\tAddElementToObject(m, "error", e)\n\t\t\t}\n\t\t}\n\t}()\n');
+    ok (rec ('if e := recover(); e != nil {').includes ('\t\t\tif m != nil {\n\t\t\t\tm["error"] = e\n\t\t\t}'), 'a recovered payload stored under the map\'s own nil test: ' + rec ('if e := recover(); e != nil {'));
+    ok (rec ('if e := this.Foo(p); e != nil {').includes ('AddElementToObject(m, "error", e)'), 'a local bound by another call keeps the helper');
+    ok (anyRun ('\tr1 := <-this.Foo(p)\n\tresponse := r1.Raw\n\tAddElementToObject(result, "info", response)\n').includes ('result["info"] = response'), 'a raw endpoint response local is a plain value');
+    ok (anyRun ('\tr1 := <-this.Foo(p)\n\tresponse := r1.Value\n\tAddElementToObject(result, "info", response)\n').includes ('AddElementToObject(result, "info", response)'), 'a typed channel value local keeps the helper');
+    ok (anyRun ('\tr1 := <-this.Foo(p)\n\tresponse := r1.Raw\n\tresponse = this.Foo(p)\n\tAddElementToObject(result, "info", response)\n').includes ('AddElementToObject(result, "info", response)'), 'a rebound raw response local keeps the helper');
+    ok (anyRun ('\tvar since *int64 = this.SafeInteger(p, "s")\n\tif since != nil {\n\t\tAddElementToObject(result, "u", *since-1)\n\t}\n').includes ('result["u"] = *since - 1'), 'a deref sum of an int64 pointer is a plain value');
+    ok (anyRun ('\tvar since *float64 = this.SafeNumber(p, "s")\n\tif since != nil {\n\t\tAddElementToObject(result, "u", *since-1)\n\t}\n').includes ('AddElementToObject(result, "u", *since-1)'), 'a deref sum of another pointer kind keeps the helper');
     const src = 'type List = any[];\nclass Test {\n'
         + '    safeList (d: any, k: any, v: any = undefined): any { return v; }\n'
         + '    f (r: any) { const data = this.safeList (r, \'data\', []); const n = (data as List).length; for (let i = 0; i < n; i++) { const e = data[i]; } return n; }\n'
