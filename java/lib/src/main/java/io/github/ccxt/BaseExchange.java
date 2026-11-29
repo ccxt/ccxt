@@ -4564,6 +4564,45 @@ public class BaseExchange {
         return new Pair<>(true, this.omit(parameters, keysToOmit));
     }
 
+    // every credential named in requiredCredentials is one of these declared fields; an unknown name reads as unset
+    public Boolean checkRequiredCredentials(Boolean error) {
+        boolean raise = error == null || error;
+        for (String key : new ArrayList<String>(this.requiredCredentials.keySet())) {
+            if (!Boolean.TRUE.equals(this.requiredCredentials.get(key))) {
+                continue;
+            }
+            Object credentialValue = null;
+            if (key.equals("apiKey")) {
+                credentialValue = this.apiKey;
+            } else if (key.equals("secret")) {
+                credentialValue = this.secret;
+            } else if (key.equals("uid")) {
+                credentialValue = this.uid;
+            } else if (key.equals("login")) {
+                credentialValue = this.login;
+            } else if (key.equals("password")) {
+                credentialValue = this.password;
+            } else if (key.equals("twofa")) {
+                credentialValue = this.twofa;
+            } else if (key.equals("privateKey")) {
+                credentialValue = this.privateKey;
+            } else if (key.equals("walletAddress")) {
+                credentialValue = this.walletAddress;
+            } else if (key.equals("token")) {
+                credentialValue = this.token;
+            } else if (key.equals("accountId")) {
+                credentialValue = this.accountId;
+            }
+            if (credentialValue == null || Boolean.FALSE.equals(credentialValue) || "".equals(credentialValue)) {
+                if (raise) {
+                    throw new AuthenticationError(this.id + " requires \"" + key + "\" credential");
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
     // the boolean readers: a found Boolean, else the caller's default (a Bool in ts/src, so Boolean or null)
     public Boolean safeBool(Object dictionaryOrList, Object key, Object defaultValue) {
         return this.safeValue(dictionaryOrList, key, defaultValue) instanceof Boolean value ? value : (defaultValue instanceof Boolean fallback ? fallback : null);
@@ -9719,33 +9758,6 @@ public Map<String, Object> describe()
         return this.market(symbol);
     }
 
-    public Boolean checkRequiredCredentials(Boolean error)
-    {
-        /**
-         * @ignore
-         * @method
-         * @param {boolean} error throw an error that a credential is required if true
-         * @returns {boolean} true if all required credentials have been set, otherwise false or an error is thrown is param error=true
-         */
-        List<Object> keys = (this.requiredCredentials == null ? new ArrayList<Object>() : new ArrayList<Object>(this.requiredCredentials.keySet()));
-        for (var i = 0; i < keys.size(); i++)
-        {
-            Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object credentialValue = Helpers.GetValue(this, key);
-            Boolean credentialMissing = (java.util.Objects.equals(credentialValue, null)) || (java.util.Objects.equals(credentialValue, null)) || (java.util.Objects.equals(credentialValue, false)) || (java.util.Objects.equals(credentialValue, ""));
-            if ((java.util.Objects.equals((this.requiredCredentials == null || key == null ? null : ((Map<?, ?>)this.requiredCredentials).get(key)), true)) && Boolean.TRUE.equals(credentialMissing))
-            {
-                if (java.util.Objects.requireNonNullElse(error, true))
-                {
-                    throw new AuthenticationError((((this.id + " requires \"") + key) + "\" credential")) ;
-                } else
-                {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
 
     public String oath()
     {

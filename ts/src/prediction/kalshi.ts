@@ -1045,7 +1045,7 @@ export default class kalshi extends Exchange {
                 }
                 const grouped = outcomesByTicker[marketTicker];
                 for (let j = 0; j < grouped.length; j++) {
-                    const ticker = this.parsePredictionTicker (raw, grouped[j]);
+                    const ticker = this.parsePredictionTicker (raw, this.safeDict (grouped, j) as Market);
                     const symbolKey = this.safeString (ticker, 'outcome');
                     if (symbolKey !== undefined) {
                         result[symbolKey] = ticker;
