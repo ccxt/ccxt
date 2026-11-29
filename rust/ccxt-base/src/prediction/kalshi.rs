@@ -2706,11 +2706,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let tickerMissing: bool = (ticker.is_none());
         let useHeldYesTicker: bool = matches!(&heldYes, Value::Bool(true)) || tickerMissing;
-        let mut heldTicker: Option<String> = None;
-        if useHeldYesTicker {
-            heldTicker = ticker.clone();
-        }  else {
-            heldTicker = Some(format!("{}{}", ticker.as_deref().unwrap_or("null"), "-NO"));
+        let mut heldTicker: Option<String> = ticker.clone();
+        if !useHeldYesTicker {
+            heldTicker = Some(format!("{}{}", self.safe_string_k(&settlement, "ticker", &[Value::Str("".into())]), Value::Str("-NO".into())));
         }
         let mkt: Option<crate::types::Market> = self.safe_outcome(heldTicker.as_deref(), market);
         // which leg won; market_result is yes or no

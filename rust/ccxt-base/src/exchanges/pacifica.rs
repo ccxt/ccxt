@@ -2245,7 +2245,22 @@ if _try_result.is_err() {
         });
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsOriginAndSingleAddress]);
         let response: crate::value::Dict = self.public_get_account_settings(&[&__ws_arg_2]).await.unwrap_or_default();
-        return self.parse_account_settings(self.safe_list_k(&response, "data", &[Value::from(vec![])]));
+        // {
+        //   "success": true,
+        //   "data": [
+        //     {
+        //       "symbol": "WLFI",
+        //       "isolated": false,
+        //       "leverage": 5,
+        //       "created_at": 1758085929703,
+        //       "updated_at": 1758086074002
+        //     }
+        //   ],
+        //   "error": null,
+        //   "code": null
+        // }
+        let settings: crate::value::List = self.safe_list_k_t(&response, "data");
+        return self.parse_account_settings(&settings);
 }
 
     pub async fn load_account_settings(&mut self, optional_args: &[&Value]) {

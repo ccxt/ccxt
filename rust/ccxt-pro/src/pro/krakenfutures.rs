@@ -1215,7 +1215,7 @@ impl Krakenfutures {
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_5: bool = true;
-                    while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < get_array_length(&orders).as_f64().unwrap_or(f64::NAN) } {
+                    while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < Value::Int(CacheSlot::size(&self.orders)).as_f64().unwrap_or(f64::NAN) } {
                     let currentOrder: Value = get_value(&orders, &Value::Int(i));
                     let currentOrderId: Option<String> = self.safe_string_k_opt(&currentOrder, "id", &[]);
                     if (currentOrderId == cancelledOrderId) {

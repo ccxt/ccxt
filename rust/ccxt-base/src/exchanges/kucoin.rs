@@ -9236,14 +9236,10 @@ impl Kucoin {
     m
 })]);
             }
-            let paginatedMethods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("active".to_string(), Value::Str("fetchOpenOrders".into()));
-                    m.insert("open".to_string(), Value::Str("fetchOpenOrders".into()));
-                m
-            });
-            let paginatedMethod: String = self.safe_string(&paginatedMethods, Value::from(status), &[Value::Str("fetchClosedOrders".into())]).as_str().unwrap_or("fetchClosedOrders").to_string();
-            return self.fetch_paginated_call_dynamic(Value::from(paginatedMethod), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsContract)]).await;
+            if (status == "active") || (status == "open") {
+                return self.fetch_paginated_call_dynamic(Value::Str("fetchOpenOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsContract)]).await;
+            }
+            return self.fetch_paginated_call_dynamic(Value::Str("fetchClosedOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsContract)]).await;
         }
         let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsPaginate), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
         let until: Option<i64> = self.safe_integer_k(&paramsPaginate, "until", &[]).as_i64();
@@ -9372,7 +9368,25 @@ impl Kucoin {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchOrdersByStatus".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            let mut paramsUtaPaginate: crate::value::Dict = self.extend_t(&paramsPaginate, &[Value::Map({
+                let mut m = indexmap::IndexMap::new();
+                    m.insert("paginate".to_string(), Value::Bool(false));
+                    m.insert("uta".to_string(), Value::Bool(true));
+                m
+            })]);
+            if (symbol.is_none()) {
+                let __ws_arg_71 = self.safe_string_k(&paramsPaginate, "marketType", &[]);
+                paramsUtaPaginate = self.extend_t(&paramsUtaPaginate, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("type".to_string(), __ws_arg_71);
+    m
+})]);
+            }
+            if (status == "active") || (status == "open") {
+                return self.fetch_paginated_call_dynamic(Value::Str("fetchOpenOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsUtaPaginate), &Value::from(maxLimit)]).await;
+            }
+            return self.fetch_paginated_call_dynamic(Value::Str("fetchClosedOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsUtaPaginate), &Value::from(maxLimit)]).await;
         }
         let accountMode: String = "unified".to_string();
         let accountModeOptionparamsAccountModeVariable = self.handle_option_string_and_params(&paramsPaginate, Value::Str("fetchUtaOrdersByStatus".into()), Value::Str("accountMode".into()), &[Value::from(accountMode)]);
@@ -9472,11 +9486,11 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_71 = self.extend(&requestUntil, &[&paramsUntil]);
-            response = self.uta_private_get_account_mode_order_open_list(&[&__ws_arg_71]).await;
+            let __ws_arg_72 = self.extend(&requestUntil, &[&paramsUntil]);
+            response = self.uta_private_get_account_mode_order_open_list(&[&__ws_arg_72]).await;
         }  else {
-            let __ws_arg_72 = self.extend(requestUntil, &[&paramsUntil]);
-            response = self.uta_private_get_account_mode_order_history(&[&__ws_arg_72]).await;
+            let __ws_arg_73 = self.extend(requestUntil, &[&paramsUntil]);
+            response = self.uta_private_get_account_mode_order_history(&[&__ws_arg_73]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let orders: crate::value::List = self.safe_list_k_t(&data, "items");
@@ -9709,24 +9723,24 @@ impl Kucoin {
             request.insert("clientOid".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
             if trigger {
                 if isMarginOrder {
-                    let __ws_arg_73 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                    response = self.private_get_hf_margin_stop_order_client_oid(&[&__ws_arg_73]).await;
+                    let __ws_arg_74 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                    response = self.private_get_hf_margin_stop_order_client_oid(&[&__ws_arg_74]).await;
                 }  else {
                     if (symbol.is_some()) {
                         request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
                     }
-                    let __ws_arg_74 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                    response = self.private_get_stop_order_query_order_by_client_oid(&[&__ws_arg_74]).await;
+                    let __ws_arg_75 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                    response = self.private_get_stop_order_query_order_by_client_oid(&[&__ws_arg_75]).await;
                 }
             }  else if isMarginOrder {
-                let __ws_arg_75 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_get_hf_margin_orders_client_order_client_oid(&[&__ws_arg_75]).await;
-            }  else if (hf) {
                 let __ws_arg_76 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_get_hf_orders_client_order_client_oid(&[&__ws_arg_76]).await;
-            }  else {
+                response = self.private_get_hf_margin_orders_client_order_client_oid(&[&__ws_arg_76]).await;
+            }  else if (hf) {
                 let __ws_arg_77 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_get_order_client_order_client_oid(&[&__ws_arg_77]).await;
+                response = self.private_get_hf_orders_client_order_client_oid(&[&__ws_arg_77]).await;
+            }  else {
+                let __ws_arg_78 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.private_get_order_client_order_client_oid(&[&__ws_arg_78]).await;
             }
         }  else {
             // a special case for undefined ids
@@ -9738,21 +9752,21 @@ impl Kucoin {
             request.insert("orderId".into(), Value::from(id));
             if trigger {
                 if isMarginOrder {
-                    let __ws_arg_78 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                    response = self.private_get_hf_margin_stop_order_order_id(&[&__ws_arg_78]).await;
-                }  else {
                     let __ws_arg_79 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                    response = self.private_get_stop_order_order_id(&[&__ws_arg_79]).await;
+                    response = self.private_get_hf_margin_stop_order_order_id(&[&__ws_arg_79]).await;
+                }  else {
+                    let __ws_arg_80 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                    response = self.private_get_stop_order_order_id(&[&__ws_arg_80]).await;
                 }
             }  else if isMarginOrder {
-                let __ws_arg_80 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_get_hf_margin_orders_order_id(&[&__ws_arg_80]).await;
-            }  else if (hf) {
                 let __ws_arg_81 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_get_hf_orders_order_id(&[&__ws_arg_81]).await;
-            }  else {
+                response = self.private_get_hf_margin_orders_order_id(&[&__ws_arg_81]).await;
+            }  else if (hf) {
                 let __ws_arg_82 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.private_get_orders_order_id(&[&__ws_arg_82]).await;
+                response = self.private_get_hf_orders_order_id(&[&__ws_arg_82]).await;
+            }  else {
+                let __ws_arg_83 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.private_get_orders_order_id(&[&__ws_arg_83]).await;
             }
         }
         let mut responseData: Option<crate::value::Dict> = self.safe_dict_k_o(&response, "data");
@@ -9762,11 +9776,11 @@ impl Kucoin {
     m
 }));
         }
-        let __ws_arg_83 = self.extend(Value::Map({
+        let __ws_arg_84 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[&responseData]);
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_83).as_ref(), market.as_ref()).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_84).as_ref(), market.as_ref()).map_or(Value::Null, Value::Dict);
 
     Value::Null
 }
@@ -9798,15 +9812,15 @@ impl Kucoin {
         let clientOrderId: Option<String> = self.safe_string2_opt(&params, Value::Str("clientOid".into()), Value::Str("clientOrderId".into()), &[]);
         if (clientOrderId.is_some()) {
             request.insert("clientOid".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-            let __ws_arg_84 = self.extend(Value::Map(request), &[self.omit(params, &["clientOid", "clientOrderId"], &[])]);
-            response = self.futures_private_get_orders_by_client_oid(&[&__ws_arg_84]).await;
+            let __ws_arg_85 = self.extend(Value::Map(request), &[self.omit(params, &["clientOid", "clientOrderId"], &[])]);
+            response = self.futures_private_get_orders_by_client_oid(&[&__ws_arg_85]).await;
         }  else {
             if (id.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchOrder() requires an order id argument or clientOrderId in params")));
             }
             request.insert("orderId".into(), Value::from(id));
-            let __ws_arg_85 = self.extend(Value::Map(request), &[params]);
-            response = self.futures_private_get_orders_order_id(&[&__ws_arg_85]).await;
+            let __ws_arg_86 = self.extend(Value::Map(request), &[params]);
+            response = self.futures_private_get_orders_order_id(&[&__ws_arg_86]).await;
         }
         //
         //     {
@@ -9853,11 +9867,11 @@ impl Kucoin {
         //
         let mut market: Option<crate::types::Market> = (if (symbol.is_some()) { Some(match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) }) } else { None });
         let responseData: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let __ws_arg_86 = self.extend(Value::Map({
+        let __ws_arg_87 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[&responseData]);
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_86).as_ref(), market.as_ref()).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_87).as_ref(), market.as_ref()).map_or(Value::Null, Value::Dict);
 
     Value::Null
 }
@@ -9910,8 +9924,8 @@ impl Kucoin {
         let isUnified: bool = accountMode.as_deref() == Some("unified");
         let tradeType: Option<String> = self.handle_trade_type(&[&Value::Bool((market).contract), &marginMode.map(Value::from).unwrap_or(Value::Null), &Value::Bool(isUnified), &paramsOmitted]);
         request.insert("tradeType".into(), tradeType.map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_87 = self.extend(Value::Map(request), &[paramsOmitted]);
-        let response: crate::value::Dict = self.uta_private_get_account_mode_order_detail(&[&__ws_arg_87]).await.unwrap_or_default();
+        let __ws_arg_88 = self.extend(Value::Map(request), &[paramsOmitted]);
+        let response: crate::value::Dict = self.uta_private_get_account_mode_order_detail(&[&__ws_arg_88]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -9954,11 +9968,11 @@ impl Kucoin {
         //     }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let __ws_arg_88 = self.extend(Value::Map({
+        let __ws_arg_89 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[&data]);
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_88).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_89).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
 
     Value::Null
 }
@@ -10493,8 +10507,8 @@ impl Kucoin {
                 m.insert("orderId".to_string(), id);
             m
         });
-        let __ws_arg_89 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_my_trades(symbol.as_str(), since, limit, __ws_arg_89).await);
+        let __ws_arg_90 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_my_trades(symbol.as_str(), since, limit, __ws_arg_90).await);
         Value::Null
         }).await?))
     }
@@ -10622,11 +10636,11 @@ impl Kucoin {
                 std::sync::Arc::make_mut(&mut request).insert("startAt".into(), Value::from(since));
             }
             if isMargin {
-                let __ws_arg_90 = self.extend(&request, &[&paramsRequest]);
-                response = self.private_get_hf_margin_fills(&[&__ws_arg_90]).await;
-            }  else {
                 let __ws_arg_91 = self.extend(&request, &[&paramsRequest]);
-                response = self.private_get_hf_fills(&[&__ws_arg_91]).await;
+                response = self.private_get_hf_margin_fills(&[&__ws_arg_91]).await;
+            }  else {
+                let __ws_arg_92 = self.extend(&request, &[&paramsRequest]);
+                response = self.private_get_hf_fills(&[&__ws_arg_92]).await;
             }
         }  else if (method.as_deref() == Some("privateGetFills")) || (method.as_deref() == Some("private_get_fills")) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
@@ -10634,15 +10648,15 @@ impl Kucoin {
                 // only returns trades up to one week after the since param
                 std::sync::Arc::make_mut(&mut request).insert("startAt".into(), Value::from(since));
             }
-            let __ws_arg_92 = self.extend(&request, &[&paramsRequest]);
-            response = self.call_method_o("private_get_fills", &[&__ws_arg_92]).await;
+            let __ws_arg_93 = self.extend(&request, &[&paramsRequest]);
+            response = self.call_method_o("private_get_fills", &[&__ws_arg_93]).await;
         }  else if (method.as_deref() == Some("privateGetLimitFills")) || (method.as_deref() == Some("private_get_limit_fills")) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
             // takes no params
             // only returns first 1000 trades (not only "in the last 24 hours" as stated in the docs)
             parseResponseData = true;
-            let __ws_arg_93 = self.extend(request, &[&paramsRequest]);
-            response = self.call_method_o("private_get_limit_fills", &[&__ws_arg_93]).await;
+            let __ws_arg_94 = self.extend(request, &[&paramsRequest]);
+            response = self.call_method_o("private_get_limit_fills", &[&__ws_arg_94]).await;
         }  else {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchMyTradesMethod() invalid method")));
         }
@@ -10752,8 +10766,8 @@ impl Kucoin {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_94 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.futures_private_get_fills(&[&__ws_arg_94]).await.unwrap_or_default();
+        let __ws_arg_95 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.futures_private_get_fills(&[&__ws_arg_95]).await.unwrap_or_default();
         //
         //    {
         //        "code": "200000",
@@ -10860,8 +10874,8 @@ impl Kucoin {
             std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::from(limit));
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), Value::Dict(request), &paramsOmitted, &[]); request = __until0; paramsOmitted = __until1; }
-        let __ws_arg_95 = self.extend(request, &[&paramsOmitted]);
-        let response: crate::value::Dict = self.uta_private_get_account_mode_order_execution(&[&__ws_arg_95]).await.unwrap_or_default();
+        let __ws_arg_96 = self.extend(request, &[&paramsOmitted]);
+        let response: crate::value::Dict = self.uta_private_get_account_mode_order_execution(&[&__ws_arg_96]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -10955,8 +10969,8 @@ impl Kucoin {
             }  else {
                 request.insert("tradeType".into(), Value::Str("FUTURES".into()));
             }
-            let __ws_arg_96 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.uta_get_market_trade(&[&__ws_arg_96]).await;
+            let __ws_arg_97 = self.extend(Value::Map(request), &[&paramsMarketType]);
+            response = self.uta_get_market_trade(&[&__ws_arg_97]).await;
             //
             //     {
             //         "code": "200000",
@@ -10978,8 +10992,8 @@ impl Kucoin {
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             trades = self.safe_list_k_or_o(&data, "list", Value::from(vec![]));
         }  else if (type_var.as_deref() == Some("spot")) || (type_var.as_deref() == Some("margin")) {
-            let __ws_arg_97 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.public_get_market_histories(&[&__ws_arg_97]).await;
+            let __ws_arg_98 = self.extend(Value::Map(request), &[&paramsMarketType]);
+            response = self.public_get_market_histories(&[&__ws_arg_98]).await;
             //
             //     {
             //         "code": "200000",
@@ -10996,8 +11010,8 @@ impl Kucoin {
             //
             trades = self.safe_list_k_or_o(&response, "data", Value::from(vec![]));
         }  else {
-            let __ws_arg_98 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.futures_public_get_trade_history(&[&__ws_arg_98]).await;
+            let __ws_arg_99 = self.extend(Value::Map(request), &[&paramsMarketType]);
+            response = self.futures_public_get_trade_history(&[&__ws_arg_99]).await;
             //
             //      {
             //          "code": "200000",
@@ -11406,8 +11420,8 @@ impl Kucoin {
                 request.insert("tradeType".into(), Value::Str("FUTURES".into()));
             }
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
-            let __ws_arg_99 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.uta_private_get_user_fee_rate(&[&__ws_arg_99]).await;
+            let __ws_arg_100 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.uta_private_get_user_fee_rate(&[&__ws_arg_100]).await;
             //
             //     {
             //         "code": "200000",
@@ -11428,8 +11442,8 @@ impl Kucoin {
             entry = self.safe_dict_o(&dataList, Value::Int(0));
         }  else if (market).spot {
             request.insert("symbols".into(), Value::from((market).id.as_deref()));
-            let __ws_arg_100 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.private_get_trade_fees(&[&__ws_arg_100]).await;
+            let __ws_arg_101 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.private_get_trade_fees(&[&__ws_arg_101]).await;
             //
             //     {
             //         "code": "200000",
@@ -11446,8 +11460,8 @@ impl Kucoin {
             entry = self.safe_dict_o(&data, Value::Int(0));
         }  else {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
-            let __ws_arg_101 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.futures_private_get_trade_fees(&[&__ws_arg_101]).await;
+            let __ws_arg_102 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.futures_private_get_trade_fees(&[&__ws_arg_102]).await;
             //
             //     {
             //         "code": "200000",
@@ -11538,8 +11552,8 @@ impl Kucoin {
         if includeFee {
             request.insert("feeDeductType".into(), Value::Str("INTERNAL".into()));
         }
-        let __ws_arg_102 = self.extend(Value::Map(request), &[&paramsIncludeFee]);
-        let response: crate::value::Dict = self.private_post_withdrawals(&[&__ws_arg_102]).await.unwrap_or_default();
+        let __ws_arg_103 = self.extend(Value::Map(request), &[&paramsIncludeFee]);
+        let response: crate::value::Dict = self.private_post_withdrawals(&[&__ws_arg_103]).await.unwrap_or_default();
         //
         // the id is inside "data"
         //
@@ -11553,11 +11567,11 @@ impl Kucoin {
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let transaction: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&data), Some(&currency)).unwrap_or_default();
         // the response only has the withdrawalId
-        let __ws_arg_103 = self.parse_number(amountString.map(Value::from).unwrap_or(Value::Null), &[]);
+        let __ws_arg_104 = self.parse_number(amountString.map(Value::from).unwrap_or(Value::Null), &[]);
         let withdrawal: Value = self.extend(transaction, &[Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("withdrawal".into()));
-                m.insert("amount".to_string(), __ws_arg_103);
+                m.insert("amount".to_string(), __ws_arg_104);
                 m.insert("address".to_string(), address.clone());
                 m.insert("addressTo".to_string(), address);
             m
@@ -11645,14 +11659,14 @@ impl Kucoin {
         if (since != Value::Null) && since.as_f64().unwrap_or(f64::NAN) < ((1550448000000i64) as f64) {
             // if since is earlier than 2019-02-18T00:00:00Z
             std::sync::Arc::make_mut(&mut request).insert("startAt".into(), Value::from(self.parse_to_int((match ((since).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))));
-            let __ws_arg_104 = self.extend(&request, &[&paramsRequest]);
-            response = self.private_get_hist_deposits(&[&__ws_arg_104]).await;
+            let __ws_arg_105 = self.extend(&request, &[&paramsRequest]);
+            response = self.private_get_hist_deposits(&[&__ws_arg_105]).await;
         }  else {
             if (since != Value::Null) {
                 std::sync::Arc::make_mut(&mut request).insert("startAt".into(), since.clone());
             }
-            let __ws_arg_105 = self.extend(request, &[&paramsRequest]);
-            response = self.call_method_o("private_get_deposits", &[&__ws_arg_105]).await;
+            let __ws_arg_106 = self.extend(request, &[&paramsRequest]);
+            response = self.call_method_o("private_get_deposits", &[&__ws_arg_106]).await;
         }
         //
         //     {
@@ -11736,8 +11750,8 @@ impl Kucoin {
         if (since.is_some()) {
             request.insert("startAt".into(), Value::from(since));
         }
-        let __ws_arg_106 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.futures_private_get_deposit_list(&[&__ws_arg_106]).await.unwrap_or_default();
+        let __ws_arg_107 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.futures_private_get_deposit_list(&[&__ws_arg_107]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -11839,14 +11853,14 @@ impl Kucoin {
         if (since != Value::Null) && since.as_f64().unwrap_or(f64::NAN) < ((1550448000000i64) as f64) {
             // if since is earlier than 2019-02-18T00:00:00Z
             std::sync::Arc::make_mut(&mut request).insert("startAt".into(), Value::from(self.parse_to_int((match ((since).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))));
-            let __ws_arg_107 = self.extend(&request, &[&paramsRequest]);
-            response = self.private_get_hist_withdrawals(&[&__ws_arg_107]).await;
+            let __ws_arg_108 = self.extend(&request, &[&paramsRequest]);
+            response = self.private_get_hist_withdrawals(&[&__ws_arg_108]).await;
         }  else {
             if (since != Value::Null) {
                 std::sync::Arc::make_mut(&mut request).insert("startAt".into(), since.clone());
             }
-            let __ws_arg_108 = self.extend(request, &[&paramsRequest]);
-            response = self.call_method_o("private_get_withdrawals", &[&__ws_arg_108]).await;
+            let __ws_arg_109 = self.extend(request, &[&paramsRequest]);
+            response = self.call_method_o("private_get_withdrawals", &[&__ws_arg_109]).await;
         }
         //
         //     {
@@ -11931,8 +11945,8 @@ impl Kucoin {
         if (since.is_some()) {
             request.insert("startAt".into(), Value::from(since));
         }
-        let __ws_arg_109 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.futures_private_get_withdrawal_list(&[&__ws_arg_109]).await.unwrap_or_default();
+        let __ws_arg_110 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.futures_private_get_withdrawal_list(&[&__ws_arg_110]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -12052,18 +12066,18 @@ impl Kucoin {
             if (currency.is_some()) {
                 request.insert("balanceCurrency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
             }
-            let __ws_arg_110 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-            response = self.private_get_isolated_accounts(&[&__ws_arg_110]).await;
-        }  else if cross {
             let __ws_arg_111 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-            response = self.call_method_o("private_get_margin_account", &[&__ws_arg_111]).await;
+            response = self.private_get_isolated_accounts(&[&__ws_arg_111]).await;
+        }  else if cross {
+            let __ws_arg_112 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+            response = self.call_method_o("private_get_margin_account", &[&__ws_arg_112]).await;
         }  else {
             if (currency.is_some()) {
                 request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
             }
             request.insert("type".into(), Value::from(type_var.as_deref()));
-            let __ws_arg_112 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-            response = self.call_method_o("private_get_accounts", &[&__ws_arg_112]).await;
+            let __ws_arg_113 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+            response = self.call_method_o("private_get_accounts", &[&__ws_arg_113]).await;
         }
         //
         // Spot
@@ -12242,8 +12256,8 @@ impl Kucoin {
                 m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let __ws_arg_113 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.futures_private_get_account_overview(&[&__ws_arg_113]).await.unwrap_or_default();
+        let __ws_arg_114 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.futures_private_get_account_overview(&[&__ws_arg_114]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -12350,8 +12364,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_114 = self.extend(Value::Map(request), &[&paramsRequest]);
-            response = self.uta_private_get_account_mode_account_balance(&[&__ws_arg_114]).await;
+            let __ws_arg_115 = self.extend(Value::Map(request), &[&paramsRequest]);
+            response = self.uta_private_get_account_mode_account_balance(&[&__ws_arg_115]).await;
         }  else {
             request.insert("accountType".into(), type_var.map(Value::from).unwrap_or(Value::Null));
             //
@@ -12386,8 +12400,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_115 = self.extend(Value::Map(request), &[&paramsRequest]);
-            response = self.uta_private_get_account_balance(&[&__ws_arg_115]).await;
+            let __ws_arg_116 = self.extend(Value::Map(request), &[&paramsRequest]);
+            response = self.uta_private_get_account_balance(&[&__ws_arg_116]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let timestamp: Option<i64> = self.safe_integer_k(&data, "ts", &[]).as_i64();
@@ -12570,8 +12584,8 @@ impl Kucoin {
             m
         });
         request.insert("type".into(), self.safe_string(&types, &transferTypeOption, &[transferTypeOption.clone().map(Value::from).unwrap_or(Value::Null)]));
-        let __ws_arg_116 = self.extend(Value::Map(request), &[&paramsClientOid]);
-        let response: crate::value::Dict = self.uta_private_post_account_transfer(&[&__ws_arg_116]).await.unwrap_or_default();
+        let __ws_arg_117 = self.extend(Value::Map(request), &[&paramsClientOid]);
+        let response: crate::value::Dict = self.uta_private_post_account_transfer(&[&__ws_arg_117]).await.unwrap_or_default();
         //
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
@@ -12654,8 +12668,8 @@ impl Kucoin {
             // use old endpoint for hf and mining transfers
             request.insert("from".into(), Value::from(fromId.as_deref()));
             request.insert("to".into(), Value::from(toId.as_deref()));
-            let __ws_arg_117 = self.extend(Value::Map(request), &[&paramsTransferType]);
-            response = self.private_post_accounts_inner_transfer(&[&__ws_arg_117]).await;
+            let __ws_arg_118 = self.extend(Value::Map(request), &[&paramsTransferType]);
+            response = self.private_post_accounts_inner_transfer(&[&__ws_arg_118]).await;
         }  else {
             request.insert("type".into(), transferTypeOption.map(Value::from).unwrap_or(Value::Null));
             request.insert("fromAccountType".into(), fromId.as_deref().map(str::to_uppercase).map(Value::from).unwrap_or(Value::Null));
@@ -12668,8 +12682,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_118 = self.extend(Value::Map(request), &[&paramsTransferType]);
-            response = self.private_post_accounts_universal_transfer(&[&__ws_arg_118]).await;
+            let __ws_arg_119 = self.extend(Value::Map(request), &[&paramsTransferType]);
+            response = self.private_post_accounts_universal_transfer(&[&__ws_arg_119]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let mut transfer: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&data), Some(&currency)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
@@ -12881,15 +12895,15 @@ impl Kucoin {
         let mut response: Option<crate::value::Dict> = None;
         if uta {
             std::sync::Arc::make_mut(&mut request).insert("accountType".into(), Value::from(type_var.as_deref()));
-            let __ws_arg_119 = self.extend(&request, &[&paramsRequest]);
-            response = self.uta_private_get_account_ledger(&[&__ws_arg_119]).await;
+            let __ws_arg_120 = self.extend(&request, &[&paramsRequest]);
+            response = self.uta_private_get_account_ledger(&[&__ws_arg_120]).await;
         }  else if (hf == Some(true)) {
             if (marginMode.is_some()) {
-                let __ws_arg_120 = self.extend(&request, &[&paramsRequest]);
-                response = self.private_get_hf_margin_account_ledgers(&[&__ws_arg_120]).await;
-            }  else {
                 let __ws_arg_121 = self.extend(&request, &[&paramsRequest]);
-                response = self.private_get_hf_accounts_ledgers(&[&__ws_arg_121]).await;
+                response = self.private_get_hf_margin_account_ledgers(&[&__ws_arg_121]).await;
+            }  else {
+                let __ws_arg_122 = self.extend(&request, &[&paramsRequest]);
+                response = self.private_get_hf_accounts_ledgers(&[&__ws_arg_122]).await;
             }
         }  else if (type_var.as_deref() == Some("contract")) {
             //
@@ -12913,11 +12927,11 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_122 = self.extend(&request, &[&paramsRequest]);
-            response = self.futures_private_get_transaction_history(&[&__ws_arg_122]).await;
+            let __ws_arg_123 = self.extend(&request, &[&paramsRequest]);
+            response = self.futures_private_get_transaction_history(&[&__ws_arg_123]).await;
         }  else {
-            let __ws_arg_123 = self.extend(request, &[&paramsRequest]);
-            response = self.private_get_accounts_ledgers(&[&__ws_arg_123]).await;
+            let __ws_arg_124 = self.extend(request, &[&paramsRequest]);
+            response = self.private_get_accounts_ledgers(&[&__ws_arg_124]).await;
         }
         //
         //     {
@@ -13062,11 +13076,11 @@ impl Kucoin {
         }
         let mut response: Option<crate::value::Dict> = None;
         if (marginMode.as_deref() == Some("isolated")) {
-            let __ws_arg_124 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-            response = self.private_get_isolated_accounts(&[&__ws_arg_124]).await;
-        }  else {
             let __ws_arg_125 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-            response = self.private_get_margin_accounts(&[&__ws_arg_125]).await;
+            response = self.private_get_isolated_accounts(&[&__ws_arg_125]).await;
+        }  else {
+            let __ws_arg_126 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+            response = self.private_get_margin_accounts(&[&__ws_arg_126]).await;
         }
         //
         // Cross
@@ -13183,8 +13197,8 @@ impl Kucoin {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_126 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_margin_interest(&[&__ws_arg_126]).await.unwrap_or_default();
+        let __ws_arg_127 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_margin_interest(&[&__ws_arg_127]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -13249,8 +13263,8 @@ impl Kucoin {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_127 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_margin_interest(&[&__ws_arg_127]).await.unwrap_or_default();
+        let __ws_arg_128 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_margin_interest(&[&__ws_arg_128]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -13352,8 +13366,8 @@ impl Kucoin {
         let mut paramsRequest: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchCrossBorrowRate".into()), Value::Str("uta".into()), &[Value::Bool(uta)]); uta = __destr_tmp.0 == Some(true); paramsRequest = __destr_tmp.1; }
         if !uta {
-            let __ws_arg_128 = self.extend(&request, &[&paramsRequest]);
-            let responseClassic: crate::value::Dict = self.private_get_margin_borrow_rate(&[&__ws_arg_128]).await.unwrap_or_default();
+            let __ws_arg_129 = self.extend(&request, &[&paramsRequest]);
+            let responseClassic: crate::value::Dict = self.private_get_margin_borrow_rate(&[&__ws_arg_129]).await.unwrap_or_default();
             //
             //     {
             //         "code": "200000",
@@ -13368,8 +13382,8 @@ impl Kucoin {
             let item: crate::value::Dict = items.get(0).cloned().unwrap_or_default();
             return self.parse_borrow_rate(Value::Dict(item), Some(&currency));
         }
-        let __ws_arg_129 = self.extend(Value::Map(request), &[&paramsRequest]);
-        let response: crate::value::Dict = self.uta_private_get_account_interest_limits(&[&__ws_arg_129]).await.unwrap_or_default();
+        let __ws_arg_130 = self.extend(Value::Map(request), &[&paramsRequest]);
+        let response: crate::value::Dict = self.uta_private_get_account_interest_limits(&[&__ws_arg_130]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -13420,8 +13434,8 @@ impl Kucoin {
                 m.insert("timeInForce".to_string(), Value::Str("FOK".into()));
             m
         });
-        let __ws_arg_130 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_margin_borrow(&[&__ws_arg_130]).await.unwrap_or_default();
+        let __ws_arg_131 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_margin_borrow(&[&__ws_arg_131]).await.unwrap_or_default();
         //
         //     {
         //         "success": true,
@@ -13476,8 +13490,8 @@ impl Kucoin {
                 m.insert("isIsolated".to_string(), Value::Bool(true));
             m
         });
-        let __ws_arg_131 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_margin_borrow(&[&__ws_arg_131]).await.unwrap_or_default();
+        let __ws_arg_132 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_margin_borrow(&[&__ws_arg_132]).await.unwrap_or_default();
         //
         //     {
         //         "success": true,
@@ -13525,8 +13539,8 @@ impl Kucoin {
                 m.insert("size".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
             m
         });
-        let __ws_arg_132 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_margin_repay(&[&__ws_arg_132]).await.unwrap_or_default();
+        let __ws_arg_133 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_margin_repay(&[&__ws_arg_133]).await.unwrap_or_default();
         //
         //     {
         //         "success": true,
@@ -13579,8 +13593,8 @@ impl Kucoin {
                 m.insert("isIsolated".to_string(), Value::Bool(true));
             m
         });
-        let __ws_arg_133 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_margin_repay(&[&__ws_arg_133]).await.unwrap_or_default();
+        let __ws_arg_134 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_margin_repay(&[&__ws_arg_134]).await.unwrap_or_default();
         //
         //     {
         //         "success": true,
@@ -13708,8 +13722,8 @@ impl Kucoin {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_134 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-        let response: crate::value::Dict = self.futures_private_get_get_cross_user_leverage(&[&__ws_arg_134]).await.unwrap_or_default();
+        let __ws_arg_135 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+        let response: crate::value::Dict = self.futures_private_get_get_cross_user_leverage(&[&__ws_arg_135]).await.unwrap_or_default();
         //
         //    {
         //        "code": "200000",
@@ -13799,8 +13813,8 @@ impl Kucoin {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " setLeverage requires a currency code in the params[\"code\"] for unified trading account")));
             }
             request.insert("currency".into(), self.currency_id(code.map(Value::from).unwrap_or(Value::Null)));
-            let __ws_arg_135 = self.extend(Value::Map(request), &[&paramsRequest]);
-            response = self.uta_private_post_account_mode_account_modify_leverage_margin_cross(&[&__ws_arg_135]).await;
+            let __ws_arg_136 = self.extend(Value::Map(request), &[&paramsRequest]);
+            response = self.uta_private_post_account_mode_account_modify_leverage_margin_cross(&[&__ws_arg_136]).await;
         }  else {
             if (marginMode.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " setLeverage requires a marginMode parameter")));
@@ -13812,8 +13826,8 @@ impl Kucoin {
                 request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
             }
             request.insert("isIsolated".into(), (Value::Bool(marginMode.as_deref() == Some("isolated"))));
-            let __ws_arg_136 = self.extend(Value::Map(request), &[&paramsRequest]);
-            response = self.private_post_position_update_user_leverage(&[&__ws_arg_136]).await;
+            let __ws_arg_137 = self.extend(Value::Map(request), &[&paramsRequest]);
+            response = self.private_post_position_update_user_leverage(&[&__ws_arg_137]).await;
         }
         return response;
         Value::Null
@@ -13863,8 +13877,8 @@ impl Kucoin {
         let mut response: Option<crate::value::Dict> = None;
         if utaOption {
             request.insert("accountMode".into(), Value::Str("unified".into()));
-            let __ws_arg_137 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.uta_private_post_account_mode_account_modify_leverage(&[&__ws_arg_137]).await;
+            let __ws_arg_138 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.uta_private_post_account_mode_account_modify_leverage(&[&__ws_arg_138]).await;
         }  else {
             //
             //    {
@@ -13872,8 +13886,8 @@ impl Kucoin {
             //        "data": true
             //    }
             //
-            let __ws_arg_138 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.futures_private_post_change_cross_user_leverage(&[&__ws_arg_138]).await;
+            let __ws_arg_139 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.futures_private_post_change_cross_user_leverage(&[&__ws_arg_139]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         // the classic endpoint returns data: true, fall back to the requested leverage
@@ -13966,8 +13980,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_139 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.uta_get_market_funding_rate(&[&__ws_arg_139]).await;
+            let __ws_arg_140 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.uta_get_market_funding_rate(&[&__ws_arg_140]).await;
         }  else {
             //
             //     {
@@ -13985,8 +13999,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_140 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.futures_public_get_funding_rate_symbol_current(&[&__ws_arg_140]).await;
+            let __ws_arg_141 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.futures_public_get_funding_rate_symbol_current(&[&__ws_arg_141]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         return <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, Some(&data), Some(&market)).map_or(Value::Null, Value::Dict);
@@ -14141,8 +14155,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_141 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            let utaResponse: crate::value::Dict = self.uta_get_market_funding_rate_history(&[&__ws_arg_141]).await.unwrap_or_default();
+            let __ws_arg_142 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            let utaResponse: crate::value::Dict = self.uta_get_market_funding_rate_history(&[&__ws_arg_142]).await.unwrap_or_default();
             response = self.safe_dict_k_or_o(&utaResponse, "data", Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -14163,8 +14177,8 @@ impl Kucoin {
             //         ]
             //     }
             //
-            let __ws_arg_142 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.futures_public_get_contract_funding_rates(&[&__ws_arg_142]).await;
+            let __ws_arg_143 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.futures_public_get_contract_funding_rates(&[&__ws_arg_143]).await;
         }
         let result: crate::value::List = self.safe_list_t(&response, Value::from(resultKey));
         return self.parse_funding_rate_histories(&result, &[(market).raw, Value::from(since), Value::from(limit)]);
@@ -14222,8 +14236,8 @@ impl Kucoin {
                 std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::from(limit));
             }
             { let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), Value::Dict(request), &paramsRequest, &[]); request = __until0; paramsRequest = __until1; }
-            let __ws_arg_143 = self.extend(&request, &[&paramsRequest]);
-            let response: crate::value::Dict = self.uta_private_get_position_funding_history(&[&__ws_arg_143]).await.unwrap_or_default();
+            let __ws_arg_144 = self.extend(&request, &[&paramsRequest]);
+            let response: crate::value::Dict = self.uta_private_get_position_funding_history(&[&__ws_arg_144]).await.unwrap_or_default();
             //
             //     {
             //         "code": "200000",
@@ -14251,8 +14265,8 @@ impl Kucoin {
                 // * Since is ignored if limit is defined
                 std::sync::Arc::make_mut(&mut request).insert("maxCount".into(), Value::from(limit));
             }
-            let __ws_arg_144 = self.extend(request, &[&paramsRequest]);
-            let response: crate::value::Dict = self.futures_private_get_funding_history(&[&__ws_arg_144]).await.unwrap_or_default();
+            let __ws_arg_145 = self.extend(request, &[&paramsRequest]);
+            let response: crate::value::Dict = self.futures_private_get_funding_history(&[&__ws_arg_145]).await.unwrap_or_default();
             //
             //    {
             //        "code": "200000",
@@ -14345,8 +14359,8 @@ impl Kucoin {
         let mut response: Option<crate::value::Dict> = None;
         if utaOption {
             request.insert("accountMode".into(), Value::Str("unified".into()));
-            let __ws_arg_145 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.uta_private_get_account_mode_position_open_list(&[&__ws_arg_145]).await;
+            let __ws_arg_146 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.uta_private_get_account_mode_position_open_list(&[&__ws_arg_146]).await;
             //
             //     {
             //         "code": "200000",
@@ -14377,8 +14391,8 @@ impl Kucoin {
     m
 })])).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
         }  else {
-            let __ws_arg_146 = self.extend(Value::Map(request), &[&paramsUta]);
-            response = self.futures_private_get_position(&[&__ws_arg_146]).await;
+            let __ws_arg_147 = self.extend(Value::Map(request), &[&paramsUta]);
+            response = self.futures_private_get_position(&[&__ws_arg_147]).await;
             //
             //    {
             //        "code": "200000",
@@ -14460,13 +14474,13 @@ impl Kucoin {
         let paramsUta: crate::value::Dict = utaOptionparamsUtaVariable.1;
         let mut response: Option<crate::value::Dict> = None;
         if utaOption {
-            let __ws_arg_147 = self.extend(Value::Map({
+            let __ws_arg_148 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("accountMode".to_string(), Value::Str("unified".into()));
         m.insert("limit".to_string(), Value::Int(200));
     m
 }), &[&paramsUta]);
-            response = self.uta_private_get_account_mode_position_open_list(&[&__ws_arg_147]).await;
+            response = self.uta_private_get_account_mode_position_open_list(&[&__ws_arg_148]).await;
         }  else {
             response = self.futures_private_get_positions(&[&Value::Dict(paramsUta)]).await;
         }
@@ -14555,8 +14569,8 @@ impl Kucoin {
             //         }
             //     }
             //
-            let __ws_arg_148 = self.extend(&request, &[&paramsRequest]);
-            response = self.uta_private_get_position_history(&[&__ws_arg_148]).await;
+            let __ws_arg_149 = self.extend(&request, &[&paramsRequest]);
+            response = self.uta_private_get_position_history(&[&__ws_arg_149]).await;
         }  else {
             std::sync::Arc::make_mut(&mut request).insert("limit".into(), (if (limit.is_none()) { Value::Int(200) } else { Value::from(limit) }));
             if (since.is_some()) {
@@ -14605,8 +14619,8 @@ impl Kucoin {
             //     }
             // }
             //
-            let __ws_arg_149 = self.extend(request, &[&paramsRequest]);
-            response = self.futures_private_get_history_positions(&[&__ws_arg_149]).await;
+            let __ws_arg_150 = self.extend(request, &[&paramsRequest]);
+            response = self.futures_private_get_history_positions(&[&__ws_arg_150]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let items: crate::value::List = self.safe_list_k_t(&data, "items");
@@ -14714,8 +14728,8 @@ impl Kucoin {
             let tradeType: Option<String> = self.handle_trade_type(&[&Value::Bool(isContractMarket), &marginMode.map(Value::from).unwrap_or(Value::Null), &Value::Bool(isUnified), &Value::from(&paramsRequest)]);
             request.insert("tradeType".into(), tradeType.map(Value::from).unwrap_or(Value::Null));
             request.insert("cancelOrderList".into(), Value::Arr(ordersRequests));
-            let __ws_arg_150 = self.extend(Value::Map(request), &[&paramsRequest]);
-            response = self.uta_private_post_account_mode_order_cancel_batch(&[&__ws_arg_150]).await;
+            let __ws_arg_151 = self.extend(Value::Map(request), &[&paramsRequest]);
+            response = self.uta_private_post_account_mode_order_cancel_batch(&[&__ws_arg_151]).await;
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             orders = self.safe_list_k_t(&data, "items");
         }  else {
@@ -14724,8 +14738,8 @@ impl Kucoin {
                 requestKey = "clientOidsList".to_string();
             }
             request.insert(requestKey, Value::Arr(ordersRequests));
-            let __ws_arg_151 = self.extend(Value::Map(request), &[&paramsRequest]);
-            response = self.futures_private_delete_orders_multi_cancel(&[&__ws_arg_151]).await;
+            let __ws_arg_152 = self.extend(Value::Map(request), &[&paramsRequest]);
+            response = self.futures_private_delete_orders_multi_cancel(&[&__ws_arg_152]).await;
             //
             //   {
             //       "code": "200000",
@@ -14785,8 +14799,8 @@ impl Kucoin {
                 m.insert("bizNo".to_string(), Value::from(uuid));
             m
         });
-        let __ws_arg_152 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.futures_private_post_position_margin_deposit_margin(&[&__ws_arg_152]).await.unwrap_or_default();
+        let __ws_arg_153 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.futures_private_post_position_margin_deposit_margin(&[&__ws_arg_153]).await.unwrap_or_default();
         //
         //    {
         //        "code": "200000",
@@ -14837,8 +14851,8 @@ impl Kucoin {
         //    }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let __ws_arg_153 = <Self as crate::exchange::DerivedExchange>::parse_margin_modification(self, Some(&data), Some(&market)).map_or(Value::Null, Value::Dict);
-        return self.extend(__ws_arg_153, &[Value::Map({
+        let __ws_arg_154 = <Self as crate::exchange::DerivedExchange>::parse_margin_modification(self, Some(&data), Some(&market)).map_or(Value::Null, Value::Dict);
+        return self.extend(__ws_arg_154, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("direction".to_string(), Value::Str("in".into()));
@@ -14879,8 +14893,8 @@ impl Kucoin {
                 m.insert("withdrawAmount".to_string(), Value::from(amountString.as_deref()));
             m
         });
-        let __ws_arg_154 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.futures_private_post_margin_withdraw_margin(&[&__ws_arg_154]).await.unwrap_or_default();
+        let __ws_arg_155 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.futures_private_post_margin_withdraw_margin(&[&__ws_arg_155]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -14934,8 +14948,8 @@ impl Kucoin {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_155 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.futures_private_get_position_get_margin_mode(&[&__ws_arg_155]).await.unwrap_or_default();
+        let __ws_arg_156 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.futures_private_get_position_get_margin_mode(&[&__ws_arg_156]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -14988,8 +15002,8 @@ impl Kucoin {
                 m.insert("marginMode".to_string(), (if let Some(__s) = marginMode.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null }));
             m
         });
-        let __ws_arg_156 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.futures_private_post_position_change_margin_mode(&[&__ws_arg_156]).await.unwrap_or_default();
+        let __ws_arg_157 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.futures_private_post_position_change_margin_mode(&[&__ws_arg_157]).await.unwrap_or_default();
         //
         //    {
         //        "code": "200000",
@@ -15036,8 +15050,8 @@ impl Kucoin {
                 m.insert("positionMode".to_string(), Value::from(posMode));
             m
         });
-        let __ws_arg_157 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.futures_private_post_position_switch_position_mode(&[&__ws_arg_157]).await.unwrap_or_default();
+        let __ws_arg_158 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.futures_private_post_position_switch_position_mode(&[&__ws_arg_158]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -15121,17 +15135,17 @@ impl Kucoin {
         }
         let mut response: Option<crate::value::Dict> = None;
         if testOrder {
-            let __ws_arg_158 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.futures_private_post_orders_test(&[&__ws_arg_158]).await;
-        }  else {
             let __ws_arg_159 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.futures_private_post_orders(&[&__ws_arg_159]).await;
+            response = self.futures_private_post_orders_test(&[&__ws_arg_159]).await;
+        }  else {
+            let __ws_arg_160 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.futures_private_post_orders(&[&__ws_arg_160]).await;
         }
-        let __ws_arg_160 = self.extend(Value::Map({
+        let __ws_arg_161 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[&response]);
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_160).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_161).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -15175,8 +15189,8 @@ impl Kucoin {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_161 = self.extend(Value::Map(request), &[&paramsUta]);
-        let response: crate::value::Dict = self.futures_public_get_contracts_risk_limit_symbol(&[&__ws_arg_161]).await.unwrap_or_default();
+        let __ws_arg_162 = self.extend(Value::Map(request), &[&paramsUta]);
+        let response: crate::value::Dict = self.futures_public_get_contracts_risk_limit_symbol(&[&__ws_arg_162]).await.unwrap_or_default();
         //
         //    {
         //        "code": "200000",
@@ -15241,8 +15255,8 @@ impl Kucoin {
                 m.insert("symbol".to_string(), Value::Str(marketIds.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
             m
         });
-        let __ws_arg_162 = self.extend(Value::Map(request), &[&paramsRequest]);
-        let response: crate::value::Dict = self.uta_get_market_position_tiers(&[&__ws_arg_162]).await.unwrap_or_default();
+        let __ws_arg_163 = self.extend(Value::Map(request), &[&paramsRequest]);
+        let response: crate::value::Dict = self.uta_get_market_position_tiers(&[&__ws_arg_163]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -15327,8 +15341,8 @@ impl Kucoin {
                 request.insert("symbol".into(), Value::Str(marketIds.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
             }
         }
-        let __ws_arg_163 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.uta_get_market_open_interest(&[&__ws_arg_163]).await.unwrap_or_default();
+        let __ws_arg_164 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.uta_get_market_open_interest(&[&__ws_arg_164]).await.unwrap_or_default();
         //
         //     {
         //         "code": "200000",
@@ -15420,8 +15434,8 @@ impl Kucoin {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_164 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.uta_get_market_open_interest(&[&__ws_arg_164]).await.unwrap_or_default();
+        let __ws_arg_165 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.uta_get_market_open_interest(&[&__ws_arg_165]).await.unwrap_or_default();
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         return self.parse_open_interests_history(&data, Some(&market), &[Value::from(since), Value::from(limit)]);
         Value::Null
@@ -15562,8 +15576,8 @@ impl Kucoin {
             std::sync::Arc::make_mut(&mut request).insert("pageSize".into(), Value::Int(500));
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), Value::Dict(request), &paramsOmitted, &[]); request = __until0; paramsOmitted = __until1; }
-        let __ws_arg_165 = self.extend(request, &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_get_accounts_ledgers(&[&__ws_arg_165]).await.unwrap_or_default();
+        let __ws_arg_166 = self.extend(request, &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_get_accounts_ledgers(&[&__ws_arg_166]).await.unwrap_or_default();
         //
         // {
         //     "code": "200000",

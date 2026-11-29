@@ -432,6 +432,9 @@ impl Independentreserve {
         let digits: Option<String> = (if let Some(__s) = padded.as_deref() { Some(__s.replace(".", "")) } else { None });
         // remove leading zeros
         let result: Option<String> = self.number_to_string(self.parse_number(digits.map(Value::from).unwrap_or(Value::Null), &[]));
+        if (result.is_none()) {
+            return Some("".to_string());
+        }
         return result;
 }
 

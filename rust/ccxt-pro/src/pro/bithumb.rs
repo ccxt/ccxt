@@ -61,7 +61,7 @@ impl crate::exchange_generated::ExchangeBase for Bithumb {
         Box::pin(async move {
             match method {
                 "authenticate" => self.authenticate(&args[..].iter().collect::<Vec<_>>()).await,
-                "build_gen2_subscription_request" => self.build_gen2_subscription_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)),
+                "build_gen2_subscription_request" => crate::Value::Arr(self.build_gen2_subscription_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
@@ -89,7 +89,6 @@ impl Bithumb {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "build_gen2_subscription_request" => { self.build_gen2_subscription_request(args.get(0).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_book_delta" => { self.handle_book_delta(&mut <Option<crate::pro::order_book::Book>>::from(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_error_message" => { self.handle_error_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -1051,10 +1050,10 @@ impl Bithumb {
         let url: String = self.safe_string_k(&wsUrls, "privateGen2", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = "myAsset".to_string();
         let request: crate::value::List = self.build_gen2_subscription_request(messageHash.clone().as_str(), Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("type".to_string(), Value::from(messageHash.as_str()));
-            m
-        })).into_list();
+    let mut m = indexmap::IndexMap::new();
+        m.insert("type".to_string(), Value::from(messageHash.as_str()));
+    m
+}));
         let balance: Value = self.watch(url.as_str(), &messageHash[..], Value::Arr(request), &messageHash[..], Value::Null).await;
         return balance;
         Value::Null
@@ -1122,7 +1121,7 @@ impl Bithumb {
  * @param {object} subscription the subscription entry for that type
  * @returns {object[]} the SUBSCRIBE frame to send
  */
-    pub fn build_gen2_subscription_request(&mut self, subscriptionType: &str, mut subscription: Value) -> Value {
+    pub fn build_gen2_subscription_request(&mut self, subscriptionType: &str, mut subscription: Value) -> crate::value::List {
         let mut wsOptions: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "ws", &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
@@ -1147,9 +1146,7 @@ impl Bithumb {
             request.push(get_value(&subscriptions, &keys.get(i as usize).cloned().unwrap_or(Value::Null)));
         }
         }
-        return Value::from(request);
-
-    Value::Null
+        return std::sync::Arc::new(request);
 }
 
     pub async fn authenticate(&mut self, optional_args: &[&Value]) -> Value {
@@ -1231,11 +1228,11 @@ impl Bithumb {
         let mut messageHash: String = "myOrder".to_string();
         let codes: crate::value::List = self.safe_list_k_t(&params, "codes");
         let request: crate::value::List = self.build_gen2_subscription_request(messageHash.clone().as_str(), Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("type".to_string(), Value::from(messageHash.as_str()));
-                m.insert("codes".to_string(), Value::Arr(codes));
-            m
-        })).into_list();
+    let mut m = indexmap::IndexMap::new();
+        m.insert("type".to_string(), Value::from(messageHash.as_str()));
+        m.insert("codes".to_string(), Value::Arr(codes));
+    m
+}));
         let mut symbolResolved: Option<String> = None;
         if (symbol != Value::Null) {
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });

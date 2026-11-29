@@ -1116,8 +1116,14 @@ impl Poloniex {
         }
         if !(self.balance.contains_key("info")) {
             { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), response.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null)); }
-            { let __be_tmp = self.safe_integer_k(&response, "timestamp", &[]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), __be_tmp); } }
-            { let __be_tmp = self.safe_string_k(&response, "datetime", &[]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __be_tmp); } }
+            let snapshotTimestamp: Option<i64> = self.safe_integer_k(&response, "timestamp", &[]).as_i64();
+            if (snapshotTimestamp.is_some()) {
+                { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(snapshotTimestamp)); }
+            }
+            let snapshotDatetime: Option<String> = self.safe_string_k_opt(&response, "datetime", &[]);
+            if (snapshotDatetime.is_some()) {
+                { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), snapshotDatetime.map(Value::from).unwrap_or(Value::Null)); }
+            }
         }
         { let __f = std::mem::take(&mut self.balance); let __t = self.safe_balance(__f); self.balance = __t; }
         // don't remove the future from the .futures cache

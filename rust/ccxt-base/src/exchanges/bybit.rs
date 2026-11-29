@@ -2276,11 +2276,11 @@ impl crate::exchange::DerivedExchange for Bybit {
                     m
                 })]);
             }  else {
-                let __ws_arg_89 = self.options.get("recvWindow").cloned().unwrap_or(Value::Null);
+                let __ws_arg_91 = self.options.get("recvWindow").cloned().unwrap_or(Value::Null);
                 let query: crate::value::Dict = self.extend_t(params, &[Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("api_key".to_string(), self.apiKey.clone());
-                        m.insert("recv_window".to_string(), __ws_arg_89);
+                        m.insert("recv_window".to_string(), __ws_arg_91);
                         m.insert("timestamp".to_string(), Value::from(timestamp));
                     m
                 })]);
@@ -2473,7 +2473,7 @@ impl crate::exchange_generated::ExchangeBase for Bybit {
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_settlement" => crate::Value::Dict(self.parse_settlement(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_settlements" => Value::Arr(self.parse_settlements(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_settlements" => crate::Value::Arr(self.parse_settlements(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trade" => Value::Dict(self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_trading_fee" => Value::Dict(self.parse_trading_fee(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -8304,21 +8304,28 @@ impl Bybit {
         let __ws_arg_22 = self.extend(Value::Map(request), &[&paramsValue]);
         let response: crate::value::Dict = self.private_post_v5_order_create_batch(&[&__ws_arg_22]).await.unwrap_or_default();
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let mut data: crate::value::List = self.safe_list_k_t(&result, "list");
+        let data: crate::value::List = self.safe_list_k_t(&result, "list");
         let retInfo: crate::value::Dict = self.safe_dict_k_t(&response, "retExtInfo");
-        let codes: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&retInfo, "list"));
+        let codes: crate::value::List = self.safe_list_k_t(&retInfo, "list");
+        // extend the error with the unsuccessful orders
+        let mut rows: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_15: bool = true;
-            while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (codes.len() as i64) } {
-            let code: crate::value::Dict = codes.get(i as usize).cloned().unwrap_or_default();
-            let retCode: Option<i64> = self.safe_integer_k(&code, "code", &[]).as_i64();
+            while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (data.len() as i64) } {
+            let retCode: Option<i64> = self.safe_integer(self.safe_dict(&codes, Value::Int(i), &[]), Value::Str("code".into()), &[]).as_i64();
             if (retCode != Some(0)) {
-                { let __be_tmp = self.extend(crate::value::KeyRead::read(&&data, &Value::Int(i)), &[&code]); add_element_to_object(&mut data, &Value::Int(i), __be_tmp); }
+                let __ws_arg_23 = self.safe_dict(&codes, Value::Int(i), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]);
+                rows.push(self.extend(data.get(i as usize).cloned().unwrap_or(Value::Null), &[__ws_arg_23]));
+            }  else {
+                rows.push(data.get(i as usize).cloned().unwrap_or(Value::Null));
             }
         }
         }
-        return Value::Arr(self.parse_orders(&data, None, &[]));
+        return Value::Arr(self.parse_orders(Value::from(rows), None, &[]));
         Value::Null
         }).await?))
     }
@@ -8440,8 +8447,8 @@ impl Bybit {
         self.check_required_argument(Value::Str("editOrder".into()), &symbol, Value::Str("symbol".into()), &[]);
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: crate::value::Dict = self.edit_order_request(id.as_str(), symbol.as_str(), type_var.as_str(), side.as_str(), &[&Value::from(amount), &Value::from(price), &Value::from(&params)]);
-        let __ws_arg_23 = self.extend(request, &[&params]);
-        let response: crate::value::Dict = self.private_post_v5_order_amend(&[&__ws_arg_23]).await.unwrap_or_default();
+        let __ws_arg_24 = self.extend(request, &[&params]);
+        let response: crate::value::Dict = self.private_post_v5_order_amend(&[&__ws_arg_24]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -8521,24 +8528,31 @@ impl Bybit {
                 m.insert("request".to_string(), Value::from(ordersRequests));
             m
         });
-        let __ws_arg_24 = self.extend(Value::Map(request), &[&paramsValue]);
-        let response: crate::value::Dict = self.private_post_v5_order_amend_batch(&[&__ws_arg_24]).await.unwrap_or_default();
+        let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsValue]);
+        let response: crate::value::Dict = self.private_post_v5_order_amend_batch(&[&__ws_arg_25]).await.unwrap_or_default();
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let mut data: crate::value::List = self.safe_list_k_t(&result, "list");
+        let data: crate::value::List = self.safe_list_k_t(&result, "list");
         let retInfo: crate::value::Dict = self.safe_dict_k_t(&response, "retExtInfo");
-        let codes: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&retInfo, "list"));
+        let codes: crate::value::List = self.safe_list_k_t(&retInfo, "list");
+        // extend the error with the unsuccessful orders
+        let mut rows: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_17: bool = true;
-            while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (codes.len() as i64) } {
-            let code: crate::value::Dict = codes.get(i as usize).cloned().unwrap_or_default();
-            let retCode: Option<i64> = self.safe_integer_k(&code, "code", &[]).as_i64();
+            while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (data.len() as i64) } {
+            let retCode: Option<i64> = self.safe_integer(self.safe_dict(&codes, Value::Int(i), &[]), Value::Str("code".into()), &[]).as_i64();
             if (retCode != Some(0)) {
-                { let __be_tmp = self.extend(crate::value::KeyRead::read(&&data, &Value::Int(i)), &[&code]); add_element_to_object(&mut data, &Value::Int(i), __be_tmp); }
+                let __ws_arg_26 = self.safe_dict(&codes, Value::Int(i), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]);
+                rows.push(self.extend(data.get(i as usize).cloned().unwrap_or(Value::Null), &[__ws_arg_26]));
+            }  else {
+                rows.push(data.get(i as usize).cloned().unwrap_or(Value::Null));
             }
         }
         }
-        return Value::Arr(self.parse_orders(&data, None, &[]));
+        return Value::Arr(self.parse_orders(Value::from(rows), None, &[]));
         Value::Null
         }).await?))
     }
@@ -8692,8 +8706,8 @@ impl Bybit {
                 m.insert("request".to_string(), Value::from(ordersRequests));
             m
         });
-        let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_v5_order_cancel_batch(&[&__ws_arg_25]).await.unwrap_or_default();
+        let __ws_arg_27 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_v5_order_cancel_batch(&[&__ws_arg_27]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": "0",
@@ -8780,8 +8794,8 @@ impl Bybit {
         });
         let product: Option<String> = self.safe_string_opt(&productMap, Value::from(type_var.as_deref()), &[&type_var]);
         request.insert("product".into(), product.map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        let response: crate::value::Dict = self.private_post_v5_order_disconnected_cancel_all(&[&__ws_arg_26]).await.unwrap_or_default();
+        let __ws_arg_28 = self.extend(Value::Map(request), &[&paramsMarketType]);
+        let response: crate::value::Dict = self.private_post_v5_order_disconnected_cancel_all(&[&__ws_arg_28]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -8856,8 +8870,8 @@ impl Bybit {
                 m.insert("request".to_string(), Value::from(ordersRequests));
             m
         });
-        let __ws_arg_27 = self.extend(Value::Map(request), &[query]);
-        let response: crate::value::Dict = self.private_post_v5_order_cancel_batch(&[&__ws_arg_27]).await.unwrap_or_default();
+        let __ws_arg_29 = self.extend(Value::Map(request), &[query]);
+        let response: crate::value::Dict = self.private_post_v5_order_cancel_batch(&[&__ws_arg_29]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": "0",
@@ -8959,8 +8973,8 @@ impl Bybit {
         if isTrigger {
             request.insert("orderFilter".into(), Value::Str("StopOrder".into()));
         }
-        let __ws_arg_28 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_v5_order_cancel_all(&[&__ws_arg_28]).await.unwrap_or_default();
+        let __ws_arg_30 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_v5_order_cancel_all(&[&__ws_arg_30]).await.unwrap_or_default();
         //
         // linear / inverse / option
         //     {
@@ -9033,8 +9047,8 @@ impl Bybit {
                 m.insert("orderId".to_string(), Value::from(id));
             m
         });
-        let __ws_arg_29 = self.extend(Value::Map(request), &[&params]);
-        let result: crate::value::List = self.fetch_orders_classic(symbol, None, None, &[&__ws_arg_29]).await.into_list();
+        let __ws_arg_31 = self.extend(Value::Map(request), &[&params]);
+        let result: crate::value::List = self.fetch_orders_classic(symbol, None, None, &[&__ws_arg_31]).await.into_list();
         let length: i64 = result.len() as i64;
         if (length == 0) {
             let isTrigger: bool = self.safe_bool2_opt(params, Value::Str("trigger".into()), Value::Str("stop".into()), &[Value::Bool(false)]).unwrap_or(false);
@@ -9102,8 +9116,8 @@ impl Bybit {
         if (isTrigger) {
             request.insert("orderFilter".into(), Value::Str("StopOrder".into()));
         }
-        let __ws_arg_30 = self.extend(Value::Map(request), &[&paramsTrigger]);
-        let response: crate::value::Dict = self.private_get_v5_order_realtime(&[&__ws_arg_30]).await.unwrap_or_default();
+        let __ws_arg_32 = self.extend(Value::Map(request), &[&paramsTrigger]);
+        let response: crate::value::Dict = self.private_get_v5_order_realtime(&[&__ws_arg_32]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -9237,8 +9251,8 @@ impl Bybit {
         if (endTime.is_some()) {
             request.insert("endTime".into(), Value::from(endTime));
         }
-        let __ws_arg_31 = self.extend(Value::Map(request), &[&paramsOmitted2]);
-        let response: crate::value::Dict = self.private_get_v5_order_history(&[&__ws_arg_31]).await.unwrap_or_default();
+        let __ws_arg_33 = self.extend(Value::Map(request), &[&paramsOmitted2]);
+        let response: crate::value::Dict = self.private_get_v5_order_history(&[&__ws_arg_33]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -9327,8 +9341,8 @@ impl Bybit {
                 m.insert("orderId".to_string(), id.clone());
             m
         });
-        let __ws_arg_32 = self.extend(Value::Map(request), &[&params]);
-        let result: Vec<crate::types::Order> = (match self.fetch_closed_orders(symbol.as_str(), None, None, __ws_arg_32).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let __ws_arg_34 = self.extend(Value::Map(request), &[&params]);
+        let result: Vec<crate::types::Order> = (match self.fetch_closed_orders(symbol.as_str(), None, None, __ws_arg_34).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let length: i64 = result.len() as i64;
         if (length == 0) {
             let isTrigger: bool = self.safe_bool2_opt(&params, Value::Str("trigger".into()), Value::Str("stop".into()), &[Value::Bool(false)]).unwrap_or(false);
@@ -9378,8 +9392,8 @@ impl Bybit {
                 m.insert("orderId".to_string(), id.clone());
             m
         });
-        let __ws_arg_33 = self.extend(Value::Map(request), &[&params]);
-        let result: Vec<crate::types::Order> = (match self.fetch_open_orders(symbol.as_str(), None, None, __ws_arg_33).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let __ws_arg_35 = self.extend(Value::Map(request), &[&params]);
+        let result: Vec<crate::types::Order> = (match self.fetch_open_orders(symbol.as_str(), None, None, __ws_arg_35).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let length: i64 = result.len() as i64;
         if (length == 0) {
             let isTrigger: bool = self.safe_bool2_opt(&params, Value::Str("trigger".into()), Value::Str("stop".into()), &[Value::Bool(false)]).unwrap_or(false);
@@ -9463,8 +9477,8 @@ impl Bybit {
         if (endTime.is_some()) {
             request.insert("endTime".into(), Value::from(endTime));
         }
-        let __ws_arg_34 = self.extend(Value::Map(request), &[&paramsOmitted2]);
-        let response: crate::value::Dict = self.private_get_v5_order_history(&[&__ws_arg_34]).await.unwrap_or_default();
+        let __ws_arg_36 = self.extend(Value::Map(request), &[&paramsOmitted2]);
+        let response: crate::value::Dict = self.private_get_v5_order_history(&[&__ws_arg_36]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -9571,8 +9585,8 @@ impl Bybit {
                 m.insert("orderStatus".to_string(), Value::Str("Filled".into()));
             m
         });
-        let __ws_arg_35 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_canceled_and_closed_orders(symbol.as_str(), since, limit, __ws_arg_35).await);
+        let __ws_arg_37 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_canceled_and_closed_orders(symbol.as_str(), since, limit, __ws_arg_37).await);
         Value::Null
         }).await?))
     }
@@ -9613,8 +9627,8 @@ impl Bybit {
                 m.insert("orderStatus".to_string(), Value::Str("Cancelled".into()));
             m
         });
-        let __ws_arg_36 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_canceled_and_closed_orders(symbol.as_str(), since, limit, __ws_arg_36).await);
+        let __ws_arg_38 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_canceled_and_closed_orders(symbol.as_str(), since, limit, __ws_arg_38).await);
         Value::Null
         }).await?))
     }
@@ -9687,8 +9701,8 @@ impl Bybit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_37 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_get_v5_order_realtime(&[&__ws_arg_37]).await.unwrap_or_default();
+        let __ws_arg_39 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_get_v5_order_realtime(&[&__ws_arg_39]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -9793,8 +9807,8 @@ impl Bybit {
             request.insert("orderId".into(), id);
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["clientOrderId", "orderLinkId"], &[]);
-        let __ws_arg_38 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        return crate::types::IntoRaw::into_raw(self.fetch_my_trades(symbol.as_str(), since, limit, __ws_arg_38).await);
+        let __ws_arg_40 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        return crate::types::IntoRaw::into_raw(self.fetch_my_trades(symbol.as_str(), since, limit, __ws_arg_40).await);
         Value::Null
         }).await?))
     }
@@ -9856,8 +9870,8 @@ impl Bybit {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsValue, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_39 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_39]).await.unwrap_or_default();
+        let __ws_arg_41 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_41]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -9940,8 +9954,8 @@ impl Bybit {
         if (networkCode.is_some()) {
             request.insert("chainType".into(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
         }
-        let __ws_arg_40 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
-        let response: crate::value::Dict = self.private_get_v5_asset_deposit_query_address(&[&__ws_arg_40]).await.unwrap_or_default();
+        let __ws_arg_42 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
+        let response: crate::value::Dict = self.private_get_v5_asset_deposit_query_address(&[&__ws_arg_42]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -10061,8 +10075,8 @@ impl Bybit {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_41 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_v5_asset_deposit_query_record(&[&__ws_arg_41]).await.unwrap_or_default();
+        let __ws_arg_43 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_v5_asset_deposit_query_record(&[&__ws_arg_43]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -10146,8 +10160,8 @@ impl Bybit {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_42 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_v5_asset_withdraw_query_record(&[&__ws_arg_42]).await.unwrap_or_default();
+        let __ws_arg_44 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_v5_asset_withdraw_query_record(&[&__ws_arg_44]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -10281,15 +10295,15 @@ impl Bybit {
         if enableUnified {
             let unifiedMarginStatus: i64 = self.safe_integer_k(&self.options, "unifiedMarginStatus", &[Value::Int(5)]).as_i64().unwrap_or(5); // 3/4 uta 1.0, 5/6 uta 2.0
             if (subType.as_deref() == Some("inverse")) && (unifiedMarginStatus < 5) {
-                let __ws_arg_43 = self.extend(Value::Map(request), &[&paramsSubType]);
-                response = self.private_get_v5_account_contract_transaction_log(&[&__ws_arg_43]).await;
+                let __ws_arg_45 = self.extend(Value::Map(request), &[&paramsSubType]);
+                response = self.private_get_v5_account_contract_transaction_log(&[&__ws_arg_45]).await;
             }  else {
-                let __ws_arg_44 = self.extend(Value::Map(request), &[&paramsSubType]);
-                response = self.private_get_v5_account_transaction_log(&[&__ws_arg_44]).await;
+                let __ws_arg_46 = self.extend(Value::Map(request), &[&paramsSubType]);
+                response = self.private_get_v5_account_transaction_log(&[&__ws_arg_46]).await;
             }
         }  else {
-            let __ws_arg_45 = self.extend(Value::Map(request), &[&paramsSubType]);
-            response = self.private_get_v5_account_contract_transaction_log(&[&__ws_arg_45]).await;
+            let __ws_arg_47 = self.extend(Value::Map(request), &[&paramsSubType]);
+            response = self.private_get_v5_account_contract_transaction_log(&[&__ws_arg_47]).await;
         }
         //
         //     {
@@ -10488,8 +10502,8 @@ impl Bybit {
         if (networkId.is_some()) {
             request.insert("chain".into(), networkId.as_deref().map(str::to_uppercase).map(Value::from).unwrap_or(Value::Null));
         }
-        let __ws_arg_46 = self.extend(Value::Map(request), &[&query]);
-        let response: crate::value::Dict = self.private_post_v5_asset_withdraw_create(&[&__ws_arg_46]).await.unwrap_or_default();
+        let __ws_arg_48 = self.extend(Value::Map(request), &[&query]);
+        let response: crate::value::Dict = self.private_post_v5_asset_withdraw_create(&[&__ws_arg_48]).await.unwrap_or_default();
         //
         //    {
         //         "retCode": "0",
@@ -10541,8 +10555,8 @@ impl Bybit {
         let type_var: Option<String> = type_varparamsValueVariable.0.as_str().map(str::to_owned);
         let paramsValue: crate::value::Dict = type_varparamsValueVariable.1;
         request.insert("category".into(), type_var.map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_47 = self.extend(Value::Map(request), &[&paramsValue]);
-        response = self.private_get_v5_position_list(&[&__ws_arg_47]).await;
+        let __ws_arg_49 = self.extend(Value::Map(request), &[&paramsValue]);
+        response = self.private_get_v5_position_list(&[&__ws_arg_49]).await;
         //
         //     {
         //         "retCode": 0,
@@ -10671,8 +10685,8 @@ impl Bybit {
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsValue, &["type"], &[]);
         request.insert("category".into(), type_var.map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_48 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_get_v5_position_list(&[&__ws_arg_48]).await.unwrap_or_default();
+        let __ws_arg_50 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_get_v5_position_list(&[&__ws_arg_50]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -10760,11 +10774,11 @@ impl Bybit {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let position: crate::types::Position = (match self.fetch_position(symbol.as_str().unwrap_or_default(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let __ws_arg_49 = self.extend(Value::Map({
+        let __ws_arg_51 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[crate::types::IntoRaw::into_raw(position)]);
-        return <Self as crate::exchange::DerivedExchange>::parse_leverage(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_49).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_leverage(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_51).as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -10817,8 +10831,8 @@ impl Bybit {
                     m.insert("setMarginMode".to_string(), unifiedMarginMode.map(Value::from).unwrap_or(Value::Null));
                 m
             });
-            let __ws_arg_50 = self.extend(request, &[&params]);
-            response = self.private_post_v5_account_set_margin_mode(&[&__ws_arg_50]).await;
+            let __ws_arg_52 = self.extend(request, &[&params]);
+            response = self.private_post_v5_account_set_margin_mode(&[&__ws_arg_52]).await;
         }  else {
             if (symbol == Value::Null) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " setMarginMode() requires a symbol parameter for non unified account")));
@@ -10835,8 +10849,8 @@ impl Bybit {
                         m.insert("setMarginMode".to_string(), self.safe_string(&marginModes, marginMode, &[]));
                     m
                 });
-                let __ws_arg_51 = self.extend(request, &[&params]);
-                response = self.private_post_v5_account_set_margin_mode(&[&__ws_arg_51]).await;
+                let __ws_arg_53 = self.extend(request, &[&params]);
+                response = self.private_post_v5_account_set_margin_mode(&[&__ws_arg_53]).await;
             }  else {
                 let type_varparamsTypeVariable = self.get_bybit_type("setPositionMode", market.as_ref(), &[&Value::Dict(params)]);
                 let type_var: Option<String> = type_varparamsTypeVariable.0.as_str().map(str::to_owned);
@@ -10882,8 +10896,8 @@ impl Bybit {
                         m.insert("sellLeverage".to_string(), sellLeverage.map(Value::from).unwrap_or(Value::Null));
                     m
                 });
-                let __ws_arg_52 = self.extend(request, &[&paramsOmitted]);
-                response = self.private_post_v5_position_switch_isolated(&[&__ws_arg_52]).await;
+                let __ws_arg_54 = self.extend(request, &[&paramsOmitted]);
+                response = self.private_post_v5_position_switch_isolated(&[&__ws_arg_54]).await;
             }
         }
         return response.map_or(Value::Null, Value::Dict);
@@ -10940,8 +10954,8 @@ impl Bybit {
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " setLeverage() only support linear and inverse market")));
         }
-        let __ws_arg_53 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_v5_position_set_leverage(&[&__ws_arg_53]).await.unwrap_or_default();
+        let __ws_arg_55 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_v5_position_set_leverage(&[&__ws_arg_55]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -10999,8 +11013,8 @@ impl Bybit {
             request.insert("category".into(), type_var.map(Value::from).unwrap_or(Value::Null));
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(&query, Value::Str("type".into()), &[]);
-        let __ws_arg_54 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_v5_position_switch_mode(&[&__ws_arg_54]).await.unwrap_or_default();
+        let __ws_arg_56 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_v5_position_switch_mode(&[&__ws_arg_56]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -11055,8 +11069,8 @@ impl Bybit {
         if (limit != Value::Null) {
             request.insert("limit".into(), limit.clone());
         }
-        let __ws_arg_55 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.public_get_v5_market_open_interest(&[&__ws_arg_55]).await.unwrap_or_default();
+        let __ws_arg_57 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.public_get_v5_market_open_interest(&[&__ws_arg_57]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11133,8 +11147,8 @@ impl Bybit {
                 m.insert("category".to_string(), category.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_56 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_v5_market_open_interest(&[&__ws_arg_56]).await.unwrap_or_default();
+        let __ws_arg_58 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_v5_market_open_interest(&[&__ws_arg_58]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11250,8 +11264,8 @@ impl Bybit {
                 m.insert("vipLevel".to_string(), Value::Str("No VIP".into()));
             m
         });
-        let __ws_arg_57 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_v5_spot_margin_trade_data(&[&__ws_arg_57]).await.unwrap_or_default();
+        let __ws_arg_59 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_v5_spot_margin_trade_data(&[&__ws_arg_59]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11321,8 +11335,8 @@ impl Bybit {
             let m = indexmap::IndexMap::new();
             m
         });
-        let __ws_arg_58 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_v5_spot_cross_margin_trade_account(&[&__ws_arg_58]).await.unwrap_or_default();
+        let __ws_arg_60 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_v5_spot_cross_margin_trade_account(&[&__ws_arg_60]).await.unwrap_or_default();
         //
         //     {
         //         "ret_code": 0,
@@ -11391,8 +11405,8 @@ impl Bybit {
         }  else {
             request.insert("endTime".into(), Value::from(endTime));
         }
-        let __ws_arg_59 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_get_v5_spot_margin_trade_interest_rate_history(&[&__ws_arg_59]).await.unwrap_or_default();
+        let __ws_arg_61 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_get_v5_spot_margin_trade_interest_rate_history(&[&__ws_arg_61]).await.unwrap_or_default();
         //
         //   {
         //       "retCode": 0,
@@ -11459,8 +11473,8 @@ impl Bybit {
                 m.insert("amount".to_string(), Value::from(amountToPrecision.as_deref()));
             m
         });
-        let __ws_arg_60 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_v5_asset_transfer_inter_transfer(&[&__ws_arg_60]).await.unwrap_or_default();
+        let __ws_arg_62 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_v5_asset_transfer_inter_transfer(&[&__ws_arg_62]).await.unwrap_or_default();
         //
         // {
         //     "retCode": 0,
@@ -11476,14 +11490,14 @@ impl Bybit {
         let transfer: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let statusRaw: Option<String> = self.safe_string2_opt(&response, Value::Str("retCode".into()), Value::Str("retMsg".into()), &[]);
         let status: Option<String> = self.parse_transfer_status(statusRaw.as_deref());
-        let __ws_arg_61 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&transfer), Some(&currency)).map_or(Value::Null, Value::Dict);
-        let __ws_arg_62 = self.iso8601(timestamp);
-        let __ws_arg_63 = self.parse_number(amountToPrecision.map(Value::from).unwrap_or(Value::Null), &[]);
-        return self.extend(__ws_arg_61, &[Value::Map({
+        let __ws_arg_63 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&transfer), Some(&currency)).map_or(Value::Null, Value::Dict);
+        let __ws_arg_64 = self.iso8601(timestamp);
+        let __ws_arg_65 = self.parse_number(amountToPrecision.map(Value::from).unwrap_or(Value::Null), &[]);
+        return self.extend(__ws_arg_63, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), __ws_arg_62);
-        m.insert("amount".to_string(), __ws_arg_63);
+        m.insert("datetime".to_string(), __ws_arg_64);
+        m.insert("amount".to_string(), __ws_arg_65);
         m.insert("fromAccount".to_string(), fromAccount);
         m.insert("toAccount".to_string(), toAccount);
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -11543,8 +11557,8 @@ impl Bybit {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_64 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_v5_asset_transfer_query_inter_transfer_list(&[&__ws_arg_64]).await.unwrap_or_default();
+        let __ws_arg_66 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_v5_asset_transfer_query_inter_transfer_list(&[&__ws_arg_66]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11602,8 +11616,8 @@ impl Bybit {
                 m.insert("amount".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
             m
         });
-        let __ws_arg_65 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_v5_account_borrow(&[&__ws_arg_65]).await.unwrap_or_default();
+        let __ws_arg_67 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_v5_account_borrow(&[&__ws_arg_67]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11651,8 +11665,8 @@ impl Bybit {
                 m.insert("amount".to_string(), Value::from(self.number_to_string(&amount)));
             m
         });
-        let __ws_arg_66 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_v5_account_no_convert_repay(&[&__ws_arg_66]).await.unwrap_or_default();
+        let __ws_arg_68 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_v5_account_no_convert_repay(&[&__ws_arg_68]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11737,8 +11751,8 @@ impl Bybit {
         }  else if ((market).inverse == Some(true)) {
             request.insert("category".into(), Value::Str("inverse".into()));
         }
-        let __ws_arg_67 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.public_get_v5_market_risk_limit(&[&__ws_arg_67]).await.unwrap_or_default();
+        let __ws_arg_69 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.public_get_v5_market_risk_limit(&[&__ws_arg_69]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -11861,8 +11875,8 @@ impl Bybit {
         let category: Option<String> = categoryparamsValueVariable.0.as_str().map(str::to_owned);
         let paramsValue: crate::value::Dict = categoryparamsValueVariable.1;
         request.insert("category".into(), category.map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_68 = self.extend(Value::Map(request), &[&paramsValue]);
-        let response: crate::value::Dict = self.private_get_v5_account_fee_rate(&[&__ws_arg_68]).await.unwrap_or_default();
+        let __ws_arg_70 = self.extend(Value::Map(request), &[&paramsValue]);
+        let response: crate::value::Dict = self.private_get_v5_account_fee_rate(&[&__ws_arg_70]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12058,8 +12072,8 @@ impl Bybit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_69 = self.extend(Value::Map(request), &[&paramsValue]);
-        let response: crate::value::Dict = self.public_get_v5_market_delivery_price(&[&__ws_arg_69]).await.unwrap_or_default();
+        let __ws_arg_71 = self.extend(Value::Map(request), &[&paramsValue]);
+        let response: crate::value::Dict = self.public_get_v5_market_delivery_price(&[&__ws_arg_71]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12127,8 +12141,8 @@ impl Bybit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_70 = self.extend(Value::Map(request), &[&paramsValue]);
-        let response: crate::value::Dict = self.private_get_v5_asset_delivery_record(&[&__ws_arg_70]).await.unwrap_or_default();
+        let __ws_arg_72 = self.extend(Value::Map(request), &[&paramsValue]);
+        let response: crate::value::Dict = self.private_get_v5_asset_delivery_record(&[&__ws_arg_72]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12266,8 +12280,8 @@ impl Bybit {
                 m.insert("baseCoin".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let __ws_arg_71 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.public_get_v5_market_historical_volatility(&[&__ws_arg_71]).await.unwrap_or_default();
+        let __ws_arg_73 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.public_get_v5_market_historical_volatility(&[&__ws_arg_73]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12342,8 +12356,8 @@ impl Bybit {
                 m.insert("category".to_string(), Value::Str("option".into()));
             m
         });
-        let __ws_arg_72 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_72]).await.unwrap_or_default();
+        let __ws_arg_74 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_74]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12391,11 +12405,11 @@ impl Bybit {
     let m = indexmap::IndexMap::new();
     m
 })])).as_ref(), Some(&market)).unwrap_or_default();
-        let __ws_arg_73 = self.iso8601(timestamp);
+        let __ws_arg_75 = self.iso8601(timestamp);
         return self.extend(greeks, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), __ws_arg_73);
+        m.insert("datetime".to_string(), __ws_arg_75);
     m
 })]);
         Value::Null
@@ -12438,8 +12452,8 @@ impl Bybit {
                 request.insert("symbol".into(), Value::from((symbolMarket).id.as_deref()));
             }
         }
-        let __ws_arg_74 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_74]).await.unwrap_or_default();
+        let __ws_arg_76 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_76]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12545,8 +12559,8 @@ impl Bybit {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsValue, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_75 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_75]).await.unwrap_or_default();
+        let __ws_arg_77 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_77]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12620,8 +12634,8 @@ impl Bybit {
                 m.insert("category".to_string(), subType.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_76 = self.extend(Value::Map(request), &[&paramsSubType]);
-        let response: crate::value::Dict = self.public_get_v5_market_risk_limit(&[&__ws_arg_76]).await.unwrap_or_default();
+        let __ws_arg_78 = self.extend(Value::Map(request), &[&paramsSubType]);
+        let response: crate::value::Dict = self.public_get_v5_market_risk_limit(&[&__ws_arg_78]).await.unwrap_or_default();
         let result: crate::value::List = self.add_pagination_cursor_to_result(&response);
         let first: crate::value::Dict = self.safe_dict_t(&result, Value::Int(0));
         let total: i64 = result.len() as i64;
@@ -12686,13 +12700,13 @@ impl Bybit {
             }
             symbol = Some((market).symbol.clone());
         }
-        let __ws_arg_77 = self.extend(Value::Map({
+        let __ws_arg_79 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("paginate".to_string(), Value::Bool(true));
         m.insert("paginationCalls".to_string(), Value::Int(200));
     m
 }), &[&params]);
-        let data: Option<crate::value::List> = self.get_leverage_tiers_paginated(symbol.as_deref(), &[__ws_arg_77]).await.into_opt_list();
+        let data: Option<crate::value::List> = self.get_leverage_tiers_paginated(symbol.as_deref(), &[__ws_arg_79]).await.into_opt_list();
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         return Value::Dict(self.parse_leverage_tiers(&data, &[symbolsNormalized.map_or(Value::Null, Value::Arr), Value::Str("symbol".into())]));
         Value::Null
@@ -12808,8 +12822,8 @@ impl Bybit {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsValue, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_78 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_78]).await.unwrap_or_default();
+        let __ws_arg_80 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_v5_execution_list(&[&__ws_arg_80]).await.unwrap_or_default();
         let fundings: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
         return self.parse_incomes(&fundings, &[crate::Value::from(market.as_ref()), Value::from(since), Value::from(limit)]);
         Value::Null
@@ -12844,8 +12858,8 @@ impl Bybit {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_79 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_79]).await.unwrap_or_default();
+        let __ws_arg_81 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_81]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -12921,8 +12935,8 @@ impl Bybit {
                 m.insert("baseCoin".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let __ws_arg_80 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_80]).await.unwrap_or_default();
+        let __ws_arg_82 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_v5_market_tickers(&[&__ws_arg_82]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13087,8 +13101,8 @@ impl Bybit {
         if (until.is_some()) {
             request.insert("endTime".into(), Value::from(until));
         }
-        let __ws_arg_81 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_get_v5_position_closed_pnl(&[&__ws_arg_81]).await.unwrap_or_default();
+        let __ws_arg_83 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_get_v5_position_closed_pnl(&[&__ws_arg_83]).await.unwrap_or_default();
         //
         //    {
         //        retCode: '0',
@@ -13169,8 +13183,8 @@ impl Bybit {
                 m.insert("accountType".to_string(), accountType.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_82 = self.extend(Value::Map(request), &[&paramsAccountType]);
-        let response: crate::value::Dict = self.private_get_v5_asset_exchange_query_coin_list(&[&__ws_arg_82]).await.unwrap_or_default();
+        let __ws_arg_84 = self.extend(Value::Map(request), &[&paramsAccountType]);
+        let response: crate::value::Dict = self.private_get_v5_asset_exchange_query_coin_list(&[&__ws_arg_84]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13311,8 +13325,8 @@ impl Bybit {
                 m.insert("accountType".to_string(), accountType.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_83 = self.extend(Value::Map(request), &[&paramsAccountType]);
-        let response: crate::value::Dict = self.private_post_v5_asset_exchange_quote_apply(&[&__ws_arg_83]).await.unwrap_or_default();
+        let __ws_arg_85 = self.extend(Value::Map(request), &[&paramsAccountType]);
+        let response: crate::value::Dict = self.private_post_v5_asset_exchange_quote_apply(&[&__ws_arg_85]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13373,8 +13387,8 @@ impl Bybit {
                 m.insert("quoteTxId".to_string(), id);
             m
         });
-        let __ws_arg_84 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_v5_asset_exchange_convert_execute(&[&__ws_arg_84]).await.unwrap_or_default();
+        let __ws_arg_86 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_v5_asset_exchange_convert_execute(&[&__ws_arg_86]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13433,8 +13447,8 @@ impl Bybit {
                 m.insert("accountType".to_string(), accountType.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_85 = self.extend(Value::Map(request), &[&paramsAccountType]);
-        let response: crate::value::Dict = self.private_get_v5_asset_exchange_convert_result_query(&[&__ws_arg_85]).await.unwrap_or_default();
+        let __ws_arg_87 = self.extend(Value::Map(request), &[&paramsAccountType]);
+        let response: crate::value::Dict = self.private_get_v5_asset_exchange_convert_result_query(&[&__ws_arg_87]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13509,8 +13523,8 @@ impl Bybit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_86 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_v5_asset_exchange_query_convert_history(&[&__ws_arg_86]).await.unwrap_or_default();
+        let __ws_arg_88 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_v5_asset_exchange_query_convert_history(&[&__ws_arg_88]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13589,8 +13603,8 @@ impl Bybit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_87 = self.extend(Value::Map(request), &[&paramsValue]);
-        let response: crate::value::Dict = self.public_get_v5_market_account_ratio(&[&__ws_arg_87]).await.unwrap_or_default();
+        let __ws_arg_89 = self.extend(Value::Map(request), &[&paramsValue]);
+        let response: crate::value::Dict = self.public_get_v5_market_account_ratio(&[&__ws_arg_89]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,
@@ -13679,8 +13693,8 @@ impl Bybit {
         let type_var: Option<String> = type_varparamsValueVariable.0.as_str().map(str::to_owned);
         let paramsValue: crate::value::Dict = type_varparamsValueVariable.1;
         request.insert("category".into(), type_var.map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_88 = self.extend(Value::Map(request), &[&paramsValue]);
-        let response: crate::value::Dict = self.private_get_v5_position_list(&[&__ws_arg_88]).await.unwrap_or_default();
+        let __ws_arg_90 = self.extend(Value::Map(request), &[&paramsValue]);
+        let response: crate::value::Dict = self.private_get_v5_position_list(&[&__ws_arg_90]).await.unwrap_or_default();
         //
         //     {
         //         "retCode": 0,

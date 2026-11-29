@@ -631,7 +631,7 @@ impl Nado {
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
         let result: Value = self.watch_public(Some("latest_candlestick"), Some(&market), messageHash.as_str(), &[__ws_arg_0]).await;
-        let mut stored: Value = get_value(&result, &Value::Int(2));
+        let mut stored: Value = result.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(Some((market).symbol.as_str()), limit);

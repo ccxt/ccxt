@@ -74,13 +74,12 @@ impl crate::exchange::DerivedExchange for Sxbet {
         let orderId: Option<String> = self.safe_string2_opt(order, Value::Str("id".into()), Value::Str("orderId".into()), &[]);
         let marketHash: String = self.safe_string_k(order, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isBettingOutcomeOne: bool = self.safe_bool_k_opt(order, "isBettingOutcomeOne", &[Value::Bool(true)]).unwrap_or(true);
-        let mut outcomeId: Option<String> = None;
-        if isBettingOutcomeOne {
-            outcomeId = Some(marketHash);
-        }  else {
-            outcomeId = Some(format!("{}{}", marketHash, "-2"));
+        let mut outcomeSuffix: String = "".to_string();
+        if !isBettingOutcomeOne {
+            outcomeSuffix = "-2".to_string();
         }
-        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(outcomeId.as_deref(), market);
+        let outcomeId: String = format!("{}{}", marketHash, outcomeSuffix);
+        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(Some(outcomeId.as_str()), market);
         let oneDenom: String = "100000000000000000000".to_string();
         let usdcDecimals: String = "1000000".to_string();
         let percentageOdds: Option<String> = self.safe_string_k_opt(order, "percentageOdds", &[]);
@@ -128,7 +127,7 @@ impl crate::exchange::DerivedExchange for Sxbet {
         m.insert("postOnly".to_string(), Value::Null);
         m.insert("trades".to_string(), Value::from(vec![]));
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
-        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[outcomeId.map(Value::from).unwrap_or(Value::Null)]));
+        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
         m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
         m.insert("info".to_string(), Value::from(order));
@@ -2338,13 +2337,12 @@ impl Sxbet {
         //
         let marketHash: String = self.safe_string_k(&fill, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isBettingOutcomeOne: bool = self.safe_bool_k_opt(&fill, "isBettingOutcomeOne", &[Value::Bool(true)]).unwrap_or(true);
-        let mut outcomeId: Option<String> = None;
-        if isBettingOutcomeOne {
-            outcomeId = Some(marketHash);
-        }  else {
-            outcomeId = Some(format!("{}{}", marketHash, "-2"));
+        let mut outcomeSuffix: String = "".to_string();
+        if !isBettingOutcomeOne {
+            outcomeSuffix = "-2".to_string();
         }
-        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(outcomeId.as_deref(), market);
+        let outcomeId: String = format!("{}{}", marketHash, outcomeSuffix);
+        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(Some(outcomeId.as_str()), market);
         let oneDenom: String = "100000000000000000000".to_string();
         let usdcDecimals: String = "1000000".to_string();
         let fillOdds: Option<String> = self.safe_string_k_opt(&fill, "fillOdds", &[]);
@@ -2365,7 +2363,7 @@ impl Sxbet {
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
-        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[outcomeId.map(Value::from).unwrap_or(Value::Null)]));
+        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
         m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
         m.insert("order".to_string(), self.safe_string_k(fill, "orderId", &[]));
@@ -2539,13 +2537,12 @@ impl Sxbet {
         //
         let marketHash: String = self.safe_string_k(&raw, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isOutcomeOneMaxWin: bool = self.safe_bool_k_opt(&raw, "isOutcomeOneMaxWin", &[Value::Bool(true)]).unwrap_or(true);
-        let mut outcomeId: Option<String> = None;
-        if isOutcomeOneMaxWin {
-            outcomeId = Some(marketHash);
-        }  else {
-            outcomeId = Some(format!("{}{}", marketHash, "-2"));
+        let mut outcomeSuffix: String = "".to_string();
+        if !isOutcomeOneMaxWin {
+            outcomeSuffix = "-2".to_string();
         }
-        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(outcomeId.as_deref(), None);
+        let outcomeId: String = format!("{}{}", marketHash, outcomeSuffix);
+        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(Some(outcomeId.as_str()), None);
         let oneDenom: String = "100000000000000000000".to_string();
         let usdcDecimals: String = "1000000".to_string();
         let odds: crate::value::Dict = self.safe_dict_k_t(&raw, "odds");
@@ -2562,7 +2559,7 @@ impl Sxbet {
         return Value::Dict(self.safe_prediction_position(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
-        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[outcomeId.map(Value::from).unwrap_or(Value::Null)]));
+        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
         m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2671,13 +2668,12 @@ impl Sxbet {
         //
         let marketHash: String = self.safe_string_k(&trade, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isBettingOutcomeOne: bool = self.safe_bool_k_opt(&trade, "isBettingOutcomeOne", &[Value::Bool(true)]).unwrap_or(true);
-        let mut outcomeId: Option<String> = None;
-        if isBettingOutcomeOne {
-            outcomeId = Some(marketHash);
-        }  else {
-            outcomeId = Some(format!("{}{}", marketHash, "-2"));
+        let mut outcomeSuffix: String = "".to_string();
+        if !isBettingOutcomeOne {
+            outcomeSuffix = "-2".to_string();
         }
-        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(outcomeId.as_deref(), market);
+        let outcomeId: String = format!("{}{}", marketHash, outcomeSuffix);
+        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(Some(outcomeId.as_str()), market);
         let settlement: crate::value::Dict = self.safe_dict_k_t(&trade, "settlement");
         let winner: Option<i64> = self.safe_integer_k(&settlement, "outcome", &[]).as_i64();
         let isVoid: bool = winner == Some(0);
@@ -2710,8 +2706,8 @@ impl Sxbet {
         m.insert("id".to_string(), self.safe_string_k(trade, "tradeId", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[Value::from(outcomeId.as_deref())]));
-        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[outcomeId.map(Value::from).unwrap_or(Value::Null)]));
+        m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[Value::from(outcomeId.as_str())]));
+        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
         m.insert("event".to_string(), Value::Null);
         m.insert("result".to_string(), resultLabel.map(Value::from).unwrap_or(Value::Null));
@@ -3681,13 +3677,12 @@ impl Sxbet {
         let trade: Value = trade.into();
         let marketHash: String = self.safe_string_k(&trade, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isBettingOutcomeOne: bool = self.safe_bool_k_opt(&trade, "isBettingOutcomeOne", &[Value::Bool(true)]).unwrap_or(true);
-        let mut outcomeId: Option<String> = None;
-        if isBettingOutcomeOne {
-            outcomeId = Some(marketHash);
-        }  else {
-            outcomeId = Some(format!("{}{}", marketHash, "-2"));
+        let mut outcomeSuffix: String = "".to_string();
+        if !isBettingOutcomeOne {
+            outcomeSuffix = "-2".to_string();
         }
-        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(outcomeId.as_deref(), None);
+        let outcomeId: String = format!("{}{}", marketHash, outcomeSuffix);
+        let outcomeObj: Option<crate::types::Market> = self.safe_outcome(Some(outcomeId.as_str()), None);
         let oneDenom: String = "100000000000000000000".to_string();
         let usdcDecimals: String = "1000000".to_string();
         let odds: Option<String> = self.safe_string_k_opt(&trade, "weightedAverageOdds", &[]);
@@ -3702,7 +3697,7 @@ impl Sxbet {
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
-        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[outcomeId.map(Value::from).unwrap_or(Value::Null)]));
+        m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[Value::from(outcomeId)]));
         m.insert("label".to_string(), self.safe_string_k(&outcomeObj, "label", &[]));
         m.insert("market".to_string(), self.safe_string_k(&outcomeObj, "market", &[]));
         m.insert("order".to_string(), Value::Null);

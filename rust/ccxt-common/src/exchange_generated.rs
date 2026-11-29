@@ -2680,7 +2680,7 @@ pub trait ExchangeBase:
         }
         let mut fee: Value = self.safe_value_k(&entry, "fee", &[]);
         if (fee != Value::Null) {
-            { let __be_tmp = self.safe_number_k(&fee, "cost", &[]); add_element_to_object(&mut fee, &Value::Str("cost".into()), __be_tmp); }
+            fee = self.parse_fee_numeric(fee);
         }
         let timestamp: Option<i64> = self.safe_integer_k(&entry, "timestamp", &[]).as_i64();
         let info: crate::value::Dict = self.safe_dict_k_t(&entry, "info");
@@ -3335,26 +3335,22 @@ pub trait ExchangeBase:
                 reducedFees = Value::from(vec![]);
             }
             let reducedLength: i64 = reducedFees.len() as i64;
+            let mut numericFees: crate::value::List = std::sync::Arc::new(Vec::new());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_96: bool = true;
                 while { if !__for_first_96 { i += 1; } __for_first_96 = false; i < reducedLength } {
-                { let __be_tmp = self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)); add_element_to_object(&mut reducedFees, &Value::Int(i), __be_tmp); }
+                std::sync::Arc::make_mut(&mut numericFees).push(self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
             }
             }
             if !parseFee && (reducedLength == 0) {
                 // copy fee to avoid modification by reference
-                let mut feeCopy: Value = self.deep_extend(fee, &[]);
-                { let __be_tmp = self.safe_number_k(&feeCopy, "cost", &[]); add_element_to_object(&mut feeCopy, &Value::Str("cost".into()), __be_tmp); }
-                if (feeCopy.as_map().is_some_and(|__m| __m.contains_key("rate"))) {
-                    { let __be_tmp = self.safe_number_k(&feeCopy, "rate", &[]); add_element_to_object(&mut feeCopy, &Value::Str("rate".into()), __be_tmp); }
-                }
-                std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), Value::from(vec![feeCopy]));
+                std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), Value::from(vec![self.parse_fee_numeric(fee)]));
             }  else {
-                std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), reducedFees.clone());
+                std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), Value::Arr(numericFees));
             }
             if parseFee && (reducedLength == 1) {
-                std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), reducedFees.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null));
+                std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), self.parse_fee_numeric(reducedFees.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null)));
             }
         }
         if (amount.is_none()) {
@@ -3425,17 +3421,22 @@ pub trait ExchangeBase:
         if emptyPrice && (orderType.as_deref() == Some("market")) {
             price = average.clone();
         }
+        // we have trades with string values at this point so we will mutate them
+        let mut numericTrades: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
             let mut __for_first_98: bool = true;
             while { if !__for_first_98 { i += 1; } __for_first_98 = false; i < (trades.len() as i64) } {
-            let mut entry: Value = self.safe_dict(&trades, Value::Int(i), &[]);
-            if (entry == Value::Null) {
-                continue;
-            }
-            { let __be_tmp = self.safe_number_k(&entry, "amount", &[]); add_element_to_object(&mut entry, &Value::Str("amount".into()), __be_tmp); }
-            { let __be_tmp = self.safe_number_k(&entry, "price", &[]); add_element_to_object(&mut entry, &Value::Str("price".into()), __be_tmp); }
-            { let __be_tmp = self.safe_number_k(&entry, "cost", &[]); add_element_to_object(&mut entry, &Value::Str("cost".into()), __be_tmp); }
+            let mut entry: crate::value::Dict = self.extend_t(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[self.safe_dict(&trades, Value::Int(i), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})])]);
+            { let __be_tmp = self.safe_number_k(&entry, "amount", &[]); std::sync::Arc::make_mut(&mut entry).insert("amount".into(), __be_tmp); }
+            { let __be_tmp = self.safe_number_k(&entry, "price", &[]); std::sync::Arc::make_mut(&mut entry).insert("price".into(), __be_tmp); }
+            { let __be_tmp = self.safe_number_k(&entry, "cost", &[]); std::sync::Arc::make_mut(&mut entry).insert("cost".into(), __be_tmp); }
             let mut tradeFee: crate::value::Dict = self.safe_dict_k_t(&entry, "fee");
             { let __be_tmp = self.safe_number_k(&tradeFee, "cost", &[]); std::sync::Arc::make_mut(&mut tradeFee).insert("cost".into(), __be_tmp); }
             if (tradeFee.contains_key("rate")) {
@@ -3449,10 +3450,12 @@ pub trait ExchangeBase:
                 { let __be_tmp = self.safe_number(get_value(&entryFees, &Value::Int(j)), Value::Str("cost".into()), &[]); if let Value::Arr(__a) = &mut entryFees { if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(__a).get_mut(j as usize) { std::sync::Arc::make_mut(__d).insert("cost".into(), Value::from(__be_tmp)); } } }
             }
             }
-            add_element_to_object(&mut entry, &Value::Str("fees".into()), entryFees);
-            add_element_to_object(&mut entry, &Value::Str("fee".into()), Value::Dict(tradeFee));
+            std::sync::Arc::make_mut(&mut entry).insert("fees".into(), entryFees);
+            std::sync::Arc::make_mut(&mut entry).insert("fee".into(), Value::Dict(tradeFee));
+            std::sync::Arc::make_mut(&mut numericTrades).push(Value::Dict(entry));
         }
         }
+        trades = Value::Arr(numericTrades);
         let mut timeInForce: Option<String> = self.safe_string_k_opt(&orderDict, "timeInForce", &[]);
         let mut postOnly: Value = self.safe_value_k(&orderDict, "postOnly", &[]);
         // timeInForceHandling
@@ -9544,10 +9547,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
                 let responseLength: i64 = response.len() as i64;
                 if self.verbose.as_bool() == Some(true) {
-                    let mut cursorString: String = "".to_string();
-                    if (cursorValue != Value::Null) {
-                        cursorString = format!("{}", cursorValue);
-                    }
+                    let cursorString: String = self.safe_string(&paramsOmitted, &cursorSent, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     let cursorMessage: String = format!("{}{}{}{}{}{}{}{}", Value::Str("Cursor pagination call ".into()), (Value::Int((i + 1))), " method ", method, " response length ", responseLength, " cursor ", cursorString);
                     self.log(Value::from(cursorMessage));
                 }
@@ -9936,7 +9936,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(response.get(i as usize).cloned().unwrap_or(Value::Null), &symbolKey, &[]) });
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::Str("option".into())]);
-            optionStructures.insert(crate::runtime::stringify_param(&(crate::value::KeyRead::key_read(&&market, "symbol"))), Value::Dict(self.parse_option(self.safe_dict(response, Value::Int(i), &[Value::Map({
+            let optionSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            optionStructures.insert(optionSymbol, Value::Dict(self.parse_option(self.safe_dict(response, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]), Some(&currency), &[crate::Value::from(&market)])));
@@ -9967,7 +9968,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(&info, &symbolKey, &[]) });
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketTypeResolved.clone()]);
             if (symbols == Value::Null) || self.in_array(crate::value::KeyRead::key_read(&&market, "symbol"), &symbols) {
-                marginModeStructures.insert(crate::runtime::stringify_param(&(crate::value::KeyRead::key_read(&&market, "symbol"))), Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_margin_mode(self, self.safe_dict(response, Value::Int(i), &[Value::Map({
+                let marginModeSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                marginModeStructures.insert(marginModeSymbol, Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_margin_mode(self, self.safe_dict(response, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]), Some(&market))));
@@ -10008,7 +10010,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(&info, &symbolKey, &[]) });
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketTypeResolved.clone()]);
             if (symbols == Value::Null) || self.in_array(crate::value::KeyRead::key_read(&&market, "symbol"), &symbols) {
-                leverageStructures.insert(crate::runtime::stringify_param(&(crate::value::KeyRead::key_read(&&market, "symbol"))), Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_leverage(self, self.extend(Value::Map({
+                let leverageSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                leverageStructures.insert(leverageSymbol, Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_leverage(self, self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[info]), Some(&market))));

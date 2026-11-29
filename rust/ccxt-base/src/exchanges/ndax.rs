@@ -505,14 +505,16 @@ impl crate::exchange::DerivedExchange for Ndax {
     None
 }
     fn parse_order_book(&self, orderbook: impl Into<crate::Value>, mut symbol: Value, optional_args: &[Value]) -> Option<crate::value::Dict> {
-        let orderbook: Value = orderbook.into();
+        let mut orderbook: Value = orderbook.into();
         let timestamp = get_arg(optional_args, 0, Value::Null);
         let bidsKey = get_arg(optional_args, 1, Value::Str("bids".into()));
         let asksKey = get_arg(optional_args, 2, Value::Str("asks".into()));
         let priceKey = get_arg(optional_args, 3, Value::Int(6));
         let amountKey = get_arg(optional_args, 4, Value::Int(8));
         let countOrIdKey = get_arg(optional_args, 5, Value::Int(2));
-        let mut nonce: Option<i64> = self.safe_integer(self.safe_list(&orderbook, Value::Int(0), &[]), Value::Int(0), &[]).as_i64();
+        let __orderbook_empty = Vec::new();
+        let orderbook = orderbook.as_array().unwrap_or(&__orderbook_empty);
+        let mut nonce: Option<i64> = self.safe_integer(self.safe_list(orderbook, Value::Int(0), &[]), Value::Int(0), &[]).as_i64();
         let mut latestTimestamp: Option<i64> = self.safe_integer(Value::from(vec![timestamp]), Value::Int(0), &[]).as_i64();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -529,8 +531,8 @@ impl crate::exchange::DerivedExchange for Ndax {
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; (i as f64) < get_array_length(&orderbook).as_f64().unwrap_or(f64::NAN) } {
-            let level: Option<crate::value::List> = self.safe_list_o(&orderbook, Value::Int(i));
+            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (orderbook.len() as i64) } {
+            let level: Option<crate::value::List> = self.safe_list_o(orderbook, Value::Int(i));
             let newTimestamp: Option<i64> = self.safe_integer(&level, Value::Int(2), &[]).as_i64();
             if (newTimestamp.is_some()) && ((latestTimestamp.is_none()) || ((newTimestamp.is_some() && latestTimestamp.is_some() && newTimestamp > latestTimestamp))) {
                 latestTimestamp = newTimestamp;

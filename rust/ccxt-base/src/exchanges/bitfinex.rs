@@ -5054,7 +5054,8 @@ impl Bitfinex {
             while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < (interestRows.len() as i64) } {
             let interestSymbol: Option<String> = self.safe_symbol(self.safe_string(self.safe_list(&interestRows, Value::Int(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_str(), None, &[Value::Null, Value::Str("swap".into())]).as_str().map(str::to_owned);
             if (interestSymbol.is_some()) {
-                openInterests.insert(interestSymbol.as_deref().unwrap_or("null").to_string(), Value::Dict(self.parse_open_interest_row(self.safe_list(&interestRows, Value::Int(i), &[Value::from(vec![])]), None)));
+                let interestRow: crate::value::List = self.safe_list_t(&interestRows, Value::Int(i));
+                openInterests.insert(interestSymbol.as_deref().unwrap_or("null").to_string(), Value::Dict(self.parse_open_interest_row(&interestRow, None)));
             }
         }
         }
@@ -5213,7 +5214,8 @@ impl Bitfinex {
                         let mut i: i64 = 0;
             let mut __for_first_25: bool = true;
             while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (historyRows.len() as i64) } {
-            interests.push(Value::Dict(self.parse_open_interest_row(self.safe_list(&historyRows, Value::Int(i), &[Value::from(vec![])]), Some(&market))));
+            let historyRow: crate::value::List = self.safe_list_t(&historyRows, Value::Int(i));
+            interests.push(Value::Dict(self.parse_open_interest_row(&historyRow, Some(&market))));
         }
         }
         let sortedInterests: crate::value::List = self.sort_by_t(Value::from(interests), Value::Str("timestamp".into()), &[]);

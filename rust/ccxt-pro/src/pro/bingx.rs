@@ -1290,7 +1290,7 @@ impl Bingx {
         });
         let __ws_arg_4 = self.extend(Value::Map(request), &[&paramsSubType]);
         let result: Value = self.watch(url.as_deref(), messageHash.as_deref(), __ws_arg_4, subscriptionHash.as_str(), Value::Map(subscriptionArgs)).await;
-        let mut ohlcv: Value = get_value(&result, &Value::Int(2));
+        let mut ohlcv: Value = result.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(symbol.as_str(), limit);
@@ -1711,6 +1711,9 @@ impl Bingx {
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("watchPositions".into()), market.as_ref(), &[&Value::from(&paramsMarketType), &Value::Str("linear".into())]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
+        if (type_var.is_none()) {
+            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " watchPositions could not resolve the market type")));
+        }
         if (type_var.as_deref() == Some("spot")) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " watchPositions is not supported for spot markets")));
         }

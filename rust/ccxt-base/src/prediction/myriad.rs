@@ -4816,12 +4816,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_41: bool = true;
             while { if !__for_first_41 { i += 1; } __for_first_41 = false; i < symbolsLength } {
-            let outcomeObj: Option<crate::types::Market> = self.outcome(self.safe_string(&outcomes, Value::Int(i), &[Value::Str("".into())]).as_str());
+            let outcomeObj: Option<crate::types::Market> = self.outcome((outcomes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
             let info: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
             let networkId: String = self.safe_string_k(&info, "networkId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let marketId: String = self.safe_string_k(&info, "marketId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let channel: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "prices:", networkId).into()), ":").into()), marketId);
-            resolvedSymbols.push(self.safe_outcome_symbol(self.safe_string(&outcomes, Value::Int(i), &[Value::Str("".into())]), &[crate::Value::from(outcomeObj.as_ref())]));
+            resolvedSymbols.push(self.safe_outcome_symbol(outcomes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[crate::Value::from(outcomeObj.as_ref())]));
             if !(seenChannels.contains_key(channel.as_str())) {
                 seenChannels.insert(channel.clone(), Value::Bool(true));
                 let requestId: i64 = self.request_id(url.as_deref());
