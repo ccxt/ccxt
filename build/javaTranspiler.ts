@@ -6995,6 +6995,42 @@ function nativeJavaWsHandlerDispatch (content: string): string {
     const edits: { from: number, to: number, text: string }[] = [];
     const masked = content.replace (/^[ \t]*\/\/.*$/gm, (c) => ' '.repeat (c.length));
     const seen = new Set<number> ();
+    // handler names the class stores under a record's "method" key: a literal, or a local / parameter whose every write is one (a parameter is followed to its callers)
+    let stored: Set<string> | null | undefined;
+    const storedHandlers = (): Set<string> | null => {
+        if (stored !== undefined) return stored;
+        const out = new Set<string> ();
+        const literal = (name: string) => { if (sigs.has (name)) out.add (name); return sigs.has (name) || !/^handle[A-Z]/.test (name); };
+        const memberAt = (at: number) => masked.slice (Math.max (masked.lastIndexOf ('\n    public ', at), masked.lastIndexOf ('\n    private ', at)), masked.indexOf ('\n    }\n', at));
+        const localWrites = (member: string, name: string, optionRead: boolean): boolean => {
+            const writes = [ ...member.matchAll (new RegExp (`(?<![\\w.])${name} = ([^;\\n]+);`, 'g')) ].map ((w) => w[1].trim ());
+            return writes.length > 0 && writes.every ((w) => w === 'null' || (optionRead && /^\w+\.first\(\)$/.test (w)) || (/^"\w+"$/.test (w) && literal (w.slice (1, -1))));
+        };
+        let ok = true;
+        for (const put of masked.matchAll (/put\( ?"method", (.+?) ?\);[ \t]*$/gm)) {
+            const value = put[1].trim ();
+            const lits = /^"([^"\n]*)"$/.exec (value) ?? /\? "([^"\n]*)" : "([^"\n]*)"$/.exec (value);
+            if (lits) { ok = lits.slice (1).every ((l) => literal (l)); if (!ok) break; continue; }
+            if (!/^\w+$/.test (value)) { ok = false; break; }
+            const member = memberAt (put.index);
+            const header = /^\n    (?:public|private) [\w.<>, ]+? (\w+)\(([^)]*)\)/.exec (member);
+            const position = header ? splitTop (header[2]).findIndex ((p) => new RegExp (`^(?:Object|String) ${value}$`).test (p)) : -1;
+            if (position < 0) { ok = localWrites (member, value, true); if (!ok) break; continue; }
+            // a parameter: the argument of every call in the class, through the async wrapper of a `Core` body
+            const callee = header[1].replace (/Core$/, '');
+            const callsRe = new RegExp (`this\\.${callee}\\(`, 'g');
+            let c;
+            while (ok && (c = callsRe.exec (masked)) !== null) {
+                let to = c.index + c[0].length;
+                for (let depth = 1; to < masked.length && depth > 0; to++) depth += masked[to] === '(' ? 1 : masked[to] === ')' ? -1 : 0;
+                const arg = splitTop (content.slice (c.index + c[0].length, to - 1))[position];
+                ok = arg !== undefined && (/^(?:\(Object\) )?null$/.test (arg) || (/^\w+$/.test (arg) && localWrites (memberAt (c.index), arg, false)));
+            }
+            if (!ok) break;
+        }
+        stored = ok ? out : null;
+        return stored;
+    };
     const callRe = /^([ \t]+)Helpers\.callDynamically\(this, (\w+), new Object\[\] \{([\w, ]*)\}\);$/gm;
     let call;
     while ((call = callRe.exec (content)) !== null) {
@@ -7030,6 +7066,13 @@ function nativeJavaWsHandlerDispatch (content: string): string {
             let r;
             if (w === 'null') continue;
             if ((r = /^"(\w+)"$/.exec (w))) { names.add (r[1]); continue; }
+            // the "method" entry of a Map-declared subscription record holds one of the class's stored handler names
+            r = /^this\.safeValue\((\w+), "method"\)$/.exec (w);
+            if (r && new RegExp (`(?:\\n\\s*|\\(|, )(?:java\\.util\\.)?Map<String, Object> ${r[1]}(?: =|,|\\))`).test (method) && storedHandlers () !== null) {
+                for (const n of storedHandlers ()) { if ((sigs.get (n) ?? []).length !== 1 || sigs.get (n)[0].length >= args.length) names.add (n); }
+                reads.push ([ w, `this.safeString(${r[1]}, "method")` ]);
+                continue;
+            }
             r = /^(?:\(\(\(java\.util\.Objects\.equals\((\w+), null\)\)\)\) \? null : )?this\.safeValue\((\w+), (\w+|"\w+")\)$/.exec (w);
             if (r && (r[1] === undefined || r[1] === r[3])) { tables.add (r[2]); reads.push ([ w, `${r[2]}.get(${r[3]})` ]); continue; }
             // values are non-empty literals, so the second key is read only when the first misses
