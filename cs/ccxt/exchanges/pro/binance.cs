@@ -1246,7 +1246,7 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> market = this.safeMarket(marketId, null, null,marketType);
         string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
         string messageHash = ("orderbook::" + symbol);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             //
             // https://github.com/ccxt/ccxt/issues/6672
@@ -1341,7 +1341,7 @@ public partial class binance : ccxt.binance
                 }
             } catch(Exception e)
             {
-                if (((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+                if ((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))
                 {
                     ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
                 }
@@ -3955,12 +3955,12 @@ public partial class binance : ccxt.binance
         return ccxt.BaseExchange.ToBalances(await this.watch(url, messageHash, message, messageHash, subscription));
     }
 
-    public virtual void handleBalanceWs(WebSocketClient client, object message)
+    public virtual void handleBalanceWs(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //
         string? messageHash = this.safeString(message, "id");
-        if (((getValue(message, "result")) is var hxArr190571 && ((hxArr190571 is IList<object>) || (hxArr190571 is not null && hxArr190571.GetType().IsGenericType && hxArr190571.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((((message != null && message.ContainsKey("result") ? message["result"] : null)) is var hxArr190571 && ((hxArr190571 is IList<object>) || (hxArr190571 is not null && hxArr190571.GetType().IsGenericType && hxArr190571.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             // account.balance
             List<object> rawBalance = this.safeList(message, "result", new List<object>() {});

@@ -926,7 +926,7 @@ public partial class htx : ccxt.htx
         List<object> parts = ch.Split(new [] {"."}, StringSplitOptions.None).ToList<object>();
         string? marketId = this.safeString(parts, 1);
         string? symbol = this.safeSymbol(marketId);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             string? size = this.safeString(parts, 3);
             if ((size == null))
@@ -3399,7 +3399,8 @@ public partial class htx : ccxt.htx
         bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
         if (!authenticated)
         {
-            string timestamp = this.ymdhms(this.milliseconds(), "T");
+            Int64 signMs = this.milliseconds();
+            string timestamp = this.ymdhms(signMs, "T");
             Dictionary<string, object> signatureParams = null;
             if (type == "spot")
             {

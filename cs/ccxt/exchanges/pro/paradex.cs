@@ -900,7 +900,7 @@ public partial class paradex : ccxt.paradex
             {
                 ((IDictionary<string,object>)client.subscriptions)[deltasHash] = true;
             }
-            if (isDeltas && (((snapshotChannel != null) && (client.subscriptions != null && snapshotChannel != null && client.subscriptions.ContainsKey(snapshotChannel)))))
+            if (isDeltas && ((client.subscriptions != null && snapshotChannel != null && client.subscriptions.ContainsKey(snapshotChannel))))
             {
                 // the snapshot feed is unsubscribed before the deltas one is subscribed, no snapshot of it
                 // arrives once the reply is in
@@ -969,7 +969,7 @@ public partial class paradex : ccxt.paradex
             if (((client.subscriptions != null && deltasChannel != null && client.subscriptions.ContainsKey(deltasChannel))) || ((client.subscriptions != null && requestedHash != null && client.subscriptions.ContainsKey(requestedHash))))
             {
                 channel = deltasChannel;
-            } else if (((snapshotChannel != null) && (client.subscriptions != null && snapshotChannel != null && client.subscriptions.ContainsKey(snapshotChannel))))
+            } else if ((client.subscriptions != null && snapshotChannel != null && client.subscriptions.ContainsKey(snapshotChannel)))
             {
                 channel = snapshotChannel;
             }
@@ -1068,7 +1068,7 @@ public partial class paradex : ccxt.paradex
             string? deltasChannel = this.getOrderBookChannel(this.safeString(data, "market", ""), true);
             ccxt.pro.IOrderBook stored = this.safeOrderBook(this.orderbooks, symbol);
             // a delta applies only to the book of the deltas feed
-            if (((stored == null)) || !(((deltasChannel != null) && (client.subscriptions != null && deltasChannel != null && client.subscriptions.ContainsKey(deltasChannel)))))
+            if (((stored == null)) || !((client.subscriptions != null && deltasChannel != null && client.subscriptions.ContainsKey(deltasChannel))))
             {
                 return;
             }

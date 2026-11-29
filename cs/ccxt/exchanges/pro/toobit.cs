@@ -681,7 +681,7 @@ public partial class toobit : ccxt.toobit
         {
             IDictionary<string, object> entry = this.safeDict(data, i);
             string messageHash = ((("orderBook::" + symbol) + "::") + "diffDepth");
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 Int64? limit = this.safeInteger((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "orderBookLimit", 1000);
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
@@ -745,7 +745,7 @@ public partial class toobit : ccxt.toobit
             string? marketId = this.safeString(entry, "s");
             string? symbol = this.safeSymbol(marketId);
             string messageHash = ((("orderBook::" + symbol) + "::") + channel);
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 Int64? limit = this.safeInteger((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "orderBookLimit", 1000);
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);

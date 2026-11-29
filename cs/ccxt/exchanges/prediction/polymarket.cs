@@ -3740,7 +3740,7 @@ public partial class polymarket : PredictionExchange
         {
             return;
         }
-        if (!(((outcome != null) && (this.orderbooks != null && outcome != null && this.orderbooks.ContainsKey(outcome)))))
+        if (!((this.orderbooks != null && outcome != null && this.orderbooks.ContainsKey(outcome))))
         {
             ccxt.pro.OrderBook seededBook = this.orderBook(new Dictionary<string, object>() {});
             ((IDictionary<string,object>)this.orderbooks)[(string)outcome] = seededBook;

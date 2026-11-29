@@ -973,6 +973,7 @@ public partial class bitopro : Exchange
             limitResolved = this.parseToInt(Math.Min(limit.Value, 75000));
         }
         int timeframeInSeconds = this.parseTimeframe(timeframeVar);
+        Int64 timeframeInMilliseconds = (timeframeInSeconds * 1000L);
         Int64? alignedSince = null;
         if ((since == null))
         {
@@ -981,7 +982,6 @@ public partial class bitopro : Exchange
             request["from"] = (toSeconds - ((limitResolved * timeframeInSeconds)));
         } else
         {
-            Int64 timeframeInMilliseconds = (timeframeInSeconds * 1000L);
             alignedSince = (this.parseToInt((Math.Floor(Double.Parse((((double?)since / timeframeInMilliseconds)).ToString())))) * timeframeInMilliseconds);
             double fromSeconds = (Math.Floor(Double.Parse((((double?)since / 1000)).ToString())));
             request["from"] = fromSeconds;
@@ -1004,10 +1004,10 @@ public partial class bitopro : Exchange
         //     }
         //
         IList<object> sparse = this.parseOHLCVs(data, market,timeframeVar, since, limitResolved);
-        return ccxt.BaseExchange.ToOHLCVList(this.insertMissingCandles(sparse, (timeframeInSeconds * 1000L), alignedSince, limitResolved));
+        return ccxt.BaseExchange.ToOHLCVList(this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved));
     }
 
-    public virtual object insertMissingCandles(IList<object> candles, object distanceInMs, Int64? since, Int64? limit)
+    public virtual object insertMissingCandles(IList<object> candles, Int64 distanceInMs, Int64? since, Int64? limit)
     {
         // the exchange doesn't send zero volume candles so we emulate them instead
         // otherwise sending a limit arg leads to unexpected results
@@ -1019,7 +1019,7 @@ public partial class bitopro : Exchange
         List<object> result = new List<object>() {};
         List<object> firstCandle = this.safeList(candles, 0, new List<object>() {});
         List<object> copyFrom = firstCandle;
-        object timestamp = null;
+        Int64? timestamp = null;
         if ((since == null))
         {
             timestamp = this.safeInteger(firstCandle, 0);
@@ -1032,7 +1032,7 @@ public partial class bitopro : Exchange
         Int64 resultLength = 0;
         while ((resultLength < limit) && (i < candleLength))
         {
-            if (isEqual(this.safeInteger(this.safeList(candles, i, new List<object>() {}), 0), timestamp))
+            if ((this.safeInteger(this.safeList(candles, i, new List<object>() {}), 0) == timestamp))
             {
                 result.Add(this.safeList(candles, i, new List<object>() {}));
                 i = (i + 1);

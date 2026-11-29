@@ -1493,7 +1493,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         List<object> channelParts = channel.Split(new [] {"."}, StringSplitOptions.None).ToList<object>();
         int channelPartsLength = channelParts.Count;
         bool isGrouped = (channelPartsLength == 5);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             Int64? limit = this.safeInteger(this.options, "watchOrderBookLimit", 1000);
             if (isGrouped)
@@ -1612,7 +1612,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             string? requestId = this.safeString(message, "id");
             string? authRequestId = this.safeString(this.options, "wsAuthRequestId");
             string? messageHash = ((requestId == authRequestId)) ? "authenticated" : requestId;
-            if ((messageHash == "authenticated") && (((messageHash != null) && (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+            if ((messageHash == "authenticated") && ((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
             {
                 // allow the next authenticate () call to retry
                 ((IDictionary<string,object>)client.subscriptions).Remove(messageHash);

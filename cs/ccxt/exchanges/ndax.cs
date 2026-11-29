@@ -1221,7 +1221,8 @@ public partial class ndax : Exchange
         {
             if ((limit != null))
             {
-                request["FromDate"] = this.ymdhms((now - ((duration * limit) * 1000)));
+                Int64? fromMs = (now - ((duration * limit) * 1000));
+                request["FromDate"] = this.ymdhms(fromMs);
                 request["ToDate"] = this.ymdhms(now);
             }
         } else
@@ -1232,7 +1233,8 @@ public partial class ndax : Exchange
                 request["ToDate"] = this.ymdhms(now);
             } else
             {
-                request["ToDate"] = this.ymdhms(this.sum(since, ((duration * limit) * 1000)));
+                Int64 toMs = this.sum(since, ((duration * limit) * 1000));
+                request["ToDate"] = this.ymdhms(toMs);
             }
         }
         List<object> response = await this.publicGetGetTickerHistory(this.extend(request, parameters));

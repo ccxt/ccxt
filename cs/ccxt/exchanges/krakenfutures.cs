@@ -4284,7 +4284,7 @@ public partial class krakenfutures : Exchange
             postData = ("json=" + this.json(paramsOmitted2));
         } else if ((new List<object>(((IDictionary<string,object>)paramsOmitted2).Keys)).Count > 0)
         {
-            if (inOp(paramsOmitted2, "orderIds"))
+            if ((paramsOmitted2 is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("orderIds")))
             {
                 postData = this.urlencodeWithArrayRepeat(paramsOmitted2);
             } else

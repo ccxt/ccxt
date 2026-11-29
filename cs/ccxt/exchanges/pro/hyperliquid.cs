@@ -1359,7 +1359,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string? marketId = this.coinToMarketId(bs);
         string? symbol = this.safeSymbol(marketId);
         string? timeframe = this.safeString(data, "i", "");
-        if (!(((symbol != null) && (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))))
+        if (!((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol))))
         {
             this.ohlcvs[(string)symbol] = new Dictionary<string, object>() {};
         }
@@ -2120,7 +2120,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string subMessageHash = ("orderbook:" + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+        if ((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))
         {
             ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
         }
@@ -2135,7 +2135,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string subMessageHash = ("trade:" + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.trades != null && symbol != null && this.trades.ContainsKey(symbol))))
+        if ((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))
         {
             this.trades.Remove(symbol);
         }
@@ -2168,7 +2168,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string subMessageHash = ("bidask:" + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.bidsasks != null && symbol != null && this.bidsasks.ContainsKey(symbol))))
+        if ((this.bidsasks != null && symbol != null && this.bidsasks.ContainsKey(symbol)))
         {
             this.bidsasks.Remove(symbol);
         }
@@ -2183,7 +2183,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string subMessageHash = ("ticker:" + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol))))
+        if ((this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol)))
         {
             this.tickers.Remove(symbol);
         }
@@ -2203,7 +2203,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string subMessageHash = ((("candles:" + timeframe) + ":") + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol))))
+        if ((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))
         {
             if ((this.ohlcvs != null && symbol != null && this.ohlcvs.TryGetValue(symbol, out var ohlcvsRow3) && ohlcvsRow3 != null && timeframe != null && ohlcvsRow3.ContainsKey(timeframe)))
             {

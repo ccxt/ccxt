@@ -796,7 +796,7 @@ public partial class poloniex : ccxt.poloniex
             {
                 continue;
             }
-            if (!(((key != null) && (this.balance != null && key != null && this.balance.ContainsKey(key)))))
+            if (!((this.balance != null && key != null && this.balance.ContainsKey(key))))
             {
                 this.balance[(string)key] = (response != null && key != null && response.ContainsKey(key) ? response[key] : null);
             }

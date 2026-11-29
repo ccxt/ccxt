@@ -9047,7 +9047,8 @@ public partial class htx : Exchange
             if (apiName == "private" || apiName == "v2Private")
             {
                 this.checkRequiredCredentials();
-                string timestamp = this.ymdhms(this.nonce(), "T");
+                Int64 signMs = this.nonce();
+                string timestamp = this.ymdhms(signMs, "T");
                 Dictionary<string, object> request = new Dictionary<string, object>() {
                     { "SignatureMethod", "HmacSHA256" },
                     { "SignatureVersion", "2" },
@@ -9157,7 +9158,8 @@ public partial class htx : Exchange
                         }
                     }
                 }
-                string timestamp = this.ymdhms(this.nonce(), "T");
+                Int64 signMs = this.nonce();
+                string timestamp = this.ymdhms(signMs, "T");
                 Dictionary<string, object> request = new Dictionary<string, object>() {
                     { "SignatureMethod", "HmacSHA256" },
                     { "SignatureVersion", "2" },

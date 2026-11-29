@@ -133,7 +133,7 @@ public partial class bit2me : ccxt.bit2me
         Int64? timestamp = this.safeInteger(data, "nonce");
         ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1);
         snapshot.nonce = ccxt.BaseExchange.StructInt64(timestamp);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {});
         }

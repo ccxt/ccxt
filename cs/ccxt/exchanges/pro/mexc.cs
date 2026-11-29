@@ -570,9 +570,9 @@ public partial class mexc : ccxt.mexc
         this.checkRequiredCredentials();
         string? listenKey = await this.authenticate(channel);
         string? wsUrl = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "spot");
-        if ((wsUrl == null))
+        if (((wsUrl == null)) || ((listenKey == null)))
         {
-            throw new ExchangeError ((this.id + " watchSpotPrivate() has no spot websocket url")) ;
+            throw new ExchangeError ((this.id + " watchSpotPrivate() requires a spot websocket url and a listen key")) ;
         }
         string url = ((wsUrl + "?listenKey=") + listenKey);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -877,7 +877,7 @@ public partial class mexc : ccxt.mexc
         int partsLength = parts.Count; // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
         string? marketId = this.safeString(parts, (partsLength - 1));
         string? symbol = this.safeSymbol(marketId);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {});
         }
@@ -991,7 +991,7 @@ public partial class mexc : ccxt.mexc
         string messageHash = ("orderbook:" + symbol);
         IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash);
         Int64? limit = this.safeInteger(subscription, "limit");
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }

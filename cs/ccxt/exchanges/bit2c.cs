@@ -948,7 +948,8 @@ public partial class bit2c : Exchange
         request["take"] = limit;
         if ((since != null))
         {
-            request["toTime"] = this.yyyymmdd(this.milliseconds(), ".");
+            Int64 toMs = this.milliseconds();
+            request["toTime"] = this.yyyymmdd(toMs, ".");
             request["fromTime"] = this.yyyymmdd(since, ".");
         }
         if ((symbol != null))

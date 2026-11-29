@@ -2262,7 +2262,8 @@ public partial class lbank : Exchange
         if ((sinceValue != null))
         {
             request["start_date"] = this.ymd(sinceValue, "-"); // max query 2 days ago
-            request["end_date"] = this.ymd((sinceValue + 86400000), "-"); // will cover 2 days
+            Int64? endValue = (sinceValue + 86400000);
+            request["end_date"] = this.ymd(endValue, "-"); // will cover 2 days
         }
         Dictionary<string, object> response = await this.spotPrivatePostTransactionHistory(this.extend(request, paramsOmitted));
         //
@@ -3464,9 +3465,9 @@ public partial class lbank : Exchange
         };
     }
 
-    public virtual string? convertSecretToPem(object secret)
+    public virtual string? convertSecretToPem(string secret)
     {
-        int secretLength = (getArrayLength(secret) - 0);
+        int secretLength = ((secret?.Length ?? 0) - 0);
         Int64? fullLines = this.parseToInt(((double)secretLength / 64));
         string pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for (int i = 0; i <= fullLines.GetValueOrDefault(); i++)

@@ -370,7 +370,7 @@ public partial class hitbtc : ccxt.hitbtc
             string? symbol = this.safeSymbol(marketId, market);
             object item = (data != null && marketId != null && data.ContainsKey(marketId) ? data[marketId] : null);
             string messageHash = ("orderbooks::" + symbol);
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
                 Int64? limit = this.safeInteger(subscription, "limit");

@@ -251,7 +251,7 @@ public partial class woo : ccxt.woo
         string? method = this.safeString(topic.Split(new [] {"@"}, StringSplitOptions.None).ToList<object>(), 1);
         if (method == "orderbookupdate")
         {
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 return;
             }
@@ -286,7 +286,7 @@ public partial class woo : ccxt.woo
             }
         } else
         {
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 Int64? defaultLimit = this.safeInteger(this.options, "watchOrderBookLimit", 1000);
                 IDictionary<string, object> subscription = this.safeDict(client.subscriptions, topic);

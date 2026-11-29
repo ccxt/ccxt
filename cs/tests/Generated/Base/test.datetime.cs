@@ -160,10 +160,11 @@ public partial class BaseTest
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Int64? testMs = 1750123456789; // 17 June 2025
+            Int64 nowMs = exchange.milliseconds();
+            Int64 testMs = ((nowMs - nowMs) + 1750123456789); // 17 June 2025, typed like a clock reading
             string? value = exchange.yymmdd(testMs, "_");
             Assert(value == "25_06_17");
-            string? value2 = exchange.yymmdd(exchange.milliseconds());
+            string? value2 = exchange.yymmdd(nowMs);
             Assert((value2.Length == 6));
             Int64? intNum = exchange.parseToInt(value2);
             Assert(intNum > 260000 && ((intNum == null || intNum < 360000))); // date between 2026 and 2036
@@ -173,10 +174,11 @@ public partial class BaseTest
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Int64? testMs = 1750123456789; // 17 June 2025
+            Int64 nowMs = exchange.milliseconds();
+            Int64 testMs = ((nowMs - nowMs) + 1750123456789); // 17 June 2025, typed like a clock reading
             string? value = exchange.yyyymmdd(testMs, "_");
             Assert(value == "2025_06_17");
-            string? value2 = exchange.yyyymmdd(exchange.milliseconds());
+            string? value2 = exchange.yyyymmdd(nowMs);
             Assert((value2.Length == 10));
             Int64? intNum = exchange.parseToInt(((string)(value2.Replace((string)"-", (string)""))).Replace((string)"-", (string)""));
             Assert(intNum > 20260000 && ((intNum == null || intNum < 20360000))); // date between 2026 and 2036
@@ -186,7 +188,8 @@ public partial class BaseTest
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Int64? testMs = 1750123456789; // 17 June 2025
+            Int64 nowMs = exchange.milliseconds();
+            Int64 testMs = ((nowMs - nowMs) + 1750123456789); // 17 June 2025, typed like a clock reading
             object value = exchange.ymd(testMs, "_");
             Assert(isEqual(value, "2025_06_17"));
         }
@@ -195,7 +198,8 @@ public partial class BaseTest
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Int64? testMs = 1750123456789; // 17 June 2025
+            Int64 nowMs = exchange.milliseconds();
+            Int64 testMs = ((nowMs - nowMs) + 1750123456789); // 17 June 2025, typed like a clock reading
             string? value = exchange.ymdhms(testMs, "_");
             Assert(value == "2025-06-17_01:24:16" || value == "2025-06-17_01:24:17"); // todo: php/py rounds up to 17
         }

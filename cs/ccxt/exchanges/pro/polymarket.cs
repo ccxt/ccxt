@@ -1238,14 +1238,14 @@ public partial class polymarket : ccxt.polymarket
                 // failed subscribe must also clear the shared hash the base
                 // watch registered - a failed unsubscribe keeps the live
                 // subscription untouched instead
-                if (((messageHash != null) && (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
+                if ((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))
                 {
                     ((IDictionary<string,object>)client.subscriptions).Remove(messageHash);
                 }
                 if (action == "sub")
                 {
                     string? subMessageHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
-                    if (((subMessageHash != null) && (client.subscriptions != null && subMessageHash != null && client.subscriptions.ContainsKey(subMessageHash))))
+                    if ((client.subscriptions != null && subMessageHash != null && client.subscriptions.ContainsKey(subMessageHash)))
                     {
                         ((IDictionary<string,object>)client.subscriptions).Remove(subMessageHash);
                     }

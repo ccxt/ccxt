@@ -1746,7 +1746,7 @@ public partial class lighter : ccxt.lighter
         string? subMessageHash = this.getMessageHash("orderbook", symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+        if ((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))
         {
             ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
         }
@@ -1798,7 +1798,7 @@ public partial class lighter : ccxt.lighter
         string? subMessageHash = this.getMessageHash("ticker", symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol))))
+        if ((this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol)))
         {
             this.tickers.Remove(symbol);
         }
@@ -1810,7 +1810,7 @@ public partial class lighter : ccxt.lighter
         string? subMessageHash = this.getMessageHash("trade", symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         this.cleanUnsubscription(client, subMessageHash, messageHash);
-        if (((symbol != null) && (this.trades != null && symbol != null && this.trades.ContainsKey(symbol))))
+        if ((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))
         {
             this.trades.Remove(symbol);
         }

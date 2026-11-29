@@ -89,7 +89,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     {
         await this.authenticate();
         bool? useGateway = this.safeBool(this.options, "useGateway", false);
-        string? url = null;
+        string url = "";
         string wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", "");
         if ((useGateway == true))
         {
@@ -104,7 +104,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             // this.apiKey (the oauth consumer key) is unset in gateway mode, concatenating it here would crash in python/php
             url = ((wsUrl + "?oauth_token=") + this.apiKey);
         }
-        if (!((this.clients != null && url != null && this.clients.ContainsKey(url))))
+        if (!((this.clients != null && this.clients.ContainsKey(url))))
         {
             Dictionary<string, object> response = await this.webapiPostV1ApiTickle();
             //
@@ -291,6 +291,10 @@ public partial class interactivebrokers : ccxt.interactivebrokers
      */
     public async virtual Task<object> ibkrUnsubscribeMarketData(WebSocketClient client, string? marketId)
     {
+        if ((marketId == null))
+        {
+            return null;  // nothing to release without a conid
+        }
         List<object> keys = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
         for (int i = 0; i < keys.Count; i++)
         {
@@ -860,14 +864,14 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         for (int i = 0; i < timeframes.Count; i++)
         {
             string? timeframe = ((string)timeframes[i]);
-            object stored = (ohlcvsBySymbol != null && timeframe != null && ohlcvsBySymbol.ContainsKey(timeframe) ? ohlcvsBySymbol[timeframe] : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)(ohlcvsBySymbol != null && timeframe != null && ohlcvsBySymbol.ContainsKey(timeframe) ? ohlcvsBySymbol[timeframe] : null));
             Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
             Int64? candleTimestamp = (this.parseToInt(((double?)timestamp / duration)) * duration);
-            int length = getArrayLength(stored);
+            int length = (stored?.Count ?? 0);
             object candle = null;
             if (length > 0)
             {
-                object lastCandle = getValue(stored, (length - 1));
+                object lastCandle = (stored != null && (length - 1) < stored.Count ? stored[(length - 1)] : null);
                 Int64? lastTimestamp = this.safeInteger(lastCandle, 0, 0);
                 if ((lastTimestamp == candleTimestamp))
                 {
@@ -879,7 +883,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             }
             if ((candle == null))
             {
-                ccxt.pro.BaseCache.appendTo(stored, new List<object>() {candleTimestamp, price, price, price, price, size});
+                stored.append(new List<object>() {candleTimestamp, price, price, price, price, size});
             } else
             {
                 double? high = price;
@@ -895,7 +899,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                     low = prevLow;
                 }
                 object volume = this.sum(this.safeNumber(candle, 5), size);
-                ccxt.pro.BaseCache.appendTo(stored, new List<object>() {candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume});
+                stored.append(new List<object>() {candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume});
             }
             client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
         }
@@ -928,7 +932,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string messageHash = ("orderbook::" + unifiedSymbol);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         var future = client.reusableFuture(messageHash);
-        string request = ((("sbd+" + (accountId)) + "+") + ((market.ContainsKey("id") ? market["id"] : null)));
+        string? bookMarketId = this.safeString(market, "id", "");
+        string request = ((("sbd+" + (accountId)) + "+") + bookMarketId);
         if ((bookExchange != null))
         {
             request = ((request + "+") + bookExchange);

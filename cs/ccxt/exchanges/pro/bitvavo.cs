@@ -901,7 +901,7 @@ public partial class bitvavo : ccxt.bitvavo
         // in that case the buffered delta message identifies the market
         string? marketId = this.safeString2(subscription, "marketId", "market", this.safeString(message, "market"));
         string? snapshotSymbol = this.safeSymbol(marketId, null, "-");
-        if (!(((snapshotSymbol != null) && (this.orderbooks != null && snapshotSymbol != null && this.orderbooks.ContainsKey(snapshotSymbol)))))
+        if (!((this.orderbooks != null && snapshotSymbol != null && this.orderbooks.ContainsKey(snapshotSymbol))))
         {
             // this snapshot fetch was scheduled before an unsubscribe removed the
             // order book - skip it so the getBook request is not sent for a dead market
@@ -1001,7 +1001,7 @@ public partial class bitvavo : ccxt.bitvavo
             string? marketId = this.safeString(marketIds, i);
             string? symbol = this.safeSymbol(marketId, null, "-");
             string messageHash = ((name + "@") + this.safeString(marketIds, i, ""));
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 object subscription = client.getSubscription(messageHash);
                 object method = this.safeValue(subscription, "method");
@@ -1055,7 +1055,7 @@ public partial class bitvavo : ccxt.bitvavo
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            if (!(((key != null) && (client.subscriptions != null && key != null && client.subscriptions.ContainsKey(key)))))
+            if (!((client.subscriptions != null && key != null && client.subscriptions.ContainsKey(key))))
             {
                 continue;
             }

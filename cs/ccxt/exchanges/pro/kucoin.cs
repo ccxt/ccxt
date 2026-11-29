@@ -1871,7 +1871,7 @@ public partial class kucoin : ccxt.kucoin
         // let orderbook = this.safeDict (this.orderbooks, symbol);
         if (topic.IndexOf("Depth", StringComparison.Ordinal) >= 0)
         {
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
             }
@@ -1880,7 +1880,7 @@ public partial class kucoin : ccxt.kucoin
             storedBook["symbol"] = this.safeSymbol(marketId, null, "-");
         } else
         {
-            if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
             }
@@ -3003,7 +3003,7 @@ public partial class kucoin : ccxt.kucoin
                 { "privateChannel", true },
             };
             Dictionary<string, object> message = this.extend(request, paramsOmitted);
-            if (!(((subscriptionHash != null) && (client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash)))))
+            if (!((client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash))))
             {
                 ((IDictionary<string,object>)client.subscriptions)[requestId] = subscriptionHash;
             }
@@ -3948,7 +3948,8 @@ public partial class kucoin : ccxt.kucoin
             {
                 type = type + "Futures";
             }
-            ((IDictionary<string,object>)(this.options != null && this.options.ContainsKey("urls") ? this.options["urls"] : null))[type] = null;
+            IDictionary<string, object> urls = this.safeDict(this.options, "urls", new Dictionary<string, object>() {});
+            this.options["urls"] = this.omit(urls, type);
         }
         this.handleErrors(1L, "",((string)client.url), "", new Dictionary<string, object>() {},data, message, new Dictionary<string, object>() {},((string)null));
         return false;

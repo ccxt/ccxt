@@ -1913,7 +1913,7 @@ public partial class PredictionExchange : BaseExchange
         return results;
     }
 
-    public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array, object outcome = null, Int64? since = null, Int64? limit = null, bool? tail = null)
+    public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array, string? outcome = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         tail ??= false;
         return this.filterByValueSinceLimit(array, "outcome", outcome, since, limit, "timestamp", tail);

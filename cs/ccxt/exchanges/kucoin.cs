@@ -3086,7 +3086,7 @@ public partial class kucoin : Exchange
         //        "chain": "ERC20"
         //    }
         //
-        if (inOp(fee, "chains"))
+        if ((fee is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("chains")))
         {
             // if data obtained through `currencies` endpoint
             Dictionary<string, object> resultNew = new Dictionary<string, object>() {

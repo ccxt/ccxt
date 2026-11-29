@@ -3252,7 +3252,8 @@ public partial class predictfun : PredictionExchange
             { "messageHashes", messageHashes },
             { "subscribeHash", topic },
         };
-        string messageHash = ("unsubscribe::orderbook::" + this.safeOutcomeSymbol(null, outcomeObj));
+        string? outcomeHandle = this.safeOutcomeSymbol(null, outcomeObj);
+        string messageHash = ("unsubscribe::orderbook::" + outcomeHandle);
         string? url = this.socketUrl();
         return await this.watch(url, messageHash, this.extend(request, parameters), messageHash, subscription);
     }
@@ -3681,7 +3682,7 @@ public partial class predictfun : PredictionExchange
         int handlesLength = handles.Count;
         for (int i = 0; i < handlesLength; i++)
         {
-            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3677_32) ? cachedValue3677_32 : null);
+            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3678_32) ? cachedValue3678_32 : null);
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
             if ((this.safeString(info, "marketId") == marketId))
             {

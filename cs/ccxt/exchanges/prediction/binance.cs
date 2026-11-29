@@ -1513,7 +1513,8 @@ public partial class binance : PredictionExchange
             string? outcome = this.safeStringUpper(position, "outcomeName");
             Dictionary<string, object> market = this.safeMarket(marketId);
             string? marketName = this.safeString(market, "market", marketId);
-            outcomeObjResolved = this.safeOutcome((marketName == null ? null : marketName + ":" + outcome));
+            string? outcomeKey = ((string)(marketName == null ? null : marketName + ":" + outcome));
+            outcomeObjResolved = this.safeOutcome(outcomeKey);
         }
         Int64? timestamp = this.safeInteger(position, "createdTime");
         double? totalCost = this.parseNumber(this.safeString(position, "totalCost"));

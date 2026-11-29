@@ -1829,7 +1829,7 @@ public partial class okx : ccxt.okx
                 ccxt.OrderBook snapshot = this.parseOrderBook(update, symbol, timestamp, "bids", "asks", 0, 1, 4);
                 snapshot.nonce = ccxt.BaseExchange.StructInt64(this.safeInteger(update, "seqId"));
                 snapshotBook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
-                if (!(((messageHash != null) && (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+                if (!((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
                 {
                     break;
                 }
@@ -1844,7 +1844,7 @@ public partial class okx : ccxt.okx
                 {
                     IDictionary<string, object> update = this.safeDict(data, i, new Dictionary<string, object>() {});
                     this.handleOrderBookMessage(client, update, updatedBook, messageHash, market);
-                    if (!(((messageHash != null) && (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+                    if (!((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
                     {
                         // a nonce gap rejected the future; the channel stays subscribed without a book until the next watch resyncs it
                         ((IDictionary<string,object>)client.subscriptions)[(string)messageHash] = "resync";
@@ -1858,7 +1858,7 @@ public partial class okx : ccxt.okx
             // watchBidsAsks reuses bbo-tbt with bidask:: hashes; only reset the
             // shared order-book cache when watchOrderBook subscribed to this
             // channel+symbol (e.g. 'bbo-tbt:BTC/USDT' in ((WebSocketClient)client).subscriptions)
-            if (((messageHash != null) && (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
+            if ((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))
             {
                 if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
                 {

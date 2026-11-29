@@ -3534,7 +3534,7 @@ public partial class nado : Exchange
             for (int i = 0; i < queryNames.Count; i++)
             {
                 string? queryName = ((string)queryNames[i]);
-                if (inOp(parameters, queryName))
+                if ((parameters is IDictionary<string, object> inOpDict0 && queryName != null && inOpDict0.ContainsKey(queryName)))
                 {
                     List<object> weights = this.safeList(byQuery, queryName, new List<object>() {});
                     Int64? baseWeight = this.safeInteger(weights, 0, 2);

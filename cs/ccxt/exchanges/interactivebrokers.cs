@@ -1921,7 +1921,7 @@ public partial class interactivebrokers : Exchange
             List<object> pairs = this.safeList(pairsResponse, fxCurrency, new List<object>() {});
             for (int j = 0; j < pairs.Count; j++)
             {
-                object pair = pairs[j];
+                IDictionary<string, object> pair = this.safeDict(pairs, j, new Dictionary<string, object>() {});
                 string? conid = this.safeString(pair, "conid");
                 if ((conid != null))
                 {
@@ -4425,7 +4425,7 @@ public partial class interactivebrokers : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async virtual Task<object> fetchOrdersByStatusFilter(string status, object symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<object> fetchOrdersByStatusFilter(string status, string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();

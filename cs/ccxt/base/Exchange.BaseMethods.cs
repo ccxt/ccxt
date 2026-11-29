@@ -940,7 +940,7 @@ public partial class BaseExchange
         return this.filterByLimit(result, limit, key, shouldFilterFromStart);
     }
 
-    public virtual List<T> filterByValueSinceLimit<T>(IList<T> array, object field, object value = null, Int64? since = null, Int64? limit = null, object key = null, bool? tail = null)
+    public virtual List<T> filterByValueSinceLimit<T>(IList<T> array, object field, string? value = null, Int64? since = null, Int64? limit = null, object key = null, bool? tail = null)
     {
         key ??= "timestamp";
         tail ??= false;
@@ -957,7 +957,7 @@ public partial class BaseExchange
                 T entry = parsedArray[i];
                 // safeString (not entry[field]) so a missing field is a non-match, not a
                 // KeyError in python/php — prediction structures key on outcome, not symbol
-                bool entryFiledEqualValue = isEqual(this.safeString(entry, field), value);
+                bool entryFiledEqualValue = (this.safeString(entry, field) == value);
                 bool firstCondition = !valueIsDefined || entryFiledEqualValue;
                 Int64? entryKeyValue = this.safeInteger(entry, key);
                 bool entryKeyGESince = ((entryKeyValue != null)) && ((entryKeyValue != 0)) && ((since != null)) && (entryKeyValue.Value >= since.Value);
@@ -1874,20 +1874,18 @@ public partial class BaseExchange
         {
             // if the value is not dictionary but a scalar value (or undefined), return as is
             return (methodDict != null && parentKey != null && methodDict.ContainsKey(parentKey) ? methodDict[parentKey] : null);
-        } else
-        {
-            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if ((subKey == null))
-            {
-                return (methodDict != null && parentKey != null && methodDict.ContainsKey(parentKey) ? methodDict[parentKey] : null);
-            }
-            // throw an exception for unsupported subKey
-            if (!(((subKey != null) && dictionary.ContainsKey(subKey))))
-            {
-                return defaultValue;  // unsupported subKey, check "exchange.features" for details
-            }
-            return this.safeValue(dictionary, subKey);
         }
+        // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if ((subKey == null))
+        {
+            return (methodDict != null && parentKey != null && methodDict.ContainsKey(parentKey) ? methodDict[parentKey] : null);
+        }
+        // throw an exception for unsupported subKey
+        if (!(((subKey != null) && dictionary.ContainsKey(subKey))))
+        {
+            return defaultValue;  // unsupported subKey, check "exchange.features" for details
+        }
+        return this.safeValue(dictionary, subKey);
     }
 
     public virtual string? orderbookChecksumMessage(string? symbol)
@@ -2311,7 +2309,7 @@ public partial class BaseExchange
         // Validate that both exchanges are of the same type
         if (!(this.id == sourceExchange.id))
         {
-            throw new ArgumentsRequired ((((this.id + " shareMarkets() can only share markets with exchanges of the same type (got ") + (getValue(sourceExchange, "id"))) + ")")) ;
+            throw new ArgumentsRequired ((((this.id + " shareMarkets() can only share markets with exchanges of the same type (got ") + (sourceExchange.id)) + ")")) ;
         }
         // Validate that source exchange has loaded markets
         if (((((object)(sourceExchange.markets)) == null)) || ((((object)(sourceExchange.markets)) == null)))
@@ -2333,9 +2331,9 @@ public partial class BaseExchange
         for (int i = 0; i < (sourceExchangeHelpers?.Count ?? 0); i++)
         {
             object helper = sourceExchangeHelpers[i];
-            if (!((sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2328_18) ? sourceExchangeOption2328_18 : null) == null))
+            if (!((sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2326_18) ? sourceExchangeOption2326_18 : null) == null))
             {
-                this.options[(string)helper] = (sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2330_47) ? sourceExchangeOption2330_47 : null);
+                this.options[(string)helper] = (sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2328_47) ? sourceExchangeOption2328_47 : null);
             }
         }
         return this;
@@ -3135,7 +3133,7 @@ public partial class BaseExchange
                     reduced[(string)feeCurrencyCode] = new Dictionary<string, object>() {};
                 }
                 string? rateKey = ((rate == null)) ? "" : rate;
-                if (inOp((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null), rateKey))
+                if (((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null) is IDictionary<string, object> inOpDict0 && rateKey != null && inOpDict0.ContainsKey(rateKey)))
                 {
                     string? previousCost = this.safeString(getValue((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null), rateKey), "cost");
                     ((IDictionary<string,object>)getValue((reduced.ContainsKey(feeCurrencyCode) ? reduced[feeCurrencyCode] : null), rateKey))["cost"] = Precise.stringAdd(previousCost, cost);
@@ -5069,9 +5067,12 @@ public partial class BaseExchange
         {
             return ccxt.BaseExchange.ToDict(currency);
         }
-        if (((currencyId != null)) && ((this.currencies_by_id != null)) && ((this.currencies_by_id != null && currencyId is string inOpKey3 && this.currencies_by_id.ContainsKey(inOpKey3))) && (!((this.currencies_by_id != null && currencyId != null && this.currencies_by_id.ContainsKey((string)currencyId) ? this.currencies_by_id[(string)currencyId] : null) == null)))
+        if (((currencyId != null)) && ((this.currencies_by_id != null)) && ((this.currencies_by_id != null && currencyId is string inOpKey3 && this.currencies_by_id.ContainsKey(inOpKey3))))
         {
-            return ccxt.BaseExchange.ToDict((this.currencies_by_id != null && currencyId != null && this.currencies_by_id.ContainsKey((string)currencyId) ? this.currencies_by_id[(string)currencyId] : null));
+            if (!((this.currencies_by_id != null && currencyId != null && this.currencies_by_id.ContainsKey((string)currencyId) ? this.currencies_by_id[(string)currencyId] : null) == null))
+            {
+                return ccxt.BaseExchange.ToDict((this.currencies_by_id != null && currencyId != null && this.currencies_by_id.ContainsKey((string)currencyId) ? this.currencies_by_id[(string)currencyId] : null));
+            }
         }
         object code = currencyId;
         if ((currencyId != null))
@@ -6039,17 +6040,14 @@ public partial class BaseExchange
         {
             throw new ExchangeError ((this.id + " currencies not loaded")) ;
         }
-        if ((code is string))
+        IDictionary<string, object> currencies = this.currenciesDict;
+        IDictionary<string, object> currenciesById = this.currencies_by_id;
+        if ((currencies != null && currencies.ContainsKey(code)))
         {
-            IDictionary<string, object> currencies = this.currenciesDict;
-            IDictionary<string, object> currenciesById = this.currencies_by_id;
-            if ((currencies != null && currencies.ContainsKey(code)))
-            {
-                return ccxt.BaseExchange.ToDict((currencies != null && currencies.ContainsKey(code) ? currencies[code] : null));
-            } else if (((currenciesById != null)) && ((currenciesById != null && currenciesById.ContainsKey(code))))
-            {
-                return ccxt.BaseExchange.ToDict((currenciesById != null && currenciesById.ContainsKey(code) ? currenciesById[code] : null));
-            }
+            return ccxt.BaseExchange.ToDict((currencies != null && currencies.ContainsKey(code) ? currencies[code] : null));
+        } else if (((currenciesById != null)) && ((currenciesById != null && currenciesById.ContainsKey(code))))
+        {
+            return ccxt.BaseExchange.ToDict((currenciesById != null && currenciesById.ContainsKey(code) ? currenciesById[code] : null));
         }
         throw new ExchangeError (((this.id + " does not have currency code ") + code)) ;
     }
@@ -6369,7 +6367,7 @@ public partial class BaseExchange
         return ((string?)((object)((currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null))));
     }
 
-    public virtual List<T> filterBySymbolSinceLimit<T>(IList<T> array, object symbol = null, Int64? since = null, Int64? limit = null, bool? tail = null)
+    public virtual List<T> filterBySymbolSinceLimit<T>(IList<T> array, string? symbol = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         tail ??= false;
         return this.filterByValueSinceLimit(array, "symbol", symbol, since, limit, "timestamp", tail);
@@ -6573,7 +6571,7 @@ public partial class BaseExchange
             rates.Add(this.parseFundingRateHistory(response[i], market));
         }
         List<object> sorted = this.sortBy(rates, "timestamp");
-        object symbol = ((market == null)) ? null : (market != null && market.ContainsKey("symbol") ? market["symbol"] : null);
+        string? symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
     }
 
@@ -6616,7 +6614,7 @@ public partial class BaseExchange
             rates.Add(this.parseLongShortRatio(this.extend(new Dictionary<string, object>() {}, response[i]), market));
         }
         List<object> sorted = this.sortBy(rates, "timestamp");
-        object symbol = ((market == null)) ? null : (market != null && market.ContainsKey("symbol") ? market["symbol"] : null);
+        string? symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
     }
 
@@ -7078,7 +7076,7 @@ public partial class BaseExchange
          */
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-        object dictResponse = new Dictionary<string, object>() {};
+        Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
         if (isArray)
         {
@@ -7086,9 +7084,9 @@ public partial class BaseExchange
             numEntries = responseLength;
         } else
         {
-            dictResponse = response;
+            dictResponse = this.extend(new Dictionary<string, object>() {}, response);
         }
-        List<object> keys = new List<object>(((IDictionary<string,object>)dictResponse).Keys);
+        List<object> keys = new List<object>(dictResponse.Keys);
         if (!isArray)
         {
             int keysLength = keys.Count;
@@ -7108,7 +7106,7 @@ public partial class BaseExchange
             } else
             {
                 currencyId = ((string)(keys != null && i < keys.Count ? keys[i] : null));
-                dictionary = getValue(response, currencyId);
+                dictionary = (dictResponse != null && currencyId != null && dictResponse.ContainsKey(currencyId) ? dictResponse[currencyId] : null);
             }
             Dictionary<string, object> currency = this.safeCurrency(currencyId);
             string? code = this.safeString(currency, "code");
@@ -8354,7 +8352,7 @@ public partial class BaseExchange
                 for (int i = 0; i < tickerSymbols.Count; i++)
                 {
                     string? tickerSymbol = ((string)tickerSymbols[i]);
-                    if (((tickerSymbol != null) && (this.tickers != null && tickerSymbol != null && this.tickers.ContainsKey(tickerSymbol))))
+                    if ((this.tickers != null && tickerSymbol != null && this.tickers.ContainsKey(tickerSymbol)))
                     {
                         this.tickers.Remove(tickerSymbol);
                     }
@@ -8365,7 +8363,7 @@ public partial class BaseExchange
                 for (int i = 0; i < bidsaskSymbols.Count; i++)
                 {
                     string? bidsaskSymbol = ((string)bidsaskSymbols[i]);
-                    if (((bidsaskSymbol != null) && (this.bidsasks != null && bidsaskSymbol != null && this.bidsasks.ContainsKey(bidsaskSymbol))))
+                    if ((this.bidsasks != null && bidsaskSymbol != null && this.bidsasks.ContainsKey(bidsaskSymbol)))
                     {
                         this.bidsasks.Remove(bidsaskSymbol);
                     }

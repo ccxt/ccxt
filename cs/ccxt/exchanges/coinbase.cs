@@ -6162,7 +6162,7 @@ public partial class coinbase : Exchange
             }
         }
         bool? advancedTrade = this.safeBool(this.options, "advanced", false);
-        if (!(inOp(response, "data")) && advancedTrade != true)
+        if (!((response is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("data"))) && advancedTrade != true)
         {
             throw new ExchangeError (((this.id + " failed due to a malformed response ") + this.json(response))) ;
         }

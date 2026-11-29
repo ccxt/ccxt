@@ -72,9 +72,9 @@ public partial class hashkey : ccxt.hashkey
     public virtual string? getPrivateUrl(string? listenKey)
     {
         string? wsUrl = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "private");
-        if ((wsUrl == null))
+        if (((wsUrl == null)) || ((listenKey == null)))
         {
-            throw new ExchangeError ((this.id + " getPrivateUrl() has no private websocket url")) ;
+            throw new ExchangeError ((this.id + " getPrivateUrl() requires a private websocket url and a listen key")) ;
         }
         return ((string?)((object)(((wsUrl + "/") + listenKey))));
     }
@@ -394,7 +394,7 @@ public partial class hashkey : ccxt.hashkey
         string? marketId = this.safeString(message, "symbol");
         string? symbol = this.safeSymbol(marketId);
         string messageHash = ("orderbook:" + symbol);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {});
         }

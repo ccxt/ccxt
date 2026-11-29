@@ -1507,7 +1507,8 @@ public partial class bithumb : Exchange
             }
             if ((to != null))
             {
-                request["to"] = this.ymdhms(this.sum(to, 32400000), " ");
+                Int64? toKst = (to + 32400000);
+                request["to"] = this.ymdhms(toKst, " ");
             }
             if ((timeframeVar == "1d"))
             {

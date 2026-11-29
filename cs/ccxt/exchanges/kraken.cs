@@ -2035,16 +2035,14 @@ public partial class kraken : Exchange
         return this.parseOrders(this.safeList(result, "orders"));
     }
 
-    public virtual IDictionary<string, object> findMarketByAltnameOrId(object id)
+    public virtual IDictionary<string, object> findMarketByAltnameOrId(string? id)
     {
         IDictionary<string, object> marketsByAltname = this.safeDict(this.options, "marketsByAltname", new Dictionary<string, object>() {});
-        if ((marketsByAltname != null && id is string inOpKey0 && marketsByAltname.ContainsKey(inOpKey0)))
+        if (((id != null)) && ((marketsByAltname != null && id != null && marketsByAltname.ContainsKey(id))))
         {
             return this.safeDict(marketsByAltname, id);
-        } else
-        {
-            return this.safeMarket(((string)id));
         }
+        return this.safeMarket(id);
     }
 
     public virtual IDictionary<string, object> resolveMarketByAltnameOrId(string? marketId, IDictionary<string, object> market = null)

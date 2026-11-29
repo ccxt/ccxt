@@ -1303,7 +1303,8 @@ public partial class indodax : Exchange
         {
             string startTime = this.yyyymmdd(since);
             request["start"] = startTime;
-            request["end"] = this.yyyymmdd(this.milliseconds());
+            Int64 endMs = this.milliseconds();
+            request["end"] = this.yyyymmdd(endMs);
         }
         Dictionary<string, object> response = await this.privatePostTransHistory(this.extend(request, parameters));
         //
@@ -1738,7 +1739,7 @@ public partial class indodax : Exchange
         if ((this.safeInteger(response, "success", 0) == 1))
         {
             // { success: 1, return: { orders: [] }}
-            if (!(inOp(response, "return")))
+            if (!((response is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("return"))))
             {
                 throw new ExchangeError (((this.id + ": malformed response: ") + this.json(response))) ;
             } else

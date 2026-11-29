@@ -4429,7 +4429,7 @@ public partial class binance : Exchange
                         settle = bs;
                     }
                     string? futuresSymbol = ((string)((((string)symbol) + ":" + settle)));
-                    if (((this.markets != null)) && (((futuresSymbol != null) && (this.markets != null && futuresSymbol != null && this.markets.ContainsKey(futuresSymbol)))))
+                    if (((this.markets != null)) && ((this.markets != null && futuresSymbol != null && this.markets.ContainsKey(futuresSymbol))))
                     {
                         return ccxt.BaseExchange.ToDict((this.markets != null && futuresSymbol != null && this.markets.ContainsKey(futuresSymbol) ? this.markets[futuresSymbol] : null));
                     }
@@ -9236,11 +9236,11 @@ public partial class binance : Exchange
                 List<object> checkedBatchOrders = new List<object>() {};
                 for (int i = 0; i < batchOrders.Count; i++)
                 {
-                    object batchOrder = batchOrders[i];
+                    Dictionary<string, object> batchOrder = this.extend(new Dictionary<string, object>() {}, batchOrders[i]);
                     string? batchClientOrderId = this.safeString(batchOrder, batchClientOrderIdKey);
                     if ((batchClientOrderId == null))
                     {
-                        ((IDictionary<string,object>)batchOrder)[batchClientOrderIdKey] = this.generateClientOrderId(null, api, path);
+                        batchOrder[(string)batchClientOrderIdKey] = this.generateClientOrderId(null, api, path);
                     }
                     checkedBatchOrders.Add(batchOrder);
                 }
@@ -11892,7 +11892,7 @@ public partial class binance : Exchange
         if (((this.markets != null)) && ((earnedCurrency != null)) && ((tradedCurrency != null)))
         {
             string? knownSymbol = ((string)(((object)(earnedCurrency == null ? null : earnedCurrency + "/" + tradedCurrency))));
-            if (((knownSymbol != null) && (this.markets != null && knownSymbol != null && this.markets.ContainsKey(knownSymbol))))
+            if ((this.markets != null && knownSymbol != null && this.markets.ContainsKey(knownSymbol)))
             {
                 tradedCurrencyIsQuote = true;
             }
@@ -15446,7 +15446,7 @@ public partial class binance : Exchange
             throw new NotSupported ((this.id + " fetchSettlementHistory() supports option markets only")) ;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        object symbolResolved = ((symbol != null)) ? this.safeString(market, "symbol") : symbol;
+        string? symbolResolved = ((symbol != null)) ? this.safeString(market, "symbol") : null;
         if ((symbol != null))
         {
             request["underlying"] = (this.safeString(market, "baseId", "") + this.safeString(market, "quoteId", ""));
@@ -15511,7 +15511,7 @@ public partial class binance : Exchange
         {
             request["symbol"] = this.safeString(market, "id");
         }
-        object symbolResolved = ((symbol != null)) ? this.safeString(market, "symbol") : symbol;
+        string? symbolResolved = ((symbol != null)) ? this.safeString(market, "symbol") : null;
         if ((since != null))
         {
             request["startTime"] = since;
@@ -17238,11 +17238,12 @@ public partial class binance : Exchange
         if ((this.safeBool(market, "option", false) == true))
         {
             request["underlyingAsset"] = (market.ContainsKey("baseId") ? market["baseId"] : null);
-            if ((this.safeInteger(market, "expiry") == null))
+            Int64? expiry = this.safeInteger(market, "expiry");
+            if ((expiry == null))
             {
                 throw new NotSupported (((this.id + " fetchOpenInterest does not support ") + symbol)) ;
             }
-            request["expiration"] = this.yymmdd((market.ContainsKey("expiry") ? market["expiry"] : null));
+            request["expiration"] = this.yymmdd(expiry);
         } else
         {
             request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
