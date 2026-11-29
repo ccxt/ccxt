@@ -3760,7 +3760,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                         Map<String, Object> extendedParams = this.extend(parameters, new HashMap<String, Object>() {{
                             put( "type", marketType );
                         }});
-                        this.scheduleCallback(renewalTime, "renewListenToken", extendedParams);
+                        this.scheduleCallback(renewalTime, this::renewListenToken, extendedParams);
                     }
                 }
                 client.resolve(listenToken, messageHash);
@@ -3929,7 +3929,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                         put( "portfolioMargin", true );
                     }});
                 }
-                this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", delayParams);
+                this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, delayParams);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 client.resolve(listenKey, messageHash);
@@ -4085,15 +4085,15 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         }
         for (var i = 0; i < clients.size(); i++)
         {
-            Map<String, Object> client = (Map<String, Object>) this.safeDict(clients, i, null);
-            Map<String, Object> clientSubscriptions = this.safeDict(client, "subscriptions", new HashMap<String, Object>() {{}});
+            Map<String, Object> clientEntry = this.safeDict(clients, i, null);
+            Map<String, Object> clientSubscriptions = this.safeDict(clientEntry, "subscriptions", new HashMap<String, Object>() {{}});
             List<String> subscriptionKeys = new ArrayList<String>(clientSubscriptions.keySet());
             for (var j = 0; j < subscriptionKeys.size(); j++)
             {
                 String subscribeType = (subscriptionKeys == null || j < 0 || j >= subscriptionKeys.size() ? null : subscriptionKeys.get(j));
                 if (java.util.Objects.equals(subscribeType, type))
                 {
-                    this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", delayParams);
+                    this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, delayParams);
                     return null;
                 }
             }

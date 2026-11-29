@@ -436,14 +436,6 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
                 {
                     // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                     this.orders = null;
-                } else
-                {
-                    String symbol = messageHash.replaceFirst("unsubscribe:orders:", "");
-                    Object cache = this.orders;
-                    if ((!java.util.Objects.equals(this.orders, null)) && (((Map<?, ?>)cache).containsKey(symbol)))
-                    {
-                        ((Map<String,Object>)cache).remove(symbol);
-                    }
                 }
             } else if (((String)messageHash).indexOf("positions") >= 0)
             {
@@ -938,7 +930,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
             String interval = this.safeString(this.timeframes, tf, tf);
             this.wsVenueMarketId("watchOHLCVForSymbols", market, query);
             topics.add(((("kline." + interval) + ".") + this.safeString(market, "id", "")));
-            messageHashes.add(((("candles:" + market.get("symbol")) + ":") + interval));
+            messageHashes.add(((("candles:" + this.safeString(market, "symbol", "")) + ":") + interval));
         }
         var symboltimeframecandlesVariable = (this.watchPublic(topics, messageHashes, this.omit(query, new ArrayList<Object>(Arrays.asList("stock", "source"))), false)).join();
         var symbol = ((List<Object>) symboltimeframecandlesVariable).get(0);
@@ -993,7 +985,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
             String interval = this.safeString(this.timeframes, tf, tf);
             this.wsVenueMarketId("watchOHLCVForSymbols", market, query);
             topics.add(((("kline." + interval) + ".") + this.safeString(market, "id", "")));
-            messageHashes.add(((("unsubscribe:candles:" + market.get("symbol")) + ":") + interval));
+            messageHashes.add(((("unsubscribe:candles:" + this.safeString(market, "symbol", "")) + ":") + interval));
         }
         return (this.watchPublic(topics, messageHashes, this.omit(query, new ArrayList<Object>(Arrays.asList("stock", "source"))), true)).join();
 

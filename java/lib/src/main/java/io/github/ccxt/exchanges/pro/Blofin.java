@@ -1094,6 +1094,10 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName, null);
         String marketType = marketTypeparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        if (java.util.Objects.equals(marketType, null))
+        {
+            throw new NotSupported((((this.id + " ") + callerMethodNameOption) + "() could not resolve the market type")) ;
+        }
         if (!java.util.Objects.equals(marketType, "swap"))
         {
             throw new NotSupported((((((this.id + " ") + callerMethodNameOption) + "() does not support ") + marketType) + " markets yet")) ;

@@ -554,7 +554,7 @@ public class Bigone extends BigoneApi
     {
 
         // we use undocumented link (possible, less informative alternative is : https://big.one/api/uc/v3/assets/accounts)
-        Object data = (this.fetchWebEndpoint("fetchCurrencies", "webExchangeGetV3Assets", true, null, null)).join();
+        Object data = (this.fetchWebEndpoint("fetchCurrencies", this::webExchangeGetV3Assets, true, null, null)).join();
         if (java.util.Objects.equals(data, null))
         {
             return new HashMap<String, Object>() {{}};

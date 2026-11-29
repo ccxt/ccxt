@@ -6421,7 +6421,7 @@ public class Gate extends GateApi
         {
             if (!Boolean.TRUE.equals(isLimitOrder))
             {
-                throw new InvalidOrder((((((this.id + " editOrder() does not support ") + type) + " orders for ") + marketType) + " markets")) ;
+                throw new InvalidOrder((((this.id + " editOrder() does not support ") + type) + " orders for spot markets")) ;
             }
         }
         Map<String, Object> request = new HashMap<String, Object>();

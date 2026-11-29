@@ -160,12 +160,12 @@ public Map<String, Object> describe()
         String extraNames = "";
         for (var i = 0; (extraScopeParamsLength != null && i < extraScopeParamsLength); i++)
         {
-            Object scopeKey = (extraScopeParams == null || i < 0 || i >= extraScopeParams.size() ? null : extraScopeParams.get(i));
-            if ((scopeKey != null && parameters.containsKey(scopeKey)))
+            String scopeKey = this.safeString(extraScopeParams, i, "");
+            if (parameters.containsKey(scopeKey))
             {
                 return null;
             }
-            extraNames = ((extraNames + ", ") + this.safeString(extraScopeParams, i, ""));
+            extraNames = ((extraNames + ", ") + scopeKey);
         }
         throw new ArgumentsRequired((((this.id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug") + extraNames) + " to scope the search")) ;
     }

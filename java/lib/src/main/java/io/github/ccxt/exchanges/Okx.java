@@ -8621,7 +8621,7 @@ public class Okx extends OkxApi
         String url = (this.implodeHostname(baseApiUrl) + request);
         Map<String, Object> privateHeaders = null;
         Boolean hasJsonBody = false;
-        String jsonBody = null;
+        String jsonBody = "";
         // const type = this.getPathAuthenticationType (path);
         if (java.util.Objects.equals(apiName, "public"))
         {
@@ -8661,8 +8661,15 @@ public class Okx extends OkxApi
                 }
             }
             hasJsonBody = (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")) && (Boolean.TRUE.equals(isArray) || (!this.isEmpty(query)));
-            jsonBody = ((Boolean.TRUE.equals(hasJsonBody))) ? this.json(query) : null;
+            if (Boolean.TRUE.equals(hasJsonBody))
+            {
+                jsonBody = this.json(query);
+            }
             String timestamp = this.iso8601(this.nonce());
+            if (java.util.Objects.equals(timestamp, null))
+            {
+                throw new ExchangeError((this.id + " sign() could not format the request timestamp")) ;
+            }
             {
                 HashMap<String, Object> hx4NewMap1 = new HashMap<String, Object>();
                 hx4NewMap1.put("OK-ACCESS-KEY", this.apiKey);

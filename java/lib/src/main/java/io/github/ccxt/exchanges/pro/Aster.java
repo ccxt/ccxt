@@ -1693,7 +1693,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
                 HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
                 mapLiteral3.put("type", java.util.Objects.requireNonNullElse(type, "spot"));
                 Map<String, Object> keepAliveParams = this.extend(mapLiteral3, parameters);
-                this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", keepAliveParams);
+                this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, keepAliveParams);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 client.resolve(listenKey, messageHash);
@@ -1754,7 +1754,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         // whether or not to schedule another listenKey keepAlive request
         Map<String, Object> listenKeyRefreshOptions = this.safeDict(this.options, "listenKeyRefresh", new HashMap<String, Object>() {{}});
         Long listenKeyRefreshRate = this.safeInteger(listenKeyRefreshOptions, "listenKeyRefreshRate", 3600000);
-        this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", parameters);
+        this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
         return null;
 
     }

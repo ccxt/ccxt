@@ -4318,14 +4318,14 @@ public class Backpack extends BackpackApi
     public String generateBatchPayload(Object parameters, String ts, String recvWindow, String instruction)
     {
         String payload = "";
-        Integer paramsLength = (switch ((Object)(parameters)) { case null -> 0; case List<?> j39v2 -> j39v2.size(); case String j39v3 -> j39v3.length(); case Object j39v4 -> j39v4.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v4) : 0; });
+        Integer paramsLength = ((List<?>)parameters).size();
         for (var i = 0; (paramsLength != null && i < paramsLength); i++)
         {
             Map<String, Object> order = this.safeDict(parameters, i, new HashMap<String, Object>() {{}});
             Map<String,Object> sortedOrder = this.keysort(order);
             String orderQuery = this.urlencode(sortedOrder);
             payload = (payload + (((("instruction=" + instruction) + "&") + orderQuery) + "&"));
-            if ((((long) i) == (paramsLength - 1L)))
+            if ((i == ((((long) paramsLength) - 1L))))
             {
                 payload = (payload + ((("timestamp=" + ts) + "&window=") + recvWindow));
             }

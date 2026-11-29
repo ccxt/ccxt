@@ -143,7 +143,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         // we store an awaitable to the url
         // so that multiple calls don't asynchronously
         // fetch different urls and overwrite each other
-        urls.put(connectId, this.spawnWithResult("negotiateHelper", privateChannel, connectId, parameters));
+        urls.put(connectId, this.spawnWithResult(this::negotiateHelper, privateChannel, connectId, parameters));
         this.options.put("urls", urls);
         future = (urls == null || connectId == null ? null : urls.get(connectId));
         return (String) (((io.github.ccxt.ws.Future)future).getFuture().join());

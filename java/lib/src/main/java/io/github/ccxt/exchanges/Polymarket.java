@@ -1564,17 +1564,30 @@ public class Polymarket extends PolymarketApi
         Long instrumentId = this.parseToInt(((Map<String, Object>)market).get("id"));
         Boolean isBuy = (java.util.Objects.equals(side, "buy"));
         String quantity = this.amountToPrecision(symbol, amount);
-        String priceString = null;
-        if (!java.util.Objects.equals(price, null))
-        {
-            priceString = this.priceToPrecision(symbol, price);
-        }
+        String priceString = this.priceToPrecision(symbol, price);
         Boolean reduceOnlyValue = ((Boolean.TRUE.equals(reduceOnly))) ? true : null;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        List<Object> row = new ArrayList<Object>(Arrays.asList(instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId));
-        List<Object> signable = this.compactSignable(row);
+        List<Object> signable = new ArrayList<Object>(Arrays.asList(instrumentId, isBuy));
+        if (!java.util.Objects.equals(priceString, null))
+        {
+            signable.add(priceString);
+        }
+        if (!java.util.Objects.equals(quantity, null))
+        {
+            signable.add(quantity);
+        }
+        signable.add(tif);
+        signable.add(postOnly);
+        if (!java.util.Objects.equals(reduceOnlyValue, null))
+        {
+            signable.add(reduceOnlyValue);
+        }
+        if (!java.util.Objects.equals(clientOrderId, null))
+        {
+            signable.add(clientOrderId);
+        }
         Map<String, Object> entry = new HashMap<String, Object>();
         entry.put("iid", instrumentId);
         entry.put("buy", isBuy);
@@ -3352,27 +3365,6 @@ public class Polymarket extends PolymarketApi
         }
         return envelope;
 
-    }
-
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    public List<Object> compactSignable(List<Object> row)
-    {
-        List<Object> result = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < row.size(); i++)
-        {
-            if (!java.util.Objects.equals((row == null || i < 0 || i >= row.size() ? null : row.get(i)), null))
-            {
-                result.add((row == null || i < 0 || i >= row.size() ? null : row.get(i)));
-            }
-        }
-        return result;
     }
 
     public String priceToPrecision(Object symbol, Object price)

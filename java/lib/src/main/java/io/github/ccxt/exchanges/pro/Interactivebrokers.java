@@ -180,7 +180,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             Client newClient = this.client(url);
             this.options.put("ws", wsOptions);
             Long tickleInterval = this.safeInteger(this.options, "tickleInterval", 240000);
-            this.scheduleCallback(tickleInterval, "ibkrKeepAliveSession", newClient);
+            this.scheduleCallback(tickleInterval, this::ibkrKeepAliveSession, newClient);
         }
         Client client = this.client(url);
         Boolean awaitAuthenticated = this.safeBool(this.options, "awaitAuthenticated", true);
@@ -256,7 +256,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             }
         }
         Long tickleInterval = this.safeInteger(this.options, "tickleInterval", 240000);
-        this.scheduleCallback(tickleInterval, "ibkrKeepAliveSession", client);
+        this.scheduleCallback(tickleInterval, this::ibkrKeepAliveSession, client);
         return null;
 
     }
@@ -310,17 +310,17 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
      * @param {object} [subscription] the cache to clean, see cleanCache
      * @returns {boolean} true
      */
-    public CompletableFuture<Object> ibkrUnsubscribe(Client client, Object subHashes, String request, Map<String, Object> subscription)
+    public CompletableFuture<Object> ibkrUnsubscribe(Client client, List<?> subHashes, String request, Map<String, Object> subscription)
     {
         return BaseExchange.supplyAsync(() -> this.ibkrUnsubscribeCore(client, subHashes, request, subscription));
     }
 
-    private Object ibkrUnsubscribeCore(Client client, Object subHashes, String request, Map<String, Object> subscription)
+    private Object ibkrUnsubscribeCore(Client client, List<?> subHashes, String request, Map<String, Object> subscription)
     {
 
-        for (var i = 0; i < ((List<?>)subHashes).size(); i++)
+        for (var i = 0; i < subHashes.size(); i++)
         {
-            String subHash = (String) (subHashes == null || i < 0 || i >= ((List<?>)subHashes).size() ? null : ((List<?>)subHashes).get(i));
+            String subHash = (String) (subHashes == null || i < 0 || i >= subHashes.size() ? null : subHashes.get(i));
             this.cleanUnsubscription(client, subHash, ("unsubscribe::" + subHash), false);
         }
         this.cleanCache(subscription);
@@ -756,12 +756,13 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         String historyMarketId = this.safeString(market, "id", "");
         String url = (this.ibkrConnect()).join();
         Client client = this.client(url);
-        List<String> subHashes = new ArrayList<String>(Arrays.asList(((("ohlcv::" + unifiedSymbol) + "::") + java.util.Objects.requireNonNullElse(timeframe, "1m")), ((("smh::" + historyMarketId) + "::") + java.util.Objects.requireNonNullElse(timeframe, "1m"))));
+        String candlesHash = ((("ohlcv::" + unifiedSymbol) + "::") + java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        String seedHash = ((("smh::" + historyMarketId) + "::") + java.util.Objects.requireNonNullElse(timeframe, "1m"));
         Map<String, Object> subscription = new HashMap<String, Object>() {{
             put( "topic", "ohlcv" );
             put( "symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(unifiedSymbol, java.util.Objects.requireNonNullElse(timeframe, "1m"))))) );
         }};
-        (this.ibkrUnsubscribe(client, subHashes, null, subscription)).join();
+        (this.ibkrUnsubscribe(client, new ArrayList<Object>(Arrays.asList(candlesHash, seedHash)), null, subscription)).join();
         (this.ibkrUnsubscribeMarketData(client, historyMarketId)).join();
         return true;
 
@@ -1665,7 +1666,8 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         Client client = this.client(url);
         this.balance = new HashMap<String, Object>() {{}};
         String emptyArgs = "{}"; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return (this.ibkrUnsubscribe(client, new ArrayList<Object>(Arrays.asList("balance", ("sld::" + accountId))), ((("uld+" + accountId) + "+") + emptyArgs), query)).join();
+        String ledgerHash = ("sld::" + accountId);
+        return (this.ibkrUnsubscribe(client, new ArrayList<Object>(Arrays.asList("balance", ledgerHash)), ((("uld+" + accountId) + "+") + emptyArgs), query)).join();
 
     }
 

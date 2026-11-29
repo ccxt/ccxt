@@ -1004,7 +1004,7 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
                 Map<String, Object> options = this.safeDict(this.options, "watchOrderBookSnapshot", new HashMap<String, Object>() {{}});
                 Long delay = this.safeInteger(options, "delay", this.rateLimit);
                 // fetch the snapshot in a separate async call after a warmup delay
-                this.scheduleCallback(delay, "watchOrderBookSnapshot", client, message, subscription);
+                this.scheduleCallback(delay, this::watchOrderBookSnapshot, client, message, subscription);
             }
             ((List<Object>)((List<Object>)(orderbook == null ? null : orderbook.get("cache")))).add(message);
         } else

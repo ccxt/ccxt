@@ -294,7 +294,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         // a lost acknowledgement is timed out, so that neither the unwatch nor a watch waiting on it can hang
         Client client = this.client(url);
         Long timeout = this.safeInteger(this.options, "unsubscribeTimeout", 10000);
-        this.scheduleCallback(timeout, "expirePendingUnsubscribe", client, unsubHash, this.safeString(unsubscription, "id"));
+        this.scheduleCallback(timeout, this::expirePendingUnsubscribe, client, unsubHash, this.safeString(unsubscription, "id"));
         return (this.watch(url, unsubHash, this.deepExtend(request, parameters), unsubHash, unsubscription)).join();
 
     }
@@ -2205,7 +2205,8 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             this.balance = new HashMap<String, Object>() {{}};
         }
         List<String> reserved = new ArrayList<String>(Arrays.asList("free", "used", "total"));
-        List<String> keys = new ArrayList<String>(balance.keySet());
+        Map<String, Object> balanceCopy = this.extend(new HashMap<String, Object>() {{}}, balance);
+        List<String> keys = new ArrayList<String>(balanceCopy.keySet());
         for (var i = 0; i < keys.size(); i++)
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));

@@ -1074,6 +1074,10 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("watchOHLCV", market, parameters, null);
         String marketType = marketTypeparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        if (java.util.Objects.equals(marketType, null))
+        {
+            throw new BadRequest((this.id + " watchOHLCV could not resolve the market type")) ;
+        }
         Pair<Object, Map<String, Object>> subTypeparamsSubTypeVariable = this.handleSubTypeAndParams("watchOHLCV", market, paramsMarketType, "linear");
         String subType = (String) ((List<Object>) subTypeparamsSubTypeVariable).get(0);
         Map<String, Object> paramsSubType = subTypeparamsSubTypeVariable.second();
@@ -1826,7 +1830,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         }
         // whether or not to schedule another listenKey keepAlive request
         Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 3600000);
-        this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", parameters);
+        this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
         return null;
 
     }
@@ -1874,7 +1878,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
                 }
                 this.options.put("listenKey", listenKey);
                 this.options.put("lastAuthenticatedTime", time);
-                this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", parameters);
+                this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 client.resolve(listenKey, messageHash);
@@ -2198,7 +2202,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
             this.balance.put(type, new HashMap<String, Object>() {{}});
         }
         Map<String, Object> typeBalance = this.safeDict(this.balance, type, new HashMap<String, Object>() {{}});
-        typeBalance.put("info", data);
+        typeBalance.put("info", this.safeList(a, "B", new ArrayList<Object>(Arrays.asList())));
         typeBalance.put("timestamp", timestamp);
         typeBalance.put("datetime", this.iso8601(timestamp));
         for (var i = 0; i < data.size(); i++)

@@ -706,7 +706,7 @@ public class Gemini extends GeminiApi
     private Object fetchCurrenciesFromWebCore(Map<String, Object> parameters)
     {
 
-        Object data = (this.fetchWebEndpoint("fetchCurrencies", "webExchangeGet", true, "=\"currencyData\">", "</script>")).join();
+        Object data = (this.fetchWebEndpoint("fetchCurrencies", this::webExchangeGet, true, "=\"currencyData\">", "</script>")).join();
         if (java.util.Objects.equals(data, null))
         {
             return new HashMap<String, Object>() {{}};
@@ -841,7 +841,7 @@ public class Gemini extends GeminiApi
     private List<Object> fetchMarketsFromWebCore(Map<String, Object> parameters)
     {
 
-        Object data = (this.fetchWebEndpoint("fetchMarkets", "webGetRestApi", false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>", null)).join();
+        Object data = (this.fetchWebEndpoint("fetchMarkets", this::webGetRestApi, false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>", null)).join();
         String error = (this.id + " fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.");
         if (!(data instanceof String))
         {

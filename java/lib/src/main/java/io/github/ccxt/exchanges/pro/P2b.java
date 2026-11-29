@@ -185,9 +185,11 @@ public class P2b extends io.github.ccxt.exchanges.P2b
         var nameOption = ((List<Object>) nameOptionparamsNameVariable).get(0);
         Map<String, Object> paramsName = nameOptionparamsNameVariable.second();
         Map<String, Object> market = this.market(symbol);
-        Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("tickerSubs")), ((String)market.get("id")), true); // we need to re-subscribe to all tickers upon watching a new ticker
         Map<String, Object> tickerSubs = this.safeDict(this.options, "tickerSubs", new HashMap<String, Object>() {{}});
+        String tickerSubId = this.safeString(market, "id", "");
+        tickerSubs.put(tickerSubId, true); // we need to re-subscribe to all tickers upon watching a new ticker
         List<String> request = new ArrayList<String>(tickerSubs.keySet());
+        this.options.put("tickerSubs", tickerSubs);
         return (this.subscribe((nameOption + ".subscribe"), ((nameOption + "::") + this.safeString(market, "symbol", "")), request, paramsName)).join();
 
     }

@@ -268,11 +268,21 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < statuses.size(); i++)
         {
-            Object status = (statuses == null || i < 0 || i >= statuses.size() ? null : statuses.get(i));
-            orders.add(this.safeOrder(new HashMap<String, Object>() {{
-                put( "info", status );
-                put( "status", status );
-            }}, null));
+            Map<String, Object> statusDict = this.safeDict(statuses, i, null);
+            if (!java.util.Objects.equals(statusDict, null))
+            {
+                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                mapLiteral1.put("info", statusDict);
+                mapLiteral1.put("status", statusDict);
+                orders.add(this.safeOrder(mapLiteral1, null));
+            } else
+            {
+                String statusText = this.safeString(statuses, i);
+                orders.add(this.safeOrder(new HashMap<String, Object>() {{
+                    put( "info", statusText );
+                    put( "status", statusText );
+                }}, null));
+            }
         }
         return orders;
 
@@ -336,10 +346,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-        mapLiteral1.put("type", "l2Book");
-        mapLiteral1.put("coin", wireCoin);
-        request.put("subscription", mapLiteral1);
+        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+        mapLiteral2.put("type", "l2Book");
+        mapLiteral2.put("coin", wireCoin);
+        request.put("subscription", mapLiteral2);
         Map<String, Object> message = this.extend(request, parameters);
         (this.waitForPendingUnsubscribe(url, messageHash)).join();
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, null)).join();
@@ -383,10 +393,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
         request.put("method", "unsubscribe");
-        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-        mapLiteral2.put("type", "l2Book");
-        mapLiteral2.put("coin", wireCoin);
-        request.put("subscription", mapLiteral2);
+        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+        mapLiteral3.put("type", "l2Book");
+        mapLiteral3.put("coin", wireCoin);
+        request.put("subscription", mapLiteral3);
         Map<String, Object> message = this.extend(request, parameters);
         return (this.watch(url, messageHash, message, messageHash, null)).join();
 
@@ -634,10 +644,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-        mapLiteral3.put("type", "activeAssetCtx");
-        mapLiteral3.put("coin", wireCoin);
-        request.put("subscription", mapLiteral3);
+        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+        mapLiteral4.put("type", "activeAssetCtx");
+        mapLiteral4.put("coin", wireCoin);
+        request.put("subscription", mapLiteral4);
         (this.waitForPendingUnsubscribe(url, messageHash)).join();
         return (this.watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
 
@@ -676,10 +686,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "unsubscribe");
-        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
-        mapLiteral4.put("type", "activeAssetCtx");
-        mapLiteral4.put("coin", wireCoin);
-        request.put("subscription", mapLiteral4);
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("type", "activeAssetCtx");
+        mapLiteral5.put("coin", wireCoin);
+        request.put("subscription", mapLiteral5);
         return (this.watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
 
     }
@@ -816,10 +826,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         String url = (String) ((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("public");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
-        mapLiteral5.put("type", "userFills");
-        mapLiteral5.put("user", userAddress);
-        request.put("subscription", mapLiteral5);
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("type", "userFills");
+        mapLiteral6.put("user", userAddress);
+        request.put("subscription", mapLiteral6);
         Map<String, Object> message = this.extend(request, paramsValue);
         if (java.util.Objects.equals(userAddress, null))
         {
@@ -904,10 +914,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         String url = (String) ((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("public");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("type", "userFills");
-        mapLiteral6.put("user", userAddress);
-        request.put("subscription", mapLiteral6);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("type", "userFills");
+        mapLiteral7.put("user", userAddress);
+        request.put("subscription", mapLiteral7);
         Map<String, Object> message = this.extend(request, paramsValue);
         if (java.util.Objects.equals(userAddress, null))
         {
@@ -996,9 +1006,9 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
                 String marketId = this.coinToMarketId(name);
                 Map<String, Object> market = this.safeMarket(marketId, null, null, "swap");
                 String symbol = this.safeString(market, "symbol", "");
-                HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
-                mapLiteral7.put("price", this.safeNumber(mids, name, null));
-                Map<String, Object> ticker = (Map<String, Object>) this.parseWsTicker(mapLiteral7, market);
+                HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+                mapLiteral8.put("price", this.safeNumber(mids, name, null));
+                Map<String, Object> ticker = (Map<String, Object>) this.parseWsTicker(mapLiteral8, market);
                 this.tickers.put(symbol, ticker);
             }
             String messageHash = "tickers";
@@ -1207,10 +1217,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
-        mapLiteral8.put("type", "trades");
-        mapLiteral8.put("coin", wireCoin);
-        request.put("subscription", mapLiteral8);
+        HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+        mapLiteral9.put("type", "trades");
+        mapLiteral9.put("coin", wireCoin);
+        request.put("subscription", mapLiteral9);
         Map<String, Object> message = this.extend(request, parameters);
         (this.waitForPendingUnsubscribe(url, messageHash)).join();
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, message, messageHash, null)).join();
@@ -1256,10 +1266,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "unsubscribe");
-        HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
-        mapLiteral9.put("type", "trades");
-        mapLiteral9.put("coin", wireCoin);
-        request.put("subscription", mapLiteral9);
+        HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
+        mapLiteral10.put("type", "trades");
+        mapLiteral10.put("coin", wireCoin);
+        request.put("subscription", mapLiteral10);
         Map<String, Object> message = this.extend(request, parameters);
         return (this.watch(url, messageHash, message, messageHash, null)).join();
 
@@ -1360,24 +1370,24 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
             side = (((java.util.Objects.equals(side, "A")))) ? "sell" : "buy";
         }
         String fee = this.safeString(trade, "fee");
-        HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
-        mapLiteral10.put("info", trade);
-        mapLiteral10.put("timestamp", timestamp);
-        mapLiteral10.put("datetime", this.iso8601(timestamp));
-        mapLiteral10.put("symbol", symbol);
-        mapLiteral10.put("id", id);
-        mapLiteral10.put("order", this.safeString(trade, "oid"));
-        mapLiteral10.put("type", null);
-        mapLiteral10.put("side", side);
-        mapLiteral10.put("takerOrMaker", null);
-        mapLiteral10.put("price", price);
-        mapLiteral10.put("amount", amount);
-        mapLiteral10.put("cost", null);
-        mapLiteral10.put("fee", new HashMap<String, Object>() {{
+        HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
+        mapLiteral11.put("info", trade);
+        mapLiteral11.put("timestamp", timestamp);
+        mapLiteral11.put("datetime", this.iso8601(timestamp));
+        mapLiteral11.put("symbol", symbol);
+        mapLiteral11.put("id", id);
+        mapLiteral11.put("order", this.safeString(trade, "oid"));
+        mapLiteral11.put("type", null);
+        mapLiteral11.put("side", side);
+        mapLiteral11.put("takerOrMaker", null);
+        mapLiteral11.put("price", price);
+        mapLiteral11.put("amount", amount);
+        mapLiteral11.put("cost", null);
+        mapLiteral11.put("fee", new HashMap<String, Object>() {{
                 put( "cost", fee );
                 put( "currency", "USDC" );
             }});
-        return this.safeTrade(mapLiteral10, marketResolved);
+        return this.safeTrade(mapLiteral11, marketResolved);
     }
 
     /**
@@ -1414,11 +1424,11 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
-        mapLiteral11.put("type", "candle");
-        mapLiteral11.put("coin", wireCoin);
-        mapLiteral11.put("interval", java.util.Objects.requireNonNullElse(timeframe, "1m"));
-        request.put("subscription", mapLiteral11);
+        HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
+        mapLiteral12.put("type", "candle");
+        mapLiteral12.put("coin", wireCoin);
+        mapLiteral12.put("interval", java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        request.put("subscription", mapLiteral12);
         String messageHash = ((("candles:" + java.util.Objects.requireNonNullElse(timeframe, "1m")) + ":") + symbolValue);
         Map<String, Object> message = this.extend(request, parameters);
         (this.waitForPendingUnsubscribe(url, messageHash)).join();
@@ -1464,11 +1474,11 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "unsubscribe");
-        HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
-        mapLiteral12.put("type", "candle");
-        mapLiteral12.put("coin", wireCoin);
-        mapLiteral12.put("interval", java.util.Objects.requireNonNullElse(timeframe, "1m"));
-        request.put("subscription", mapLiteral12);
+        HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
+        mapLiteral13.put("type", "candle");
+        mapLiteral13.put("coin", wireCoin);
+        mapLiteral13.put("interval", java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        request.put("subscription", mapLiteral13);
         String subMessageHash = ((("candles:" + java.util.Objects.requireNonNullElse(timeframe, "1m")) + ":") + symbolValue);
         String messagehash = ("unsubscribe:" + subMessageHash);
         Map<String, Object> message = this.extend(request, parameters);
@@ -1643,10 +1653,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         String messageHash = (("unsubscribe" + ":") + topic);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "unsubscribe");
-        HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
-        mapLiteral13.put("type", topic);
-        mapLiteral13.put("user", userAddress);
-        request.put("subscription", mapLiteral13);
+        HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
+        mapLiteral14.put("type", topic);
+        mapLiteral14.put("user", userAddress);
+        request.put("subscription", mapLiteral14);
         Map<String, Object> message = this.extend(request, paramsValue2);
         return (this.watch(url, messageHash, message, messageHash, null)).join();
 
@@ -2016,10 +2026,10 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         String url = (String) ((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get("public");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "subscribe");
-        HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
-        mapLiteral14.put("type", "orderUpdates");
-        mapLiteral14.put("user", userAddress);
-        request.put("subscription", mapLiteral14);
+        HashMap<String, Object> mapLiteral15 = new HashMap<String, Object>();
+        mapLiteral15.put("type", "orderUpdates");
+        mapLiteral15.put("user", userAddress);
+        request.put("subscription", mapLiteral15);
         Map<String, Object> message = this.extend(request, paramsValue);
         // dedup by (channel, user), not by messageHash: the server subscription is per-user,
         // so a second user must send its own subscribe (https://github.com/ccxt/ccxt/issues/28369),
@@ -2257,7 +2267,7 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
             {
                 // share the unWatch caller's future; a lost ack is timed out so the watch cannot hang
                 Long timeout = this.safeInteger(this.options, "unsubscribeTimeout", 10000);
-                this.scheduleCallback(timeout, "expirePendingUnsubscribe", client, subHash, unsubHash);
+                this.scheduleCallback(timeout, this::expirePendingUnsubscribe, client, subHash, unsubHash);
                 try
                 {
                     client.future(unsubHash).getFuture().join();

@@ -1045,7 +1045,7 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey
             }
             this.options.put("listenKey", listenKey);
             Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 3600000);
-            this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", listenKey, parameters);
+            this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, listenKey, parameters);
             // settle the flight: client.resolve () wakes every waiter and
             // drops the future from the map
             client.resolve(listenKey, messageHash);
@@ -1080,7 +1080,7 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey
         {
             (this.privatePutApiV1UserDataStream(this.extend(request, parameters))).join();
             Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 1200000);
-            this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", listenKey, parameters);
+            this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, listenKey, parameters);
         } catch(Exception error)
         {
             String url = this.getPrivateUrl(listenKey);

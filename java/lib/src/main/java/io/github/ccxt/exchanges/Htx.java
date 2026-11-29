@@ -2993,7 +2993,7 @@ public class Htx extends HtxApi
             if (java.util.Objects.equals(constructedId, symbolOrMarketId))
             {
                 Map<String, Object> futureMarketIdsForSymbolsDict1 = this.safeDict(this.options, "futureMarketIdsForSymbols", new HashMap<String, Object>() {{}});
-                futureMarketIdsForSymbolsDict1.put(symbolOrMarketId, marketSymbol);
+                futureMarketIdsForSymbolsDict1.put(constructedId, marketSymbol);
                 this.options.put("futureMarketIdsForSymbols", futureMarketIdsForSymbolsDict1);
                 return marketSymbol;
             }
@@ -3053,8 +3053,7 @@ public class Htx extends HtxApi
         //     }
         //
         String marketId = this.safeString2(ticker, "symbol", "contract_code");
-        Object symbol = this.safeSymbol(marketId, market, null, null);
-        symbol = this.tryGetSymbolFromFutureMarkets((String) (symbol));
+        Object symbol = this.tryGetSymbolFromFutureMarkets((String) (this.safeSymbol(marketId, market, null, null)));
         Long timestamp = (Long) this.safeInteger2(ticker, "ts", "quoteTime");
         String bid = null;
         String bidVolume = null;
@@ -11206,7 +11205,7 @@ public class Htx extends HtxApi
             return this.sortBy(settlementsLinear, "timestamp");
         }
         Map<String, Object> data = this.safeDict(response, "data", null);
-        List<Object> settlementRecord = this.safeList(data, "settlement_record", null);
+        List<Object> settlementRecord = this.safeList(data, "settlement_record", new ArrayList<Object>(Arrays.asList()));
         List<Object> settlements = this.parseSettlements(settlementRecord, market);
         return this.sortBy(settlements, "timestamp");
 
@@ -11406,7 +11405,7 @@ public class Htx extends HtxApi
         //     ]
         //
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < (settlements == null ? 0 : settlements.size()); i++)
+        for (var i = 0; i < settlements.size(); i++)
         {
             Map<String, Object> settlement = this.safeDict(settlements, i, null);
             List<Object> list = this.safeList(settlement, "list", null);

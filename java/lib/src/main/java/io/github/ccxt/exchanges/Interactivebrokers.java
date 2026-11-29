@@ -1322,7 +1322,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         }
         try
         {
-            this.scheduleCallback(wait, "ibkrGatewayRegainLoop");
+            this.scheduleCallback(wait, this::ibkrGatewayRegainLoop);
             this.options.put("gatewayRegainScheduled", true);
         } catch(Exception e)
         {
@@ -1396,7 +1396,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         Long interval = this.safeInteger(this.options, "gatewayKeepAliveInterval", 60000);
         try
         {
-            this.scheduleCallback(interval, "ibkrGatewayKeepAlive");
+            this.scheduleCallback(interval, this::ibkrGatewayKeepAlive);
             this.options.put("gatewayKeepAliveStarted", true);
         } catch(Exception e)
         {
@@ -1473,7 +1473,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             }
         }
         Long interval = this.safeInteger(this.options, "gatewayKeepAliveInterval", 60000);
-        this.scheduleCallback(interval, "ibkrGatewayKeepAlive");
+        this.scheduleCallback(interval, this::ibkrGatewayKeepAlive);
         return null;
 
     }
@@ -2015,7 +2015,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (var i = 0; i < forexCurrencies.size(); i++)
         {
-            Object fxCurrency = (forexCurrencies == null || i < 0 || i >= forexCurrencies.size() ? null : forexCurrencies.get(i));
+            String fxCurrency = this.safeString(forexCurrencies, i, "");
             Map<String, Object> pairsRequest = new HashMap<String, Object>() {{
                 put( "currency", fxCurrency );
             }};
@@ -2056,7 +2056,7 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (var i = 0; i < cryptoSpotSymbols.size(); i++)
         {
-            Object cryptoSymbol = (cryptoSpotSymbols == null || i < 0 || i >= cryptoSpotSymbols.size() ? null : cryptoSpotSymbols.get(i));
+            String cryptoSymbol = this.safeString(cryptoSpotSymbols, i, "");
             Map<String, Object> searchRequest = new HashMap<String, Object>() {{
                 put( "symbol", cryptoSymbol );
                 put( "secType", "CRYPTO" );

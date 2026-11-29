@@ -728,7 +728,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
                         }
                         subscription.put("numAttempts", nextAttempts);
                         client.subscriptions.put(messageHash, subscription);
-                        this.scheduleCallback(delayTime, "watchOrderBookSnapshot", client, message, subscription);
+                        this.scheduleCallback(delayTime, this::watchOrderBookSnapshot, client, message, subscription);
                     }
                 } else
                 {

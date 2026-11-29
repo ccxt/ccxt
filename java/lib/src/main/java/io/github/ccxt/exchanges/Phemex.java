@@ -1383,9 +1383,9 @@ public class Phemex extends PhemexApi
         //     }
         //
         Map<String, Object> v2ProductsData = this.safeDict(v2Products, "data", new HashMap<String, Object>() {{}});
-        List<Object> products = this.safeList(v2ProductsData, "products", new ArrayList<Object>(Arrays.asList()));
+        List<Object> spotProducts = this.safeList(v2ProductsData, "products", new ArrayList<Object>(Arrays.asList()));
         List<Object> perpetualProductsV2 = this.safeList(v2ProductsData, "perpProductsV2", new ArrayList<Object>(Arrays.asList()));
-        products = this.arrayConcat(products, perpetualProductsV2);
+        List<Object> products = this.arrayConcat(spotProducts, perpetualProductsV2);
         List<Object> riskLimitsV1 = this.safeList(v2ProductsData, "riskLimits", new ArrayList<Object>(Arrays.asList()));
         List<Object> riskLimitsV2 = this.safeList(v2ProductsData, "riskLimitsV2", new ArrayList<Object>(Arrays.asList()));
         List<Object> riskLimits = this.arrayConcat(riskLimitsV1, riskLimitsV2);

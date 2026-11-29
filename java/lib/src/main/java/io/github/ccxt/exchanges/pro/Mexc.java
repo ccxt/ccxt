@@ -2431,7 +2431,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
         this.options.put("listenKey", listenKey);
         client.resolve(listenKey, messageHash);
         Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 1200000);
-        this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", listenKey, parameters);
+        this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, listenKey, parameters);
         return listenKey;
 
     }
@@ -2454,7 +2454,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
         {
             (this.spotPrivatePutUserDataStream(this.extend(request, parameters))).join();
             Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 1200000);
-            this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", listenKey, parameters);
+            this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, listenKey, parameters);
         } catch(Exception error)
         {
             String wsUrl = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "spot");

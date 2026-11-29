@@ -3578,7 +3578,10 @@ public class Predictfun extends PredictfunApi
             (this.loadOutcome(outcomeResolved, false)).join();
             Map<String, Object> outcomeObj = this.outcome(outcomeResolved);
             outcomeResolved = this.safeOutcomeSymbol(null, outcomeObj);
-            messageHash = ("orders::" + outcomeResolved);
+            if (!java.util.Objects.equals(outcomeResolved, null))
+            {
+                messageHash = ("orders::" + outcomeResolved);
+            }
         } else
         {
             // events arrive for whatever market the wallet traded, and the handler that resolves
@@ -3624,7 +3627,10 @@ public class Predictfun extends PredictfunApi
             (this.loadOutcome(outcomeResolved, false)).join();
             Map<String, Object> outcomeObj = this.outcome(outcomeResolved);
             outcomeResolved = this.safeOutcomeSymbol(null, outcomeObj);
-            messageHash = ("myTrades::" + outcomeResolved);
+            if (!java.util.Objects.equals(outcomeResolved, null))
+            {
+                messageHash = ("myTrades::" + outcomeResolved);
+            }
         } else
         {
             // same as watchOrders (): the fills come from the one wallet topic and are resolved by

@@ -1261,7 +1261,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
             // so any following statement carrying a comma gets swallowed into
             // a bogus `new object[] {...}` argument
             Long refreshTimeout = this.safeInteger(this.options, "listenKeyRefreshRate", 1800000);
-            this.scheduleCallback(refreshTimeout, "keepAliveListenKey", new HashMap<String, Object>() {{}});
+            this.scheduleCallback(refreshTimeout, this::keepAliveListenKey, new HashMap<String, Object>() {{}});
         }
         return this.safeString(this.options, "listenKeyUrl");
 
@@ -1289,7 +1289,7 @@ public class Bitrue extends io.github.ccxt.exchanges.Bitrue
             return null;
         }
         Long refreshTimeout = this.safeInteger(this.options, "listenKeyRefreshRate", 1800000);
-        this.scheduleCallback(refreshTimeout, "keepAliveListenKey", new HashMap<String, Object>() {{}});
+        this.scheduleCallback(refreshTimeout, this::keepAliveListenKey, new HashMap<String, Object>() {{}});
         return null;
 
     }

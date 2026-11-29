@@ -431,7 +431,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
                 throw new NotSupported((this.id + " watchOHLCVForSymbols() only supports a single timeframe for all symbols")) ;
             } else
             {
-                selectedTimeframe = rawTimeframe;
+                selectedTimeframe = this.safeString(timeframes, unfiedTimeframe, unfiedTimeframe);
             }
             marketIds.add(marketId);
             messageHashes.add(((("ohlcv::" + symbolStr) + "::") + unfiedTimeframe));
@@ -1515,7 +1515,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
                 mapLiteral4.put("listenKey", listenKey);
                 mapLiteral4.put("lastAuthenticatedTime", time);
                 this.setWsOptions(mapLiteral4);
-                this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", parameters);
+                this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 client.resolve(listenKey, messageHash);
@@ -1578,7 +1578,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         }
         // whether or not to schedule another listenKey keepAlive request
         Long listenKeyRefreshRate = this.safeInteger(this.options.get("ws"), "listenKeyRefreshRate", 1200000);
-        this.scheduleCallback(listenKeyRefreshRate, "keepAliveListenKey", parameters);
+        this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
         return null;
 
     }
