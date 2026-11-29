@@ -1959,7 +1959,7 @@ export default class htx extends Exchange {
             }
             if (constructedId === symbolOrMarketId) {
                 const futureMarketIdsForSymbolsDict1 = this.safeDict (this.options, 'futureMarketIdsForSymbols', {});
-                futureMarketIdsForSymbolsDict1[symbolOrMarketId] = marketSymbol;
+                futureMarketIdsForSymbolsDict1[constructedId] = marketSymbol;
                 this.options['futureMarketIdsForSymbols'] = futureMarketIdsForSymbolsDict1;
                 return marketSymbol;
             }

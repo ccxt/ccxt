@@ -137,9 +137,11 @@ export default class p2b extends p2bRest {
         const name = this.safeString (watchTickerOptions, 'name', 'state');  // or price
         const [ nameOption, paramsName ] = this.handleOptionStringAndParams (params, 'watchTicker', 'name', name);
         const market = this.market (symbol);
-        this.options['tickerSubs'][market['id'] as string] = true; // we need to re-subscribe to all tickers upon watching a new ticker
-        const tickerSubs = this.safeDict (this.options, 'tickerSubs', {});
+        const tickerSubs: Dict = this.safeDict (this.options, 'tickerSubs', {});
+        const tickerSubId: string = this.safeString (market, 'id', '');
+        tickerSubs[tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         const request = Object.keys (tickerSubs);
+        this.options['tickerSubs'] = tickerSubs;
         return await this.subscribe (nameOption + '.subscribe', nameOption + '::' + this.safeString (market, 'symbol', ''), request, paramsName);
     }
 
