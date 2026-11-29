@@ -9399,7 +9399,7 @@ export default class htx extends Exchange {
             return this.sortBy (settlementsLinear, 'timestamp');
         }
         const data = this.safeDict (response, 'data');
-        const settlementRecord = this.safeList (data, 'settlement_record');
+        const settlementRecord = this.safeList (data, 'settlement_record', []);
         const settlements = this.parseSettlements (settlementRecord, market);
         return this.sortBy (settlements, 'timestamp');
     }
@@ -9529,7 +9529,7 @@ export default class htx extends Exchange {
         return result;
     }
 
-    parseSettlements (settlements: any, market: MarketInterface): List {
+    parseSettlements (settlements: List, market: MarketInterface): List {
         //
         // coin-m swap, fetchSettlementHistory
         //
