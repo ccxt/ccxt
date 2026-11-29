@@ -3622,9 +3622,7 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
-	fieldsqueryVariable := TupleSlice(this.HandleOptionAndParams(params, "fetchTickers", "fields"))
-	fields := fieldsqueryVariable[0]
-	query := GetValue(fieldsqueryVariable, 1)
+	fields, query := this.HandleOptionAndParams(params, "fetchTickers", "fields")
 	var fieldsList []string = this.SafeStringList([]any{fields}, []any{0})
 	var fieldsString string = ""
 	if fieldsList != nil {

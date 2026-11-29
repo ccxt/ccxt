@@ -258,7 +258,7 @@ func (this *testMainClass) LoadCredentialsFromEnv(exchange ccxt.ICoreExchange) {
 			} else {
 				credentialValue = nil
 			}
-			if !IsEqual(credentialValue, nil) && (credentialValue != "") {
+			if (credentialValue != nil) && (credentialValue != "") {
 				SetExchangeProp(exchange, credential, credentialValue)
 			}
 		}
@@ -388,7 +388,7 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 		}
 		Dump(this.AddPadding("[INFO] TESTING DONE", 25), name, methodName)
 	}
-	if !IsEqual(skipMessage, nil) && (skipMessage != "") {
+	if (skipMessage != nil) && (skipMessage != "") {
 		if EvalTruthy(this.Info) {
 			Dump(this.AddPadding(skipMessage, 25), name, methodName)
 		}
@@ -828,9 +828,9 @@ func (this *testMainClass) GetMarketsFromExchange(exchange ccxt.ICoreExchange, o
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		var market any = GetValue(markets, key)
-		if (spot == true) && (IsEqual(GetValue(market, "spot"), true)) {
+		if (spot == true) && (GetValue(market, "spot") == true) {
 			AddElementToObject(res, GetValue(market, "symbol"), market)
-		} else if !(spot == true) && (!IsEqual(GetValue(market, "spot"), true)) {
+		} else if !(spot == true) && (GetValue(market, "spot") != true) {
 			AddElementToObject(res, GetValue(market, "symbol"), market)
 		}
 	}
@@ -1059,7 +1059,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 	var hasSwap bool = (GetValue(exchange.GetHas(), "swap") != nil) && (!IsEqual(GetValue(exchange.GetHas(), "swap"), false))
 	if providedSymbol != nil {
 		var market any = exchange.Market(SafeStringPtr(providedSymbol))
-		if IsEqual(GetValue(market, "spot"), true) {
+		if GetValue(market, "spot") == true {
 			spotSymbols = []any{providedSymbol}
 		} else {
 			swapSymbols = []any{providedSymbol}
@@ -2994,13 +2994,13 @@ func (this *testMainClass) testExchangeWsStaticallyBody(ch chan ccxt.AsyncResult
 	testName := GetArg(optionalArgs, 0, nil)
 	_ = testName
 	var globalOptions any
-	if IsEqual(GetValue(exchangeData, "options"), nil) {
+	if GetValue(exchangeData, "options") == nil {
 		globalOptions = map[string]any{}
 	} else {
 		globalOptions = GetValue(exchangeData, "options")
 	}
 	var methods any
-	if IsEqual(GetValue(exchangeData, "methods"), nil) {
+	if GetValue(exchangeData, "methods") == nil {
 		methods = map[string]any{}
 	} else {
 		methods = GetValue(exchangeData, "methods")
@@ -5411,7 +5411,7 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	Assert(IsEqual(GetValue(request, "builderId"), builderId), Add(Add(Add("extended - builderId: ", GetValue(request, "builderId")), " different from options: "), builderId))
 	Assert(IsEqual(GetValue(request, "builderFee"), builderFeeRate), Add(Add(Add("extended - builderFee: ", GetValue(request, "builderFee")), " different from options: "), builderFeeRate))
-	Assert(IsEqual(GetValue(request, "fee"), "0.0005"), Add(Add("extended - fee: ", GetValue(request, "fee")), " should stay the base fee, the builder fee is a separate field"))
+	Assert((GetValue(request, "fee") == "0.0005"), Add(Add("extended - fee: ", GetValue(request, "fee")), " should stay the base fee, the builder fee is a separate field"))
 	// params override the fee rate, the builder code stays
 	request = map[string]any{}
 
@@ -5441,7 +5441,7 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(request, "builderFee"), "0.0002"), Add(Add("extended - builderFee: ", GetValue(request, "builderFee")), " does not take the params value 0.0002"))
+	Assert((GetValue(request, "builderFee") == "0.0002"), Add(Add("extended - builderFee: ", GetValue(request, "builderFee")), " does not take the params value 0.0002"))
 	Assert(IsEqual(GetValue(request, "builderId"), builderId), Add(Add("extended - builderId: ", GetValue(request, "builderId")), " changed by a builderFeeRate param"))
 	Assert(!(InOp(request, "builderFeeRate")), "extended - builderFeeRate param leaked into the request")
 	// sandbox: the builder is only attached when passed explicitly in params
@@ -5502,8 +5502,8 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	Assert(IsEqual(GetValue(request, "builderId"), "999"), Add(Add("extended - sandbox builderId: ", GetValue(request, "builderId")), " does not take the params value 999"))
-	Assert(IsEqual(GetValue(request, "builderFee"), "0.0003"), Add(Add("extended - sandbox builderFee: ", GetValue(request, "builderFee")), " does not take the params value 0.0003"))
+	Assert((GetValue(request, "builderId") == "999"), Add(Add("extended - sandbox builderId: ", GetValue(request, "builderId")), " does not take the params value 999"))
+	Assert((GetValue(request, "builderFee") == "0.0003"), Add(Add("extended - sandbox builderFee: ", GetValue(request, "builderFee")), " does not take the params value 0.0003"))
 	if !EvalTruthy(IsSync()) {
 
 		<-Close(exchange)
@@ -6288,7 +6288,7 @@ func (this *testMainClass) testCoinbaseinternationalBody(ch chan ccxt.AsyncResul
 
 	}
 	// the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
-	Assert(!IsEqual(clientOrderId, nil) && IsEqual(StartsWith(clientOrderId, id+"-"), true), Add(Add(Add(Add("clientOrderId ", clientOrderId), " does not start with the brokerId prefix "), id), "-"))
+	Assert((clientOrderId != nil) && IsEqual(StartsWith(clientOrderId, id+"-"), true), Add(Add(Add(Add("clientOrderId ", clientOrderId), " does not start with the brokerId prefix "), id), "-"))
 	if !EvalTruthy(IsSync()) {
 
 		<-Close(exchange)

@@ -95,8 +95,8 @@ func TestClone() {
 	}
 	var simpleClone any = exchange.Clone(simpleOrig)
 	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "x"), 1), "clone A: x")
-	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "y"), "hello"), "clone A: y")
-	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "z"), nil), "clone A: z")
+	assert((ccxt.GetValue(simpleClone, "y") == "hello"), "clone A: y")
+	assert((ccxt.GetValue(simpleClone, "z") == nil), "clone A: z")
 	ccxt.AddElementToObject(simpleClone, "x", 999)
 	ccxt.AddElementToObject(simpleClone, "y", "mutated")
 	assert((simpleOrig["x"] == 1), "clone A: mutating clone must not change original x")
@@ -117,16 +117,16 @@ func TestClone() {
 	// top-level scalar: independent
 	ccxt.AddElementToObject(nestedClone, "top", "cloned")
 	assert((nestedOrig["top"] == "original"), "clone B: top-level scalar independence – original unchanged")
-	assert(ccxt.IsEqual(ccxt.GetValue(nestedClone, "top"), "cloned"), "clone B: top-level scalar independence – clone updated")
+	assert((ccxt.GetValue(nestedClone, "top") == "cloned"), "clone B: top-level scalar independence – clone updated")
 	nestedOrig["top"] = "changed_orig"
-	assert(ccxt.IsEqual(ccxt.GetValue(nestedClone, "top"), "cloned"), "clone B: changing original top must not affect clone")
+	assert((ccxt.GetValue(nestedClone, "top") == "cloned"), "clone B: changing original top must not affect clone")
 	// -------------------------------------------------------------------------
 	// --- test C: cloning an empty object ---
 	var emptyClone any = exchange.Clone(map[string]any{})
 	assert((len(ccxt.ObjectKeys(emptyClone)) == 0), "clone C: cloning empty object gives empty object")
 	ccxt.AddElementToObject(emptyClone, "newKey", "injected")
 	// confirm the operation didn't throw and the value was set
-	assert(ccxt.IsEqual(ccxt.GetValue(emptyClone, "newKey"), "injected"), "clone C: can add key to clone of empty object")
+	assert((ccxt.GetValue(emptyClone, "newKey") == "injected"), "clone C: can add key to clone of empty object")
 	// -------------------------------------------------------------------------
 	// --- test D: cloning an object with undefined values preserves those keys ---
 	var withUndef map[string]any = map[string]any{
@@ -135,9 +135,9 @@ func TestClone() {
 	}
 	var undefClone any = exchange.Clone(withUndef)
 	assert(ccxt.InOp(undefClone, "present"), "clone D: present key must exist in clone")
-	assert(ccxt.IsEqual(ccxt.GetValue(undefClone, "present"), "yes"), "clone D: present value preserved")
+	assert((ccxt.GetValue(undefClone, "present") == "yes"), "clone D: present value preserved")
 	assert(ccxt.InOp(undefClone, "absent"), "clone D: undefined key must still exist in clone")
-	assert(ccxt.IsEqual(ccxt.GetValue(undefClone, "absent"), nil), "clone D: undefined value preserved")
+	assert((ccxt.GetValue(undefClone, "absent") == nil), "clone D: undefined value preserved")
 	// mutate clone – original untouched
 	ccxt.AddElementToObject(undefClone, "present", "no")
 	assert((withUndef["present"] == "yes"), "clone D: mutating clone must not change original")

@@ -780,14 +780,14 @@ func (this *Bitvavo) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 		"channels": channels,
 	}
 	var message map[string]any = this.Extend(request, params)
-	r1 := <-this.WatchMultiple(url, messageHashes, message, messageHashes)
+	r1 := <-this.WatchMultipleList(url, messageHashes, message, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	symboltimeframecandlesVariable := r1.Value
-	symbol := ccxt.GetValue(symboltimeframecandlesVariable, 0)
-	timeframe := ccxt.GetValue(symboltimeframecandlesVariable, 1)
-	candles := ccxt.GetValue(symboltimeframecandlesVariable, 2)
+	symbol := symboltimeframecandlesVariable[0]
+	timeframe := symboltimeframecandlesVariable[1]
+	candles := symboltimeframecandlesVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(candles).GetLimit(symbol, limit)

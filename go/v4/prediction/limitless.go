@@ -1125,7 +1125,7 @@ func (this *Limitless) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionT
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var slug *string = this.SafeString(outcomeObj["info"], "slug")
 	var request map[string]any = map[string]any{
 		"addressOrSlug": slug,
@@ -1435,7 +1435,7 @@ func (this *Limitless) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt
 	var outcomesBySlug map[string]any = map[string]any{}
 	var slugs []string = []string{}
 	for i := 0; i < len(outcomes); i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var slug *string = this.SafeString(outcomeObj["info"], "slug")
 		if slug == nil {
 			panic(ccxt.ExchangeError(this.Id + " fetchTickers() missing slug"))
@@ -1525,7 +1525,7 @@ func (this *Limitless) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var slug *string = this.SafeString(outcomeObj["info"], "slug")
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 	var request map[string]any = map[string]any{
@@ -1604,7 +1604,7 @@ func (this *Limitless) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var slug *string = this.SafeString(outcomeObj["info"], "slug")
 	var request map[string]any = map[string]any{
 		"slug": slug,
@@ -1676,7 +1676,7 @@ func (this *Limitless) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 		asks = append(asks, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
 	}
 	var orderbook map[string]any = map[string]any{
-		"outcome":   this.SafeOutcomeSymbol(outcome, outcomeObj),
+		"outcome":   this.SafeOutcomeSymbol(&outcome, outcomeObj),
 		"bids":      this.SortBy(bids, 0, true),
 		"asks":      this.SortBy(asks, 0),
 		"timestamp": nil,
@@ -1721,7 +1721,7 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var slug *string = this.SafeString(outcomeObj["info"], "slug")
 	var outcomeLabel *string = this.SafeStringUpper(outcomeObj["info"], "outcomeLabel")
 	var interval *string = this.SafeString(this.Timeframes, timeframe, "1d")
@@ -2615,7 +2615,7 @@ func (this *Limitless) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var account map[string]any
 	if 0 < len(accounts) {
 		account, _ = accounts[0].(map[string]any)
@@ -2789,21 +2789,21 @@ func (this *Limitless) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 				if cost != nil {
 					costRequest = cost
 				}
-				makerAmount = this.CostToPredictionPrecision(outcome, costRequest)
+				makerAmount = this.CostToPredictionPrecision(&outcome, costRequest)
 			}
 		} else {
-			makerAmount = this.CostToPredictionPrecision(outcome, amount)
+			makerAmount = this.CostToPredictionPrecision(&outcome, amount)
 		}
 	} else if isMarket {
-		makerAmount = this.AmountToPredictionPrecision(outcome, amount)
+		makerAmount = this.AmountToPredictionPrecision(&outcome, amount)
 	} else {
 		var calculatedCost *string = ccxt.Precise.StringMul(amountString, priceString)
 		if side == "buy" {
-			makerAmount = this.CostToPredictionPrecision(outcome, calculatedCost)
-			takerAmount = this.AmountToPredictionPrecision(outcome, amount)
+			makerAmount = this.CostToPredictionPrecision(&outcome, calculatedCost)
+			takerAmount = this.AmountToPredictionPrecision(&outcome, amount)
 		} else {
-			makerAmount = this.AmountToPredictionPrecision(outcome, amount)
-			takerAmount = this.CostToPredictionPrecision(outcome, calculatedCost)
+			makerAmount = this.AmountToPredictionPrecision(&outcome, amount)
+			takerAmount = this.CostToPredictionPrecision(&outcome, calculatedCost)
 		}
 	}
 	// amounts must be integers (uint256): parseNumber yields a float that the Python EIP-712 encoder rejects

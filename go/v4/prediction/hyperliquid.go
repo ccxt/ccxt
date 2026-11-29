@@ -720,7 +720,7 @@ func (this *Hyperliquid) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var coin *string = this.SafeString(info, "coinName")
 	var request map[string]any = map[string]any{
@@ -784,7 +784,7 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 		}
 		for i := 0; i < len(outcomes); i++ {
 			var requested string = outcomes[i]
-			var requestedOutcomeObj map[string]any = this.SafeOutcome(requested)
+			var requestedOutcomeObj map[string]any = this.SafeOutcome(&requested)
 			var requestedOutcome *string = this.SafeString(requestedOutcomeObj, "outcome", requested)
 			if requestedOutcome != nil {
 				requestedOutcomeSymbols[*requestedOutcome] = true
@@ -985,7 +985,7 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predic
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"type": "l2Book",
@@ -1070,7 +1070,7 @@ func (this *Hyperliquid) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	// markets are keyed by the parent market outcome, not the outcome handle ("MARKET:LABEL")
 	var market map[string]any = this.Market(this.SafeString(outcomeObj, "market"))
 	var info, _ = outcomeObj["info"].(map[string]any)
@@ -1256,7 +1256,7 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 		}
 		for i := 0; i < len(outcomes); i++ {
 			var requested string = outcomes[i]
-			var requestedOutcomeObj map[string]any = this.SafeOutcome(requested)
+			var requestedOutcomeObj map[string]any = this.SafeOutcome(&requested)
 			var requestedOutcome *string = this.SafeString(requestedOutcomeObj, "outcome", requested)
 			if requestedOutcome != nil {
 				requestedOutcomeSymbols[*requestedOutcome] = true
@@ -1317,7 +1317,7 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 			coinPart = str[1:]
 		}
 		var tradeCoin string = "#" + coinPart
-		var outcomeObj map[string]any = this.SafeOutcome(tradeCoin)
+		var outcomeObj map[string]any = this.SafeOutcome(&tradeCoin)
 		if outcomes != nil {
 			var outcomeHandle *string = this.SafeString(outcomeObj, "outcome")
 			var outcomeHandleInRequestedOutcomeSymbols bool
@@ -1545,7 +1545,7 @@ func (this *Hyperliquid) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	// markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
 	// is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
@@ -2262,7 +2262,7 @@ func (this *Hyperliquid) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"type": "recentTrades",

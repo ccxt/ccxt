@@ -319,15 +319,15 @@ func (this *Independentreserve) HandleOrderBook(client ccxt.ClientInterface, mes
 		var storedBids ccxt.IOrderBookSide = orderbook.GetBids()
 		var asksLength int = ccxt.IOrderBookSide.Len(storedAsks)
 		var bidsLength int = ccxt.IOrderBookSide.Len(storedBids)
-		var payload any = ""
+		var payload string = ""
 		for i := 0; i < 10; i++ {
 			if i < bidsLength {
-				payload = ccxt.Add(ccxt.Add(payload, this.ValueToChecksum(this.SafeNumber(storedBids.GetData()[i], 0))), this.ValueToChecksum(this.SafeNumber(storedBids.GetData()[i], 1)))
+				payload = payload + this.ValueToChecksum(this.SafeNumber(storedBids.GetData()[i], 0)) + this.ValueToChecksum(this.SafeNumber(storedBids.GetData()[i], 1))
 			}
 		}
 		for i := 0; i < 10; i++ {
 			if i < asksLength {
-				payload = ccxt.Add(ccxt.Add(payload, this.ValueToChecksum(this.SafeNumber(storedAsks.GetData()[i], 0))), this.ValueToChecksum(this.SafeNumber(storedAsks.GetData()[i], 1)))
+				payload = payload + this.ValueToChecksum(this.SafeNumber(storedAsks.GetData()[i], 0)) + this.ValueToChecksum(this.SafeNumber(storedAsks.GetData()[i], 1))
 			}
 		}
 		var calculatedChecksum int64 = this.Crc32(payload, false)
@@ -344,7 +344,7 @@ func (this *Independentreserve) HandleOrderBook(client ccxt.ClientInterface, mes
 		client.Resolve(orderbook, messageHash)
 	}
 }
-func (this *Independentreserve) ValueToChecksum(value *float64) any {
+func (this *Independentreserve) ValueToChecksum(value *float64) string {
 	// ccxt.ToFixed returns a zero-padded *string* in js but a *number* in
 	// go/c#/java, dropping trailing zeros. decimalToPrecision with
 	// ccxt.PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
@@ -352,7 +352,10 @@ func (this *Independentreserve) ValueToChecksum(value *float64) any {
 	var digits string = strings.Replace(padded, ".", "", 1)
 	// remove leading zeros
 	var result *string = this.NumberToString(this.ParseNumber(digits))
-	return result
+	if result == nil {
+		return ""
+	}
+	return *result
 }
 func (this *Independentreserve) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {
 	var bidAsk []any = this.ParseOrderBookBidAsk(delta, "Price", "Volume")

@@ -458,7 +458,7 @@ func TestCacheSafeCalls() {
 	})
 	// Use direct property access for object attributes
 	var arrayCacheBySymbolByIdHashmap any = arrayCacheBySymbolById.Hashmap
-	Assert(!ccxt.IsEqual(ccxt.GetValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), nil))
+	Assert(ccxt.GetValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT") != nil)
 	Assert(!ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(arrayCacheBySymbolByIdHashmap, "ETH/USDT"), "order2"), nil))
 	var arrayCacheBySymbolByIdData any = exchange.SafeValue(arrayCacheBySymbolById, "Data")
 	var cacheBySymbolByIdData any
@@ -477,7 +477,7 @@ func TestCacheSafeCalls() {
 	})
 	// Use direct property access for object attributes
 	var arrayCacheBySymbolBySideHashmap any = arrayCacheBySymbolBySide.Hashmap
-	Assert(!ccxt.IsEqual(ccxt.GetValue(arrayCacheBySymbolBySideHashmap, "BNB/USDT"), nil))
+	Assert(ccxt.GetValue(arrayCacheBySymbolBySideHashmap, "BNB/USDT") != nil)
 	var arrayCacheBySymbolBySideData any = exchange.SafeValue(arrayCacheBySymbolBySide, "Data")
 	var cacheBySymbolBySideData any
 	if !ccxt.IsEqual(arrayCacheBySymbolBySideData, nil) {

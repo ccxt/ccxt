@@ -131,7 +131,7 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	var checkedTypes []string = []string{"spot", "swap", "future", "option"}
 	for i := 0; i < len(checkedTypes); i++ {
 		var typeVar string = checkedTypes[i]
-		if IsEqual(GetValue(market, typeVar), true) {
+		if GetValue(market, typeVar) == true {
 			Assert((typeVar == GetValue(market, "type")), Add(Add(Add(Add(Add("market.type (", GetValue(market, "type")), ") not equal to \""), typeVar), "\""), logText))
 		}
 	}
@@ -140,7 +140,7 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		var checkedSubTypes []string = []string{"linear", "inverse"}
 		for i := 0; i < len(checkedSubTypes); i++ {
 			var subType string = checkedSubTypes[i]
-			if IsEqual(GetValue(market, subType), true) {
+			if GetValue(market, subType) == true {
 				Assert(IsEqual(subType, GetValue(market, "subType")), Add(Add(Add(Add(Add("market.subType (", GetValue(market, "subType")), ") not equal to \""), subType), "\""), logText))
 			}
 		}
@@ -181,14 +181,14 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		// contract size should be above zero
 		Assert((InOp(skippedProperties, "contractSize")) || ccxt.Precise.StringGt(contractSize, "0"), Add("\"contractSize\" must be > 0 when \"contract\" is true", logText))
 		// settle should be defined
-		Assert((InOp(skippedProperties, "settle")) || (!IsEqual(GetValue(market, "settle"), nil) && !IsEqual(GetValue(market, "settleId"), nil)), Add("\"settle\" & \"settleId\" must be defined when \"contract\" is true", logText))
+		Assert((InOp(skippedProperties, "settle")) || ((GetValue(market, "settle") != nil) && (GetValue(market, "settleId") != nil)), Add("\"settle\" & \"settleId\" must be defined when \"contract\" is true", logText))
 	} else if contract == nil || *contract != true {
 		// linear & inverse needs to be undefined
 		Assert((linear == nil) && (inverse == nil) && (quanto == nil), Add("market linear and inverse (and quanto) must be undefined when \"contract\" is false", logText))
 		// contract size should be undefined
 		Assert((contractSize == nil), Add("\"contractSize\" must be undefined when \"contract\" is false", logText))
 		// settle should be undefined
-		Assert((IsEqual(GetValue(market, "settle"), nil)) && (IsEqual(GetValue(market, "settleId"), nil)), Add("\"settle\" must be undefined when \"contract\" is false", logText))
+		Assert((GetValue(market, "settle") == nil) && (GetValue(market, "settleId") == nil), Add("\"settle\" must be undefined when \"contract\" is false", logText))
 	}
 	// future, swap and option should be mutually exclusive
 	if GetValue(market, "future") == true {
@@ -201,27 +201,27 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	// check specific fields for options & futures
 	if (option != nil && *option == true) || (future != nil && *future == true) {
 		// future or option markets need 'expiry' and 'expiryDatetime'
-		Assert(!IsEqual(GetValue(market, "expiry"), nil), Add("\"expiry\" must be defined when \"future\" is true", logText))
-		Assert(!IsEqual(GetValue(market, "expiryDatetime"), nil), Add("\"expiryDatetime\" must be defined when \"future\" is true", logText))
+		Assert((GetValue(market, "expiry") != nil), Add("\"expiry\" must be defined when \"future\" is true", logText))
+		Assert((GetValue(market, "expiryDatetime") != nil), Add("\"expiryDatetime\" must be defined when \"future\" is true", logText))
 		// expiry datetime should be correct
 		var isoString any = exchange.Iso8601(GetValue(market, "expiry"))
 		Assert(IsEqual(GetValue(market, "expiryDatetime"), isoString), Add(Add(Add(Add(Add("expiryDatetime (\"", GetValue(market, "expiryDatetime")), "\") must be equal to expiry in iso8601 format \""), isoString), "\""), logText))
 		AssertGreater(exchange, skippedProperties, method, market, "expiry", "0")
 		if option != nil && *option == true {
 			// strike should be defined
-			Assert(((InOp(skippedProperties, "strike")) || !IsEqual(GetValue(market, "strike"), nil)), Add("\"strike\" must be defined when \"option\" is true", logText))
+			Assert(((InOp(skippedProperties, "strike")) || (GetValue(market, "strike") != nil)), Add("\"strike\" must be defined when \"option\" is true", logText))
 			AssertGreater(exchange, skippedProperties, method, market, "strike", "0")
 			// optionType should be defined
-			Assert(((InOp(skippedProperties, "optionType")) || !IsEqual(GetValue(market, "optionType"), nil)), Add("\"optionType\" must be defined when \"option\" is true", logText))
+			Assert(((InOp(skippedProperties, "optionType")) || (GetValue(market, "optionType") != nil)), Add("\"optionType\" must be defined when \"option\" is true", logText))
 			AssertInArray(exchange, skippedProperties, method, market, "optionType", []any{"put", "call"})
 		} else {
 			// if not option, then strike and optionType should be undefined
-			Assert(IsEqual(GetValue(market, "strike"), nil), Add("\"strike\" must be undefined when \"option\" is false", logText))
-			Assert(IsEqual(GetValue(market, "optionType"), nil), Add("\"optionType\" must be undefined when \"option\" is false", logText))
+			Assert((GetValue(market, "strike") == nil), Add("\"strike\" must be undefined when \"option\" is false", logText))
+			Assert((GetValue(market, "optionType") == nil), Add("\"optionType\" must be undefined when \"option\" is false", logText))
 		}
 	} else if spot != nil && *spot == true {
 		// otherwise, expiry needs to be undefined
-		Assert((IsEqual(GetValue(market, "expiry"), nil)) && (IsEqual(GetValue(market, "expiryDatetime"), nil)), Add("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market", logText))
+		Assert((GetValue(market, "expiry") == nil) && (GetValue(market, "expiryDatetime") == nil), Add("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market", logText))
 	}
 	// check precisions
 	var precisionKeys []string = ObjectKeys(GetValue(market, "precision"))
@@ -230,7 +230,7 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	for i := 0; i < len(precisionKeys); i++ {
 		var priceOrAmountKey string = precisionKeys[i]
 		// only allow very high priced markets (wher coin costs around 100k) to have a 5$ price tickSize
-		var isExclusivePair bool = IsEqual(GetValue(market, "baseId"), "BTC")
+		var isExclusivePair bool = (GetValue(market, "baseId") == "BTC")
 		var isNonSpot bool = (spot == nil || *spot != true) // such high precision is only allowed in contract markets
 		var isPrice bool = (priceOrAmountKey == "price")
 		var isTickSize5 bool = ccxt.Precise.StringEq("5", exchange.SafeString(GetValue(market, "precision"), priceOrAmountKey))

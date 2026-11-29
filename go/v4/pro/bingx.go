@@ -1177,8 +1177,8 @@ func (this *Bingx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	result := r1.Value
-	var ohlcv any = ccxt.GetValue(result, 2)
+	result, _ := r1.Value.([]any)
+	var ohlcv any = result[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(ohlcv).GetLimit(symbol, limit)
@@ -1649,6 +1649,9 @@ func (this *Bingx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 	}
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("watchPositions", market, params, "swap")
 	subType, paramsSubType := this.HandleSubTypeAndParams("watchPositions", market, paramsMarketType, "linear")
+	if typeVar == nil {
+		panic(ccxt.NotSupported(this.Id + " watchPositions could not resolve the market type"))
+	}
 	if typeVar != nil && *typeVar == "spot" {
 		panic(ccxt.NotSupported(this.Id + " watchPositions is not supported for spot markets"))
 	}
@@ -1664,7 +1667,7 @@ func (this *Bingx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 	}
 	var url string = *baseUrl + "?listenKey=" + *userStreamKey
 	var client ccxt.ClientInterface = this.Client(url)
-	this.SetPositionsCache(client, typeVar, symbolsNormalized)
+	this.SetPositionsCache(client, *typeVar, symbolsNormalized)
 	fetchPositionsSnapshot, paramsFetchPositionsSnapshot := this.HandleOptionBoolAndParams(paramsSubType, "watchPositions", "fetchPositionsSnapshot", true)
 	awaitPositionsSnapshot, _ := this.HandleOptionBoolAndParams(paramsFetchPositionsSnapshot, "watchPositions", "awaitPositionsSnapshot", false)
 	var uuid string = this.Uuid()
@@ -1674,7 +1677,7 @@ func (this *Bingx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 	}
 	if fetchPositionsSnapshot && awaitPositionsSnapshot && (this.Positions == nil) {
 
-		r2 := <-client.Future(ccxt.Add(typeVar, ":fetchPositionsSnapshot"))
+		r2 := <-client.Future(*typeVar + ":fetchPositionsSnapshot")
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -1708,7 +1711,7 @@ func (this *Bingx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(this.Positions, symbolsNormalized, since, limit, true))}
 	return nil
 }
-func (this *Bingx) SetPositionsCache(client ccxt.ClientInterface, typeVar *string, optionalArgs ...any) {
+func (this *Bingx) SetPositionsCache(client ccxt.ClientInterface, typeVar string, optionalArgs ...any) {
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	if this.Positions != nil {
@@ -1716,10 +1719,10 @@ func (this *Bingx) SetPositionsCache(client ccxt.ClientInterface, typeVar *strin
 	}
 	var fetchPositionsSnapshot bool = this.HandleOption("watchPositions", "fetchPositionsSnapshot", true) == true
 	if fetchPositionsSnapshot == true {
-		var messageHash string = *typeVar + ":fetchPositionsSnapshot"
+		var messageHash string = typeVar + ":fetchPositionsSnapshot"
 		if _, ok := client.GetFutures()[messageHash]; !ok {
 			client.Future(messageHash)
-			this.Spawn(this.LoadPositionsSnapshotAsync, client, messageHash, *typeVar)
+			this.Spawn(this.LoadPositionsSnapshotAsync, client, messageHash, typeVar)
 		}
 	} else {
 		this.Positions = ccxt.NewArrayCacheBySymbolBySide()

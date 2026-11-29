@@ -1296,7 +1296,6 @@ func (this *Pacifica) fetchAccountSettingsBody(ch chan AsyncResult[map[string]an
 		panic(r.Err)
 	}
 	var response map[string]any = r.Value
-
 	// {
 	//   "success": true,
 	//   "data": [
@@ -1311,7 +1310,13 @@ func (this *Pacifica) fetchAccountSettingsBody(ch chan AsyncResult[map[string]an
 	//   "error": null,
 	//   "code": null
 	// }
-	ch <- AsyncResult[map[string]any]{Value: this.ParseAccountSettings(this.SafeList(response, "data", []any{}))}
+	var settings []any
+	settings, _ = response["data"].([]any)
+	if settings == nil {
+		settings = []any{}
+	}
+
+	ch <- AsyncResult[map[string]any]{Value: this.ParseAccountSettings(settings)}
 	return nil
 }
 func (this *Pacifica) LoadAccountSettingsAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
@@ -1343,14 +1348,14 @@ func (this *Pacifica) loadAccountSettingsBody(ch chan AsyncResult[bool], optiona
 	}
 	return nil
 }
-func (this *Pacifica) ParseAccountSettings(settings any) map[string]any {
-	var settingsLen int = GetArrayLength(settings)
+func (this *Pacifica) ParseAccountSettings(settings []any) map[string]any {
+	var settingsLen int = len(settings)
 	if settingsLen == 0 {
 		return map[string]any{}
 	}
 	var settingsBySymbol map[string]any = map[string]any{}
 	for i := 0; i < settingsLen; i++ {
-		var setting any = GetValue(settings, i)
+		var setting any = settings[i]
 		var marketId *string = this.SafeString(setting, "symbol")
 		var market MarketInterface = MarketInterfaceFromMap(this.SafeMarket(marketId))
 		var symbol string = market.Symbol
@@ -1694,11 +1699,11 @@ func (this *Pacifica) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes124719 []any = r1.Value
-		if retRes124719 == nil {
+		var retRes124819 []any = r1.Value
+		if retRes124819 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes124719)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes124819)}
 		}
 		return nil
 	}
@@ -1912,11 +1917,11 @@ func (this *Pacifica) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes139219 []any = r1.Value
-		if retRes139219 == nil {
+		var retRes139319 []any = r1.Value
+		if retRes139319 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes139219)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes139319)}
 		}
 		return nil
 	}
@@ -2908,11 +2913,11 @@ func (this *Pacifica) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes211319 []any = r1.Value
-		if retRes211319 == nil {
+		var retRes211419 []any = r1.Value
+		if retRes211419 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes211319)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes211419)}
 		}
 		return nil
 	}
@@ -3341,11 +3346,11 @@ func (this *Pacifica) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes237719 []any = r1.Value
-		if retRes237719 == nil {
+		var retRes237819 []any = r1.Value
+		if retRes237819 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes237719)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes237819)}
 		}
 		return nil
 	}
@@ -3513,14 +3518,14 @@ func (this *Pacifica) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	var lastIdx int = len(sorted)
 	if lastIdx > 0 {
 
-		var sortedDict250836 map[string]any
+		var sortedDict250936 map[string]any
 		if len(sorted) > 0 {
-			sortedDict250836, _ = sorted[0].(map[string]any)
+			sortedDict250936, _ = sorted[0].(map[string]any)
 		}
-		if sortedDict250836 == nil {
-			sortedDict250836 = map[string]any{}
+		if sortedDict250936 == nil {
+			sortedDict250936 = map[string]any{}
 		}
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(sortedDict250836, market)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(sortedDict250936, market)}
 		return nil
 	}
 
@@ -3809,11 +3814,11 @@ func (this *Pacifica) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	data, _ = response["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		dataDict275055, _ := data[i].(map[string]any)
-		if dataDict275055 == nil {
-			dataDict275055 = map[string]any{}
+		dataDict275155, _ := data[i].(map[string]any)
+		if dataDict275155 == nil {
+			dataDict275155 = map[string]any{}
 		}
-		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict275055, nil))
+		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict275155, nil))
 		result = append(result, parsedPosition)
 	}
 
@@ -4389,11 +4394,11 @@ func (this *Pacifica) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes311219 []any = r1.Value
-		if retRes311219 == nil {
+		var retRes311319 []any = r1.Value
+		if retRes311319 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes311219)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes311319)}
 		}
 		return nil
 	}
@@ -4707,11 +4712,11 @@ func (this *Pacifica) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHisto
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes333119 []any = r1.Value
-		if retRes333119 == nil {
+		var retRes333219 []any = r1.Value
+		if retRes333219 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes333119)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes333219)}
 		}
 		return nil
 	}
@@ -5274,16 +5279,16 @@ func (this *Pacifica) Sign(path string, optionalArgs ...any) map[string]any {
 	if this.HandleOption("sign", "apiKey") != nil {
 		headersValue["PF-API-KEY"] = this.Options["apiKey"]
 	}
-	var literal372615 map[string]any = map[string]any{
+	var literal372715 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersValue,
 	}
 	if requestBody != nil {
-		literal372615["body"] = *requestBody
+		literal372715["body"] = *requestBody
 	}
-	return literal372615
+	return literal372715
 }
 func (this *Pacifica) CalculateRateLimiterCost(api []string, method string, path string, params any, optionalArgs ...any) any {
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})

@@ -2028,7 +2028,7 @@ func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		"latestBlockHeight": lastBlockHeight,
 	})
 	orderRequestResSlot0, orderRequestResSlot1 := this.CreateOrderRequest(symbol, typeVar, side, amount, price, newParams)
-	var orderId *string = SafeStringPtr(orderRequestResSlot0)
+	var orderId *string = &orderRequestResSlot0
 	orderRequest := orderRequestResSlot1
 	var chainName *string = this.SafeString(this.Options, "chainName")
 	var privateKey string = *this.SafeString(credentials, "privateKey", "")

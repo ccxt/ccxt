@@ -4863,7 +4863,11 @@ func (this *Bitfinex) fetchOpenInterestsBody(ch chan AsyncResult[map[string]Open
 	for i := 0; i < len(interestRows); i++ {
 		var interestSymbol *string = this.SafeSymbol(this.SafeString(this.SafeList(interestRows, i, []any{}), 0), nil, nil, "swap")
 		if interestSymbol != nil {
-			openInterests[*interestSymbol] = OpenInterestToMap(this.ParseOpenInterestRow(this.SafeList(interestRows, i, []any{})))
+			var interestRow, _ = interestRows[i].([]any)
+			if interestRow == nil {
+				interestRow = []any{}
+			}
+			openInterests[*interestSymbol] = OpenInterestToMap(this.ParseOpenInterestRow(interestRow))
 		}
 	}
 
@@ -4993,11 +4997,11 @@ func (this *Bitfinex) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes363319 []any = r1.Value
-		if retRes363319 == nil {
+		var retRes363419 []any = r1.Value
+		if retRes363419 == nil {
 			ch <- AsyncResult[[]OpenInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes363319)}
+			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes363419)}
 		}
 		return nil
 	}
@@ -5050,14 +5054,18 @@ func (this *Bitfinex) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInt
 	var interests []any = []any{}
 	var historyRows []any = this.ToArray(response)
 	for i := 0; i < len(historyRows); i++ {
-		interests = append(interests, OpenInterestToMap(this.ParseOpenInterestRow(this.SafeList(historyRows, i, []any{}), market)))
+		var historyRow, _ = historyRows[i].([]any)
+		if historyRow == nil {
+			historyRow = []any{}
+		}
+		interests = append(interests, OpenInterestToMap(this.ParseOpenInterestRow(historyRow, market)))
 	}
 	var sortedInterests []any = this.SortBy(interests, "timestamp")
 
 	ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(this.FilterBySymbolSinceLimit(sortedInterests, this.SafeString(market, "symbol"), since, limit))}
 	return nil
 }
-func (this *Bitfinex) ParseOpenInterestRow(interest any, optionalArgs ...any) OpenInterest {
+func (this *Bitfinex) ParseOpenInterestRow(interest []any, optionalArgs ...any) OpenInterest {
 	//
 	// fetchOpenInterest:
 	//
@@ -5118,7 +5126,7 @@ func (this *Bitfinex) ParseOpenInterestRow(interest any, optionalArgs ...any) Op
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var interestLength int = GetArrayLength(interest)
+	var interestLength int = len(interest)
 	var openInterestIndex int
 	if interestLength == 23 {
 		openInterestIndex = 17
@@ -5178,11 +5186,11 @@ func (this *Bitfinex) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes377719 []any = r1.Value
-		if retRes377719 == nil {
+		var retRes377919 []any = r1.Value
+		if retRes377919 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes377719)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes377919)}
 		}
 		return nil
 	}

@@ -310,9 +310,9 @@ func (this *Opinion) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOu
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		if this.HasOutcome(outcomeSymbol) {
+		if this.HasOutcome(&outcomeSymbol) {
 
-			ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
+			ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.SafeOutcome(&outcomeSymbol))}
 			return nil
 		}
 	}
@@ -955,7 +955,7 @@ func (this *Opinion) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 	var outcomesLength int = len(outcomes)
 	var promises []any = []any{}
 	for i := 0; i < outcomesLength; i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 		promises = append(promises, this.OpinionPublicGetTokenLatestPrice(this.Extend(map[string]any{
 			"token_id": tokenId,
@@ -972,7 +972,7 @@ func (this *Opinion) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 	var responses []any = r1.Value
 	var result map[string]any = map[string]any{}
 	for i := 0; i < outcomesLength; i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var priceIndex int64 = int64(i) * 2
 		var priceResponse any = this.SafeDict(responses, priceIndex)
 		var bookResponse any = this.SafeDict(responses, priceIndex+1)
@@ -1053,7 +1053,7 @@ func (this *Opinion) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		result = map[string]any{}
 	}
 	var timestamp *int64 = this.SafeInteger(result, "timestamp")
-	var orderbook map[string]any = this.ParseOrderBook(result, this.SafeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size")
+	var orderbook map[string]any = this.ParseOrderBook(result, this.SafeOutcomeSymbol(&outcome, outcomeObj), timestamp, "bids", "asks", "price", "size")
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(orderbook, outcomeObj))}
 	return nil
@@ -2212,7 +2212,7 @@ func (this *Opinion) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		outcomesList = outcomes
 	}
 	for i := 0; i < len(outcomesList); i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomesList[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomesList[i])
 		var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 		if tokenId != nil {
 			wantedTokenIds[*tokenId] = true
@@ -2675,7 +2675,7 @@ func (this *Opinion) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	}
 	var info map[string]any = r.Value.Info
 	var marketId *int64 = this.SafeInteger(info, "marketId")
-	var sym *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var sym *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	var channel string = "market.depth.diff"
 	var messageHash *string = nil
 	if sym != nil {
@@ -2816,7 +2816,7 @@ func (this *Opinion) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 	}
 	var info map[string]any = r.Value.Info
 	var marketId *int64 = this.SafeInteger(info, "marketId")
-	var sym *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var sym *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	var messageHash *string = nil
 	if sym != nil {
 		messageHashValue := "ticker::" + *sym
@@ -2904,7 +2904,7 @@ func (this *Opinion) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionT
 	}
 	var info map[string]any = r.Value.Info
 	var marketId *int64 = this.SafeInteger(info, "marketId")
-	var sym *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var sym *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	var messageHash *string = nil
 	if sym != nil {
 		messageHashValue := "trades::" + *sym

@@ -1732,14 +1732,14 @@ func (this *Aster) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.Omit(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultipleList(url, messageHashes, this.Extend(request, this.Omit(paramsCallerMethodName, "callerMethodName")), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	symboltimeframestoredVariable := r1.Value
-	symbol := ccxt.GetValue(symboltimeframestoredVariable, 0)
-	timeframe := ccxt.GetValue(symboltimeframestoredVariable, 1)
-	stored := ccxt.GetValue(symboltimeframestoredVariable, 2)
+	symbol := symboltimeframestoredVariable[0]
+	timeframe := symboltimeframestoredVariable[1]
+	stored := symboltimeframestoredVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(stored).GetLimit(symbol, limit)

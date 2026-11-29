@@ -792,7 +792,9 @@ func (this *Htx) HandleOrderBookSnapshot(client ccxt.ClientInterface, message ma
 			}
 			snapshot["nonce"] = nonce
 			var snapshotTimestamp *int64 = this.SafeInteger(message, "ts")
-			subscription["lastTimestamp"] = snapshotTimestamp
+			if snapshotTimestamp != nil {
+				subscription["lastTimestamp"] = snapshotTimestamp
+			}
 			var snapshotLimit *int64 = this.SafeInteger(subscription, "limit")
 			var snapshotOrderBook ccxt.OrderBookInterface = this.OrderBook(snapshot, snapshotLimit)
 			client.Resolve(snapshotOrderBook, id)
@@ -1925,7 +1927,7 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		side = this.SafeString2(order, "direction", "side")
 	}
 	var cost *string = this.SafeString2(order, "orderValue", "trade_turnover")
-	var literal154531 map[string]any = map[string]any{
+	var literal154731 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
@@ -1953,9 +1955,9 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		"stopLossPrice":      this.SafeString2(order, "sl_trigger_price", "sl_order_price"),
 	}
 	if typeVar != nil {
-		literal154531["type"] = *typeVar
+		literal154731["type"] = *typeVar
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal154531, marketResolved))
+	return ccxt.OrderToMap(this.SafeOrder(literal154731, marketResolved))
 }
 func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[string]any {
 	// spot private wrapped trade
@@ -2006,7 +2008,7 @@ func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[
 		}
 		takerOrMaker = &takerOrMakerStr
 	}
-	var literal161531 map[string]any = map[string]any{
+	var literal161731 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -2022,9 +2024,9 @@ func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[
 		"fee":          nil,
 	}
 	if side != nil {
-		literal161531["side"] = *side
+		literal161731["side"] = *side
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal161531, marketValue))
+	return ccxt.TradeToMap(this.SafeTrade(literal161731, marketValue))
 }
 
 /**
@@ -2270,11 +2272,11 @@ func (this *Htx) HandlePositions(client ccxt.ClientInterface, message map[string
 	var isolatedPositions []any = []any{}
 	var timestamp *int64 = this.SafeInteger(message, "ts")
 	for i := 0; i < len(rawPositions); i++ {
-		rawPositionsDict181049, _ := rawPositions[i].(map[string]any)
-		if rawPositionsDict181049 == nil {
-			rawPositionsDict181049 = map[string]any{}
+		rawPositionsDict181249, _ := rawPositions[i].(map[string]any)
+		if rawPositionsDict181249 == nil {
+			rawPositionsDict181249 = map[string]any{}
 		}
-		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict181049))
+		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict181249))
 		position["timestamp"] = timestamp
 		position["datetime"] = this.Iso8601(timestamp)
 		var marginMode *string = this.SafeStringLower(position, "marginMode", defaultMarginMode)
@@ -3473,7 +3475,7 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"currency": feeCurrency,
 		}
 	}
-	var literal288331 map[string]any = map[string]any{
+	var literal288531 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -3489,9 +3491,9 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"fee":          fee,
 	}
 	if typeVar != nil {
-		literal288331["type"] = *typeVar
+		literal288531["type"] = *typeVar
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal288331, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal288531, marketResolved))
 }
 func (this *Htx) GetUrlByMarketType(typeVar any, optionalArgs ...any) any {
 	var isLinear bool = ccxt.GetArgBool(optionalArgs, 0, true)

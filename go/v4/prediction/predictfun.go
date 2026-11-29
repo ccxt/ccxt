@@ -1433,7 +1433,7 @@ func (this *Predictfun) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predict
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"id": this.SafeString(info, "marketId"),
@@ -1470,7 +1470,7 @@ func (this *Predictfun) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predict
 	// The outcome lables are not the same as the outcome indexSet values, so we need to check the indexSet to determine which outcome is being requested
 	var indexSet *int64 = this.SafeInteger(info, "indexSet")
 	var isYesOutcome bool = (indexSet != nil && *indexSet == 1)
-	var outcomeSymbol *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var outcomeSymbol *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	// the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
 	if isYesOutcome {
 		var yesOrderbook map[string]any = this.ParseOrderBook(data, outcomeSymbol, timestamp, "bids", "asks", 0, 1)
@@ -1533,7 +1533,7 @@ func (this *Predictfun) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"id": this.SafeString(info, "marketId"),
@@ -1809,7 +1809,7 @@ func (this *Predictfun) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"marketId": this.SafeString(info, "marketId"),
@@ -2286,7 +2286,7 @@ func (this *Predictfun) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
 	if tokenId == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " createOrder() could not resolve the on chain token id of " + outcome))
@@ -2627,7 +2627,7 @@ func (this *Predictfun) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	// scope the call to the outcome's market so the wallet's other positions are not paged through
 	var request map[string]any = map[string]any{
@@ -3622,7 +3622,7 @@ func (this *Predictfun) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBo
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var marketId *string = this.SafeString(info, "marketId")
 	if marketId == nil {
@@ -3689,7 +3689,7 @@ func (this *Predictfun) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], out
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var marketId *string = this.SafeString(info, "marketId")
 	if marketId == nil {

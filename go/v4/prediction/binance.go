@@ -1001,7 +1001,7 @@ func (this *Binance) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"marketId": this.SafeString(info, "marketId"),
@@ -1116,7 +1116,7 @@ func (this *Binance) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 	var result map[string]any = map[string]any{}
 	var outcomesLength int = len(outcomes)
 	for i := 0; i < outcomesLength; i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var info, _ = outcomeObj["info"].(map[string]any)
 		var marketId *string = this.SafeString(info, "marketId")
 		if marketId == nil {
@@ -1173,7 +1173,7 @@ func (this *Binance) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"vendor":   this.SafeString(info, "vendor", this.SafeString(this.Options, "defaultVendor")),
@@ -1196,7 +1196,7 @@ func (this *Binance) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	//     }
 	//
 	var timestamp *int64 = this.SafeInteger(response, "timestamp")
-	var orderbook map[string]any = this.ParseOrderBook(response, this.SafeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size")
+	var orderbook map[string]any = this.ParseOrderBook(response, this.SafeOutcomeSymbol(&outcome, outcomeObj), timestamp, "bids", "asks", "price", "size")
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(orderbook, outcomeObj))}
 	return nil
@@ -1654,7 +1654,7 @@ func (this *Binance) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if outcomes != nil {
 		for i := 0; i < len(outcomes); i++ {
 			var requested string = outcomes[i]
-			var requestedOutcomeObj map[string]any = this.SafeOutcome(requested)
+			var requestedOutcomeObj map[string]any = this.SafeOutcome(&requested)
 			var requestedOutcome *string = this.SafeString(requestedOutcomeObj, "outcome", requested)
 			if requestedOutcome != nil {
 				requestedOutcomeSymbols[*requestedOutcome] = true
@@ -1779,7 +1779,7 @@ func (this *Binance) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.PredictionP
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		outcomeObj = this.Outcome(outcome)
+		outcomeObj = this.Outcome(&outcome)
 		var market map[string]any = this.Market(this.SafeString(outcomeObj, "market"))
 		request["marketTopicId"] = this.SafeString(market["info"], "marketTopicId")
 	}
@@ -2277,7 +2277,7 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	// markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
 	// is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")

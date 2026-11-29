@@ -476,44 +476,44 @@ func (this *PredictionExchange) GetEvent(eventIdOrSlug string) any {
 	}
 	panic(BadSymbol(this.Id + " has no cached event " + eventIdOrSlug + " - call fetchEvents ({ 'query': ... }) first"))
 }
-func (this *PredictionExchange) Outcome(outcomeSymbol any) map[string]any {
-	if IsEqual(outcomeSymbol, nil) {
+func (this *PredictionExchange) Outcome(outcomeSymbol *string) map[string]any {
+	if outcomeSymbol == nil {
 		panic(ArgumentsRequired(this.Id + " outcome() requires an outcomeSymbol argument"))
 	}
 	if (this.Outcomes == nil) || this.IsEmpty(this.Outcomes) {
 		panic(ExchangeError(this.Id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first"))
 	}
-	if InOp(this.Outcomes, outcomeSymbol) {
+	if _, ok := this.Outcomes[*outcomeSymbol]; ok {
 		return MapTyped(this.SafeValue(this.Outcomes, outcomeSymbol))
 	}
-	if (this.Outcomes_by_id != nil) && (InOp(this.Outcomes_by_id, outcomeSymbol)) {
+	if _, ok := this.Outcomes_by_id[*outcomeSymbol]; (this.Outcomes_by_id != nil) && ok {
 		return MapTyped(this.SafeValue(this.Outcomes_by_id, outcomeSymbol))
 	}
-	panic(BadSymbol(Add(Add(this.Id+" does not have outcome ", outcomeSymbol), " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first")))
+	panic(BadSymbol(this.Id + " does not have outcome " + *outcomeSymbol + " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first"))
 }
-func (this *PredictionExchange) HasOutcome(outcomeIdOrSymbol any) bool {
+func (this *PredictionExchange) HasOutcome(outcomeIdOrSymbol *string) bool {
 	// sync cache-only membership probe — never throws and never fetches. this is the predicate
 	// behind loadOutcome's fast path and loadOutcomes' miss filter; safeOutcome (stub on miss)
 	// and outcome (throws on miss) are the accessors
-	if IsEqual(outcomeIdOrSymbol, nil) {
+	if outcomeIdOrSymbol == nil {
 		return false
 	}
-	if (this.Outcomes != nil) && (InOp(this.Outcomes, outcomeIdOrSymbol)) {
+	if _, ok := this.Outcomes[*outcomeIdOrSymbol]; (this.Outcomes != nil) && ok {
 		return true
 	}
-	if (this.Outcomes_by_id != nil) && (InOp(this.Outcomes_by_id, outcomeIdOrSymbol)) {
+	if _, ok := this.Outcomes_by_id[*outcomeIdOrSymbol]; (this.Outcomes_by_id != nil) && ok {
 		return true
 	}
 	return false
 }
-func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol any, optionalArgs ...any) map[string]any {
+func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol *string, optionalArgs ...any) map[string]any {
 	market := GetArg(optionalArgs, 0, nil)
 	_ = market
-	if !IsEqual(outcomeIdOrSymbol, nil) {
-		if (this.Outcomes != nil) && (InOp(this.Outcomes, outcomeIdOrSymbol)) {
+	if outcomeIdOrSymbol != nil {
+		if _, ok := this.Outcomes[*outcomeIdOrSymbol]; (this.Outcomes != nil) && ok {
 			return MapTyped(this.SafeValue(this.Outcomes, outcomeIdOrSymbol))
 		}
-		if (this.Outcomes_by_id != nil) && (InOp(this.Outcomes_by_id, outcomeIdOrSymbol)) {
+		if _, ok := this.Outcomes_by_id[*outcomeIdOrSymbol]; (this.Outcomes_by_id != nil) && ok {
 			return MapTyped(this.SafeValue(this.Outcomes_by_id, outcomeIdOrSymbol))
 		}
 	}
@@ -531,7 +531,7 @@ func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol any, optionalArgs 
 	}
 	return outcomeObjValue
 }
-func (this *PredictionExchange) SafeOutcomeSymbol(outcomeIdOrSymbol any, optionalArgs ...any) *string {
+func (this *PredictionExchange) SafeOutcomeSymbol(outcomeIdOrSymbol *string, optionalArgs ...any) *string {
 	// outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
 	// handing it to safeOutcome (whose fallback slot is a Market)
 	outcomeObj := GetArg(optionalArgs, 0, nil)
@@ -850,7 +850,7 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 		if (loadAll != nil && *loadAll) && !wasWarm && !(reload == true) {
 			var coldMiss bool = false
 			for i := 0; i < len(outcomes); i++ {
-				if !this.HasOutcome(outcomes[i]) {
+				if !this.HasOutcome(&outcomes[i]) {
 					coldMiss = true
 				}
 			}
@@ -864,7 +864,7 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 		}
 		var missing []string = []string{}
 		for i := 0; i < len(outcomes); i++ {
-			if (reload == true) || !this.HasOutcome(outcomes[i]) {
+			if (reload == true) || !this.HasOutcome(&outcomes[i]) {
 				missing = append(missing, outcomes[i])
 			}
 		}
@@ -1086,9 +1086,9 @@ func (this *PredictionExchange) fetchOutcomeBody(ch chan AsyncResult[PredictionO
 			}(this)
 
 		}
-		if this.HasOutcome(outcomeSymbol) {
+		if this.HasOutcome(&outcomeSymbol) {
 
-			ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
+			ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(&outcomeSymbol))}
 			return nil
 		}
 	}
@@ -2282,17 +2282,17 @@ func (this *PredictionExchange) FilterByOutcomesSinceLimit(array any, optionalAr
 	var result any = this.FilterByArray(array, "outcome", outcomes, false)
 	return this.FilterBySinceLimit(result, since, limit, "timestamp", tail)
 }
-func (this *PredictionExchange) AmountToPredictionPrecision(outcome any, amount any) any {
+func (this *PredictionExchange) AmountToPredictionPrecision(outcome *string, amount any) any {
 	var outcomeObj map[string]any = this.Outcome(outcome)
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	return this.AmountToPrecision(marketSymbol, amount)
 }
-func (this *PredictionExchange) PriceToPredictionPrecision(outcome any, price any) any {
+func (this *PredictionExchange) PriceToPredictionPrecision(outcome *string, price any) any {
 	var outcomeObj map[string]any = this.Outcome(outcome)
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	return this.PriceToPrecision(marketSymbol, price)
 }
-func (this *PredictionExchange) CostToPredictionPrecision(outcome any, cost any) any {
+func (this *PredictionExchange) CostToPredictionPrecision(outcome *string, cost any) any {
 	var outcomeObj map[string]any = this.Outcome(outcome)
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	return this.CostToPrecision(marketSymbol, cost)
@@ -2501,7 +2501,7 @@ func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResul
 			panic(r.Err)
 		}
 		receipt := r.Value
-		if !IsEqual(receipt, nil) {
+		if receipt != nil {
 
 			var resolved map[string]any
 			switch resolvedBox := receipt.(type) {

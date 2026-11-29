@@ -1036,9 +1036,9 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	var symbol *string = this.SafeString(subscription, "symbol")
 	var timeframe *string = this.SafeString(subscription, "timeframe")
 	var market map[string]any = this.SafeMarket(marketId)
-	var stored any
+	var stored ccxt.WsArrayCache
 	if symbol != nil && timeframe != nil {
-		stored = this.Ohlcvs[*symbol][*timeframe]
+		stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
 	}
 	if stored == nil {
 		return
@@ -1066,7 +1066,7 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 		}
 	}
 	// the live candles built from smd before the history arrived are kept only when they are newer than the history
-	for i := 0; i < ccxt.GetArrayLength(stored); i++ {
+	for i := 0; i < len(stored.ToArray()); i++ {
 		var candle any = ccxt.GetValue(stored, i)
 		var candleTimestamp int64 = *this.SafeInteger(candle, 0, 0)
 		if (lastHistoryTimestamp == nil) || (candleTimestamp > *lastHistoryTimestamp) {
@@ -1190,10 +1190,11 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 	}
 	for i := 0; i < len(timeframes); i++ {
 		var timeframe string = timeframes[i]
-		var stored any = ohlcvsBySymbol[timeframe]
+		var stored ccxt.WsArrayCache
+		stored, _ = ohlcvsBySymbol[timeframe].(ccxt.WsArrayCache)
 		var duration int64 = this.ParseTimeframe(timeframe) * 1000
 		var candleTimestamp int64 = this.ParseToInt(float64(*timestamp)/float64(duration)) * duration
-		var length int = ccxt.GetArrayLength(stored)
+		var length int = len(stored.ToArray())
 		var candle any = nil
 		if length > 0 {
 			var lastCandle any = ccxt.GetValue(stored, length-1)
@@ -1205,7 +1206,7 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 			}
 		}
 		if candle == nil {
-			stored.(ccxt.Appender).Append([]any{candleTimestamp, price, price, price, price, size})
+			stored.Append([]any{candleTimestamp, price, price, price, price, size})
 		} else {
 			var high *float64 = price
 			var prevHigh *float64 = this.SafeNumber(candle, 2)
@@ -1218,7 +1219,7 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 				low = prevLow
 			}
 			var volume any = this.Sum(this.SafeNumber(candle, 5), size)
-			stored.(ccxt.Appender).Append([]any{candleTimestamp, this.SafeNumber(candle, 1), high, low, price, volume})
+			stored.Append([]any{candleTimestamp, this.SafeNumber(candle, 1), high, low, price, volume})
 		}
 		client.Resolve(stored, "ohlcv::"+symbol+"::"+timeframe)
 	}

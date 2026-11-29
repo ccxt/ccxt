@@ -1225,15 +1225,21 @@ func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 	}
 	if _, ok := this.Balance["info"]; !ok {
 		this.Balance["info"] = ccxt.GetValue(response, "info")
-		if ptrValue := this.SafeInteger(response, "timestamp"); ptrValue != nil {
-			this.Balance["timestamp"] = *ptrValue
-		} else {
-			this.Balance["timestamp"] = nil
+		var snapshotTimestamp *int64 = this.SafeInteger(response, "timestamp")
+		if snapshotTimestamp != nil {
+			if snapshotTimestamp != nil {
+				this.Balance["timestamp"] = *snapshotTimestamp
+			} else {
+				this.Balance["timestamp"] = nil
+			}
 		}
-		if ptrValue := this.SafeString(response, "datetime"); ptrValue != nil {
-			this.Balance["datetime"] = *ptrValue
-		} else {
-			this.Balance["datetime"] = nil
+		var snapshotDatetime *string = this.SafeString(response, "datetime")
+		if snapshotDatetime != nil {
+			if snapshotDatetime != nil {
+				this.Balance["datetime"] = *snapshotDatetime
+			} else {
+				this.Balance["datetime"] = nil
+			}
 		}
 	}
 	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
@@ -1582,8 +1588,8 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 						previousOrder["trades"] = []any{}
 					}
 				}
-				if retRes104620, ok := previousOrder["trades"].([]any); ok {
-					previousOrder["trades"] = append(retRes104620, trade)
+				if retRes105220, ok := previousOrder["trades"].([]any); ok {
+					previousOrder["trades"] = append(retRes105220, trade)
 				}
 				if previousOrder != nil {
 					if ptrValue := this.SafeInteger(trade, "timestamp"); ptrValue != nil {
@@ -1787,11 +1793,11 @@ func (this *Poloniex) HandleTicker(client ccxt.ClientInterface, message map[stri
 	for i := 0; i < len(data); i++ {
 		var marketId *string = this.SafeString(data[i], "symbol")
 		if marketId != nil {
-			dataDict120749, _ := data[i].(map[string]any)
-			if dataDict120749 == nil {
-				dataDict120749 = map[string]any{}
+			dataDict121349, _ := data[i].(map[string]any)
+			if dataDict121349 == nil {
+				dataDict121349 = map[string]any{}
 			}
-			var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict120749))
+			var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict121349))
 			var symbol *string = this.SafeString(ticker, "symbol")
 			if symbol != nil {
 				this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)

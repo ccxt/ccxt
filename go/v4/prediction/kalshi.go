@@ -570,7 +570,7 @@ func (this *Kalshi) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOut
 			// whole cache — on-demand fetchOutcome (loadAllOutcomes false) is the hot path here
 			this.IndexMarketOutcomes(parsed)
 
-			ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.Outcome(outcomeSymbol))}
+			ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.Outcome(&outcomeSymbol))}
 			return nil
 		}
 	} else {
@@ -615,9 +615,9 @@ func (this *Kalshi) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOut
 				}(this)
 
 			}
-			if this.HasOutcome(outcomeSymbol) {
+			if this.HasOutcome(&outcomeSymbol) {
 
-				ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
+				ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.SafeOutcome(&outcomeSymbol))}
 				return nil
 			}
 		}
@@ -706,7 +706,7 @@ func (this *Kalshi) fetchOutcomesBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 	}
 	for i := 0; i < outcomeSymbolsLength; i++ {
 		var pendingSymbol string = outcomeSymbols[i]
-		if !this.HasOutcome(pendingSymbol) {
+		if !this.HasOutcome(&pendingSymbol) {
 
 			r1 := <-this.FetchOutcomeAsync(pendingSymbol)
 			if r1.Err != nil {
@@ -1020,7 +1020,7 @@ func (this *Kalshi) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 	var request map[string]any = map[string]any{
 		"ticker": ticker,
@@ -1158,7 +1158,7 @@ func (this *Kalshi) fetchOpenInterestBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 	var request map[string]any = map[string]any{
 		"ticker": ticker,
@@ -1388,7 +1388,7 @@ func (this *Kalshi) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var outcomesByTicker map[string]any = map[string]any{}
 	var tickers []string = []string{}
 	for i := 0; i < len(outcomes); i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 		if ticker == nil {
 			continue
@@ -1484,7 +1484,7 @@ func (this *Kalshi) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 	var isNo bool = (this.SafeString(outcomeObj, "label") != nil && *this.SafeString(outcomeObj, "label") == "NO")
 	var request map[string]any = map[string]any{
@@ -1615,7 +1615,7 @@ func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 	var seriesTicker *string = this.SafeString(outcomeObj["info"], "seriesTicker", ticker)
 	var periodMin *int64 = this.SafeInteger(this.Timeframes, timeframe)
@@ -1806,7 +1806,7 @@ func (this *Kalshi) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 	var request map[string]any = map[string]any{
 		"ticker": ticker,
@@ -2182,7 +2182,7 @@ func (this *Kalshi) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		panic(ccxt.ExchangeError(this.Id + " fetchPositions() missing outcomes"))
 	}
 	for i := 0; i < len(outcomes); i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var outcomeInfo, _ = outcomeObj["info"].(map[string]any)
 		var marketTicker *string = this.SafeString(outcomeInfo, "ticker")
 		if marketTicker != nil {
@@ -2297,11 +2297,10 @@ func (this *Kalshi) ParseSettlement(settlement map[string]any, optionalArgs ...a
 	}
 	var tickerMissing bool = (ticker == nil)
 	var useHeldYesTicker bool = (heldYes || tickerMissing)
-	var heldTicker any = nil
-	if useHeldYesTicker {
-		heldTicker = ticker
-	} else {
-		heldTicker = (*ticker + "-NO")
+	var heldTicker *string = ticker
+	if !useHeldYesTicker {
+		heldTickerStr := *this.SafeString(settlement, "ticker", "") + "-NO"
+		heldTicker = &heldTickerStr
 	}
 	var mkt map[string]any = this.SafeOutcome(heldTicker, market)
 	// which leg won; market_result is yes or no
@@ -2705,7 +2704,7 @@ func (this *Kalshi) ParsePredictionOrder(order map[string]any, optionalArgs ...a
 		remaining = (*amount - *filled)
 	}
 	var ts *int64 = this.Parse8601(this.SafeString(order, "created_time"))
-	var literal193841 map[string]any = map[string]any{
+	var literal193641 map[string]any = map[string]any{
 		"id":                 id,
 		"clientOrderId":      this.SafeString(order, "client_order_id"),
 		"info":               order,
@@ -2733,9 +2732,9 @@ func (this *Kalshi) ParsePredictionOrder(order map[string]any, optionalArgs ...a
 		"trades":             []any{},
 	}
 	if side != nil {
-		literal193841["side"] = *side
+		literal193641["side"] = *side
 	}
-	return this.SafePredictionOrder(literal193841, mkt)
+	return this.SafePredictionOrder(literal193641, mkt)
 }
 
 /**
@@ -2790,7 +2789,7 @@ func (this *Kalshi) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var ticker *string = this.SafeString(outcomeObj["info"], "ticker")
 	var isNo bool = (this.SafeString(outcomeObj, "label") != nil && *this.SafeString(outcomeObj, "label") == "NO")
 	var isBuy bool = (side == "buy")
@@ -3056,11 +3055,11 @@ func (this *Kalshi) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			}
 			// the DELETE body is minimal — parse the already-fetched resting order instead, which
 			// carries the true side/outcome/price/count, then mark it canceled
-			restingOrdersDict217058, _ := restingOrders[i].(map[string]any)
-			if restingOrdersDict217058 == nil {
-				restingOrdersDict217058 = map[string]any{}
+			restingOrdersDict216858, _ := restingOrders[i].(map[string]any)
+			if restingOrdersDict216858 == nil {
+				restingOrdersDict216858 = map[string]any{}
 			}
-			var parsed map[string]any = this.ParsePredictionOrder(restingOrdersDict217058)
+			var parsed map[string]any = this.ParsePredictionOrder(restingOrdersDict216858)
 			parsed["status"] = "canceled"
 			canceledOrders = append(canceledOrders, parsed)
 		}
@@ -3687,7 +3686,7 @@ func (this *Kalshi) ParseEvent(rawEvent map[string]any) map[string]any {
 	if created == nil {
 		created = earliestCreated
 	}
-	var literal262128 map[string]any = map[string]any{
+	var literal261928 map[string]any = map[string]any{
 		"id":                    ticker,
 		"slug":                  ticker,
 		"event":                 nil,
@@ -3710,9 +3709,9 @@ func (this *Kalshi) ParseEvent(rawEvent map[string]any) map[string]any {
 		"info":                  rawEvent,
 	}
 	if eventSlug != nil {
-		literal262128["event"] = *eventSlug
+		literal261928["event"] = *eventSlug
 	}
-	return this.Extend(literal262128)
+	return this.Extend(literal261928)
 }
 
 /**

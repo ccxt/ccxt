@@ -314,11 +314,11 @@ func (this *Binance) GetFutureWsCategory(channel string) string {
 	}
 	return "market"
 }
-func (this *Binance) GetPrivateWsUrl(typeVar any, listenKey *string) string {
+func (this *Binance) GetPrivateWsUrl(typeVar string, listenKey *string) string {
 	if listenKey == nil {
 		panic(ccxt.AuthenticationError(this.Id + " getPrivateWsUrl() requires a listenKey from authenticate()"))
 	}
-	if ccxt.IsEqual(typeVar, "linear") {
+	if typeVar == "linear" {
 		return this.GetWsUrl("linear", "private") + "?listenKey=" + *listenKey
 	}
 	var urlsApi map[string]any = this.UrlsApi
@@ -774,7 +774,8 @@ func (this *Binance) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[
 			messageHashes = append(messageHashes, "myLiquidations::"+symbol)
 		}
 	}
-	typeVar, subType, paramsValue := this.ResolveAuthType("watchMyLiquidationsForSymbols", market, params)
+	typeVarPtr, subType, paramsValue := this.ResolveAuthType("watchMyLiquidationsForSymbols", market, params)
+	var typeVar string = *typeVarPtr
 	// hand the resolved type forward: the helper already omitted type and
 	// subType from params, so a bare authenticate would re-derive from
 	// options.defaultType and seed a different bucket than the listenKey
@@ -787,7 +788,7 @@ func (this *Binance) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var optionsType map[string]any = ccxt.SafeMapTyped(this.Options, typeVar)
+	var optionsType, _ = this.Options[typeVar].(map[string]any)
 	var listenKey *string = this.SafeString(optionsType, "listenKey")
 	var url string = this.GetPrivateWsUrl(typeVar, listenKey)
 
@@ -2358,15 +2359,15 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	}
 	var paramsOmitted map[string]any = this.OmitDict(paramsTimezone, "callerMethodName")
 
-	r2 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsOmitted), subscribeHashes, subscribe)
+	r2 := <-this.WatchMultipleList(url, messageHashes, this.Extend(request, paramsOmitted), subscribeHashes, subscribe)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	res := r2.Value
 	symboltimeframecandlesVariable := res
-	symbol := ccxt.GetValue(symboltimeframecandlesVariable, 0)
-	timeframe := ccxt.GetValue(symboltimeframecandlesVariable, 1)
-	candles := ccxt.GetValue(symboltimeframecandlesVariable, 2)
+	symbol := symboltimeframecandlesVariable[0]
+	timeframe := symboltimeframecandlesVariable[1]
+	candles := symboltimeframecandlesVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(candles).GetLimit(symbol, limit)
@@ -4464,7 +4465,7 @@ func (this *Binance) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], opti
 								optionsType, _ = this.Options[*typeVar].(map[string]any)
 							}
 							var cachedListenKey *string = this.SafeString(optionsType, "listenKey")
-							url = this.GetPrivateWsUrl(urlType, cachedListenKey)
+							url = this.GetPrivateWsUrl(*urlType, cachedListenKey)
 						}
 						var client ccxt.ClientInterface = this.Client(url)
 						var messageHashes []string = client.FutureKeys()
@@ -4581,30 +4582,30 @@ func (this *Binance) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], opti
 	}
 	return nil
 }
-func (this *Binance) SetBalanceCache(client ccxt.ClientInterface, typeVar any, optionalArgs ...any) {
+func (this *Binance) SetBalanceCache(client ccxt.ClientInterface, typeVar string, optionalArgs ...any) {
 	var isPortfolioMargin bool = ccxt.GetArgBool(optionalArgs, 0, false)
 	_ = isPortfolioMargin
-	if (client.SubscriptionHas(typeVar)) && (ccxt.InOp(this.Balance, typeVar)) {
+	if _, ok := this.Balance[typeVar]; (client.SubscriptionHas(typeVar)) && ok {
 		return
 	}
 	var options, _ = this.Options["watchBalance"].(map[string]any)
 	var fetchBalanceSnapshot *bool = this.SafeBool(options, "fetchBalanceSnapshot", false)
 	if fetchBalanceSnapshot != nil && *fetchBalanceSnapshot {
-		var messageHash any = ccxt.Add(typeVar, ":fetchBalanceSnapshot")
+		var messageHash string = typeVar + ":fetchBalanceSnapshot"
 		if !(client.FutureHas(messageHash)) {
 			client.Future(messageHash)
 			this.Spawn(this.LoadBalanceSnapshotAsync, client, messageHash, typeVar, isPortfolioMargin)
 		}
 	} else {
-		ccxt.AddElementToObject(this.Balance, typeVar, map[string]any{})
+		this.Balance[typeVar] = map[string]any{}
 	}
 }
-func (this *Binance) LoadBalanceSnapshotAsync(client ccxt.ClientInterface, messageHash any, typeVar string, isPortfolioMargin bool) <-chan ccxt.AsyncResult[bool] {
+func (this *Binance) LoadBalanceSnapshotAsync(client ccxt.ClientInterface, messageHash string, typeVar string, isPortfolioMargin bool) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.loadBalanceSnapshotBody(ch, client, messageHash, typeVar, isPortfolioMargin)
 	return ch
 }
-func (this *Binance) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash any, typeVar string, isPortfolioMargin bool) any {
+func (this *Binance) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string, isPortfolioMargin bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = map[string]any{
@@ -4624,8 +4625,8 @@ func (this *Binance) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cli
 	}
 	this.Balance[typeVar] = this.Extend(response, this.SafeDict(this.Balance, typeVar, map[string]any{}))
 	// don't remove the future from the .futures cache
-	if client.FutureHas(messageHash) {
-		var future *ccxt.Future = client.FutureTyped(messageHash)
+	if _, ok := client.GetFutures()[messageHash]; ok {
+		var future *ccxt.Future = client.GetFutures()[messageHash]
 		future.Resolve()
 		client.Resolve(this.Balance[typeVar], typeVar+":balance")
 	}
@@ -4960,10 +4961,7 @@ func (this *Binance) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	// options.watchBalance.type seeds one bucket while the read below
 	// indexes another - the same derive-first shape watchOrders uses
 	typeVarPtr, subType, paramsValue := this.ResolveAuthType("watchBalance", nil, params)
-	var typeVar any = nil
-	if typeVarPtr != nil {
-		typeVar = *typeVarPtr
-	}
+	var typeVar string = *typeVarPtr
 
 	r1 := <-this.AuthenticateAsync(this.Extend(map[string]any{
 		"type":    typeVar,
@@ -4975,7 +4973,7 @@ func (this *Binance) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	isPortfolioMarginValue, _ := this.HandleOptionBoolAndParams2(paramsValue, "watchBalance", "papi", "portfolioMargin", false)
 	isPortfolioMargin := &isPortfolioMarginValue
 	var url string = ""
-	var urlType any = typeVar
+	var urlType string = typeVar
 	if (typeVar == "spot") || (typeVar == "margin") {
 		// route to WebSocket API connection where the user data stream is subscribed
 		var urlsApi map[string]any = this.UrlsApi
@@ -4992,7 +4990,7 @@ func (this *Binance) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 			}
 			urlType = "optionPrivate"
 		}
-		var optionsType map[string]any = ccxt.SafeMapTyped(this.Options, typeVar)
+		var optionsType, _ = this.Options[typeVar].(map[string]any)
 		url = this.GetPrivateWsUrl(urlType, this.SafeString(optionsType, "listenKey"))
 	}
 	var client ccxt.ClientInterface = this.Client(url)
@@ -5003,12 +5001,12 @@ func (this *Binance) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	var awaitBalanceSnapshot *bool = this.SafeBool(options, "awaitBalanceSnapshot", true)
 	if (fetchBalanceSnapshot != nil && *fetchBalanceSnapshot) && (awaitBalanceSnapshot != nil && *awaitBalanceSnapshot) {
 
-		r2 := <-client.Future(ccxt.Add(typeVar, ":fetchBalanceSnapshot"))
+		r2 := <-client.Future(typeVar + ":fetchBalanceSnapshot")
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 	}
-	var messageHash any = ccxt.Add(typeVar, ":balance")
+	var messageHash string = typeVar + ":balance"
 
 	r3 := <-this.Watch(url, messageHash, nil, typeVar)
 	if r3.Err != nil {
@@ -6148,10 +6146,7 @@ func (this *Binance) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 		messageHash = "orders:" + this.Symbol(symbol)
 	}
 	typeVarPtr, subType, paramsValue := this.ResolveAuthType("watchOrders", market, paramsStock)
-	var typeVar any = nil
-	if typeVarPtr != nil {
-		typeVar = *typeVarPtr
-	}
+	var typeVar string = *typeVarPtr
 	var paramsExtended map[string]any = this.Extend(paramsValue, map[string]any{
 		"type":    typeVar,
 		"symbol":  symbolResolved,
@@ -6163,7 +6158,7 @@ func (this *Binance) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 		panic(r3.Err)
 	}
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("watchOrders", paramsExtended)
-	var urlType any = typeVar
+	var urlType string = typeVar
 	if (typeVar == "margin") || ((typeVar == "spot") && (marginMode != nil)) {
 		urlType = "spot" // spot-margin shares the same stream as regular spot
 	}
@@ -6186,7 +6181,7 @@ func (this *Binance) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 			}
 			urlType = "optionPrivate"
 		}
-		var optionsType map[string]any = ccxt.SafeMapTyped(this.Options, typeVar)
+		var optionsType, _ = this.Options[typeVar].(map[string]any)
 		url = this.GetPrivateWsUrl(urlType, this.SafeString(optionsType, "listenKey"))
 	}
 	var client ccxt.ClientInterface = this.Client(url)
@@ -6847,7 +6842,7 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 		}
 	}
 	var market map[string]any = nil
-	var messageHash any = ""
+	var messageHash string = ""
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	if !this.IsEmpty(symbolsNormalized) {
 		market = this.GetMarketFromSymbols(symbolsNormalized)
@@ -6856,14 +6851,11 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 		}
 		messageHash = "::" + strings.Join(symbolsNormalized, ",")
 	}
-	var typeVar any = nil
+	var typeVar string
 	var subType any = nil
 	var paramsAuth map[string]any = nil
 	typeVarPtr, subTypePtr, paramsAuthMap := this.ResolveAuthType("watchPositions", market, params)
-	typeVar = nil
-	if typeVarPtr != nil {
-		typeVar = *typeVarPtr
-	}
+	typeVar = *typeVarPtr
 	subType = nil
 	if subTypePtr != nil {
 		subType = *subTypePtr
@@ -6891,10 +6883,10 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	messageHash = ccxt.Add(ccxt.Add(typeVar, ":positions"), messageHash)
+	messageHash = typeVar + ":positions" + messageHash
 	isPortfolioMarginValue, _ := this.HandleOptionBoolAndParams2(paramsAuth, "watchPositions", "papi", "portfolioMargin", false)
 	isPortfolioMargin := &isPortfolioMarginValue
-	var urlType any = typeVar
+	var urlType string = typeVar
 	if isPortfolioMargin != nil && *isPortfolioMargin {
 		urlType = "papi"
 	} else if typeVar == "option" {
@@ -6904,17 +6896,17 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 		}
 		urlType = "optionPrivate"
 	}
-	var optionsType map[string]any = ccxt.SafeMapTyped(this.Options, typeVar)
+	var optionsType, _ = this.Options[typeVar].(map[string]any)
 	var url string = this.GetPrivateWsUrl(urlType, this.SafeString(optionsType, "listenKey"))
 	var client ccxt.ClientInterface = this.Client(url)
 	this.SetBalanceCache(client, typeVar, isPortfolioMargin)
 	this.SetPositionsCache(client, typeVar, symbolsNormalized, isPortfolioMargin)
 	var fetchPositionsSnapshot bool = this.HandleOption("watchPositions", "fetchPositionsSnapshot", true) == true
 	var awaitPositionsSnapshot bool = this.HandleOption("watchPositions", "awaitPositionsSnapshot", true) == true
-	var cache ccxt.WsArrayCache = this.PositionsByType[typeVar.(string)]
+	var cache ccxt.WsArrayCache = this.PositionsByType[typeVar]
 	if (fetchPositionsSnapshot == true) && (awaitPositionsSnapshot == true) && (cache == nil) {
 
-		r2 := <-client.Future(ccxt.Add(typeVar, ":fetchPositionsSnapshot"))
+		r2 := <-client.Future(typeVar + ":fetchPositionsSnapshot")
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -6948,47 +6940,43 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true))}
 	return nil
 }
-func (this *Binance) SetPositionsCache(client ccxt.ClientInterface, typeVar any, optionalArgs ...any) {
+func (this *Binance) SetPositionsCache(client ccxt.ClientInterface, typeVar string, optionalArgs ...any) {
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	var isPortfolioMargin bool = ccxt.GetArgBool(optionalArgs, 1, false)
 	_ = isPortfolioMargin
-	if ccxt.IsEqual(typeVar, "spot") {
+	if typeVar == "spot" {
 		return
 	}
 	var fetchPositionsSnapshot bool = this.HandleOption("watchPositions", "fetchPositionsSnapshot", false) == true
-	if this.PositionsByType[typeVar.(string)] != nil {
+	if this.PositionsByType[typeVar] != nil {
 		// a fresh client has no snapshot future yet, which means the
 		// connection was re-established after a disconnect: positions
 		// closed while disconnected never arrive as stream deltas, so
 		// the cached positions are stale and must be reloaded
-		var messageHash any = ccxt.Add(typeVar, ":fetchPositionsSnapshot")
+		var messageHash string = typeVar + ":fetchPositionsSnapshot"
 		if (fetchPositionsSnapshot == true) && (!(client.FutureHas(messageHash))) {
-			if wsKey, ok := typeVar.(string); ok {
-				delete(this.PositionsByType, wsKey)
-			}
+			delete(this.PositionsByType, typeVar)
 		} else {
 			return
 		}
 	}
 	if fetchPositionsSnapshot == true {
-		var messageHash any = ccxt.Add(typeVar, ":fetchPositionsSnapshot")
+		var messageHash string = typeVar + ":fetchPositionsSnapshot"
 		if !(client.FutureHas(messageHash)) {
 			client.Future(messageHash)
 			this.Spawn(this.LoadPositionsSnapshotAsync, client, messageHash, typeVar, isPortfolioMargin)
 		}
 	} else {
-		if wsKey, ok := typeVar.(string); ok {
-			this.PositionsByType[wsKey] = ccxt.NewArrayCacheBySymbolBySide()
-		}
+		this.PositionsByType[typeVar] = ccxt.NewArrayCacheBySymbolBySide()
 	}
 }
-func (this *Binance) LoadPositionsSnapshotAsync(client ccxt.ClientInterface, messageHash any, typeVar string, isPortfolioMargin bool) <-chan ccxt.AsyncResult[bool] {
+func (this *Binance) LoadPositionsSnapshotAsync(client ccxt.ClientInterface, messageHash string, typeVar string, isPortfolioMargin bool) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.loadPositionsSnapshotBody(ch, client, messageHash, typeVar, isPortfolioMargin)
 	return ch
 }
-func (this *Binance) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash any, typeVar string, isPortfolioMargin bool) any {
+func (this *Binance) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string, isPortfolioMargin bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = map[string]any{
@@ -7024,8 +7012,8 @@ func (this *Binance) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], c
 		}
 	}
 	// don't remove the future from the .futures cache
-	if client.FutureHas(messageHash) {
-		var future *ccxt.Future = client.FutureTyped(messageHash)
+	if _, ok := client.GetFutures()[messageHash]; ok {
+		var future *ccxt.Future = client.GetFutures()[messageHash]
 		future.Resolve(cache)
 		client.Resolve(cache, typeVar+":position")
 	}
@@ -7488,10 +7476,7 @@ func (this *Binance) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 		symbolResolved = this.Symbol(symbol)
 	}
 	typeVarPtr, subType, paramsAuth := this.ResolveAuthType("watchMyTrades", market, params)
-	var typeVar any = nil
-	if typeVarPtr != nil {
-		typeVar = *typeVarPtr
-	}
+	var typeVar string = *typeVarPtr
 	var messageHash string = "myTrades"
 	var symbolParams map[string]any = map[string]any{}
 	if (symbolResolved != nil) && (market != nil) {
@@ -7511,7 +7496,7 @@ func (this *Binance) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var urlType any = typeVar // we don't change type because the listening key is different
+	var urlType string = typeVar // we don't change type because the listening key is different
 	if typeVar == "margin" {
 		urlType = "spot" // spot-margin shares the same stream as regular spot
 	}
@@ -7533,7 +7518,7 @@ func (this *Binance) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 			}
 			urlType = "optionPrivate"
 		}
-		var optionsType map[string]any = ccxt.SafeMapTyped(this.Options, typeVar)
+		var optionsType, _ = this.Options[typeVar].(map[string]any)
 		url = this.GetPrivateWsUrl(urlType, this.SafeString(optionsType, "listenKey"))
 	}
 	var client ccxt.ClientInterface = this.Client(url)

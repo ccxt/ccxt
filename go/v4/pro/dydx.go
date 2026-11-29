@@ -384,7 +384,7 @@ func (this *Dydx) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Dydx) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {
-	if ccxt.IsArray(delta) {
+	if _, isArr := delta.([]any); isArr {
 		var price *float64 = this.SafeFloat(delta, 0)
 		var amount *float64 = this.SafeFloat(delta, 1)
 		bookside.Store(price, amount)

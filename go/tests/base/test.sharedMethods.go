@@ -145,7 +145,7 @@ func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties any, method 
 		Assert((InOp(entry, keyNameOrIndex)), Add(Add(Add("timestamp key \"", keyNameOrIndex), "\" is missing from structure"), logText))
 	} else {
 		// if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-		Assert(!(IsEqual(GetValue(entry, keyNameOrIndex), nil)), Add(Add(Add("timestamp index ", StringValue(keyNameOrIndex)), " is undefined"), logText))
+		Assert(!(GetValue(entry, keyNameOrIndex) == nil), Add(Add(Add("timestamp index ", StringValue(keyNameOrIndex)), " is undefined"), logText))
 	}
 	var ts any = GetValue(entry, keyNameOrIndex)
 	Assert((ts != nil) || (allowNull == true), Add("timestamp is null", logText))
@@ -382,7 +382,7 @@ func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties any, meth
 	// todo: remove undefined check to make stricter
 	if !IsEqual(feeObject, nil) {
 		Assert(InOp(feeObject, "cost"), Add(Add(keyString, " fee object should contain \"cost\" key"), logText))
-		if IsEqual(GetValue(feeObject, "cost"), nil) {
+		if GetValue(feeObject, "cost") == nil {
 			return // todo: remove undefined check to make stricter
 		}
 		Assert(IsNumber(GetValue(feeObject, "cost")), Add(Add(keyString, " \"cost\" must be numeric type"), logText))
@@ -607,10 +607,10 @@ func AssertOrderState(exchange ccxt.ICoreExchange, skippedProperties any, method
 	var filled any = DerefScalar(exchange.SafeString(order, "filled"))
 	var amount any = DerefScalar(exchange.SafeString(order, "amount"))
 	// shorthand variables
-	var statusUndefined bool = (IsEqual(GetValue(order, "status"), nil))
-	var statusOpen bool = (IsEqual(GetValue(order, "status"), "open"))
-	var statusClosed bool = (IsEqual(GetValue(order, "status"), "closed"))
-	var statusClanceled bool = (IsEqual(GetValue(order, "status"), "canceled"))
+	var statusUndefined bool = (GetValue(order, "status") == nil)
+	var statusOpen bool = (GetValue(order, "status") == "open")
+	var statusClosed bool = (GetValue(order, "status") == "closed")
+	var statusClanceled bool = (GetValue(order, "status") == "canceled")
 	var filledDefined bool = (!IsEqual(filled, nil))
 	var amountDefined bool = (!IsEqual(amount, nil))
 	var condition any = nil

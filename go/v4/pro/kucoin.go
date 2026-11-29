@@ -573,7 +573,7 @@ func (this *Kucoin) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], url 
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	subscription := ccxt.GetArg(optionalArgs, 1, nil)
+	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 1, nil)
 	_ = subscription
 	var requestId string = strconv.FormatInt(this.RequestId(), 10)
 	var request map[string]any = map[string]any{
@@ -584,7 +584,7 @@ func (this *Kucoin) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], url 
 	}
 	var message map[string]any = this.Extend(request, params)
 	if subscription != nil {
-		ccxt.AddElementToObject(subscription, requestId, requestId)
+		subscription[requestId] = requestId
 	}
 	var client ccxt.ClientInterface = this.Client(url)
 	for i := 0; i < len(subscriptionHashes); i++ {

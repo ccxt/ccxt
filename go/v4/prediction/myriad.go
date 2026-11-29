@@ -933,7 +933,7 @@ func (this *Myriad) fetchTradeQuoteBody(ch chan ccxt.AsyncResult[map[string]any]
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var networkId *string = this.SafeString(info, "networkId")
 	var marketId *string = this.SafeString(info, "marketId")
@@ -1543,7 +1543,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var networkId *string = this.SafeString(info, "networkId")
 	var chains, _ = this.Options["chains"].(map[string]any)
@@ -3575,7 +3575,7 @@ func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		//         "asks": [ [ "990000000000000000", "151975683890577539072" ] ]
 		//     }
 		//
-		ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(this.ParseWeiOrderBook(obResponse, this.SafeOutcomeSymbol(outcome, outcomeObj)), outcomeObj))}
+		ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(this.ParseWeiOrderBook(obResponse, this.SafeOutcomeSymbol(&outcome, outcomeObj)), outcomeObj))}
 		return nil
 	}
 	var request map[string]any = map[string]any{
@@ -3692,7 +3692,7 @@ func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		asks = append(asks, []any{ask, synthSize})
 	}
 	var orderbook map[string]any = map[string]any{
-		"outcome":   this.SafeOutcomeSymbol(outcome, outcomeObj),
+		"outcome":   this.SafeOutcomeSymbol(&outcome, outcomeObj),
 		"bids":      bids,
 		"asks":      asks,
 		"timestamp": nil,
@@ -3980,7 +3980,7 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var outcomesByMarket map[string]any = map[string]any{}
 	var marketKeys []string = []string{}
 	for i := 0; i < len(outcomes); i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var info, _ = outcomeObj["info"].(map[string]any)
 		var networkId string = *this.SafeString(info, "networkId", "")
 		var marketId string = *this.SafeString(info, "marketId", "")
@@ -4632,7 +4632,7 @@ func (this *Myriad) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	var info map[string]any = r.Value.Info
 	var networkId string = *this.SafeString(info, "networkId", "")
 	var marketId string = *this.SafeString(info, "marketId", "")
-	var sym *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var sym *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	var channel string = "orderbook:" + networkId + ":" + marketId
 	var messageHash *string = nil
 	if sym != nil {
@@ -4789,7 +4789,7 @@ func (this *Myriad) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	var info map[string]any = r.Value.Info
 	var networkId string = *this.SafeString(info, "networkId", "")
 	var marketId string = *this.SafeString(info, "marketId", "")
-	var sym *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var sym *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	var channel string = "trades:" + networkId + ":" + marketId
 	var messageHash *string = nil
 	if sym != nil {
@@ -5005,7 +5005,7 @@ func (this *Myriad) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	var info map[string]any = r.Value.Info
 	var networkId string = *this.SafeString(info, "networkId", "")
 	var marketId string = *this.SafeString(info, "marketId", "")
-	var sym *string = this.SafeOutcomeSymbol(outcome, outcomeObj)
+	var sym *string = this.SafeOutcomeSymbol(&outcome, outcomeObj)
 	var channel string = "prices:" + networkId + ":" + marketId
 	var messageHash *string = nil
 	if sym != nil {
@@ -5061,12 +5061,12 @@ func (this *Myriad) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var seenChannels map[string]any = map[string]any{}
 	var resolvedSymbols []any = []any{}
 	for i := 0; i < symbolsLength; i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var info, _ = outcomeObj["info"].(map[string]any)
 		var networkId string = *this.SafeString(info, "networkId", "")
 		var marketId string = *this.SafeString(info, "marketId", "")
 		var channel string = "prices:" + networkId + ":" + marketId
-		resolvedSymbols = append(resolvedSymbols, this.SafeOutcomeSymbol(outcomes[i], outcomeObj))
+		resolvedSymbols = append(resolvedSymbols, this.SafeOutcomeSymbol(&outcomes[i], outcomeObj))
 		if _, ok := seenChannels[channel]; !ok {
 			seenChannels[channel] = true
 			var requestId int64 = this.RequestId(url)

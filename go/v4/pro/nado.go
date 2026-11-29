@@ -530,7 +530,7 @@ func (this *Nado) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	result := r1.Value
+	result, _ := r1.Value.([]any)
 	var stored any = ccxt.GetValue(result, 2)
 	var limitResolved *int64 = limit
 	if this.NewUpdates {

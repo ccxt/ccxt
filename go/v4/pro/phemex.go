@@ -345,7 +345,7 @@ func (this *Phemex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r1.Value)}
 	return nil
 }
-func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message any, typeVar string) {
+func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message []any, typeVar string) {
 	// spot
 	//    [
 	//       {
@@ -388,9 +388,9 @@ func (this *Phemex) HandleBalance(client ccxt.ClientInterface, message any, type
 	//        }
 	//    ]
 	//
-	ccxt.AddElementToObject(this.Balance, "info", message)
-	for i := 0; i < ccxt.GetArrayLength(message); i++ {
-		var balance map[string]any = ccxt.SafeMapTyped(message, i)
+	this.Balance["info"] = message
+	for i := 0; i < len(message); i++ {
+		var balance, _ = message[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "currency")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var currency map[string]any
@@ -2038,7 +2038,7 @@ func (this *Phemex) HandleMessage(client ccxt.ClientInterface, message map[strin
 		if _, ok := message["accounts_p"]; ok {
 			typeVar = "perpetual"
 		}
-		var accounts any = this.SafeListN(message, []any{"accounts", "accounts_p", "wallets"}, []any{})
+		var accounts []any = this.SafeListNSliceDefault(message, []any{"accounts", "accounts_p", "wallets"}, []any{})
 		this.HandleBalance(client, accounts, typeVar)
 	}
 }

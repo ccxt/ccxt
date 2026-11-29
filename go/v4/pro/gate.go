@@ -1068,7 +1068,7 @@ func (this *Gate) GetCacheIndex(orderBook map[string]any, cache []any) int64 {
 func (this *Gate) HandleBidAsks(bookSide ccxt.IOrderBookSide, bidAsks []any) {
 	for i := 0; i < len(bidAsks); i++ {
 		var bidAsk any = bidAsks[i]
-		if ccxt.IsArray(bidAsk) {
+		if _, isArr := bidAsk.([]any); isArr {
 			bookSide.StoreArray(this.ParseOrderBookBidAsk(bidAsk))
 		} else {
 			var price *float64 = this.SafeNumber(bidAsk, "p")

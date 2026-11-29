@@ -539,7 +539,7 @@ func (this *Bigone) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 		panic(r.Err)
 	}
 	data := r.Value
-	if IsEqual(data, nil) {
+	if data == nil {
 
 		ch <- AsyncResult[map[string]any]{Value: map[string]any{}}
 		return nil

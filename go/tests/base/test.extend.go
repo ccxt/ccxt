@@ -159,10 +159,10 @@ func TbfeCheckExtended(extended any, hasSub any) {
 	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test1"), 2))
 	Assert(!(ccxt.InOp(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test2")))
 	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test3"), 3))
-	Assert(ccxt.IsEqual(ccxt.GetValue(extended, "d"), "not_undefined"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(extended, "e"), nil))
-	Assert(ccxt.IsEqual(ccxt.GetValue(extended, "other1"), "x"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(extended, "other2"), "y"))
+	Assert(ccxt.GetValue(extended, "d") == "not_undefined")
+	Assert(ccxt.GetValue(extended, "e") == nil)
+	Assert(ccxt.GetValue(extended, "other1") == "x")
+	Assert(ccxt.GetValue(extended, "other2") == "y")
 	if EvalTruthy(hasSub) {
 		Assert(ccxt.InOp(extended, "sub"))
 	}

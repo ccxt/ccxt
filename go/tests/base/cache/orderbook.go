@@ -393,7 +393,7 @@ func TestWsOrderBook() {
 		for k := 0; k < GetArrayLength(side); k++ {
 			var row any = GetValue(side, k)
 			Assert((GetArrayLength(row) >= 2))
-			Assert(!IsEqual(GetValue(row, 0), nil))
+			Assert(GetValue(row, 0) != nil)
 		}
 	}
 

@@ -433,14 +433,14 @@ func (this *Toobit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 		"topic":  "kline_" + selectedTimeframe,
 		"event":  "sub",
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultipleList(url, messageHashes, this.Extend(request, params), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	symboltimeframestoredVariable := r1.Value
-	symbol := ccxt.GetValue(symboltimeframestoredVariable, 0)
-	timeframe := ccxt.GetValue(symboltimeframestoredVariable, 1)
-	stored := ccxt.GetValue(symboltimeframestoredVariable, 2)
+	symbol := symboltimeframestoredVariable[0]
+	timeframe := symboltimeframestoredVariable[1]
+	stored := symboltimeframestoredVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(stored).GetLimit(symbol, limit)

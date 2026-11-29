@@ -703,7 +703,7 @@ func (this *Gemini) fetchCurrenciesFromWebBody(ch chan AsyncResult[Currencies], 
 		panic(r.Err)
 	}
 	data := r.Value
-	if IsEqual(data, nil) {
+	if data == nil {
 
 		ch <- AsyncResult[Currencies]{Value: CurrenciesFromMap(map[string]any{})}
 		return nil

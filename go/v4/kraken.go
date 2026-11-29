@@ -1109,7 +1109,7 @@ func (this *Kraken) SafeCurrencyCode(currencyId *string, optionalArgs ...any) *s
 		}
 		return nil
 	}
-	return SafeStringPtr(this.Exchange.SafeCurrencyCode(currencyId, currency))
+	return this.Exchange.SafeCurrencyCode(currencyId, currency)
 }
 
 /**
