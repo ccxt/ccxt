@@ -23,7 +23,8 @@ func TestPredictionCacheNilAndMissingKeyReads(t *testing.T) {
 	if got, ok := ex.GetEvent("e1").(map[string]any); !ok || got["id"] != "e1" {
 		t.Fatalf("present key: GetEvent = %v", got)
 	}
-	if ex.HasOutcome("o1") || ex.HasOutcome(nil) {
+	missingOutcome := "o1"
+	if ex.HasOutcome(&missingOutcome) || ex.HasOutcome(nil) {
 		t.Fatalf("nil outcome caches must answer false")
 	}
 }

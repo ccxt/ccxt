@@ -10365,7 +10365,8 @@ class NewTranspiler {
                 // the hand-written date formatters take a nullable timestamp: callers pass a *int64 or an addressable int64
                 "unifiedNullableInt64Params": { "intToRlpHex": [ 0 ], "ymdhms": [ 0 ], "yyyymmdd": [ 0 ], "yymmdd": [ 0 ], "ymd": [ 0 ] },
                 // PredictionExchange Str params and BaseExchange.cleanUnsubscription/market/symbol/*ToPrecision: callers pass *string or addressable string
-                "unifiedNullableStringParams": { "shortenSlug": [ 0 ], "slugToMarketSymbol": [ 0, 1 ], "slugToOutcomeSymbol": [ 0, 1, 2 ], "loadOutcome": [ 0 ], "cleanUnsubscription": [ 1 ], "market": [ 0 ], "symbol": [ 0 ], "costToPrecision": [ 0 ], "priceToPrecision": [ 0 ], "amountToPrecision": [ 0 ], "feeToPrecision": [ 0 ], "findBroadlyMatchedKey": [ 1 ], "throwBroadlyMatchedException": [ 1 ], "safeCurrencyCode": [ 0 ], "okx.subscribe": [ 3 ], "parsePrecision": [ 0 ] },
+                "unifiedNullableStringParams": { "shortenSlug": [ 0 ], "slugToMarketSymbol": [ 0, 1 ], "slugToOutcomeSymbol": [ 0, 1, 2 ], "loadOutcome": [ 0 ], "cleanUnsubscription": [ 1 ], "market": [ 0 ], "symbol": [ 0 ], "costToPrecision": [ 0 ], "priceToPrecision": [ 0 ], "amountToPrecision": [ 0 ], "feeToPrecision": [ 0 ], "findBroadlyMatchedKey": [ 1 ], "throwBroadlyMatchedException": [ 1 ], "safeCurrencyCode": [ 0 ], "okx.subscribe": [ 3 ], "parsePrecision": [ 0 ],
+                    "outcome": [ 0 ], "hasOutcome": [ 0 ], "safeOutcome": [ 0 ], "safeOutcomeSymbol": [ 0 ], "amountToPredictionPrecision": [ 0 ], "priceToPredictionPrecision": [ 0 ], "costToPredictionPrecision": [ 0 ] },
                 // Prediction-tier only required string/float64 params (separate from BaseExchange)
                 "predictionUnifiedStringParams": { "watchTrades": [ 0 ] },
                 "predictionUnifiedFloat64Params": { "createOrder": [ 3 ] },

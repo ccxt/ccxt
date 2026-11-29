@@ -1669,11 +1669,9 @@ export default class kalshi extends Exchange {
         }
         const tickerMissing = (ticker === undefined);
         const useHeldYesTicker = (heldYes || tickerMissing);
-        let heldTicker: Str = undefined;
-        if (useHeldYesTicker) {
-            heldTicker = ticker;
-        } else {
-            heldTicker = (ticker + '-NO');
+        let heldTicker = ticker;
+        if (!useHeldYesTicker) {
+            heldTicker = this.safeString (settlement, 'ticker', '') + '-NO';
         }
         const mkt = this.safeOutcome (heldTicker, market);
         // which leg won; market_result is yes or no

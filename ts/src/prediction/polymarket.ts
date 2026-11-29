@@ -1049,14 +1049,10 @@ export default class polymarket extends Exchange {
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         await this.loadOutcomes (outcomes);
-        const targets: any[] = [];
-        for (let oi = 0; oi < outcomes.length; oi++) {
-            targets.push (outcomes[oi]);
-        }
         const outcomesByTokenId: Dict = {};
         const tokenIds: any[] = [];
-        for (let i = 0; i < targets.length; i++) {
-            const outcomeObj = this.outcome (targets[i]);
+        for (let i = 0; i < outcomes.length; i++) {
+            const outcomeObj = this.outcome (outcomes[i]);
             const tokenId = this.safeString (outcomeObj, 'outcomeId');
             if ((tokenId !== undefined) && !(tokenId in outcomesByTokenId)) {
                 outcomesByTokenId[tokenId] = outcomeObj;
@@ -3086,7 +3082,7 @@ export default class polymarket extends Exchange {
             const a = this.safeDict (rawAsks, j);
             asks.push ([ this.safeNumber (a, 'price'), this.safeNumber (a, 'size') ]);
         }
-        const outcomeObj = this.safeOutcome (outcome);
+        const outcomeObj = this.safeOutcome (tokenId);
         orderbook.reset ({
             'bids': bids,
             'asks': asks,
