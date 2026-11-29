@@ -8108,7 +8108,9 @@ function goLoopReadDerefConsumer (maskedLines: string[], before: string, after: 
     if ((param === null) || /\bfunc\s*\(/.test (defs[0][2])) { return false; }
     const uses = defs[0][2].match (new RegExp ('\\b' + param[1] + '\\b', 'g')) ?? [];
     const reads = defs[0][2].match (new RegExp ('\\bthis\\.(?:' + safe.join ('|') + ')\\(' + param[1] + ', ', 'g')) ?? [];
-    return (uses.length > 0) && (uses.length === reads.length);
+    // json-encoding a scalar pointer prints its pointee (nil prints null), the text of the dereferenced value
+    const encoded = own ('Json') ? [] : (defs[0][2].match (new RegExp ('\\bthis\\.Json\\(' + param[1] + '\\)', 'g')) ?? []);
+    return (uses.length > 0) && (uses.length === reads.length + encoded.length);
 }
 // ParseOrderBookBidAsk (base, kraken, mexc) reads its bidask only as a Safe* object
 const GO_LOOP_READ_SAFE_ACCESSORS = [ 'SafeString', 'SafeString2', 'SafeFloat', 'SafeFloat2', 'SafeNumber', 'SafeNumber2', 'SafeInteger', 'SafeInteger2', 'SafeValue', 'SafeValue2', 'ParseOrderBookBidAsk' ];
@@ -9742,6 +9744,8 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goTypedLenNative (content) : content;  // list locals typed only by the late passes
     content = (path.endsWith ('.go') && !/[\\/]pro[\\/]/.test (path)) ? goReverseLoopListReads (nativeLoopBoundedSliceReads (content)) : content;  // list receives typed only by the late passes
     content = path.endsWith ('.go') ? goNativeParseFloat (path, content) : content;  // ParseFloat on typed string/*string -> strconv.ParseFloat
+    // the ws files: map locals and their string keys are typed only by the late passes above
+    content = /[\\/]pro[\\/][^\\/]+\.go$/.test (path) ? goLateIndexReads (goLateTypedListReads (goTypedMapDerefArgReads (nativeLoopBoundedSliceReads (content)))) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -12546,6 +12550,8 @@ async function runMain () {
             [ 'h29-a22 struct box info reads: ', h29a22StructBoxInfoReadsSelfTest ],
             [ 'go ohlcv symbols row reads: ', goOhlcvSymbolsRowReadsSelfTest ],
             [ 'go typed map deref arg reads: ', goTypedMapDerefArgReadsSelfTest ],
+            [ 'go late typed list reads: ', goLateTypedListReadsSelfTest ],
+            [ 'go late index reads: ', goLateIndexReadsSelfTest ],
             [ 'h29-g16 append task list slots: ', goChan3H29G16SelfTest ],
             [ 'go row string leaf self: ', goRowStringLeafSelfTest, true ], [ 'go block scoped decl check: ', goBlockScopedDeclCheck, true ], goPointerNonNilArithSelfTest, goFloatComparisonsSelfTest,
             [ '', goFloatComparisonsWiredCheck, true ], [ 'go is equal safe literal: ', goIsEqualSafeLiteralSelfTest, true ], goInt64RetypeArithSelfTest, goNativeDivideCheck,
@@ -18684,4 +18690,247 @@ function goReverseLoopListReadsSelfTest (ok: SelfTestOk): void {
     } finally {
         goChan3SetReceiverStubsForTest (saved);
     }
+}
+// Late typed list reads of the settled text. (1) A `[]map[string]any` receive boxed by MapSliceToList only to be walked by index is read as the typed slice:
+// the row keeps its map type, and a use outside a Safe* read sits under the nil guard of a string read from that row (so the row is a real map).
+// (2) `GetValue(b, i)` of a `[]string` filled by exactly one append per element of a never-written `[]string` a, inside `for i < len(a)`: in range, `b[i]`.
+function goLateTypedListReads (content: string): string {
+    if (content.indexOf ('GetValue(') < 0) { return content; }
+    const lines = content.split ('\n');
+    const masked = goMaskGoCode (content).split ('\n');
+    const blocks: any[] = goTextBlocks (masked).blocks;
+    const fnOf = (k: number) => blocks.find ((b: any) => (b.depth === 1) && (b.open < k) && (k <= b.close) && masked[b.open].startsWith ('func '));
+    const word = (id: string) => new RegExp ('(?<![\\w.])' + id + '\\b', 'g');
+    let changed = false;
+    for (let k = 0; k + 3 < lines.length; k++) {
+        const box = /^(\t+)var (\w+) \[\]any = ((?:ccxt\.)?)MapSliceToList\((r\d*)\.Value\)$/.exec (masked[k]);
+        const fn = fnOf (k);
+        if ((box !== null) && (fn !== undefined)) {
+            const [ , ind, name, q, recv ] = box;
+            const loop = new RegExp ('^' + ind + 'for (\\w+) := 0; \\1 < len\\(' + name + '\\); \\1\\+\\+ \\{$').exec (masked[k + 1]);
+            const read = (loop === null) ? null : new RegExp ('^' + ind + '\\tvar (\\w+) any = ' + q.replace ('.', '\\.') + 'GetValue\\(' + name + ', ' + loop[1] + '\\)$').exec (masked[k + 2]);
+            const body = blocks.find ((b: any) => b.open === k + 1);
+            if ((loop === null) || (read === null) || (body === undefined)) { continue; }
+            const row = read[1];
+            const count = (id: string, from: number, to: number) => masked.slice (from, to + 1).reduce ((n: number, l: string) => n + (l.match (word (id)) ?? []).length, 0);
+            if ((count (name, fn.open, fn.close) !== 3) || (count (row, fn.open, fn.close) !== count (row, body.open, body.close))) { continue; }
+            const accessor = new RegExp ('\\bthis\\.Safe(?:String|Integer|Float|Number|Bool|Value)2?\\(' + row + ', ', 'g');
+            let proven = !new RegExp ('\\nfunc \\(this \\*\\w+\\) Safe(?:String|Integer|Float|Number|Bool|Value)2?\\(').test (content);
+            for (let j = k + 3; proven && (j < body.close); j++) {
+                const rest = masked[j].replace (accessor, '');
+                if (!word (row).test (rest)) { continue; }
+                // a raw use: never a write or an assertion, and inside `if p != nil {` of a `var p *string = this.SafeString(row, ..)` bound in this loop
+                proven = !goTextWritesName (rest, row) && !new RegExp ('\\b' + row + '\\.\\(').test (rest) && blocks.some ((b: any) => {
+                    const guard = /^\t+if (\w+) != nil \{$/.exec (masked[b.open]);
+                    if ((guard === null) || (b.open <= k + 2) || (b.open >= j) || (j > b.close)) { return false; }
+                    const decl = new RegExp ('^\\t+var ' + guard[1] + ' \\*string = this\\.SafeString\\(' + row + ', ');
+                    let bound = -1;
+                    for (let d = k + 3; d < b.open; d++) { if (decl.test (masked[d])) { bound = d; } }
+                    if (bound < 0) { return false; }
+                    for (let d = fn.open + 1; d < fn.close; d++) { if ((d !== bound) && goTextWritesName (masked[d], guard[1])) { return false; } }
+                    return true;
+                });
+            }
+            if (!proven) { continue; }
+            lines[k] = ind + 'var ' + name + ' []map[string]any = ' + recv + '.Value';
+            lines[k + 2] = ind + '\tvar ' + row + ' map[string]any = ' + name + '[' + loop[1] + ']';
+            changed = true;
+            continue;
+        }
+        const built = /^(\t+)var (\w+) \[\]string = \[\]string\{\}$/.exec (masked[k]);
+        if ((built === null) || (fn === undefined)) { continue; }
+        const [ , ind, name ] = built;
+        const fill = new RegExp ('^' + ind + 'for (\\w+) := 0; \\1 < len\\((\\w+)\\); \\1\\+\\+ \\{$').exec (masked[k + 1]);
+        if ((fill === null) || (fill[2] === name) || !masked[k + 2].startsWith (ind + '\t' + name + ' = append(' + name + ', ') || !masked[k + 2].endsWith (')') || (masked[k + 3] !== ind + '}')) { continue; }
+        const source = fill[2];
+        let sourceDecl = -1;
+        // the address of an element leaves the length of the source list alone
+        const elementAddress = new RegExp ('&' + source + '\\[', 'g');
+        let stable = !goTextWritesName (masked[k + 2], source) && !goTextWritesName (masked[k + 2], fill[1]);
+        for (let j = fn.open + 1; stable && (j < fn.close); j++) {
+            if ((j !== k) && (j !== k + 2) && goTextWritesName (masked[j], name)) { stable = false; }
+            if (goTextWritesName (masked[j].replace (elementAddress, source + '['), source)) {
+                stable = stable && (sourceDecl < 0) && (j < k) && new RegExp ('^\\t+var ' + source + ' \\[\\]string = ').test (masked[j]);
+                sourceDecl = j;
+            }
+        }
+        if (!stable || (sourceDecl < 0)) { continue; }
+        const readRx = new RegExp ('(?:ccxt\\.)?GetValue\\(' + name + ', (\\w+)\\)', 'g');
+        for (let j = k + 4; j < fn.close; j++) {
+            if (masked[j].indexOf ('GetValue(' + name + ', ') < 0) { continue; }
+            lines[j] = lines[j].replace (readRx, (all: string, counter: string, at: number) => {
+                const before = masked[j].substring (0, at);
+                const after = masked[j].substring (at + all.length);
+                if ((masked[j].substr (at, all.length) !== all) || /^\s*(?:[!=]=\s*nil\b|\.\()/.test (after) || /\bnil\s*[!=]=\s*$/.test (before) || /:=\s*$/.test (before)) { return all; }
+                // innermost enclosing block chain up to the counting loop over the source list, with no func literal in between
+                const enclosing = blocks.filter ((b: any) => (b.open > fn.open) && (b.open < j) && (j <= b.close)).sort ((a: any, b: any) => b.depth - a.depth);
+                for (const b of enclosing) {
+                    if (/\bfunc\b/.test (masked[b.open])) { return all; }
+                    const head = /^\t+for (\w+) := 0; (\w+) < len\((\w+)\); (\w+)\+\+ \{$/.exec (masked[b.open]);
+                    if ((head === null) || (head[1] !== counter)) { continue; }
+                    if ((head[2] !== counter) || (head[4] !== counter) || (head[3] !== source)) { return all; }
+                    for (let d = b.open + 1; d < b.close; d++) { if (goTextWritesName (masked[d], counter)) { return all; } }
+                    changed = true;
+                    return name + '[' + counter + ']';
+                }
+                return all;
+            });
+        }
+    }
+    return changed ? lines.join ('\n') : content;
+}
+
+function goLateTypedListReadsSelfTest (): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) { problems.push (msg); } };
+    const f = (body: string) => 'func (this *X) f(p any) any {\n' + body + '\treturn nil\n}\n';
+    const walk = (use: string) => f ('\tvar rows map[string]any = map[string]any{}\n\tvar snapshot []any = ccxt.MapSliceToList(r2.Value)\n\tfor i := 0; i < len(snapshot); i++ {\n\t\tvar raw any = ccxt.GetValue(snapshot, i)\n\t\tvar id *string = this.SafeString(raw, "id")\n' + use + '\t}\n');
+    const typed = goLateTypedListReads (walk ('\t\tif id != nil {\n\t\t\trows[*id] = raw\n\t\t}\n'));
+    ok (typed.includes ('var snapshot []map[string]any = r2.Value') && typed.includes ('var raw map[string]any = snapshot[i]') && !typed.includes ('GetValue('), 'a walked map-slice receive reads typed rows: ' + typed);
+    const bare = walk ('\t\trows["k"] = raw\n');
+    ok (goLateTypedListReads (bare) === bare, 'an unguarded raw store keeps GetValue');
+    const written = walk ('\t\tif id != nil {\n\t\t\traw = p\n\t\t}\n');
+    ok (goLateTypedListReads (written) === written, 'a rewritten row keeps GetValue');
+    const escaped = walk ('\t\tif id != nil {\n\t\t\trows[*id] = raw\n\t\t}\n').replace ('\treturn nil\n', '\treturn snapshot\n');
+    ok (goLateTypedListReads (escaped) === escaped, 'a box read elsewhere keeps GetValue');
+    const fill = (tail: string, bound = 'symbols') => f ('\tvar symbols []string = this.MarketSymbols(p)\n\tvar hashes []string = []string{}\n\tfor i := 0; i < len(symbols); i++ {\n\t\thashes = append(hashes, "t::"+symbols[i])\n\t}\n\tfor i := 0; i < len(' + bound + '); i++ {\n\t\tthis.Use(ccxt.GetValue(hashes, i))\n\t}\n' + tail);
+    ok (goLateTypedListReads (fill ('')).includes ('this.Use(hashes[i])'), 'a parallel built []string reads in range');
+    const grown = fill ('\thashes = append(hashes, "x")\n');
+    ok (goLateTypedListReads (grown) === grown, 'a second write of the built list keeps GetValue');
+    const cut = fill ('\tsymbols = symbols[1:]\n');
+    ok (goLateTypedListReads (cut) === cut, 'a rewritten source list keeps GetValue');
+    const sink = (use: string) => 'func (this *X) H(b any, d any) {\n\tvar t *string = this.SafeString(d, 0)\n\t_ = t\n' + use + '}\nfunc (this *X) f(b any, s []any) {\n\tfor i := 0; i < len(s); i++ {\n\t\tthis.H(b, GetValue(s, i))\n\t}\n}\n';
+    ok (nativeLoopBoundedSliceReads (sink ('\tpanic(this.Json(d))\n')).includes ('this.H(b, s[i])'), 'a consumer that only reads and json-encodes its row takes the element');
+    ok (nativeLoopBoundedSliceReads (sink ('\tthis.Keep(d)\n')).includes ('GetValue(s, i)'), 'a consumer that hands its row on keeps GetValue');
+    const other = fill ('', 'p');
+    ok (goLateTypedListReads (other) === other, 'a loop over another list keeps GetValue');
+    return problems;
+}
+
+// Late index reads of the settled ws text, in range by construction, on a list of decoded values (no scalar box for GetValue to deref):
+// (1) the mirrored index `L-1-i` under `for i < L` with `L = len(xs)` and xs one comma-ok list read; (2) `xs[i]` under `for i < len(xs)`
+// when xs is a nil-declared list filled only before the loop by a comma-ok list read or a literal of one SafeDict row.
+function goLateIndexReads (content: string): string {
+    if (content.indexOf ('GetValue(') < 0) { return content; }
+    const own = (m: string) => new RegExp ('\\nfunc \\(this \\*\\w+\\) ' + m + '\\(').test ('\n' + content);
+    const ownSafeDict = own ('SafeDict');
+    const ownParseToInt = own ('ParseToInt');
+    const writes = (line: string, name: string) => goTextWritesName (line, name) || new RegExp ('(?<![\\w.])' + name + '\\s*,[^=\\n]*=(?!=)').test (line);
+    const indent = (line: string) => line.length - line.replace (/^\t+/, '').length;
+    return goRewriteEachFunc (content, true, (lines, masked, start, end) => {
+        let any = false;
+        for (let k = start + 1; k < end && !any; k++) { any = masked[k].indexOf ('GetValue(') >= 0; }
+        if (!any) { return; }
+        const only = (rx: RegExp): number => {
+            let found = -1;
+            for (let k = start + 1; k < end; k++) { if (rx.test (masked[k])) { if (found >= 0) { return -1; } found = k; } }
+            return found;
+        };
+        const writtenOutside = (name: string, keep: (k: number) => boolean) => { for (let k = start + 1; k < end; k++) { if (!keep (k) && writes (masked[k], name)) { return true; } } return false; };
+        // the counting loop opened at line `open`: its counter, its bound text and its closing line (the next line back at its indentation)
+        const loopAt = (open: number) => {
+            const head = /^(\t+)for (\w+) := 0; (\w+) < (.+); (\w+)\+\+ \{$/.exec (masked[open]);
+            if ((head === null) || (head[2] !== head[3]) || (head[2] !== head[5])) { return undefined; }
+            let close = open + 1;
+            while ((close < end) && ((masked[close].trim () === '') || (indent (masked[close]) > head[1].length))) { close++; }
+            if (masked[close] !== head[1] + '}') { return undefined; }
+            for (let k = open + 1; k < close; k++) { if (writes (masked[k], head[2]) || /\bfunc\s*\(/.test (masked[k])) { return undefined; } }
+            return { 'counter': head[2], 'bound': head[4], 'close': close, 'depth': head[1].length };
+        };
+        const loopOver = (k: number) => {
+            for (let open = k - 1; open > start; open--) {
+                if (/^\t+for /.test (masked[open]) && (indent (masked[open]) < indent (masked[k]))) {
+                    const loop = loopAt (open);
+                    if ((loop !== undefined) && (loop.close > k)) { return { ...loop, 'open': open }; }
+                    if ((loop === undefined) || (loop.close > k)) { return undefined; }
+                }
+            }
+            return undefined;
+        };
+        const listRead = (name: string) => new RegExp ('^\\t+var ' + name + ', _ = \\w+\\["[^"\\\\]*"\\]\\.\\(\\[\\]any\\)$');
+        // `x = GetValue(m, k)` straight after `m[k] = this.Spawn(..)` on a map[string]any local and a string key: the slot holds that *Future
+        const { typeAt } = goFuncTypeAt (lines, masked, start, end);
+        for (let k = start + 2; !own ('Spawn') && (k < end); k++) {
+            const read = /^(\t+)(\w+) = (?:ccxt\.)?GetValue\((\w+), (\w+)\)$/.exec (masked[k]);
+            if ((read === null) || (typeAt (read[3], k) !== 'map[string]any') || (typeAt (read[4], k) !== 'string')) { continue; }
+            for (let j = k - 1; (j > start) && (indent (masked[j]) === read[1].length) && !writes (masked[j], read[4]); j--) {
+                if (masked[j].startsWith (read[1] + read[3] + '[' + read[4] + '] = this.Spawn(') && masked[j].endsWith (')')) {
+                    lines[k] = read[1] + read[2] + ' = ' + read[3] + '[' + read[4] + ']';
+                    break;
+                }
+                if (writes (masked[j], read[3]) || /\bfunc\s*\(|<-|\bgo /.test (masked[j])) { break; }
+            }
+        }
+        for (let k = start + 1; k < end; k++) {
+            if (masked[k].indexOf ('GetValue(') < 0) { continue; }
+            const loop = loopOver (k);
+            if (loop === undefined) { continue; }
+            lines[k] = lines[k].replace (/(?:ccxt\.)?GetValue\((\w+), (\w+)\)/g, (all: string, name: string, index: string, at: number) => {
+                if ((masked[k].substr (at, all.length) !== all) || /^\s*(?:[!=]=\s*nil\b|\.\()/.test (masked[k].substring (at + all.length)) || (name === index)) { return all; }
+                if (index === loop.counter) {
+                    // a nil-declared list, written only before the loop, each write a decoded list or one SafeDict row
+                    if ((loop.bound !== 'len(' + name + ')') || (only (new RegExp ('^\\t+var ' + name + ' \\[\\]any = nil$')) < 0) || (only (new RegExp ('\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*(?:,\\s*\\w+\\s*)*:=')) < 0)) { return all; }
+                    const fill = new RegExp ('^\\t+' + name + ' = \\[\\]any\\{(?:this\\.SafeDict\\(\\w+, "[^"\\\\]*", map\\[string\\]any\\{\\}\\))?\\}$|^\\t+' + name + ', _ = \\w+\\["[^"\\\\]*"\\]\\.\\(\\[\\]any\\)$');
+                    for (let j = start + 1; j < end; j++) {
+                        if (!writes (masked[j], name) || /^\t+var /.test (masked[j])) { continue; }
+                        if ((j >= loop.open) || !fill.test (lines[j]) || (ownSafeDict && lines[j].includes ('SafeDict('))) { return all; }
+                    }
+                    return name + '[' + index + ']';
+                }
+                // the mirrored index, declared in this loop from its counter and bound
+                const decl = only (new RegExp ('\\bvar ' + index + '\\b|(?<![\\w.])' + index + '\\s*(?:,\\s*\\w+\\s*)*:='));
+                if ((decl <= loop.open) || (decl >= k) || (indent (masked[decl]) !== loop.depth + 1) || writtenOutside (index, (j) => j === decl)) { return all; }
+                const c = loop.counter;
+                const b = loop.bound;
+                const boxed = masked[decl].trim () === 'var ' + index + ' any = (int64(' + b + ') - 1) - int64(' + c + ')';
+                const mirrored = boxed || [ '(int64(' + b + ') - int64(' + c + ')) - 1', '(int64(' + b + ') - 1) - int64(' + c + ')' ].some ((e) => masked[decl].trim () === 'var ' + index + ' int64 = ' + e)
+                    || (!ownParseToInt && (masked[decl].trim () === 'var ' + index + ' int64 = this.ParseToInt((' + b + ' - 1) - ' + c + ')'));
+                if (!mirrored || !/^\w+$/.test (b)) { return all; }
+                // the bound is the length of the list, taken once in a block that encloses the loop, and the list is one decoded read never written again
+                const bound = only (new RegExp ('\\bvar ' + b + '\\b|(?<![\\w.])' + b + '\\s*(?:,\\s*\\w+\\s*)*:='));
+                const list = only (new RegExp ('\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*(?:,\\s*\\w+\\s*)*:='));
+                if ((bound < 0) || (bound >= loop.open) || (masked[bound].trim () !== 'var ' + b + ' int = len(' + name + ')') || (indent (masked[bound]) > loop.depth) || writtenOutside (b, (j) => j === bound)) { return all; }
+                for (let j = bound + 1; j < loop.open; j++) { if ((masked[j].trim () !== '') && (indent (masked[j]) < indent (masked[bound]))) { return all; } }
+                if ((list < 0) || (list >= bound) || !listRead (name).test (lines[list]) || (indent (masked[list]) > indent (masked[bound])) || writtenOutside (name, (j) => j === list)) { return all; }
+                for (let j = list + 1; j < bound; j++) { if ((masked[j].trim () !== '') && (indent (masked[j]) < indent (masked[list]))) { return all; } }
+                if (boxed) {
+                    // the index box is read only here: it takes its integer type
+                    const uses = masked.slice (start, end + 1).join ('\n').match (new RegExp ('(?<![\\w.])' + index + '\\b', 'g')) ?? [];
+                    const reads = masked.slice (start, end + 1).join ('\n').match (new RegExp ('GetValue\\(' + name + ', ' + index + '\\)', 'g')) ?? [];
+                    if (uses.length !== reads.length + 1) { return all; }
+                    lines[decl] = lines[decl].replace ('var ' + index + ' any = ', 'var ' + index + ' int64 = ');
+                }
+                return name + '[' + index + ']';
+            });
+        }
+    });
+}
+
+function goLateIndexReadsSelfTest (): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) { problems.push (msg); } };
+    const f = (body: string) => 'func (this *X) f(message map[string]any) any {\n' + body + '\treturn nil\n}\n';
+    const list = '\tvar data, _ = message["data"].([]any)\n';
+    const rev = (decl: string, pre = list, tail = '') => f (pre + '\tvar n int = len(data)\n\tfor i := 0; i < n; i++ {\n\t\t' + decl + '\n\t\tthis.Use(ccxt.GetValue(data, index))\n' + tail + '\t}\n');
+    ok (goLateIndexReads (rev ('var index int64 = (int64(n) - int64(i)) - 1')).includes ('this.Use(data[index])'), 'a mirrored index reads in range');
+    const boxed = goLateIndexReads (rev ('var index any = (int64(n) - 1) - int64(i)'));
+    ok (boxed.includes ('var index int64 = (int64(n) - 1) - int64(i)') && boxed.includes ('this.Use(data[index])'), 'a boxed mirrored index takes int64: ' + boxed);
+    ok (goLateIndexReads (rev ('var index int64 = this.ParseToInt((n - 1) - i)')).includes ('this.Use(data[index])'), 'a ParseToInt mirrored index reads in range');
+    const keep = (text: string, why: string) => ok (goLateIndexReads (text) === text, why);
+    keep (rev ('var index int64 = int64(n) - int64(i)'), 'an index one past the end keeps GetValue');
+    keep (rev ('var index int64 = (int64(n) - int64(i)) - 1', '\tvar data []any = this.Rows(message)\n'), 'an undecoded list keeps GetValue');
+    keep (rev ('var index int64 = (int64(n) - int64(i)) - 1', list, '\t\tdata = data[1:]\n'), 'a rewritten list keeps GetValue');
+    keep (rev ('var index int64 = (int64(n) - int64(i)) - 1', list, '\t\tindex = 7\n'), 'a rewritten index keeps GetValue');
+    keep (rev ('var index any = (int64(n) - 1) - int64(i)', list, '\t\tthis.Use(index)\n'), 'a boxed index read elsewhere keeps GetValue');
+    const fill = (writes: string, tail = '') => f ('\tvar rows []any = nil\n\tif this.A {\n' + writes + '\t}\n\tfor i := 0; i < len(rows); i++ {\n\t\tvar row any = ccxt.GetValue(rows, i)\n\t\t_ = row\n' + tail + '\t}\n');
+    const good = '\t\trows = []any{this.SafeDict(message, "data", map[string]any{})}\n\t} else {\n\t\trows, _ = message["data"].([]any)\n\t\tif rows == nil {\n\t\t\trows = []any{}\n\t\t}\n';
+    ok (goLateIndexReads (fill (good)).includes ('var row any = rows[i]'), 'a list filled by decoded writes reads in range');
+    keep (fill ('\t\trows = this.Rows(message)\n'), 'an unproven fill keeps GetValue');
+    keep (fill (good, '\t\trows = []any{}\n'), 'a write inside the loop keeps GetValue');
+    keep (fill ('\t\trows = []any{this.SafeDict(message, "data")}\n'), 'a row without its dict default keeps GetValue');
+    const spawn = (mid: string, store = 'urls[id] = this.Spawn(this.NegotiateAsync, id)') => 'func (this *X) f(id string) any {\n\tvar urls map[string]any = map[string]any{}\n\tvar future any = nil\n\t' + store + '\n' + mid + '\tfuture = ccxt.GetValue(urls, id)\n\treturn future\n}\n';
+    ok (goLateIndexReads (spawn ('\tthis.Options["urls"] = urls\n')).includes ('future = urls[id]'), 'a slot just filled by Spawn reads natively');
+    keep (spawn ('\turls[id] = this.Other()\n'), 'a slot rewritten in between keeps GetValue');
+    keep (spawn ('', 'urls[id] = this.SafeString(urls, id)'), 'a slot filled by another producer keeps GetValue');
+    return problems;
 }
