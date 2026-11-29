@@ -215,6 +215,19 @@
                     "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES"
                 ]
             }
+        ],
+        "fetchPositions": [
+            {
+                "description": "fetchPositions keeps params.maxPages out of the request",
+                "method": "fetchPositions",
+                "url": "https://data-api.polymarket.com/v2/positions?user=wallet",
+                "input": [
+                    null,
+                    {
+                        "maxPages": 2
+                    }
+                ]
+            }
         ]
     }
 }

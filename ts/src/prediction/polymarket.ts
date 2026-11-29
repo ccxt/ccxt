@@ -333,6 +333,11 @@ export default class polymarket extends Exchange {
                 'builder': '0xea409de8b037bb6ac664b6d12d6831b03cb04a37',
                 'builderFee': true, // when true, feeRate below is packed into the builder code's upper bytes
                 'feeRate': 0, // builder fee in bps, applied only when builderFee is true
+                // the data API pages positions by cursor, up to 100 rows per page; 10 pages covers 1000
+                // positions. raise via params.maxPages or this option for wallets with more
+                'fetchPositions': {
+                    'maxPages': 10,
+                },
             },
         });
     }
@@ -1712,6 +1717,7 @@ export default class polymarket extends Exchange {
      * @see https://docs.polymarket.com/api-reference/core/get-current-positions-for-a-user
      * @param {string[]} [outcomes] unified outcomes to filter by
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.maxPages] max number of pages to follow, up to 100 positions each (default options.fetchPositions.maxPages, 10); a wallet with more open positions than that gets a truncated list
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     override async fetchPositions (outcomes: Strings = undefined, params: Dict = {}): Promise<PredictionPosition[]> {
@@ -1729,11 +1735,11 @@ export default class polymarket extends Exchange {
             'user': this.walletAddress,
         };
         // v2 pages by cursor only (an offset parameter is a 400); follow next_cursor while has_more
-        const maxPages = this.safeInteger (this.options, 'positionsMaxPages', 10);
+        const [ maxPages, paramsMaxPages ] = this.handleOptionIntegerAndParams (params, 'fetchPositions', 'maxPages', 10);
         let positions: Dict[] = [];
         let cursor: Str = undefined;
         for (let page = 0; page < maxPages; page++) {
-            const pageRequest: Dict = this.extend (request, params);
+            const pageRequest: Dict = this.extend (request, paramsMaxPages);
             if (cursor !== undefined) {
                 pageRequest['cursor'] = cursor;
             }
