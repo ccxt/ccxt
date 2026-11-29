@@ -7185,7 +7185,8 @@ function goAccessPairSlot0Declaration (maskedFunc: string, signature: string, na
             .test (maskedFunc.replace (bind[0], ' '.repeat (bind[0].length)))
         || new RegExp ('[(,]\\s*' + n + '\\s+[^,()]+?\\s*[,)]').test (signature.substring (signature.indexOf (') ') + 1))) { return undefined; }
     const sigs = lines.filter ((l) => l.startsWith ('func (this *') && l.includes (') ' + bind[1] + '('));
-    if ((sigs.length === 0) || !sigs.every ((l) => l.endsWith (') (*string, map[string]any) {'))) { return undefined; }
+    const basePair = (sigs.length === 0) && ([ 'HandleParamString', 'HandleParamString2', 'HandleNetworkCodeAndParams' ].indexOf (bind[1]) >= 0);  // base-only, declared (*string, map[string]any)
+    if (!basePair && ((sigs.length === 0) || !sigs.every ((l) => l.endsWith (') (*string, map[string]any) {')))) { return undefined; }
     return { 'type': '*string', 'index': bind.index, 'line': bind[0] };
 }
 
@@ -7571,13 +7572,17 @@ function goNativeOrderBookSetter (lines: string[], masked: string[], k: number, 
     const text = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+), \"(timestamp|nonce|datetime|symbol)\", ([^\n]+)\)$/.exec (lines[k]);
     if (text === null) { return false; }
     const [ , indent, name, field, value ] = text;
-    if (!/^(?:ccxt\.)?OrderBookInterface$/.test (typeAt (name, k) ?? '') || !goOrderBookReceiverDereferenced (lines, masked, k, name, indent.length)) { return false; }
+    if (!/^(?:ccxt\.)?OrderBookInterface$/.test (typeAt (name, k) ?? '')) { return false; }
     const { method: setter, value: producer, type } = GO_ORDERBOOK_PRINTER.setters[field];
     const valueMasked = masked[k].substring (masked[k].length - value.length - 1, masked[k].length - 1);
-    const typedLocal = /^\w+$/.test (value) && (typeAt (value, k) === type);
+    const typedLocal = /^\w+$/.test (value) && (value !== 'nil') && (typeAt (value, k) === type);
     const call = new RegExp (producer).test (value) && (goMapWriteGroupEnd (valueMasked, value.indexOf ('(')) === value.length);
-    if (!typedLocal && !call) { return false; }
-    lines[k] = indent + name + '.' + setter + '(' + value + ')';
+    // a literal nil clears the field (the helper zeroes it)
+    const cleared = (value === 'nil') ? GO_ORDERBOOK_PRINTER.clears.fields[field] : undefined;
+    if (!typedLocal && !call && (cleared === undefined)) { return false; }
+    const store = (cleared !== undefined) ? (name + '.' + GO_ORDERBOOK_PRINTER.clears.accessor + '().' + cleared + ' = nil') : (name + '.' + setter + '(' + value + ')');
+    // a book not proven non-nil keeps the helper's no-op on a nil interface through an explicit guard
+    lines[k] = goOrderBookReceiverDereferenced (lines, masked, k, name, indent.length) ? (indent + store) : (indent + 'if ' + name + ' != nil {\n' + indent + '\t' + store + '\n' + indent + '}');
     masked[k] = masked[k].replace (/\S[\s\S]*/, (t: string) => ' '.repeat (t.length));
     return true;
 }
@@ -7601,7 +7606,7 @@ function goOrderBookSetterCheck (ok: SelfTestOk): void {
     let r = goOrderBookSetterPass (body (typed, side, write));
     ok (r.includes ('orderbook.SetTimestamp(ts)') && r.includes ('orderbook.SetDatetime(this.Iso8601(ts))'), 'orderbook setter: typed book after a GetAsks call must go native: ' + r);
     r = goOrderBookSetterPass (body (typed, '', write));
-    ok (!r.includes ('.SetTimestamp('), 'orderbook setter: no earlier method call must keep the helper: ' + r);
+    ok (r.includes ('\t\tif orderbook != nil {\n\t\t\torderbook.SetTimestamp(ts)\n\t\t}\n') && !r.includes ('\n\t\torderbook.SetTimestamp('), 'orderbook setter: no earlier method call must guard the book: ' + r);
     r = goOrderBookSetterPass (body (decl, side, write));
     ok (!r.includes ('.SetTimestamp('), 'orderbook setter: an any-typed book must keep the helper: ' + r);
     r = goOrderBookSetterPass (body ('var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol].(ccxt.OrderBookInterface)', '', write));
@@ -7609,7 +7614,7 @@ function goOrderBookSetterCheck (ok: SelfTestOk): void {
     r = goOrderBookSetterPass ('func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\t' + typed.replace ('OrderBookTyped(this.Orderbooks[*symbol])', 'this.Orderbooks[*symbol].(ccxt.OrderBookInterface)') + '\n\tfor i := 0; i < 2; i++ {\n\t\tif ts != nil {\n\t\t\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\t\t}\n\t}\n\treturn nil\n}\n');
     ok (r.includes ('orderbook.SetTimestamp(ts)'), 'orderbook setter: an assertion above the enclosing blocks still proves non-nil: ' + r);
     r = goOrderBookSetterPass ('func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\tvar orderbook ccxt.OrderBookInterface\n\tif ts != nil {\n\t\torderbook = this.Orderbooks[*symbol].(ccxt.OrderBookInterface)\n\t}\n\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\treturn nil\n}\n');
-    ok (!r.includes ('.SetTimestamp('), 'orderbook setter: an assertion in a sibling branch proves nothing: ' + r);
+    ok (r.includes ('\tif orderbook != nil {\n\t\torderbook.SetTimestamp(ts)\n\t}\n') && !r.includes ('\n\torderbook.SetTimestamp('), 'orderbook setter: an assertion in a sibling branch proves nothing, the book is guarded: ' + r);
     const guard = (stmt: string, mid: string) => 'func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\tvar orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]\n\tif orderbook == nil {\n\t\t' + stmt + '\n\t}\n' + mid + '\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\treturn nil\n}\n';
     for (const stmt of [ 'orderbook = this.OrderBook(map[string]any{})', 'return nil' ]) {
         r = goOrderBookSetterPass (guard (stmt, ''));
@@ -7617,19 +7622,21 @@ function goOrderBookSetterCheck (ok: SelfTestOk): void {
     }
     for (const [ stmt, mid ] of [ [ 'orderbook = this.Other()', '' ], [ 'this.Log(1)', '' ], [ 'return nil', '\tif ts != nil {\n\t\torderbook = nil\n\t}\n' ] ]) {
         r = goOrderBookSetterPass (guard (stmt, mid));
-        ok (!r.includes ('.SetTimestamp('), 'orderbook setter: a non-leaving guard, a non-constructor rebind or a later write keeps the helper: ' + r);
+        ok (r.includes ('\tif orderbook != nil {\n\t\torderbook.SetTimestamp(ts)\n\t}\n') && !r.includes ('\n\torderbook.SetTimestamp('), 'orderbook setter: a non-leaving guard, a non-constructor rebind or a later write guards the book: ' + r);
     }
+    r = goOrderBookSetterPass (body (typed, '', '\t\tccxt.AddElementToObject(orderbook, \"nonce\", nil)\n\t\tccxt.AddElementToObject(orderbook, \"nonce\", p)\n\t\tccxt.AddElementToObject(orderbook, \"symbol\", nil)\n'));
+    ok (r.includes ('\t\tif orderbook != nil {\n\t\t\torderbook.Fields().Nonce = nil\n\t\t}\n') && r.includes ('AddElementToObject(orderbook, \"nonce\", p)') && r.includes ('AddElementToObject(orderbook, \"symbol\", nil)'), 'orderbook setter: a literal nil clears a nil-able field under a guard, an untyped value keeps the helper: ' + r);
 }
 
 function goNativeMapWrite (lines: string[], masked: string[], start: number, end: number, k: number, maskedFunc: string,
     declOf: (name: string) => any, typeAt: (name: string, k: number) => string | undefined, notRebound: (name: string) => boolean) {
     const m = masked[k];
-    const head = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+|this\.Balance), /.exec (m);
+    const head = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+|this\.(?:Balance|CommonCurrencies|FundingRates)), /.exec (m);
     if ((head === null) || (lines[k].substring (0, head[0].length) !== head[0])) { return; }
     const name = head[2];
     // a typed-nil map makes the helper a no-op: pointer-value stores may guard the receiver instead;
     // the `map[string]any` field this.Balance (exchange.go) is always guarded, its writers may store nil
-    const fieldReceiver = name === 'this.Balance';
+    const fieldReceiver = name.startsWith ('this.');  // Balance, CommonCurrencies, FundingRates: `map[string]any` fields (exchange.go)
     let nilReceiverGuard = fieldReceiver;
     if (!fieldReceiver && (((typeAt (name, k) !== 'map[string]any') || !goMapWriteLocalNeverNil (maskedFunc, declOf (name), name, declOf))
         && !goUntilReceiverNeverNil (masked, start, k, maskedFunc, lines[start], name, declOf, typeAt))) {
@@ -7660,9 +7667,11 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
     const guardedPointer = (text: string) => /^\w+$/.test (text) && (GO_ACCESS_DEREF_POINTER_TYPES.indexOf (typeAt (text, k) ?? '') >= 0)
         && notRebound (text) && (goAccessInsideNilGuard (masked, k, text) || goEnclosingNilGuard (masked, start, k, text) || goMapWriteDominatingNilGuard (masked, start, k, text, maskedFunc, declOf));
     let keyOut: string | undefined = undefined;
-    if (/^"[^"\\\n]*"$/.test (key) || (/^\w+$/.test (key) && (typeAt (key, k) === 'string'))) { keyOut = key; } else if (guardedPointer (key) && (typeAt (key, k) === '*string')) { keyOut = '*' + key; }
+    if (/^"[^"\\\n]*"$/.test (key) || (/^\w+$/.test (key) && (typeAt (key, k) === 'string'))) { keyOut = key; } else if (guardedPointer (key) && (typeAt (key, k) === '*string')) { keyOut = '*' + key; } else if (/^\w+$/.test (key) && (typeAt (key, k) === '*string') && new RegExp ('^\\s*if ' + key + ' != nil \\{$').test (masked[k - 1])) {
+        keyOut = '*' + key; // the store is the first statement of its own `if k != nil {` block
+    }
     // a nil *string key makes the helper a no-op: `if k != nil { m[*k] = v }` is its map branch, so the write can be guarded instead of demanding a non-nil proof.
-    const nilKeyGuardable = (keyOut === undefined) && /^\w+$/.test (key) && (typeAt (key, k) === '*string') && notRebound (key) && (lastLine === k);
+    const nilKeyGuardable = (keyOut === undefined) && /^\w+$/.test (key) && (typeAt (key, k) === '*string') && !goMapLocalRebound (maskedFunc, goAccessEscape (key)) && (lastLine === k);
     let nilKeyGuard = false;
     const valueType = /^\w+$/.test (value) ? typeAt (value, k) : undefined;
     // SafeString with a string default never answers nil (exchange_safe.go)
@@ -7676,6 +7685,12 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         valueOut = value; // the helper would store a typed-nil map as untyped nil
     } else if ((valueType === 'map[string]any') && goOptionsDefaultedDictLocal (maskedFunc, declOf (value), value)) {
         valueOut = value; // the `{}`-defaulted comma-ok read is never nil
+    } else if (/^\w+$/.test (value) && new RegExp ('^' + head[1] + value + ' = this\\.(?:Extend|DeepExtend)\\(').test (masked[k - 1]) && (goMapWriteGroupEnd (masked[k - 1], masked[k - 1].indexOf ('(')) === masked[k - 1].length)) {
+        valueOut = value; // the statement right above binds the local to a fresh map
+    } else if (/^this\.SafeValue\(\w+, (?:\w+|"[^"\\\n]*")\)$/.test (value)) {
+        valueOut = value; // a pure read whose answer is already deref'd
+    } else if (!nilReceiverGuard && (keyOut !== undefined) && /^this\.Spawn\(/.test (valueMasked) && (goMapWriteGroupEnd (valueMasked, valueMasked.indexOf ('(')) === valueMasked.length)) {
+        valueOut = value; // a *Future is no scalar pointer: the helper stores it as is
     } else if (guardedPointer (value)) { valueOut = '*' + value; } else if (defaultedOk) { valueOut = '*' + value; } else if ((valueType === 'any') && notRebound (value) && goMapWriteMapResultLocal (lines, declOf (value))) {
         valueOut = value; // every return of the producer is a fresh non-nil map
     } else if (!nilKeyGuardable && goMapWriteMapResultCall (lines, valueMasked) && (goMapWriteGroupEnd (valueMasked, valueMasked.indexOf ('(')) === valueMasked.length)) { valueOut = value; } else if ((valueType === 'any') && goMapWriteDerefedAnyLocal (maskedFunc, declOf (value), value)) {
@@ -7700,10 +7715,13 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
     // a SafeDict*Map local rebound only to typed map reads: the guard tests the map the store sees
     const typedRebinds = (typeAt (name, k) === 'map[string]any') && /^\s*var \w+ map\[string\]any = this\.SafeDict(?:2|N)?Map\(/.test (declOf (name)?.line ?? '')
         && !goMapLocalRebound (maskedFunc, goAccessEscape (name));
-    if (nilReceiverGuard && !(((keyOut !== undefined) && (valueOut !== undefined) && (lastLine === k)) && (fieldReceiver || notRebound (name) || typedRebinds))) { return; }
+    // the guards test the map and the key the store itself sees: a pointer-value store may guard a rebound map local too
+    const pointerStore = (valueOut !== undefined) && valueOut.startsWith ('*');
+    const guardKey = (keyOut === undefined) && nilKeyGuardable && (valueOut !== undefined) && (valueOut.indexOf ('\n') < 0);
+    if (nilReceiverGuard && !((((keyOut !== undefined) || guardKey) && (valueOut !== undefined) && (lastLine === k)) && (fieldReceiver || notRebound (name) || typedRebinds || pointerStore))) { return; }
     if (nilReceiverGuard) {
         const suffixField = lines[k].substring (lines[k].length - (tail.substring (close).split ('\n')[0].length));
-        lines[k] = head[1] + 'if ' + name + ' != nil {\n' + head[1] + '\t' + name + '[' + keyOut + '] = ' + valueOut + suffixField + '\n' + head[1] + '}';
+        lines[k] = head[1] + 'if ' + name + ' != nil' + (guardKey ? ' && ' + key + ' != nil' : '') + ' {\n' + head[1] + '\t' + name + '[' + (keyOut ?? ('*' + key)) + '] = ' + valueOut + suffixField + '\n' + head[1] + '}';
         masked[k] = masked[k].replace (/\S[\s\S]*/, (s: string) => ' '.repeat (s.length));
         return;
     }
@@ -7790,7 +7808,9 @@ function goMapWriteTopLevelParts (condition: string, op: string): string[] {
 }
 
 // `// AddElementToObject(m, k, v) -> m[k] = v` producers: base methods whose every return is a fresh map
-const GO_MAPWRITE_MAP_RESULT_BASE = [ 'SafeCurrencyStructure', 'SafeTicker', 'SafeOrder', 'SafeOpenInterest', 'SafeLedgerEntry', 'DepositWithdrawFee', 'Account', 'Extend' ];
+const GO_MAPWRITE_MAP_RESULT_BASE = [ 'SafeCurrencyStructure', 'SafeTicker', 'SafeOrder', 'SafeOpenInterest', 'SafeLedgerEntry', 'DepositWithdrawFee', 'Account', 'Extend',
+    'SafeNetwork',
+];
 
 // `return account` in a callee whose only `account` is `var account <map|any> = this.Account()`,
 // written solely as `account[k] = v` (never rebound, address-taken or passed on): a fresh non-nil map
@@ -7838,7 +7858,7 @@ function goMapWriteMapResultCall (lines: string[], text: string, depth: number =
 
 // producers whose `any` result already went through derefScalar (GetValue, DerefScalar, SafeValue and its SafeDict/SafeList wrappers, GetArg defaults), or a
 // never-pointer map: AddElementToObject's own deref of the stored value is then the identity
-const GO_MAPWRITE_DEREFED_ANY_PRODUCER = /^(?:(?:ccxt\.)?(?:DerefScalar|GetValue)\(|this\.(?:SafeDict|SafeList|SafeValue|Extend|Account)\(|nil$)/;
+const GO_MAPWRITE_DEREFED_ANY_PRODUCER = /^(?:(?:ccxt\.)?(?:DerefScalar|GetValue|NewArrayCache\w*)\(|this\.(?:SafeDict|SafeList|SafeValue|Extend|Account)\(|nil$)/;  // a cache constructor answers a struct pointer, which the deref leaves alone
 
 // a single-declaration `any` local whose declaration and every later write is a deref'd producer, and whose address is never taken (AppendToArray(&x, ..) rewrites it)
 function goMapWriteDerefedAnyLocal (maskedFunc: string, decl: any, name: string): boolean { return goLocalAllWritesMatch (maskedFunc, decl, name, 'any', GO_MAPWRITE_DEREFED_ANY_PRODUCER); }
@@ -16296,6 +16316,13 @@ function goMapWriteNilGuardSelfTest (ok: SelfTestOk): void {
     ok (anyRun ('\tvar item any = this.SafeDict(p, "k")\n\titem = this.Foo(p)\n\tAddElementToObject(result, "a", item)\n').includes ('result["a"] = item') === false, 'a non-deref\'d rewrite keeps the helper');
     ok (anyRun ('\tvar item any = this.SafeList(p, "k", []any{})\n\tAppendToArray(&item, 1)\n\tAddElementToObject(result, "a", item)\n').includes ('result["a"] = item') === false, 'an address-taken local keeps the helper');
     ok (anyRun ('\tvar item any = this.Foo(p)\n\tAddElementToObject(result, "a", item)\n').includes ('result["a"] = item') === false, 'an unknown producer keeps the helper');
+    ok (anyRun ('\tvar item any = this.SafeValue(result, "k")\n\tif item == nil {\n\t\titem = ccxt.NewArrayCache(1000)\n\t}\n\tAddElementToObject(result, "a", item)\n').includes ('result["a"] = item'), 'a cache constructor write is a plain value');
+    ok (anyRun ('\tvar id *string = this.SafeString(p, "id")\n\tif p == nil {\n\t\tid = this.SafeString(p, "x")\n\t}\n\tAddElementToObject(result, id, this.SafeValue(p, id))\n').includes ('if id != nil {\n\t\tresult[*id] = this.SafeValue(p, id)\n\t}'), 'a rebound *string key is guarded at the store, a SafeValue read is a plain value');
+    ok (anyRun ('\tvar id *string = this.SafeString(p, "id")\n\tAddElementToObject(result, id, this.Foo(p, id))\n').includes ('AddElementToObject(result, id, this.Foo(p, id))'), 'an unknown call value keeps the helper');
+    ok (anyRun ('\tvar item any = p\n\titem = this.Extend(result, p)\n\tAddElementToObject(result, "a", item)\n\titem = p\n\tAddElementToObject(result, "b", item)\n').includes ('result["a"] = item\n\titem = p\n\tAddElementToObject(result, "b", item)'), 'a local bound to Extend right above the store is a plain value');
+    ok (anyRun ('\tvar id string = "a"\n\tAddElementToObject(result, id, this.Spawn(this.Foo, id))\n').includes ('result[id] = this.Spawn(this.Foo, id)'), 'a spawned future is a plain value');
+    ok (anyRun ('\tvar id *string = this.SafeString(p, "id")\n\tvar item any = this.SafeDict(p, "k")\n\tAddElementToObject(this.FundingRates, id, item)\n\tAddElementToObject(this.Other, id, item)\n').includes ('if this.FundingRates != nil && id != nil {\n\t\tthis.FundingRates[*id] = item\n\t}\n\tAddElementToObject(this.Other, id, item)'), 'a map field store guards the field and the key, an unknown field keeps the helper');
+    ok (anyRun ('\tvar m map[string]any = nil\n\tvar since *int64 = this.SafeInteger(p, "s")\n\tif p != nil {\n\t\tm = this.Foo(p)\n\t}\n\tif since != nil {\n\t\tAddElementToObject(m, "s", since)\n\t}\n').includes ('if m != nil {\n\t\t\tm["s"] = *since\n\t\t}'), 'a rebound map local is guarded at the store');
     const src = 'type List = any[];\nclass Test {\n'
         + '    safeList (d: any, k: any, v: any = undefined): any { return v; }\n'
         + '    f (r: any) { const data = this.safeList (r, \'data\', []); const n = (data as List).length; for (let i = 0; i < n; i++) { const e = data[i]; } return n; }\n'
@@ -17130,7 +17157,7 @@ function goBlockScopeResolver (masked: string[], start: number, end: number) {
         let reaching = (sigParam !== null) ? 1 : 0;
         if (sigParam !== null) { found = { 'type': sigParam[1].trim (), 'init': undefined }; }
         for (let j = start + 1; (j < end) && (reaching < 2); j++) {
-            const v = varRx.exec (masked[j]);
+            const v = varRx.exec (masked[j]) ?? new RegExp ('^\\s*var\\s+' + n + ', _ = [^\\n]*\\.\\((map\\[string\\]any|\\[\\]any)\\)$').exec (masked[j]);  // or the comma-ok declaration
             if ((v === null) && !otherRx.test (masked[j])) { continue; }
             // a func-literal parameter or a `:=` (incl. if/for headers) is never a resolved declaration
             if ((v === null) || otherRx.test (masked[j]) || (paths[j].length < fnPath.length)) { reaching += 2; break; }
@@ -17182,7 +17209,7 @@ function goBlockScopedDeclFunc (lines: string[], masked: string[], start: number
         const beforeMasked = masked[k];
         goNativeMapWrite (lines, masked, start, end, k, maskedFunc, declOf, typeAt, notRebound);
         // the nil-key guard `if k != nil { m[*k] = v }` is born gofmt-expanded and is one entry here, so it may stay
-        if ((lines[k].indexOf ('\n') >= 0) && !/^\s*if \w+ != nil \{\n\s*\w+\[\*\w+\] = [^\n]+\n\s*\}$/.test (lines[k]) && !goBlockScopedPointerStore (lines[k])) {
+        if ((lines[k].indexOf ('\n') >= 0) && !/^\s*if \w+ != nil \{\n\s*\w+\[(?:\*\w+|"[^"\\\n]*")\] = [^\n]+\n\s*\}$/.test (lines[k]) && !goBlockScopedPointerStore (lines[k])) {
             lines[k] = before; // D3: no multi-line nil-key guard block
             masked[k] = beforeMasked;
         }
