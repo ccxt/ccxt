@@ -5237,7 +5237,9 @@ export function nativeJavaMapLocalOps (content: string): string {
                 // primitive long arithmetic over a `for (var i` counter, or a Long whose only write is Generic.sum (never null)
                 || ((c) => c !== null && declaredType (c[1]) === 'var' && new RegExp (`\\bfor \\(var ${c[1]} = \\d+;`).test (member))
                     (/^\(\(long\) ([A-Za-z_]\w*)\) [-+] \d+L$/.exec (v))
-                || (/^[A-Za-z_]\w*$/.test (v) && declaredType (v) === 'Long' && soleSumWrite (v));
+                || (/^[A-Za-z_]\w*$/.test (v) && declaredType (v) === 'Long' && soleSumWrite (v))
+                // primitive long arithmetic on a Long local unboxes it (a null operand throws before any write)
+                || ((c) => c !== null && declaredType (c[1]) === 'Long') (/^([A-Za-z_]\w*) [-*] \d+L$/.exec (v));
         };
         // `Long x = (Long) this.sum(a, b);` (or the Long overload, no cast) with no other write: never null
         const soleSumWrite = (n: string): boolean => {
