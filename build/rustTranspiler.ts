@@ -116,7 +116,7 @@ const TAG_ACCESS = [
 // Base builders that return a freshly built plain dict.
 const BUILDERS = new Set(['account', 'safe_ledger_entry', 'deposit_withdraw_fee']);
 // Copy-on-write of a proven tag-free source keeps the result tag-free.
-const EXTENDERS = new Set(['extend', 'omit', 'keysort', 'extend_t', 'safe_open_interest', 'keysort_t']);
+const EXTENDERS = new Set(['extend', 'omit', 'keysort', 'extend_t', 'safe_open_interest', 'keysort_t', 'assign_default_deposit_withdraw_fees']);
 // Parser methods whose return value is a fresh plain dict; the trait shims for these forward to a per-exchange `*Core` impl, so the body is not always in the calling file.
 const PARSERS = new Set([
     'parse_order', 'parse_ws_order', 'parse_trade', 'parse_ws_trade', 'parse_ticker', 'parse_ws_ticker', 'parse_position', 'parse_ws_position', 'parse_balance', 'parse_market', 'parse_currency', 'parse_transaction',
@@ -431,6 +431,10 @@ class Proof {
         // an element of the base `parse_positions` list, indexed by an integer local
         const posElem = t.match(/^get_value\(&([a-z][A-Za-z0-9]*), &Value::Int\([a-z]\w*\)\)$/);
         if (posElem !== null && parsedPositionsList(this, posElem[1], body)) return true;
+        // a copy of a base field whose map and entries the runtime never tags
+        const fieldCopy = t.match(/^(?:Value::from\(&self\.([A-Za-z_][A-Za-z0-9_]*)\)|self\.([A-Za-z_][A-Za-z0-9_]*)\.clone\(\))$/);
+        if (fieldCopy !== null) return NEST_FIELDS.has(fieldCopy[1] ?? fieldCopy[2]);
+        if (this.localMapEntryPlain(t, body, region, depth, self)) return true;
         const callee = t.match(/^(?:self\.|<Self as crate::exchange::DerivedExchange>::)([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(/);
         if (callee === null) return /^(?:(?:__pro_message|message)\.get\(|get_value\(&|crate::value::KeyRead::read\(&&)/.test(t) && this.wireRead(t, body, region, depth + 1);
         const name = callee[1];
@@ -455,6 +459,37 @@ class Proof {
             return arg !== undefined && this.wireRead(arg.trim().replace(/^&+/, ''), body, region, depth + 1);
         }
         return this.calleePlain(name, region);
+    }
+    /** `M.get(..).cloned().unwrap_or(Value::Null)`: an entry of a fn-local map built from an empty literal, bound once, changed only by `insert` of proven tag-free values. */
+    localMapEntryPlain (t: string, body: string, region: Region, depth: number, self: string): boolean {
+        const m = t.match(/^([a-z][A-Za-z0-9]*)\.get\(([^\n]*)\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/);
+        if (m === null || closeParenAt(t, m[1].length + 4) !== m[1].length + m[2].length + 6) return false;
+        const map = m[1];
+        const key = region.start + ':' + map + '#entries';
+        if (this.active.has(key)) return true;
+        if (!new RegExp('^[ \\t]*let (?:mut )?' + map + ': indexmap::IndexMap<String, Value> = \\(\\{\\n[ \\t]*let (?:mut )?m = indexmap::IndexMap::new\\(\\);\\n[ \\t]*m\\n[ \\t]*\\}\\);$', 'm').test(body)) return false;
+        if ((body.match(new RegExp('(^|[^.\\w])' + map + '[ \\t]*(?::[^=\\n]*)?=(?!=)', 'gm')) ?? []).length !== 1) return false;
+        if (new RegExp('&mut ' + map + '\\b|\\b' + map + '\\.(?:entry|get_mut|extend|append|values_mut|iter_mut|get_index_mut)\\(').test(body)) return false;
+        this.active.add(key);
+        let ok = true;
+        const ins = new RegExp('(^|[^.\\w])' + map + '\\.insert\\(', 'g');
+        let s: RegExpExecArray | null;
+        while (ok && (s = ins.exec(body)) !== null) {
+            const open = s.index + s[0].length - 1;
+            const after = closeParenAt(body, open);
+            const args = after < 0 ? undefined : splitArgs(body.slice(open + 1, after - 1));
+            if (args === undefined || args.length !== 2) { ok = false; break; }
+            let v = args[1].trim();
+            // a value evaluated into the statement's own temp first
+            if (v === '__be_tmp') {
+                const tmp = body.slice(body.lastIndexOf('\n', s.index) + 1, s.index + s[1].length).match(/^[ \t]*\{ let __be_tmp = (.*); ?$/);
+                if (tmp === null) { ok = false; break; }
+                v = tmp[1];
+            }
+            ok = this.srcTagFree(v, body, region, depth + 1, self);
+        }
+        this.active.delete(key);
+        return ok;
     }
     /** A fresh `Value::Map({ m.insert("k".to_string(), V); .. })` literal whose every value is a proven tag-free dict. */
     literalMapPlain (lit: string, body: string, region: Region, depth: number): boolean {
@@ -586,6 +621,50 @@ function insertChainCallArgs (text: string, name: string): string[] | undefined 
     if (after !== text.length) return undefined;
     return splitArgs(text.slice(name.length + 1, after - 1));
 }
+/** Every `let` of `name` in `body` declares it `type`. */
+function optStringLocal (name: string, body: string, type: string): boolean {
+    const lets = body.match(new RegExp('^[ \\t]*let (?:mut )?' + name + '\\b[^\\n]*$', 'gm')) ?? [];
+    return lets.length > 0 && lets.every(l => new RegExp('^[ \\t]*let (?:mut )?' + name + ': ' + type.replace(/[<>]/g, '\\$&') + ' = ').test(l));
+}
+// `x[i] = v` on a `Value` local that is a list on every path (one `let` building a list, only pushed to or index-written), at an index the text proves in range: the counter of an
+// enclosing loop over `x.len()`, or `0` after a guard that left when element 0 was missing. In range, the helper's list arm is this one slot store.
+function boxedListIndexWrite (name: string, body: string, siteOff: number, keyArg: string, value: string): string | undefined {
+    if (new RegExp('\\b' + name + '\\b').test(value)) return undefined;
+    const lets = body.match(new RegExp('^[ \\t]*let (?:mut )?' + name + '\\b[^\\n]*$', 'gm')) ?? [];
+    if (lets.length !== 1 || !new RegExp('^[ \\t]*let (?:mut )?' + name + ': Value = (?:Value::from\\(vec!\\[|Value::Arr\\()').test(lets[0])) return undefined;
+    if (new RegExp('(^|[^.\\w])' + name + '[ \\t]*=(?!=)', 'm').test(body)) return undefined;
+    const muts = (body.match(new RegExp('&mut ' + name + '\\b', 'g')) ?? []).length;
+    const known = (body.match(new RegExp('if let Value::Arr\\(__a\\) = &mut ' + name + ' \\{ std::sync::Arc::make_mut\\(__a\\)\\.push\\(|add_element_to_object\\(&mut ' + name + ',', 'g')) ?? []).length;
+    if (muts !== known) return undefined;
+    const store = (idx: string) => 'if let Value::Arr(__rla) = &mut ' + name + ' { std::sync::Arc::make_mut(__rla)[' + idx + '] = ' + (value.startsWith('Value::') ? value : 'Value::from(' + value + ')') + '; }';
+    const k = keyArg.trim();
+    const ctr = k.match(/^&Value::Int\(([a-z]\w*)\)$/);
+    if (ctr !== null) {
+        const c = ctr[1];
+        const head = new RegExp('^[ \\t]*let mut ' + c + ': i64 = 0;\\n[ \\t]*let mut (__for_first_\\d+): bool = true;\\n[ \\t]*while \\{ if !\\1 \\{ ' + c + ' \\+= 1; \\} \\1 = false; ' + c + ' < \\(' + name + '\\.len\\(\\) as i64\\) \\} \\{$', 'gm');
+        let h: RegExpExecArray | null;
+        while ((h = head.exec(body)) !== null) {
+            const open = h.index + h[0].length;
+            const close = balancedCloseIndex(body, open);
+            if (open >= siteOff || close <= siteOff) continue;
+            // the counter only steps in the loop head, and the list is untouched from the bound test to the write
+            if (new RegExp('(^|[^.\\w])' + c + '[ \\t]*[-+*/%]?=(?!=)|&mut ' + c + '\\b', 'm').test(body.slice(open, close)) || new RegExp('&mut ' + name + '\\b').test(body.slice(open, siteOff))) return undefined;
+            return store(c + ' as usize');
+        }
+        return undefined;
+    }
+    if (k !== '&Value::Int(0)') return undefined;
+    const guard = new RegExp('^([ \\t]*)if \\(self\\.safe_(?:integer|string|number)\\(&' + name + ', Value::Int\\(0\\), &\\[\\]\\) == Value::Null\\) \\{\\n[ \\t]*(?:continue|return[^\\n]*);\\n\\1\\}$', 'gm');
+    let g: RegExpExecArray | null;
+    while ((g = guard.exec(body)) !== null) {
+        const end = g.index + g[0].length;
+        if (end >= siteOff) break;
+        const tail = body.slice(end, siteOff);
+        if (new RegExp('&mut ' + name + '\\b').test(tail)) continue;
+        if (!tail.split('\n').some(l => l.trim().startsWith('}') && l.length - l.trimStart().length < g![1].length)) return store('0');
+    }
+    return undefined;
+}
 function keyConv (arg: string, intermediate: boolean, body?: string): string | undefined {
     const lit = arg.trim().match(LITERAL_KEY);
     if (lit !== null) return lit[1] + '.to_string()';
@@ -595,6 +674,11 @@ function keyConv (arg: string, intermediate: boolean, body?: string): string | u
     // a `String` local boxed as a `Value::Str` key is that string
     const str = arg.trim().match(/^&Value::from\(([a-z]\w*)\.as_str\(\)\)$/);
     if (str !== null && body !== undefined && new RegExp('^[ \\t]*let mut ' + str[1] + ': String = ', 'm').test(body)) return str[1] + '.as_str().to_string()';
+    // an `Option<String>` local, or the `id` of a typed market record, boxed as a key: its text, or the `null` text the helper stored for `None`
+    const opt = arg.trim().match(/^&Value::from\(([a-z]\w*)\.as_deref\(\)\)$/);
+    if (opt !== null && body !== undefined && optStringLocal(opt[1], body, 'Option<String>')) return opt[1] + '.as_deref().unwrap_or("null").to_string()';
+    const rec = arg.trim().match(/^&Value::from\(\(([a-z]\w*)\)\.id\.as_deref\(\)\)$/);
+    if (rec !== null && body !== undefined && optStringLocal(rec[1], body, 'crate::types::Market')) return '(' + rec[1] + ').id.as_deref().unwrap_or("null").to_string()';
     // a boxed key computed in place (a `safe_string` read, a dict member read): the helper's string or stringified key
     const expr = arg.trim().slice(1);
     const member = /^[a-z]\w*\.as_map\(\)\.and_then\(\|__m\| __m\.get\("[A-Za-z0-9_]*"\)\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(expr);
@@ -615,9 +699,13 @@ function typedMapInsert (name: string, body: string, hops: number, keyArg: strin
     return decl[1] === 'crate::value::Dict' ? 'std::sync::Arc::make_mut(&mut ' + name + ').insert(' + key + ', ' + val + ');' : 'if let Some(__rdm) = &mut ' + name + ' { std::sync::Arc::make_mut(__rdm).insert(' + key + ', ' + val + '); }';
 }
 // `x[i] = v` on a typed `List` local where `i` is `0` or `L - 1` (directly or via an i64 local) and `L` is `x.len()`, guarded by `L > 0` (or an earlier `L <= 0` return) with `x` u...
-function typedListIndexWrite (name: string, body: string, siteOff: number, keyArg: string, value: string): string | undefined {
-    if (!new RegExp('^[ \\t]*let mut ' + name + '[ \\t]*:[ \\t]*crate::value::List[ \\t]*=', 'm').test(body) || new RegExp('\\b' + name + '\\b').test(value)) return undefined;
-    const lenDecl = body.match(new RegExp('^[ \\t]*let mut ([A-Za-z_][A-Za-z0-9_]*): i64 = ' + name + '\\.len\\(\\) as i64;$', 'm'));
+function typedListIndexWrite (name: string, body: string, siteOff: number, keyArg: string, value: string, content = ''): string | undefined {
+    // a `Value` bound once to the base `parse_ledger` (not overridden in this file) is a list on every path
+    const boxed = new RegExp('^[ \\t]*let mut ' + name + ': Value = self\\.parse_ledger\\(', 'm').test(body) && !/\bfn parse_ledger\s*\(/.test(content) && content.length > 0
+        && (body.match(new RegExp('^[ \\t]*let (?:mut )?' + name + '\\b', 'gm')) ?? []).length === 1 && !new RegExp('(^|[^.\\w])' + name + '[ \\t]*=(?!=)', 'm').test(body);
+    if ((!boxed && !new RegExp('^[ \\t]*let mut ' + name + '[ \\t]*:[ \\t]*crate::value::List[ \\t]*=', 'm').test(body)) || new RegExp('\\b' + name + '\\b').test(value)) return undefined;
+    const slot = (idx: string) => { const v = value.startsWith('Value::') || /\.map_or\(Value::Null, Value::(?:Dict|Arr)\)$/.test(value) ? value : 'Value::from(' + value + ')'; return boxed ? 'if let Value::Arr(__rla) = &mut ' + name + ' { std::sync::Arc::make_mut(__rla)[' + idx + '] = ' + v + '; }' : 'std::sync::Arc::make_mut(&mut ' + name + ')[' + idx + '] = ' + v + ';'; };
+    const lenDecl = body.match(new RegExp('^[ \\t]*let (?:mut )?([A-Za-z_][A-Za-z0-9_]*): i64 = ' + name + '\\.len\\(\\) as i64;$', 'm'));
     if (lenDecl === null || lenDecl.index === undefined) return undefined;
     const L = lenDecl[1];
     // never reassigned after its `let` (`v: i64 = ...` is the only binding)
@@ -629,7 +717,7 @@ function typedListIndexWrite (name: string, body: string, siteOff: number, keyAr
     else if (k === '&Value::Int((' + L + ' - 1))') idx = '(' + L + ' - 1) as usize';
     else {
         const via = k.match(/^&Value::from\(([A-Za-z_][A-Za-z0-9_]*)\)$/);
-        if (via === null || !once(via[1]) || !new RegExp('^[ \\t]*let mut ' + via[1] + ': i64 = \\(' + L + ' - 1\\);$', 'm').test(body)) return undefined;
+        if (via === null || !once(via[1]) || !new RegExp('^[ \\t]*let (?:mut )?' + via[1] + ': i64 = \\(' + L + ' - 1\\);$', 'm').test(body)) return undefined;
         idx = via[1] + ' as usize';
     }
     const lenAt = lenDecl.index;
@@ -641,13 +729,13 @@ function typedListIndexWrite (name: string, body: string, siteOff: number, keyAr
     let m: RegExpExecArray | null;
     while ((m = guard.exec(between)) !== null) {
         const open = lenAt + lenDecl[0].length + m.index + m[0].length;
-        if (balancedCloseIndex(body, open) > siteOff) return 'std::sync::Arc::make_mut(&mut ' + name + ')[' + idx + '] = ' + (value.startsWith('Value::') ? value : 'Value::from(' + value + ')') + ';';
+        if (balancedCloseIndex(body, open) > siteOff) return slot(idx);
     }
     const early = between.match(new RegExp('^([ \\t]*)if ' + L + ' <= 0 \\{\\n[ \\t]*return [^\\n]*;\\n\\1\\}$', 'm'));
     if (early !== null && early.index !== undefined) {
         const tail = between.slice(early.index + early[0].length);
         const depthOk = !tail.split('\n').some(l => l.trim().startsWith('}') && l.length - l.trimStart().length < early[1].length);
-        if (depthOk) return 'std::sync::Arc::make_mut(&mut ' + name + ')[' + idx + '] = ' + (value.startsWith('Value::') ? value : 'Value::from(' + value + ')') + ';';
+        if (depthOk) return slot(idx);
     }
     return undefined;
 }
@@ -703,7 +791,7 @@ function nativeInserts (content: string): string {
             if (chain.length > 0 && !NEST_FIELDS.has(name)) continue;
         }
         else if (local !== null) {
-            const listWrite = chain.length === 0 ? typedListIndexWrite(local[1], body, at - region.start, args[1], args[2].trim()) : undefined;
+            const listWrite = chain.length === 0 ? typedListIndexWrite(local[1], body, at - region.start, args[1], args[2].trim(), content) ?? boxedListIndexWrite(local[1], body, at - region.start, args[1], args[2].trim()) : undefined;
             if (listWrite !== undefined) {
                 const ls = content.lastIndexOf('\n', at) + 1;
                 let le = content.indexOf('\n', after);
@@ -11580,6 +11668,8 @@ impl std::ops::DerefMut for ${coreName} {
             rustContent = rustTypedVenueBuilders(rustContent, (isPrediction ? 'prediction/' : '') + exchangeName);
             // the typed row parsers above borrow `Option<&Dict>`: drop the row copies they leave
             rustContent = rustStrParamCopyDrop(rustContent);
+            // again on the final text: the typed passes above pin receivers the first run could not read
+            rustContent = nativeInserts(rustContent);
             // Phase 2 — lexical sanity check. A file with mismatched delimiters would break the whole crate, so a failure here is a transpiler bug that must be fixed, not skipped. Dump the br...
             const lexErr = this.detectLexicalErrors(rustContent);
             if (lexErr) {
@@ -12018,6 +12108,7 @@ impl std::ops::DerefMut for ${coreName} {
         finalFile = rustStrParamCopyDrop(finalFile);
         finalFile = rustSelfFieldReadClones(finalFile);
         finalFile = rustKeyDictReads(finalFile);
+        finalFile = nativeInserts(finalFile);
         // Since the prediction merge, `Exchange.ts` declares TWO classes: `export class BaseExchange { ... }` (holds the transpile marker) `export default class Exchange extends BaseExcha...
         finalFile = finalFile.replace( /\n\}\n(?:#\[derive\([^)]*\)\]\n)?pub struct Exchange \{\s*(?:pub\s+)?fn new\(\) -> Self \{\s*Exchange \{\s*\}\s*\}\n/, '\n', );
         fs.writeFileSync(outFile, applyRustWritePasses(finalFile));
@@ -13422,6 +13513,17 @@ function rustPassesSelfTest(): string[] {
     ok(rko.includes('insert(crate::runtime::stringify_param(&v.as_map()') && rko.includes('insert(crate::runtime::stringify_param(&self.safe_string_k(&v, "name", &[])), Value::Int(2))'), 'nativeInserts: computed string key');
     ok(nativeInserts(rk.replace('&v.as_map()', '&d.as_map()')).includes('add_element_to_object(&mut d, &d.as_map()'), 'nativeInserts: key reading the receiver keeps the helper');
     ok(nativeInserts(rk.replace('&self.safe_string_k(&v', '&self.safe_value_k(&v')).includes('add_element_to_object(&mut d, &self.safe_value_k'), 'nativeInserts: non-string reader keeps the helper');
+    const lw = 'fn f(&self) {\n    let mut ks: Value = Value::from(vec![]);\n    if let Value::Arr(__a) = &mut ks { std::sync::Arc::make_mut(__a).push(Value::Int(1)); }\n    {\n        let mut j: i64 = 0;\n        let mut __for_first_1: bool = true;\n        while { if !__for_first_1 { j += 1; } __for_first_1 = false; j < (ks.len() as i64) } {\n            add_element_to_object(&mut ks, &Value::Int(j), Value::Str("".into()));\n        }\n    }\n}\n';
+    ok(nativeInserts(lw).includes('if let Value::Arr(__rla) = &mut ks { std::sync::Arc::make_mut(__rla)[j as usize] = Value::Str("".into()); }'), 'nativeInserts: list write at the counter of a loop over its own length');
+    ok(nativeInserts(lw.replace('j < (ks.len() as i64)', 'j < (other.len() as i64)')).includes('add_element_to_object(&mut ks'), 'nativeInserts: a bound on another list keeps the helper');
+    ok(nativeInserts(lw.replace('let mut ks: Value = Value::from(vec![]);', 'let mut ks: Value = self.safe_value_k(&x, "k", &[]);')).includes('add_element_to_object(&mut ks'), 'nativeInserts: an unproven list source keeps the helper');
+    const pl = 'fn f(&self, d: Value) {\n    let mut led: Value = self.parse_ledger(&d, None, &[]);\n    let n: i64 = led.len() as i64;\n    if n > 0 {\n        let last: i64 = (n - 1);\n        add_element_to_object(&mut led, &Value::from(last), Value::Int(1));\n    }\n}\n';
+    ok(nativeInserts(pl).includes('if let Value::Arr(__rla) = &mut led { std::sync::Arc::make_mut(__rla)[last as usize] = Value::Int(1); }'), 'nativeInserts: last slot of the base parse_ledger list under a length guard');
+    ok(nativeInserts(pl.replace('    if n > 0 {\n', '    if n >= 0 {\n')).includes('add_element_to_object(&mut led'), 'nativeInserts: no length guard keeps the helper');
+    ok(nativeInserts(pl + 'fn parse_ledger(&self) {}\n').includes('add_element_to_object(&mut led'), 'nativeInserts: an overridden parse_ledger keeps the helper');
+    const me = 'fn f(&self, k: Value) {\n    let mut all: indexmap::IndexMap<String, Value> = ({\n        let m = indexmap::IndexMap::new();\n        m\n    });\n    all.insert("a".to_string(), Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n}));\n    let mut e: Value = all.get(k.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);\n    add_element_to_object(&mut e, &Value::Str("n".into()), Value::Int(1));\n}\n';
+    ok(nativeInserts(me).includes('if let Value::Dict(__rda) = &mut e { std::sync::Arc::make_mut(__rda).insert("n".to_string(), Value::Int(1)); }'), 'nativeInserts: entry of a local map of fresh literals');
+    ok(nativeInserts(me.replace('all.insert("a".to_string(), Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n}));', 'all.insert("a".to_string(), self.get_sub(k.clone()));')).includes('add_element_to_object(&mut e'), 'nativeInserts: an unproven entry value keeps the helper');
     // a scalar copy that lost its `mut` (rustDropUnusedMut runs first) drops like a `let mut` one; a write keeps it
     const strCopy = 'pub fn f(&self, a: Option<&str>) -> Option<String> {\n    let a: Value = a.into();\n    if (a == Value::Null) {\n        return None;\n    }\n    return a.as_str().map(str::to_owned);\n}\n';
     ok(rustStrParamCopyDrop(strCopy).includes('if (a.is_none()) {') && rustStrParamCopyDrop(strCopy).includes('return a.map(str::to_owned);') && !rustStrParamCopyDrop(strCopy).includes('a.into()'), 'rustStrParamCopyDrop: immutable str copy drops');
