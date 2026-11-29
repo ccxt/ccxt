@@ -603,7 +603,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
         {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, market.get("symbol"), limit);
         }
-        return this.filterBySymbolSinceLimit(trades, java.util.Objects.toString(market.get("symbol"), null), since, limitResolved, true);
+        return this.filterBySymbolSinceLimit(trades, this.safeString(market, "symbol"), since, limitResolved, true);
 
     }
 

@@ -112,9 +112,9 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey
     public String getPrivateUrl(String listenKey)
     {
         String wsUrl = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "private");
-        if (java.util.Objects.equals(wsUrl, null))
+        if ((java.util.Objects.equals(wsUrl, null)) || (java.util.Objects.equals(listenKey, null)))
         {
-            throw new ExchangeError((this.id + " getPrivateUrl() has no private websocket url")) ;
+            throw new ExchangeError((this.id + " getPrivateUrl() requires a private websocket url and a listen key")) ;
         }
         return ((wsUrl + "/") + listenKey);
     }

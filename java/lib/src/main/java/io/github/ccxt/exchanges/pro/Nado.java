@@ -2315,9 +2315,15 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             List<Object> parts = new ArrayList<Object>(Arrays.asList(messageHash.split(java.util.regex.Pattern.quote(":"))));
             String timeframe = this.safeString(parts, 1);
             String symbol = this.safeString(parts, 2);
-            if ((!java.util.Objects.equals(symbol, null)) && (!java.util.Objects.equals(timeframe, null)) && (((Map<?, ?>)this.ohlcvs).containsKey(symbol)) && (((Map<?, ?>)((Map<?, ?>)this.ohlcvs).get(symbol)).containsKey(timeframe)))
+            if ((!java.util.Objects.equals(symbol, null)) && (!java.util.Objects.equals(timeframe, null)))
             {
-                ((Map<String,Object>)((Map<?, ?>)this.ohlcvs).get(symbol)).remove((String)timeframe);
+                if (((Map<?, ?>)this.ohlcvs).containsKey(symbol))
+                {
+                    if (((Map<?, ?>)((Map<?, ?>)this.ohlcvs).get(symbol)).containsKey(timeframe))
+                    {
+                        ((Map<String,Object>)((Map<?, ?>)this.ohlcvs).get(symbol)).remove((String)timeframe);
+                    }
+                }
             }
         } else if ((messageHash.indexOf("ticker:") == 0))
         {

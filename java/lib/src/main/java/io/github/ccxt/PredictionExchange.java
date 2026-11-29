@@ -476,7 +476,7 @@ public Map<String, Object> describe()
         List<String> keys = (this.events == null ? new ArrayList<String>() : new ArrayList<String>(this.events.keySet()));
         for (var i = 0; i < keys.size(); i++)
         {
-            Object eventVar = Helpers.GetValue(this.events, (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i)));
+            Object eventVar = (this.events == null || (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i)) == null ? null : this.events.get((keys == null || i < 0 || i >= keys.size() ? null : keys.get(i))));
             String identity = this.safeString2(eventVar, "id", "event", (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i)));
             if (!(seen.containsKey(identity)))
             {

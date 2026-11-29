@@ -1355,7 +1355,7 @@ public class Polymarket extends PolymarketApi
             }});
         }
         List<Object> sorted = this.sortBy(rates, "timestamp");
-        return this.filterBySymbolSinceLimit(sorted, java.util.Objects.toString(market.get("symbol"), null), since, limit, false);
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit, false);
 
     }
 

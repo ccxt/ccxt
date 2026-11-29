@@ -1051,6 +1051,7 @@ public class Bitopro extends BitoproApi
             limitResolved = this.parseToInt(Math.min(limit, 75000));
         }
         int timeframeInSeconds = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        Long timeframeInMilliseconds = (((long) timeframeInSeconds) * 1000L);
         Long alignedSince = null;
         if (java.util.Objects.equals(since, null))
         {
@@ -1059,7 +1060,6 @@ public class Bitopro extends BitoproApi
             request.put("from", (toSeconds - ((limitResolved * ((long) timeframeInSeconds)))));
         } else
         {
-            Long timeframeInMilliseconds = (((long) timeframeInSeconds) * 1000L);
             alignedSince = (this.parseToInt((Math.floor(Double.parseDouble(String.valueOf((((double) since) / ((double) timeframeInMilliseconds))))))) * timeframeInMilliseconds);
             Double fromSeconds = (Math.floor(Double.parseDouble(String.valueOf((((double) since) / ((double) 1000))))));
             request.put("from", fromSeconds);
@@ -1082,7 +1082,7 @@ public class Bitopro extends BitoproApi
         //     }
         //
         List<Object> sparse = this.parseOHLCVs(data, market, java.util.Objects.requireNonNullElse(timeframe, "1m"), since, limitResolved, false);
-        return this.insertMissingCandles(sparse, (((long) timeframeInSeconds) * 1000L), alignedSince, limitResolved);
+        return this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved);
 
     }
 

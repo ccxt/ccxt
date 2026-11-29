@@ -122,7 +122,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
 
         (this.authenticate(new HashMap<String, Object>() {{}})).join();
         Boolean useGateway = this.safeBool(this.options, "useGateway", false);
-        String url = null;
+        String url = "";
         String wsUrl = this.safeString(this.urls.get("api"), "ws", "");
         if (Boolean.TRUE.equals(useGateway))
         {
@@ -350,6 +350,10 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
     private Object ibkrUnsubscribeMarketDataCore(Client client, String marketId)
     {
 
+        if (java.util.Objects.equals(marketId, null))
+        {
+            return null;  // nothing to release without a conid
+        }
         List<String> keys = new ArrayList<String>(client.subscriptions.keySet());
         for (var i = 0; i < keys.size(); i++)
         {
@@ -855,7 +859,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         List<Object> sorted = this.sortBy(bars, 0);
         Long ohlcvLimit = this.safeInteger(this.options, "OHLCVLimit", 1000);
         this.ohlcvs.get(symbol).put(timeframe, new ArrayCache.ArrayCacheByTimestamp(((Number)ohlcvLimit).intValue()));
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) Helpers.GetValue(((Map<?, ?>)this.ohlcvs).get(symbol), timeframe);
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) ((Map<?, ?>)this.ohlcvs.get(symbol)).get(timeframe);
         for (var i = 0; i < sorted.size(); i++)
         {
             cache.append((sorted == null || i < 0 || i >= sorted.size() ? null : sorted.get(i)));
@@ -1041,7 +1045,8 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         String messageHash = ("orderbook::" + unifiedSymbol);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         io.github.ccxt.ws.Future future = client.reusableFuture(messageHash);
-        String request = ((("sbd+" + accountId) + "+") + market.get("id"));
+        String bookMarketId = this.safeString(market, "id", "");
+        String request = ((("sbd+" + accountId) + "+") + bookMarketId);
         if (!java.util.Objects.equals(bookExchange, null))
         {
             request = ((request + "+") + bookExchange);

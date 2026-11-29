@@ -1570,7 +1570,8 @@ public class Bithumb extends BithumbApi
             }
             if (!java.util.Objects.equals(to, null))
             {
-                request.put("to", this.ymdhms(this.sum(to, 32400000), " "));
+                Object toKst = ((Object) (switch ((Object) (to)) { case null -> (Object) null; case Long hx4J40v1 -> (Object) (hx4J40v1 + 32400000L); case Integer hx4J40v1 -> (Object) (hx4J40v1.longValue() + 32400000L); case Double hx4J40v1 -> (Object) (hx4J40v1 + ((double) 32400000L)); case String hx4J40v1 -> (Object) (hx4J40v1 + "32400000"); default -> (Object) null; }));
+                request.put("to", this.ymdhms(toKst, " "));
             }
             if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d"))
             {

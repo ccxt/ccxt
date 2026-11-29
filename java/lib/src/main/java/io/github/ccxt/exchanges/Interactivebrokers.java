@@ -2029,7 +2029,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             List<Object> pairs = this.safeList(pairsResponse, fxCurrency, new ArrayList<Object>(Arrays.asList()));
             for (var j = 0; j < pairs.size(); j++)
             {
-                Object pair = (pairs == null || j < 0 || j >= pairs.size() ? null : pairs.get(j));
+                Map<String, Object> pair = this.safeDict(pairs, j, new HashMap<String, Object>() {{}});
                 String conid = this.safeString(pair, "conid");
                 if (!java.util.Objects.equals(conid, null))
                 {

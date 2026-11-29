@@ -1325,7 +1325,10 @@ public class Lbank extends io.github.ccxt.exchanges.Lbank
                     {
                         throw new ExchangeError((this.id + " failed to refresh the SubscribeKey")) ;
                     }
-                    Helpers.addElementToObject((client.subscriptions == null ? null : client.subscriptions.get("authenticated")), "expires", this.sum(now, 3300000)); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+                    mapLiteral3.put("key", this.safeString(authenticated, "key"));
+                    mapLiteral3.put("expires", this.sum(now, 3300000));
+                    client.subscriptions.put("authenticated", mapLiteral3);
                 }
             }
             // settle the flight through the client so that every write to the

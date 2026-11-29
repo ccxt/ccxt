@@ -4266,7 +4266,8 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
             {
                 type = (type + "Futures");
             }
-            Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("urls")), type, null);
+            Map<String, Object> urls = this.safeDict(this.options, "urls", new HashMap<String, Object>() {{}});
+            this.options.put("urls", this.omit(urls, type));
         }
         this.handleErrors(1L, "", client.url, "", new HashMap<String, Object>() {{}}, data, message, new HashMap<String, Object>() {{}}, null);
         return false;

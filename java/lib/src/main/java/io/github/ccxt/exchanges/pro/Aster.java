@@ -1744,7 +1744,8 @@ public class Aster extends io.github.ccxt.exchanges.Aster
                 String messageHash = (messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i));
                 client.reject(error, messageHash);
             }
-            Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("listenKey")), type, null);
+            Map<String, Object> staleListenKeys = this.safeDict(this.options, "listenKey", new HashMap<String, Object>() {{}});
+            this.options.put("listenKey", this.omit(staleListenKeys, type));
             Map<String, Object> lastAuthenticatedTimes = this.safeDict(this.options, "lastAuthenticatedTime", new HashMap<String, Object>() {{}});
             lastAuthenticatedTimes.put(type, 0);
             this.options.put("lastAuthenticatedTime", lastAuthenticatedTimes);

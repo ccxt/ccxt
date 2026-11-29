@@ -1427,7 +1427,8 @@ public class Indodax extends IndodaxApi
         {
             String startTime = this.yyyymmdd(since);
             request.put("start", startTime);
-            request.put("end", this.yyyymmdd(this.milliseconds()));
+            Long endMs = this.milliseconds();
+            request.put("end", this.yyyymmdd(endMs));
         }
         Map<String, Object> response = (this.privatePostTransHistory(this.extend(request, parameters))).join();
         //

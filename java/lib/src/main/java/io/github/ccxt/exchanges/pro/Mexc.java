@@ -626,9 +626,9 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
         this.checkRequiredCredentials(true);
         String listenKey = (this.authenticate(channel, new HashMap<String, Object>() {{}})).join();
         String wsUrl = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "spot");
-        if (java.util.Objects.equals(wsUrl, null))
+        if ((java.util.Objects.equals(wsUrl, null)) || (java.util.Objects.equals(listenKey, null)))
         {
-            throw new ExchangeError((this.id + " watchSpotPrivate() has no spot websocket url")) ;
+            throw new ExchangeError((this.id + " watchSpotPrivate() requires a spot websocket url and a listen key")) ;
         }
         String url = ((wsUrl + "?listenKey=") + listenKey);
         Map<String, Object> request = new HashMap<String, Object>() {{

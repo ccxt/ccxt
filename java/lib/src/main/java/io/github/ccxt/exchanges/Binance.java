@@ -9413,7 +9413,7 @@ public class Binance extends BinanceApi
                 List<Object> checkedBatchOrders = new ArrayList<Object>(Arrays.asList());
                 for (var i = 0; i < batchOrders.size(); i++)
                 {
-                    Map<String, Object> batchOrder = (Map<String, Object>) (batchOrders == null || i < 0 || i >= batchOrders.size() ? null : batchOrders.get(i));
+                    Map<String, Object> batchOrder = this.extend(new HashMap<String, Object>() {{}}, (batchOrders == null || i < 0 || i >= batchOrders.size() ? null : batchOrders.get(i)));
                     String batchClientOrderId = this.safeString(batchOrder, batchClientOrderIdKey);
                     if (java.util.Objects.equals(batchClientOrderId, null))
                     {
@@ -15886,7 +15886,7 @@ public class Binance extends BinanceApi
             throw new NotSupported((this.id + " fetchSettlementHistory() supports option markets only")) ;
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
-        String symbolResolved = (((!java.util.Objects.equals(symbol, null)))) ? this.safeString(market, "symbol") : symbol;
+        String symbolResolved = (((!java.util.Objects.equals(symbol, null)))) ? this.safeString(market, "symbol") : null;
         if (!java.util.Objects.equals(symbol, null))
         {
             request.put("underlying", (this.safeString(market, "baseId", "") + this.safeString(market, "quoteId", "")));
@@ -15957,7 +15957,7 @@ public class Binance extends BinanceApi
         {
             request.put("symbol", this.safeString(market, "id"));
         }
-        String symbolResolved = (((!java.util.Objects.equals(symbol, null)))) ? this.safeString(market, "symbol") : symbol;
+        String symbolResolved = (((!java.util.Objects.equals(symbol, null)))) ? this.safeString(market, "symbol") : null;
         if (!java.util.Objects.equals(since, null))
         {
             request.put("startTime", since);
@@ -17799,11 +17799,12 @@ public class Binance extends BinanceApi
         if (Boolean.TRUE.equals(this.safeBool(market, "option", false)))
         {
             request.put("underlyingAsset", market.get("baseId"));
-            if (java.util.Objects.equals(this.safeInteger(market, "expiry"), null))
+            Long expiry = this.safeInteger(market, "expiry");
+            if (java.util.Objects.equals(expiry, null))
             {
                 throw new NotSupported(((this.id + " fetchOpenInterest does not support ") + symbol)) ;
             }
-            request.put("expiration", this.yymmdd(market.get("expiry")));
+            request.put("expiration", this.yymmdd(expiry));
         } else
         {
             request.put("symbol", market.get("id"));

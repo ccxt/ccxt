@@ -803,35 +803,43 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca
     {
         for (var i = 0; i < message.size(); i++)
         {
-            Object data = (message == null || i < 0 || i >= message.size() ? null : message.get(i));
+            Map<String, Object> data = (Map<String, Object>) (message == null || i < 0 || i >= message.size() ? null : message.get(i));
             String T = this.safeString(data, "T");
             String msg = this.safeString(data, "msg");
             if (java.util.Objects.equals(T, "subscription"))
             {
-                this.handleSubscription(client, (Map<String, Object>) (data));
+                this.handleSubscription(client, data);
                 return;
             }
             if (java.util.Objects.equals(T, "success") && java.util.Objects.equals(msg, "connected"))
             {
-                this.handleConnected(client, (Map<String, Object>) (data));
+                this.handleConnected(client, data);
                 return;
             }
             if (java.util.Objects.equals(T, "success") && java.util.Objects.equals(msg, "authenticated"))
             {
-                this.handleAuthenticate(client, (Map<String, Object>) (data));
+                this.handleAuthenticate(client, data);
                 return;
             }
-            Map<String, Object> methods = new HashMap<String, Object>() {{
+            Map<String, String> methods = new HashMap<String, String>() {{
                 put( "error", "handleErrorMessage");
                 put( "b", "handleOHLCV");
                 put( "q", "handleTicker");
                 put( "t", "handleTrades");
                 put( "o", "handleOrderBook");
             }};
-            Object method = this.safeValue(methods, T);
+            String method = methods.get(T);
             if (!java.util.Objects.equals(method, null))
             {
-                Helpers.callDynamically(this, method, new Object[] {client, data});
+                switch (method)
+                {
+                    case "handleErrorMessage" -> this.handleErrorMessage(client, data);
+                    case "handleOHLCV" -> this.handleOHLCV(client, data);
+                    case "handleOrderBook" -> this.handleOrderBook(client, data);
+                    case "handleTicker" -> this.handleTicker(client, data);
+                    case "handleTrades" -> this.handleTrades(client, data);
+                    case null, default -> throw new RuntimeException("Method not found: " + method + " with 2 args on " + this.getClass().getName());
+                }
             }
         }
     }

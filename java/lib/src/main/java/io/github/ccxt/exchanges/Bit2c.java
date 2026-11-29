@@ -1034,7 +1034,8 @@ public class Bit2c extends Bit2cApi
         request.put("take", limit);
         if (!java.util.Objects.equals(since, null))
         {
-            request.put("toTime", this.yyyymmdd(this.milliseconds(), "."));
+            Long toMs = this.milliseconds();
+            request.put("toTime", this.yyyymmdd(toMs, "."));
             request.put("fromTime", this.yyyymmdd(since, "."));
         }
         if (!java.util.Objects.equals(symbol, null))

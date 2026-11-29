@@ -7238,7 +7238,7 @@ public class Gate extends GateApi
         {
             market = this.market(symbol);
         }
-        String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : symbol;
+        String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : null;
         Boolean trigger = this.safeBool2(parameters, "trigger", "stop", null);
         String type = (String) ((List<Object>)this.handleMarketTypeAndParams("fetchOrdersByStatus", market, parameters, null)).get(0);
         // don't omit here, omits done in prepareOrdersByStatusRequest
@@ -9512,7 +9512,7 @@ public class Gate extends GateApi
         {
             market = this.market(symbol);
         }
-        String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : symbol;
+        String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : null;
         Pair<String, Map<String, Object>> typeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchMySettlementHistory", market, parameters, null);
         String type = typeparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = typeparamsMarketTypeVariable.second();

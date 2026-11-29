@@ -2428,7 +2428,8 @@ public class Lbank extends LbankApi
         if (!java.util.Objects.equals(sinceValue, null))
         {
             request.put("start_date", this.ymd(sinceValue, "-")); // max query 2 days ago
-            request.put("end_date", this.ymd((sinceValue + 86400000L), "-")); // will cover 2 days
+            Long endValue = (Long) (sinceValue + 86400000L);
+            request.put("end_date", this.ymd(endValue, "-")); // will cover 2 days
         }
         Map<String, Object> response = (this.spotPrivatePostTransactionHistory(this.extend(request, paramsOmitted))).join();
         //

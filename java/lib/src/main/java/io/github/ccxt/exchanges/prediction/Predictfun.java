@@ -3427,7 +3427,8 @@ public class Predictfun extends PredictfunApi
             put( "messageHashes", messageHashes );
             put( "subscribeHash", topic );
         }};
-        String messageHash = ("unsubscribe::orderbook::" + this.safeOutcomeSymbol(null, outcomeObj));
+        String outcomeHandle = this.safeOutcomeSymbol(null, outcomeObj);
+        String messageHash = ("unsubscribe::orderbook::" + outcomeHandle);
         String url = this.socketUrl();
         return (this.watch(url, messageHash, this.extend(request, parameters), messageHash, subscription)).join();
 

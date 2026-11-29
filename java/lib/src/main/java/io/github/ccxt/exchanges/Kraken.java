@@ -2176,16 +2176,14 @@ public class Kraken extends KrakenApi
 
     }
 
-    public Map<String, Object> findMarketByAltnameOrId(Object id)
+    public Map<String, Object> findMarketByAltnameOrId(String id)
     {
         Map<String, Object> marketsByAltname = this.safeDict(this.options, "marketsByAltname", new HashMap<String, Object>() {{}});
-        if ((id != null && marketsByAltname.containsKey(id)))
+        if ((!java.util.Objects.equals(id, null)) && (marketsByAltname.containsKey(id)))
         {
             return this.safeDict(marketsByAltname, id, null);
-        } else
-        {
-            return this.safeMarket(java.util.Objects.toString(id, null), null, null, null);
         }
+        return this.safeMarket(id, null, null, null);
     }
 
     public Map<String, Object> resolveMarketByAltnameOrId(String marketId, Map<String, Object> market)

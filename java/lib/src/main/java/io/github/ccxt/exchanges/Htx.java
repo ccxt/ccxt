@@ -9443,7 +9443,8 @@ public class Htx extends HtxApi
             if (java.util.Objects.equals(apiName, "private") || java.util.Objects.equals(apiName, "v2Private"))
             {
                 this.checkRequiredCredentials(true);
-                String timestamp = this.ymdhms(this.nonce(), "T");
+                Long signMs = this.nonce();
+                String timestamp = this.ymdhms(signMs, "T");
                 Map<String, Object> request = new HashMap<String, Object>() {{
                     put( "SignatureMethod", "HmacSHA256" );
                     put( "SignatureVersion", "2" );
@@ -9553,7 +9554,8 @@ public class Htx extends HtxApi
                         }
                     }
                 }
-                String timestamp = this.ymdhms(this.nonce(), "T");
+                Long signMs = this.nonce();
+                String timestamp = this.ymdhms(signMs, "T");
                 Map<String, Object> request = new HashMap<String, Object>() {{
                     put( "SignatureMethod", "HmacSHA256" );
                     put( "SignatureVersion", "2" );

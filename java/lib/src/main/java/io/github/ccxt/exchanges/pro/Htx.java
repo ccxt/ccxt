@@ -3531,7 +3531,8 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         boolean authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
         if (!authenticated)
         {
-            String timestamp = this.ymdhms(this.milliseconds(), "T");
+            Long signMs = this.milliseconds();
+            String timestamp = this.ymdhms(signMs, "T");
             Map<String, Object> signatureParams = null;
             if (java.util.Objects.equals(type, "spot"))
             {

@@ -1637,7 +1637,8 @@ public class Binance extends BinanceApi
             String outcome = this.safeStringUpper(position, "outcomeName");
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String marketName = this.safeString(market, "market", marketId);
-            outcomeObjResolved = this.safeOutcome((String) (((marketName + ":") + outcome)), null);
+            String outcomeKey = ((marketName + ":") + outcome);
+            outcomeObjResolved = this.safeOutcome(outcomeKey, null);
         }
         Long timestamp = this.safeInteger(position, "createdTime");
         Double totalCost = this.parseNumber(this.safeString(position, "totalCost"));
