@@ -1771,7 +1771,7 @@ export default class binance extends binanceRest {
                 stockStreams.push (stockTickerString + '@kline_' + stockInterval);
                 stockMessageHashes.push ('ohlcv::' + stockMarket['symbol'] + '::' + stockTimeframeString);
             }
-            const stockRes = await this.watchStockMarketStream (stockStreams, stockMessageHashes, paramsStock);
+            const stockRes: any[] = await this.watchStockMarketStream (stockStreams, stockMessageHashes, paramsStock);
             const [ stockSymbol, stockTimeframe, stockCandles ] = stockRes;
             let stockLimit: Int = limit;
             if (this.newUpdates) {
@@ -1834,7 +1834,7 @@ export default class binance extends binanceRest {
             'id': requestId,
         };
         const paramsOmitted: Dict = this.omit (paramsTimezone, 'callerMethodName');
-        const res = await this.watchMultiple (url, messageHashes, this.extend (request, paramsOmitted), subscribeHashes, subscribe);
+        const res: any[] = await this.watchMultiple (url, messageHashes, this.extend (request, paramsOmitted), subscribeHashes, subscribe);
         const [ symbol, timeframe, candles ] = res;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -3354,8 +3354,8 @@ export default class binance extends binanceRest {
             delayParams = this.extend (paramsOmitted, { 'portfolioMargin': true });
         }
         for (let i = 0; i < clients.length; i++) {
-            const client = this.safeDict (clients, i);
-            const clientSubscriptions = this.safeDict (client, 'subscriptions', {});
+            const clientEntry = this.safeDict (clients, i);
+            const clientSubscriptions = this.safeDict (clientEntry, 'subscriptions', {});
             const subscriptionKeys = Object.keys (clientSubscriptions);
             for (let j = 0; j < subscriptionKeys.length; j++) {
                 const subscribeType = subscriptionKeys[j];
