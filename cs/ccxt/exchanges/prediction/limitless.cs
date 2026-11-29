@@ -3673,7 +3673,7 @@ public partial class limitless : PredictionExchange
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
         }
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
         // a 400 is a client-side bad request (bad params, or a business rule like "market not
         // resolved"), not a transport outage — throw BadRequest with the exchange message instead
         // of letting the base map the bare 400 to a retryable network-unavailable error

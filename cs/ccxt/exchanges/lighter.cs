@@ -4101,7 +4101,7 @@ public partial class lighter : Exchange
         if ((codeError != null) && codeError != "0" && codeError != "200")
         {
             string feedback = ((this.id + " ") + body);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
             throw new ExchangeError (feedback) ;
         }

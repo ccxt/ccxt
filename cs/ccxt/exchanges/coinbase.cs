@@ -3758,7 +3758,7 @@ public partial class coinbase : Exchange
             if ((errorResponse != null))
             {
                 this.throwExactlyMatchedException(this.exceptionsExact, errorTitle, errorMessage);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorTitle, errorMessage);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, errorTitle, errorMessage);
                 throw new ExchangeError (errorMessage) ;
             }
         }
@@ -6134,7 +6134,7 @@ public partial class coinbase : Exchange
         {
             string? errorMessage = this.safeString2(response, "error_description", "error");
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             throw new ExchangeError (feedback) ;
         }
         IDictionary<string, object> errorResponse = this.safeDict(response, "error_response");
@@ -6142,7 +6142,7 @@ public partial class coinbase : Exchange
         {
             string? errorMessageInner = this.safeString2(errorResponse, "preview_failure_reason", "preview_failure_reason");
             this.throwExactlyMatchedException(this.exceptionsExact, errorMessageInner, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessageInner, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessageInner, feedback);
             throw new ExchangeError (feedback) ;
         }
         List<object> errors = this.safeList(response, "errors", new List<object>() {});
@@ -6156,7 +6156,7 @@ public partial class coinbase : Exchange
                 if ((errorCode != null))
                 {
                     this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-                    this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+                    this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
                     throw new ExchangeError (feedback) ;
                 }
             }

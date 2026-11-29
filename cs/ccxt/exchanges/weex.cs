@@ -3789,8 +3789,8 @@ public partial class weex : Exchange
         string feedback = ((this.id + " ") + this.json(order));
         this.throwExactlyMatchedException(this.exceptionsExact, errorMessageValue, feedback);
         this.throwExactlyMatchedException(this.exceptionsExact, errorCodeValue, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessageValue, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorCodeValue, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessageValue, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, errorCodeValue, feedback);
         throw new InvalidOrder (feedback) ;
     }
 
@@ -5128,7 +5128,7 @@ public partial class weex : Exchange
                 return ((bool?)((object)(null)));
             }
             string feedback = ((this.id + " ") + body);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
             throw new ExchangeError (((this.id + " ") + body)) ;

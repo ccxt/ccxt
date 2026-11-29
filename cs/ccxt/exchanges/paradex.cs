@@ -1136,6 +1136,10 @@ public partial class paradex : Exchange
             strike = strikeId.Replace("_", (string)".");
             optionType = this.safeString(parts, 4, "");
         }
+        if ((expiryDate == null))
+        {
+            throw new BadSymbol ((string)((this.id + " does not have market symbol ") + (symbol))) ;
+        }
         // the id carries the day without a leading zero, 6NOV26
         string? idDate = ((string)this.convertExpireDateToMarketIdDate(expiryDate));
         if (idDate.StartsWith("0"))
@@ -4861,7 +4865,7 @@ public partial class paradex : Exchange
         {
             if ((code >= 400) && ((message != null)))
             {
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             }
             return ((bool?)((object)(null)));  // fallback to default error handler
         }
@@ -4873,7 +4877,7 @@ public partial class paradex : Exchange
             {
                 throw new BadSymbol (feedback) ;
             }
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         }
         this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
         throw new ExchangeError (feedback) ;

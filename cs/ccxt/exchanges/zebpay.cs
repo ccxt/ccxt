@@ -2303,7 +2303,7 @@ public partial class zebpay : Exchange
     {
         if ((response == null))
         {
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, body);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, body, body);
             return ((bool?)((object)(null)));
         }
         //
@@ -2316,7 +2316,7 @@ public partial class zebpay : Exchange
         string? errorCode = this.safeString2(response, "code", "statusCode");
         string? message = this.safeString2(response, "msg", "statusDescription", "");
         string feedback = ((this.id + " ") + message);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
         this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
         return ((bool?)((object)(null)));

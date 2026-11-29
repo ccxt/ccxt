@@ -233,6 +233,10 @@ public partial class xt : ccxt.xt
             } else
             {
                 string? listenKey = await this.getListenKey(isContract);
+                if ((listenKey == null))
+                {
+                    throw new AuthenticationError ((this.id + " subscribe() requires a listen key")) ;
+                }
                 string? param = ((string)(((name + "@") + listenKey)));
                 subscribe["params"] = new List<object>() {param};
             }
@@ -305,6 +309,10 @@ public partial class xt : ccxt.xt
             } else
             {
                 string? listenKey = await this.getListenKey(isContract);
+                if ((listenKey == null))
+                {
+                    throw new AuthenticationError ((this.id + " unSubscribe() requires a listen key")) ;
+                }
                 string? param = ((string)(((name + "@") + listenKey)));
                 unsubscribe["params"] = new List<object>() {param};
             }
@@ -1152,7 +1160,7 @@ public partial class xt : ccxt.xt
             List<object> parts = messageHash.Split(new [] {"::"}, StringSplitOptions.None).ToList<object>();
             string? symbolsString = ((string)(parts != null && 2 < parts.Count ? parts[2] : null));
             List<object> symbols = symbolsString.Split(new [] {","}, StringSplitOptions.None).ToList<object>();
-            Dictionary<string, object> tickers = ((Dictionary<string, object>)this.filterByArray(newTickers, "symbol", symbols));
+            Dictionary<string, object> tickers = this.indexBy(this.filterByArray(newTickers, "symbol", symbols, false), "symbol");
             List<object> tickersSymbols = new List<object>(tickers.Keys);
             int numTickers = tickersSymbols.Count;
             if (numTickers > 0)

@@ -2781,8 +2781,8 @@ public partial class upbit : Exchange
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, name, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), name, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, name, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

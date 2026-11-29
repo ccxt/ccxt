@@ -3001,7 +3001,7 @@ public partial class paradex : ccxt.paradex
             string? messageString = this.safeString(error, "message");
             if ((messageString != null))
             {
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), messageString, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, messageString, feedback);
             }
             throw new ExchangeError (feedback) ;
         } catch(Exception e)

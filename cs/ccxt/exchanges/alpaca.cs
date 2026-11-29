@@ -2599,7 +2599,7 @@ public partial class alpaca : Exchange
         if ((message != null))
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             string codeAsString = ((object)code).ToString();
             Int64? statusCode = this.parseToInt(code);
             if ((((statusCode == null || statusCode < 400))) || !(this.httpExceptions.ContainsKey(codeAsString)))

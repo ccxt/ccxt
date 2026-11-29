@@ -1481,7 +1481,7 @@ public partial class deepcoin : ccxt.deepcoin
         try
         {
             this.throwExactlyMatchedException(this.exceptionsExact, messageText, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), messageText, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, messageText, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception e)
         {

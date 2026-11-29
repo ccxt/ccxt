@@ -3061,7 +3061,7 @@ public partial class tokocrypto : Exchange
         if ((message != null))
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, ((this.id + " ") + message));
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, ((this.id + " ") + message));
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, ((this.id + " ") + message));
         }
         // checks against error codes
         string? error = this.safeString(responseParsed, "code");

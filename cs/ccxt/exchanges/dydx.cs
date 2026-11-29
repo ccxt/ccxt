@@ -2923,7 +2923,7 @@ public partial class dydx : Exchange
             {
                 string feedback = ((this.id + " ") + this.json(response));
                 this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
                 throw new ExchangeError (feedback) ;
             }
         }

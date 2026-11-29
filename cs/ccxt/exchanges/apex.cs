@@ -2399,7 +2399,7 @@ public partial class apex : Exchange
         {
             string feedback = ((this.id + " ") + body);
             string? message = this.safeString2(response, "key", "msg");
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             string status = ((object)code).ToString();
             this.throwExactlyMatchedException(this.exceptionsExact, status, feedback);
             throw new ExchangeError (feedback) ;

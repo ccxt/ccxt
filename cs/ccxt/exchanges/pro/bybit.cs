@@ -2857,7 +2857,7 @@ public partial class bybit : ccxt.bybit
                 string feedback = ((this.id + " ") + this.json(message));
                 this.throwExactlyMatchedException(this.exceptionsExact, code, feedback);
                 string? msg = this.safeString2(message, "retMsg", "ret_msg");
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), msg, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, msg, feedback);
                 throw new ExchangeError (feedback) ;
             }
             bool? success = this.safeBool(message, "success");

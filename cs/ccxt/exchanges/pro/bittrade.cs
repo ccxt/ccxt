@@ -726,7 +726,7 @@ public partial class bittrade : ccxt.bittrade
                 string feedback = ((this.id + " ") + this.json(message));
                 try
                 {
-                    this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+                    this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
                     this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
                     throw new ExchangeError (feedback) ;
                 } catch(Exception e)

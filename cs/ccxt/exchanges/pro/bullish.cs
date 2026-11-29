@@ -1138,7 +1138,7 @@ public partial class bullish : ccxt.bullish
             string? errorCode = this.safeString(data, "errorCode");
             string? errorCodeName = this.safeString(data, "errorCodeName");
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorCodeName, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorCodeName, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception e)
         {
@@ -1180,7 +1180,7 @@ public partial class bullish : ccxt.bullish
             string? errorCode = this.safeString(errorResponse, "errorCode");
             string? errorCodeName = this.safeString(errorResponse, "errorCodeName");
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorCodeName, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorCodeName, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception e)
         {

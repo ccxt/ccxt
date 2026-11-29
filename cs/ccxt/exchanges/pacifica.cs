@@ -4191,7 +4191,7 @@ public partial class pacifica : Exchange
         {
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, errorId, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback); // documented message prefixes are more specific than the http-status echo
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback); // documented message prefixes are more specific than the http-status echo
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
             Int64? statusCode = this.parseToInt(code);
             string codeAsString = ((object)code).ToString();
@@ -4279,12 +4279,12 @@ public partial class pacifica : Exchange
                 result[(string)key] = this.sortJsonKeys((valueCopy != null && key != null && valueCopy.ContainsKey(key) ? valueCopy[key] : null));
             }
             return result;
-        } else if (((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        } else if ((value is System.Collections.IList hxList175389 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             List<object> sortedList = new List<object>() {};
-            for (int i = 0; i < getArrayLength(value); i++)
+            for (int i = 0; i < hxList175389.Count; i++)
             {
-                sortedList.Add(this.sortJsonKeys(getValue(value, i)));
+                sortedList.Add(this.sortJsonKeys(hxList175389[i]));
             }
             return sortedList;
         } else

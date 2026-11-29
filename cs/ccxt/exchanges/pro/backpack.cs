@@ -387,16 +387,8 @@ public partial class backpack : ccxt.backpack
             {
                 if (messageHash == "unsubscribe:orders")
                 {
-                    ccxt.pro.ArrayCache cache = this.orders;
-                    if ((this.orders != null))
-                    {
-                        List<object> keys = new List<object>(((IDictionary<string,object>)cache).Keys);
-                        for (int j = 0; j < keys.Count; j++)
-                        {
-                            string? symbol = ((string)keys[j]);
-                            ((IDictionary<string,object>)cache).Remove(symbol);
-                        }
-                    }
+                    // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    this.orders = null;
                 } else
                 {
                     string symbol = messageHash.Replace("unsubscribe:orders:", (string)"");
@@ -832,7 +824,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr35940 && ((hxArr35940 is IList<object>) || (hxArr35940 is not null && hxArr35940.GetType().IsGenericType && hxArr35940.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr35709 && ((hxArr35709 is IList<object>) || (hxArr35709 is not null && hxArr35709.GetType().IsGenericType && hxArr35709.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")) ;
         }
@@ -881,7 +873,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr38438 && ((hxArr38438 is IList<object>) || (hxArr38438 is not null && hxArr38438.GetType().IsGenericType && hxArr38438.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr38207 && ((hxArr38207 is IList<object>) || (hxArr38207 is not null && hxArr38207.GetType().IsGenericType && hxArr38207.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")) ;
         }

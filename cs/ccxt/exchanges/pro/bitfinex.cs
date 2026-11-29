@@ -891,16 +891,32 @@ public partial class bitfinex : ccxt.bitfinex
             List<object> ask = this.safeList(asks, i);
             if ((bid != null))
             {
-                stringArray.Add(this.numberToString(this.safeNumber(bid, idToCheck)));
-                stringArray.Add(this.numberToString(this.safeNumber(bid, 1)));
+                string? bidId = this.numberToString(this.safeNumber(bid, idToCheck));
+                if ((bidId != null))
+                {
+                    stringArray.Add(bidId);
+                }
+                string? bidAmount = this.numberToString(this.safeNumber(bid, 1));
+                if ((bidAmount != null))
+                {
+                    stringArray.Add(bidAmount);
+                }
             }
             if ((ask != null))
             {
-                stringArray.Add(this.numberToString(this.safeNumber(ask, idToCheck)));
+                string? askId = this.numberToString(this.safeNumber(ask, idToCheck));
+                if ((askId != null))
+                {
+                    stringArray.Add(askId);
+                }
                 double? aski1 = this.safeNumber(ask, 1);
                 if ((aski1 != null))
                 {
-                    stringArray.Add(this.numberToString((aski1 = -aski1)));
+                    string? askAmount = this.numberToString((aski1 = -aski1));
+                    if ((askAmount != null))
+                    {
+                        stringArray.Add(askAmount);
+                    }
                 }
             }
         }

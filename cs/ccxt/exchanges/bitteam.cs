@@ -2640,7 +2640,7 @@ public partial class bitteam : Exchange
             string feedback = ((this.id + " ") + body);
             string? message = this.safeString(response, "message");
             string? responseCode = this.safeString(response, "code");
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, responseCode, feedback);
             throw new ExchangeError (feedback) ;
         }

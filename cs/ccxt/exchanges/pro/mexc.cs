@@ -1800,7 +1800,9 @@ public partial class mexc : ccxt.mexc
         {
             this.balance[type] = new Dictionary<string, object>() {};
         }
-        ((IDictionary<string,object>)(this.balance != null && type != null && this.balance.ContainsKey(type) ? this.balance[type] : null))["info"] = data;
+        this.balance[type] = this.extend(this.safeDict(this.balance, type, new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+            { "info", data },
+        });
         IDictionary<string, object> balance = this.safeDict(this.balance, type, new Dictionary<string, object>() {});
         balance["timestamp"] = timestamp;
         balance["datetime"] = this.iso8601(timestamp);

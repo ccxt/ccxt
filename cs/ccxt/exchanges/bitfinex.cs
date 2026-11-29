@@ -3394,13 +3394,13 @@ public partial class bitfinex : Exchange
             string? message = this.safeString(response, 2, "");
             // same message as in v1
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         string? text = this.safeString(response, 7);
         if (text != "success")
         {
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), text, text);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, text, text);
         }
         return ccxt.BaseExchange.ToTransaction(this.parseTransactionRow(response, currency));
     }
@@ -3610,7 +3610,7 @@ public partial class bitfinex : Exchange
                 string? message = this.safeString2(response, "message", "error");
                 string feedback = ((this.id + " ") + body);
                 this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
                 throw new ExchangeError (((this.id + " ") + body)) ;
             }
         }
@@ -3624,7 +3624,7 @@ public partial class bitfinex : Exchange
             string? errorCode = this.safeString(response, 1, "");
             string? errorText = this.safeString(response, 2, "");
             string feedback = ((this.id + " ") + errorText);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorText, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorText, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, errorText, feedback);
             throw new ExchangeError ((((((this.id + " ") + errorText) + " (#") + errorCode) + ")")) ;

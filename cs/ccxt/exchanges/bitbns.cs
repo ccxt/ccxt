@@ -1503,7 +1503,7 @@ public partial class bitbns : Exchange
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

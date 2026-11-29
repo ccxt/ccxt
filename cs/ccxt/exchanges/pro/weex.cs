@@ -2241,7 +2241,7 @@ public partial class weex : ccxt.weex
             try
             {
                 this.throwExactlyMatchedException(this.exceptionsExact, msg, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), msg, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, msg, feedback);
                 throw new ExchangeError (feedback) ;
             } catch(Exception error)
             {

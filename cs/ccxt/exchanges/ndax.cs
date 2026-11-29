@@ -3129,7 +3129,7 @@ public partial class ndax : Exchange
         {
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

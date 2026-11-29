@@ -8300,13 +8300,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen338774))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < getArrayLength(info); i++)
+        for (int i = 0; i < hxLen338774.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");
@@ -8679,13 +8679,8 @@ public partial class gate : Exchange
             IDictionary<string, object> settle = this.safeDict(parameters, 0);
             pathImploded = this.implodeParams(path, settle);
             // remove the first element from params
-            List<object> newParams = new List<object>() {};
             IList<object> anyParams = this.toArray(parameters);
-            for (int i = 1; i < (anyParams?.Count ?? 0); i++)
-            {
-                newParams.Add(getValue(parameters, i));
-            }
-            query = newParams;
+            query = this.arraySlice(anyParams, 1);
         } else if (((parameters is IList<object>) || (parameters is not null && parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
             // endpoints like createOrders use an array instead of an object

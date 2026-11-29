@@ -13512,7 +13512,7 @@ public partial class kucoin : Exchange
     {
         if (((response == null)) || ((response == null)))
         {
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, body);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, body, body);
             return ((bool?)((object)(null)));
         }
         //
@@ -13525,7 +13525,7 @@ public partial class kucoin : Exchange
         string feedback = ((this.id + " ") + body);
         this.throwExactlyMatchedException(this.exceptionsExact, this.safeString2(response, "msg", "data", ""), feedback);
         this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
         if (errorCode != "200000" && errorCode != "200")
         {
             throw new ExchangeError (feedback) ;

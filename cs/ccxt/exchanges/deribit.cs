@@ -806,9 +806,9 @@ public partial class deribit : Exchange
             bs = this.safeString(optionParts, 0, "");
             expiry = this.convertMarketIdExpireDate(this.safeString(optionParts, 1));
         }
-        if ((bs == null))
+        if (((bs == null)) || ((expiry == null)))
         {
-            throw new ExchangeError ((this.id + " createExpiredOptionMarket() missing base")) ;
+            throw new ExchangeError ((this.id + " createExpiredOptionMarket() missing base or expiry")) ;
         }
         // the slash form of a usdc instrument carries its settlement currency in the base
         string baseSuffix = "";

@@ -14729,7 +14729,7 @@ public partial class bitget : Exchange
         if (nonEmptyMessage)
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         }
         string? errorCode = this.safeString2(response, "code", "err_code");
         bool nonZeroErrorCode = ((errorCode != null)) && (errorCode != "00000");

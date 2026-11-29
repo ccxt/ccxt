@@ -6783,17 +6783,17 @@ public partial class bingx : Exchange
         {
             string? key = ((string)(rawKeys != null && i < rawKeys.Count ? rawKeys[i] : null));
             object value = (sortedParams != null && key != null && sortedParams.ContainsKey(key) ? sortedParams[key] : null);
-            if (((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && value is System.Collections.IList hxLen312633))
             {
                 string arrStr = "[";
-                for (int j = 0; j < getArrayLength(value); j++)
+                for (int j = 0; j < hxLen312633.Count; j++)
                 {
-                    object arrayElement = getValue(value, j);
+                    string? elementStr = this.safeString(value, j, "");
                     if (j > 0)
                     {
                         arrStr = arrStr + ",";
                     }
-                    arrStr = arrStr + arrayElement.ToString();
+                    arrStr = arrStr + elementStr;
                 }
                 arrStr = arrStr + "]";
                 copied[(string)key] = arrStr;
@@ -7357,32 +7357,24 @@ public partial class bingx : Exchange
             {
                 pair = flag == true ? "true" : "false";
             }
-            if (((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((value is System.Collections.IList hxList345866 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string? arrStr = null;
-                for (int j = 0; j < getArrayLength(value); j++)
+                for (int j = 0; j < hxList345866.Count; j++)
                 {
-                    object arrayElement = getValue(value, j);
+                    object arrayElement = (j < hxList345866.Count ? hxList345866[j] : null);
                     bool isString = ((arrayElement is string));
+                    string? piece = this.safeString(value, j, "");
                     if (isString)
                     {
-                        string? elementStr = this.safeString(value, j, "");
-                        if (j > 0)
-                        {
-                            arrStr = (arrStr == null ? null : arrStr + ((("," + "\"") + elementStr) + "\""));
-                        } else
-                        {
-                            arrStr = (("\"" + elementStr) + "\"");
-                        }
+                        piece = (("\"" + piece) + "\"");
+                    }
+                    if (j > 0)
+                    {
+                        arrStr = (arrStr == null ? null : arrStr + ("," + piece));
                     } else
                     {
-                        if (j > 0)
-                        {
-                            arrStr = (arrStr == null ? null : arrStr + ("," + arrayElement.ToString()));
-                        } else
-                        {
-                            arrStr = arrayElement.ToString();
-                        }
+                        arrStr = ("" + piece);
                     }
                 }
                 adjustedValue = (("[" + arrStr) + "]");
@@ -7616,7 +7608,7 @@ public partial class bingx : Exchange
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

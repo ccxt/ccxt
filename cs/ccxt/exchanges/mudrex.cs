@@ -307,7 +307,7 @@ public partial class mudrex : Exchange
             string? errCode = this.safeString(first, "code");
             this.throwExactlyMatchedException(this.exceptionsExact, text, ((this.id + " ") + text));
             this.throwExactlyMatchedException(this.exceptionsExact, errCode, ((this.id + " ") + text));
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), text, ((this.id + " ") + text));
+            this.throwBroadlyMatchedException(this.exceptionsBroad, text, ((this.id + " ") + text));
             string msg = ((this.id + " ") + text);
             string low = text.ToLower();
             if ((code == 401) || low.IndexOf("auth", StringComparison.Ordinal) >= 0)

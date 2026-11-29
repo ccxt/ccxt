@@ -1497,7 +1497,7 @@ public partial class polymarket : Exchange
             string? errorId = this.safeString(firstInfo, "error");
             string feedback = ((this.id + " createOrder() rejected: ") + this.json(firstInfo));
             this.throwExactlyMatchedException(this.exceptionsExact, errorId, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorId, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorId, feedback);
             throw new InvalidOrder (feedback) ;
         }
         IDictionary<string, object> created = this.safeDict(orders, 0);
@@ -3205,7 +3205,7 @@ public partial class polymarket : Exchange
         {
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
             if ((code == 400))
             {
                 throw new BadRequest (feedback) ;

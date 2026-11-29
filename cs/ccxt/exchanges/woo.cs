@@ -3986,7 +3986,7 @@ public partial class woo : Exchange
         if (success != true)
         {
             string feedback = ((this.id + " ") + this.json(response));
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
         }
         return ((bool?)((object)(null)));

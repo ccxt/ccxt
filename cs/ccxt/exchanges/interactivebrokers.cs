@@ -3173,7 +3173,12 @@ public partial class interactivebrokers : Exchange
         var fieldsqueryVariable = this.handleOptionAndParams(parameters, "fetchTickers", "fields");
         var fields = ((IList<object>) fieldsqueryVariable)[0];
         var query = ((IList<object>) fieldsqueryVariable)[1];
-        string fieldsString = String.Join(",", ((IList<object>)fields).ToArray());
+        List<object> fieldsList = this.safeStringList(new List<object>() {fields}, new List<object>() {0});
+        string fieldsString = "";
+        if ((fieldsList != null))
+        {
+            fieldsString = String.Join(",", fieldsList.ToArray());
+        }
         List<object> readyFields = new List<object>() {"31", "84", "86"};
         List<object> response = await this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, query);
         //
@@ -4126,8 +4131,12 @@ public partial class interactivebrokers : Exchange
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
             string? replyId = this.safeString(first, "id");
-            List<object> messages = this.safeList(first, "message", new List<object>() {});
-            string message = String.Join(" ", messages.ToArray());
+            List<object> messages = this.safeStringList(first, new List<object>() {"message"});
+            string message = "";
+            if ((messages != null))
+            {
+                message = String.Join(" ", messages.ToArray());
+            }
             if ((replyId == null))
             {
                 throw new InvalidOrder (((errorPrefix + "unexpected response: ") + this.json(current))) ;
@@ -5445,7 +5454,7 @@ public partial class interactivebrokers : Exchange
             string feedback = ((this.id + " ") + body);
             string? statusCode = this.safeString(response, "statusCode");
             this.throwExactlyMatchedException(this.exceptionsExact, statusCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

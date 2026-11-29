@@ -659,7 +659,7 @@ public partial class kalshi : PredictionExchange
             string? errorCode = this.safeString(error, "code");
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorCode, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorCode, feedback);
         }
         // a 400 is a client-side bad request (bad params, invalid order), not a transport outage —
         // throw BadRequest instead of letting the base map the bare 400 to a retryable network-unavailable error
@@ -1281,7 +1281,7 @@ public partial class kalshi : PredictionExchange
                 List<object> grouped = (marketTicker != null && outcomesByTicker.ContainsKey(marketTicker) ? outcomesByTicker[marketTicker] : null);
                 for (int j = 0; j < (grouped?.Count ?? 0); j++)
                 {
-                    Dictionary<string, object> ticker = this.parsePredictionTicker(raw,((IDictionary<string, object>)grouped[j]));
+                    Dictionary<string, object> ticker = this.parsePredictionTicker(raw, this.safeDict(grouped, j));
                     string? symbolKey = this.safeString(ticker, "outcome");
                     if ((symbolKey != null))
                     {

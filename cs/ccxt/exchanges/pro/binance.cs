@@ -259,18 +259,18 @@ public partial class binance : ccxt.binance
         return stream;
     }
 
-    public virtual string? getWsUrl(object type, string? category)
+    public virtual string? getWsUrl(string type, string? category)
     {
         IDictionary<string, object> urlsApi = this.safeDict(this.urls, "api", new Dictionary<string, object>() {});
         IDictionary<string, object> wsUrls = this.safeDict(urlsApi, "ws", new Dictionary<string, object>() {});
-        if (((type is "option")) || ((type is "optionMarket")) || ((type is "optionPrivate")))
+        if (((type == "option")) || ((type == "optionMarket")) || ((type == "optionPrivate")))
         {
             // eOptions urls are stored as full public/market/private paths, no category rewrite needed,
             // see https://github.com/ccxt/ccxt/pull/27982 and https://github.com/ccxt/ccxt/issues/26333
             return this.safeString(wsUrls, type, "");
         }
         string? baseUrl = this.safeString(wsUrls, type, "");
-        if ((type is "linear"))
+        if ((type == "linear"))
         {
             // skip URL manipulation for proxied/bridge URLs (contain an embedded protocol)
             // const firstProtocol = baseUrl.indexOf ('://');
@@ -312,7 +312,7 @@ public partial class binance : ccxt.binance
         }
         if ((type is "linear"))
         {
-            return ((string?)((object)(((this.getWsUrl(type, "private") + "?listenKey=") + listenKey))));
+            return ((string?)((object)(((this.getWsUrl("linear", "private") + "?listenKey=") + listenKey))));
         }
         IDictionary<string, object> urlsApi = this.safeDict(this.urls, "api", new Dictionary<string, object>() {});
         IDictionary<string, object> wsUrls = this.safeDict(urlsApi, "ws", new Dictionary<string, object>() {});
@@ -340,11 +340,7 @@ public partial class binance : ccxt.binance
     public virtual string? getStockTickerFromSymbol(object symbol)
     {
         Dictionary<string, object> market = this.market(symbol);
-        string? bs = this.safeString2(market, "base", "id");
-        if ((bs == null))
-        {
-            return null;
-        }
+        string? bs = this.safeString2(market, "base", "id", "");
         return bs.ToLower();
     }
 
@@ -2724,8 +2720,8 @@ public partial class binance : ccxt.binance
             List<object> stockMessageHashes = new List<object>() {};
             for (int i = 0; i < (stockSymbols?.Count ?? 0); i++)
             {
-                string? stockTicker = this.getStockTickerFromSymbol(stockSymbols[i]);
-                stockStreams.Add((stockTicker == null ? null : stockTicker + "@quote"));
+                string stockTicker = this.getStockTickerFromSymbol(stockSymbols[i]);
+                stockStreams.Add((stockTicker + "@quote"));
                 stockMessageHashes.Add(("stock:quote:" + (stockSymbols[i])));
             }
             object stockResult = await this.watchStockMarketStream(stockStreams, stockMessageHashes, paramsStock);
@@ -2782,7 +2778,7 @@ public partial class binance : ccxt.binance
         IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)subTypeparamsSubTypeVariable[1]);
         // use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         bool isOptionMarkPrice = (isMarkPrice && (marketType == "option"));
-        string? rawMarketType = null;
+        string rawMarketType = "spot";
         if ((marketType == "option"))
         {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
@@ -2796,7 +2792,7 @@ public partial class binance : ccxt.binance
             rawMarketType = "inverse";
         } else if ((marketType == "spot"))
         {
-            rawMarketType = marketType;
+            rawMarketType = "spot";
         } else
         {
             throw new NotSupported ((((this.id + " ") + methodName) + "() does not support options markets")) ;
@@ -3960,7 +3956,7 @@ public partial class binance : ccxt.binance
         //
         //
         string? messageHash = this.safeString(message, "id");
-        if ((((message != null && message.ContainsKey("result") ? message["result"] : null)) is var hxArr190571 && ((hxArr190571 is IList<object>) || (hxArr190571 is not null && hxArr190571.GetType().IsGenericType && hxArr190571.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((((message != null && message.ContainsKey("result") ? message["result"] : null)) is var hxArr190512 && ((hxArr190512 is IList<object>) || (hxArr190512 is not null && hxArr190512.GetType().IsGenericType && hxArr190512.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             // account.balance
             List<object> rawBalance = this.safeList(message, "result", new List<object>() {});

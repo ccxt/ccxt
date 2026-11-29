@@ -4076,7 +4076,7 @@ public partial class btse : Exchange
             string? spotMessage = this.safeString(response, "msg");
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, spotErrorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), spotMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, spotMessage, feedback);
             throw new ExchangeError (feedback) ;
         }
         string? errorCode = this.safeString(response, "errorCode");
@@ -4085,7 +4085,7 @@ public partial class btse : Exchange
             string? message = this.safeString(response, "message");
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         //
@@ -4107,7 +4107,7 @@ public partial class btse : Exchange
             string? legacyMessage = this.safeString(response, "message");
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, legacyEnumCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), legacyMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, legacyMessage, feedback);
             throw new ExchangeError (feedback) ;
         }
         List<object> rows = new List<object>() {};
@@ -4132,7 +4132,7 @@ public partial class btse : Exchange
                 }
                 string feedback = ((this.id + " ") + body);
                 this.throwExactlyMatchedException(this.exceptionsExact, status, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), rowMessage, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, rowMessage, feedback);
             }
         }
         return ((bool?)((object)(null)));

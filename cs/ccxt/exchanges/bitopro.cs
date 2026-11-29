@@ -2145,7 +2145,7 @@ public partial class bitopro : Exchange
         string feedback = ((this.id + " ") + body);
         string? error = this.safeString(response, "error");
         this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
         throw new ExchangeError (feedback) ;
     }
 }

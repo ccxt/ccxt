@@ -1003,12 +1003,12 @@ public partial class bitvavo : ccxt.bitvavo
             string messageHash = ((name + "@") + this.safeString(marketIds, i, ""));
             if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
-                object subscription = client.getSubscription(messageHash);
+                IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
                 object method = this.safeValue(subscription, "method");
                 if ((method != null))
                 {
                     DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
-                } else if ((subscription != null))
+                } else if (!(((object)(client.getSubscription(messageHash))) == null))
                 {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly

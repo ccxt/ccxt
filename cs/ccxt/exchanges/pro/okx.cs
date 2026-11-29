@@ -2987,7 +2987,7 @@ public partial class okx : ccxt.okx
                 string? messageString = this.safeString(message, "msg");
                 if ((messageString != null))
                 {
-                    this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), messageString, feedback);
+                    this.throwBroadlyMatchedException(this.exceptionsBroad, messageString, feedback);
                 } else
                 {
                     List<object> data = this.safeList(message, "data", new List<object>() {});
@@ -3002,7 +3002,7 @@ public partial class okx : ccxt.okx
                         messageString = this.safeString(d, "sMsg");
                         if ((messageString != null))
                         {
-                            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), messageString, feedback);
+                            this.throwBroadlyMatchedException(this.exceptionsBroad, messageString, feedback);
                         }
                     }
                 }

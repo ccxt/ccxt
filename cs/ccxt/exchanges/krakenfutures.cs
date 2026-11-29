@@ -4253,7 +4253,7 @@ public partial class krakenfutures : Exchange
         }
         string feedback = ((this.id + " ") + body);
         this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         if ((code == 400))
         {
             throw new BadRequest (feedback) ;

@@ -52,9 +52,9 @@ public partial class testMainClass : BaseTest
             // PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
             // returns false for an empty {} format marker — accept a dict entry against an empty-array format
             bool formatIsEmptyArray = false;
-            if (((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && formatKeyVal is System.Collections.IList hxLen2307))
             {
-                int formatLen = getArrayLength(formatKeyVal);
+                int formatLen = hxLen2307.Count;
                 formatIsEmptyArray = ((formatLen == 0));
             }
             bool same_object = isTrue(exchange.isDictionary(entryKeyVal)) && (isTrue(exchange.isDictionary(formatKeyVal)) || formatIsEmptyArray);
@@ -72,13 +72,13 @@ public partial class testMainClass : BaseTest
             {
                 emptyAllowedFor = concat(emptyAllowedFor, allowEmptySkips);
             }
-            if (((format is IList<object>) || (format is not null && format.GetType().IsGenericType && format.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((((format is IList<object>) || (format is not null && format.GetType().IsGenericType && format.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && format is System.Collections.IList hxLen3353))
             {
                 assert(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ("entry is not an array" + (logText)));
                 int realLength = getArrayLength(entry);
-                int expectedLength = getArrayLength(format);
+                int expectedLength = hxLen3353.Count;
                 assert((realLength == expectedLength), (("entry length is not equal to expected length of " + ((object)expectedLength).ToString()) + (logText)));
-                for (int i = 0; i < getArrayLength(format); i++)
+                for (int i = 0; i < hxLen3353.Count; i++)
                 {
                     bool emptyAllowedForThisKey = ((emptyAllowedFor == null)) || isTrue(exchange.inArray(i, emptyAllowedFor));
                     object value = getValue(entry, i);
@@ -719,9 +719,9 @@ public partial class testMainClass : BaseTest
             // there, so an empty array response is shape indeterminate and accepted, observed
             // as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
             bool isEmptyArrayResponse = false;
-            if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen34421))
             {
-                int responseLength = getArrayLength(response);
+                int responseLength = hxLen34421.Count;
                 isEmptyArrayResponse = ((responseLength == 0));
             }
             string hintText = "";

@@ -8296,11 +8296,11 @@ public partial class okx : Exchange
             if ((method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")))
             {
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if (((parameters is IList<object>) || (parameters is not null && parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+                if ((parameters is System.Collections.IList hxList373149 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
-                    for (int i = 0; i < getArrayLength(parameters); i++)
+                    for (int i = 0; i < hxList373149.Count; i++)
                     {
-                        object entry = getValue(parameters, i);
+                        object entry = (i < hxList373149.Count ? hxList373149[i] : null);
                         string? clientOrderId = this.safeString(entry, "clOrdId");
                         if ((clientOrderId == null))
                         {
@@ -11275,7 +11275,7 @@ public partial class okx : Exchange
                 string? errorCode = this.safeString(error, "sCode");
                 string? message = this.safeString(error, "sMsg");
                 this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             }
             this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
             throw new ExchangeError (feedback) ;

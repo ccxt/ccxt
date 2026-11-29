@@ -1790,7 +1790,7 @@ public partial class hitbtc : ccxt.hitbtc
                 string? description = this.safeString(error, "description");
                 string feedback = ((this.id + " ") + description);
                 this.throwExactlyMatchedException(this.exceptionsExact, code, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
                 throw new ExchangeError (feedback) ;
             } catch(Exception e)
             {

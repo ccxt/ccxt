@@ -1822,7 +1822,7 @@ public partial class revolutx : Exchange
             string? errorMessage = this.safeString2(response, "message", "error");
             if ((errorMessage != null))
             {
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             }
             return ((bool?)((object)(null)));
         }

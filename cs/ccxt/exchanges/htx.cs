@@ -9112,7 +9112,6 @@ public partial class htx : Exchange
             string? access = this.safeString(api, 1);
             string? levelOneNestedPath = this.safeString(api, 2);
             string? levelTwoNestedPath = this.safeString(api, 3);
-            object hostname = null;
             object hostnames = this.safeValue((this.urls != null && this.urls.ContainsKey("hostnames") ? this.urls["hostnames"] : null), type);
             if (!(hostnames is string))
             {
@@ -9122,7 +9121,7 @@ public partial class htx : Exchange
                     hostnames = this.safeValue(hostnames, levelTwoNestedPath);
                 }
             }
-            hostname = hostnames;
+            string? hostname = this.safeString(new List<object>() {hostnames}, 0, "");
             url = url + this.implodeParams(path, parameters);
             if (access == "public")
             {
@@ -9210,7 +9209,7 @@ public partial class htx : Exchange
                     };
                 }
             }
-            object finalHostname = hostname; // java req
+            string? finalHostname = hostname; // java req
             string? baseApiUrl2 = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), type);
             if ((baseApiUrl2 == null))
             {
@@ -9247,7 +9246,7 @@ public partial class htx : Exchange
             {
                 string? codeError = this.safeString2(response, "err-code", "err_code");
                 string feedback = ((this.id + " ") + body);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
                 this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
                 string? message = this.safeString2(response, "err-msg", "err_msg");
                 this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);

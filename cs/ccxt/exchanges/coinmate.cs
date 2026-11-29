@@ -1536,7 +1536,7 @@ public partial class coinmate : Exchange
         {
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, errorMessage, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

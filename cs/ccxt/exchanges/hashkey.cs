@@ -4761,7 +4761,7 @@ public partial class hashkey : Exchange
         if (((code != 200)) || errorInArray)
         {
             string feedback = ((this.id + " ") + body);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), responseCodeString, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, responseCodeString, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, responseCodeString, feedback);
             throw new ExchangeError (feedback) ;
         }

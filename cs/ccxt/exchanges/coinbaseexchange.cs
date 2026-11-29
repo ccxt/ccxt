@@ -2609,7 +2609,7 @@ public partial class coinbaseexchange : Exchange
                 string? message = this.safeString(response, "message");
                 string feedback = ((this.id + " ") + message);
                 this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
                 throw new ExchangeError (feedback) ;
             }
             throw new ExchangeError (((this.id + " ") + body)) ;

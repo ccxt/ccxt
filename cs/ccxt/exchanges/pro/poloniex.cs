@@ -1194,7 +1194,9 @@ public partial class poloniex : ccxt.poloniex
                     {
                         string? stringOrderCost = this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost");
                         string? stringTradeCost = this.numberToString(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost"));
-                        ((IDictionary<string,object>)(previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null))["cost"] = Precise.stringAdd(stringOrderCost, stringTradeCost);
+                        previousOrder["fee"] = this.extend(this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+                            { "cost", Precise.stringAdd(stringOrderCost, stringTradeCost) },
+                        });
                     }
                     string? rawState = this.safeString(order, "state");
                     string? state = this.parseStatus(rawState);
@@ -1684,7 +1686,7 @@ public partial class poloniex : ccxt.poloniex
                 string? code = this.safeString(first, "code");
                 string feedback = ((this.id + " ") + this.json(message));
                 this.throwExactlyMatchedException(this.exceptionsExact, code, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
                 throw new ExchangeError (feedback) ;
             } catch(Exception e)
             {

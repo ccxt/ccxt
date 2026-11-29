@@ -2545,8 +2545,7 @@ public partial class sxbet : PredictionExchange
             string? line = ((string)(lines != null && i < lines.Count ? lines[i] : null));
             if (line.Length > 0)
             {
-                object parsed = JsonHelper.Deserialize(line);
-                this.handleCentrifugoFrame(client, parsed);
+                this.handleCentrifugoFrame(client, this.extend(new Dictionary<string, object>() {}, JsonHelper.Deserialize(line)));
             }
         }
     }
@@ -3128,11 +3127,15 @@ public partial class sxbet : PredictionExchange
             return ((bool?)((object)(null)));
         }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        List<object> messageList = this.safeList(response, "message", new List<object>() {});
+        List<object> messageList = this.safeStringList(response, new List<object>() {"message"});
         string? messageString = this.safeString(response, "message");
-        if ((this.safeString(messageList, 0) != null))
+        if ((messageList != null))
         {
-            messageString = String.Join(", ", messageList.ToArray());
+            string messageJoined = String.Join(", ", messageList.ToArray());
+            if (messageJoined != "")
+            {
+                messageString = messageJoined;
+            }
         }
         if ((messageString == null))
         {
@@ -3140,7 +3143,7 @@ public partial class sxbet : PredictionExchange
         }
         string feedback = ((this.id + " ") + body);
         this.throwExactlyMatchedException(this.exceptionsExact, messageString, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), messageString, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, messageString, feedback);
         // a 400 is a client-side bad request (bad params, invalid order), not a transport outage —
         // throw BadRequest instead of letting the base map the bare 400 to a retryable network-unavailable error
         if ((code == 400))

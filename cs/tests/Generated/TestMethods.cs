@@ -1772,11 +1772,11 @@ public partial class testMainClass
         {
             return true;
         }
-        if (((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((value is System.Collections.IList hxList79941 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < getArrayLength(value); i++)
+            for (int i = 0; i < hxList79941.Count; i++)
             {
-                if (!isTrue(this.isVacantValue(exchange, getValue(value, i))))
+                if (!isTrue(this.isVacantValue(exchange, hxList79941[i])))
                 {
                     return false;
                 }
@@ -2202,12 +2202,12 @@ public partial class testMainClass
     {
         if ((isEqual(method, "fetchPosition")) || (isEqual(method, "fetchPositions")) || (isEqual(method, "fetchPositionsForSymbol")) || (isEqual(method, "fetchPositionsRisk")))
         {
-            if (((output is IList<object>) || (output is not null && output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((output is System.Collections.IList hxList101673 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                int outputLength = getArrayLength(output);
+                int outputLength = hxList101673.Count;
                 for (int i = 0; i < outputLength; i++)
                 {
-                    this.assertStaticIsolatedPosition(exchange, getValue(output, i));
+                    this.assertStaticIsolatedPosition(exchange, (i < hxList101673.Count ? hxList101673[i] : null));
                 }
             } else if (isTrue(exchange.isDictionary(output)))
             {

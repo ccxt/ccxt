@@ -692,9 +692,9 @@ public partial class bithumb : Exchange
                         continue;
                     }
                     bool active = true;
-                    if (((market is IList<object>) || (market is not null && market.GetType().IsGenericType && market.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+                    if ((((market is IList<object>) || (market is not null && market.GetType().IsGenericType && market.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && market is System.Collections.IList hxLen28449))
                     {
-                        int numElements = getArrayLength(market);
+                        int numElements = hxLen28449.Count;
                         if ((numElements == 0))
                         {
                             active = false;
@@ -3662,12 +3662,12 @@ public partial class bithumb : Exchange
         {
             string? key = ((string)keys[i]);
             object value = this.safeValue(query, key);
-            if (((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((value is System.Collections.IList hxList161879 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string encodedKey = (this.encodeURIComponent(key) + "[]");
-                for (int j = 0; j < getArrayLength(value); j++)
+                for (int j = 0; j < hxList161879.Count; j++)
                 {
-                    object item = getValue(value, j);
+                    object item = (j < hxList161879.Count ? hxList161879[j] : null);
                     string? valueString = this.safeString(value, j);
                     if ((valueString == null))
                     {

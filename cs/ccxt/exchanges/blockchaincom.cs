@@ -1444,7 +1444,7 @@ public partial class blockchaincom : Exchange
         // code is an int: it is never undefined, the guard was dead
         string feedback = ((this.id + " ") + this.json(response));
         this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
         return ((bool?)((object)(null)));
     }
 }

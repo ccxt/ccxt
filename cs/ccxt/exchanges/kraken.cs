@@ -1653,14 +1653,14 @@ public partial class kraken : Exchange
         {
             marketResolved = this.resolveMarketByAltnameOrId(this.safeString(trade, "pair"), market);
         }
-        if (tradeIsList)
+        if ((tradeIsList && trade is System.Collections.IList hxLen69717))
         {
             timestamp = this.safeTimestamp(trade, 2);
             side = ((this.safeString(trade, 3) == "s")) ? "sell" : "buy";
             type = ((this.safeString(trade, 4) == "l")) ? "limit" : "market";
             price = this.safeString(trade, 0);
             amount = this.safeString(trade, 1);
-            int tradeLength = getArrayLength(trade);
+            int tradeLength = hxLen69717.Count;
             if (tradeLength > 6)
             {
                 id = this.safeString(trade, 6); // artificially added as per #1794
@@ -4237,7 +4237,7 @@ public partial class kraken : Exchange
                     {
                         string? error = this.safeString(errors, i);
                         this.throwExactlyMatchedException(this.exceptionsExact, error, message);
-                        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, message);
+                        this.throwBroadlyMatchedException(this.exceptionsBroad, error, message);
                     }
                     throw new ExchangeError (message) ;
                 }
@@ -4256,7 +4256,7 @@ public partial class kraken : Exchange
                         if ((error != null))
                         {
                             this.throwExactlyMatchedException(this.exceptionsExact, error, message);
-                            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, message);
+                            this.throwBroadlyMatchedException(this.exceptionsBroad, error, message);
                             throw new ExchangeError (message) ;
                         }
                     }

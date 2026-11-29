@@ -3665,7 +3665,7 @@ public partial class deepcoin : Exchange
             this.throwExactlyMatchedException(this.exceptionsExact, messageCode, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, sCode, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, msg, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), msg, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, msg, feedback);
             throw new ExchangeError (feedback) ;
         } else
         {

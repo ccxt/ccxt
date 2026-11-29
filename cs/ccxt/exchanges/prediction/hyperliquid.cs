@@ -2595,7 +2595,7 @@ public partial class hyperliquid : PredictionExchange
             string? message = this.safeString(response, "response", body);
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         // Check for error statuses in order responses
@@ -2609,7 +2609,7 @@ public partial class hyperliquid : PredictionExchange
             {
                 string feedback = ((this.id + " ") + body);
                 this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
                 throw new ExchangeError (feedback) ;
             }
         }

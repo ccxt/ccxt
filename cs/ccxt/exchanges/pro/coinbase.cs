@@ -76,11 +76,14 @@ public partial class coinbase : ccxt.coinbase
         IDictionary<string, object> market = null;
         string? messageHash = name;
         List<object> productIds = new List<object>() {};
+        List<object> authIds = new List<object>() {};
         if ((symbol != null))
         {
             market = this.market(symbol);
             messageHash = ((name + "::") + symbol);
-            productIds = new List<object> {this.safeString(market, "id")};
+            string? marketId = this.safeString(market, "id", "");
+            productIds = new List<object>() {marketId};
+            authIds.Add(marketId);
         }
         string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
@@ -90,7 +93,7 @@ public partial class coinbase : ccxt.coinbase
         };
         if (isPrivate == true)
         {
-            subscribe = this.extend(subscribe, this.createWSAuth(name, productIds));
+            subscribe = this.extend(subscribe, this.createWSAuth(name, String.Join(",", authIds.ToArray())));
         }
         return await this.watch<T>(url, messageHash, subscribe, messageHash);
     }
@@ -122,13 +125,16 @@ public partial class coinbase : ccxt.coinbase
         string watchMessageHash = name;
         string unWatchMessageHash = ("unsubscribe:" + (name));
         List<object> productIds = new List<object>() {};
+        List<object> authIds = new List<object>() {};
         List<object> subscriptionSymbols = new List<object>() {};
         if ((symbol != null))
         {
             market = this.market(symbol);
             watchMessageHash = ((name + "::") + symbol);
             unWatchMessageHash = ((("unsubscribe:" + (name)) + "::") + (symbol));
-            productIds = new List<object> {this.safeString(market, "id")};
+            string? marketId = this.safeString(market, "id", "");
+            productIds = new List<object>() {marketId};
+            authIds.Add(marketId);
             subscriptionSymbols.Add((market.ContainsKey("symbol") ? market["symbol"] : null));
         }
         string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
@@ -147,7 +153,7 @@ public partial class coinbase : ccxt.coinbase
         };
         if (isPrivate == true)
         {
-            message = this.extend(message, this.createWSAuth(name, productIds));
+            message = this.extend(message, this.createWSAuth(name, String.Join(",", authIds.ToArray())));
         }
         this.options["unSubscription"] = subscription;
         object res = await this.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription);
@@ -176,14 +182,16 @@ public partial class coinbase : ccxt.coinbase
             await this.loadMarkets();
         }
         List<object> productIds = new List<object>() {};
+        List<object> authIds = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
             string? symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
-            string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
+            string? marketId = this.safeString(market, "id", "");
             productIds.Add(marketId);
+            authIds.Add(marketId);
             messageHashes.Add(((name + "::") + symbol));
         }
         string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
@@ -194,7 +202,7 @@ public partial class coinbase : ccxt.coinbase
         };
         if (isPrivate == true)
         {
-            subscribe = this.extend(subscribe, this.createWSAuth(name, productIds));
+            subscribe = this.extend(subscribe, this.createWSAuth(name, String.Join(",", authIds.ToArray())));
         }
         return await this.watchMultiple<T>(url, messageHashes, subscribe, messageHashes);
     }
@@ -225,6 +233,7 @@ public partial class coinbase : ccxt.coinbase
             await this.loadMarkets();
         }
         List<object> productIds = new List<object>() {};
+        List<object> authIds = new List<object>() {};
         List<object> watchMessageHashes = new List<object>() {};
         List<object> unWatchMessageHashes = new List<object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
@@ -232,8 +241,9 @@ public partial class coinbase : ccxt.coinbase
         {
             string? symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
-            string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
+            string? marketId = this.safeString(market, "id", "");
             productIds.Add(marketId);
+            authIds.Add(marketId);
             watchMessageHashes.Add(((name + "::") + symbol));
             unWatchMessageHashes.Add(((("unsubscribe:" + (name)) + "::") + symbol));
         }
@@ -245,7 +255,7 @@ public partial class coinbase : ccxt.coinbase
         };
         if (isPrivate == true)
         {
-            message = this.extend(message, this.createWSAuth(name, productIds));
+            message = this.extend(message, this.createWSAuth(name, String.Join(",", authIds.ToArray())));
         }
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "messageHashes", unWatchMessageHashes },
@@ -261,14 +271,14 @@ public partial class coinbase : ccxt.coinbase
         return res;
     }
 
-    public virtual Dictionary<string, object> createWSAuth(object name, object productIds)
+    public virtual Dictionary<string, object> createWSAuth(object name, string productIdsJoined)
     {
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {};
         string? timestamp = this.numberToString(this.seconds());
         this.checkRequiredCredentials();
         bool isCloudAPiKey = (this.apiKey.IndexOf("organizations/", StringComparison.Ordinal) >= 0) || (this.secret.StartsWith("-----BEGIN"));
         bool isV2CloudAPiKey = this.isEddsaApiKey();
-        string? auth = ((string)(timestamp == null ? null : timestamp + (string)(object)(name) + String.Join(",", ((IList<object>)productIds).ToArray())));
+        string? auth = ((string)(timestamp == null ? null : timestamp + (string)(object)(name) + (string)(object)(productIdsJoined)));
         if (!isCloudAPiKey && !isV2CloudAPiKey)
         {
             subscribe["api_key"] = this.apiKey;

@@ -2289,13 +2289,13 @@ public partial class latoken : Exchange
         if ((message != null))
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         }
         string? error = this.safeString(response, "error");
         if ((error != null))
         {
             this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

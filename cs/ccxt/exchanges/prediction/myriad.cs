@@ -3655,8 +3655,7 @@ public partial class myriad : PredictionExchange
             string? line = ((string)(lines != null && i < lines.Count ? lines[i] : null));
             if (line != "")
             {
-                object parsed = JsonHelper.Deserialize(line);
-                this.handleCentrifugoFrame(client, parsed);
+                this.handleCentrifugoFrame(client, this.extend(new Dictionary<string, object>() {}, JsonHelper.Deserialize(line)));
             }
         }
     }
@@ -4384,7 +4383,7 @@ public partial class myriad : PredictionExchange
         }
         string feedback = ((this.id + " ") + body);
         this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
         throw new ExchangeError (feedback) ;
     }
 

@@ -1605,7 +1605,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         try
         {
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception e)
         {
@@ -2154,7 +2154,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         int summariesLength = summaries.Count;
         for (int i = 0; i < summariesLength; i++)
         {
-            balance = this.deepExtend(balance, this.parseBalanceList((summaries != null && i < summaries.Count ? summaries[i] : null), new List<object> {this.safeDict(summaries, i, new Dictionary<string, object>() {})}));
+            IDictionary<string, object> summary = this.safeDict(summaries, i, new Dictionary<string, object>() {});
+            balance = this.deepExtend(balance, this.parseBalanceList(summary, new List<object>() {summary}));
         }
         return ccxt.BaseExchange.ToBalances(this.safeBalance(balance));
     }

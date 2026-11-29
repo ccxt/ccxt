@@ -1211,7 +1211,7 @@ public partial class coincheck : Exchange
             string? error = this.safeString(response, "error");
             string feedback = ((this.id + " ") + this.json(response));
             this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

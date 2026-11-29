@@ -5284,9 +5284,10 @@ public partial class hyperliquid : Exchange
             }
             string strAmount = this.numberToString(amount);
             string? vaultAddressRaw = this.safeString2(parameters, "vaultAddress", "subAccountAddress");
-            if ((vaultAddressRaw != null))
+            string? vaultAddressFormatted = this.formatVaultAddress(vaultAddressRaw);
+            if ((vaultAddressFormatted != null))
             {
-                strAmount = ((strAmount + " subaccount:") + this.formatVaultAddress(vaultAddressRaw));
+                strAmount = ((strAmount + " subaccount:") + vaultAddressFormatted);
             }
             string strAmountFinal = strAmount; // java req
             bool toPerp = ((toAccount == "perp")) || ((toAccount == "swap"));
@@ -7269,7 +7270,7 @@ public partial class hyperliquid : Exchange
         if (nonEmptyMessage)
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         }
         if (nonEmptyMessage)
         {

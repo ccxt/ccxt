@@ -4000,11 +4000,11 @@ public partial class cryptocom : Exchange
             if ((value is "undefined"))
             {
                 returnString = returnString + "null";
-            } else if (((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            } else if ((value is System.Collections.IList hxList165785 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                for (int j = 0; j < getArrayLength(value); j++)
+                for (int j = 0; j < hxList165785.Count; j++)
                 {
-                    returnString = returnString + this.paramsToString(getValue(value, j), (depth + 1));
+                    returnString = returnString + this.paramsToString(hxList165785[j], (depth + 1));
                 }
             } else
             {

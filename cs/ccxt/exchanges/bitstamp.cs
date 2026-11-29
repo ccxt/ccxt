@@ -3646,7 +3646,7 @@ public partial class bitstamp : Exchange
             {
                 string? value = this.safeString(errors, i);
                 this.throwExactlyMatchedException(this.exceptionsExact, value, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), value, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, value, feedback);
             }
             throw new ExchangeError (feedback) ;
         }

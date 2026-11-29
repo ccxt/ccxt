@@ -1745,7 +1745,9 @@ public partial class BaseExchange
             // default 'GTC' to true
             if ((this.safeBool((createOrder != null && createOrder.ContainsKey("timeInForce") ? createOrder["timeInForce"] : null), "GTC") == null))
             {
-                ((IDictionary<string,object>)(createOrder != null && createOrder.ContainsKey("timeInForce") ? createOrder["timeInForce"] : null))["GTC"] = true;
+                createOrder["timeInForce"] = this.extend(this.safeDict(createOrder, "timeInForce", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+                    { "GTC", true },
+                });
             }
             featuresObj["createOrder"] = createOrder;
         }
@@ -2331,9 +2333,9 @@ public partial class BaseExchange
         for (int i = 0; i < (sourceExchangeHelpers?.Count ?? 0); i++)
         {
             object helper = sourceExchangeHelpers[i];
-            if (!((sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2326_18) ? sourceExchangeOption2326_18 : null) == null))
+            if (!((sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2328_18) ? sourceExchangeOption2328_18 : null) == null))
             {
-                this.options[(string)helper] = (sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2328_47) ? sourceExchangeOption2328_47 : null);
+                this.options[(string)helper] = (sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2330_47) ? sourceExchangeOption2330_47 : null);
             }
         }
         return this;
@@ -2766,9 +2768,9 @@ public partial class BaseExchange
             return ccxt.BaseExchange.ToOrderList(new List<object>() {});
         }
         List<object> results = new List<object>() {};
-        if (((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238685))
         {
-            for (int i = 0; i < getArrayLength(orders); i++)
+            for (int i = 0; i < hxLen238685.Count; i++)
             {
                 ccxt.Order parsed = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}), market); // don't inline this call
                 Dictionary<string, object> order = this.extend(ccxt.BaseExchange.FromOrder(parsed), parameters);
@@ -3949,9 +3951,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen284894))
         {
-            for (int i = 0; i < getArrayLength(response); i++)
+            for (int i = 0; i < hxLen284894.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -5602,12 +5604,12 @@ public partial class BaseExchange
         }
     }
 
-    public virtual void throwBroadlyMatchedException(object broad, object str, object message)
+    public virtual void throwBroadlyMatchedException(IDictionary<string, object> broad, object str, object message)
     {
         string? broadKey = this.findBroadlyMatchedKey(broad, str);
         if ((broadKey != null))
         {
-            throwDynamicException(getValue(broad, broadKey), message);
+            throwDynamicException((broad != null && broadKey != null && broad.ContainsKey(broadKey) ? broad[broadKey] : null), message);
         }
     }
 
@@ -7078,9 +7080,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if (isArray)
+        if ((isArray && response is System.Collections.IList hxLen408439))
         {
-            int responseLength = getArrayLength(response);
+            int responseLength = hxLen408439.Count;
             numEntries = responseLength;
         } else
         {

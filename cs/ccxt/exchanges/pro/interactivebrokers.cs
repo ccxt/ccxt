@@ -1603,7 +1603,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string feedback = ((this.id + " ") + this.json(message));
         try
         {
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception error)
         {

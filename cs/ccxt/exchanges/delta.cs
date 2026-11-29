@@ -4478,7 +4478,7 @@ public partial class delta : Exchange
         {
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorCode, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorCode, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

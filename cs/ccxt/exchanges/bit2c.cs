@@ -1260,7 +1260,7 @@ public partial class bit2c : Exchange
         {
             string feedback = ((this.id + " ") + body);
             this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));

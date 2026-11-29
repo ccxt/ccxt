@@ -167,15 +167,19 @@ public partial class extended : ccxt.extended
             this.extendExchangeOptions(defaultOptions);
             IDictionary<string, object> originalOptions = this.safeDict((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "options");
             IDictionary<string, object> originalHeaders = this.safeDict(originalOptions, "headers", new Dictionary<string, object>() {});
-            ((IDictionary<string,object>)(this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null))["options"] = this.extend(this.extend(new Dictionary<string, object>() {}, originalOptions), new Dictionary<string, object>() {
-                { "headers", this.extend(this.extend(new Dictionary<string, object>() {
-                    { "User-Agent", (this.userAgents != null && this.userAgents.ContainsKey("chrome") ? this.userAgents["chrome"] : null) },
-                }, originalHeaders), new Dictionary<string, object>() {
-                    { "X-Api-Key", this.apiKey },
+            this.options["ws"] = this.extend(this.safeDict(this.options, "ws", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+                { "options", this.extend(this.extend(new Dictionary<string, object>() {}, originalOptions), new Dictionary<string, object>() {
+                    { "headers", this.extend(this.extend(new Dictionary<string, object>() {
+                        { "User-Agent", (this.userAgents != null && this.userAgents.ContainsKey("chrome") ? this.userAgents["chrome"] : null) },
+                    }, originalHeaders), new Dictionary<string, object>() {
+                        { "X-Api-Key", this.apiKey },
+                    }) },
                 }) },
             });
             this.client(url);
-            ((IDictionary<string,object>)(this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null))["options"] = originalOptions;
+            this.options["ws"] = this.extend(this.safeDict(this.options, "ws", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+                { "options", originalOptions },
+            });
         }
         return await this.watch<T>(url, messageHash, null, messageHash, subscription);
     }
@@ -968,7 +972,7 @@ public partial class extended : ccxt.extended
         string? errorCode = this.safeString(error, "code");
         this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
         string? errorMessage = this.safeString(error, "message");
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
         throw new ExchangeError (feedback) ;
     }
 

@@ -1589,7 +1589,7 @@ public partial class lighter : ccxt.lighter
                 string? errorMessage = this.safeString(error, "message");
                 string feedback = ((this.id + " ") + this.json(message));
                 this.throwExactlyMatchedException(this.exceptionsExact, code, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
                 throw new ExchangeError (feedback) ;
             }
         } catch(Exception e)

@@ -874,7 +874,7 @@ public partial class bit2me : ccxt.bit2me
         try
         {
             this.throwExactlyMatchedException(this.exceptionsExact, code, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             exception = new ExchangeError(feedback);
         } catch(Exception e)
         {

@@ -3175,7 +3175,7 @@ public partial class bitget : ccxt.bitget
                 string feedback = ((this.id + " ") + this.json(message));
                 this.throwExactlyMatchedException(this.exceptionsWsExact, code, feedback);
                 string? msg = this.safeString(message, "msg", "");
-                this.throwBroadlyMatchedException((this.exceptionsWs != null && this.exceptionsWs.ContainsKey("broad") ? this.exceptionsWs["broad"] : null), msg, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsWsBroad, msg, feedback);
                 throw new ExchangeError (feedback) ;
             }
             return false;

@@ -2007,7 +2007,7 @@ public partial class hibachi : Exchange
             {
                 string? codeError = this.safeString(response, "errorCode");
                 string feedback = ((this.id + " ") + body);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
                 this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
                 string? message = this.safeString(response, "message");
                 this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);

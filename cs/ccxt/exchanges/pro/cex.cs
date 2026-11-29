@@ -1696,7 +1696,7 @@ public partial class cex : ccxt.cex
             string? eventVar = this.safeString(message, "e", "");
             string feedback = ((((this.id + " ") + eventVar) + " ") + error);
             this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception error)
         {

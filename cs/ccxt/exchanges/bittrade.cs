@@ -2540,7 +2540,7 @@ public partial class bittrade : Exchange
             {
                 string? codeError = this.safeString(response, "err-code");
                 string feedback = ((this.id + " ") + body);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
                 this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
                 string? message = this.safeString(response, "err-msg");
                 this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);

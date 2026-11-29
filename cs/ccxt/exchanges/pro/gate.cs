@@ -2368,7 +2368,7 @@ public partial class gate : ccxt.gate
                 this.throwExactlyMatchedException(this.exceptionsWsExact, code, this.json(message));
                 this.throwExactlyMatchedException(this.exceptionsExact, code, this.json(errs));
                 string? errorMessage = this.safeString(error, "message", this.safeString(errs, "message"));
-                this.throwBroadlyMatchedException((this.exceptionsWs != null && this.exceptionsWs.ContainsKey("broad") ? this.exceptionsWs["broad"] : null), errorMessage, this.json(message));
+                this.throwBroadlyMatchedException(this.exceptionsWsBroad, errorMessage, this.json(message));
                 throw new ExchangeError (this.json(message)) ;
             } catch(Exception e)
             {
@@ -2823,7 +2823,9 @@ public partial class gate : ccxt.gate
         string? messageHash = requestIdResolved;
         Int64 time = this.seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        string signatureString = String.Join("\n", ((IList<object>)new List<object>() {eventVar, channel, this.json(reqParams), time.ToString()}).ToArray()); // eslint-disable-line quotes
+        string? channelString = this.safeString(new List<object>() {channel}, 0, "");
+        List<object> signatureParts = new List<object>() {eventVar, channelString, this.json(reqParams), time.ToString()};
+        string signatureString = String.Join("\n", signatureParts.ToArray()); // eslint-disable-line quotes
         string signature = this.hmac(signatureString, this.secret, sha512, "hex");
         Dictionary<string, object> payload = new Dictionary<string, object>() {
             { "req_id", requestIdResolved },

@@ -1993,7 +1993,7 @@ public partial class kraken : ccxt.kraken
                 object broad = (this.exceptionsWs != null && this.exceptionsWs.ContainsKey("broad") ? this.exceptionsWs["broad"] : null);
                 try
                 {
-                    this.throwBroadlyMatchedException(broad, errorMessage, errorMessage);
+                    this.throwBroadlyMatchedException(this.exceptionsWsBroad, errorMessage, errorMessage);
                     throw new ExchangeError (errorMessage) ;
                 } catch(Exception e)
                 {

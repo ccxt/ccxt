@@ -835,8 +835,7 @@ public partial class poloniex : Exchange
         //             "1740770099999",
         //           ],
         //
-        int ohlcvLength = getArrayLength(ohlcv);
-        bool isContract = (ohlcvLength == 9);
+        bool isContract = (this.safeString(ohlcv, 9) == null);
         if (isContract)
         {
             return new List<object> {this.safeInteger(ohlcv, 7), this.safeNumber(ohlcv, 2), this.safeNumber(ohlcv, 1), this.safeNumber(ohlcv, 0), this.safeNumber(ohlcv, 3), this.safeNumber(ohlcv, 5)};
@@ -3048,7 +3047,7 @@ public partial class poloniex : Exchange
             { "datetime", null },
         };
         // for swap
-        if (!((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if (!(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen126983))
         {
             Int64? ts = this.safeInteger(response, "uTime");
             result["timestamp"] = ts;
@@ -3070,7 +3069,7 @@ public partial class poloniex : Exchange
             return this.safeBalance(result);
         }
         // for spot
-        for (int i = 0; i < getArrayLength(response); i++)
+        for (int i = 0; i < hxLen126983.Count; i++)
         {
             IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
             List<object> balances = this.safeList(account, "balances", new List<object>() {});
@@ -4686,7 +4685,7 @@ public partial class poloniex : Exchange
         {
             string? message = this.safeString2(response, "message", "msg");
             string feedback = ((this.id + " ") + body);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, responseCode, feedback);
             throw new ExchangeError (feedback) ;
         }

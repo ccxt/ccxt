@@ -4338,7 +4338,7 @@ public partial class blofin : Exchange
         {
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         //
@@ -4357,7 +4357,7 @@ public partial class blofin : Exchange
         {
             this.throwExactlyMatchedException(this.exceptionsExact, insideCode, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, insideMsg, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), insideMsg, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, insideMsg, feedback);
         }
         return ((bool?)((object)(null)));
     }

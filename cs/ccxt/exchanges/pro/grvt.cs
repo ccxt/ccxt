@@ -1080,7 +1080,7 @@ public partial class grvt : ccxt.grvt
             string? message = this.safeString(error, "message");
             this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
         return false;

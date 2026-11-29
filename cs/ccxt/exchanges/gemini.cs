@@ -2483,7 +2483,7 @@ public partial class gemini : Exchange
             if ((body is string))
             {
                 string feedback = ((this.id + " ") + body);
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
             }
             return ((bool?)((object)(null)));  // fallback to default error handler
         }
@@ -2502,7 +2502,7 @@ public partial class gemini : Exchange
             string feedback = ((this.id + " ") + message);
             this.throwExactlyMatchedException(this.exceptionsExact, reasonInner, feedback);
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         return ((bool?)((object)(null)));
