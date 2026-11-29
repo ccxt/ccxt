@@ -3823,17 +3823,15 @@ export class BaseExchange {
             // if the value is not dictionary but a scalar value (or undefined), return as is
             return methodDict[parentKey];
         }
-        else {
-            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if (subKey === undefined) {
-                return methodDict[parentKey];
-            }
-            // throw an exception for unsupported subKey
-            if (!(subKey in dictionary)) {
-                return defaultValue; // unsupported subKey, check "exchange.features" for details
-            }
-            return this.safeValue(dictionary, subKey);
+        // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if (subKey === undefined) {
+            return methodDict[parentKey];
         }
+        // throw an exception for unsupported subKey
+        if (!(subKey in dictionary)) {
+            return defaultValue; // unsupported subKey, check "exchange.features" for details
+        }
+        return this.safeValue(dictionary, subKey);
     }
     orderbookChecksumMessage(symbol) {
         if (symbol === undefined) {
@@ -4202,7 +4200,7 @@ export class BaseExchange {
     setMarketsFromExchange(sourceExchange) {
         // Validate that both exchanges are of the same type
         if (this.id !== sourceExchange.id) {
-            throw new ArgumentsRequired(this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange['id'] + ')');
+            throw new ArgumentsRequired(this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange.id + ')');
         }
         // Validate that source exchange has loaded markets
         if ((sourceExchange.markets === undefined) || (sourceExchange.markets === null)) {
@@ -6371,8 +6369,10 @@ export class BaseExchange {
         if ((currencyId === undefined) && (currency !== undefined)) {
             return currency;
         }
-        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id) && (this.currencies_by_id[currencyId] !== undefined)) {
-            return this.currencies_by_id[currencyId];
+        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id)) {
+            if (this.currencies_by_id[currencyId] !== undefined) {
+                return this.currencies_by_id[currencyId];
+            }
         }
         let code = currencyId;
         if (currencyId !== undefined) {
@@ -7033,15 +7033,13 @@ export class BaseExchange {
         if (numCurrencies === 0) {
             throw new ExchangeError(this.id + ' currencies not loaded');
         }
-        if (typeof code === 'string') {
-            const currencies = this.currencies;
-            const currenciesById = this.currencies_by_id;
-            if (code in currencies) {
-                return currencies[code];
-            }
-            else if ((currenciesById !== undefined) && (code in currenciesById)) {
-                return currenciesById[code];
-            }
+        const currencies = this.currencies;
+        const currenciesById = this.currencies_by_id;
+        if (code in currencies) {
+            return currencies[code];
+        }
+        else if ((currenciesById !== undefined) && (code in currenciesById)) {
+            return currenciesById[code];
         }
         throw new ExchangeError(this.id + ' does not have currency code ' + code);
     }
@@ -7434,7 +7432,7 @@ export class BaseExchange {
             rates.push(this.parseFundingRateHistory(response[i], market));
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        const symbol = (market === undefined) ? undefined : market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
     safeSymbol(marketId, market = undefined, delimiter = undefined, marketType = undefined) {
@@ -7464,7 +7462,7 @@ export class BaseExchange {
             rates.push(this.parseLongShortRatio(this.extend({}, response[i]), market));
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        const symbol = (market === undefined) ? undefined : market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
     handleTriggerPricesAndParams(symbol, params, omitParams = true) {
@@ -7834,7 +7832,7 @@ export class BaseExchange {
             numEntries = responseLength;
         }
         else {
-            dictResponse = response;
+            dictResponse = this.extend({}, response);
         }
         const keys = Object.keys(dictResponse);
         if (!isArray) {
@@ -7852,7 +7850,7 @@ export class BaseExchange {
             }
             else {
                 currencyId = keys[i];
-                dictionary = response[currencyId];
+                dictionary = dictResponse[currencyId];
             }
             const currency = this.safeCurrency(currencyId);
             const code = this.safeString(currency, 'code');

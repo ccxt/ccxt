@@ -828,7 +828,8 @@ class bit2c extends bit2c$1["default"] {
         }
         request['take'] = limit;
         if (since !== undefined) {
-            request['toTime'] = this.yyyymmdd(this.milliseconds(), '.');
+            const toMs = this.milliseconds();
+            request['toTime'] = this.yyyymmdd(toMs, '.');
             request['fromTime'] = this.yyyymmdd(since, '.');
         }
         if (symbol !== undefined) {

@@ -181762,17 +181762,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (dictionary === undefined) {
             // if the value is not dictionary but a scalar value (or undefined), return as is
             return methodDict[parentKey];
-        } else {
-            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if (subKey === undefined) {
-                return methodDict[parentKey];
-            }
-            // throw an exception for unsupported subKey
-            if (!(subKey in dictionary)) {
-                return defaultValue; // unsupported subKey, check "exchange.features" for details
-            }
-            return this.safeValue(dictionary, subKey);
         }
+        // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if (subKey === undefined) {
+            return methodDict[parentKey];
+        }
+        // throw an exception for unsupported subKey
+        if (!(subKey in dictionary)) {
+            return defaultValue; // unsupported subKey, check "exchange.features" for details
+        }
+        return this.safeValue(dictionary, subKey);
     }
     orderbookChecksumMessage(symbol) {
         if (symbol === undefined) {
@@ -182149,7 +182148,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     setMarketsFromExchange(sourceExchange) {
         // Validate that both exchanges are of the same type
         if (this.id !== sourceExchange.id) {
-            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange['id'] + ')');
+            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange.id + ')');
         }
         // Validate that source exchange has loaded markets
         if (sourceExchange.markets === undefined || sourceExchange.markets === null) {
@@ -184324,8 +184323,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (currencyId === undefined && currency !== undefined) {
             return currency;
         }
-        if (currencyId !== undefined && this.currencies_by_id !== undefined && currencyId in this.currencies_by_id && this.currencies_by_id[currencyId] !== undefined) {
-            return this.currencies_by_id[currencyId];
+        if (currencyId !== undefined && this.currencies_by_id !== undefined && currencyId in this.currencies_by_id) {
+            if (this.currencies_by_id[currencyId] !== undefined) {
+                return this.currencies_by_id[currencyId];
+            }
         }
         let code = currencyId;
         if (currencyId !== undefined) {
@@ -185042,14 +185043,12 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         if (numCurrencies === 0) {
             throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' currencies not loaded');
         }
-        if (typeof code === 'string') {
-            const currencies = this.currencies;
-            const currenciesById = this.currencies_by_id;
-            if (code in currencies) {
-                return currencies[code];
-            } else if (currenciesById !== undefined && code in currenciesById) {
-                return currenciesById[code];
-            }
+        const currencies = this.currencies;
+        const currenciesById = this.currencies_by_id;
+        if (code in currencies) {
+            return currencies[code];
+        } else if (currenciesById !== undefined && code in currenciesById) {
+            return currenciesById[code];
         }
         throw new _errors_js__rspack_import_2.ExchangeError(this.id + ' does not have currency code ' + code);
     }
@@ -185446,7 +185445,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             rates.push(this.parseFundingRateHistory(response[i], market));
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        const symbol = market === undefined ? undefined : market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
     safeSymbol(marketId, market = undefined, delimiter = undefined, marketType = undefined) {
@@ -185476,7 +185475,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             rates.push(this.parseLongShortRatio(this.extend({}, response[i]), market));
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        const symbol = market === undefined ? undefined : market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
     handleTriggerPricesAndParams(symbol, params, omitParams = true) {
@@ -185854,7 +185853,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             const responseLength = response.length;
             numEntries = responseLength;
         } else {
-            dictResponse = response;
+            dictResponse = this.extend({}, response);
         }
         const keys = Object.keys(dictResponse);
         if (!isArray) {
@@ -185871,7 +185870,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 }
             } else {
                 currencyId = keys[i];
-                dictionary = response[currencyId];
+                dictionary = dictResponse[currencyId];
             }
             const currency = this.safeCurrency(currencyId);
             const code = this.safeString(currency, 'code');
@@ -211294,7 +211293,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
                 const batchOrders = this.safeList(params, 'batchOrders', []);
                 const checkedBatchOrders = [];
                 for(let i = 0; i < batchOrders.length; i++){
-                    const batchOrder = batchOrders[i];
+                    const batchOrder = this.extend({}, batchOrders[i]);
                     const batchClientOrderId = this.safeString(batchOrder, batchClientOrderIdKey);
                     if (batchClientOrderId === undefined) {
                         batchOrder[batchClientOrderIdKey] = this.generateClientOrderId(undefined, api, path);
@@ -216976,7 +216975,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchSettlementHistory() supports option markets only');
         }
         const request = {};
-        const symbolResolved = symbol !== undefined ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = symbol !== undefined ? this.safeString(market, 'symbol') : undefined;
         if (symbol !== undefined) {
             request['underlying'] = this.safeString(market, 'baseId', '') + this.safeString(market, 'quoteId', '');
         }
@@ -217028,7 +217027,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
         if (symbol !== undefined) {
             request['symbol'] = this.safeString(market, 'id');
         }
-        const symbolResolved = symbol !== undefined ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = symbol !== undefined ? this.safeString(market, 'symbol') : undefined;
         if (since !== undefined) {
             request['startTime'] = since;
         }
@@ -218515,10 +218514,11 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
         const request = {};
         if (this.safeBool(market, 'option', false)) {
             request['underlyingAsset'] = market['baseId'];
-            if (this.safeInteger(market, 'expiry') === undefined) {
+            const expiry = this.safeInteger(market, 'expiry');
+            if (expiry === undefined) {
                 throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenInterest does not support ' + symbol);
             }
-            request['expiration'] = this.yymmdd(market['expiry']);
+            request['expiration'] = this.yymmdd(expiry);
         } else {
             request['symbol'] = market['id'];
         }
@@ -229528,7 +229528,8 @@ class bit2c extends _abstract_bit2c_js__rspack_import_0/* ["default"] */.A {
         }
         request['take'] = limit;
         if (since !== undefined) {
-            request['toTime'] = this.yyyymmdd(this.milliseconds(), '.');
+            const toMs = this.milliseconds();
+            request['toTime'] = this.yyyymmdd(toMs, '.');
             request['fromTime'] = this.yyyymmdd(since, '.');
         }
         if (symbol !== undefined) {
@@ -255759,7 +255760,8 @@ class bithumb extends _abstract_bithumb_js__rspack_import_0/* ["default"] */.A {
                 }
             }
             if (to !== undefined) {
-                request['to'] = this.ymdhms(this.sum(to, 32400000), ' ');
+                const toKst = to + 32400000;
+                request['to'] = this.ymdhms(toKst, ' ');
             }
             if (timeframe === '1d') {
                 response = await this.publicGetV1CandlesDays(this.extend(request, requestParams));
@@ -258836,13 +258838,13 @@ class bitopro extends _abstract_bitopro_js__rspack_import_0/* ["default"] */.A {
             limitResolved = this.parseToInt(Math.min(limit, 75000));
         }
         const timeframeInSeconds = this.parseTimeframe(timeframe);
+        const timeframeInMilliseconds = timeframeInSeconds * 1000;
         let alignedSince = undefined;
         if (since === undefined) {
             const toSeconds = this.seconds();
             request['to'] = toSeconds;
             request['from'] = toSeconds - limitResolved * timeframeInSeconds;
         } else {
-            const timeframeInMilliseconds = timeframeInSeconds * 1000;
             alignedSince = this.parseToInt(Math.floor(since / timeframeInMilliseconds)) * timeframeInMilliseconds;
             const fromSeconds = Math.floor(since / 1000);
             request['from'] = fromSeconds;
@@ -258865,7 +258867,7 @@ class bitopro extends _abstract_bitopro_js__rspack_import_0/* ["default"] */.A {
         //     }
         //
         const sparse = this.parseOHLCVs(data, market, timeframe, since, limitResolved);
-        return this.insertMissingCandles(sparse, timeframeInSeconds * 1000, alignedSince, limitResolved);
+        return this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved);
     }
     insertMissingCandles(candles, distanceInMs, since, limit) {
         // the exchange doesn't send zero volume candles so we emulate them instead
@@ -273907,7 +273909,8 @@ class bittrade extends _abstract_bittrade_js__rspack_import_0/* ["default"] */.A
         const query = this.omit(params, this.extractParams(path));
         if (apiName === 'private' || apiName === 'v2Private') {
             this.checkRequiredCredentials();
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',
@@ -368017,7 +368020,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = market !== undefined ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = market !== undefined ? this.safeString(market, 'symbol') : undefined;
         const trigger = this.safeBool2(params, 'trigger', 'stop');
         const type = this.handleMarketTypeAndParams('fetchOrdersByStatus', market, params)[0];
         // don't omit here, omits done in prepareOrdersByStatusRequest
@@ -369897,7 +369900,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = market !== undefined ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = market !== undefined ? this.safeString(market, 'symbol') : undefined;
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchMySettlementHistory', market, params);
         const isOption = type === 'option';
         const isFuture = type === 'future';
@@ -399541,7 +399544,8 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
             url += '/' + this.implodeParams(path, params);
             if (apiName === 'private' || apiName === 'v2Private') {
                 this.checkRequiredCredentials();
-                const timestamp = this.ymdhms(this.nonce(), 'T');
+                const signMs = this.nonce();
+                const timestamp = this.ymdhms(signMs, 'T');
                 let request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
@@ -399636,7 +399640,8 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
                         }
                     }
                 }
-                const timestamp = this.ymdhms(this.nonce(), 'T');
+                const signMs = this.nonce();
+                const timestamp = this.ymdhms(signMs, 'T');
                 let request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
@@ -411193,7 +411198,8 @@ class indodax extends _abstract_indodax_js__rspack_import_0/* ["default"] */.A {
         if (since !== undefined) {
             const startTime = this.yyyymmdd(since);
             request['start'] = startTime;
-            request['end'] = this.yyyymmdd(this.milliseconds());
+            const endMs = this.milliseconds();
+            request['end'] = this.yyyymmdd(endMs);
         }
         const response = await this.privatePostTransHistory(this.extend(request, params));
         //
@@ -413469,7 +413475,7 @@ class interactivebrokers extends _abstract_interactivebrokers_js__rspack_import_
             const fxCurrency = forexCurrencies[i];
             const pairs = this.safeList(pairsResponse, fxCurrency, []);
             for(let j = 0; j < pairs.length; j++){
-                const pair = pairs[j];
+                const pair = this.safeDict(pairs, j, {});
                 const conid = this.safeString(pair, 'conid');
                 if (conid !== undefined) {
                     entries[conid] = pair;
@@ -418649,11 +418655,10 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
     }
     findMarketByAltnameOrId(id) {
         const marketsByAltname = this.safeDict(this.options, 'marketsByAltname', {});
-        if (id in marketsByAltname) {
+        if (id !== undefined && id in marketsByAltname) {
             return this.safeDict(marketsByAltname, id);
-        } else {
-            return this.safeMarket(id);
         }
+        return this.safeMarket(id);
     }
     resolveMarketByAltnameOrId(marketId, market = undefined) {
         const foundMarket = this.findMarketByAltnameOrId(marketId);
@@ -442132,7 +442137,8 @@ class lbank extends _abstract_lbank_js__rspack_import_0/* ["default"] */.A {
         }
         if (sinceValue !== undefined) {
             request['start_date'] = this.ymd(sinceValue, '-'); // max query 2 days ago
-            request['end_date'] = this.ymd(sinceValue + 86400000, '-'); // will cover 2 days
+            const endValue = sinceValue + 86400000;
+            request['end_date'] = this.ymd(endValue, '-'); // will cover 2 days
         }
         const response = await this.spotPrivatePostTransactionHistory(this.extend(request, paramsOmitted));
         //
@@ -466786,7 +466792,8 @@ class ndax extends _abstract_ndax_js__rspack_import_0/* ["default"] */.A {
         const now = this.milliseconds();
         if (since === undefined) {
             if (limit !== undefined) {
-                request['FromDate'] = this.ymdhms(now - duration * limit * 1000);
+                const fromMs = now - duration * limit * 1000;
+                request['FromDate'] = this.ymdhms(fromMs);
                 request['ToDate'] = this.ymdhms(now);
             }
         } else {
@@ -466794,7 +466801,8 @@ class ndax extends _abstract_ndax_js__rspack_import_0/* ["default"] */.A {
             if (limit === undefined) {
                 request['ToDate'] = this.ymdhms(now);
             } else {
-                request['ToDate'] = this.ymdhms(this.sum(since, duration * limit * 1000));
+                const toMs = this.sum(since, duration * limit * 1000);
+                request['ToDate'] = this.ymdhms(toMs);
             }
         }
         const response = await this.publicGetGetTickerHistory(this.extend(request, params));
@@ -476652,7 +476660,7 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
             request['begin'] = since;
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, params);
-        const symbolResolved = market !== undefined ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = market !== undefined ? this.safeString(market, 'symbol') : undefined;
         const [type, query] = this.handleMarketTypeAndParams('fetchFundingHistory', market, paramsUntil);
         if (type === 'swap') {
             requestUntil['instType'] = this.convertToInstrumentType(type);
@@ -503808,7 +503816,7 @@ class polymarket extends _abstract_polymarket_js__rspack_import_0/* ["default"] 
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
     }
     /**
      * @method
@@ -507043,7 +507051,8 @@ class binance extends _abstract_prediction_binance_js__rspack_import_0/* ["defau
             const outcome = this.safeStringUpper(position, 'outcomeName');
             const market = this.safeMarket(marketId);
             const marketName = this.safeString(market, 'market', marketId);
-            outcomeObjResolved = this.safeOutcome(marketName + ':' + outcome);
+            const outcomeKey = marketName + ':' + outcome;
+            outcomeObjResolved = this.safeOutcome(outcomeKey);
         }
         const timestamp = this.safeInteger(position, 'createdTime');
         const totalCost = this.parseNumber(this.safeString(position, 'totalCost'));
@@ -529862,7 +529871,8 @@ class predictfun extends _abstract_prediction_predictfun_js__rspack_import_0/* [
             'messageHashes': messageHashes,
             'subscribeHash': topic
         };
-        const messageHash = 'unsubscribe::orderbook::' + this.safeOutcomeSymbol(undefined, outcomeObj);
+        const outcomeHandle = this.safeOutcomeSymbol(undefined, outcomeObj);
+        const messageHash = 'unsubscribe::orderbook::' + outcomeHandle;
         const url = this.socketUrl();
         return await this.watch(url, messageHash, this.extend(request, params), messageHash, subscription);
     }
@@ -537123,7 +537133,8 @@ class aster extends _aster_js__rspack_import_0/* ["default"] */.A {
                 const messageHash = messageHashes[i];
                 client.reject(error, messageHash);
             }
-            this.options['listenKey'][type] = undefined;
+            const staleListenKeys = this.safeDict(this.options, 'listenKey', {});
+            this.options['listenKey'] = this.omit(staleListenKeys, type);
             const lastAuthenticatedTimes = this.safeDict(this.options, 'lastAuthenticatedTime', {});
             lastAuthenticatedTimes[type] = 0;
             this.options['lastAuthenticatedTime'] = lastAuthenticatedTimes;
@@ -583405,8 +583416,8 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
     }
     getPrivateUrl(listenKey) {
         const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
-        if (wsUrl === undefined) {
-            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' getPrivateUrl() has no private websocket url');
+        if (wsUrl === undefined || listenKey === undefined) {
+            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' getPrivateUrl() requires a private websocket url and a listen key');
         }
         return wsUrl + '/' + listenKey;
     }
@@ -589614,7 +589625,8 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
         const future = client.reusableFuture(messageHash);
         const authenticated = this.safeValue(client.subscriptions, messageHash);
         if (authenticated === undefined) {
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let signatureParams = undefined;
             if (type === 'spot') {
                 signatureParams = {
@@ -592217,7 +592229,7 @@ class interactivebrokers extends _interactivebrokers_js__rspack_import_0/* ["def
      */ async ibkrConnect() {
         await this.authenticate();
         const useGateway = this.safeBool(this.options, 'useGateway', false);
-        let url = undefined;
+        let url = '';
         const wsUrl = this.safeString(this.urls['api'], 'ws', '');
         if (useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
@@ -592384,6 +592396,9 @@ class interactivebrokers extends _interactivebrokers_js__rspack_import_0/* ["def
      * @param {string} marketId the conid
      * @returns {undefined}
      */ async ibkrUnsubscribeMarketData(client, marketId) {
+        if (marketId === undefined) {
+            return undefined; // nothing to release without a conid
+        }
         const keys = Object.keys(client.subscriptions);
         for(let i = 0; i < keys.length; i++){
             const request = this.safeString(client.subscriptions[keys[i]], 'request');
@@ -592933,7 +592948,8 @@ class interactivebrokers extends _interactivebrokers_js__rspack_import_0/* ["def
         const messageHash = 'orderbook::' + unifiedSymbol;
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture(messageHash);
-        let request = 'sbd+' + accountId + '+' + market['id'];
+        const bookMarketId = this.safeString(market, 'id', '');
+        let request = 'sbd+' + accountId + '+' + bookMarketId;
         if (bookExchange !== undefined) {
             request = request + '+' + bookExchange;
         }
@@ -600800,7 +600816,8 @@ class kucoin extends _kucoin_js__rspack_import_0/* ["default"] */.A {
             if (client.url.indexOf('connectId=' + type + 'Futures') >= 0) {
                 type += 'Futures';
             }
-            this.options['urls'][type] = undefined;
+            const urls = this.safeDict(this.options, 'urls', {});
+            this.options['urls'] = this.omit(urls, type);
         }
         this.handleErrors(1, '', client.url, '', {}, data, message, {}, undefined);
         return false;
@@ -602070,7 +602087,10 @@ class lbank extends _lbank_js__rspack_import_0/* ["default"] */.A {
                     if (result !== 'true') {
                         throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' failed to refresh the SubscribeKey');
                     }
-                    client.subscriptions['authenticated']['expires'] = this.sum(now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': this.safeString(authenticated, 'key'),
+                        'expires': this.sum(now, 3300000)
+                    };
                 }
             }
             // settle the flight through the client so that every write to the
@@ -604727,8 +604747,8 @@ class mexc extends _mexc_js__rspack_import_0/* ["default"] */.A {
         this.checkRequiredCredentials();
         const listenKey = await this.authenticate(channel);
         const wsUrl = this.safeString(this.urls['api']['ws'], 'spot');
-        if (wsUrl === undefined) {
-            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' watchSpotPrivate() has no spot websocket url');
+        if (wsUrl === undefined || listenKey === undefined) {
+            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
         const url = wsUrl + '?listenKey=' + listenKey;
         const request = {
@@ -606954,7 +606974,7 @@ class modetrade extends _modetrade_js__rspack_import_0/* ["default"] */.A {
         if (this.newUpdates) {
             limitResolved = trades.getLimit(market['symbol'], limit);
         }
-        return this.filterBySymbolSinceLimit(trades, market['symbol'], since, limitResolved, true);
+        return this.filterBySymbolSinceLimit(trades, this.safeString(market, 'symbol'), since, limitResolved, true);
     }
     handleTrade(client, message) {
         //
@@ -609991,8 +610011,12 @@ class nado extends _nado_js__rspack_import_0/* ["default"] */.A {
             const parts = messageHash.split(':');
             const timeframe = this.safeString(parts, 1);
             const symbol = this.safeString(parts, 2);
-            if (symbol !== undefined && timeframe !== undefined && symbol in this.ohlcvs && timeframe in this.ohlcvs[symbol]) {
-                delete this.ohlcvs[symbol][timeframe];
+            if (symbol !== undefined && timeframe !== undefined) {
+                if (symbol in this.ohlcvs) {
+                    if (timeframe in this.ohlcvs[symbol]) {
+                        delete this.ohlcvs[symbol][timeframe];
+                    }
+                }
             }
         } else if (messageHash.indexOf('ticker:') === 0) {
             const symbol = messageHash.replace('ticker:', '');

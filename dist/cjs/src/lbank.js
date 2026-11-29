@@ -2029,7 +2029,8 @@ class lbank extends lbank$1["default"] {
         }
         if (sinceValue !== undefined) {
             request['start_date'] = this.ymd(sinceValue, '-'); // max query 2 days ago
-            request['end_date'] = this.ymd(sinceValue + 86400000, '-'); // will cover 2 days
+            const endValue = sinceValue + 86400000;
+            request['end_date'] = this.ymd(endValue, '-'); // will cover 2 days
         }
         const response = await this.spotPrivatePostTransactionHistory(this.extend(request, paramsOmitted));
         //

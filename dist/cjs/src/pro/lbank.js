@@ -1094,7 +1094,10 @@ class lbank extends lbank$1["default"] {
                     if (result !== 'true') {
                         throw new errors.ExchangeError(this.id + ' failed to refresh the SubscribeKey');
                     }
-                    client.subscriptions['authenticated']['expires'] = this.sum(now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': this.safeString(authenticated, 'key'),
+                        'expires': this.sum(now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    };
                 }
             }
             // settle the flight through the client so that every write to the

@@ -1456,7 +1456,7 @@ export default class interactivebrokers extends Exchange {
             const fxCurrency = forexCurrencies[i];
             const pairs = this.safeList(pairsResponse, fxCurrency, []);
             for (let j = 0; j < pairs.length; j++) {
-                const pair = pairs[j];
+                const pair = this.safeDict(pairs, j, {});
                 const conid = this.safeString(pair, 'conid');
                 if (conid !== undefined) {
                     entries[conid] = pair;

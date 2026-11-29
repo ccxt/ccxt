@@ -1357,7 +1357,8 @@ export default class bithumb extends Exchange {
                 }
             }
             if (to !== undefined) {
-                request['to'] = this.ymdhms(this.sum(to, 32400000), ' ');
+                const toKst = to + 32400000;
+                request['to'] = this.ymdhms(toKst, ' ');
             }
             if (timeframe === '1d') {
                 response = await this.publicGetV1CandlesDays(this.extend(request, requestParams));

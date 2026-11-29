@@ -1182,7 +1182,8 @@ class indodax extends indodax$1["default"] {
         if (since !== undefined) {
             const startTime = this.yyyymmdd(since);
             request['start'] = startTime;
-            request['end'] = this.yyyymmdd(this.milliseconds());
+            const endMs = this.milliseconds();
+            request['end'] = this.yyyymmdd(endMs);
         }
         const response = await this.privatePostTransHistory(this.extend(request, params));
         //

@@ -96,7 +96,7 @@ export default class interactivebrokers extends interactivebrokersRest {
     async ibkrConnect() {
         await this.authenticate();
         const useGateway = this.safeBool(this.options, 'useGateway', false);
-        let url = undefined;
+        let url = '';
         const wsUrl = this.safeString(this.urls['api'], 'ws', '');
         if (useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
@@ -264,6 +264,9 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {undefined}
      */
     async ibkrUnsubscribeMarketData(client, marketId) {
+        if (marketId === undefined) {
+            return undefined; // nothing to release without a conid
+        }
         const keys = Object.keys(client.subscriptions);
         for (let i = 0; i < keys.length; i++) {
             const request = this.safeString(client.subscriptions[keys[i]], 'request');
@@ -791,7 +794,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         const messageHash = 'orderbook::' + unifiedSymbol;
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture(messageHash);
-        let request = 'sbd+' + accountId + '+' + market['id'];
+        const bookMarketId = this.safeString(market, 'id', '');
+        let request = 'sbd+' + accountId + '+' + bookMarketId;
         if (bookExchange !== undefined) {
             request = request + '+' + bookExchange;
         }

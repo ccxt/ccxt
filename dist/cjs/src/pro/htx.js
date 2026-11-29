@@ -3047,7 +3047,8 @@ class htx extends htx$1["default"] {
         const future = client.reusableFuture(messageHash);
         const authenticated = this.safeValue(client.subscriptions, messageHash);
         if (authenticated === undefined) {
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let signatureParams = undefined;
             if (type === 'spot') {
                 signatureParams = {

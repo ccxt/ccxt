@@ -194,7 +194,7 @@ export default class kraken extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
-    findMarketByAltnameOrId(id: any): MarketInterface;
+    findMarketByAltnameOrId(id: Str): MarketInterface;
     resolveMarketByAltnameOrId(marketId: Str, market?: Market): Market;
     getDelistedMarketById(id: Str): Market;
     parseOrderStatus(status: Str): Str;

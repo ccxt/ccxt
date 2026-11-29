@@ -1768,8 +1768,12 @@ export default class nado extends nadoRest {
             const parts = messageHash.split(':');
             const timeframe = this.safeString(parts, 1);
             const symbol = this.safeString(parts, 2);
-            if ((symbol !== undefined) && (timeframe !== undefined) && (symbol in this.ohlcvs) && (timeframe in this.ohlcvs[symbol])) {
-                delete this.ohlcvs[symbol][timeframe];
+            if ((symbol !== undefined) && (timeframe !== undefined)) {
+                if (symbol in this.ohlcvs) {
+                    if (timeframe in this.ohlcvs[symbol]) {
+                        delete this.ohlcvs[symbol][timeframe];
+                    }
+                }
             }
         }
         else if (messageHash.indexOf('ticker:') === 0) {

@@ -3514,7 +3514,8 @@ export default class kucoin extends kucoinRest {
             if (client.url.indexOf('connectId=' + type + 'Futures') >= 0) {
                 type += 'Futures';
             }
-            this.options['urls'][type] = undefined;
+            const urls = this.safeDict(this.options, 'urls', {});
+            this.options['urls'] = this.omit(urls, type);
         }
         this.handleErrors(1, '', client.url, '', {}, data, message, {}, undefined);
         return false;

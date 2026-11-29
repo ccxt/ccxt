@@ -2990,7 +2990,8 @@ export default class predictfun extends Exchange {
             'messageHashes': messageHashes,
             'subscribeHash': topic,
         };
-        const messageHash = 'unsubscribe::orderbook::' + this.safeOutcomeSymbol(undefined, outcomeObj);
+        const outcomeHandle = this.safeOutcomeSymbol(undefined, outcomeObj);
+        const messageHash = 'unsubscribe::orderbook::' + outcomeHandle;
         const url = this.socketUrl();
         return await this.watch(url, messageHash, this.extend(request, params), messageHash, subscription);
     }

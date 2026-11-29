@@ -549,8 +549,8 @@ export default class mexc extends mexcRest {
         this.checkRequiredCredentials();
         const listenKey = await this.authenticate(channel);
         const wsUrl = this.safeString(this.urls['api']['ws'], 'spot');
-        if (wsUrl === undefined) {
-            throw new ExchangeError(this.id + ' watchSpotPrivate() has no spot websocket url');
+        if ((wsUrl === undefined) || (listenKey === undefined)) {
+            throw new ExchangeError(this.id + ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
         const url = wsUrl + '?listenKey=' + listenKey;
         const request = {

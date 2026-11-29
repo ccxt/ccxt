@@ -1365,7 +1365,8 @@ class aster extends aster$1["default"] {
                 const messageHash = messageHashes[i];
                 client.reject(error, messageHash);
             }
-            this.options['listenKey'][type] = undefined;
+            const staleListenKeys = this.safeDict(this.options, 'listenKey', {});
+            this.options['listenKey'] = this.omit(staleListenKeys, type);
             const lastAuthenticatedTimes = this.safeDict(this.options, 'lastAuthenticatedTime', {});
             lastAuthenticatedTimes[type] = 0;
             this.options['lastAuthenticatedTime'] = lastAuthenticatedTimes;

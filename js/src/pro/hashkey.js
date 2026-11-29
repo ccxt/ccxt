@@ -67,8 +67,8 @@ export default class hashkey extends hashkeyRest {
     }
     getPrivateUrl(listenKey) {
         const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
-        if (wsUrl === undefined) {
-            throw new ExchangeError(this.id + ' getPrivateUrl() has no private websocket url');
+        if ((wsUrl === undefined) || (listenKey === undefined)) {
+            throw new ExchangeError(this.id + ' getPrivateUrl() requires a private websocket url and a listen key');
         }
         return wsUrl + '/' + listenKey;
     }

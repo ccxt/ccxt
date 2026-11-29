@@ -2091,7 +2091,8 @@ export default class bittrade extends Exchange {
         const query = this.omit(params, this.extractParams(path));
         if (apiName === 'private' || apiName === 'v2Private') {
             this.checkRequiredCredentials();
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',

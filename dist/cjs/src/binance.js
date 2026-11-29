@@ -7383,7 +7383,7 @@ class binance extends binance$1["default"] {
                 const batchOrders = this.safeList(params, 'batchOrders', []);
                 const checkedBatchOrders = [];
                 for (let i = 0; i < batchOrders.length; i++) {
-                    const batchOrder = batchOrders[i];
+                    const batchOrder = this.extend({}, batchOrders[i]);
                     const batchClientOrderId = this.safeString(batchOrder, batchClientOrderIdKey);
                     if (batchClientOrderId === undefined) {
                         batchOrder[batchClientOrderIdKey] = this.generateClientOrderId(undefined, api, path);
@@ -13200,7 +13200,7 @@ class binance extends binance$1["default"] {
             throw new errors.NotSupported(this.id + ' fetchSettlementHistory() supports option markets only');
         }
         const request = {};
-        const symbolResolved = (symbol !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (symbol !== undefined) ? this.safeString(market, 'symbol') : undefined;
         if (symbol !== undefined) {
             request['underlying'] = this.safeString(market, 'baseId', '') + this.safeString(market, 'quoteId', '');
         }
@@ -13253,7 +13253,7 @@ class binance extends binance$1["default"] {
         if (symbol !== undefined) {
             request['symbol'] = this.safeString(market, 'id');
         }
-        const symbolResolved = (symbol !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (symbol !== undefined) ? this.safeString(market, 'symbol') : undefined;
         if (since !== undefined) {
             request['startTime'] = since;
         }
@@ -14773,10 +14773,11 @@ class binance extends binance$1["default"] {
         const request = {};
         if (this.safeBool(market, 'option', false)) {
             request['underlyingAsset'] = market['baseId'];
-            if (this.safeInteger(market, 'expiry') === undefined) {
+            const expiry = this.safeInteger(market, 'expiry');
+            if (expiry === undefined) {
                 throw new errors.NotSupported(this.id + ' fetchOpenInterest does not support ' + symbol);
             }
-            request['expiration'] = this.yymmdd(market['expiry']);
+            request['expiration'] = this.yymmdd(expiry);
         }
         else {
             request['symbol'] = market['id'];

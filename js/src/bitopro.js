@@ -904,6 +904,7 @@ export default class bitopro extends Exchange {
             limitResolved = this.parseToInt(Math.min(limit, 75000));
         }
         const timeframeInSeconds = this.parseTimeframe(timeframe);
+        const timeframeInMilliseconds = timeframeInSeconds * 1000;
         let alignedSince = undefined;
         if (since === undefined) {
             const toSeconds = this.seconds();
@@ -911,7 +912,6 @@ export default class bitopro extends Exchange {
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds);
         }
         else {
-            const timeframeInMilliseconds = timeframeInSeconds * 1000;
             alignedSince = this.parseToInt(Math.floor(since / timeframeInMilliseconds)) * timeframeInMilliseconds;
             const fromSeconds = Math.floor(since / 1000);
             request['from'] = fromSeconds;
@@ -934,7 +934,7 @@ export default class bitopro extends Exchange {
         //     }
         //
         const sparse = this.parseOHLCVs(data, market, timeframe, since, limitResolved);
-        return this.insertMissingCandles(sparse, timeframeInSeconds * 1000, alignedSince, limitResolved);
+        return this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved);
     }
     insertMissingCandles(candles, distanceInMs, since, limit) {
         // the exchange doesn't send zero volume candles so we emulate them instead

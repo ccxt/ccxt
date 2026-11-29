@@ -7806,7 +7806,8 @@ class htx extends htx$1["default"] {
             url += '/' + this.implodeParams(path, params);
             if (apiName === 'private' || apiName === 'v2Private') {
                 this.checkRequiredCredentials();
-                const timestamp = this.ymdhms(this.nonce(), 'T');
+                const signMs = this.nonce();
+                const timestamp = this.ymdhms(signMs, 'T');
                 let request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
@@ -7900,7 +7901,8 @@ class htx extends htx$1["default"] {
                         }
                     }
                 }
-                const timestamp = this.ymdhms(this.nonce(), 'T');
+                const signMs = this.nonce();
+                const timestamp = this.ymdhms(signMs, 'T');
                 let request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',

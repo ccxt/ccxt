@@ -548,8 +548,8 @@ class mexc extends mexc$1["default"] {
         this.checkRequiredCredentials();
         const listenKey = await this.authenticate(channel);
         const wsUrl = this.safeString(this.urls['api']['ws'], 'spot');
-        if (wsUrl === undefined) {
-            throw new errors.ExchangeError(this.id + ' watchSpotPrivate() has no spot websocket url');
+        if ((wsUrl === undefined) || (listenKey === undefined)) {
+            throw new errors.ExchangeError(this.id + ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
         const url = wsUrl + '?listenKey=' + listenKey;
         const request = {

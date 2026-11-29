@@ -1824,12 +1824,10 @@ export default class kraken extends Exchange {
     }
     findMarketByAltnameOrId(id) {
         const marketsByAltname = this.safeDict(this.options, 'marketsByAltname', {});
-        if (id in marketsByAltname) {
+        if ((id !== undefined) && (id in marketsByAltname)) {
             return this.safeDict(marketsByAltname, id);
         }
-        else {
-            return this.safeMarket(id);
-        }
+        return this.safeMarket(id);
     }
     resolveMarketByAltnameOrId(marketId, market = undefined) {
         const foundMarket = this.findMarketByAltnameOrId(marketId);
