@@ -267,7 +267,8 @@ fn decimal_to_precision_impl(
                 } else {
                     x_num -= missing;
                 }
-            } else if missing >= num_precision_digits / 2.0 {
+            } else if missing > -num_precision_digits / 2.0 {
+                // missing has the sign of x_num here
                 x_num -= missing;
             } else {
                 x_num = x_num - missing - num_precision_digits;

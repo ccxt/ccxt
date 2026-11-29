@@ -231,7 +231,8 @@ const _decimalToPrecision = (x: any, roundingMode: number, numPrecisionDigits: a
                         x = x - missing;
                     }
                 } else {
-                    if (missing >= numPrecisionDigits / 2) {
+                    // missing has the sign of x here
+                    if (missing > -numPrecisionDigits / 2) {
                         x = Number (x) - missing;
                     } else {
                         x = Number (x) - missing - numPrecisionDigits;

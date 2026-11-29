@@ -2550,7 +2550,8 @@ class BaseExchange {
                             $x = $x - $missing;
                         }
                     } else {
-                        if ($missing >= $numPrecisionDigits / 2) {
+                        // $missing has the sign of $x here
+                        if ($missing > -$numPrecisionDigits / 2) {
                             $x = $x - $missing;
                         } else {
                             $x = $x - $missing - $numPrecisionDigits;
