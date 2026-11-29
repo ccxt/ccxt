@@ -802,7 +802,7 @@ const CONTAINER_OP_JSON_SOURCE = /^(?:crate::value::)?(?:get_value|get_value_k)\
 // Reads that cannot change the stored container shape.
 const CONTAINER_OP_READS = new Set([ 'clone', 'len', 'is_empty', 'as_map', 'as_array', 'as_str', 'as_i64', 'as_f64', 'as_bool', 'is_truthy', 'is_null', 'is_str', 'is_map', 'is_array', 'to_string', 'to_json' ]);
 // `&mut x` sinks that keep the shape (dict insert / list push / dict delete).
-const CONTAINER_OP_SHAPE_WRITES = /(?:(?<![A-Za-z0-9_:.])(?:add_element_to_object|set_value|append_to_array|append_to_object_array|remove)\(|crate::runtime::append_to_object_array\(|(?:^|[^A-Za-z0-9_:.])if let (?:Value::(?:Dict|Arr)\(__[a-z]+\)|\(Value::(?:Dict|Arr)\(__[a-z]+\), ?(?:&mut )?[a-z_][A-Za-z0-9_]*\)) = )$/;
+const CONTAINER_OP_SHAPE_WRITES = /(?:(?<![A-Za-z0-9_:.])(?:add_element_to_object|set_value|append_to_array|remove)\(|(?:^|[^A-Za-z0-9_:.])if let (?:Value::(?:Dict|Arr)\(__[a-z]+\)|\(Value::(?:Dict|Arr)\(__[a-z]+\), ?(?:&mut )?[a-z_][A-Za-z0-9_]*\)) = )$/;
 // Blank out string literals and comments, preserving every offset.
 function containerOpMask (content: string): string { return rustMaskCode(content, 1); }
 // Index of the bracket closing the one at `open`, or -1.
@@ -1303,10 +1303,10 @@ function nativeContainerOpsSelfTest (): string[] {
     if (!dictArm.has ('shared_parse#0')) problems.push ('crate index: dict dispatch arm refused');
     containerOpQuoted = undefined;
     // A dict local filled by list appends: its key loop borrows the keys, no per-key clone.
-    const grouped = fn ('        let mut g: Value = Value::Map({\n            let mut m = indexmap::IndexMap::new();\n            m\n        });\n        crate::runtime::append_to_object_array(&mut g, &k, v.clone());\n        let mut ks: Vec<Value> = object_keys(&g).as_array().cloned().unwrap_or_default();\n        while i < (ks.len() as i64) { let mut a: Option<&str> = ks.get(i as usize).and_then(Value::as_str); f(&g, a); }');
+    const grouped = fn ('        let mut g: Value = Value::Map({\n            let mut m = indexmap::IndexMap::new();\n            m\n        });\n        add_element_to_object(&mut g, &k, v.clone());\n        let mut ks: Vec<Value> = object_keys(&g).as_array().cloned().unwrap_or_default();\n        while i < (ks.len() as i64) { let mut a: Option<&str> = ks.get(i as usize).and_then(Value::as_str); f(&g, a); }');
     check ('borrowed keys', grouped, grouped.replace ('let mut ks: Vec<Value> = object_keys(&g).as_array().cloned().unwrap_or_default();', 'let mut ks: Vec<&str> = g.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();').replace ('ks.get(i as usize).and_then(Value::as_str)', 'ks.get(i as usize).copied()'));
     // A later write to the dict keeps the owned key list.
-    const written = grouped.replace ('f(&g, a);', 'f(&g, a); crate::runtime::append_to_object_array(&mut g, &k, v.clone());');
+    const written = grouped.replace ('f(&g, a);', 'f(&g, a); add_element_to_object(&mut g, &k, v.clone());');
     if (nativeContainerOps (written).includes ('Vec<&str>')) problems.push ('borrowed keys: written dict accepted');
     // A copy of the alias field read back through `as_map()`: keys borrow too; a stray use keeps them owned.
     const field = fn ('        let mut a: Value = Value::Dict(self.networkAliases.clone());\n        let mut ks: Vec<Value> = object_keys(&a).as_array().cloned().unwrap_or_default();\n        let mut k: Option<&str> = ks.get(i as usize).and_then(Value::as_str);\n        let v = a.as_map().and_then(|__m| __m.get("x"));');
@@ -8124,7 +8124,8 @@ export class RustTranspilerBuilder {
         }
         return out.join('\n');
     }
-    // Rewrites `append_to_array(&mut get_value(&X, KEY), VALUE)` — the lowering of `dict['field'].push(v)` — into `append_to_object_array(&mut X, KEY, VALUE)`, which mutates the field...
+    // `dict['field'].push(v)` lowered to `append_to_array(&mut get_value(&X, KEY), VALUE)` pushes into a detached copy: hop through the container instead
+    // (`append_to_array(get_value_mut(&mut X, KEY), VALUE)`). A literal "cache" key keeps the read form, whose book-cache handle already writes through.
     rewriteInlineFieldAppends(content: string): string {
         const marker = 'append_to_array(&mut get_value(&';
         const matchParen = (s: string, openIdx: number): number => { let depth = 0; for (let i = openIdx; i < s.length; i++) { if (s[i] === '(') depth++; else if (s[i] === ')') { depth--; if (depth === 0) return i; } } return -1; };
@@ -8151,7 +8152,8 @@ export class RustTranspilerBuilder {
             const objArg = gvArgs.slice(0, comma).trim().replace(/^&/, '');
             const keyArg = gvArgs.slice(comma + 1).trim();
             const valueArg = inner.slice(gvEndRel + 1).replace(/^,\s*/, '');
-            out += `crate::runtime::append_to_object_array(&mut ${objArg}, ${keyArg}, ${valueArg})`;
+            if (/^&?(?:Value::Str\()?"cache"/.test(keyArg)) { out += content.slice(p, appEnd + 1); idx = appEnd + 1; continue; }
+            out += `append_to_array(get_value_mut(&mut ${objArg}, ${keyArg.startsWith('&') ? keyArg : `&Value::from(${keyArg})`}), ${valueArg})`;
             idx = appEnd + 1;
         }
         return out;
@@ -13425,6 +13427,10 @@ function rustPassesSelfTest(): string[] {
     ok(rustStrParamCopyDrop(strCopy).includes('if (a.is_none()) {') && rustStrParamCopyDrop(strCopy).includes('return a.map(str::to_owned);') && !rustStrParamCopyDrop(strCopy).includes('a.into()'), 'rustStrParamCopyDrop: immutable str copy drops');
     const strKept = strCopy.replace('return a.as_str()', 'g(&mut a);\n    return a.as_str()');
     ok(rustStrParamCopyDrop(strKept) === strKept, 'rustStrParamCopyDrop: &mut use keeps the copy');
+    const fieldPush = RustTranspilerBuilder.prototype.rewriteInlineFieldAppends;
+    ok(fieldPush('append_to_array(&mut get_value(&d, &Value::Str("bids".into())), f(x, y));') === 'append_to_array(get_value_mut(&mut d, &Value::Str("bids".into())), f(x, y));', 'rewriteInlineFieldAppends: field push hops through the container');
+    ok(fieldPush('append_to_array(&mut get_value(&d, k), v);') === 'append_to_array(get_value_mut(&mut d, &Value::from(k)), v);', 'rewriteInlineFieldAppends: unboxed key');
+    ok(fieldPush('append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);') === 'append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);', 'rewriteInlineFieldAppends: cache handle keeps the read form');
     return problems;
 }
 if (isMainEntry(import.meta.url) && process.argv.includes('--self-test')) {
