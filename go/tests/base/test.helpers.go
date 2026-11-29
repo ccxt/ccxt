@@ -578,7 +578,18 @@ func Split(str interface{}, sep interface{}) []string {
 }
 
 func ObjectKeys(v interface{}) []string {
-	return ccxt.ObjectKeys(v)
+	if v == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Map || rv.Type().Key().Kind() != reflect.String || rv.IsNil() {
+		return nil
+	}
+	keys := make([]string, 0, rv.Len())
+	for _, k := range rv.MapKeys() {
+		keys = append(keys, k.String())
+	}
+	return keys
 }
 
 func ObjectValues(v interface{}) []interface{} {

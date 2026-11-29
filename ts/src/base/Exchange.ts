@@ -5444,10 +5444,11 @@ export class BaseExchange {
 
     addKeyInArrayItems (obj: any, keyName: any): Dict[] {
         const result: Dict[] = [];
-        const keys = Object.keys (obj);
+        const objDict: Dict = this.extend ({}, obj);
+        const keys = Object.keys (objDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const item = obj[key];
+            const item = this.safeValue (objDict, key);
             if (item === undefined) {
                 continue;
             }
@@ -6204,10 +6205,11 @@ export class BaseExchange {
                 }
             }
         } else {
-            const keys = Object.keys (response);
+            const tiersById: Dict = this.extend ({}, response);
+            const keys = Object.keys (tiersById);
             for (let i = 0; i < keys.length; i++) {
                 const marketId = keys[i];
-                const item = this.safeValue (response, marketId);
+                const item = this.safeValue (tiersById, marketId);
                 const market = this.safeMarket (marketId, undefined, undefined, 'swap');
                 const symbol = this.safeString (market, 'symbol', '');
                 const contract = this.safeBool (market, 'contract', false);
@@ -8135,11 +8137,12 @@ export class BaseExchange {
 
     parseLastPricesDict (pricesData: Dict, symbols: Strings = undefined, params: Dict = {}): LastPrices {
         const results: LastPrice[] = [];
-        const marketIds = Object.keys (pricesData);
+        const pricesDict: Dict = this.extend ({}, pricesData);
+        const marketIds = Object.keys (pricesDict);
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket (marketId);
-            results.push (this.extend (this.parseLastPrice (this.extend ({}, pricesData[marketId]), market), params));
+            results.push (this.extend (this.parseLastPrice (this.extend ({}, pricesDict[marketId]), market), params));
         }
         return this.indexBy (this.filterByArray (results, 'symbol', this.marketSymbols (symbols), false), 'symbol');
     }
