@@ -3702,12 +3702,12 @@ class myriad extends Exchange {
         $seenChannels = array();
         $resolvedSymbols = array();
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $outcomeObj = $this->outcome($this->safe_string($outcomes, $i, ''));
+            $outcomeObj = $this->outcome($outcomes[$i]);
             $info = $this->safe_dict($outcomeObj, 'info', array());
             $networkId = $this->safe_string($info, 'networkId', '');
             $marketId = $this->safe_string($info, 'marketId', '');
             $channel = 'prices:' . $networkId . ':' . $marketId;
-            $resolvedSymbols[] = $this->safe_outcome_symbol($this->safe_string($outcomes, $i, ''), $outcomeObj);
+            $resolvedSymbols[] = $this->safe_outcome_symbol($outcomes[$i], $outcomeObj);
             if (!(is_array($seenChannels) && array_key_exists($channel ?? '', $seenChannels))) {
                 $seenChannels[$channel] = true;
                 $requestId = $this->request_id($url);

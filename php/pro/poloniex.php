@@ -802,8 +802,14 @@ class poloniex extends \ccxt\async\poloniex {
         }
         if (!(is_array($this->balance) && array_key_exists('info' ?? '', $this->balance))) {
             $this->balance['info'] = $response['info'];
-            $this->balance['timestamp'] = $this->safe_integer($response, 'timestamp');
-            $this->balance['datetime'] = $this->safe_string($response, 'datetime');
+            $snapshotTimestamp = $this->safe_integer($response, 'timestamp');
+            if ($snapshotTimestamp !== null) {
+                $this->balance['timestamp'] = $snapshotTimestamp;
+            }
+            $snapshotDatetime = $this->safe_string($response, 'datetime');
+            if ($snapshotDatetime !== null) {
+                $this->balance['datetime'] = $snapshotDatetime;
+            }
         }
         $this->balance = $this->safe_balance($this->balance);
         // don't remove the future from the .futures cache

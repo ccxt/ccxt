@@ -284,6 +284,9 @@ class independentreserve extends \ccxt\async\independentreserve {
         $digits = str_replace('.', '', $padded);
         // remove leading zeros
         $result = $this->number_to_string($this->parse_number($digits));
+        if ($result === null) {
+            return '';
+        }
         return $result;
     }
 

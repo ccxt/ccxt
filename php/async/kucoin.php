@@ -5859,12 +5859,10 @@ class kucoin extends Exchange {
             if ($symbol === null) {
                 $paramsContract = $this->extend($paramsContract, array( 'type' => 'contract' ));
             }
-            $paginatedMethods = array(
-                'active' => 'fetchOpenOrders',
-                'open' => 'fetchOpenOrders',
-            );
-            $paginatedMethod = $this->safe_string($paginatedMethods, $status, 'fetchClosedOrders');
-            return Async\await($this->fetch_paginated_call_dynamic($paginatedMethod, $symbol, $since, $limit, $paramsContract));
+            if (($status === 'active') || ($status === 'open')) {
+                return Async\await($this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsContract));
+            }
+            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsContract));
         }
         $trigger = $this->safe_bool_2($paramsPaginate, 'stop', 'trigger');
         $until = $this->safe_integer($paramsPaginate, 'until');
@@ -5981,7 +5979,15 @@ class kucoin extends Exchange {
         $maxLimit = 200;
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrdersByStatus', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchOrdersByStatus', $symbol, $since, $limit, $paramsPaginate, $maxLimit));
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            $paramsUtaPaginate = $this->extend($paramsPaginate, array( 'paginate' => false, 'uta' => true ));
+            if ($symbol === null) {
+                $paramsUtaPaginate = $this->extend($paramsUtaPaginate, array( 'type' => $this->safe_string($paramsPaginate, 'marketType') ));
+            }
+            if (($status === 'active') || ($status === 'open')) {
+                return Async\await($this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsUtaPaginate, $maxLimit));
+            }
+            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsUtaPaginate, $maxLimit));
         }
         $accountMode = 'unified';
         list($accountModeOption, $paramsAccountMode) = $this->handle_option_string_and_params($paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', $accountMode);

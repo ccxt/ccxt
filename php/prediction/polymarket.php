@@ -1075,14 +1075,10 @@ class polymarket extends Exchange {
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         Async\await($this->load_outcomes($outcomes));
-        $targets = array();
-        for ($oi = 0; $oi < count($outcomes); $oi++) {
-            $targets[] = $outcomes[$oi];
-        }
         $outcomesByTokenId = array();
         $tokenIds = array();
-        for ($i = 0; $i < count($targets); $i++) {
-            $outcomeObj = $this->outcome($targets[$i]);
+        for ($i = 0; $i < count($outcomes); $i++) {
+            $outcomeObj = $this->outcome($outcomes[$i]);
             $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
             if (($tokenId !== null) && !(is_array($outcomesByTokenId) && array_key_exists($tokenId ?? '', $outcomesByTokenId))) {
                 $outcomesByTokenId[$tokenId] = $outcomeObj;
@@ -3196,7 +3192,7 @@ class polymarket extends Exchange {
             $a = $this->safe_dict($rawAsks, $j);
             $asks[] = array( $this->safe_number($a, 'price'), $this->safe_number($a, 'size') );
         }
-        $outcomeObj = $this->safe_outcome($outcome);
+        $outcomeObj = $this->safe_outcome($tokenId);
         $orderbook->reset(array(
             'bids' => $bids,
             'asks' => $asks,

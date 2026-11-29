@@ -4794,7 +4794,7 @@ class BaseExchange {
         }
         $fee = $this->safe_value($entry, 'fee');
         if ($fee !== null) {
-            $fee['cost'] = $this->safe_number($fee, 'cost');
+            $fee = $this->parse_fee_numeric($fee);
         }
         $timestamp = $this->safe_integer($entry, 'timestamp');
         $info = $this->safe_dict($entry, 'info', array());
@@ -5319,22 +5319,18 @@ class BaseExchange {
                 $reducedFees = array();
             }
             $reducedLength = count($reducedFees);
+            $numericFees = array();
             for ($i = 0; $i < $reducedLength; $i++) {
-                $reducedFees[$i] = $this->parse_fee_numeric($reducedFees[$i]);
+                $numericFees[] = $this->parse_fee_numeric($reducedFees[$i]);
             }
             if (!$parseFee && ($reducedLength === 0)) {
                 // copy fee to avoid modification by reference
-                $feeCopy = $this->deep_extend($fee);
-                $feeCopy['cost'] = $this->safe_number($feeCopy, 'cost');
-                if (is_array($feeCopy) && array_key_exists('rate' ?? '', $feeCopy)) {
-                    $feeCopy['rate'] = $this->safe_number($feeCopy, 'rate');
-                }
-                $orderDict['fees'] = array( $feeCopy );
+                $orderDict['fees'] = array( $this->parse_fee_numeric($fee) );
             } else {
-                $orderDict['fees'] = $reducedFees;
+                $orderDict['fees'] = $numericFees;
             }
             if ($parseFee && ($reducedLength === 1)) {
-                $orderDict['fee'] = $reducedFees[0];
+                $orderDict['fee'] = $this->parse_fee_numeric($reducedFees[0]);
             }
         }
         if ($amount === null) {
@@ -5406,11 +5402,9 @@ class BaseExchange {
             $price = $average;
         }
         // we have trades with string values at this point so we will mutate them
+        $numericTrades = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $entry = $this->safe_dict($trades, $i);
-            if ($entry === null) {
-                continue;
-            }
+            $entry = $this->extend(array(), $this->safe_dict($trades, $i, array()));
             $entry['amount'] = $this->safe_number($entry, 'amount');
             $entry['price'] = $this->safe_number($entry, 'price');
             $entry['cost'] = $this->safe_number($entry, 'cost');
@@ -5425,7 +5419,9 @@ class BaseExchange {
             }
             $entry['fees'] = $entryFees;
             $entry['fee'] = $tradeFee;
+            $numericTrades[] = $entry;
         }
+        $trades = $numericTrades;
         $timeInForce = $this->safe_string($orderDict, 'timeInForce');
         $postOnly = $this->safe_value($orderDict, 'postOnly');
         // timeInForceHandling
@@ -9260,10 +9256,7 @@ class BaseExchange {
                 }
                 $responseLength = count($response);
                 if ($this->verbose) {
-                    $cursorString = '';
-                    if ($cursorValue !== null) {
-                        $cursorString = (string) $cursorValue;
-                    }
+                    $cursorString = $this->safe_string($paramsOmitted, $cursorSent, '');
                     $cursorMessage = 'Cursor pagination call ' . ($i . (string) 1) . ' method ' . $method . ' response length ' . (string) $responseLength . ' cursor ' . $cursorString;
                     $this->log($cursorMessage);
                 }
@@ -9520,7 +9513,8 @@ class BaseExchange {
             $currency = $this->safe_currency($currencyId);
             $marketId = ($symbolKey === null) ? null : $this->safe_string($response[$i], $symbolKey);
             $market = $this->safe_market($marketId, null, null, 'option');
-            $optionStructures[$market['symbol']] = $this->parse_option($this->safe_dict($response, $i, array()), $currency, $market);
+            $optionSymbol = $this->safe_string($market, 'symbol', '');
+            $optionStructures[$optionSymbol] = $this->parse_option($this->safe_dict($response, $i, array()), $currency, $market);
         }
         return $optionStructures;
     }
@@ -9533,7 +9527,8 @@ class BaseExchange {
             $marketId = ($symbolKey === null) ? null : $this->safe_string($info, $symbolKey);
             $market = $this->safe_market($marketId, null, null, $marketTypeResolved);
             if (($symbols === null) || $this->in_array($market['symbol'], $symbols)) {
-                $marginModeStructures[$market['symbol']] = $this->parse_margin_mode($this->safe_dict($response, $i, array()), $market);
+                $marginModeSymbol = $this->safe_string($market, 'symbol', '');
+                $marginModeStructures[$marginModeSymbol] = $this->parse_margin_mode($this->safe_dict($response, $i, array()), $market);
             }
         }
         return $marginModeStructures;
@@ -9551,7 +9546,8 @@ class BaseExchange {
             $marketId = ($symbolKey === null) ? null : $this->safe_string($info, $symbolKey);
             $market = $this->safe_market($marketId, null, null, $marketTypeResolved);
             if (($symbols === null) || $this->in_array($market['symbol'], $symbols)) {
-                $leverageStructures[$market['symbol']] = $this->parse_leverage($this->extend(array(), $info), $market);
+                $leverageSymbol = $this->safe_string($market, 'symbol', '');
+                $leverageStructures[$leverageSymbol] = $this->parse_leverage($this->extend(array(), $info), $market);
             }
         }
         return $leverageStructures;

@@ -1710,11 +1710,9 @@ class kalshi extends Exchange {
         }
         $tickerMissing = ($ticker === null);
         $useHeldYesTicker = ($heldYes || $tickerMissing);
-        $heldTicker = null;
-        if ($useHeldYesTicker) {
-            $heldTicker = $ticker;
-        } else {
-            $heldTicker = ($ticker . '-NO');
+        $heldTicker = $ticker;
+        if (!$useHeldYesTicker) {
+            $heldTicker = $this->safe_string($settlement, 'ticker', '') . '-NO';
         }
         $mkt = $this->safe_outcome($heldTicker, $market);
         // which leg won; market_result is yes or no

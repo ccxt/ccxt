@@ -4653,11 +4653,13 @@ class bybit extends Exchange {
         $retInfo = $this->safe_dict($response, 'retExtInfo', array());
         $codes = $this->safe_list($retInfo, 'list', array());
         // extend the error with the unsuccessful orders
-        for ($i = 0; $i < count($codes); $i++) {
-            $code = $codes[$i];
-            $retCode = $this->safe_integer($code, 'code');
+        $rows = array();
+        for ($i = 0; $i < count($data); $i++) {
+            $retCode = $this->safe_integer($this->safe_dict($codes, $i), 'code');
             if ($retCode !== 0) {
-                $data[$i] = $this->extend($data[$i], $code);
+                $rows[] = $this->extend($data[$i], $this->safe_dict($codes, $i, array()));
+            } else {
+                $rows[] = $data[$i];
             }
         }
         //
@@ -4697,7 +4699,7 @@ class bybit extends Exchange {
         //     "time":1698075516029
         // }
         //
-        return $this->parse_orders($data);
+        return $this->parse_orders($rows);
     }
 
     public function edit_order_request(?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -4877,11 +4879,13 @@ class bybit extends Exchange {
         $retInfo = $this->safe_dict($response, 'retExtInfo', array());
         $codes = $this->safe_list($retInfo, 'list', array());
         // extend the error with the unsuccessful orders
-        for ($i = 0; $i < count($codes); $i++) {
-            $code = $codes[$i];
-            $retCode = $this->safe_integer($code, 'code');
+        $rows = array();
+        for ($i = 0; $i < count($data); $i++) {
+            $retCode = $this->safe_integer($this->safe_dict($codes, $i), 'code');
             if ($retCode !== 0) {
-                $data[$i] = $this->extend($data[$i], $code);
+                $rows[] = $this->extend($data[$i], $this->safe_dict($codes, $i, array()));
+            } else {
+                $rows[] = $data[$i];
             }
         }
         //
@@ -4919,7 +4923,7 @@ class bybit extends Exchange {
         //     "time": 1672222808060
         // }
         //
-        return $this->parse_orders($data);
+        return $this->parse_orders($rows);
     }
 
     public function cancel_order_request(string $id, ?string $symbol = null, $params = array()): array {

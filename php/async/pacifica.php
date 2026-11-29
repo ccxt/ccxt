@@ -984,9 +984,9 @@ class pacifica extends Exchange {
 
     private function do_fetch_account_settings($params = array()) {
         /**
-         * fetch account's market settings. Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
+         * fetch account's market $settings-> Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-$settings
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->account] will default to walletAddress if not provided
@@ -1011,7 +1011,8 @@ class pacifica extends Exchange {
         //   "error": null,
         //   "code": null
         // }
-        return $this->parse_account_settings($this->safe_list($response, 'data', array()));
+        $settings = $this->safe_list($response, 'data', array());
+        return $this->parse_account_settings($settings);
     }
 
     public function load_account_settings(bool $refresh = false, $params = array()) {

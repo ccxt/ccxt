@@ -3541,7 +3541,8 @@ class bitfinex extends Exchange {
         for ($i = 0; $i < count($interestRows); $i++) {
             $interestSymbol = $this->safe_symbol($this->safe_string($this->safe_list($interestRows, $i, array()), 0), null, null, 'swap');
             if ($interestSymbol !== null) {
-                $openInterests[$interestSymbol] = $this->parse_open_interest_row($this->safe_list($interestRows, $i, array()));
+                $interestRow = $this->safe_list($interestRows, $i, array());
+                $openInterests[$interestSymbol] = $this->parse_open_interest_row($interestRow);
             }
         }
         return $this->index_by($this->filter_by_array($openInterests, 'symbol', $symbolsNormalized, false), 'symbol');
@@ -3665,7 +3666,8 @@ class bitfinex extends Exchange {
         $interests = array();
         $historyRows = $this->to_array($response);
         for ($i = 0; $i < count($historyRows); $i++) {
-            $interests[] = $this->parse_open_interest_row($this->safe_list($historyRows, $i, array()), $market);
+            $historyRow = $this->safe_list($historyRows, $i, array());
+            $interests[] = $this->parse_open_interest_row($historyRow, $market);
         }
         $sortedInterests = $this->sort_by($interests, 'timestamp');
         return $this->filter_by_symbol_since_limit($sortedInterests, $this->safe_string($market, 'symbol'), $since, $limit);

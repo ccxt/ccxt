@@ -1322,6 +1322,9 @@ class bingx extends \ccxt\async\bingx {
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchPositions', $market, $params, 'swap');
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchPositions', $market, $paramsMarketType, 'linear');
+        if ($type === null) {
+            throw new NotSupported($this->id . ' watchPositions could not resolve the market type');
+        }
         if ($type === 'spot') {
             throw new NotSupported($this->id . ' watchPositions is not supported for spot markets');
         }

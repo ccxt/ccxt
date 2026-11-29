@@ -619,7 +619,9 @@ class htx extends \ccxt\async\htx {
             }
             $snapshot['nonce'] = $nonce;
             $snapshotTimestamp = $this->safe_integer($message, 'ts');
-            $subscription['lastTimestamp'] = $snapshotTimestamp;
+            if ($snapshotTimestamp !== null) {
+                $subscription['lastTimestamp'] = $snapshotTimestamp;
+            }
             $snapshotLimit = $this->safe_integer($subscription, 'limit');
             $snapshotOrderBook = $this->order_book($snapshot, $snapshotLimit);
             $client->resolve($snapshotOrderBook, $id);

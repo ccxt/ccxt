@@ -1284,12 +1284,11 @@ class sxbet extends Exchange {
         $orderId = $this->safe_string_2($order, 'id', 'orderId');
         $marketHash = $this->safe_string($order, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($order, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId, $market);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -1550,12 +1549,11 @@ class sxbet extends Exchange {
         //
         $marketHash = $this->safe_string($fill, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($fill, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId, $market);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -1707,12 +1705,11 @@ class sxbet extends Exchange {
         //
         $marketHash = $this->safe_string($raw, 'marketHash', '');
         $isOutcomeOneMaxWin = $this->safe_bool($raw, 'isOutcomeOneMaxWin', true);
-        $outcomeId = null;
-        if ($isOutcomeOneMaxWin) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isOutcomeOneMaxWin) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -1814,12 +1811,11 @@ class sxbet extends Exchange {
         //
         $marketHash = $this->safe_string($trade, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($trade, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId, $market);
         $settlement = $this->safe_dict($trade, 'settlement', array());
         $winner = $this->safe_integer($settlement, 'outcome');
@@ -2646,12 +2642,11 @@ class sxbet extends Exchange {
          */
         $marketHash = $this->safe_string($trade, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($trade, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
