@@ -1551,8 +1551,8 @@
                             "clientOrderId": "nfqkvdjp-b547047bae5f4b60a681f5",
                             "timestamp": 1792484899661,
                             "datetime": "2026-10-20T08:28:19.661Z",
-                            "lastTradeTimestamp": 1792484899661,
-                            "lastUpdateTimestamp": null,
+                            "lastTradeTimestamp": null,
+                            "lastUpdateTimestamp": 1792484899661,
                             "symbol": "BTC/USDC:USDC",
                             "type": "limit",
                             "timeInForce": "GTC",
@@ -1561,17 +1561,21 @@
                             "side": "buy",
                             "price": 72000,
                             "triggerPrice": null,
-                            "amount": 0.001,
+                            "amount": 10,
                             "filled": 0,
-                            "remaining": 0.001,
+                            "remaining": 10,
                             "cost": 0,
                             "average": null,
                             "status": "open",
-                            "fee": {},
+                            "fee": {
+                                "cost": null,
+                                "currency": "USDC"
+                            },
                             "trades": [],
                             "fees": [
                                 {
-                                    "cost": null
+                                    "cost": null,
+                                    "currency": "USDC"
                                 }
                             ],
                             "stopPrice": null,
