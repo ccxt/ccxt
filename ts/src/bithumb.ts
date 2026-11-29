@@ -1358,7 +1358,7 @@ export default class bithumb extends Exchange {
                 }
             }
             if (to !== undefined) {
-                const toKst: int = this.sum (to, 32400000);
+                const toKst = to + 32400000;
                 request['to'] = this.ymdhms (toKst, ' ');
             }
             if (timeframe === '1d') {
