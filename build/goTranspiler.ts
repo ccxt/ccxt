@@ -8630,6 +8630,8 @@ export function formatGoSource (filePath: string, content: string): string {
     content = h28a23StructRowPtrKeyReads (content);  // struct map rows keyed by a *string local
     content = h42g14StructBoxStringKeyReads (content);  // struct map boxes read once by a string key
     content = h29a22StructBoxInfoReads (content);  // `info` of a boxed struct read from the typed field
+    content = goOhlcvSymbolsRowReads (content);  // the candle list of a typed watchOHLCVForSymbols receive
+    content = goTypedMapDerefArgReads (content);  // GetValue(m, k) of a typed map under a deref-at-entry consumer
     content = goAsyncTupleSlotReads (content, filePath);  // again: async []any producers are received as rN.Value only after GOCHAN3
     content = goAsyncMapPairHolders (content);
     content = goPromiseAllSlotReads (content);  // promiseAll destructure slots, once the receive prints ListTyped(r.Value)
@@ -8642,6 +8644,8 @@ export function formatGoSource (filePath: string, content: string): string {
     content = nativeGuardedListElementReads (content);  // last, on the settled guard literals
     content = goTriggerPricesBind (content);  // after the guarded reads settle into index reads
     content = goPreciseDecimalsWrites (content);
+    content = goOhlcvSymbolsRowReads (content);  // again, on the settled key reads
+    content = goStructListGuardedFirstRow (content);  // row 0 of a typed list receive after its empty-list return
     return goGofmtSplicedText (content);
 }
 
@@ -12522,6 +12526,8 @@ async function runMain () {
             [ 'h28-a23 struct row *string key: ', h28a23StructRowPtrKeyReadsSelfTest ],
             [ 'h42-g14 struct box string key: ', h42g14StructBoxStringKeyReadsSelfTest ],
             [ 'h29-a22 struct box info reads: ', h29a22StructBoxInfoReadsSelfTest ],
+            [ 'go ohlcv symbols row reads: ', goOhlcvSymbolsRowReadsSelfTest ],
+            [ 'go typed map deref arg reads: ', goTypedMapDerefArgReadsSelfTest ],
             [ 'h29-g16 append task list slots: ', goChan3H29G16SelfTest ],
             [ 'go row string leaf self: ', goRowStringLeafSelfTest, true ], [ 'go block scoped decl check: ', goBlockScopedDeclCheck, true ], goPointerNonNilArithSelfTest, goFloatComparisonsSelfTest,
             [ '', goFloatComparisonsWiredCheck, true ], [ 'go is equal safe literal: ', goIsEqualSafeLiteralSelfTest, true ], goInt64RetypeArithSelfTest, goNativeDivideCheck,
@@ -18427,3 +18433,156 @@ function goTypedGetValueReadsSelfTest (ok: SelfTestOk): void {
     ok (f (dec + '\td = nil\n\tfor (z <= len(*d)) && (GetValue(d, z) == "0") {\n\t}\n\treturn z\n').includes ('GetValue(d, z)'), 'rewritten string keeps GetValue');
     ok (formatGoSource ('selftest.go', 'package ccxt\n\nfunc (this *X) f(xs []int64) any {\n\treturn GetValue(xs, 0)\n}\n').includes ('return xs[0]'), 'wired through formatGoSource');
 }
+
+// a watchOHLCVForSymbols receive boxed to nested maps only to pick one candle list back into []OHLCV: index the typed
+// map[string]map[string][]OHLCV by its two string keys. A missing key or a nil list is the nil slice either way, and a
+// nil *string symbol key reads nothing, as the boxed read did.
+function goOhlcvSymbolsRowReads (content: string): string {
+    if (content.indexOf ('OHLCVForSymbolsMapToMap') < 0) { return content; }
+    const rx = new RegExp ('^(\\t+)var (\\w+) map\\[string\\]any = ((?:ccxt\\.)?)StructResultMap\\((r\\d*)\\.Value, \\3OHLCVForSymbolsMapToMap\\)\\n(?:[ \\t]*\\n)*'
+        + '\\1var (\\w+) \\[\\]any\\n'
+        + '\\1switch \\5Box := (?:\\3GetValue\\(\\2\\[(\\w+)\\], (\\w+)\\)|\\3GetValue\\(\\3GetValue\\(\\2, (\\w+)\\), (\\w+)\\))\\.\\(type\\) \\{\\n'
+        + '\\1case \\[\\]any:\\n\\1\\t\\5 = \\5Box\\n\\1case \\3IArrayCache:\\n\\1\\t\\5 = \\5Box\\.ToArray\\(\\)\\n\\1case nil:\\n\\1default:\\n'
+        + '\\1\\tpanic\\(\\3ExchangeError\\("resolved value is not \\[\\]any"\\)\\)\\n\\1\\}\\n'
+        + '\\1ch <- \\3AsyncResult\\[\\[\\]\\3OHLCV\\]\\{Value: \\3OHLCVsFromList\\(\\5\\)\\}\\n', 'gm');
+    const edits: Edit[] = [];
+    for (let m = rx.exec (content); m !== null; m = rx.exec (content)) {
+        const [ whole, ind, box, q, rv, row ] = m;
+        const [ symbolKey, frameKey ] = [ m[6] ?? m[8], m[7] ?? m[9] ];
+        const [ fs0, fe0 ] = goChan3Func (content, m.index);
+        const fn = content.substring (fs0, fe0).replace (/"(?:[^"\\\n]|\\.)*"/g, '""').replace (/^(\t*)\/\/.*$/gm, '$1');
+        const uses = (text: string, id: string) => (text.match (new RegExp ('(?<![\\w.])' + id + '\\b', 'g')) ?? []).length;
+        // the box and the row live only in this statement group
+        if ((uses (fn, box) !== 2) || (uses (fn, row) !== 4)) { continue; }
+        const keyType = (k: string) => {
+            if ((fn.match (new RegExp ('(?:\\bvar |[(, ])' + k + ' [\\w*\\[]', 'g')) ?? []).length !== 1) { return undefined; }
+            const decl = new RegExp ('^func [^\\n]*[(, ]' + k + ' (\\*?string)[,)]|\\n\\t+var ' + k + ' (\\*?string) = ').exec (fn);
+            return (decl === null) ? undefined : (decl[1] ?? decl[2]);
+        };
+        const [ symbolType, frameType ] = [ keyType (symbolKey), keyType (frameKey) ];
+        if ((symbolType === undefined) || (frameType !== 'string')) { continue; }
+        const T = '[]' + q + 'OHLCV';
+        const head = ind + 'var ' + box + ' map[string]map[string]' + T + ' = ' + rv + '.Value\n';
+        const text = (symbolType === 'string')
+            ? head + ind + 'ch <- ' + q + 'AsyncResult[' + T + ']{Value: ' + box + '[' + symbolKey + '][' + frameKey + ']}\n'
+            : head + ind + 'var ' + row + ' ' + T + '\n' + ind + 'if ' + symbolKey + ' != nil {\n' + ind + '\t' + row + ' = ' + box + '[*' + symbolKey + '][' + frameKey + ']\n' + ind + '}\n'
+                + ind + 'ch <- ' + q + 'AsyncResult[' + T + ']{Value: ' + row + '}\n';
+        edits.push ({ 'start': m.index, 'end': m.index + whole.length, 'text': text });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function goOhlcvSymbolsRowReadsSelfTest (): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) { problems.push (msg); } };
+    const fn = (params: string, read: string, extra = '') => 'func (this *X) f(ch chan ccxt.AsyncResult[[]ccxt.OHLCV]' + params + ') any {\n\tvar timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")\n'
+        + '\tr1 := <-this.WatchOHLCVForSymbolsAsync(p)\n\tvar result map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OHLCVForSymbolsMapToMap)\n\n\tvar resolved []any\n'
+        + '\tswitch resolvedBox := ' + read + '.(type) {\n\tcase []any:\n\t\tresolved = resolvedBox\n\tcase ccxt.IArrayCache:\n\t\tresolved = resolvedBox.ToArray()\n\tcase nil:\n\tdefault:\n'
+        + '\t\tpanic(ccxt.ExchangeError("resolved value is not []any"))\n\t}\n\tch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(resolved)}\n' + extra + '\treturn nil\n}\n';
+    const plain = 'ccxt.GetValue(result[symbol], timeframe)';
+    const pos = goOhlcvSymbolsRowReads (fn (', symbol string', plain));
+    ok (pos.includes ('\tvar result map[string]map[string][]ccxt.OHLCV = r1.Value\n\tch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: result[symbol][timeframe]}\n') && !pos.includes ('GetValue(') && !pos.includes ('switch '), 'two string keys index the typed map: ' + pos);
+    const ptr = goOhlcvSymbolsRowReads (fn ('', 'ccxt.GetValue(ccxt.GetValue(result, symbol), timeframe)').replace ('\tr1 := ', '\tvar symbol *string = this.SafeSymbol(s)\n\tr1 := '));
+    ok (ptr.includes ('\tvar resolved []ccxt.OHLCV\n\tif symbol != nil {\n\t\tresolved = result[*symbol][timeframe]\n\t}\n\tch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: resolved}\n') && !ptr.includes ('GetValue('), 'a *string symbol key is nil-guarded: ' + ptr);
+    const anyKey = fn (', symbol any', plain);
+    ok (goOhlcvSymbolsRowReads (anyKey) === anyKey, 'an untyped key keeps the boxed read');
+    const used = fn (', symbol string', plain, '\tthis.Use(result)\n');
+    ok (goOhlcvSymbolsRowReads (used) === used, 'a box read elsewhere keeps the boxed read');
+    const rowUsed = fn (', symbol string', plain, '\tthis.Use(resolved)\n');
+    ok (goOhlcvSymbolsRowReads (rowUsed) === rowUsed, 'a row read elsewhere keeps the boxed read');
+    const frame = fn (', symbol string', plain).replace ('var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")', 'timeframe := ccxt.GetArg(optionalArgs, 0, nil)');
+    ok (goOhlcvSymbolsRowReads (frame) === frame, 'an untyped timeframe keeps the boxed read');
+    const wired = formatGoSource ('selftest.go', 'package ccxtpro\n\n' + fn (', symbol string', plain));
+    ok (wired.includes ('{Value: result[symbol][timeframe]}'), 'wired into formatGoSource: ' + wired);
+    return problems;
+}
+
+// `Consumer(GetValue(m, k))` where the consumer derefs its argument at entry: on a local or parameter declared
+// `map[string]any` and a `string` key the helper is the map read itself (a nil map and a missing key answer nil)
+function goTypedMapDerefArgReads (content: string): string {
+    if (content.indexOf ('GetValue(') < 0) { return content; }
+    const own = new Set ([ ...('\n' + content).matchAll (/\nfunc \(this \*\w+\) (\w+)\(/g) ].map ((d) => d[1]));
+    const methods = goDerefAtEntryMethods ().filter ((m: string) => !own.has (m));
+    const head = '(?:(?<![\\w.])(?:ccxt\\.)?(?:' + goDerefAtEntryFuncs ().join ('|') + ')|\\bthis\\.(?:' + methods.join ('|') + '))\\(';
+    const rx = new RegExp ('(' + head + ')(?:ccxt\\.)?GetValue\\((\\w+), (\\w+)(\\[\\w+\\])?\\)', 'g');
+    return goRewriteEachFunc (content, true, (lines, masked, start, end) => {
+        let any = false;
+        for (let k = start + 1; k < end && !any; k++) { any = masked[k].indexOf ('GetValue(') >= 0; }
+        if (!any) { return; }
+        const { typeAt } = goFuncTypeAt (lines, masked, start, end);
+        for (let k = start + 1; k < end; k++) {
+            if (masked[k].indexOf ('GetValue(') < 0) { continue; }
+            lines[k] = lines[k].replace (rx, (all: string, callHead: string, name: string, key: string, index: string, at: number) => {
+                if ((masked[k].substr (at, all.length) !== all) || (typeAt (name, k) !== 'map[string]any')) { return all; }
+                // the key is a string local, or an element of a []string local (out of range panics before either read)
+                if (typeAt (key, k) !== ((index === undefined) ? 'string' : '[]string')) { return all; }
+                return callHead + name + '[' + key + (index ?? '') + ']';
+            });
+        }
+    });
+}
+
+// a `[]T` receive boxed by `TsToList` only to send row 0 back as T after an empty-list early return: index the typed
+// list (row 0 exists past the return, and TFromMap of its TToMap box is the row itself)
+function goStructListGuardedFirstRow (content: string): string {
+    if (content.indexOf ('GetValue(') < 0) { return content; }
+    const rx = new RegExp ('^(\\t+)var (\\w+) \\[\\]any = ((?:ccxt\\.)?)(\\w+)\\((r\\d*)\\.Value\\)\\n\\1var (\\w+) int = len\\(\\2\\)\\n\\1if \\6 == 0 \\{\\n((?:(?:\\1\\t[^\\n]*)?\\n)*?)\\1\\treturn nil\\n\\1\\}\\n'
+        + '\\1var (\\w+) any = \\3GetValue\\(\\2, 0\\)\\n((?:[ \\t]*\\n)*)\\1ch <- \\3AsyncResult\\[\\3(\\w+)\\]\\{Value: \\3\\10FromMap\\(\\8\\)\\}\\n', 'gm');
+    const edits: Edit[] = [];
+    for (let m = rx.exec (content); m !== null; m = rx.exec (content)) {
+        const [ whole, ind, name, q, toList, rv, len, guard, row, gap, elem ] = m;
+        if ((elem === 'map[string]any') || (elem === 'string') || (GO_CHAN3_STRUCT_LISTS[elem]?.to !== toList)) { continue; }
+        const [ fs0, fe0 ] = goChan3Func (content, m.index);
+        const fn = content.substring (fs0, fe0).replace (/"(?:[^"\\\n]|\\.)*"/g, '""').replace (/^(\t*)\/\/.*$/gm, '$1');
+        const uses = (id: string) => (fn.match (new RegExp ('(?<![\\w.])' + id + '\\b', 'g')) ?? []).length;
+        if ((uses (name) !== 3) || (uses (len) !== 2) || (uses (row) !== 2)) { continue; }
+        const T = q + elem;
+        const text = ind + 'var ' + name + ' []' + T + ' = ' + rv + '.Value\n' + ind + 'var ' + len + ' int = len(' + name + ')\n' + ind + 'if ' + len + ' == 0 {\n' + guard + ind + '\treturn nil\n' + ind + '}\n'
+            + ind + 'var ' + row + ' ' + T + ' = ' + name + '[0]\n' + gap + ind + 'ch <- ' + q + 'AsyncResult[' + T + ']{Value: ' + row + '}\n';
+        edits.push ({ 'start': m.index, 'end': m.index + whole.length, 'text': text });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function goTypedMapDerefArgReadsSelfTest (): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) { problems.push (msg); } };
+    const f = (params: string, body: string) => 'func (this *X) f(' + params + ') any {\n' + body + '\treturn nil\n}\n';
+    const keys = '\tvar keys []string = this.Keys()\n\tfor i := 0; i < len(keys); i++ {\n\t\tvar key string = keys[i]\n';
+    const read = '\t\tvar u *string = this.SafeString(ccxt.GetValue(m, key), "unit")\n\t}\n';
+    const pos = goTypedMapDerefArgReads (f ('m map[string]any', keys + read));
+    ok (pos.includes ('this.SafeString(m[key], "unit")') && !pos.includes ('GetValue('), 'a typed map under a deref consumer reads natively: ' + pos);
+    const joined = goTypedMapDerefArgReads (f ('a map[string]any', '\tvar m map[string]any\n\tif a == nil {\n\t\tm = this.Timeframes\n\t} else {\n\t\tm = a\n\t}\n' + keys + read));
+    ok (joined.includes ('this.SafeString(m[key], "unit")'), 'a joined map local reads natively: ' + joined);
+    const elem = goTypedMapDerefArgReads (f ('m map[string]any', '\tvar keys []string = this.Keys()\n\tfor i := 0; i < len(keys); i++ {\n\t\tvar row map[string]any = ccxt.MapTyped(ccxt.GetValue(m, keys[i]))\n\t}\n'));
+    ok (elem.includes ('ccxt.MapTyped(m[keys[i]])'), 'a []string element key reads natively: ' + elem);
+    const boxed = f ('m any', keys + read);
+    ok (goTypedMapDerefArgReads (boxed) === boxed, 'an untyped receiver keeps GetValue');
+    const anyKey = f ('m map[string]any, key any', '\tvar u *string = this.SafeString(ccxt.GetValue(m, key), "unit")\n');
+    ok (goTypedMapDerefArgReads (anyKey) === anyKey, 'an untyped key keeps GetValue');
+    const ptrKey = f ('m map[string]any, key *string', '\tvar u *string = this.SafeString(ccxt.GetValue(m, key), "unit")\n');
+    ok (goTypedMapDerefArgReads (ptrKey) === ptrKey, 'a *string key keeps GetValue');
+    const stored = f ('m map[string]any, key string', '\tvar u any = ccxt.GetValue(m, key)\n\tthis.Use(ccxt.GetValue(m, key))\n');
+    ok (goTypedMapDerefArgReads (stored) === stored, 'a read that is not a deref consumer argument keeps GetValue');
+    const list = f ('m []any, key string', '\tvar u *string = this.SafeString(ccxt.GetValue(m, key), "unit")\n');
+    ok (goTypedMapDerefArgReads (list) === list, 'a list receiver keeps GetValue');
+    const row = (b: string) => 'func (this *X) g(ch chan ccxt.AsyncResult[ccxt.Order]) any {\n\tr1 := <-this.FAsync()\n\tvar orders []any = ccxt.OrdersToList(r1.Value)\n\tvar n int = len(orders)\n\tif n == 0 {\n\n\t\t// none\n'
+        + '\t\tch <- ccxt.AsyncResult[ccxt.Order]{Value: this.SafeOrder(map[string]any{})}\n\t\treturn nil\n\t}\n' + b + '\treturn nil\n}\n';
+    const first = '\tvar o any = ccxt.GetValue(orders, 0)\n\n\tch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(o)}\n';
+    const typed = goStructListGuardedFirstRow (row (first));
+    ok (typed.includes ('\tvar orders []ccxt.Order = r1.Value\n\tvar n int = len(orders)\n\tif n == 0 {\n') && typed.includes ('\tvar o ccxt.Order = orders[0]\n\n\tch <- ccxt.AsyncResult[ccxt.Order]{Value: o}\n') && !typed.includes ('GetValue('), 'guarded row 0 of a typed list: ' + typed);
+    const second = row (first.replace ('orders, 0', 'orders, 1'));
+    ok (goStructListGuardedFirstRow (second) === second, 'another row keeps GetValue');
+    const escaped = row ('\tthis.Use(orders)\n' + first);
+    ok (goStructListGuardedFirstRow (escaped) === escaped, 'a box read elsewhere keeps GetValue');
+    const rowUsed = row (first + '\tthis.Use(o)\n');
+    ok (goStructListGuardedFirstRow (rowUsed) === rowUsed, 'a row read elsewhere keeps GetValue');
+    const noReturn = row (first).replace ('\t\treturn nil\n\t}\n\tvar o', '\t}\n\tvar o');
+    ok (goStructListGuardedFirstRow (noReturn) === noReturn, 'an empty-list arm that falls through keeps GetValue');
+    const maps = row (first).replace ('OrdersToList', 'MapSliceToList');
+    ok (goStructListGuardedFirstRow (maps) === maps, 'a map-element list keeps GetValue');
+    const wired = formatGoSource ('selftest.go', 'package ccxtpro\n\n' + f ('m map[string]any', keys + read) + row (first));
+    ok (wired.includes ('this.SafeString(m[key], "unit")') && wired.includes ('var o ccxt.Order = orders[0]'), 'wired into formatGoSource: ' + wired);
+    return problems;
+}
+
