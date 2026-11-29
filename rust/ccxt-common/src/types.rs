@@ -2130,7 +2130,7 @@ impl crate::value::KeyRead for &OHLCVsBySymbol {
 #[cfg(test)]
 mod ohlcvs_by_symbol_key_read_tests {
     use super::{IntoRaw, OHLCVsBySymbol};
-    use crate::value::{get_value, KeyRead};
+    use crate::value::KeyRead;
     use crate::Value;
     use indexmap::IndexMap as HashMap;
 
@@ -2147,9 +2147,14 @@ mod ohlcvs_by_symbol_key_read_tests {
         let r = make();
         let boxed = make().into_raw();
         let sym = Value::Str("BTC/USDT".into());
-        let tfk = Value::Str("1m".into());
-        assert_eq!(get_value(&(&r).read(&sym), &tfk), get_value(&get_value(&boxed, &sym), &tfk));
-        assert_eq!((&r).read(&sym), get_value(&boxed, &sym));
+        let Value::Dict(boxed_map) = &boxed else { panic!("the boxed result is a dict") };
+        let boxed_sym = boxed_map.get("BTC/USDT").cloned().unwrap_or_default();
+        let Value::Dict(boxed_tfs) = &boxed_sym else { panic!("the boxed symbol row is a dict") };
+        let read_sym = (&r).read(&sym);
+        let Value::Dict(read_tfs) = &read_sym else { panic!("the typed symbol read is a dict") };
+        assert!(boxed_tfs.contains_key("1m"));
+        assert_eq!(read_tfs.get("1m"), boxed_tfs.get("1m"));
+        assert_eq!(read_sym, boxed_sym);
         assert_eq!((&r).read(&Value::Str("ETH/USDT".into())), Value::Null);
         assert_eq!((&r).read(&Value::Null), Value::Null);
     }
