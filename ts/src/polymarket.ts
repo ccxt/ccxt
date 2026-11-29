@@ -1301,16 +1301,26 @@ export default class polymarket extends Exchange {
         const instrumentId = this.parseToInt ((market as Dict)['id']);
         const isBuy = (side === 'buy');
         const quantity = this.amountToPrecision (symbol, amount);
-        let priceString: Str = undefined;
-        if (price !== undefined) {
-            priceString = this.priceToPrecision (symbol, price);
-        }
+        const priceString = this.priceToPrecision (symbol, price);
         const reduceOnlyValue = (reduceOnly) ? true : undefined;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        const row = [ instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId ];
-        const signable = this.compactSignable (row);
+        const signable: any[] = [ instrumentId, isBuy ];
+        if (priceString !== undefined) {
+            signable.push (priceString);
+        }
+        if (quantity !== undefined) {
+            signable.push (quantity);
+        }
+        signable.push (tif);
+        signable.push (postOnly);
+        if (reduceOnlyValue !== undefined) {
+            signable.push (reduceOnlyValue);
+        }
+        if (clientOrderId !== undefined) {
+            signable.push (clientOrderId);
+        }
         const entry: Dict = {
             'iid': instrumentId,
             'buy': isBuy,
@@ -2757,24 +2767,6 @@ export default class polymarket extends Exchange {
             envelope['exp'] = exp;
         }
         return envelope;
-    }
-
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    compactSignable (row: any[]): any[] {
-        const result = [];
-        for (let i = 0; i < row.length; i++) {
-            if (row[i] !== undefined) {
-                result.push (row[i]);
-            }
-        }
-        return result;
     }
 
     override priceToPrecision (symbol: Str, price: any): Str {

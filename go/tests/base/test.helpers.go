@@ -127,7 +127,7 @@ func IsTrue(a interface{}) bool {
 }
 
 func EvalTruthy(val interface{}) bool {
-	val = ccxt.DerefScalar(val)
+	val = DerefScalar(val)
 	if val == nil {
 		return false
 	}
@@ -180,8 +180,8 @@ func GetValue(collection interface{}, key interface{}) interface{} {
 }
 
 func Multiply(a, b interface{}) interface{} {
-	a = ccxt.DerefScalar(a)
-	b = ccxt.DerefScalar(b)
+	a = DerefScalar(a)
+	b = DerefScalar(b)
 	if a == nil || b == nil {
 		return nil
 	}
@@ -208,8 +208,8 @@ func Multiply(a, b interface{}) interface{} {
 }
 
 func Divide(a, b interface{}) interface{} {
-	a = ccxt.DerefScalar(a)
-	b = ccxt.DerefScalar(b)
+	a = DerefScalar(a)
+	b = DerefScalar(b)
 	if a == nil || b == nil {
 		return nil
 	}
@@ -238,8 +238,8 @@ func Divide(a, b interface{}) interface{} {
 }
 
 func Subtract(a, b interface{}) interface{} {
-	a = ccxt.DerefScalar(a)
-	b = ccxt.DerefScalar(b)
+	a = DerefScalar(a)
+	b = DerefScalar(b)
 	if a == nil || b == nil {
 		return nil
 	}
@@ -255,8 +255,8 @@ func GetArrayLength(value interface{}) int {
 }
 
 func IsGreaterThan(a, b interface{}) bool {
-	a = ccxt.DerefScalar(a)
-	b = ccxt.DerefScalar(b)
+	a = DerefScalar(a)
+	b = DerefScalar(b)
 	if a != nil && b == nil {
 		return true
 	}
@@ -311,11 +311,69 @@ func IsEqual(a, b interface{}) bool {
 	return ccxt.IsEqual(a, b)
 }
 
-// the printer's bounds-checked element read wraps its result in DerefScalar() (the go/v4
-// helper of that name); this package keeps the emitted code free of the `ccxt.` qualifier
-// through its local set of wrappers
+// DerefScalar gives the test code the plain value behind a maybe-undefined scalar pointer:
+// a nil pointer (or a typed-nil container) reads as untyped nil, a non-nil pointer as its value
 func DerefScalar(v any) any {
-	return ccxt.DerefScalar(v)
+	switch p := v.(type) {
+	case *string:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *int64:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *float64:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *bool:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *int:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *[]string:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *[]any:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *map[string]any:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *any:
+		if p == nil {
+			return nil
+		}
+		return DerefScalar(*p)
+	case map[string]any:
+		if p == nil {
+			return nil
+		}
+	case []any:
+		if p == nil {
+			return nil
+		}
+	case []string:
+		if p == nil {
+			return nil
+		}
+	}
+	return v
 }
 
 func ToFloat64(v interface{}) float64 {
@@ -337,8 +395,8 @@ func InOp(dict interface{}, key interface{}) bool {
 }
 
 func GetIndexOf(str interface{}, target interface{}) int {
-	str = ccxt.DerefScalar(str)
-	target = ccxt.DerefScalar(target)
+	str = DerefScalar(str)
+	target = DerefScalar(target)
 	switch v := str.(type) {
 	case []string:
 		t, ok := target.(string)
@@ -371,7 +429,7 @@ func GetIndexOf(str interface{}, target interface{}) int {
 }
 
 func IsBool(v interface{}) bool {
-	v = ccxt.DerefScalar(v)
+	v = DerefScalar(v)
 	if v == nil {
 		return false
 	}
@@ -421,7 +479,7 @@ func ToLower(v interface{}) string {
 }
 
 func ToUpper(v interface{}) string {
-	v = ccxt.DerefScalar(v)
+	v = DerefScalar(v)
 	if str, ok := v.(string); ok {
 		return strings.ToUpper(str)
 	}
@@ -429,7 +487,7 @@ func ToUpper(v interface{}) string {
 }
 
 func IsInt(v interface{}) bool {
-	v = ccxt.DerefScalar(v)
+	v = DerefScalar(v)
 	if v == nil {
 		return false
 	}
@@ -488,7 +546,7 @@ func StringArg(v interface{}) string {
 }
 
 func Float64Arg(v interface{}) float64 {
-	switch value := ccxt.DerefScalar(v).(type) {
+	switch value := DerefScalar(v).(type) {
 	case float64:
 		return value
 	case float32:
@@ -543,7 +601,7 @@ func IsArray(v interface{}) bool {
 }
 
 func Replace(input interface{}, old interface{}, new interface{}) string {
-	input = ccxt.DerefScalar(input)
+	input = DerefScalar(input)
 	return strings.ReplaceAll(ccxt.ToString(input), ccxt.ToString(old), ccxt.ToString(new))
 }
 
@@ -552,7 +610,7 @@ func DateNow() string {
 }
 
 func GetLength(v interface{}) int {
-	v = ccxt.DerefScalar(v)
+	v = DerefScalar(v)
 	val := reflect.ValueOf(v)
 	switch val.Kind() {
 	case reflect.String:
@@ -674,7 +732,7 @@ func PromiseAllTyped[T any, R ccxt.TypedOutcome[T]](tasks ...<-chan R) <-chan cc
 }
 
 func ParseInt(number interface{}) int64 {
-	number = ccxt.DerefScalar(number)
+	number = DerefScalar(number)
 	switch v := number.(type) {
 	case int:
 		return int64(v)
@@ -719,7 +777,7 @@ func ParseJSON(input interface{}) interface{} {
 }
 
 func OpNeg(value interface{}) interface{} {
-	value = ccxt.DerefScalar(value)
+	value = DerefScalar(value)
 	val := reflect.ValueOf(value)
 	switch val.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
@@ -734,7 +792,7 @@ func OpNeg(value interface{}) interface{} {
 }
 
 func JsonStringify(obj interface{}) string {
-	obj = ccxt.DerefScalar(obj)
+	obj = DerefScalar(obj)
 	if obj == nil {
 		return ""
 	}

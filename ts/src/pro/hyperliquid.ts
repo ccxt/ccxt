@@ -201,11 +201,19 @@ export default class hyperliquid extends hyperliquidRest {
         const statuses = this.safeList (data, 'statuses', []);
         const orders: Order[] = [];
         for (let i = 0; i < statuses.length; i++) {
-            const status = statuses[i];
-            orders.push (this.safeOrder ({
-                'info': status,
-                'status': status,
-            }));
+            const statusDict = this.safeDict (statuses, i);
+            if (statusDict !== undefined) {
+                orders.push (this.safeOrder ({
+                    'info': statusDict,
+                    'status': statusDict,
+                }));
+            } else {
+                const statusText = this.safeString (statuses, i);
+                orders.push (this.safeOrder ({
+                    'info': statusText,
+                    'status': statusText,
+                }));
+            }
         }
         return orders as Order[];
     }

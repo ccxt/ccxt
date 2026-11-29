@@ -6826,8 +6826,8 @@ export class BaseExchange {
         return this.getListFromObjectValues (filteredMarkets, 'symbol');
     }
 
-    filterByArray (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined, indexed = true) {
-        const objectsValue: any = this.toArray (objects);
+    filterByArray (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined, indexed = true): any {
+        const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
         if ((values === undefined) || (values === null) || (values === false) || (values === '')) {
             // return indexed ? this.indexBy (objects, key) : objects;
@@ -6850,8 +6850,8 @@ export class BaseExchange {
         return results;
     }
 
-    filterOutByArray (objects: any, key: IndexType, values: any = undefined, indexed = true) {
-        const objectsValue: any = this.toArray (objects);
+    filterOutByArray (objects: any, key: IndexType, values: any = undefined, indexed = true): any {
+        const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
         if ((values === undefined) || (values === null) || (values === false) || (values === '')) {
             // return indexed ? this.indexBy (objects, key) : objects;

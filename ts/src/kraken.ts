@@ -2136,7 +2136,10 @@ export default class kraken extends Exchange {
             if (rawTradeId !== undefined) {
                 trades.push (this.safeTrade ({ 'id': rawTradeId, 'order': id, 'symbol': symbol, 'info': {}}));
             } else {
-                trades.push (rawTrades[i]);
+                const rawTrade = this.safeDict (rawTrades, i);
+                if (rawTrade !== undefined) {
+                    trades.push (rawTrade);
+                }
             }
         }
         // as mentioned in #24192 PR, this field is not something consistent/actual

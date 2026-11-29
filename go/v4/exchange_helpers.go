@@ -1062,12 +1062,6 @@ func castToSlice(slice any) ([]any, bool) {
 // travels as a pointer: a nil pointer becomes untyped nil (absent), a non-nil one
 // becomes the value it points at. Pointer types that are values in their own right
 // (*PreciseStruct, *ArrayCache, ...) are returned untouched.
-// DerefScalar is the exported form of derefScalar, used by transpiled code that
-// stores a Safe* result in an `any` local and then compares it inline.
-func DerefScalar(v any) any {
-	return derefScalar(v)
-}
-
 func derefScalar(v any) any {
 	switch p := v.(type) {
 	case *string:

@@ -629,7 +629,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             return;
         }
         const data = this.safeList (message, 'data', []);
-        const bars = [];
+        const bars: OHLCV[] = [];
         let lastHistoryTimestamp: Int = undefined;
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseOHLCV (data[i], market);
