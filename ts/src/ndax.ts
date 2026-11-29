@@ -686,7 +686,7 @@ export default class ndax extends Exchange {
         });
     }
 
-    override parseOrderBook (orderbook: any, symbol: any, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey:IndexType = 6, amountKey:IndexType = 8, countOrIdKey: IndexType = 2) {
+    override parseOrderBook (orderbook: object[], symbol: any, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey:IndexType = 6, amountKey:IndexType = 8, countOrIdKey: IndexType = 2) {
         let nonce = this.safeInteger (this.safeList (orderbook, 0), 0);
         let latestTimestamp = this.safeInteger ([ timestamp ], 0);
         const result: Dict = {
