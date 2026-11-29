@@ -155,15 +155,19 @@ export default class extended extends extendedRest {
             this.extendExchangeOptions (defaultOptions);
             const originalOptions = this.safeDict (this.options['ws'], 'options');
             const originalHeaders = this.safeDict (originalOptions, 'headers', {});
-            this.options['ws']['options'] = this.extend (this.extend ({}, originalOptions), {
-                'headers': this.extend (this.extend ({
-                    'User-Agent': this.userAgents['chrome'],
-                }, originalHeaders), {
-                    'X-Api-Key': this.apiKey,
+            this.options['ws'] = this.extend (this.safeDict (this.options, 'ws', {}), {
+                'options': this.extend (this.extend ({}, originalOptions), {
+                    'headers': this.extend (this.extend ({
+                        'User-Agent': this.userAgents['chrome'],
+                    }, originalHeaders), {
+                        'X-Api-Key': this.apiKey,
+                    }),
                 }),
             });
             this.client (url);
-            this.options['ws']['options'] = originalOptions;
+            this.options['ws'] = this.extend (this.safeDict (this.options, 'ws', {}), {
+                'options': originalOptions,
+            });
         }
         return await this.watch (url, messageHash, undefined, messageHash, subscription);
     }

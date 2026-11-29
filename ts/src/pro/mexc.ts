@@ -1684,7 +1684,9 @@ export default class mexc extends mexcRest {
         if (!(type in this.balance)) {
             this.balance[type] = {};
         }
-        this.balance[type]['info'] = data;
+        this.balance[type] = this.extend (this.safeDict (this.balance, type, {}), {
+            'info': data,
+        });
         const balance = this.safeDict (this.balance, type, {});
         balance['timestamp'] = timestamp;
         balance['datetime'] = this.iso8601 (timestamp);

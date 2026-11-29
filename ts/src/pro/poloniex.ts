@@ -1082,7 +1082,9 @@ export default class poloniex extends poloniexRest {
                     if ((this.safeString (previousOrder['fee'], 'cost') !== undefined) && (this.safeNumber (trade['fee'], 'cost') !== undefined)) {
                         const stringOrderCost = this.safeString (previousOrder['fee'], 'cost');
                         const stringTradeCost = this.numberToString (this.safeNumber (trade['fee'], 'cost'));
-                        previousOrder['fee']['cost'] = Precise.stringAdd (stringOrderCost, stringTradeCost);
+                        previousOrder['fee'] = this.extend (this.safeDict (previousOrder, 'fee', {}), {
+                            'cost': Precise.stringAdd (stringOrderCost, stringTradeCost),
+                        });
                     }
                     const rawState = this.safeString (order, 'state');
                     const state = this.parseStatus (rawState);
