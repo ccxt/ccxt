@@ -212,7 +212,7 @@ func ExtendMap(aa any, bb ...any) map[string]any {
 	outDict := make(map[string]any)
 
 	// Handle first map (aa)
-	switch a := aa.(type) {
+	switch a := derefScalar(aa).(type) {
 	case map[string]any:
 		for key, value := range a {
 			outDict[key] = value
@@ -221,7 +221,7 @@ func ExtendMap(aa any, bb ...any) map[string]any {
 
 	// Handle optional second map (bb[0])
 	if len(bb) > 0 {
-		switch b := bb[0].(type) {
+		switch b := derefScalar(bb[0]).(type) {
 		case map[string]any:
 			for key, value := range b {
 				outDict[key] = value

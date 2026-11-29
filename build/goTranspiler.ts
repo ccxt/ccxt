@@ -8094,6 +8094,7 @@ function goLoopReadDerefConsumer (maskedLines: string[], before: string, after: 
     const safe = GO_LOOP_READ_SAFE_ACCESSORS.filter ((m: string) => !own (m));
     if (/(?<![\w.])(?:ccxt\.)?SafeStringPtr\($/.test (before) && after.startsWith (')')) { return true; }
     if (/\bthis\.ArrayConcat\([A-Za-z_]\w*, $/.test (before) && after.startsWith (')') && !own ('ArrayConcat')) { return true; }
+    if (/\bthis\.Extend\(map\[string\]any\{\}, $/.test (before) && after.startsWith (')') && !own ('Extend')) { return true; }
     const safeHead = new RegExp ('\\bthis\\.(?:' + safe.join ('|') + ')\\($');
     if (safeHead.test (before) && /^[,)]/.test (after)) { return true; }
     // `this.M(a, <read>)` on a same-file method that declares that param `any` and reads it only as a Safe* object
@@ -9739,6 +9740,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goLateTypedMapRowReads (content) : content;  // SafeMapTyped on a map local the passes above typed
     content = path.endsWith ('.go') ? goNativeKeysAndRemove (content) : content;  // ObjectKeys of the late-typed map locals
     content = path.endsWith ('.go') ? goTypedLenNative (content) : content;  // list locals typed only by the late passes
+    content = (path.endsWith ('.go') && !/[\\/]pro[\\/]/.test (path)) ? goReverseLoopListReads (nativeLoopBoundedSliceReads (content)) : content;  // list receives typed only by the late passes
     content = path.endsWith ('.go') ? goNativeParseFloat (path, content) : content;  // ParseFloat on typed string/*string -> strconv.ParseFloat
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
@@ -12556,7 +12558,7 @@ async function runMain () {
             [ 'promiseAll loop slots: ', goPromiseAllLoopSelfTest ], [ '', goOrderBookSetterCheck ], [ 'addElem retype: ', goTypedAddElemRetypeCheck ], [ 'join locals: ', goJoinStringLocalsCheck ], [ 'join native: ', goJoinNativeCheck ],
             goAsyncInt64ValueCheck, goAsyncStringValueCheck, goStringSliceIndexPtrCheck, [ 'string any locals: ', goStringAnyLocalsCheck ], [ 'typed recv locals: ', goTypedRecvLocalsCheck ], [ 'typed nil-fold locals: ', goTypedNilFoldLocalsCheck ], [ 'late native inop: ', goLateNativeInOpCheck ],
             [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
-            goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ]
+            goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ]
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -18633,4 +18635,53 @@ function goCopyUnderOwnNilGuard (fn: string, end: number, target: string, source
         if (rewritten.test (before[i])) { return false; }
     }
     return false;
+}
+// `GetValue(xs, (n-1)-i)` as the one statement of `for i := 0; i < n; i++ {`, with `var n int = len(xs)` and `var xs []any = r.Value` of a JSON array
+// endpoint receive: the index is in range and a decoded element holds no pointer, so the read is the slice element.
+function goReverseLoopListReads (content: string): string {
+    if (content.indexOf ('GetValue(') < 0) { return content; }
+    return goRewriteEachFunc (content, true, (lines, masked, start, end) => {
+        const recv = /^func \(this \*(\w+)\) /.exec (masked[start]);
+        if (recv === null) { return; }
+        for (let k = start + 2; k < end - 1; k++) {
+            const read = /(?<![\w.])(?:ccxt\.)?GetValue\((\w+), \((\w+) ?- ?1\) ?- ?(\w+)\)/.exec (masked[k]);
+            if ((read === null) || (lines[k] !== masked[k]) || (masked[k].indexOf ('GetValue(') !== masked[k].lastIndexOf ('GetValue('))) { continue; }
+            const [ all, xs, n, i ] = read;
+            if ((xs === n) || (xs === i) || (n === i) || (masked[k + 1].trim () !== '}') || /\bfunc\b/.test (masked[k])) { continue; }
+            if (!new RegExp ('^\\s*for ' + i + ' := 0; ' + i + ' < ' + n + '; ' + i + '\\+\\+ \\{$').test (masked[k - 1])) { continue; }
+            if (new RegExp ('[(,] ?(?:' + xs + '|' + n + ') ').test (masked[start])) { continue; }
+            const body = masked.slice (start + 1, end);
+            const bound = body.filter ((line: string) => new RegExp ('^\\s*var ' + n + ' int = len\\(' + xs + '\\)$').test (line));
+            const list = body.map ((line: string) => new RegExp ('^\\s*var ' + xs + ' \\[\\]any = (\\w+)\\.Value$').exec (line)).filter ((m: any) => m !== null);
+            if ((bound.length !== 1) || (list.length !== 1)) { continue; }
+            const r = (list[0] as RegExpExecArray)[1];
+            const binds = body.filter ((line: string) => new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)').test (line));
+            const stub = (binds.length === 1) ? new RegExp ('^\\s*' + r + ' := <-this\\.(\\w+)\\(').exec (binds[0]) : null;
+            if ((stub === null) || (goChan3ReceiverStubs ().get (recv[1] + '.' + stub[1]) !== 'E:[]any')) { continue; }
+            const written = (name: string, decl: string) => body.some ((line: string) => (line !== decl) && goTextWritesName (line, name));
+            if (written (xs, (list[0] as RegExpExecArray)[0]) || written (n, bound[0])) { continue; }
+            const at = body.indexOf (bound[0]);
+            if ((at < body.indexOf ((list[0] as RegExpExecArray)[0])) || (at >= k - 1 - (start + 1))) { continue; }
+            lines[k] = lines[k].replace (all, xs + '[(' + n + '-1)-' + i + ']');
+        }
+    });
+}
+
+function goReverseLoopListReadsSelfTest (ok: SelfTestOk): void {
+    const saved = goChan3ReceiverStubs ();
+    goChan3SetReceiverStubsForTest (new Map<string, string> ([ [ 'X.Ep', 'E:[]any' ], [ 'X.Obj', 'E:map[string]any' ] ]));
+    try {
+        const head = '\tr := <-this.Ep(p)\n\tvar xs []any = r.Value\n\tvar out []any = []any{}\n\tvar n int = len(xs)\n';
+        const loop = '\tfor i := 0; i < n; i++ {\n\t\tout = append(out, GetValue(xs, (n-1)-i))\n\t}\n';
+        const f = (body: string) => goReverseLoopListReads ('func (this *X) f(p any) any {\n' + body + '\treturn out\n}\n');
+        ok (f (head + loop).includes ('out = append(out, xs[(n-1)-i])'), 'reverse read of an endpoint list');
+        ok (f (head.replace ('this.Ep(', 'this.FetchAsync(') + loop).includes ('GetValue(xs, (n-1)-i)'), 'another producer keeps GetValue');
+        ok (f (head + '\txs = append(xs, 1)\n' + loop).includes ('GetValue(xs, (n-1)-i)'), 'a rewritten list keeps GetValue');
+        ok (f (head + '\tn = n + 1\n' + loop).includes ('GetValue(xs, (n-1)-i)'), 'a rewritten bound keeps GetValue');
+        ok (f (head + loop.replace ('i < n', 'i <= n')).includes ('GetValue(xs, (n-1)-i)'), 'another loop bound keeps GetValue');
+        ok (f (head + loop.replace ('\t}\n', '\t\ti = i + 1\n\t}\n')).includes ('GetValue(xs, (n-1)-i)'), 'a longer loop body keeps GetValue');
+        ok (f (head.replace ('var xs []any = r.Value', 'var xs any = r.Value') + loop).includes ('GetValue(xs, (n-1)-i)'), 'an untyped list keeps GetValue');
+    } finally {
+        goChan3SetReceiverStubsForTest (saved);
+    }
 }
