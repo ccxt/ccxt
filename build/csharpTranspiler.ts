@@ -5386,6 +5386,12 @@ function csharpStringEncodeCallArgs (line: string, lines: string[], provenName: 
         }
         return false;
     };
+    // `this.hash(.., "hex")` is a hex string on every path, and the first parameter of `this.hmac` is declared `object`: the string cast between them is an identity
+    const hexDigestIntoHmac = (before: string, text: string): boolean => {
+        if (!before.endsWith ('this.hmac(') || !text.startsWith ('this.hash(') || !text.endsWith (', "hex")')) return false;
+        const m = csharpHelperMaskLine (text);
+        return csharpHelperCallEnd (m, 'this.hash'.length) === m.length - 1;
+    };
     const masked = csharpHelperMaskLine (line);
     const calls = [ ...masked.matchAll (/(?<![\w.])this\.encode\(/g) ].reverse ();
     for (const c of calls) {
@@ -5393,7 +5399,7 @@ function csharpStringEncodeCallArgs (line: string, lines: string[], provenName: 
         const close = csharpHelperCallEnd (masked, open);
         if (close === undefined) continue;
         const arg = line.substring (open + 1, close);
-        if (isString (arg)) line = line.substring (0, c.index) + arg.trim () + line.substring (close + 1);
+        if (isString (arg) || hexDigestIntoHmac (line.substring (0, c.index), arg.trim ())) line = line.substring (0, c.index) + arg.trim () + line.substring (close + 1);
     }
     return line;
 }
@@ -6640,6 +6646,9 @@ export function stringAddEqualityTruthSelfTest (): string[] {
     enc ('object param keeps encode', 'object q = this.encode(a);', 'object q = this.encode(a);');
     enc ('object concat keeps encode', 'object q = this.encode((b + a));', 'object q = this.encode((b + a));');
     enc ('untyped call keeps encode', 'object q = this.encode(this.hash(b));', 'object q = this.encode(this.hash(b));');
+    enc ('hex digest into hmac', 'object q = this.hmac(this.encode(this.hash(b, sha256, "hex")), c, sha256);', 'object q = this.hmac(this.hash(b, sha256, "hex"), c, sha256);');
+    enc ('binary digest into hmac keeps encode', 'object q = this.hmac(this.encode(this.hash(b, sha256, "binary")), c);', 'this.hmac(this.encode(this.hash(b, sha256, "binary")), c)');
+    enc ('hex digest outside hmac keeps encode', 'object q = this.encode(this.hash(b, sha256, "hex"));', 'object q = this.encode(this.hash(b, sha256, "hex"));');
     check ('base string call left', 'return ((string?)((object)(add(add(base.safeCurrencyCode(a), \".\"), c))));', 'return ((string?)((object)(((base.safeCurrencyCode(a) + \".\") + c))));');
     check ('base untyped call left keeps helper', 'return add(base.safeValue(a, \"k\"), c);', 'return add(base.safeValue(a, \"k\"), c);');
     check ('binaryToBase16 box accumulates natively', 'object h = this.binaryToBase16(a);\nobject d = add(add(h, \"00\"), this.intToBase16(a));\nd = add(d, \"01\");', 'd = (d + \"01\");');

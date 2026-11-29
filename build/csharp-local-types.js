@@ -15741,3 +15741,61 @@ export function installCsharpProPresenceFlags (transpiler) {
         return upstreamBinary (node, identation);
     };
 }
+// `const rows = await this.<core> (...)` whose typed core returns List<Dictionary<string, object>> and whose only other uses are `.length` and element reads: the emitted local keeps the core's own list type
+function typedCoreDictListLocal (csharp, scope, name) {
+    const uses = indexScope (csharp, scope).identifiers.get (name) ?? [];
+    const bindings = uses.filter ((n) => n.parent?.kind === ts.SyntaxKind.VariableDeclaration && n.parent.name === n);
+    if (bindings.length !== 1) { return false; }
+    const declaration = bindings[0].parent;
+    const call = (declaration.initializer?.kind === ts.SyntaxKind.AwaitExpression) ? declaration.initializer.expression : undefined;
+    const callee = call?.expression;
+    if (declaration.parent?.flags === undefined || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || call?.kind !== ts.SyntaxKind.CallExpression
+            || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword || typeof csharp.csharpTypedCoreType !== 'function'
+            || csharp.csharpTypedCoreType (call, callee.name?.text) !== 'List<Dictionary<string, object>>') {
+        return false;
+    }
+    return uses.every ((use) => {
+        if (use === bindings[0]) { return true; }
+        const parent = use.parent;
+        const owner = parent?.parent;
+        if (owner?.kind === ts.SyntaxKind.BinaryExpression && owner.left === parent) { return false; }
+        if (parent?.kind === ts.SyntaxKind.PropertyAccessExpression && parent.expression === use) { return parent.name?.text === 'length'; }
+        return parent?.kind === ts.SyntaxKind.ElementAccessExpression && parent.expression === use;
+    });
+}
+// `const row = rows[i]` over such a list: the element read already is the row dictionary, so the declaration names it without a cast back
+const typedCoreDictListElementUpstream = csharpLocalDeclaration;
+// eslint-disable-next-line no-func-assign
+csharpLocalDeclaration = function (csharp, declaration, context) {
+    const info = typedCoreDictListElementUpstream (csharp, declaration, context);
+    if (info === undefined || info.type !== 'IDictionary<string, object>' || info.cast !== 'IDictionary<string, object>') { return info; }
+    const read = stripParens (declaration?.initializer);
+    const list = declaration?.parent;
+    if (read?.kind !== ts.SyntaxKind.ElementAccessExpression || read.expression?.kind !== ts.SyntaxKind.Identifier || declaration.name?.kind !== ts.SyntaxKind.Identifier
+            || list?.kind !== ts.SyntaxKind.VariableDeclarationList || (list.flags & ts.NodeFlags.Const) === 0) {
+        return info;
+    }
+    const scope = context?.scope ?? enclosingFunction (declaration);
+    if (scope === undefined) { return info; }
+    if (typedCoreDictListLocal (csharp, scope, read.expression.text)) { return Object.assign ({}, info, { type: 'Dictionary<string, object>', cast: undefined, castWhole: undefined, castAs: undefined }); }
+    // a row only read by string-keyed safe readers and pushed into the dict-list a typed core returns: its one cast names the row class the list holds
+    return dictListCoreAccumulatorRow (csharp, scope, declaration) ? Object.assign ({}, info, { type: 'Dictionary<string, object>', cast: 'Dictionary<string, object>' }) : info;
+};
+function dictListCoreAccumulatorRow (csharp, scope, declaration) {
+    if (h27C03AsyncDictListScope (csharp, declaration) !== scope) { return false; }
+    const index = indexScope (csharp, scope);
+    let pushes = 0;
+    for (const use of index.identifiers.get (declaration.name.text) ?? []) {
+        if (use === declaration.name || isNotAUse (use) || useRefersToDeclaration (csharp, scope, declaration, use) === false) { continue; }
+        const call = use.parent;
+        const callee = call?.expression;
+        if (call?.kind !== ts.SyntaxKind.CallExpression || call.arguments?.[0] !== use || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression) { return false; }
+        if (callee.expression?.kind === ts.SyntaxKind.ThisKeyword && ROW_USE_PURE_READERS.has (callee.name?.text) && call.arguments.length > 1 && ts.isStringLiteralLike (call.arguments[1])) { continue; }
+        if (callee.name?.text !== 'push' || call.arguments.length !== 1 || callee.expression?.kind !== ts.SyntaxKind.Identifier) { return false; }
+        const targets = (index.identifiers.get (callee.expression.text) ?? []).filter ((n) => n.parent?.kind === ts.SyntaxKind.VariableDeclaration && n.parent.name === n);
+        const empty = (targets.length === 1) ? stripParens (targets[0].parent.initializer) : undefined;
+        if (empty?.kind !== ts.SyntaxKind.ArrayLiteralExpression || empty.elements.length !== 0) { return false; }
+        pushes++;
+    }
+    return pushes > 0;
+}
