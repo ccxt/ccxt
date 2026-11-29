@@ -504,6 +504,12 @@ public class BaseExchange {
         Object call(Object url, Object method, Object headers, Object body);
     }
 
+    /** An implicit-API endpoint passed by reference (TS `this[endpointMethod] (params)`). */
+    @FunctionalInterface
+    public interface ApiEndpoint {
+        CompletableFuture<?> call(Object... optionalArgs);
+    }
+
     public ProxyCallback httpsProxyCallback = null;
     public ProxyCallback https_proxy_callback = null;
     public ProxyCallback proxyUrlCallback = null;
@@ -2479,36 +2485,37 @@ public class BaseExchange {
     public <A, B, C, D, E, F> void spawn(Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { spawn(task(f, a, b, c, d, e, g)); }
 
     /**
-     * Schedule a method-name callback on the virtual executor after a delay.
-     * Used by WS transpile output to replace TS `this.delay(ms, "name", ...args)`.
-     * Method params are effectively final so this avoids lambda-capture errors
-     * an inline spawn rewrite would hit with reassignable locals.
+     * Run a task on the virtual executor after a delay (TS `this.delay(ms, this.method, ...args)`).
+     * The typed forms bind the arguments by value, so the call site captures no local.
      */
-    public void scheduleCallback(Object delayMs, String methodName, Object... args) {
+    public void scheduleCallback(Object delayMs, Runnable task) {
         // never on the ws owner: the sleep would park frame handling for the exchange
         VIRTUAL_EXECUTOR.execute(() -> {
             try {
                 Thread.sleep(((Number) delayMs).longValue());
-                Helpers.callDynamically(this, methodName, args);
+                task.run();
             } catch (Exception ignored) {
             }
         });
     }
+    public <A> void scheduleCallback(Object delayMs, Helpers.Task1<A> f, A a) { scheduleCallback(delayMs, task(f, a)); }
+    public <A, B> void scheduleCallback(Object delayMs, Helpers.Task2<A, B> f, A a, B b) { scheduleCallback(delayMs, task(f, a, b)); }
+    public <A, B, C> void scheduleCallback(Object delayMs, Helpers.Task3<A, B, C> f, A a, B b, C c) { scheduleCallback(delayMs, task(f, a, b, c)); }
+    public <A, B, C, D> void scheduleCallback(Object delayMs, Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { scheduleCallback(delayMs, task(f, a, b, c, d)); }
+    public <A, B, C, D, E> void scheduleCallback(Object delayMs, Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { scheduleCallback(delayMs, task(f, a, b, c, d, e)); }
+    public <A, B, C, D, E, F> void scheduleCallback(Object delayMs, Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { scheduleCallback(delayMs, task(f, a, b, c, d, e, g)); }
 
     /**
-     * Start an async method-name call on the virtual executor and return a
-     * Future that resolves with the result (or is rejected on failure). Used
-     * by WS transpile output to replace TS `this.spawn(this.method, ...args)`
-     * when the return value is captured (e.g., stored in a cache). Mirrors
-     * how the TS Promise returned by `this.spawn(...)` is consumed.
+     * Start an async call on the virtual executor and return a Future that resolves with
+     * its result or is rejected on failure (TS `this.spawn(this.method, ...args)` whose
+     * value is kept). The typed forms bind the arguments by value.
      */
-    public io.github.ccxt.ws.Future spawnWithResult(String methodName, Object... args) {
+    public io.github.ccxt.ws.Future spawnWithResult(java.util.concurrent.Callable<?> call) {
         io.github.ccxt.ws.Future fut = new io.github.ccxt.ws.Future();
         // never on the ws owner: the body joins, and the join may need a later frame
         VIRTUAL_EXECUTOR.execute(() -> {
             try {
-                Object result = Helpers.callDynamically(this, methodName, args);
-                // callDynamically may return a CompletableFuture — unwrap
+                Object result = call.call();
                 if (result instanceof java.util.concurrent.CompletableFuture<?> cf) {
                     result = cf.join();
                 }
@@ -2519,6 +2526,10 @@ public class BaseExchange {
         });
         return fut;
     }
+    public <A> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call1<A> f, A a) { return spawnWithResult(() -> f.call(a)); }
+    public <A, B> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call2<A, B> f, A a, B b) { return spawnWithResult(() -> f.call(a, b)); }
+    public <A, B, C> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call3<A, B, C> f, A a, B b, C c) { return spawnWithResult(() -> f.call(a, b, c)); }
+    public <A, B, C, D> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call4<A, B, C, D> f, A a, B b, C c, D d) { return spawnWithResult(() -> f.call(a, b, c, d)); }
 
     // NOTE: loadOrderBook (hand-written, void, WS-snapshot friendly) lives in Exchange.java
     // together with fetchRestOrderBookSafe, since both belong to the Exchange trading tier

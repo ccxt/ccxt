@@ -17819,6 +17819,43 @@ export function installJavaTypedBaseFields (transpiler) {
         const ok = (isField (node.left, leftText) && javaTypedBaseFieldIntOperand (printer, node.right)) || (isField (node.right, rightText) && javaTypedBaseFieldIntOperand (printer, node.left));
         return ok ? `(${leftText} ${negated ? '!=' : '=='} ${rightText})` : undefined;
     };
+    // fetchWebEndpoint takes its implicit-API endpoint by reference (BaseExchange.ApiEndpoint): the parameter prints that type,
+    // a literal endpoint name prints `this::<name>` and `this[endpointMethod] (..)` prints `endpointMethod.call(..)`
+    if (typeof printer.printParameterType !== 'function' || typeof printer.javaCheckcastArgument !== 'function' || typeof printer.printDynamicCall !== 'function') return;
+    const upstreamParamType = printer.printParameterType.bind (printer);
+    printer.printParameterType = function (node) { return javaApiEndpointParam (node) ? 'ApiEndpoint' : upstreamParamType (node); };
+    const upstreamCheckcast = printer.javaCheckcastArgument.bind (printer);
+    printer.javaCheckcastArgument = function (arg, printed, type) {
+        const call = arg?.parent;
+        const callee = call?.kind === ts.SyntaxKind.CallExpression ? call.expression : undefined;
+        if (arg?.kind === ts.SyntaxKind.StringLiteral && callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression.kind === ts.SyntaxKind.ThisKeyword
+            && callee.name.text === 'fetchWebEndpoint' && call.arguments?.[1]?.pos === arg.pos && /^[A-Za-z_]\w*$/.test (arg.text) && javaApiEndpointCallee (printer, callee.name)) {
+            return `this::${arg.text}`;
+        }
+        return upstreamCheckcast (arg, printed, type);
+    };
+    const upstreamDynamic = printer.printDynamicCall.bind (printer);
+    printer.printDynamicCall = function (node, identation) {
+        const access = node?.expression;
+        const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
+        if (key?.kind === ts.SyntaxKind.Identifier && !(node.arguments ?? []).some ((a) => ts.isSpreadElement (a)) && javaApiEndpointParam (printer.javaDeclarationOfIdentifier (key))) {
+            return `${printer.printNode (key, 0)}.call(${(node.arguments ?? []).map ((a) => printer.printNode (a, identation).trimStart ()).join (', ')})`;
+        }
+        return upstreamDynamic (node, identation);
+    };
+}
+const JAVA_BASE_EXCHANGE_SOURCE = /[\\/]ts[\\/]src[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/;
+function javaApiEndpointParam (node) {
+    const method = node?.parent;
+    return node?.kind === ts.SyntaxKind.Parameter && node.name?.kind === ts.SyntaxKind.Identifier && node.name.text === 'endpointMethod'
+        && method?.kind === ts.SyntaxKind.MethodDeclaration && method.name?.text === 'fetchWebEndpoint' && method.parameters.indexOf (node) === 1
+        && JAVA_BASE_EXCHANGE_SOURCE.test (node.getSourceFile ().fileName);
+}
+function javaApiEndpointCallee (printer, nameNode) {
+    try {
+        const decls = (printer.getChecker ().getSymbolAtLocation (nameNode)?.declarations ?? []).map ((d) => d.resolve ());
+        return decls.length > 0 && decls.every ((d) => d?.kind === ts.SyntaxKind.MethodDeclaration && JAVA_BASE_EXCHANGE_SOURCE.test (d.getSourceFile ().fileName));
+    } catch (e) { return false; }
 }
 // put(k, v) with v != null is the helper's Map branch on every Map (a ConcurrentHashMap included), so a String-keyed write on a Map-declared identifier is native once the value is...
 const J3_PRECISION_CALLS = new Set ([ 'priceToPrecision', 'amountToPrecision', 'costToPrecision' ]);

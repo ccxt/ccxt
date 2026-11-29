@@ -25,6 +25,12 @@ public class Helpers {
     public interface Task5<A, B, C, D, E> { void run(A a, B b, C c, D d, E e) throws Exception; }
     public interface Task6<A, B, C, D, E, F> { void run(A a, B b, C c, D d, E e, F f) throws Exception; }
 
+    // spawnWithResult calls: same by-value binding, and the call's value is kept
+    public interface Call1<A> { Object call(A a) throws Exception; }
+    public interface Call2<A, B> { Object call(A a, B b) throws Exception; }
+    public interface Call3<A, B, C> { Object call(A a, B b, C c) throws Exception; }
+    public interface Call4<A, B, C, D> { Object call(A a, B b, C c, D d) throws Exception; }
+
     private interface Body { void run() throws Exception; }
 
     private static Runnable unchecked(Body body) {

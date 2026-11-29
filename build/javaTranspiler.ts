@@ -1604,7 +1604,7 @@ class NewTranspiler {
         }
         return names;
     }
-    // Rewrite `this.delay(ms, "methodName", arg1, arg2, ...)` to a spawn-and-sleep lambda that dispatches the callback via Helpers.callDynamically. Uses balanced-paren walking to supp...
+    // Rewrite `this.delay(ms, "methodName", arg1, arg2, ...)` to `this.scheduleCallback(ms, this::methodName, arg1, ...)` (typed by-value overloads in BaseExchange). Uses balanced-paren walking to support nested call arguments.
     rewriteDelayWithStringCallback(content: string): string {
         const pattern = /this\.delay\(/g;
         let result = '';
@@ -1626,7 +1626,7 @@ class NewTranspiler {
             const extraArgs = args.slice(2).map(a => a.trim()).join(', ');
             result += content.substring(lastIdx, match.index);
             const extraArgsList = extraArgs.length > 0 ? `, ${extraArgs}` : '';
-            result += `this.scheduleCallback(${delayMs}, "${callbackName}"${extraArgsList})`;
+            result += `this.scheduleCallback(${delayMs}, this::${callbackName}${extraArgsList})`;
             lastIdx = i;
             pattern.lastIndex = i;
         }
@@ -1862,7 +1862,7 @@ class NewTranspiler {
         // this.spawn(this.method, args) used as expression (value) — NOT ending with ;
         content = content.replace(/this\.spawn\(this\.(\w+),\s*([^)]*(?:\([^)]*\)[^)]*)*)\)(?=\))/gm, 'this.$1($2)');
         // this.spawn("methodName", args) as expression — the method-ref-as-string pass above has already converted this.methodRef → "methodRef" by the time we get here. Rewrite to spawnWi...
-        content = content.replace(/this\.spawn\("(\w+)",\s*([^)]*(?:\([^)]*\)[^)]*)*)\)(?=\))/gm, 'this.spawnWithResult("$1", $2)');
+        content = content.replace(/this\.spawn\("(\w+)",\s*([^)]*(?:\([^)]*\)[^)]*)*)\)(?=\))/gm, 'this.spawnWithResult(this::$1, $2)');
         // ── watch/watchMultiple missing 5th arg ──
         for (const method of ['watch', 'watchMultiple']) {
             // an optional `<T>` type witness (ws receive locals) stays in front of the name
