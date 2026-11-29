@@ -771,7 +771,7 @@ func (this *Deepcoin) ParseTradeSide(direction *string) *string {
 	}
 	return this.SafeString(sides, direction, direction)
 }
-func (this *Deepcoin) HandleTakerOrMaker(matchRole any) *string {
+func (this *Deepcoin) HandleTakerOrMaker(matchRole *string) *string {
 	var roles map[string]any = map[string]any{
 		"0": "maker",
 		"1": "taker",

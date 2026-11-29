@@ -6938,7 +6938,7 @@ func (this *Gate) EditOrderRequest(id string, symbol string, typeVar string, sid
 	var isLimitOrder bool = (typeVar == "limit")
 	if account == "spot" {
 		if !isLimitOrder {
-			panic(InvalidOrder(Add(Add(this.Id+" editOrder() does not support "+typeVar+" orders for ", marketType), " markets")))
+			panic(InvalidOrder(this.Id + " editOrder() does not support " + typeVar + " orders for spot markets"))
 		}
 	}
 	var request map[string]any = map[string]any{

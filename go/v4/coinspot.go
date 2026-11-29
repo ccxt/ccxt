@@ -593,7 +593,7 @@ func (this *Coinspot) ParseBalance(response map[string]any) map[string]any {
 		"info": response,
 	}
 	var balances any = this.SafeValue2(response, "balance", "balances")
-	if IsArray(balances) {
+	if _, isArr := balances.([]any); isArr {
 		var rows []any = SafeList2Typed(response, "balance", "balances")
 		var numRows int = len(rows)
 		for i := 0; i < numRows; i++ {

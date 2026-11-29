@@ -1225,7 +1225,7 @@ func (this *Mexc) HandleBooksideDelta(bookside any, bidasks []any) {
 	//    }]
 	//
 	for i := 0; i < len(bidasks); i++ {
-		var bidask any = ccxt.DerefScalar(bidasks[i])
+		var bidask any = bidasks[i]
 		if ccxt.IsArray(bidask) {
 			bookside.(ccxt.IOrderBookSide).StoreArray(bidask)
 		} else {

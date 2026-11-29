@@ -148,7 +148,7 @@ func (this *Kucoin) negotiateBody(ch chan ccxt.AsyncResult[*string], privateChan
 	// fetch different urls and overwrite each other
 	urls[connectId] = this.Spawn(this.NegotiateHelperAsync, privateChannel, connectId, params)
 	this.Options["urls"] = urls
-	future = ccxt.GetValue(urls, connectId)
+	future = urls[connectId]
 
 	r1 := <-future.(*ccxt.Future).Await()
 	if r1.Err != nil {

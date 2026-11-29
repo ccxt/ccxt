@@ -13030,7 +13030,7 @@ func (this *Kucoin) ParseBorrowRateHistories(response []any, codes any, since an
 	for i := 0; i < len(response); i++ {
 		var item, _ = response[i].(map[string]any)
 		var code *string = this.SafeCurrencyCode(this.SafeString(item, "currency"))
-		if (code != nil) && ((IsEqual(codes, nil)) || this.InArray(code, codes)) {
+		if (code != nil) && ((codes == nil) || this.InArray(code, codes)) {
 			if _, ok := borrowRateHistories[*code]; !ok {
 				borrowRateHistories[*code] = []any{}
 			}

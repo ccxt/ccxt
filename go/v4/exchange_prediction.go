@@ -118,11 +118,11 @@ func (this *PredictionExchange) RequireEventQuery(optionalArgs ...any) any {
 	var extraScopeParamsLength int = len(extraScopeParams)
 	var extraNames string = ""
 	for i := 0; i < extraScopeParamsLength; i++ {
-		var scopeKey any = extraScopeParams[i]
-		if InOp(params, scopeKey) {
+		var scopeKey string = *this.SafeString(extraScopeParams, i, "")
+		if _, ok := params[scopeKey]; ok {
 			return nil
 		}
-		extraNames = extraNames + ", " + *this.SafeString(extraScopeParams, i, "")
+		extraNames = extraNames + ", " + scopeKey
 	}
 	panic(ArgumentsRequired(this.Id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug" + extraNames + " to scope the search"))
 }
@@ -221,7 +221,7 @@ func (this *PredictionExchange) FilterEventsBySearchIn(events []any, queries any
 	var searchIn *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = searchIn
 	var queriesLength int = 0
-	if !IsEqual(queries, nil) {
+	if queries != nil {
 		queriesLength = GetArrayLength(queries)
 	}
 	if (searchIn == nil) || (queriesLength == 0) {

@@ -731,8 +731,8 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 					continue
 				}
 				var active bool = true
-				if _, isArr := market.([]any); isArr {
-					var numElements int = GetArrayLength(market)
+				if marketList, isArr := market.([]any); isArr {
+					var numElements int = len(marketList)
 					if numElements == 0 {
 						active = false
 					}
@@ -1286,8 +1286,8 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 			}
 			var expectedMarketId *string = this.SafeString(singleMarketIds, i)
 			var tickers []any = []any{}
-			if _, isArr := response.([]any); isArr {
-				tickers = ArrayTyped(response)
+			if responseList, isArr := response.([]any); isArr {
+				tickers = responseList
 			} else if this.IsDictionary(response) {
 				if (this.SafeString(response, "market") != nil) || (this.SafeString(response, "trade_date") != nil) || (this.SafeString(response, "trade_timestamp") != nil) {
 					tickers = []any{response}

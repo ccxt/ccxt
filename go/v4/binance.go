@@ -17632,7 +17632,7 @@ func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) any {
 	// the only callers pass handleErrors' url, which is a non-nullable string everywhere
 	var marketType any = nil
 	var hostname string = "binance.com"
-	if !IsEqual(this.Hostname, nil) {
+	if true {
 		hostname = this.Hostname
 	}
 	if strings.HasPrefix(url, "https://api."+hostname+"/") || strings.HasPrefix(url, "https://demo-api") || strings.HasPrefix(url, "https://testnet.binance.vision") {
@@ -17764,9 +17764,9 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 	if !(success != nil && *success) {
 		panic(ExchangeError(this.Id + " " + body))
 	}
-	if IsArray(responseParsed) {
+	if responseParsedList, isArr := responseParsed.([]any); isArr {
 		// cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-		var arrayLength int = GetArrayLength(responseParsed)
+		var arrayLength int = len(responseParsedList)
 		if arrayLength == 1 {
 			var element map[string]any = SafeMapTyped(responseParsed, 0)
 			var errorCode *string = this.SafeString(element, "code")

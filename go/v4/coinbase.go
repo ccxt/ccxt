@@ -7452,7 +7452,7 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) map[string]any {
 				}
 			}
 		}
-		if !IsEqual(authorizationString, nil) {
+		if authorizationString != nil {
 			requestHeaders = map[string]any{
 				"Authorization": authorizationString,
 				"Content-Type":  "application/json",

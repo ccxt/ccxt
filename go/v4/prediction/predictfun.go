@@ -3899,7 +3899,9 @@ func (this *Predictfun) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		}
 		var outcomeObj map[string]any = this.Outcome(outcomeResolved)
 		outcomeResolved = this.SafeOutcomeSymbol(nil, outcomeObj)
-		messageHash = ccxt.Add("orders::", outcomeResolved)
+		if outcomeResolved != nil {
+			messageHash = "orders::" + *outcomeResolved
+		}
 	} else {
 		// events arrive for whatever market the wallet traded, and the handler that resolves
 		// them is synchronous - so the universe is warmed here, while there is still a place to
@@ -3964,7 +3966,9 @@ func (this *Predictfun) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 		}
 		var outcomeObj map[string]any = this.Outcome(outcomeResolved)
 		outcomeResolved = this.SafeOutcomeSymbol(nil, outcomeObj)
-		messageHash = ccxt.Add("myTrades::", outcomeResolved)
+		if outcomeResolved != nil {
+			messageHash = "myTrades::" + *outcomeResolved
+		}
 	} else {
 		// same as watchOrders (): the fills come from the one wallet topic and are resolved by
 		// a synchronous handler, so the cache is warmed here rather than on the first event
@@ -4580,7 +4584,7 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 	} else {
 		label = nil
 	}
-	var literal365315 map[string]any = map[string]any{
+	var literal365715 map[string]any = map[string]any{
 		"outcome":   nil,
 		"outcomeId": nil,
 		"market":    nil,
@@ -4589,9 +4593,9 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 		"info":      details,
 	}
 	if eventHandle != nil {
-		literal365315["event"] = *eventHandle
+		literal365715["event"] = *eventHandle
 	}
-	return literal365315
+	return literal365715
 }
 
 /**
@@ -4683,7 +4687,7 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		remaining = ccxt.Precise.StringSub(amount, filled)
 	}
 	var timestamp *int64 = this.SafeInteger(event, "timestamp")
-	var literal374041 map[string]any = map[string]any{
+	var literal374441 map[string]any = map[string]any{
 		"id":                  this.SafeString2(event, "orderHash", "orderId"),
 		"clientOrderId":       nil,
 		"timestamp":           timestamp,
@@ -4712,12 +4716,12 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		"info":                event,
 	}
 	if status != nil {
-		literal374041["status"] = *status
+		literal374441["status"] = *status
 	}
 	if side != nil {
-		literal374041["side"] = *side
+		literal374441["side"] = *side
 	}
-	return this.SafePredictionOrder(literal374041)
+	return this.SafePredictionOrder(literal374441)
 }
 
 /**
@@ -4969,16 +4973,16 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 		bodyValue = &jsonText
 	}
 	var headersExtended map[string]any = this.Extend(map[string]any{}, authHeaders)
-	var literal398615 map[string]any = map[string]any{
+	var literal399015 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersExtended,
 	}
 	if bodyValue != nil {
-		literal398615["body"] = *bodyValue
+		literal399015["body"] = *bodyValue
 	}
-	return literal398615
+	return literal399015
 }
 
 func NewPredictfun(userConfig map[string]any) *Predictfun {

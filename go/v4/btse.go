@@ -4849,8 +4849,8 @@ func (this *Btse) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string
 	//     ]
 	//
 	var safeResponse []any = []any{}
-	if _, isArr := response.([]any); isArr {
-		safeResponse = ArrayTyped(response)
+	if responseList, isArr := response.([]any); isArr {
+		safeResponse = responseList
 	}
 	var result map[string]any = map[string]any{
 		"info":   response,
@@ -4990,8 +4990,8 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		panic(ExchangeError(feedback))
 	}
 	var rows []any = []any{}
-	if _, isArr := response.([]any); isArr {
-		rows = ArrayTyped(response)
+	if responseList, isArr := response.([]any); isArr {
+		rows = responseList
 	} else {
 		rows = []any{response}
 	}

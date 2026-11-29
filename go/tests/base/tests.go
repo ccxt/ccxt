@@ -785,8 +785,8 @@ func (this *testMainClass) loadExchangeBody(ch chan ccxt.AsyncResult[any], excha
 }
 func (this *testMainClass) GetTestSymbol(exchange ccxt.ICoreExchange, isSpot any, symbols any) any {
 	var symbol any = nil
-	var preferredSpotSymbol any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredSpotSymbol"))
-	var preferredSwapSymbol any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredSwapSymbol"))
+	var preferredSpotSymbol any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredSpotSymbol"))
+	var preferredSwapSymbol any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredSwapSymbol"))
 	if (isSpot == true) && (!IsEqual(preferredSpotSymbol, nil)) && (preferredSpotSymbol != "") {
 		return preferredSpotSymbol
 	} else if (isSpot != true) && (!IsEqual(preferredSwapSymbol, nil)) && (preferredSwapSymbol != "") {
@@ -935,14 +935,14 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 	}
 	// an explicit per-exchange pin is a deliberate maintainer choice (it usually
 	// works around a venue-specific quirk), so never rank around it
-	var isSpot any = ccxt.DerefScalar(exchange.SafeBool(defaultMarket, "spot", false))
+	var isSpot any = DerefScalar(exchange.SafeBool(defaultMarket, "spot", false))
 	var preferredKey string
 	if isSpot == true {
 		preferredKey = "preferredSpotSymbol"
 	} else {
 		preferredKey = "preferredSwapSymbol"
 	}
-	var preferredSymbol any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, preferredKey))
+	var preferredSymbol any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, preferredKey))
 	if !IsEqual(preferredSymbol, nil) {
 
 		ch <- ccxt.AsyncResult[any]{Value: defaultSymbols}
@@ -988,9 +988,9 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 		ch <- ccxt.AsyncResult[any]{Value: defaultSymbols}
 		return nil
 	}
-	var marketType any = ccxt.DerefScalar(exchange.SafeString(defaultMarket, "type"))
-	var quote any = ccxt.DerefScalar(exchange.SafeString(defaultMarket, "quote"))
-	var settle any = ccxt.DerefScalar(exchange.SafeString(defaultMarket, "settle"))
+	var marketType any = DerefScalar(exchange.SafeString(defaultMarket, "type"))
+	var quote any = DerefScalar(exchange.SafeString(defaultMarket, "quote"))
+	var settle any = DerefScalar(exchange.SafeString(defaultMarket, "settle"))
 	var candidates []any = []any{}
 	var tickerSymbols []string = ObjectKeys(tickers)
 	for i := 0; i < len(tickerSymbols); i++ {
@@ -999,7 +999,7 @@ func (this *testMainClass) getMostActiveSymbolsBody(ch chan ccxt.AsyncResult[any
 		if !IsEqual(market, nil) {
 			// exchanges keep returning tickers for delisted markets, and those
 			// never push a websocket update at all, so skip inactive markets
-			var isActive any = ccxt.DerefScalar(exchange.SafeBool(market, "active", true))
+			var isActive any = DerefScalar(exchange.SafeBool(market, "active", true))
 			var sameType bool = IsEqual(exchange.SafeString(market, "type"), marketType)
 			var sameQuote bool = IsEqual(exchange.SafeString(market, "quote"), quote)
 			var sameSettle bool = IsEqual(exchange.SafeString(market, "settle"), settle)
@@ -1175,7 +1175,7 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 	// then fetchEvents for an event id and run every method by that outcome handle
 	// a skip-tests.json preferredPredictionOutcome pins a tradeable outcome — some venues list
 	// many resolved/halted markets (e.g. hyperliquid testnet) whose first outcome can't be traded
-	var outcomeSymbol any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredPredictionOutcome"))
+	var outcomeSymbol any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredPredictionOutcome"))
 	if !IsEqual(outcomeSymbol, nil) {
 		// validate the pin against the live listing - venues can rotate ids/handles
 		// (hyperliquid re-assigns outcome ids), which would strand a stale pin
@@ -1248,7 +1248,7 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 				// every prediction venue — assert it so the contract can't silently regress.
 				// venues with bounded listings may opt out via options['allowUnscopedFetchEvents']
 				var exchangeOptions any = GetExchangeProp(exchange, "options", map[string]any{})
-				var allowUnscopedFetchEvents any = ccxt.DerefScalar(exchange.SafeBool(exchangeOptions, "allowUnscopedFetchEvents", false))
+				var allowUnscopedFetchEvents any = DerefScalar(exchange.SafeBool(exchangeOptions, "allowUnscopedFetchEvents", false))
 				if allowUnscopedFetchEvents != true {
 					var unscopedError any = ""
 
@@ -1280,12 +1280,12 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 				}
 				// every venue requires fetchEvents to be scoped; a skip-tests.json
 				// preferredEventQuery supplies a query known to match the venue's markets
-				var eventQuery any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredEventQuery"))
+				var eventQuery any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "preferredEventQuery"))
 				if IsEqual(eventQuery, nil) {
 					// derive one from the selected outcome handle (the market words with
 					// separators as spaces) so the scoped contract holds even without a pin
 					var handleParts []string = Split(outcomeSymbol, ":")
-					var marketPart any = ccxt.DerefScalar(exchange.SafeString(handleParts, 0, ""))
+					var marketPart any = DerefScalar(exchange.SafeString(handleParts, 0, ""))
 					var lowerPart string = ToLower(marketPart)
 					var dedashed string = strings.ReplaceAll(lowerPart, "-", " ")
 					eventQuery = strings.ReplaceAll(dedashed, "_", " ")
@@ -1384,7 +1384,7 @@ func (this *testMainClass) runPredictionTestsBody(ch chan ccxt.AsyncResult[any],
 		// no-arg fetchTickers honesty: a venue that cannot serve every ticker without an
 		// unbounded scan (options.loadAllOutcomes false) must throw ArgumentsRequired
 		// instead of silently returning a capped subset
-		var canServeAllTickers any = ccxt.DerefScalar(exchange.SafeBool(exchange.GetOptions(), "loadAllOutcomes", false))
+		var canServeAllTickers any = DerefScalar(exchange.SafeBool(exchange.GetOptions(), "loadAllOutcomes", false))
 		if (canServeAllTickers != true) && (IsEqual(exchange.SafeBool(exchange.GetHas(), "fetchTickers", false), true)) {
 			var tickersError any = ""
 
@@ -1564,11 +1564,11 @@ func (this *testMainClass) testPredictionCreateCancelOrderBody(ch chan ccxt.Asyn
 	// any override's notional (amount * price) MUST stay well under the 25 USD live-test cap
 	var price any = exchange.ParseToNumeric("0.02")
 	var amount any = exchange.ParseToNumeric("5")
-	var fundedPrice any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "fundedPrice"))
+	var fundedPrice any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "fundedPrice"))
 	if !IsEqual(fundedPrice, nil) {
 		price = exchange.ParseToNumeric(fundedPrice)
 	}
-	var fundedAmount any = ccxt.DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "fundedAmount"))
+	var fundedAmount any = DerefScalar(exchange.SafeString(this.SkippedSettingsForExchange, "fundedAmount"))
 	if !IsEqual(fundedAmount, nil) {
 		amount = exchange.ParseToNumeric(fundedAmount)
 	}
@@ -1604,7 +1604,7 @@ func (this *testMainClass) testPredictionCreateCancelOrderBody(ch chan ccxt.Asyn
 			Assert(IsEqual(exchange.IsDictionary(order), true), Add("createOrder did not return an order structure for ", exchange.GetId()))
 			placedId = exchange.SafeString(order, "id")
 			Assert(!IsEqual(placedId, nil), Add("createOrder returned no order id for ", exchange.GetId()))
-			var returnedOutcome any = ccxt.DerefScalar(exchange.SafeString(order, "outcome"))
+			var returnedOutcome any = DerefScalar(exchange.SafeString(order, "outcome"))
 			Assert((IsEqual(returnedOutcome, nil)) || (IsEqual(returnedOutcome, outcome)), Add(Add(Add("createOrder outcome \""+exchange.Json(returnedOutcome)+"\" should match requested \"", outcome), "\" for "), exchange.GetId()))
 			return nil
 		}(this)
@@ -2490,11 +2490,11 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	if !EvalTruthy(exchange.IsDictionary(entry)) {
 		return true
 	}
-	var marginMode any = ccxt.DerefScalar(exchange.SafeString(entry, "marginMode"))
+	var marginMode any = DerefScalar(exchange.SafeString(entry, "marginMode"))
 	if marginMode != "isolated" {
 		return true
 	}
-	var side any = ccxt.DerefScalar(exchange.SafeString(entry, "side"))
+	var side any = DerefScalar(exchange.SafeString(entry, "side"))
 	var entryPrice *float64 = exchange.SafeNumber(entry, "entryPrice")
 	var liquidationPrice *float64 = exchange.SafeNumber(entry, "liquidationPrice")
 	var contracts *float64 = exchange.SafeNumber(entry, "contracts")
@@ -2522,7 +2522,7 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	}
 	if (!IsEqual(entryMargin, nil)) && (entryPrice != nil) && (liquidationPrice != nil) && (contracts != nil) && (contractSize != nil) && (maintenanceMargin != nil) {
 		if (IsGreaterThan(entryMargin, 0)) && (*entryPrice > 0) && (*liquidationPrice > 0) && (*contracts > 0) && (*contractSize > 0) && (*maintenanceMargin > 0) {
-			var symbol any = ccxt.DerefScalar(exchange.SafeString(entry, "symbol"))
+			var symbol any = DerefScalar(exchange.SafeString(entry, "symbol"))
 			var market any
 			if !IsEqual(symbol, nil) {
 				market = exchange.SafeDict(exchange.GetMarkets(), symbol)
@@ -2675,7 +2675,7 @@ func (this *testMainClass) testRequestStaticallyBody(ch chan ccxt.AsyncResult[an
 				for i := 0; i < len(storedHeaderKeys); i++ {
 					var headerKey string = storedHeaderKeys[i]
 					var storedHeaderValue any = GetValue(storedHeaders, headerKey)
-					var sentHeaderValue any = ccxt.DerefScalar(exchange.SafeString(sentHeaders, headerKey))
+					var sentHeaderValue any = DerefScalar(exchange.SafeString(sentHeaders, headerKey))
 					this.AssertStaticError(IsEqual(sentHeaderValue, storedHeaderValue), "header mismatch for "+headerKey, storedHeaderValue, sentHeaderValue)
 				}
 			}
@@ -2786,7 +2786,7 @@ func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], e
 			<-exchange.Sleep(50)
 			waited = waited + 50
 		}
-		var frameId any = ccxt.DerefScalar(exchange.SafeString(GetValue(messages, i), "id"))
+		var frameId any = DerefScalar(exchange.SafeString(GetValue(messages, i), "id"))
 		var waitedSent int = 0
 		for (!IsEqual(frameId, nil)) && !EvalTruthy(this.WsRequestWasSent(exchange, url, frameId)) && (waitedSent < 5000) {
 
@@ -2794,7 +2794,7 @@ func (this *testMainClass) injectWsMessagesBody(ch chan ccxt.AsyncResult[any], e
 			waitedSent = waitedSent + 50
 		}
 		var frame any = GetValue(messages, i)
-		var binaryFrame any = ccxt.DerefScalar(exchange.SafeString(frame, "binary"))
+		var binaryFrame any = DerefScalar(exchange.SafeString(frame, "binary"))
 		if !IsEqual(binaryFrame, nil) {
 			frame = exchange.Base16ToBinary(binaryFrame)
 		}
@@ -2908,7 +2908,7 @@ func (this *testMainClass) TestWsStaticallyAsync(exchange ccxt.ICoreExchange, me
 func (this *testMainClass) testWsStaticallyBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method any, skipKeys any, data any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var url any = ccxt.DerefScalar(exchange.SafeString(data, "url"))
+	var url any = DerefScalar(exchange.SafeString(data, "url"))
 	SetupWsMockTransport(exchange, url)
 	var httpResponse any = exchange.SafeValue(data, "httpResponse")
 	if !IsEqual(httpResponse, nil) {
@@ -3019,42 +3019,42 @@ func (this *testMainClass) testExchangeWsStaticallyBody(ch chan ccxt.AsyncResult
 			// ohlcvs) and request-id counters survive between watch calls
 			// and would leak state across entries otherwise
 			var exchange ccxt.ICoreExchange = this.InitOfflineExchange(exchangeName, true)
-			var isDisabled any = ccxt.DerefScalar(exchange.SafeBool(result, "disabled", false))
+			var isDisabled any = DerefScalar(exchange.SafeBool(result, "disabled", false))
 			if EvalTruthy(isDisabled) {
 				continue
 			}
-			var disabledString any = ccxt.DerefScalar(exchange.SafeString(result, "disabled", ""))
+			var disabledString any = DerefScalar(exchange.SafeString(result, "disabled", ""))
 			if disabledString != "" {
 				continue
 			}
-			var isDisabledCSharp any = ccxt.DerefScalar(exchange.SafeString(result, "disabledCS"))
+			var isDisabledCSharp any = DerefScalar(exchange.SafeString(result, "disabledCS"))
 			if (!IsEqual(isDisabledCSharp, nil)) && (this.Lang == "C#") {
 				continue
 			}
-			var isDisabledGo any = ccxt.DerefScalar(exchange.SafeString(result, "disabledGO"))
+			var isDisabledGo any = DerefScalar(exchange.SafeString(result, "disabledGO"))
 			if (!IsEqual(isDisabledGo, nil)) && (this.Lang == "GO") {
 				continue
 			}
-			var isDisabledJava any = ccxt.DerefScalar(exchange.SafeString(result, "disabledJava"))
+			var isDisabledJava any = DerefScalar(exchange.SafeString(result, "disabledJava"))
 			if (!IsEqual(isDisabledJava, nil)) && (this.Lang == "java") {
 				continue
 			}
-			var isDisabledPhp any = ccxt.DerefScalar(exchange.SafeString(result, "disabledPHP"))
+			var isDisabledPhp any = DerefScalar(exchange.SafeString(result, "disabledPHP"))
 			if (!IsEqual(isDisabledPhp, nil)) && (this.Lang == "PHP") {
 				continue
 			}
-			var isDisabledRust any = ccxt.DerefScalar(exchange.SafeString(result, "disabledRS"))
+			var isDisabledRust any = DerefScalar(exchange.SafeString(result, "disabledRS"))
 			if (!IsEqual(isDisabledRust, nil)) && (this.Lang == "RUST") {
 				continue
 			}
 			exchange.ExtendExchangeOptions(globalOptions)
 			var testExchangeOptions any = exchange.SafeValue(result, "options", map[string]any{})
 			exchange.ExtendExchangeOptions(testExchangeOptions)
-			var apiKey any = ccxt.DerefScalar(exchange.SafeString(result, "apiKey"))
+			var apiKey any = DerefScalar(exchange.SafeString(result, "apiKey"))
 			if !EvalTruthy(exchange.IsEmptyString(apiKey)) {
 				exchange.SetApiKey(ToString(apiKey))
 			}
-			var secret any = ccxt.DerefScalar(exchange.SafeString(result, "secret"))
+			var secret any = DerefScalar(exchange.SafeString(result, "secret"))
 			if !EvalTruthy(exchange.IsEmptyString(secret)) {
 				exchange.SetSecret(ToString(secret))
 			}
@@ -3205,22 +3205,22 @@ func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncR
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange(exchangeName)
 	var globalOptions any = exchange.SafeDict(exchangeData, "options", map[string]any{})
 	// read apiKey/secret from the test file
-	var apiKey any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "apiKey"))
+	var apiKey any = DerefScalar(exchange.SafeString(exchangeData, "apiKey"))
 	if !EvalTruthy(exchange.IsEmptyString(apiKey)) {
 		// c# to string requirement
 		exchange.SetApiKey(ToString(apiKey))
 	}
-	var secret any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "secret"))
+	var secret any = DerefScalar(exchange.SafeString(exchangeData, "secret"))
 	if !EvalTruthy(exchange.IsEmptyString(secret)) {
 		// c# to string requirement
 		exchange.SetSecret(ToString(secret))
 	}
-	var privateKey any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "privateKey"))
+	var privateKey any = DerefScalar(exchange.SafeString(exchangeData, "privateKey"))
 	if !EvalTruthy(exchange.IsEmptyString(privateKey)) {
 		// c# to string requirement
 		exchange.SetPrivateKey(ToString(privateKey))
 	}
-	var walletAddress any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "walletAddress"))
+	var walletAddress any = DerefScalar(exchange.SafeString(exchangeData, "walletAddress"))
 	if !EvalTruthy(exchange.IsEmptyString(walletAddress)) {
 		// c# to string requirement
 		exchange.SetWalletAddress(ToString(walletAddress))
@@ -3247,31 +3247,31 @@ func (this *testMainClass) testExchangeRequestStaticallyBody(ch chan ccxt.AsyncR
 			if (testName != nil) && (!IsEqual(testName, description)) {
 				continue
 			}
-			var isDisabled any = ccxt.DerefScalar(exchange.SafeBool(result, "disabled", false))
+			var isDisabled any = DerefScalar(exchange.SafeBool(result, "disabled", false))
 			if EvalTruthy(isDisabled) {
 				continue
 			}
-			var disabledString any = ccxt.DerefScalar(exchange.SafeString(result, "disabled", ""))
+			var disabledString any = DerefScalar(exchange.SafeString(result, "disabled", ""))
 			if disabledString != "" {
 				continue
 			}
-			var isDisabledCSharp any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledCS", false))
+			var isDisabledCSharp any = DerefScalar(exchange.SafeBool(result, "disabledCS", false))
 			if EvalTruthy((isDisabledCSharp)) && (this.Lang == "C#") {
 				continue
 			}
-			var isDisabledGo any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledGO", false))
+			var isDisabledGo any = DerefScalar(exchange.SafeBool(result, "disabledGO", false))
 			if EvalTruthy((isDisabledGo)) && (this.Lang == "GO") {
 				continue
 			}
-			var isDisabledRust any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledRS", false))
+			var isDisabledRust any = DerefScalar(exchange.SafeBool(result, "disabledRS", false))
 			if EvalTruthy(isDisabledRust) && (this.Lang == "RUST") {
 				continue
 			}
-			var isDisabledJava any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledJava", false))
+			var isDisabledJava any = DerefScalar(exchange.SafeBool(result, "disabledJava", false))
 			if EvalTruthy((isDisabledJava)) && (this.Lang == "java") {
 				continue
 			}
-			var typeVar any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "outputType"))
+			var typeVar any = DerefScalar(exchange.SafeString(exchangeData, "outputType"))
 			var skipKeys any = this.EffectiveSkipKeys(exchange, exchangeData, result)
 
 			r := <-this.TestRequestStaticallyAsync(exchange, method, result, typeVar, skipKeys)
@@ -3302,22 +3302,22 @@ func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.Async
 	_ = testName
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange(exchangeName)
 	// read apiKey/secret from the test file
-	var apiKey any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "apiKey"))
+	var apiKey any = DerefScalar(exchange.SafeString(exchangeData, "apiKey"))
 	if !EvalTruthy(exchange.IsEmptyString(apiKey)) {
 		// c# to string requirement
 		exchange.SetApiKey(ToString(apiKey))
 	}
-	var secret any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "secret"))
+	var secret any = DerefScalar(exchange.SafeString(exchangeData, "secret"))
 	if !EvalTruthy(exchange.IsEmptyString(secret)) {
 		// c# to string requirement
 		exchange.SetSecret(ToString(secret))
 	}
-	var privateKey any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "privateKey"))
+	var privateKey any = DerefScalar(exchange.SafeString(exchangeData, "privateKey"))
 	if !EvalTruthy(exchange.IsEmptyString(privateKey)) {
 		// c# to string requirement
 		exchange.SetPrivateKey(ToString(privateKey))
 	}
-	var walletAddress any = ccxt.DerefScalar(exchange.SafeString(exchangeData, "walletAddress"))
+	var walletAddress any = DerefScalar(exchange.SafeString(exchangeData, "walletAddress"))
 	if !EvalTruthy(exchange.IsEmptyString(walletAddress)) {
 		// c# to string requirement
 		exchange.SetWalletAddress(ToString(walletAddress))
@@ -3337,30 +3337,30 @@ func (this *testMainClass) testExchangeResponseStaticallyBody(ch chan ccxt.Async
 			var testExchangeOptions any = exchange.SafeValue(result, "options", map[string]any{})
 			// exchange.Setoptions(exchange.GetdeepExtend() (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests)
 			exchange.ExtendExchangeOptions(exchange.DeepExtend(oldExchangeOptions, testExchangeOptions))
-			var isDisabled any = ccxt.DerefScalar(exchange.SafeBool(result, "disabled", false))
+			var isDisabled any = DerefScalar(exchange.SafeBool(result, "disabled", false))
 			if EvalTruthy(isDisabled) {
 				continue
 			}
-			var isDisabledCSharp any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledCS", false))
+			var isDisabledCSharp any = DerefScalar(exchange.SafeBool(result, "disabledCS", false))
 			if EvalTruthy((isDisabledCSharp)) && (this.Lang == "C#") {
 				continue
 			}
-			var isDisabledPHP any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledPHP", false))
+			var isDisabledPHP any = DerefScalar(exchange.SafeBool(result, "disabledPHP", false))
 			if EvalTruthy((isDisabledPHP)) && (this.Lang == "PHP") {
 				continue
 			}
 			if (testName != nil) && (!IsEqual(testName, description)) {
 				continue
 			}
-			var isDisabledGO any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledGO", false))
+			var isDisabledGO any = DerefScalar(exchange.SafeBool(result, "disabledGO", false))
 			if EvalTruthy((isDisabledGO)) && (this.Lang == "GO") {
 				continue
 			}
-			var isDisabledRust any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledRS", false))
+			var isDisabledRust any = DerefScalar(exchange.SafeBool(result, "disabledRS", false))
 			if EvalTruthy(isDisabledRust) && (this.Lang == "RUST") {
 				continue
 			}
-			var isDisabledJava any = ccxt.DerefScalar(exchange.SafeBool(result, "disabledJava", false))
+			var isDisabledJava any = DerefScalar(exchange.SafeBool(result, "disabledJava", false))
 			if EvalTruthy((isDisabledJava)) && (this.Lang == "java") {
 				continue
 			}
@@ -3404,37 +3404,37 @@ func (this *testMainClass) CheckIfExchangeIsDisabled(exchangeName any, exchangeD
 	var exchange ccxt.ICoreExchange = InitExchange("Exchange", map[string]any{})
 	// prediction-market exchanges exist only in the async namespaces in python/php,
 	// so their fixtures declare asyncOnly and the sync harness skips them
-	var isAsyncOnly any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "asyncOnly", false))
+	var isAsyncOnly any = DerefScalar(exchange.SafeBool(exchangeData, "asyncOnly", false))
 	if EvalTruthy((isAsyncOnly)) && EvalTruthy(IsSync()) {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is async-only, skipped by the sync test harness"))
 		return true
 	}
-	var isDisabledPy any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "disabledPy", false))
+	var isDisabledPy any = DerefScalar(exchange.SafeBool(exchangeData, "disabledPy", false))
 	if EvalTruthy((isDisabledPy)) && (this.Lang == "PY") {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in python"))
 		return true
 	}
-	var isDisabledPHP any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "disabledPHP", false))
+	var isDisabledPHP any = DerefScalar(exchange.SafeBool(exchangeData, "disabledPHP", false))
 	if EvalTruthy((isDisabledPHP)) && (this.Lang == "PHP") {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in php"))
 		return true
 	}
-	var isDisabledCSharp any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "disabledCS", false))
+	var isDisabledCSharp any = DerefScalar(exchange.SafeBool(exchangeData, "disabledCS", false))
 	if EvalTruthy((isDisabledCSharp)) && (this.Lang == "C#") {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in c#"))
 		return true
 	}
-	var isDisabledGO any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "disabledGO", false))
+	var isDisabledGO any = DerefScalar(exchange.SafeBool(exchangeData, "disabledGO", false))
 	if EvalTruthy((isDisabledGO)) && (this.Lang == "GO") {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in go"))
 		return true
 	}
-	var isDisabledRust any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "disabledRS", false))
+	var isDisabledRust any = DerefScalar(exchange.SafeBool(exchangeData, "disabledRS", false))
 	if EvalTruthy(isDisabledRust) && (this.Lang == "RUST") {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in rust"))
 		return true
 	}
-	var isDisabledJava any = ccxt.DerefScalar(exchange.SafeBool(exchangeData, "disabledJava", false))
+	var isDisabledJava any = DerefScalar(exchange.SafeBool(exchangeData, "disabledJava", false))
 	if EvalTruthy((isDisabledJava)) && (this.Lang == "java") {
 		Dump(Add(Add("[TEST_WARNING] Exchange ", exchangeName), " is disabled in java"))
 		return true
@@ -4108,7 +4108,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 	Assert(!inverseConditionalBatchNotSupported, "binance createOrders - inverse conditional order must not throw NotSupported")
 	var inverseConditionalBatchOrders any = exchange.SafeList(inverseConditionalBatchRequest, "batchOrders", []any{})
 	var inverseConditionalBatchOrder any = exchange.SafeDict(inverseConditionalBatchOrders, 0, map[string]any{})
-	var inverseConditionalClientOrderId any = ccxt.DerefScalar(exchange.SafeString(inverseConditionalBatchOrder, "newClientOrderId"))
+	var inverseConditionalClientOrderId any = DerefScalar(exchange.SafeString(inverseConditionalBatchOrder, "newClientOrderId"))
 	Assert(!IsEqual(inverseConditionalClientOrderId, nil), "binance createOrders - inverse conditional order must send newClientOrderId")
 	Assert(StartsWith(inverseConditionalClientOrderId, inverseSwapId), Add(Add(Add("binance createOrders - inverse conditional clientOrderId: ", inverseConditionalClientOrderId), " does not start with inverseSwapId"), inverseSwapId))
 	// quarterly futures use the prefix of their fapi/dapi side, not the inverse one
@@ -4195,7 +4195,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}(this)
 
 	}
-	var optionClientOrderId any = ccxt.DerefScalar(exchange.SafeString(optionOrderRequest, "clientOrderId"))
+	var optionClientOrderId any = DerefScalar(exchange.SafeString(optionOrderRequest, "clientOrderId"))
 	Assert(!IsEqual(optionClientOrderId, nil), "binance - option order must send clientOrderId")
 	Assert(StartsWith(optionClientOrderId, inverseSwapId), Add(Add(Add("binance - option clientOrderId: ", optionClientOrderId), " does not start with the option broker id "), inverseSwapId))
 	// the implicit order endpoints inject the broker id of their api section
@@ -4273,7 +4273,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitDapiBatchOrders any = exchange.SafeList(implicitDapiBatchRequest, "batchOrders", []any{})
 		var implicitDapiBatchOrder any = exchange.SafeDict(implicitDapiBatchOrders, 0, map[string]any{})
-		var implicitDapiBatchClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitDapiBatchOrder, "newClientOrderId"))
+		var implicitDapiBatchClientOrderId any = DerefScalar(exchange.SafeString(implicitDapiBatchOrder, "newClientOrderId"))
 		Assert(!IsEqual(implicitDapiBatchClientOrderId, nil), "binance - implicit dapi batch order must inject newClientOrderId")
 		Assert(StartsWith(implicitDapiBatchClientOrderId, inverseSwapId), Add(Add(Add("binance - implicit dapi batch clientOrderId: ", implicitDapiBatchClientOrderId), " does not start with inverseSwapId"), inverseSwapId))
 		// the implicit algo order endpoints take clientAlgoId instead of newClientOrderId
@@ -4312,7 +4312,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitFapiClientAlgoId any = ccxt.DerefScalar(exchange.SafeString(implicitFapiAlgoOrderRequest, "clientAlgoId"))
+		var implicitFapiClientAlgoId any = DerefScalar(exchange.SafeString(implicitFapiAlgoOrderRequest, "clientAlgoId"))
 		Assert(!IsEqual(implicitFapiClientAlgoId, nil), "binance - implicit fapi algo order must inject clientAlgoId")
 		Assert(StartsWith(implicitFapiClientAlgoId, swapId), Add(Add(Add("binance - implicit fapi clientAlgoId: ", implicitFapiClientAlgoId), " does not start with swapId"), swapId))
 		// the papi order endpoints resolve the broker id from the path, not from the api section
@@ -4349,7 +4349,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitPapiUmClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiUmOrderRequest, "newClientOrderId"))
+		var implicitPapiUmClientOrderId any = DerefScalar(exchange.SafeString(implicitPapiUmOrderRequest, "newClientOrderId"))
 		Assert(!IsEqual(implicitPapiUmClientOrderId, nil), "binance - implicit papi um order must inject newClientOrderId")
 		Assert(StartsWith(implicitPapiUmClientOrderId, swapId), Add(Add(Add("binance - implicit papi um clientOrderId: ", implicitPapiUmClientOrderId), " does not start with swapId"), swapId))
 		var implicitPapiCmOrderRequest any = map[string]any{}
@@ -4385,7 +4385,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitPapiCmClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiCmOrderRequest, "newClientOrderId"))
+		var implicitPapiCmClientOrderId any = DerefScalar(exchange.SafeString(implicitPapiCmOrderRequest, "newClientOrderId"))
 		Assert(!IsEqual(implicitPapiCmClientOrderId, nil), "binance - implicit papi cm order must inject newClientOrderId")
 		Assert(StartsWith(implicitPapiCmClientOrderId, inverseSwapId), Add(Add(Add("binance - implicit papi cm clientOrderId: ", implicitPapiCmClientOrderId), " does not start with inverseSwapId"), inverseSwapId))
 		var implicitPapiMarginOrderRequest any = map[string]any{}
@@ -4421,7 +4421,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitPapiMarginClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiMarginOrderRequest, "newClientOrderId"))
+		var implicitPapiMarginClientOrderId any = DerefScalar(exchange.SafeString(implicitPapiMarginOrderRequest, "newClientOrderId"))
 		Assert(!IsEqual(implicitPapiMarginClientOrderId, nil), "binance - implicit papi margin order must inject newClientOrderId")
 		Assert(StartsWith(implicitPapiMarginClientOrderId, spotId), Add(Add(Add("binance - implicit papi margin clientOrderId: ", implicitPapiMarginClientOrderId), " does not start with spotId"), spotId))
 		var implicitSapiMarginOrderRequest any = map[string]any{}
@@ -4457,7 +4457,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitSapiMarginClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitSapiMarginOrderRequest, "newClientOrderId"))
+		var implicitSapiMarginClientOrderId any = DerefScalar(exchange.SafeString(implicitSapiMarginOrderRequest, "newClientOrderId"))
 		Assert(!IsEqual(implicitSapiMarginClientOrderId, nil), "binance - implicit sapi margin order must inject newClientOrderId")
 		Assert(StartsWith(implicitSapiMarginClientOrderId, spotId), Add(Add(Add("binance - implicit sapi margin clientOrderId: ", implicitSapiMarginClientOrderId), " does not start with spotId"), spotId))
 		// the papi um algo order endpoint takes clientAlgoId
@@ -4496,7 +4496,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitPapiUmClientAlgoId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiUmAlgoOrderRequest, "clientAlgoId"))
+		var implicitPapiUmClientAlgoId any = DerefScalar(exchange.SafeString(implicitPapiUmAlgoOrderRequest, "clientAlgoId"))
 		Assert(!IsEqual(implicitPapiUmClientAlgoId, nil), "binance - implicit papi um algo order must inject clientAlgoId")
 		Assert(StartsWith(implicitPapiUmClientAlgoId, swapId), Add(Add(Add("binance - implicit papi um clientAlgoId: ", implicitPapiUmClientAlgoId), " does not start with swapId"), swapId))
 		// the papi cm conditional order endpoint takes newClientStrategyId
@@ -4534,7 +4534,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitPapiCmStrategyId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiCmConditionalOrderRequest, "newClientStrategyId"))
+		var implicitPapiCmStrategyId any = DerefScalar(exchange.SafeString(implicitPapiCmConditionalOrderRequest, "newClientStrategyId"))
 		Assert(!IsEqual(implicitPapiCmStrategyId, nil), "binance - implicit papi cm conditional order must inject newClientStrategyId")
 		Assert(StartsWith(implicitPapiCmStrategyId, inverseSwapId), Add(Add(Add("binance - implicit papi cm newClientStrategyId: ", implicitPapiCmStrategyId), " does not start with inverseSwapId"), inverseSwapId))
 		var implicitPapiUmConditionalOrderRequest any = map[string]any{}
@@ -4571,7 +4571,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitPapiUmStrategyId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiUmConditionalOrderRequest, "newClientStrategyId"))
+		var implicitPapiUmStrategyId any = DerefScalar(exchange.SafeString(implicitPapiUmConditionalOrderRequest, "newClientStrategyId"))
 		Assert(!IsEqual(implicitPapiUmStrategyId, nil), "binance - implicit papi um conditional order must inject newClientStrategyId")
 		Assert(StartsWith(implicitPapiUmStrategyId, swapId), Add(Add(Add("binance - implicit papi um newClientStrategyId: ", implicitPapiUmStrategyId), " does not start with swapId"), swapId))
 		// the eapi order endpoints take clientOrderId
@@ -4607,7 +4607,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitEapiClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitEapiOrderRequest, "clientOrderId"))
+		var implicitEapiClientOrderId any = DerefScalar(exchange.SafeString(implicitEapiOrderRequest, "clientOrderId"))
 		Assert(!IsEqual(implicitEapiClientOrderId, nil), "binance - implicit eapi order must inject clientOrderId")
 		Assert(StartsWith(implicitEapiClientOrderId, inverseSwapId), Add(Add(Add("binance - implicit eapi clientOrderId: ", implicitEapiClientOrderId), " does not start with the option broker id "), inverseSwapId))
 		var implicitEapiBatchRequest any = map[string]any{}
@@ -4646,7 +4646,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 		}
 		var implicitEapiBatchOrders any = exchange.SafeList(implicitEapiBatchRequest, "batchOrders", []any{})
 		var implicitEapiBatchOrder any = exchange.SafeDict(implicitEapiBatchOrders, 0, map[string]any{})
-		var implicitEapiBatchClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitEapiBatchOrder, "clientOrderId"))
+		var implicitEapiBatchClientOrderId any = DerefScalar(exchange.SafeString(implicitEapiBatchOrder, "clientOrderId"))
 		Assert(!IsEqual(implicitEapiBatchClientOrderId, nil), "binance - implicit eapi batch order must inject clientOrderId")
 		Assert(StartsWith(implicitEapiBatchClientOrderId, inverseSwapId), Add(Add(Add("binance - implicit eapi batch clientOrderId: ", implicitEapiBatchClientOrderId), " does not start with the option broker id "), inverseSwapId))
 		// the equity order endpoint takes clientOrderId
@@ -4683,7 +4683,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var implicitEquityClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitEquityOrderRequest, "clientOrderId"))
+		var implicitEquityClientOrderId any = DerefScalar(exchange.SafeString(implicitEquityOrderRequest, "clientOrderId"))
 		Assert(!IsEqual(implicitEquityClientOrderId, nil), "binance - implicit equity order must inject clientOrderId")
 		Assert(StartsWith(implicitEquityClientOrderId, spotId), Add(Add(Add("binance - implicit equity clientOrderId: ", implicitEquityClientOrderId), " does not start with spotId"), spotId))
 		// the order list endpoints inject a listClientOrderId and one client order id per leg
@@ -4721,9 +4721,9 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var ocoListClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOcoListRequest, "listClientOrderId"))
-		var ocoAboveClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOcoListRequest, "aboveClientOrderId"))
-		var ocoBelowClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOcoListRequest, "belowClientOrderId"))
+		var ocoListClientOrderId any = DerefScalar(exchange.SafeString(implicitOcoListRequest, "listClientOrderId"))
+		var ocoAboveClientOrderId any = DerefScalar(exchange.SafeString(implicitOcoListRequest, "aboveClientOrderId"))
+		var ocoBelowClientOrderId any = DerefScalar(exchange.SafeString(implicitOcoListRequest, "belowClientOrderId"))
 		Assert(!IsEqual(ocoListClientOrderId, nil), "binance - implicit oco list must inject listClientOrderId")
 		Assert(StartsWith(ocoListClientOrderId, spotId), Add(Add(Add("binance - implicit oco listClientOrderId: ", ocoListClientOrderId), " does not start with spotId"), spotId))
 		Assert((!IsEqual(ocoAboveClientOrderId, nil)) && (StartsWith(ocoAboveClientOrderId, spotId)), "binance - implicit oco aboveClientOrderId must inject the spot broker id")
@@ -4766,9 +4766,9 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var otocoWorkingClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOtocoListRequest, "workingClientOrderId"))
-		var otocoPendingAboveClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOtocoListRequest, "pendingAboveClientOrderId"))
-		var otocoPendingBelowClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOtocoListRequest, "pendingBelowClientOrderId"))
+		var otocoWorkingClientOrderId any = DerefScalar(exchange.SafeString(implicitOtocoListRequest, "workingClientOrderId"))
+		var otocoPendingAboveClientOrderId any = DerefScalar(exchange.SafeString(implicitOtocoListRequest, "pendingAboveClientOrderId"))
+		var otocoPendingBelowClientOrderId any = DerefScalar(exchange.SafeString(implicitOtocoListRequest, "pendingBelowClientOrderId"))
 		Assert((!IsEqual(otocoWorkingClientOrderId, nil)) && (StartsWith(otocoWorkingClientOrderId, spotId)), "binance - implicit otoco workingClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(otocoPendingAboveClientOrderId, nil)) && (StartsWith(otocoPendingAboveClientOrderId, spotId)), "binance - implicit otoco pendingAboveClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(otocoPendingBelowClientOrderId, nil)) && (StartsWith(otocoPendingBelowClientOrderId, spotId)), "binance - implicit otoco pendingBelowClientOrderId must inject the spot broker id")
@@ -4804,8 +4804,8 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var sapiMarginOcoLimitClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitSapiMarginOcoRequest, "limitClientOrderId"))
-		var sapiMarginOcoStopClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitSapiMarginOcoRequest, "stopClientOrderId"))
+		var sapiMarginOcoLimitClientOrderId any = DerefScalar(exchange.SafeString(implicitSapiMarginOcoRequest, "limitClientOrderId"))
+		var sapiMarginOcoStopClientOrderId any = DerefScalar(exchange.SafeString(implicitSapiMarginOcoRequest, "stopClientOrderId"))
 		Assert((!IsEqual(sapiMarginOcoLimitClientOrderId, nil)) && (StartsWith(sapiMarginOcoLimitClientOrderId, spotId)), "binance - implicit sapi margin oco limitClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(sapiMarginOcoStopClientOrderId, nil)) && (StartsWith(sapiMarginOcoStopClientOrderId, spotId)), "binance - implicit sapi margin oco stopClientOrderId must inject the spot broker id")
 		var implicitPapiMarginOcoRequest any = map[string]any{}
@@ -4840,10 +4840,10 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var papiMarginOcoListClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiMarginOcoRequest, "listClientOrderId"))
+		var papiMarginOcoListClientOrderId any = DerefScalar(exchange.SafeString(implicitPapiMarginOcoRequest, "listClientOrderId"))
 		Assert((!IsEqual(papiMarginOcoListClientOrderId, nil)) && (StartsWith(papiMarginOcoListClientOrderId, spotId)), "binance - implicit papi margin oco listClientOrderId must inject the spot broker id")
-		var papiMarginOcoLimitClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiMarginOcoRequest, "limitClientOrderId"))
-		var papiMarginOcoStopClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitPapiMarginOcoRequest, "stopClientOrderId"))
+		var papiMarginOcoLimitClientOrderId any = DerefScalar(exchange.SafeString(implicitPapiMarginOcoRequest, "limitClientOrderId"))
+		var papiMarginOcoStopClientOrderId any = DerefScalar(exchange.SafeString(implicitPapiMarginOcoRequest, "stopClientOrderId"))
 		Assert((!IsEqual(papiMarginOcoLimitClientOrderId, nil)) && (StartsWith(papiMarginOcoLimitClientOrderId, spotId)), "binance - implicit papi margin oco limitClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(papiMarginOcoStopClientOrderId, nil)) && (StartsWith(papiMarginOcoStopClientOrderId, spotId)), "binance - implicit papi margin oco stopClientOrderId must inject the spot broker id")
 		var implicitLegacyOcoRequest any = map[string]any{}
@@ -4878,9 +4878,9 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var legacyOcoListClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitLegacyOcoRequest, "listClientOrderId"))
-		var legacyOcoLimitClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitLegacyOcoRequest, "limitClientOrderId"))
-		var legacyOcoStopClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitLegacyOcoRequest, "stopClientOrderId"))
+		var legacyOcoListClientOrderId any = DerefScalar(exchange.SafeString(implicitLegacyOcoRequest, "listClientOrderId"))
+		var legacyOcoLimitClientOrderId any = DerefScalar(exchange.SafeString(implicitLegacyOcoRequest, "limitClientOrderId"))
+		var legacyOcoStopClientOrderId any = DerefScalar(exchange.SafeString(implicitLegacyOcoRequest, "stopClientOrderId"))
 		Assert((!IsEqual(legacyOcoListClientOrderId, nil)) && (StartsWith(legacyOcoListClientOrderId, spotId)), "binance - implicit legacy oco listClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(legacyOcoLimitClientOrderId, nil)) && (StartsWith(legacyOcoLimitClientOrderId, spotId)), "binance - implicit legacy oco limitClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(legacyOcoStopClientOrderId, nil)) && (StartsWith(legacyOcoStopClientOrderId, spotId)), "binance - implicit legacy oco stopClientOrderId must inject the spot broker id")
@@ -4919,9 +4919,9 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var otoListClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOtoListRequest, "listClientOrderId"))
-		var otoWorkingClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOtoListRequest, "workingClientOrderId"))
-		var otoPendingClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOtoListRequest, "pendingClientOrderId"))
+		var otoListClientOrderId any = DerefScalar(exchange.SafeString(implicitOtoListRequest, "listClientOrderId"))
+		var otoWorkingClientOrderId any = DerefScalar(exchange.SafeString(implicitOtoListRequest, "workingClientOrderId"))
+		var otoPendingClientOrderId any = DerefScalar(exchange.SafeString(implicitOtoListRequest, "pendingClientOrderId"))
 		Assert((!IsEqual(otoListClientOrderId, nil)) && (StartsWith(otoListClientOrderId, spotId)), "binance - implicit oto listClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(otoWorkingClientOrderId, nil)) && (StartsWith(otoWorkingClientOrderId, spotId)), "binance - implicit oto workingClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(otoPendingClientOrderId, nil)) && (StartsWith(otoPendingClientOrderId, spotId)), "binance - implicit oto pendingClientOrderId must inject the spot broker id")
@@ -4960,9 +4960,9 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var opoListClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpoListRequest, "listClientOrderId"))
-		var opoWorkingClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpoListRequest, "workingClientOrderId"))
-		var opoPendingClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpoListRequest, "pendingClientOrderId"))
+		var opoListClientOrderId any = DerefScalar(exchange.SafeString(implicitOpoListRequest, "listClientOrderId"))
+		var opoWorkingClientOrderId any = DerefScalar(exchange.SafeString(implicitOpoListRequest, "workingClientOrderId"))
+		var opoPendingClientOrderId any = DerefScalar(exchange.SafeString(implicitOpoListRequest, "pendingClientOrderId"))
 		Assert((!IsEqual(opoListClientOrderId, nil)) && (StartsWith(opoListClientOrderId, spotId)), "binance - implicit opo listClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(opoWorkingClientOrderId, nil)) && (StartsWith(opoWorkingClientOrderId, spotId)), "binance - implicit opo workingClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(opoPendingClientOrderId, nil)) && (StartsWith(opoPendingClientOrderId, spotId)), "binance - implicit opo pendingClientOrderId must inject the spot broker id")
@@ -5004,10 +5004,10 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var opocoListClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpocoListRequest, "listClientOrderId"))
-		var opocoWorkingClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpocoListRequest, "workingClientOrderId"))
-		var opocoPendingAboveClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpocoListRequest, "pendingAboveClientOrderId"))
-		var opocoPendingBelowClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitOpocoListRequest, "pendingBelowClientOrderId"))
+		var opocoListClientOrderId any = DerefScalar(exchange.SafeString(implicitOpocoListRequest, "listClientOrderId"))
+		var opocoWorkingClientOrderId any = DerefScalar(exchange.SafeString(implicitOpocoListRequest, "workingClientOrderId"))
+		var opocoPendingAboveClientOrderId any = DerefScalar(exchange.SafeString(implicitOpocoListRequest, "pendingAboveClientOrderId"))
+		var opocoPendingBelowClientOrderId any = DerefScalar(exchange.SafeString(implicitOpocoListRequest, "pendingBelowClientOrderId"))
 		Assert((!IsEqual(opocoListClientOrderId, nil)) && (StartsWith(opocoListClientOrderId, spotId)), "binance - implicit opoco listClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(opocoWorkingClientOrderId, nil)) && (StartsWith(opocoWorkingClientOrderId, spotId)), "binance - implicit opoco workingClientOrderId must inject the spot broker id")
 		Assert((!IsEqual(opocoPendingAboveClientOrderId, nil)) && (StartsWith(opocoPendingAboveClientOrderId, spotId)), "binance - implicit opoco pendingAboveClientOrderId must inject the spot broker id")
@@ -5048,7 +5048,7 @@ func (this *testMainClass) testBinanceBody(ch chan ccxt.AsyncResult[any]) any {
 			}(this)
 
 		}
-		var cancelReplaceClientOrderId any = ccxt.DerefScalar(exchange.SafeString(implicitCancelReplaceRequest, "newClientOrderId"))
+		var cancelReplaceClientOrderId any = DerefScalar(exchange.SafeString(implicitCancelReplaceRequest, "newClientOrderId"))
 		Assert(!IsEqual(cancelReplaceClientOrderId, nil), "binance - implicit cancel-replace must inject newClientOrderId")
 		Assert(StartsWith(cancelReplaceClientOrderId, spotId), Add(Add(Add("binance - implicit cancel-replace newClientOrderId: ", cancelReplaceClientOrderId), " does not start with spotId"), spotId))
 	}

@@ -1608,7 +1608,7 @@ func (this *Bitget) HandleTrades(client ccxt.ClientInterface, message map[string
 	// fix chronological order by reversing
 	for i := 0; i < length; i++ {
 		var index int64 = (int64(length) - int64(i)) - 1
-		var rawTrade any = ccxt.GetValue(data, index)
+		var rawTrade any = data[index]
 		var parsed map[string]any = this.ParseWsTrade(rawTrade, market)
 		stored.Append(parsed)
 	}

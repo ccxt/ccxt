@@ -992,7 +992,7 @@ func (this *Bit2me) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	var reversed []any = []any{}
 	var length int = len(response)
 	for i := 0; i < length; i++ {
-		reversed = append(reversed, GetValue(response, (length-1)-i))
+		reversed = append(reversed, response[(length-1)-i])
 	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(reversed, market, since, limit))}

@@ -198,8 +198,13 @@ func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 	var name string = *this.SafeString(watchTickerOptions, "name", "state") // or price
 	nameOption, paramsName := this.HandleOptionStringAndParams(params, "watchTicker", "name", name)
 	var market map[string]any = this.Market(&symbol)
-	ccxt.AddElementToObject(this.Options["tickerSubs"], market["id"], true) // we need to re-subscribe to all tickers upon watching a new ticker
-	var tickerSubs, _ = this.Options["tickerSubs"].(map[string]any)
+	var tickerSubs map[string]any
+	tickerSubs, _ = this.Options["tickerSubs"].(map[string]any)
+	if tickerSubs == nil {
+		tickerSubs = map[string]any{}
+	}
+	var tickerSubId string = *this.SafeString(market, "id", "")
+	tickerSubs[tickerSubId] = true // we need to re-subscribe to all tickers upon watching a new ticker
 	var request []string = nil
 	if tickerSubs != nil {
 		request = make([]string, 0, len(tickerSubs))
@@ -207,6 +212,7 @@ func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 			request = append(request, objectKey)
 		}
 	}
+	this.Options["tickerSubs"] = tickerSubs
 
 	r1 := <-this.SubscribeAsync(*nameOption+".subscribe", *nameOption+"::"+*this.SafeString(market, "symbol", ""), request, paramsName)
 	if r1.Err != nil {

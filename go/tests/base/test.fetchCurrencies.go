@@ -27,7 +27,7 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	}
 	// todo: try to invent something to avoid undefined undefined, i.e. maybe move into private and force it to have a value
 	var numInactiveCurrencies int = 0
-	var maxInactiveCurrenciesPercentage any = ccxt.DerefScalar(exchange.SafeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50)) // no more than X% currencies should be inactive
+	var maxInactiveCurrenciesPercentage any = DerefScalar(exchange.SafeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50)) // no more than X% currencies should be inactive
 	var requiredActiveCurrencies []any = []any{"BTC", "ETH", "USDT", "USDC"}
 	var features any = exchange.GetFeatures()
 	var featuresSpot any = exchange.SafeDict(features, "spot", map[string]any{})
@@ -48,15 +48,15 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 			var currency any = values[i]
 			TestCurrency(exchange, skippedProperties, method, currency)
 			// detailed check for deposit/withdraw
-			var active any = ccxt.DerefScalar(exchange.SafeBool(currency, "active"))
+			var active any = DerefScalar(exchange.SafeBool(currency, "active"))
 			if active == false {
 				numInactiveCurrencies = numInactiveCurrencies + 1
 			}
 			// ensure that major currencies are active and enabled for deposit and withdrawal
-			var code any = ccxt.DerefScalar(exchange.SafeString(currency, "code"))
-			var withdraw any = ccxt.DerefScalar(exchange.SafeBool(currency, "withdraw"))
-			var deposit any = ccxt.DerefScalar(exchange.SafeBool(currency, "deposit"))
-			var isMicaCompliant any = ccxt.DerefScalar(exchange.SafeBool(exchange.GetOptions(), "mica", false))
+			var code any = DerefScalar(exchange.SafeString(currency, "code"))
+			var withdraw any = DerefScalar(exchange.SafeBool(currency, "withdraw"))
+			var deposit any = DerefScalar(exchange.SafeBool(currency, "deposit"))
+			var isMicaCompliant any = DerefScalar(exchange.SafeBool(exchange.GetOptions(), "mica", false))
 			var skipUsdtForMica bool = (isMicaCompliant == true) && (code == "USDT")
 			if EvalTruthy(exchange.InArray(code, requiredActiveCurrencies)) && !skipMajorCurrencyCheck && (!skipUsdtForMica) {
 				Assert((withdraw == true) && (deposit == true), Add(Add(Add("Major currency ", code), " should have withdraw and deposit flags enabled ::: "), exchange.Json(currency)))

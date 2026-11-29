@@ -9448,7 +9448,7 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	var url string = this.ImplodeHostname(baseApiUrl) + request
 	var privateHeaders map[string]any = nil
 	var hasJsonBody bool = false
-	var jsonBody any = nil
+	var jsonBody string = ""
 	// const type = this.getPathAuthenticationType (path);
 	if apiName == "public" {
 		if !this.IsEmpty(query) {
@@ -9481,37 +9481,36 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 		hasJsonBody = (method != "GET") && (isArray || (!this.IsEmpty(query)))
 		if hasJsonBody {
 			jsonBody = this.Json(query)
-		} else {
-			jsonBody = nil
 		}
 		var timestamp *string = this.Iso8601(this.Nonce())
+		if timestamp == nil {
+			panic(ExchangeError(this.Id + " sign() could not format the request timestamp"))
+		}
 		privateHeaders = map[string]any{
 			"OK-ACCESS-KEY":        this.ApiKey,
 			"OK-ACCESS-PASSPHRASE": this.Password,
 			"OK-ACCESS-TIMESTAMP":  timestamp,
 		}
-		var auth any = nil
-		if timestamp != nil {
-			auth = *timestamp + method + request
-		}
+		var auth string = *timestamp + method + request
 		if method == "GET" {
 			if !this.IsEmpty(query) {
 				var urlencodedQuery string = "?" + this.Urlencode(query)
 				url += urlencodedQuery
-				auth = Add(auth, urlencodedQuery)
+				auth += urlencodedQuery
 			}
 		} else {
 			if hasJsonBody {
-				auth = Add(auth, jsonBody)
+				auth += jsonBody
 			}
 			privateHeaders["Content-Type"] = "application/json"
 		}
 		var signature string = this.Hmac(this.Encode(auth), this.Encode(this.Secret), sha256, "base64")
 		privateHeaders["OK-ACCESS-SIGN"] = signature
 	}
-	var requestBody any = nil
+	var requestBody *string = nil
 	if hasJsonBody {
-		requestBody = jsonBody
+		requestBodyStr := jsonBody
+		requestBody = &requestBodyStr
 	}
 	var requestHeaders map[string]any
 	if apiName == "private" {
@@ -9519,12 +9518,16 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	} else {
 		requestHeaders = nil
 	}
-	return map[string]any{
+	var literal697315 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
-		"body":    requestBody,
+		"body":    nil,
 		"headers": requestHeaders,
 	}
+	if requestBody != nil {
+		literal697315["body"] = *requestBody
+	}
+	return literal697315
 }
 func (this *Okx) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	//
@@ -10347,7 +10350,7 @@ func (this *Okx) ParseBorrowRateHistories(response []any, codes any, since any, 
 	for i := 0; i < len(response); i++ {
 		var item, _ = response[i].(map[string]any)
 		var code *string = this.SafeCurrencyCode(this.SafeString(item, "ccy"))
-		if (code != nil) && ((IsEqual(codes, nil)) || this.InArray(code, codes)) {
+		if (code != nil) && ((codes == nil) || this.InArray(code, codes)) {
 			if _, ok := borrowRateHistories[*code]; !ok {
 				borrowRateHistories[*code] = []any{}
 			}
@@ -10574,12 +10577,12 @@ func (this *Okx) modifyMarginHelperBody(ch chan AsyncResult[MarginModification],
 		entry = map[string]any{}
 	}
 	var errorCode *string = this.SafeString(response, "code")
-	var ternaryStr776622 string = "failed"
+	var ternaryStr777122 string = "failed"
 	if errorCode != nil && *errorCode == "0" {
-		ternaryStr776622 = "ok"
+		ternaryStr777122 = "ok"
 	}
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(entry, market), map[string]any{
-		"status": ternaryStr776622,
+		"status": ternaryStr777122,
 	}))}
 	return nil
 }
@@ -12455,14 +12458,14 @@ func (this *Okx) closePositionBody(ch chan AsyncResult[Order], symbol string, op
 	var data []any
 	data, _ = response["data"].([]any)
 
-	var dataDict915332 map[string]any
+	var dataDict915832 map[string]any
 	if len(data) > 0 {
-		dataDict915332, _ = data[0].(map[string]any)
+		dataDict915832, _ = data[0].(map[string]any)
 	}
-	if dataDict915332 == nil {
-		dataDict915332 = map[string]any{}
+	if dataDict915832 == nil {
+		dataDict915832 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict915332, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict915832, market)}
 	return nil
 }
 

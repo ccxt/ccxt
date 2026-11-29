@@ -383,7 +383,7 @@ func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[any
 		this.CleanUnsubscription(ccxt.AsClient(client), subHash, "unsubscribe::"+*subHash)
 	}
 	this.CleanCache(subscription)
-	if !ccxt.IsEqual(request, nil) {
+	if request != nil {
 		// the connection is open, the callers get the client from ibkrConnect ()
 
 		r := <-client.SendAsync(request)
@@ -598,7 +598,7 @@ func (this *Interactivebrokers) ibkrWatchMarketDataBody(ch chan ccxt.AsyncResult
 			"symbol": market["symbol"],
 		}, query)
 
-		r2 := <-this.IbkrSubscribeAsync(client, ccxt.GetValue(messageHashes, i), request, subscription)
+		r2 := <-this.IbkrSubscribeAsync(client, messageHashes[i], request, subscription)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -973,13 +973,14 @@ func (this *Interactivebrokers) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool],
 	}
 	url := r1.Value
 	var client ccxt.ClientInterface = this.Client(url)
-	var subHashes []string = []string{"ohlcv::" + unifiedSymbol + "::" + timeframe, "smh::" + historyMarketId + "::" + timeframe}
+	var candlesHash string = "ohlcv::" + unifiedSymbol + "::" + timeframe
+	var seedHash string = "smh::" + historyMarketId + "::" + timeframe
 	var subscription map[string]any = map[string]any{
 		"topic":                "ohlcv",
 		"symbolsAndTimeframes": []any{[]any{unifiedSymbol, timeframe}},
 	}
 
-	r2 := <-this.IbkrUnsubscribeAsync(client, subHashes, nil, subscription)
+	r2 := <-this.IbkrUnsubscribeAsync(client, []any{candlesHash, seedHash}, nil, subscription)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1082,7 +1083,7 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 		cache, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
 	}
 	for i := 0; i < len(sorted); i++ {
-		cache.Append(ccxt.DerefScalar(sorted[i]))
+		cache.Append(sorted[i])
 	}
 	client.Resolve(cache, "ohlcv::"+*symbol+"::"+*timeframe)
 }
@@ -1573,9 +1574,9 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			var snapshot []any = ccxt.MapSliceToList(r2.Value)
+			var snapshot []map[string]any = r2.Value
 			for i := 0; i < len(snapshot); i++ {
-				var rawOrder any = ccxt.GetValue(snapshot, i)
+				var rawOrder map[string]any = snapshot[i]
 				var orderId *string = this.SafeString(rawOrder, "orderId")
 				if orderId != nil {
 					rawOrders[*orderId] = rawOrder
@@ -1654,9 +1655,9 @@ func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes104215 := r1.Value
+	retRes104315 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes104215.(type) {
+	switch resolvedBox := retRes104315.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:
@@ -1861,9 +1862,9 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes117015 := r1.Value
+	retRes117115 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes117015.(type) {
+	switch resolvedBox := retRes117115.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:
@@ -2082,8 +2083,10 @@ func (this *Interactivebrokers) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool
 	var client ccxt.ClientInterface = this.Client(url)
 	this.Balance = map[string]any{}
 	var emptyArgs string = "{}" // a separate literal, the php transpiler turns '+{}' into '+array()'
+	ledgerHashStr := "sld::" + accountId
+	var ledgerHash *string = &ledgerHashStr
 
-	r1 := <-this.IbkrUnsubscribeAsync(client, []any{"balance", "sld::" + accountId}, "uld+"+accountId+"+"+emptyArgs, query)
+	r1 := <-this.IbkrUnsubscribeAsync(client, []any{"balance", ledgerHash}, "uld+"+accountId+"+"+emptyArgs, query)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}

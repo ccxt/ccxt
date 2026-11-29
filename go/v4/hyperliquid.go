@@ -1338,9 +1338,7 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[Balances], optiona
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var shouldRefresh bool = (this.SafeString2(params, "user", "address") != nil) && (this.SafeBool(params, "enableUnifiedMargin") == nil)
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchBalance", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchBalance", params)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchBalance", nil, paramsPublicAddress)
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("fetchBalance", paramsMarketType)
 	isUnifiedEnabledparamsValuePair := <-this.IsUnifiedEnabledAsync("fetchBalance", userAddress, shouldRefresh, paramsMarginMode)
@@ -2077,9 +2075,7 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol st
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchTrades", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchTrades", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -2669,9 +2665,11 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 	var publicAddress any = nil
 	var paramsPublicAddress map[string]any = map[string]any{}
 	if address == nil {
-		publicAddressparamsPublicAddressVariable := this.HandlePublicAddress("isUnifiedEnabled", params)
-		publicAddress = GetValue(publicAddressparamsPublicAddressVariable, 0)
-		paramsPublicAddress = MapTyped(publicAddressparamsPublicAddressVariable[1])
+		var publicAddressPtr *string = nil
+		publicAddressPtr, paramsPublicAddress = this.HandlePublicAddress("isUnifiedEnabled", params)
+		if publicAddressPtr != nil {
+			publicAddress = *publicAddressPtr
+		}
 	}
 	var userAddress any
 	if address != nil {
@@ -2694,7 +2692,7 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 		return nil
 	}()
 	var enableUnifiedMargin any = enableUnifiedMarginOption
-	if IsEqual(enableUnifiedMargin, nil) || (shouldRefresh == true) {
+	if (enableUnifiedMargin == nil) || (shouldRefresh == true) {
 		var request map[string]any = map[string]any{
 			"type": "userAbstraction",
 			"user": userAddress,
@@ -2745,7 +2743,7 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 		this.Options["enableUnifiedMargin"] = enableUnifiedMargin // cache this for future calls
 	}
 
-	ch <- AsyncResult[MapPair[any]]{Value: MapPair[any]{V: enableUnifiedMargin, P: MapTyped(paramsEnableUnifiedMargin)}}
+	ch <- AsyncResult[MapPair[any]]{Value: MapPair[any]{V: enableUnifiedMargin, P: paramsEnableUnifiedMargin}}
 	return nil
 }
 
@@ -2769,9 +2767,7 @@ func (this *Hyperliquid) setUserAbstractionBody(ch chan AsyncResult[map[string]a
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("setUserAbstraction", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("setUserAbstraction", params)
 	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var typeVar *string = this.SafeString(paramsPublicAddress, "type", "userSetAbstraction")
@@ -2836,9 +2832,7 @@ func (this *Hyperliquid) enableUserDexAbstractionBody(ch chan AsyncResult[map[st
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("enableUserDexAbstraction", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("enableUserDexAbstraction", params)
 	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var typeVar *string = this.SafeString(paramsPublicAddress, "type", "userDexAbstraction")
@@ -4509,9 +4503,7 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchOpenOrders", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchOpenOrders", params)
 	method, paramsMethod := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders")
 	if this.Markets == nil {
 
@@ -4734,9 +4726,7 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchOrders", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchOrders", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -4840,9 +4830,7 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[Order], id string, o
 	_ = params
 	var userAddress *string = nil
 	var params2 map[string]any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchOrder", params)
-	userAddress = SafeStringPtr(userAddressparams2Variable[0])
-	params2 = MapTyped(userAddressparams2Variable[1])
+	userAddress, params2 = this.HandlePublicAddress("fetchOrder", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -5165,9 +5153,7 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optiona
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchMyTrades", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchMyTrades", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -5374,9 +5360,7 @@ func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidati
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchMyLiquidations", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchMyLiquidations", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -5582,9 +5566,7 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[[]Position], opt
 			panic(r.Err)
 		}
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchPositions", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchPositions", params)
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	var request map[string]any = map[string]any{
 		"type": "clearinghouseState",
@@ -6019,9 +6001,7 @@ func (this *Hyperliquid) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol
 	if !(market["swap"] == true) {
 		panic(NotSupported(this.Id + " fetchLeverage() supports swap markets only"))
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchLeverage", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchLeverage", params)
 	var request map[string]any = map[string]any{
 		"type": "activeAssetData",
 		"user": userAddress,
@@ -6401,9 +6381,7 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 	// subAccountTransfer and subAccountSpotTransfer are rejected with "Action disabled when
 	// unified account is active", a unified account has to move balances with sendAsset instead
 	transferMethod, paramsMethod := this.HandleOptionStringAndParams(params, "transfer", "method")
-	masterAddressparamsAddressVariable := this.HandlePublicAddress("transfer", paramsMethod)
-	var masterAddress *string = SafeStringPtr(masterAddressparamsAddressVariable[0])
-	var paramsAddress map[string]any = MapTyped(masterAddressparamsAddressVariable[1])
+	masterAddress, paramsAddress := this.HandlePublicAddress("transfer", paramsMethod)
 	var query any = paramsAddress
 	var useSendAsset bool = (transferMethod != nil && *transferMethod == "sendAsset")
 	if transferMethod == nil {
@@ -6730,9 +6708,7 @@ func (this *Hyperliquid) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInter
 			panic(r.Err)
 		}
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchTradingFee", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchTradingFee", params)
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"type": "userFees",
@@ -6873,9 +6849,7 @@ func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], opt
 	}
 	var userAddress *string = nil
 	var params2 map[string]any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchLedger", params)
-	userAddress = SafeStringPtr(userAddressparams2Variable[0])
-	params2 = MapTyped(userAddressparams2Variable[1])
+	userAddress, params2 = this.HandlePublicAddress("fetchLedger", params)
 	var request map[string]any = map[string]any{
 		"type": "userNonFundingLedgerUpdates",
 		"user": userAddress,
@@ -7002,9 +6976,7 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[[]Transaction], o
 	}
 	var userAddress *string = nil
 	var params2 map[string]any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchDepositsWithdrawals", params)
-	userAddress = SafeStringPtr(userAddressparams2Variable[0])
-	params2 = MapTyped(userAddressparams2Variable[1])
+	userAddress, params2 = this.HandlePublicAddress("fetchDepositsWithdrawals", params)
 	var request map[string]any = map[string]any{
 		"type": "userNonFundingLedgerUpdates",
 		"user": userAddress,
@@ -7103,9 +7075,7 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 	}
 	var userAddress *string = nil
 	var params2 map[string]any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchDepositsWithdrawals", params)
-	userAddress = SafeStringPtr(userAddressparams2Variable[0])
-	params2 = MapTyped(userAddressparams2Variable[1])
+	userAddress, params2 = this.HandlePublicAddress("fetchDepositsWithdrawals", params)
 	var request map[string]any = map[string]any{
 		"type": "userNonFundingLedgerUpdates",
 		"user": userAddress,
@@ -7320,9 +7290,7 @@ func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHi
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchFundingHistory", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchFundingHistory", params)
 	var request map[string]any = map[string]any{
 		"user": userAddress,
 		"type": "userFunding",
@@ -8023,8 +7991,13 @@ func (this *Hyperliquid) fetchApprovedBuildersBody(ch chan AsyncResult[any], opt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var userAddress *string = this.SafeString(this.HandlePublicAddress("fetchApprovedBuilders", params), 0)
-	var paramsPublicAddress map[string]any = this.SafeDictMap(this.HandlePublicAddress("fetchApprovedBuilders", params), 1, map[string]any{})
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchApprovedBuilders", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchApprovedBuilders", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"type": "approvedBuilders",
 		"user": userAddress,
@@ -8119,8 +8092,13 @@ func (this *Hyperliquid) fetchStakingDelegationsBody(ch chan AsyncResult[any], o
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var userAddress *string = this.SafeString(this.HandlePublicAddress("fetchStakingDelegations", params), 0)
-	var paramsPublicAddress map[string]any = this.SafeDictMap(this.HandlePublicAddress("fetchStakingDelegations", params), 1, map[string]any{})
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingDelegations", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingDelegations", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"type": "delegations",
 		"user": userAddress,
@@ -8164,8 +8142,13 @@ func (this *Hyperliquid) fetchStakingSummaryBody(ch chan AsyncResult[any], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var userAddress *string = this.SafeString(this.HandlePublicAddress("fetchStakingSummary", params), 0)
-	var paramsPublicAddress map[string]any = this.SafeDictMap(this.HandlePublicAddress("fetchStakingSummary", params), 1, map[string]any{})
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingSummary", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingSummary", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"type": "delegatorSummary",
 		"user": userAddress,
@@ -8208,8 +8191,13 @@ func (this *Hyperliquid) fetchStakingHistoryBody(ch chan AsyncResult[any], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var userAddress *string = this.SafeString(this.HandlePublicAddress("fetchStakingHistory", params), 0)
-	var paramsPublicAddress map[string]any = this.SafeDictMap(this.HandlePublicAddress("fetchStakingHistory", params), 1, map[string]any{})
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingHistory", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingHistory", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"type": "delegatorHistory",
 		"user": userAddress,
@@ -8259,8 +8247,13 @@ func (this *Hyperliquid) fetchStakingRewardsBody(ch chan AsyncResult[any], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var userAddress *string = this.SafeString(this.HandlePublicAddress("fetchStakingRewards", params), 0)
-	var paramsPublicAddress map[string]any = this.SafeDictMap(this.HandlePublicAddress("fetchStakingRewards", params), 1, map[string]any{})
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingRewards", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingRewards", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"type": "delegatorRewards",
 		"user": userAddress,
@@ -8304,9 +8297,7 @@ func (this *Hyperliquid) fetchAccountsBody(ch chan AsyncResult[[]Account], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchAccounts", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchAccounts", params)
 	var request map[string]any = map[string]any{
 		"type": "subAccounts",
 		"user": userAddress,
@@ -8588,9 +8579,7 @@ func (this *Hyperliquid) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInt
 			panic(r.Err)
 		}
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchBorrowInterest", params)
-	var userAddress *string = SafeStringPtr(userAddressparamsPublicAddressVariable[0])
-	var paramsPublicAddress map[string]any = MapTyped(userAddressparamsPublicAddressVariable[1])
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchBorrowInterest", params)
 	var request map[string]any = map[string]any{
 		"type": "borrowLendUserState",
 		"user": userAddress,
@@ -8736,14 +8725,14 @@ func (this *Hyperliquid) FormatVaultAddress(optionalArgs ...any) *string {
 	}
 	return address
 }
-func (this *Hyperliquid) HandlePublicAddress(methodName string, params any) []any {
+func (this *Hyperliquid) HandlePublicAddress(methodName string, params any) (*string, map[string]any) {
 	userAux, paramsUser := this.HandleOptionStringAndParams2(params, methodName, "user", "subAccountAddress")
 	user, paramsAddress := this.HandleOptionStringAndParams(paramsUser, methodName, "address", userAux)
 	if (user != nil) && (user == nil || *user != "") {
-		return []any{user, paramsAddress}
+		return user, paramsAddress
 	}
 	if this.WalletAddress != "" {
-		return []any{this.WalletAddress, paramsAddress}
+		return &this.WalletAddress, paramsAddress
 	}
 	panic(ArgumentsRequired(this.Id + " " + methodName + "() requires a user parameter inside 'params' or the wallet address set"))
 }
@@ -8923,8 +8912,8 @@ func (this *Hyperliquid) ParseCreateEditOrderArgs(id *string, symbol *string, ty
  */
 func (this *Hyperliquid) InfoList(response any) []any {
 	var result []any = []any{}
-	if _, isArr := response.([]any); isArr {
-		result = ArrayTyped(response)
+	if responseList, isArr := response.([]any); isArr {
+		result = responseList
 	}
 	return result
 }

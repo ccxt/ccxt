@@ -1767,8 +1767,8 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 	//     ]
 	//
 	var responseRows []any = []any{}
-	if _, isArr := response.([]any); isArr {
-		responseRows = ccxt.ArrayTyped(response)
+	if responseList, isArr := response.([]any); isArr {
+		responseRows = responseList
 	}
 	var rawHistory any = this.SafeList(response, "data", this.SafeList(response, "prices", responseRows))
 	var history any = rawHistory

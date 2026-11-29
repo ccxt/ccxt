@@ -409,7 +409,7 @@ func (this *Toobit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 	var messageHashes []any = []any{}
 	var timeframes map[string]any = ccxt.SafeMapTyped(this.Options["ws"], "timeframes")
 	var marketIds []string = []string{}
-	var selectedTimeframe any = ""
+	var selectedTimeframe string = ""
 	for i := 0; i < len(symbolsAndTimeframes); i++ {
 		var data []any = symbolsAndTimeframes[i]
 		var symbolStr string = *this.SafeString(data, 0, "")
@@ -419,18 +419,18 @@ func (this *Toobit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 			marketId = *market.Id
 		}
 		var unfiedTimeframe string = *this.SafeString(data, 1, "1m")
-		var rawTimeframe *string = this.SafeString(timeframes, unfiedTimeframe, unfiedTimeframe)
-		if !ccxt.IsEqual(selectedTimeframe, "") && !ccxt.IsEqual(selectedTimeframe, rawTimeframe) {
+		var rawTimeframe string = *this.SafeString(timeframes, unfiedTimeframe, unfiedTimeframe)
+		if (selectedTimeframe != "") && (selectedTimeframe != rawTimeframe) {
 			panic(ccxt.NotSupported(this.Id + " watchOHLCVForSymbols() only supports a single timeframe for all symbols"))
 		} else {
-			selectedTimeframe = rawTimeframe
+			selectedTimeframe = *this.SafeString(timeframes, unfiedTimeframe, unfiedTimeframe)
 		}
 		marketIds = append(marketIds, marketId)
 		messageHashes = append(messageHashes, "ohlcv::"+symbolStr+"::"+unfiedTimeframe)
 	}
 	var request map[string]any = map[string]any{
 		"symbol": strings.Join(marketIds, ","),
-		"topic":  ccxt.Add("kline_", selectedTimeframe),
+		"topic":  "kline_" + selectedTimeframe,
 		"event":  "sub",
 	}
 	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)

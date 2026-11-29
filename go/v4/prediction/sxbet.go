@@ -3328,8 +3328,8 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
 	}
 	// rows arrive either shaped like one object or like an array of objects - normalize to a list
 	var rows []any = []any{}
-	if ccxt.IsArray(data) {
-		rows = ccxt.ArrayTyped(data)
+	if dataList, isArr := data.([]any); isArr {
+		rows = dataList
 	} else {
 		rows = []any{data}
 	}

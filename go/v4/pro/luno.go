@@ -450,8 +450,8 @@ func (this *Luno) HandleBookDelta(orderbook ccxt.OrderBookInterface, message any
  * @param {string} tradedAmount the traded amount in base currency, as a string
  * @returns {boolean} true if the order was found in this side, false otherwise
  */
-func (this *Luno) ReduceOrderVolume(orderSide any, orderId string, tradedAmount string) bool {
-	var sideLength int = ccxt.GetArrayLength(orderSide)
+func (this *Luno) ReduceOrderVolume(orderSide ccxt.IOrderBookSide, orderId string, tradedAmount string) bool {
+	var sideLength int = ccxt.IOrderBookSide.Len(orderSide)
 	for i := 0; i < sideLength; i++ {
 		var order any = ccxt.GetValue(orderSide, i)
 		var entryId *string = this.SafeString(order, 2)
@@ -461,9 +461,9 @@ func (this *Luno) ReduceOrderVolume(orderSide any, orderId string, tradedAmount 
 			var remainingAmount *string = ccxt.Precise.StringSub(currentAmount, tradedAmount)
 			if ccxt.Precise.StringLe(remainingAmount, "0") {
 				// fully filled, storing a zero amount deletes the order
-				orderSide.(ccxt.IOrderBookSide).StoreArray([]any{price, 0, orderId})
+				orderSide.StoreArray([]any{price, 0, orderId})
 			} else {
-				orderSide.(ccxt.IOrderBookSide).StoreArray([]any{price, this.ParseNumber(remainingAmount), orderId})
+				orderSide.StoreArray([]any{price, this.ParseNumber(remainingAmount), orderId})
 			}
 			return true
 		}

@@ -2707,7 +2707,14 @@ func (this *Paradex) HandleBalance(client ccxt.ClientInterface, message map[stri
 		this.Balance = map[string]any{}
 	}
 	var reserved []string = []string{"free", "used", "total"}
-	var keys []string = ccxt.ObjectKeys(balance)
+	var balanceCopy map[string]any = this.Extend(map[string]any{}, balance)
+	var keys []string = nil
+	if balanceCopy != nil {
+		keys = make([]string, 0, len(balanceCopy))
+		for objectKey := range balanceCopy {
+			keys = append(keys, objectKey)
+		}
+	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		if this.InArray(key, reserved) {
@@ -3336,15 +3343,15 @@ func (this *Paradex) ParseSbeOrderBook(frameHex string, blockLength int64, frame
 		return nil
 	}
 	var isSnapshot bool = (pkgType == 0)
-	var ternaryStr230427 string = "d"
+	var ternaryStr230527 string = "d"
 	if isSnapshot {
-		ternaryStr230427 = "s"
+		ternaryStr230527 = "s"
 	}
 	var result map[string]any = map[string]any{
 		"seq_no":          this.SbeReadInt64(frameHex, 16),
 		"market":          this.SafeString(strings, 0),
 		"last_updated_at": this.SbeReadTimestamp(frameHex, 8),
-		"update_type":     ternaryStr230427,
+		"update_type":     ternaryStr230527,
 		"inserts":         []any{},
 		"updates":         []any{},
 		"deletes":         []any{},

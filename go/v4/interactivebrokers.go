@@ -2167,7 +2167,7 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 	var forexCurrencies []any = SafeListTyped(options, "forexCurrencies")
 	var promises []any = []any{}
 	for i := 0; i < len(forexCurrencies); i++ {
-		var fxCurrency any = DerefScalar(forexCurrencies[i])
+		var fxCurrency string = *this.SafeString(forexCurrencies, i, "")
 		var pairsRequest map[string]any = map[string]any{
 			"currency": fxCurrency,
 		}
@@ -2222,7 +2222,7 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 	var cryptoSpotSymbols []any = SafeListTyped(options, "cryptoSpotSymbols")
 	var promises []any = []any{}
 	for i := 0; i < len(cryptoSpotSymbols); i++ {
-		var cryptoSymbol any = DerefScalar(cryptoSpotSymbols[i])
+		var cryptoSymbol string = *this.SafeString(cryptoSpotSymbols, i, "")
 		var searchRequest map[string]any = map[string]any{
 			"symbol":  cryptoSymbol,
 			"secType": "CRYPTO",
@@ -4291,7 +4291,7 @@ func (this *Interactivebrokers) fetchAccountsBody(ch chan AsyncResult[[]Account]
 	}
 	var accounts []any = []any{}
 	for i := 0; i < len(portfolioAccounts); i++ {
-		accounts = append(accounts, this.ParseAccount(this.Extend(map[string]any{}, GetValue(portfolioAccounts, i))))
+		accounts = append(accounts, this.ParseAccount(this.Extend(map[string]any{}, portfolioAccounts[i])))
 	}
 
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(accounts)}

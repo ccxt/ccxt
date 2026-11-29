@@ -903,7 +903,7 @@ func (this *Lighter) HandleTrades(client ccxt.ClientInterface, message map[strin
 	var dataLength int = len(data)
 	for i := 0; i < dataLength; i++ {
 		var iReversed int64 = this.ParseToInt((dataLength - 1) - i)
-		var trade map[string]any = this.ParseWsTrade(ccxt.GetValue(data, iReversed), market)
+		var trade map[string]any = this.ParseWsTrade(data[iReversed], market)
 		stored.Append(trade)
 	}
 	var messageHash string = this.GetMessageHash("trade", symbol)
@@ -2231,7 +2231,7 @@ func (this *Lighter) HandleUnSubscription(client ccxt.ClientInterface, message m
 		this.HandleAllOrdersUnSubscription(client)
 	}
 }
-func (this *Lighter) HandleOrderBookUnSubscription(client ccxt.ClientInterface, marketId any) {
+func (this *Lighter) HandleOrderBookUnSubscription(client ccxt.ClientInterface, marketId *string) {
 	var symbol *string = this.SafeSymbol(marketId)
 	var subMessageHash string = this.GetMessageHash("orderbook", symbol)
 	var messageHash string = "unsubscribe:" + subMessageHash
@@ -2242,8 +2242,8 @@ func (this *Lighter) HandleOrderBookUnSubscription(client ccxt.ClientInterface, 
 		}
 	}
 }
-func (this *Lighter) HandleTickerUnSubscription(client ccxt.ClientInterface, marketId any) {
-	if ccxt.IsEqual(marketId, "all") {
+func (this *Lighter) HandleTickerUnSubscription(client ccxt.ClientInterface, marketId *string) {
+	if marketId != nil && *marketId == "all" {
 		// a ticker hash is served by the one wire channel that created its subscription
 		// record, so sweep by owner instead of by name prefix: a ticker::<symbol> hash
 		// owned by a live market_stats/<marketId> channel must survive this ack. deleting
@@ -2289,7 +2289,7 @@ func (this *Lighter) HandleTickerUnSubscription(client ccxt.ClientInterface, mar
 		}
 	}
 }
-func (this *Lighter) HandleTradesUnSubscription(client ccxt.ClientInterface, marketId any) {
+func (this *Lighter) HandleTradesUnSubscription(client ccxt.ClientInterface, marketId *string) {
 	var symbol *string = this.SafeSymbol(marketId)
 	var subMessageHash string = this.GetMessageHash("trade", symbol)
 	var messageHash string = "unsubscribe:" + subMessageHash
@@ -2310,7 +2310,7 @@ func (this *Lighter) HandleMyTradesUnSubscription(client ccxt.ClientInterface) {
 	}
 	this.CleanCache(myTradesStructure)
 }
-func (this *Lighter) HandleOrdersUnSubscription(client ccxt.ClientInterface, marketId any) {
+func (this *Lighter) HandleOrdersUnSubscription(client ccxt.ClientInterface, marketId *string) {
 	var symbol *string = this.SafeSymbol(marketId)
 	var subMessageHash string = this.GetMessageHash("orders", symbol)
 	var messageHash string = "unsubscribe:" + subMessageHash

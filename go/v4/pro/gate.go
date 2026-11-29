@@ -216,7 +216,7 @@ func (this *Gate) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol
 		panic(r1.Err)
 	}
 
-	r2 := <-this.RequestPrivateAsync(url, request, channel)
+	r2 := <-this.RequestPrivateAsync(url, request, &channel)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -274,7 +274,7 @@ func (this *Gate) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ord
 		panic(r1.Err)
 	}
 
-	r2 := <-this.RequestPrivateAsync(url, request, channel)
+	r2 := <-this.RequestPrivateAsync(url, request, &channel)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -405,7 +405,7 @@ func (this *Gate) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 		"order_id": id,
 	})
 
-	r2 := <-this.RequestPrivateAsync(url, this.Extend(orderRequest, requestParams), channel)
+	r2 := <-this.RequestPrivateAsync(url, this.Extend(orderRequest, requestParams), &channel)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -462,7 +462,7 @@ func (this *Gate) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id strin
 		panic(r1.Err)
 	}
 
-	r2 := <-this.RequestPrivateAsync(url, extendedRequest, channel)
+	r2 := <-this.RequestPrivateAsync(url, extendedRequest, &channel)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -522,7 +522,7 @@ func (this *Gate) fetchOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id stri
 		panic(r1.Err)
 	}
 
-	r2 := <-this.RequestPrivateAsync(url, this.Extend(request, requestParams), channel)
+	r2 := <-this.RequestPrivateAsync(url, this.Extend(request, requestParams), &channel)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -671,7 +671,7 @@ func (this *Gate) fetchOrdersByStatusWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		panic(r1.Err)
 	}
 
-	r2 := <-this.RequestPrivateAsync(url, this.Extend(newRequest, requestParams), channel)
+	r2 := <-this.RequestPrivateAsync(url, this.Extend(newRequest, requestParams), &channel)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -3403,7 +3403,7 @@ func (this *Gate) authenticateBody(ch chan ccxt.AsyncResult[*string], url any, m
 	var authenticated bool = client.SubscriptionSafe(messageHash) != nil
 	if !authenticated {
 
-		r := <-this.RequestPrivateAsync(url, map[string]any{}, channel, messageHash)
+		r := <-this.RequestPrivateAsync(url, map[string]any{}, &channel, messageHash)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3437,12 +3437,12 @@ func (this *Gate) HandleAuthenticationMessage(client ccxt.ClientInterface, messa
 	var future *ccxt.Future = client.GetFutures()[messageHash]
 	future.Resolve(true)
 }
-func (this *Gate) RequestPrivateAsync(url any, reqParams any, channel any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Gate) RequestPrivateAsync(url any, reqParams any, channel *string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.requestPrivateBody(ch, url, reqParams, channel, optionalArgs...)
 	return ch
 }
-func (this *Gate) requestPrivateBody(ch chan ccxt.AsyncResult[any], url any, reqParams any, channel any, optionalArgs ...any) any {
+func (this *Gate) requestPrivateBody(ch chan ccxt.AsyncResult[any], url any, reqParams any, channel *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	requestId := ccxt.GetArg(optionalArgs, 0, nil)
@@ -3470,7 +3470,7 @@ func (this *Gate) requestPrivateBody(ch chan ccxt.AsyncResult[any], url any, req
 		"signature": signature,
 		"req_param": reqParams,
 	}
-	if (ccxt.IsEqual(channel, "spot.order_place")) || (ccxt.IsEqual(channel, "futures.order_place")) {
+	if (channel != nil && *channel == "spot.order_place") || (channel != nil && *channel == "futures.order_place") {
 		payload["req_header"] = map[string]any{
 			"X-Gate-Channel-Id": "ccxt",
 		}
@@ -3508,7 +3508,7 @@ func (this *Gate) subscribePrivateBody(ch chan ccxt.AsyncResult[any], url *strin
 		}
 	}
 	var idArray []any = []any{this.Uid}
-	var noPayload bool = (ccxt.IsEqual(payload, nil))
+	var noPayload bool = (payload == nil)
 	var payloadWithUid []any
 	if noPayload {
 		payloadWithUid = idArray

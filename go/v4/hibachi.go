@@ -2053,7 +2053,7 @@ func (this *Hibachi) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], statu
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	if !IsEqual(status, nil) {
+	if status != nil {
 		request["status"] = status
 	}
 	if since != nil {

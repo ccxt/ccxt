@@ -578,7 +578,7 @@ func (this *Onetrading) HandleBookDeltas(orderbook ccxt.OrderBookInterface, delt
 	//    ]
 	//
 	for i := 0; i < len(deltas); i++ {
-		this.HandleBookDelta(orderbook, ccxt.GetValue(deltas, i))
+		this.HandleBookDelta(orderbook, deltas[i])
 	}
 }
 
@@ -1472,8 +1472,8 @@ func (this *Onetrading) FindTimeframeByGranularity(timeframe map[string]any, opt
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var rowUnit *string = this.SafeString(ccxt.GetValue(timeframesResolved, key), "unit")
-		var rowPeriod *string = this.SafeString(ccxt.GetValue(timeframesResolved, key), "period")
+		var rowUnit *string = this.SafeString(timeframesResolved[key], "unit")
+		var rowPeriod *string = this.SafeString(timeframesResolved[key], "period")
 		if (rowUnit == unit || (rowUnit != nil && unit != nil && *rowUnit == *unit)) && (rowPeriod == period || (rowPeriod != nil && period != nil && *rowPeriod == *period)) {
 			return &key
 		}

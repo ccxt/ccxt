@@ -2322,8 +2322,8 @@ func (this *Polymarket) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	}
 	response := r2.Raw
 	var rawTrades []any
-	if _, isArr := response.([]any); isArr {
-		rawTrades = ccxt.ArrayTyped(response)
+	if responseList, isArr := response.([]any); isArr {
+		rawTrades = responseList
 	} else {
 		rawTrades = ccxt.ArrayTyped(this.SafeList(response, "data", []any{}))
 	}

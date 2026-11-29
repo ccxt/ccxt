@@ -1352,8 +1352,11 @@ func (this *Blofin) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], isPu
 		firstMarket = this.Market(firstSymbol)
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName)
+	if marketType == nil {
+		panic(ccxt.NotSupported(this.Id + " " + callerMethodNameOption + "() could not resolve the market type"))
+	}
 	if marketType == nil || *marketType != "swap" {
-		panic(ccxt.NotSupported(ccxt.Add(ccxt.Add(this.Id+" "+callerMethodNameOption+"() does not support ", marketType), " markets yet")))
+		panic(ccxt.NotSupported(this.Id + " " + callerMethodNameOption + "() does not support " + *marketType + " markets yet"))
 	}
 	var rawSubscriptions []any = []any{}
 	var messageHashes []any = []any{}

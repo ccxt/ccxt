@@ -249,7 +249,7 @@ func AssertSymbol(exchange ccxt.ICoreExchange, skippedProperties any, method any
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var actualSymbol any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var actualSymbol any = DerefScalar(exchange.SafeString(entry, key))
 	if actualSymbol != nil {
 		Assert(IsString(actualSymbol), Add("symbol should be either undefined or a string", logText))
 	}
@@ -270,7 +270,7 @@ func AssertGreater(exchange ccxt.ICoreExchange, skippedProperties any, method an
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var value any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var value any = DerefScalar(exchange.SafeString(entry, key))
 	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
 	if value != nil {
 		Assert(ccxt.Precise.StringGt(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be > "), StringValue(compareTo)), logText))
@@ -283,7 +283,7 @@ func AssertGreaterOrEqual(exchange ccxt.ICoreExchange, skippedProperties any, me
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var value any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var value any = DerefScalar(exchange.SafeString(entry, key))
 	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringGe(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be >= "), StringValue(compareTo)), logText))
@@ -296,7 +296,7 @@ func AssertLess(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var value any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var value any = DerefScalar(exchange.SafeString(entry, key))
 	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringLt(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be < "), StringValue(compareTo)), logText))
@@ -309,7 +309,7 @@ func AssertLessOrEqual(exchange ccxt.ICoreExchange, skippedProperties any, metho
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var value any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var value any = DerefScalar(exchange.SafeString(entry, key))
 	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringLe(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be <= "), StringValue(compareTo)), logText))
@@ -322,7 +322,7 @@ func AssertEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any,
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var value any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var value any = DerefScalar(exchange.SafeString(entry, key))
 	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringEq(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be equal to "), StringValue(compareTo)), logText))
@@ -334,7 +334,7 @@ func AssertUnifiedNetworkCode(exchange ccxt.ICoreExchange, skippedProperties any
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var unifiedCode any = ccxt.DerefScalar(exchange.SafeString(exchange.GetNetworkAliases(), networkCode, networkCode))
+	var unifiedCode any = DerefScalar(exchange.SafeString(exchange.GetNetworkAliases(), networkCode, networkCode))
 	Assert((unifiedCode == networkCode), Add(Add(Add(Add("network code ", networkCode), " is an alias, expected the unified code "), unifiedCode), logText))
 }
 func AssertNonEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
@@ -344,7 +344,7 @@ func AssertNonEqual(exchange ccxt.ICoreExchange, skippedProperties any, method a
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var value any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var value any = DerefScalar(exchange.SafeString(entry, key))
 	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
 	if value != nil {
 		Assert(!ccxt.Precise.StringEq(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected not to be equal to "), StringValue(compareTo)), logText))
@@ -604,8 +604,8 @@ func AssertOrderState(exchange ccxt.ICoreExchange, skippedProperties any, method
 	// note, `strictCheck` is `true` only from "fetchOrder" cases
 	var logText any = LogTemplate(exchange, method, order)
 	var msg *string = SafeStringPtr(Add(Add(Add("order should be ", AssertedStatus), ", but it was not Asserted"), logText))
-	var filled any = ccxt.DerefScalar(exchange.SafeString(order, "filled"))
-	var amount any = ccxt.DerefScalar(exchange.SafeString(order, "amount"))
+	var filled any = DerefScalar(exchange.SafeString(order, "filled"))
+	var amount any = DerefScalar(exchange.SafeString(order, "amount"))
 	// shorthand variables
 	var statusUndefined bool = (IsEqual(GetValue(order, "status"), nil))
 	var statusOpen bool = (IsEqual(GetValue(order, "status"), "open"))
@@ -767,7 +767,7 @@ func AssertRoundMinuteTimestamp(exchange ccxt.ICoreExchange, skippedProperties a
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	var ts any = ccxt.DerefScalar(exchange.SafeString(entry, key))
+	var ts any = DerefScalar(exchange.SafeString(entry, key))
 	Assert(IsEqual(ccxt.Precise.StringMod(ts, "60000"), "0"), Add("timestamp should be a multiple of 60 seconds (1 minute)", logText))
 }
 func DeepEqual(exchange ccxt.ICoreExchange, a any, b any) any {

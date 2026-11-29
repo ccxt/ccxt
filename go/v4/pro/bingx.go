@@ -1089,7 +1089,7 @@ func (this *Bingx) HandleOHLCV(client ccxt.ClientInterface, message map[string]a
 		stored, _ = this.Ohlcvs[symbol][*unifiedTimeframe].(ccxt.WsArrayCache)
 	}
 	for i := 0; i < len(candles); i++ {
-		var candle any = ccxt.GetValue(candles, i)
+		var candle any = candles[i]
 		var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(candle, market))
 		stored.Append(parsed)
 	}
@@ -1142,13 +1142,16 @@ func (this *Bingx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 	}
 	var market map[string]any = this.Market(&symbol)
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("watchOHLCV", market, params)
+	if marketType == nil {
+		panic(ccxt.BadRequest(this.Id + " watchOHLCV could not resolve the market type"))
+	}
 	subType, paramsSubType := this.HandleSubTypeAndParams("watchOHLCV", market, paramsMarketType, "linear")
 	var url *string = this.SafeString(this.UrlsApi["ws"], marketType)
 	if marketType != nil && *marketType == "swap" {
 		url = this.SafeString(this.UrlsApi["ws"], subType)
 	}
 	if url == nil {
-		panic(ccxt.BadRequest(ccxt.Add(ccxt.Add(this.Id+" watchOHLCV is not supported for ", marketType), " markets.")))
+		panic(ccxt.BadRequest(this.Id + " watchOHLCV is not supported for " + *marketType + " markets."))
 	}
 	var options map[string]any = ccxt.SafeMapTyped(this.Options, marketType)
 	var timeframes, _ = options["timeframes"].(map[string]any)
@@ -1553,7 +1556,7 @@ func (this *Bingx) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opt
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r3.Value)}
 	return nil
 }
-func (this *Bingx) SetBalanceCache(client ccxt.ClientInterface, typeVar string, subType any, subscriptionHash string, params any) {
+func (this *Bingx) SetBalanceCache(client ccxt.ClientInterface, typeVar string, subType *string, subscriptionHash string, params any) {
 	if client.SubscriptionHas(subscriptionHash) {
 		return
 	}
@@ -1568,12 +1571,12 @@ func (this *Bingx) SetBalanceCache(client ccxt.ClientInterface, typeVar string, 
 		this.Balance[typeVar] = map[string]any{}
 	}
 }
-func (this *Bingx) LoadBalanceSnapshotAsync(client ccxt.ClientInterface, messageHash string, typeVar string, subType any) <-chan ccxt.AsyncResult[bool] {
+func (this *Bingx) LoadBalanceSnapshotAsync(client ccxt.ClientInterface, messageHash string, typeVar string, subType *string) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.loadBalanceSnapshotBody(ch, client, messageHash, typeVar, subType)
 	return ch
 }
-func (this *Bingx) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string, subType any) any {
+func (this *Bingx) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string, subType *string) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 
@@ -2378,7 +2381,7 @@ func (this *Bingx) HandleBalance(client ccxt.ClientInterface, message map[string
 	//     }
 	//
 	var a, _ = message["a"].(map[string]any)
-	var data any = this.SafeList(a, "B", []any{})
+	var data, _ = a["B"].([]any)
 	var timestamp *int64 = this.SafeInteger2(message, "T", "E")
 	var spotUrl *string = this.SafeString(this.UrlsApi["ws"], "spot")
 	var isSpot bool = (spotUrl != nil) && (strings.Index(client.GetUrl(), *spotUrl) == 0)
@@ -2394,7 +2397,7 @@ func (this *Bingx) HandleBalance(client ccxt.ClientInterface, message map[string
 	if typeBalance == nil {
 		typeBalance = map[string]any{}
 	}
-	typeBalance["info"] = data
+	typeBalance["info"] = this.SafeList(a, "B", []any{})
 	if timestamp != nil {
 		typeBalance["timestamp"] = *timestamp
 	} else {
@@ -2405,8 +2408,8 @@ func (this *Bingx) HandleBalance(client ccxt.ClientInterface, message map[string
 	} else {
 		typeBalance["datetime"] = nil
 	}
-	for i := 0; i < ccxt.GetArrayLength(data); i++ {
-		var balance any = ccxt.GetValue(data, i)
+	for i := 0; i < len(data); i++ {
+		var balance any = data[i]
 		var currencyId *string = this.SafeString(balance, "a")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()

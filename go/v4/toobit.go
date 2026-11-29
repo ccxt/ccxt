@@ -3025,8 +3025,8 @@ func (this *Toobit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optional
 	}
 	var ordersList []any = []any{}
 	var responseList []any = []any{}
-	if _, isArr := response.([]any); isArr {
-		responseList = ArrayTyped(response)
+	if responseRows, isArr := response.([]any); isArr {
+		responseList = responseRows
 	}
 	for i := 0; i < len(responseList); i++ {
 		ordersList = append(ordersList, map[string]any{

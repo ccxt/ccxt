@@ -318,11 +318,19 @@ func (this *Hyperliquid) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	var statuses []any = ccxt.SafeListTyped(data, "statuses")
 	var orders []any = []any{}
 	for i := 0; i < len(statuses); i++ {
-		var status any = ccxt.DerefScalar(statuses[i])
-		orders = append(orders, ccxt.OrderToMap(this.SafeOrder(map[string]any{
-			"info":   status,
-			"status": status,
-		})))
+		var statusDict, _ = statuses[i].(map[string]any)
+		if statusDict != nil {
+			orders = append(orders, ccxt.OrderToMap(this.SafeOrder(map[string]any{
+				"info":   statusDict,
+				"status": statusDict,
+			})))
+		} else {
+			var statusText *string = this.SafeString(statuses, i)
+			orders = append(orders, ccxt.OrderToMap(this.SafeOrder(map[string]any{
+				"info":   statusText,
+				"status": statusText,
+			})))
+		}
 	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(orders)}
@@ -1049,9 +1057,7 @@ func (this *Hyperliquid) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	userAddressparamsValueVariable := this.HandlePublicAddress("watchMyTrades", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("watchMyTrades", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -1165,9 +1171,7 @@ func (this *Hyperliquid) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncRes
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	userAddressparamsValueVariable := this.HandlePublicAddress("watchMyLiquidationsForSymbols", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("watchMyLiquidationsForSymbols", params)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()
@@ -1261,9 +1265,7 @@ func (this *Hyperliquid) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], opt
 	if symbol != nil {
 		panic(ccxt.NotSupported(this.Id + " unWatchMyTrades does not support a symbol argument, unWatch from all markets only"))
 	}
-	userAddressparamsValueVariable := this.HandlePublicAddress("unWatchMyTrades", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("unWatchMyTrades", params)
 	var messageHash string = "unsubscribe:myTrades"
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
 	var request map[string]any = map[string]any{
@@ -1981,9 +1983,7 @@ func (this *Hyperliquid) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances
 			panic(r.Err)
 		}
 	}
-	userAddressparamsValueVariable := this.HandlePublicAddress("watchBalance", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("watchBalance", params)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("watchBalance", nil, paramsValue)
 	unifiedResultPair := <-this.IsUnifiedEnabledAsync("watchBalance", userAddress, false, paramsMarketType)
 	if unifiedResultPair.Err != nil {
@@ -2061,9 +2061,7 @@ func (this *Hyperliquid) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool], opti
 		}
 	}
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
-	userAddressparamsValueVariable := this.HandlePublicAddress("unWatchBalance", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("unWatchBalance", params)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("unWatchBalance", nil, paramsValue)
 	unifiedResultPair := <-this.IsUnifiedEnabledAsync("unWatchBalance", userAddress, false, paramsMarketType)
 	if unifiedResultPair.Err != nil {
@@ -2187,11 +2185,11 @@ func (this *Hyperliquid) HandleBalance(client ccxt.ClientInterface, message map[
 		this.HandlePositions(client, message)
 	}
 	for i := 0; i < len(rawBalances); i++ {
-		rawBalancesDict142733, _ := rawBalances[i].(map[string]any)
-		if rawBalancesDict142733 == nil {
-			rawBalancesDict142733 = map[string]any{}
+		rawBalancesDict143533, _ := rawBalances[i].(map[string]any)
+		if rawBalancesDict143533 == nil {
+			rawBalancesDict143533 = map[string]any{}
 		}
-		this.ParseWsBalance(rawBalancesDict142733, account)
+		this.ParseWsBalance(rawBalancesDict143533, account)
 	}
 	if _, ok := this.Balance[account]; !ok {
 		this.Balance[account] = map[string]any{}
@@ -2319,9 +2317,7 @@ func (this *Hyperliquid) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Posi
 			panic(r.Err)
 		}
 	}
-	userAddressparamsValueVariable := this.HandlePublicAddress("watchPositions", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("watchPositions", params)
 	var topic string = "clearinghouseState"
 	var messageHash string = topic + "::positions"
 	var hasSymbols bool = (symbols != nil) && !this.IsEmpty(symbols)
@@ -2459,9 +2455,7 @@ func (this *Hyperliquid) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], op
 	}
 	var messageHash string = "unsubscribe:clearinghouseState"
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
-	userAddressparamsValueVariable := this.HandlePublicAddress("unWatchPositions", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("unWatchPositions", params)
 	var request map[string]any = map[string]any{
 		"method": "unsubscribe",
 		"subscription": map[string]any{
@@ -2526,9 +2520,7 @@ func (this *Hyperliquid) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 			panic(r.Err)
 		}
 	}
-	userAddressparamsValueVariable := this.HandlePublicAddress("watchOrders", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("watchOrders", params)
 	var market map[string]any = nil
 	var messageHash string = "order"
 	if symbol != nil {
@@ -2615,9 +2607,7 @@ func (this *Hyperliquid) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optio
 	}
 	var messageHash string = "unsubscribe:order"
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
-	userAddressparamsValueVariable := this.HandlePublicAddress("unWatchOrders", params)
-	var userAddress *string = ccxt.SafeStringPtr(userAddressparamsValueVariable[0])
-	var paramsValue map[string]any = ccxt.MapTyped(userAddressparamsValueVariable[1])
+	userAddress, paramsValue := this.HandlePublicAddress("unWatchOrders", params)
 	var request map[string]any = map[string]any{
 		"method": "unsubscribe",
 		"subscription": map[string]any{

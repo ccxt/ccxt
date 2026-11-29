@@ -1801,10 +1801,7 @@ func (this *Polymarket) CreateOrderRequest(market map[string]any, typeVar *strin
 	var instrumentId int64 = this.ParseToInt(market["id"])
 	var isBuy bool = (side != nil && *side == "buy")
 	var quantity *string = this.AmountToPrecision(symbol, amount)
-	var priceString *string = nil
-	if price != nil {
-		priceString = this.PriceToPrecision(symbol, price)
-	}
+	var priceString *string = this.PriceToPrecision(symbol, price)
 	var reduceOnlyValue any
 	if reduceOnly != nil && *reduceOnly {
 		reduceOnlyValue = true
@@ -1814,8 +1811,21 @@ func (this *Polymarket) CreateOrderRequest(market map[string]any, typeVar *strin
 	// the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
 	// trigger - undefined entries are removed and later entries shift left,
 	// the venue rebuilds the same compact array from the body to verify
-	var row []any = []any{instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId}
-	var signable []any = this.CompactSignable(row)
+	var signable []any = []any{instrumentId, isBuy}
+	if priceString != nil {
+		signable = append(signable, *priceString)
+	}
+	if quantity != nil {
+		signable = append(signable, *quantity)
+	}
+	signable = append(signable, tif)
+	signable = append(signable, postOnly)
+	if reduceOnlyValue != nil {
+		signable = append(signable, reduceOnlyValue)
+	}
+	if clientOrderId != nil {
+		signable = append(signable, *clientOrderId)
+	}
 	var entry map[string]any = map[string]any{
 		"iid": instrumentId,
 		"buy": isBuy,
@@ -2494,7 +2504,7 @@ func (this *Polymarket) ParseOrder(order map[string]any, optionalArgs ...any) Or
 			takeProfitPrice = triggerValue
 		}
 	}
-	var literal174931 map[string]any = map[string]any{
+	var literal175931 map[string]any = map[string]any{
 		"info":                order,
 		"id":                  this.SafeString2(order, "order_id", "oid"),
 		"clientOrderId":       this.SafeString2(order, "client_order_id", "coid"),
@@ -2522,12 +2532,12 @@ func (this *Polymarket) ParseOrder(order map[string]any, optionalArgs ...any) Or
 		"trades":              nil,
 	}
 	if stopLossPrice != nil {
-		literal174931["stopLossPrice"] = *stopLossPrice
+		literal175931["stopLossPrice"] = *stopLossPrice
 	}
 	if takeProfitPrice != nil {
-		literal174931["takeProfitPrice"] = *takeProfitPrice
+		literal175931["takeProfitPrice"] = *takeProfitPrice
 	}
-	return this.SafeOrder(literal174931, marketResolved)
+	return this.SafeOrder(literal175931, marketResolved)
 }
 
 /**
@@ -3713,11 +3723,11 @@ func (this *Polymarket) setMarginModeBody(ch chan AsyncResult[map[string]any], m
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes251915 map[string]any = r.Value
-	if retRes251915 == nil {
+	var retRes252915 map[string]any = r.Value
+	if retRes252915 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes251915}
+		ch <- AsyncResult[map[string]any]{Value: retRes252915}
 	}
 	return nil
 }
@@ -3821,11 +3831,11 @@ func (this *Polymarket) addMarginBody(ch chan AsyncResult[map[string]any], symbo
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes258215 map[string]any = r.Value
-	if retRes258215 == nil {
+	var retRes259215 map[string]any = r.Value
+	if retRes259215 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes258215}
+		ch <- AsyncResult[map[string]any]{Value: retRes259215}
 	}
 	return nil
 }
@@ -3855,11 +3865,11 @@ func (this *Polymarket) reduceMarginBody(ch chan AsyncResult[map[string]any], sy
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes259615 map[string]any = r.Value
-	if retRes259615 == nil {
+	var retRes260615 map[string]any = r.Value
+	if retRes260615 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes259615}
+		ch <- AsyncResult[map[string]any]{Value: retRes260615}
 	}
 	return nil
 }
@@ -4089,24 +4099,6 @@ func (this *Polymarket) signPerpsOpBody(ch chan AsyncResult[map[string]any], sig
 	ch <- AsyncResult[map[string]any]{Value: envelope}
 	return nil
 }
-
-/**
- * @method
- * @ignore
- * @name polymarket#compactSignable
- * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
- * @param {any[]} row the positional array to compact
- * @returns {any[]} the compacted array
- */
-func (this *Polymarket) CompactSignable(row []any) []any {
-	var result []any = []any{}
-	for i := 0; i < len(row); i++ {
-		if DerefScalar(row[i]) != nil {
-			result = append(result, DerefScalar(row[i]))
-		}
-	}
-	return result
-}
 func (this *Polymarket) PriceToPrecision(symbol *string, price any) *string {
 	if IsEqual(price, nil) {
 		return nil
@@ -4213,16 +4205,16 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			headersResolved["POLYMARKET-SECRET"] = this.SafeString(credentials, "secret")
 		}
 	}
-	var literal287315 map[string]any = map[string]any{
+	var literal286515 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersResolved,
 	}
 	if bodyResolved != nil {
-		literal287315["body"] = *bodyResolved
+		literal286515["body"] = *bodyResolved
 	}
-	return literal287315
+	return literal286515
 }
 func (this *Polymarket) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {

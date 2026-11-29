@@ -4052,7 +4052,7 @@ func (this *Nado) CreateOrderAppendix(isTriggerOrder bool, optionalArgs ...any) 
 func (this *Nado) CreateSubaccount(walletAddress any, optionalArgs ...any) string {
 	subaccount := GetArg(optionalArgs, 0, "default")
 	_ = subaccount
-	if IsEqual(walletAddress, nil) {
+	if walletAddress == nil {
 		panic(ArgumentsRequired(this.Id + " createSubaccount() requires walletAddress"))
 	}
 	var subaccountName any

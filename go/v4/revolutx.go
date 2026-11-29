@@ -1499,7 +1499,7 @@ func (this *Revolutx) CreateTriggerLegRequest(symbol string, typeVar string, pri
 	}
 	var legPrice *string = this.SafeString(leg, "price")
 	if (legPrice == nil) && (typeVar == "limit") {
-		if !singleLeg || (IsEqual(price, nil)) {
+		if !singleLeg || (price == nil) {
 			panic(ArgumentsRequired(this.Id + " createOrder() limit TP/SL legs require a price, pass it as params.stopLoss.price and params.takeProfit.price when both legs are set"))
 		}
 		legPrice = this.NumberToString(price)

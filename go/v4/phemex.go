@@ -1352,19 +1352,36 @@ func (this *Phemex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	//     }
 	//
 	var v2ProductsData, _ = v2Products["data"].(map[string]any)
-	var products any = this.SafeList(v2ProductsData, "products", []any{})
-	var perpetualProductsV2 []any = this.SafeListSlice(v2ProductsData, "perpProductsV2", []any{})
-	products = this.ArrayConcat(products, perpetualProductsV2)
-	var riskLimitsV1 []any = this.SafeListSlice(v2ProductsData, "riskLimits", []any{})
-	var riskLimitsV2 []any = this.SafeListSlice(v2ProductsData, "riskLimitsV2", []any{})
+	var spotProducts []any
+	spotProducts, _ = v2ProductsData["products"].([]any)
+	if spotProducts == nil {
+		spotProducts = []any{}
+	}
+	var perpetualProductsV2 []any
+	perpetualProductsV2, _ = v2ProductsData["perpProductsV2"].([]any)
+	if perpetualProductsV2 == nil {
+		perpetualProductsV2 = []any{}
+	}
+	var products []any = this.ArrayConcat(spotProducts, perpetualProductsV2)
+	var riskLimitsV1 []any
+	riskLimitsV1, _ = v2ProductsData["riskLimits"].([]any)
+	if riskLimitsV1 == nil {
+		riskLimitsV1 = []any{}
+	}
+	var riskLimitsV2 []any
+	riskLimitsV2, _ = v2ProductsData["riskLimitsV2"].([]any)
+	if riskLimitsV2 == nil {
+		riskLimitsV2 = []any{}
+	}
 	var riskLimits []any = this.ArrayConcat(riskLimitsV1, riskLimitsV2)
-	var currencies []any = SafeListTyped(v2ProductsData, "currencies")
+	var currencies []any
+	currencies, _ = v2ProductsData["currencies"].([]any)
 	var riskLimitsById map[string]any = this.IndexBy(riskLimits, "symbol")
 	var v1ProductsById map[string]any = this.IndexBy(v1ProductsData, "symbol")
 	var currenciesByCode map[string]any = this.IndexBy(currencies, "currency")
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(products); i++ {
-		var market any = GetValue(products, i)
+	for i := 0; i < len(products); i++ {
+		var market any = products[i]
 		var typeVar *string = this.SafeStringLower(market, "type")
 		if (typeVar != nil && *typeVar == "perpetual") || (typeVar != nil && *typeVar == "perpetualv2") || (typeVar != nil && *typeVar == "perpetualpilot") {
 			var id *string = this.SafeString(market, "symbol")
@@ -3990,8 +4007,8 @@ func (this *Phemex) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	}
 	var data any = this.SafeValue(response, "data", map[string]any{})
 	var order any = data
-	if _, isArr := data.([]any); isArr {
-		var numOrders int = GetArrayLength(data)
+	if dataList, isArr := data.([]any); isArr {
+		var numOrders int = len(dataList)
 		if numOrders < 1 {
 			if clientOrderId != nil {
 				panic(OrderNotFound(this.Id + " fetchOrder() " + *symbol + " order with clientOrderId " + *clientOrderId + " not found"))

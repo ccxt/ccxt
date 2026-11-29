@@ -2745,7 +2745,7 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 				"info":   map[string]any{},
 			})))
 		} else {
-			trades = append(trades, DerefScalar(rawTrades[i]))
+			trades = append(trades, rawTrades[i])
 		}
 	}
 	// as mentioned in #24192 PR, this field is not something consistent/actual

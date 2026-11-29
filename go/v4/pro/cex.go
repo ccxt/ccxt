@@ -315,8 +315,8 @@ func (this *Cex) HandleTradesInner(client ccxt.ClientInterface, message map[stri
 	var market map[string]any = this.Market(symbol)
 	var dataLength int = len(data)
 	for i := 0; i < dataLength; i++ {
-		var index any = (int64(dataLength) - 1) - int64(i)
-		var parsed any = this.ParseWsOldTrade(ccxt.GetValue(data, index), market)
+		var index int64 = (int64(dataLength) - 1) - int64(i)
+		var parsed any = this.ParseWsOldTrade(data[index], market)
 		stored.Append(parsed)
 	}
 	var messageHash string = "trades"

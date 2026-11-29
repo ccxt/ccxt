@@ -3791,8 +3791,8 @@ func (this *Binance) HandleTickersAndBidsAsks(client ccxt.ClientInterface, messa
 	var resolvedMessageHashes []any = []any{}
 	var rawTickers []any = []any{}
 	var newTickers map[string]any = map[string]any{}
-	if ccxt.IsArray(message) {
-		rawTickers = ccxt.ArrayTyped(message)
+	if messageList, isArr := message.([]any); isArr {
+		rawTickers = messageList
 	} else {
 		rawTickers = append(rawTickers, message)
 	}
@@ -4561,8 +4561,8 @@ func (this *Binance) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], opti
 		})
 	}
 	for i := 0; i < len(clients); i++ {
-		var client, _ = clients[i].(map[string]any)
-		var clientSubscriptions, _ = client["subscriptions"].(map[string]any)
+		var clientEntry, _ = clients[i].(map[string]any)
+		var clientSubscriptions, _ = clientEntry["subscriptions"].(map[string]any)
 		var subscriptionKeys []string = nil
 		if clientSubscriptions != nil {
 			subscriptionKeys = make([]string, 0, len(clientSubscriptions))

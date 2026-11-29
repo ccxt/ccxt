@@ -3010,8 +3010,8 @@ func (this *Hyperliquid) CalculateRateLimiterCost(api []string, method string, p
  */
 func (this *Hyperliquid) InfoList(response any) []any {
 	var result []any = []any{}
-	if _, isArr := response.([]any); isArr {
-		result = ccxt.ArrayTyped(response)
+	if responseList, isArr := response.([]any); isArr {
+		result = responseList
 	}
 	return result
 }

@@ -70,11 +70,11 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	var swap *bool = SafeBoolPtr(GetValue(market, "swap"))
 	var future *bool = SafeBoolPtr(GetValue(market, "future"))
 	var option *bool = SafeBoolPtr(GetValue(market, "option"))
-	var index any = ccxt.DerefScalar(exchange.SafeBool(market, "index")) // todo: unify
+	var index any = DerefScalar(exchange.SafeBool(market, "index")) // todo: unify
 	var isIndex bool = (index != nil) && (index == true)
 	var linear *bool = SafeBoolPtr(GetValue(market, "linear"))
 	var inverse *bool = SafeBoolPtr(GetValue(market, "inverse"))
-	var quanto any = ccxt.DerefScalar(exchange.SafeBool(market, "quanto")) // todo: unify
+	var quanto any = DerefScalar(exchange.SafeBool(market, "quanto")) // todo: unify
 	var isQuanto bool = (quanto != nil) && (quanto == true)
 	var isInactiveMarket bool = (GetValue(market, "active") == false)
 	//
@@ -164,7 +164,7 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		// if not spot, any of the below should be true
 		Assert((contract != nil && *contract == true) && ((future != nil && *future == true) || (swap != nil && *swap == true) || (option != nil && *option == true) || (isIndex)), Add("for non-spot markets, any of (future/swap/option/index) should be set", logText))
 	}
-	var contractSize any = ccxt.DerefScalar(exchange.SafeString(market, "contractSize"))
+	var contractSize any = DerefScalar(exchange.SafeString(market, "contractSize"))
 	// contract fields
 	if (contract != nil && *contract == true) && !isInactiveMarket {
 		if isQuanto {
@@ -257,7 +257,7 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 			// max >= 0
 			AssertGreater(exchange, skippedProperties, method, limitEntry, "max", "0")
 			// max >= min
-			var minString any = ccxt.DerefScalar(exchange.SafeString(limitEntry, "min"))
+			var minString any = DerefScalar(exchange.SafeString(limitEntry, "min"))
 			if minString != nil {
 				AssertGreaterOrEqual(exchange, skippedProperties, method, limitEntry, "max", minString)
 			}

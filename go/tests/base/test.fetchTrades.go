@@ -88,7 +88,7 @@ func helperTestFetchTradesSideSequenceBody(ch chan ccxt.AsyncResult[any], exchan
 	for i := 0; i < GetArrayLength(trades); i++ {
 		var trade any = GetValue(trades, i)
 		var ts any = GetValue(trade, "timestamp")
-		var price any = ccxt.DerefScalar(exchange.SafeString(trade, "price"))
+		var price any = DerefScalar(exchange.SafeString(trade, "price"))
 		var side any = GetValue(trade, "side")
 		//
 		var isSameTs bool = IsEqual(ts, lastTs)

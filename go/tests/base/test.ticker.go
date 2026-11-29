@@ -101,10 +101,10 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	//
 	// close price
 	//
-	var lastString any = ccxt.DerefScalar(exchange.SafeString(entry, "last"))
-	var closeString any = ccxt.DerefScalar(exchange.SafeString(entry, "close"))
+	var lastString any = DerefScalar(exchange.SafeString(entry, "last"))
+	var closeString any = DerefScalar(exchange.SafeString(entry, "close"))
 	Assert(((closeString == nil) && (lastString == nil)) || ccxt.Precise.StringEq(lastString, closeString), Add("`last` != `close`", logText))
-	var openPrice any = ccxt.DerefScalar(exchange.SafeString(entry, "open"))
+	var openPrice any = DerefScalar(exchange.SafeString(entry, "open"))
 	//
 	// base & quote volumes
 	//
@@ -120,13 +120,13 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		// volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
 		// far above baseVolume * high), so the spot-derived invariant does not hold there,
 		// see https://github.com/ccxt/ccxt/pull/29563
-		var isInverse any = ccxt.DerefScalar(exchange.SafeBool(market, "inverse", false))
+		var isInverse any = DerefScalar(exchange.SafeBool(market, "inverse", false))
 		if (baseVolume != nil) && (quoteVolume != nil) && (high != nil) && (low != nil) && (!(isInverse == true)) {
 			var baseLow *string = ccxt.Precise.StringMul(baseVolume, low)
 			var baseHigh *string = ccxt.Precise.StringMul(baseVolume, high)
 			// to avoid abnormal long precision issues (like https://discord.com/channels/690203284119617602/1338828283902689280/1338846071278927912 )
 			var mPrecision any = exchange.SafeDict(market, "precision")
-			var amountPrecision any = ccxt.DerefScalar(exchange.SafeString(mPrecision, "amount"))
+			var amountPrecision any = DerefScalar(exchange.SafeString(mPrecision, "amount"))
 			var tolerance string = "1.0001"
 			if amountPrecision != nil {
 				baseLow = ccxt.Precise.StringMul(ccxt.Precise.StringSub(baseVolume, amountPrecision), low)
@@ -161,8 +161,8 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	//
 	// the Manual defines both against open: change is `last - open`, and
 	// percentage is `(change/open) * 100`
-	var changeString any = ccxt.DerefScalar(exchange.SafeString(entry, "change"))
-	var percentageString any = ccxt.DerefScalar(exchange.SafeString(entry, "percentage"))
+	var changeString any = DerefScalar(exchange.SafeString(entry, "change"))
+	var percentageString any = DerefScalar(exchange.SafeString(entry, "percentage"))
 	if (changeString != nil) && (open != nil) && (close != nil) && !(InOp(skippedProperties, "compareChange")) {
 		// the window is the larger of two roundings: float residue on a change
 		// safeTicker derived, which needs a part per million of the price, and an
@@ -210,7 +210,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 	//
 	// vwap
 	//
-	var vwap any = ccxt.DerefScalar(exchange.SafeString(entry, "vwap"))
+	var vwap any = DerefScalar(exchange.SafeString(entry, "vwap"))
 	if vwap != nil {
 		// todo
 		// Assert (high !== undefined, 'vwap is defined, but high is not' + logText);
@@ -225,8 +225,8 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 			Assert((baseVolume != nil), Add("quoteVolume & vwap is defined, but baseVolume is not", logText))
 		}
 	}
-	var askString any = ccxt.DerefScalar(exchange.SafeString(entry, "ask"))
-	var bidString any = ccxt.DerefScalar(exchange.SafeString(entry, "bid"))
+	var askString any = DerefScalar(exchange.SafeString(entry, "ask"))
+	var bidString any = DerefScalar(exchange.SafeString(entry, "bid"))
 	if (askString != nil) && (bidString != nil) && !(InOp(skippedProperties, "spread")) {
 		// greater-or-equal: a locked book (bid == ask) is legitimate on thin markets, only a crossed book (ask < bid) is anomalous
 		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "ask", exchange.SafeString(entry, "bid"))
@@ -240,15 +240,15 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		var lastPriceIsBetween bool = ccxt.Precise.StringGe(lastString, medianLow) && ccxt.Precise.StringLe(lastString, medianHigh)
 		Assert(lastPriceIsBetween, Add("last price should be within 1% of the bid/ask median price", logText))
 	}
-	var percentage any = ccxt.DerefScalar(exchange.SafeString(entry, "percentage"))
-	var change any = ccxt.DerefScalar(exchange.SafeString(entry, "change"))
+	var percentage any = DerefScalar(exchange.SafeString(entry, "percentage"))
+	var change any = DerefScalar(exchange.SafeString(entry, "change"))
 	// option markets are exempt from the UPPER percentage/change caps only:
 	// expiry-day convexity makes any finite cap wrong - a formerly-OTM
 	// contract moving into the money legitimately gains 1000x+ (observed: a
 	// paradex call at +109055% on its expiry date, mark price equal to
 	// intrinsic). the floors stay: a long option cannot lose more than its
 	// premium, so percentage >= -100 and change >= -open hold for options too
-	var isOptionMarket any = ccxt.DerefScalar(exchange.SafeBool(market, "option", false))
+	var isOptionMarket any = DerefScalar(exchange.SafeBool(market, "option", false))
 	if !(InOp(skippedProperties, "maxIncrease")) && !isUnrecognizedSymbol {
 		//
 		// percentage
@@ -264,7 +264,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		//
 		// change
 		//
-		var approxValue any = ccxt.DerefScalar(exchange.SafeStringN(entry, []any{"open", "close", "average", "bid", "ask", "vwap", "previousClose"}))
+		var approxValue any = DerefScalar(exchange.SafeStringN(entry, []any{"open", "close", "average", "bid", "ask", "vwap", "previousClose"}))
 		if change != nil {
 			// - should be above -price and (for non-options) below +price*maxIncrease
 			Assert(ccxt.Precise.StringGe(change, ccxt.Precise.StringNeg(approxValue)), Add("change should be above -price ", logText))

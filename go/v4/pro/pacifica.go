@@ -2144,7 +2144,7 @@ func (this *Pacifica) RequestId() int64 {
 	return this.ParseToInt(ts + randomPart)
 }
 func (this *Pacifica) WrapAsPostAction(operationType any, request any) map[string]any {
-	if ccxt.IsEqual(operationType, nil) {
+	if operationType == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + "postAction() requires a \"operationType\" argument!"))
 	}
 	// the venue requires a full uuid v4 request id
