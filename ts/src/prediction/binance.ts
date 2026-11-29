@@ -1353,7 +1353,8 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (position, 'outcomeName');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            outcomeObjResolved = this.safeOutcome (marketName + ':' + outcome);
+            const outcomeKey: string = marketName + ':' + outcome;
+            outcomeObjResolved = this.safeOutcome (outcomeKey);
         }
         const timestamp = this.safeInteger (position, 'createdTime');
         const totalCost = this.parseNumber (this.safeString (position, 'totalCost'));

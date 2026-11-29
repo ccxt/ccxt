@@ -13713,6 +13713,7 @@ function goAddStringLocals (fn: string, masked: string, fileIndex: GoFileAddInde
     goStringPointerLocals (masked, fileIndex).forEach ((n: string) => { out.add ('*' + n); if (goNonNilStringPtr (fn, n) || goAddNonNilProducerPtr (fn, n, fileIndex)) { out.add ('!' + n); } });
     goRowStringLocals (fn, masked, fileIndex).forEach ((n: string) => { out.add (n); });
     goAddIntLocals (masked, fileIndex).forEach ((n: string) => { out.add ('#i:' + n); });
+    goOnceTypedLocals (masked, fileIndex, '\\[\\]string', true).forEach ((n: string) => { out.add ('#s:' + n); });
     return out;
 }
 
@@ -13738,6 +13739,9 @@ function goAddStringLeaf (text: string, masked: string, locals: Set<string>, ove
     const mt = masked.slice (text.length - text.trimStart ().length).trim ();
     if (/^"([^"\\\n]|\\.)*"$/.test (t) || /^`[^`]*`$/.test (t)) { return true; }
     if (/^\w+$/.test (t)) { return locals.has (t); }
+    // an element of a once-declared `[]string` is a string (the index is evaluated natively either way)
+    const element = /^(\w+)\[\w+\]$/.exec (t);
+    if (element !== null) { return locals.has ('#s:' + element[1]); }
     if (goStringAddLeaf (t, mt, locals, overridden)) { return true; }
     const field = t.match (/^this\.(\w+)$/);
     if (field) { return goAddStringFields ().has (field[1]); }
@@ -16812,7 +16816,7 @@ function goStringAddLeaf (t: string, mt: string, locals: Set<string>, overridden
     if (overridden.has (name)) { return deref && sameFile && !overridden.has ('+' + name); }
     if (sameFile) { return true; }
     if (own) { return false; }
-    const baseString = [ 'Ymdhms', 'Uuid5', 'Encode', 'Decode', 'StringToBase64', 'BinaryToBase64', 'ImplodeHostname', 'Json', 'Hmac', 'Urlencode', 'Rawencode', 'Yymmdd', 'Ymd', 'Yyyymmdd', 'Uuid', 'Uuid16', 'Uuid22', 'Uuid2', 'ImplodeParams' ];
+    const baseString = [ 'Ymdhms', 'Uuid5', 'Encode', 'Decode', 'StringToBase64', 'BinaryToBase64', 'ImplodeHostname', 'Json', 'Hmac', 'Urlencode', 'Rawencode', 'Yymmdd', 'Ymd', 'Yyyymmdd', 'Uuid', 'Uuid16', 'Uuid22', 'Uuid2', 'ImplodeParams', 'ReadDhParam' ];
     const basePointer = [ 'SafeString', 'SafeString2', 'SafeStringN', 'SafeStringLower', 'SafeStringLower2', 'SafeStringLowerN', 'SafeStringUpper', 'SafeStringUpper2', 'SafeStringUpperN', 'NumberToString', 'Iso8601' ];
     return deref ? basePointer.indexOf (name) >= 0 : baseString.indexOf (name) >= 0;
 }
@@ -16849,6 +16853,9 @@ function goStringAddLeafSelfTest (ok: SelfTestOk): void {
     ok (g ('\tif s == nil {\n\t\treturn nil\n\t}\n\tfor {\n\t\tx = Add("a", s)\n\t\ts = this.SafeString(p, "j")\n\t}\n').indexOf ('Add("a", s)') >= 0, 'loop write after the read keeps Add');
     ok (g ('\tif s == nil {\n\t\treturn nil\n\t}\n\tvar q any = &s\n\treturn Add("a", s)\n').indexOf ('Add("a", s)') >= 0, 'address taken keeps Add');
     ok (formatGoSource ('selftest.go', 'package ccxt\n\nfunc (this *X) f(s *string) any {\n\treturn Add("a", *s)\n}\n').indexOf ('"a" + *s') >= 0, 'wired through formatGoSource');
+    ok (f ('\treturn Add("0x", this.ReadDhParam(p))\n').indexOf ('return "0x" + this.ReadDhParam(p)') >= 0, 'ReadDhParam is a string');
+    ok (f ('\tvar xs []string = this.G()\n\treturn Add("a", xs[i])\n').indexOf ('return "a" + xs[i]') >= 0, '[]string element is a string');
+    ok (f ('\tvar xs []any = this.G()\n\treturn Add("a", xs[i])\n').indexOf ('Add("a", xs[i])') >= 0, '[]any element keeps Add');
     const acct = 'func (this *X) ParseAccountType(account string) *string {\n\tvar m map[string]any = map[string]any{}\n\treturn this.SafeString(m, account, account)\n}\n\n';
     ok (f ('\tvar a *string = this.ParseAccountType(x)\n\treturn Add("a", a)\n', 'x string', acct).indexOf ('return "a" + *a') >= 0, 'string-defaulted producer derefs');
     ok (f ('\tvar a *string = this.ParseAccountType(x)\n\treturn Add("a", a)\n', 'x string', acct.replace ('account, account)', 'account)')).indexOf ('Add("a", a)') >= 0, 'producer without default keeps Add');
