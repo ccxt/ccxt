@@ -74,11 +74,14 @@ export default class coinbase extends coinbaseRest {
         }
         let market: Market = undefined;
         let messageHash = name;
-        let productIds: Str[] = [];
+        let productIds: string[] = [];
+        const authIds: string[] = [];
         if (symbol !== undefined) {
             market = this.market (symbol);
             messageHash = name + '::' + symbol;
-            productIds = [ this.safeString (market, 'id') ];
+            const marketId = this.safeString (market, 'id', '');
+            productIds = [ marketId ];
+            authIds.push (marketId);
         }
         const url = this.urls['api']['ws'];
         let subscribe = {
@@ -90,7 +93,7 @@ export default class coinbase extends coinbaseRest {
             // 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         };
         if (isPrivate) {
-            subscribe = this.extend (subscribe, this.createWSAuth (name, productIds));
+            subscribe = this.extend (subscribe, this.createWSAuth (name, authIds.join (',')));
         }
         return await this.watch (url, messageHash, subscribe, messageHash);
     }
@@ -117,13 +120,16 @@ export default class coinbase extends coinbaseRest {
         let market: Market = undefined;
         let watchMessageHash = name;
         let unWatchMessageHash = 'unsubscribe:' + name;
-        let productIds: Str[] = [];
+        let productIds: string[] = [];
+        const authIds: string[] = [];
         const subscriptionSymbols: string[] = [];
         if (symbol !== undefined) {
             market = this.market (symbol);
             watchMessageHash = name + '::' + symbol;
             unWatchMessageHash = 'unsubscribe:' + name + '::' + symbol;
-            productIds = [ this.safeString (market, 'id') ];
+            const marketId = this.safeString (market, 'id', '');
+            productIds = [ marketId ];
+            authIds.push (marketId);
             subscriptionSymbols.push (market['symbol']);
         }
         const url = this.urls['api']['ws'];
@@ -141,7 +147,7 @@ export default class coinbase extends coinbaseRest {
             'symbols': subscriptionSymbols,
         };
         if (isPrivate) {
-            message = this.extend (message, this.createWSAuth (name, productIds));
+            message = this.extend (message, this.createWSAuth (name, authIds.join (',')));
         }
         this.options['unSubscription'] = subscription;
         const res = await this.watch (url, unWatchMessageHash, message, unWatchMessageHash, subscription);
@@ -165,14 +171,16 @@ export default class coinbase extends coinbaseRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const productIds: Str[] = [];
+        const productIds: string[] = [];
+        const authIds: string[] = [];
         const messageHashes: string[] = [];
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const marketId = market['id'];
+            const marketId = this.safeString (market, 'id', '');
             productIds.push (marketId);
+            authIds.push (marketId);
             messageHashes.push (name + '::' + symbol);
         }
         const url = this.urls['api']['ws'];
@@ -182,7 +190,7 @@ export default class coinbase extends coinbaseRest {
             'channel': name,
         };
         if (isPrivate) {
-            subscribe = this.extend (subscribe, this.createWSAuth (name, productIds));
+            subscribe = this.extend (subscribe, this.createWSAuth (name, authIds.join (',')));
         }
         return await this.watchMultiple (url, messageHashes, subscribe, messageHashes);
     }
@@ -207,15 +215,17 @@ export default class coinbase extends coinbaseRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const productIds: Str[] = [];
+        const productIds: string[] = [];
+        const authIds: string[] = [];
         const watchMessageHashes: string[] = [];
         const unWatchMessageHashes: string[] = [];
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const marketId = market['id'];
+            const marketId = this.safeString (market, 'id', '');
             productIds.push (marketId);
+            authIds.push (marketId);
             watchMessageHashes.push (name + '::' + symbol);
             unWatchMessageHashes.push ('unsubscribe:' + name + '::' + symbol);
         }
@@ -226,7 +236,7 @@ export default class coinbase extends coinbaseRest {
             'channel': name,
         };
         if (isPrivate) {
-            message = this.extend (message, this.createWSAuth (name, productIds));
+            message = this.extend (message, this.createWSAuth (name, authIds.join (',')));
         }
         const subscription = {
             'messageHashes': unWatchMessageHashes,
@@ -242,13 +252,13 @@ export default class coinbase extends coinbaseRest {
         return res;
     }
 
-    createWSAuth (name: string, productIds: Str[]): Dict {
+    createWSAuth (name: string, productIdsJoined: string): Dict {
         const subscribe: Dict = {};
         const timestamp = this.numberToString (this.seconds ());
         this.checkRequiredCredentials ();
         const isCloudAPiKey = (this.apiKey.indexOf ('organizations/') >= 0) || (this.secret.startsWith ('-----BEGIN'));
         const isV2CloudAPiKey = this.isEddsaApiKey ();
-        const auth = timestamp + name + productIds.join (',');
+        const auth = timestamp + name + productIdsJoined;
         if (!isCloudAPiKey && !isV2CloudAPiKey) {
             subscribe['api_key'] = this.apiKey;
             subscribe['timestamp'] = timestamp;

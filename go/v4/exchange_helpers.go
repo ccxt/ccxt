@@ -941,25 +941,7 @@ func ToString(v any) string {
 	}
 }
 
-func Join(slice any, sep any) string {
-	slice = derefScalar(slice)
-	sep = derefScalar(sep)
-	sepStr := ToString(sep)
-	var strSlice []string
-
-	switch v := slice.(type) {
-	case []string:
-		strSlice = v
-	case []any:
-		strSlice = joinElemStrings(v)
-	default:
-		return ""
-	}
-
-	return strings.Join(strSlice, sepStr)
-}
-
-// joinElemStrings is Join's per-element conversion of a []any (nil for a nil slice)
+// joinElemStrings is the per-element string conversion of a []any (nil for a nil slice)
 func joinElemStrings(v []any) []string {
 	var strSlice []string
 	for _, elem := range v {
@@ -968,8 +950,8 @@ func joinElemStrings(v []any) []string {
 	return strSlice
 }
 
-// joinListValue is the []string Join reads from a list box: nil only where the box itself is nil,
-// the joined elements of a []any / []string, and an empty slice for every kind Join prints as ""
+// joinListValue is the []string read from a list box: nil only where the box itself is nil,
+// the elements of a []any / []string as strings, and an empty slice for every other kind
 func joinListValue(value any) []string {
 	if value == nil {
 		return nil

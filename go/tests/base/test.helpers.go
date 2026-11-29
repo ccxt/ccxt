@@ -507,10 +507,6 @@ func ToString(v interface{}) string {
 	return ccxt.ToString(v)
 }
 
-func Join(slice interface{}, sep interface{}) string {
-	return ccxt.Join(slice, sep)
-}
-
 func Split(str interface{}, sep interface{}) []string {
 	s, ok := str.(string)
 	if !ok {

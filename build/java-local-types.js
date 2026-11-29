@@ -14772,7 +14772,7 @@ export function installJ84j6StringListLocals (transpiler) {
         try { ok = r87j6HeadIsObject (printer, declaration, upto) && j84j6StringListLocal (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + `(${J84J6_STRING_LIST_TYPE}) ` + printed.slice (marker.length);
+        return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + (String (unwrapParens (declaration.initializer).expression.name.text) === 'safeStringList' ? `(${J84J6_STRING_LIST_TYPE}) (java.util.List<?>) ` : `(${J84J6_STRING_LIST_TYPE}) `) + printed.slice (marker.length); // safeStringList is declared List<Object>: its checkcast goes through the wildcard list
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
     const upstreamJoin = printer.printJoinCall.bind (printer);

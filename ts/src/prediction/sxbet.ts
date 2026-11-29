@@ -2729,10 +2729,13 @@ export default class sxbet extends Exchange {
             return undefined;
         }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        const messageList = this.safeList (response, 'message', []);
+        const messageList: Strings = this.safeStringList (response, [ 'message' ]);
         let messageString = this.safeString (response, 'message');
-        if (this.safeString (messageList, 0) !== undefined) {
-            messageString = messageList.join (', ');
+        if (messageList !== undefined) {
+            const messageJoined = messageList.join (', ');
+            if (messageJoined !== '') {
+                messageString = messageJoined;
+            }
         }
         if (messageString === undefined) {
             return undefined;

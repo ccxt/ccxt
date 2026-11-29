@@ -2493,7 +2493,9 @@ export default class gate extends gateRest {
         const messageHash = requestIdResolved;
         const time = this.seconds ();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        const signatureString = [ event, channel, this.json (reqParams), time.toString () ].join ("\n"); // eslint-disable-line quotes
+        const channelString: string = this.safeString ([ channel ], 0, '');
+        const signatureParts: string[] = [ event, channelString, this.json (reqParams), time.toString () ];
+        const signatureString = signatureParts.join ("\n"); // eslint-disable-line quotes
         const signature = this.hmac (this.encode (signatureString), this.encode (this.secret), sha512, 'hex');
         const payload: Dict = {
             'req_id': requestIdResolved,

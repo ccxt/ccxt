@@ -2645,7 +2645,11 @@ export default class interactivebrokers extends Exchange {
         }
         const symbolsNormalized = this.marketSymbols (symbols);
         const [ fields, query ] = this.handleOptionAndParams (params, 'fetchTickers', 'fields') as List;
-        const fieldsString = (fields as string[]).join (',');
+        const fieldsList: Strings = this.safeStringList ([ fields ], [ 0 ]);
+        let fieldsString = '';
+        if (fieldsList !== undefined) {
+            fieldsString = fieldsList.join (',');
+        }
         const readyFields: string[] = [ '31', '84', '86' ];
         const response = await this.ibkrFetchSnapshot (symbolsNormalized, fieldsString, readyFields, query);
         //
@@ -3497,8 +3501,11 @@ export default class interactivebrokers extends Exchange {
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
             const replyId = this.safeString (first, 'id');
-            const messages = this.safeList (first, 'message', []);
-            const message = messages.join (' ');
+            const messages: Strings = this.safeStringList (first, [ 'message' ]);
+            let message = '';
+            if (messages !== undefined) {
+                message = messages.join (' ');
+            }
             if (replyId === undefined) {
                 throw new InvalidOrder (errorPrefix + 'unexpected response: ' + this.json (current));
             }
