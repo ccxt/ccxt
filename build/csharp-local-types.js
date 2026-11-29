@@ -724,7 +724,7 @@ function collectionReturnMethodType (name) { const mapped = CSHARP_COLLECTION_RE
 // Request builders whose declarations do NOT all return the same box: 24 venues' helper builds a request Dictionary while dydx / hitbtc / pacifica / toobit return the [request, pa...
 export const CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION = {
     // the venue-local pagination helpers (bybit / pacifica return the safeList / safeListN `data` local on every path; kraken hands back its `this.safeValue (result, 'withdrawals')` o...
-    'addPaginationCursorToResult': 'List<object>',
+    'addPaginationCursorToResult': [ 'List<object>', 'IList<object>' ],
     // derive (pro): the one declaration returns only its `position` local (IDictionary, safeDict / safePosition joined)
     'handlePositionDelta': 'IDictionary<string, object>',
     'cancelAllOrdersRequest': 'Dictionary<string, object>',
@@ -870,6 +870,11 @@ function arrayParameterIsList (csharp, node) {
     return reference?.kind === ts.SyntaxKind.Parameter && reference.type?.kind === ts.SyntaxKind.ArrayType
         && reference.parent?.kind === ts.SyntaxKind.MethodDeclaration && !csharpParameterIsWritten (csharp, reference.parent, reference);
 }
+// a `List`-annotated parameter whose own call-site proof prints it IList<object> (never rebound): the bare read is that list
+function listAliasParameterIsList (csharp, node) {
+    const reference = resolveReference (csharp, node);
+    return reference?.kind === ts.SyntaxKind.Parameter && reference.type?.getText?.() === 'List' && csharpParameterDecision (csharp, reference) === 'IList<object>';
+}
 function collectionReturnExpressionProves (csharp, expression, mapped) {
     let node = unwrapPassthroughExpression (expression);
     if (mapped === 'string') { return stringReturnExpressionProves (csharp, node); }
@@ -880,7 +885,7 @@ function collectionReturnExpressionProves (csharp, expression, mapped) {
     case ts.SyntaxKind.Identifier: {
         // a List<object> local is already an IList<object> (implicit reference conversion) as is an unwritten `x: T[]` parameter, which the printer declares IList<object>
         const type = identifierType (csharp, node);
-        return type === mapped || (mapped === 'IList<object>' && (type === 'List<object>' || arrayParameterIsList (csharp, node)));
+        return type === mapped || (mapped === 'IList<object>' && (type === 'List<object>' || arrayParameterIsList (csharp, node) || listAliasParameterIsList (csharp, node)));
     }
     case ts.SyntaxKind.CallExpression: return callCollectionReturnType (csharp, node) === mapped || thisCallHandWrittenReturnIs (node, mapped);
     }
@@ -12992,6 +12997,8 @@ export const VENUE_LIST_ARGS = {
     // callers pass IList<object> symbols / List<object> hash locals or literals; no body rebinds them
     'pro:deribit': { 'watchMultipleWrapper': [ 2 ] },
     'pro:backpack': { 'watchPublic': [ 1 ], 'watchPrivate': [ 1 ], 'handleUnsubscriptions': [ 1 ] },
+    // every caller passes its own IList<object> symbols parameter and the body never rebinds it
+    'pro:blofin': { 'watchMultipleWrapper': [ 3 ] },
 };
 // a pro venue parameter that typeVenueListArgs prints `IList<object>` after printing, read unwritten
 function venueListParameterArmType (csharp, arm) {
