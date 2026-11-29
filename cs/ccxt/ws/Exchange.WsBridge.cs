@@ -108,9 +108,9 @@ public partial class BaseExchange
     // map), so a returned slot always holds a ccxt.pro.IOrderBook — the ws transpiler
     // rewrites `this.safeValue(this.orderbooks, symbol)` and `this.orderbooks[symbol]`
     // to these so generated locals can name the type without changing the box.
-    public ccxt.pro.IOrderBook getOrderBook(object orderbooks, object key)
+    public ccxt.pro.IOrderBook getOrderBook(IDictionary<string, object> orderbooks, object key)
     {
-        return getValue(orderbooks, key) as ccxt.pro.IOrderBook;
+        return (orderbooks != null && key is string symbol && orderbooks.TryGetValue(symbol, out var book)) ? book as ccxt.pro.IOrderBook : null;
     }
 
     public ccxt.pro.IOrderBook safeOrderBook(object orderbooks, object key, object defaultValue = null)

@@ -1585,6 +1585,8 @@ const WS_HANDLER_IDICT_MESSAGE: Record<string, string[]> = {
 // handleOrder: every caller passes a dict-typed local (binance messageValue / normalizedOrder, modetrade order / dataDict)
 WS_HANDLER_IDICT_MESSAGE.binance.push ('handleOrder');
 WS_HANDLER_IDICT_MESSAGE.modetrade.push ('handleOrder');
+// handleBalanceWs: only reached through the subscription's `method` slot, which handleMessage invokes with its dict-typed messageValue
+WS_HANDLER_IDICT_MESSAGE.binance.push ('handleBalanceWs');
 // `sign()` / `handleErrors()` parameter types keyed by POSITION (overrides rename parameters; types are invariant), matching the hand-written base Exchange.cs. No `Var` shadow: ev...
 // Methods whose trailing `parameters` is typed `Dictionary<string, object> parameters = null`. C# overrides are invariant on parameter types, so a name is listed only when every d...
 const GLOBAL_WRAPPER_FILE = './cs/ccxt/base/Exchange.Wrappers.cs';

@@ -4847,7 +4847,7 @@ export class BaseExchange {
     setMarketsFromExchange (sourceExchange: BaseExchange) {
         // Validate that both exchanges are of the same type
         if (this.id !== sourceExchange.id) {
-            throw new ArgumentsRequired (this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange['id'] + ')');
+            throw new ArgumentsRequired (this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange.id + ')');
         }
         // Validate that source exchange has loaded markets
         if ((sourceExchange.markets === undefined) || (sourceExchange.markets === null)) {
