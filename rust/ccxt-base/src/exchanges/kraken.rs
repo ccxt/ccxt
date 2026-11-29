@@ -1093,7 +1093,7 @@ impl crate::exchange_generated::ExchangeBase for Kraken {
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_trading_fee" => crate::types::IntoRaw::into_raw(self.fetch_trading_fee(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "find_market_by_altname_or_id" => self.find_market_by_altname_or_id(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "find_market_by_altname_or_id" => self.find_market_by_altname_or_id(args.get(0).and_then(crate::Value::as_text).as_deref()),
                 "get_delisted_market_by_id" => self.get_delisted_market_by_id(args.get(0).and_then(crate::Value::as_text).as_deref()),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
@@ -3185,20 +3185,19 @@ impl Kraken {
         }).await?))
     }
 
-    pub fn find_market_by_altname_or_id(&self, mut id: Value) -> Value {
+    pub fn find_market_by_altname_or_id(&self, id: Option<&str>) -> Value {
         let marketsByAltname: crate::value::Dict = self.safe_dict_k_t(&self.options, "marketsByAltname");
-        if (matches!(&id, Value::Str(__k) if marketsByAltname.contains_key(__k.as_ref()))) {
-            return self.safe_dict(&marketsByAltname, id, &[]);
-        }  else {
-            return crate::types::IntoRaw::into_raw(self.safe_market(id.as_str(), None, &[]));
+        if (id.is_some()) && (matches!(id, Some(__k) if marketsByAltname.contains_key(__k))) {
+            return self.safe_dict(&marketsByAltname, Value::from(id), &[]);
         }
+        return crate::types::IntoRaw::into_raw(self.safe_market(id, None, &[]));
 
     Value::Null
 }
 
     pub fn resolve_market_by_altname_or_id(&self, marketId: Option<&str>, optional_args: &[&Value]) -> Value {
         let market = get_arg(optional_args, 0, Value::Null);
-        let foundMarket: Value = self.find_market_by_altname_or_id(Value::from(marketId));
+        let foundMarket: Value = self.find_market_by_altname_or_id(marketId);
         if (foundMarket != Value::Null) {
             return foundMarket;
         }

@@ -1157,10 +1157,10 @@ impl Backpack {
             messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "candles:", (market).symbol).into()), ":").into()), interval.as_deref().unwrap_or("null")).into()));
         }
         }
-        let symboltimeframecandlesVariable = self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[])]).await;
-        let symbol: Option<String> = get_value(&symboltimeframecandlesVariable, &Value::Int(0)).as_str().map(str::to_owned);
-        let timeframe: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(1));
-        let mut candles: Option<crate::pro::cache::Cache> = get_value(&symboltimeframecandlesVariable, &Value::Int(2)).into();
+        let symboltimeframecandlesVariable: Vec<Value> = self.watch_public(Value::from(topics), Value::from(messageHashes), &[self.omit(&query, &["stock", "source"], &[])]).await.as_array().cloned().unwrap_or_default();
+        let symbol: Option<String> = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
+        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_deref(), limit);

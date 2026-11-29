@@ -1800,7 +1800,8 @@ impl Indodax {
         if (since.is_some()) {
             let startTime: Option<String> = self.yyyymmdd(Value::from(since), &[]).as_str().map(str::to_owned);
             request.insert("start".into(), startTime.map(Value::from).unwrap_or(Value::Null));
-            request.insert("end".into(), self.yyyymmdd(Value::Int(self.milliseconds()), &[]));
+            let endMs: i64 = self.milliseconds();
+            request.insert("end".into(), self.yyyymmdd(Value::from(endMs), &[]));
         }
         let __ws_arg_13 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.private_post_trans_history(&[&__ws_arg_13]).await.unwrap_or_default();

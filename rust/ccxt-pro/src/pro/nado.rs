@@ -2672,8 +2672,12 @@ impl Nado {
             let parts: crate::value::List = crate::value::List::new(if let Some(__s) = Some(messageHash) { __s.split(":").map(Value::from).collect() } else { Vec::new() });
             let timeframe: Option<String> = self.safe_string_opt(&parts, Value::Int(1), &[]);
             let symbol: Option<String> = self.safe_string_opt(&parts, Value::Int(2), &[]);
-            if (symbol.is_some()) && (timeframe.is_some()) && (CacheShelves::has(&self.ohlcvs, &symbol)) && (self.ohlcvs.shelf(&symbol).has(&timeframe)) {
-                CacheShelves::forget2(&mut self.ohlcvs, &symbol, &timeframe);
+            if (symbol.is_some()) && (timeframe.is_some()) {
+                if (CacheShelves::has(&self.ohlcvs, &symbol)) {
+                    if (self.ohlcvs.shelf(&symbol).has(&timeframe)) {
+                        CacheShelves::forget2(&mut self.ohlcvs, &symbol, &timeframe);
+                    }
+                }
             }
         }  else if (Value::Int(Some(messageHash).and_then(|__s| __s.find("ticker:")).map(|__i| __i as i64).unwrap_or(-1)).as_f64() == Some(0.0)) {
             let symbol: String = messageHash.to_string().replace("ticker:", "");

@@ -635,7 +635,7 @@ impl crate::exchange_generated::ExchangeBase for Bitopro {
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "insert_missing_candles" => self.insert_missing_candles(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null)),
+                "insert_missing_candles" => self.insert_missing_candles(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_f64).unwrap_or_default()),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_cancel_orders" => crate::Value::Arr(self.parse_cancel_orders(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -1517,13 +1517,13 @@ impl Bitopro {
             limitResolved = self.parse_to_int(crate::runtime::Math::min(&Value::from(limit), &Value::Int(75000)));
         }
         let timeframeInSeconds: i64 = self.parse_timeframe(&timeframe);
+        let timeframeInMilliseconds: i64 = (timeframeInSeconds * 1000);
         let mut alignedSince: Option<i64> = None;
         if (since.is_none()) {
             let toSeconds: i64 = self.seconds();
             request.insert("to".into(), Value::from(toSeconds));
             request.insert("from".into(), Value::from((if let Some(__r) = ((if let Some(__l) = limitResolved { Some(__l * timeframeInSeconds) } else { None })) { Some(toSeconds - __r) } else { None })));
         }  else {
-            let timeframeInMilliseconds: i64 = (timeframeInSeconds * 1000);
             alignedSince = (if let Some(__l) = (self.parse_to_int(((match ((Value::from(since)).as_f64(), (Value::from(timeframeInMilliseconds)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.floor())).unwrap_or(Value::Null))) { Some(__l * timeframeInMilliseconds) } else { None });
             let fromSeconds: Value = ((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.floor())).unwrap_or(Value::Null);
             request.insert("from".into(), fromSeconds.clone());
@@ -1547,12 +1547,12 @@ impl Bitopro {
         //     }
         //
         let sparse: crate::value::List = self.parse_ohlc_vs(&data, Some(&market), &[timeframe, Value::from(since), Value::from(limitResolved)]);
-        return self.insert_missing_candles(&sparse, Value::Int((timeframeInSeconds * 1000)), Value::from(alignedSince), Value::from(limitResolved));
+        return self.insert_missing_candles(&sparse, Value::from(timeframeInMilliseconds), alignedSince, Value::from(limitResolved).as_f64().unwrap_or_default());
         Value::Null
         }).await?))
     }
 
-    pub fn insert_missing_candles(&self, candles: impl Into<crate::Value>, mut distanceInMs: Value, mut since: Value, mut limit: Value) -> Value {
+    pub fn insert_missing_candles(&self, candles: impl Into<crate::Value>, mut distanceInMs: Value, since: Option<i64>, limit: f64) -> Value {
         let candles: Value = candles.into();
         // the exchange doesn't send zero volume candles so we emulate them instead
         // otherwise sending a limit arg leads to unexpected results
@@ -1564,15 +1564,15 @@ impl Bitopro {
         let firstCandle: crate::value::List = self.safe_list_t(&candles, Value::Int(0));
         let mut copyFrom: Value = Value::from(&firstCandle);
         let mut timestamp: Value = Value::Null;
-        if (since == Value::Null) {
+        if (since.is_none()) {
             timestamp = self.safe_integer(&firstCandle, Value::Int(0), &[]);
         }  else {
-            timestamp = since;
+            timestamp = Value::from(since);
         }
         let mut i: i64 = 0;
         let candleLength: i64 = candles.len() as i64;
         let mut resultLength: i64 = 0;
-        while ((resultLength as f64) < limit.as_f64().unwrap_or(f64::NAN)) && (i < candleLength) {
+        while ((resultLength as f64) < Some(limit).unwrap_or_default()) && (i < candleLength) {
             if (self.safe_integer(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_f64() == timestamp.as_f64()) {
                 std::sync::Arc::make_mut(&mut result).push(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]));
                 i = (i + 1);

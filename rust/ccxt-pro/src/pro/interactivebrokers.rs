@@ -262,20 +262,20 @@ impl Interactivebrokers {
     pub async fn ibkr_connect(&mut self) -> Value {
         self.parent.authenticate(&[]).await;
         let useGateway: bool = self.safe_bool_k_opt(&self.options, "useGateway", &[Value::Bool(false)]).unwrap_or(false);
-        let mut url: Value = Value::Null;
+        let mut url: Option<String> = Some("".to_string());
         let mut wsUrl: String = self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if useGateway {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
             let gatewayUrl: Option<String> = self.safe_string_k_opt(&self.options, "gatewayUrl", &[]);
             let replacedUrl: String = wsUrl.replace("wss://", "https://");
             let restUrl: Option<String> = self.parent.ibkr_gateway_base_url(replacedUrl.as_str(), gatewayUrl.as_deref().unwrap_or_default());
-            url = (if let Some(__s) = restUrl.as_deref() { Some(__s.replace("https://", "wss://")) } else { None }).map(Value::from).unwrap_or(Value::Null);
-            url = url.as_str().map(|__s| Value::Str(__s.replace("http://", "ws://").into())).unwrap_or_else(|| url.clone());
+            url = (if let Some(__s) = restUrl.as_deref() { Some(__s.replace("https://", "wss://")) } else { None });
+            url = (if let Some(__s) = url.as_deref() { Some(__s.replace("http://", "ws://")) } else { None });
         }  else {
             // this.apiKey (the oauth consumer key) is unset in gateway mode, concatenating it here would crash in python/php
-            url = Value::Str(format!("{}{}", Value::Str(format!("{}{}", wsUrl, "?oauth_token=").into()), self.apiKey).into());
+            url = Some(format!("{}{}", Value::Str(format!("{}{}", wsUrl, "?oauth_token=").into()), self.apiKey));
         }
-        if !(matches!((&self.clients, &url), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+        if !(matches!((&self.clients, url.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
             let response: crate::value::Dict = self.parent.call_method_t("webapi_post_v1_api_tickle", &[]).await;
             //
             //     { "session": "bb665d0f55b6289d70bc8a7f4fd2d3d0", "iserver": { "authStatus": { "authenticated": true, ... } }, ... }
@@ -331,25 +331,25 @@ impl Interactivebrokers {
     m
 })]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), __be_tmp); } }
             // instantiate client
-            let newClient: Value = self.client(&url);
+            let newClient: Value = self.client(url.as_deref());
             { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), Value::Dict(wsOptions)); }
             let tickleInterval: i64 = self.safe_integer_k(&self.options, "tickleInterval", &[Value::Int(240000)]).as_i64().unwrap_or(240000);
             self.delay(Value::from(tickleInterval), &[Value::Str("ibkr_keep_alive_session".into()), newClient]).await;
         }
-        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(&url));
+        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let awaitAuthenticated: bool = self.safe_bool_k_opt(&self.options, "awaitAuthenticated", &[Value::Bool(true)]).unwrap_or(true);
         let isAuthenticated: bool = self.safe_bool_k_opt((client).subscriptions.clone(), "ibkrAuthenticated", &[Value::Bool(false)]).unwrap_or(false);
         // watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
         if awaitAuthenticated && !isAuthenticated {
             // resolved by the sts message
             let messageHash: String = "authenticated".to_string();
-            self.watch(&url, &messageHash[..], Value::Null, &messageHash[..], Value::Null).await;
+            self.watch(url.as_deref(), &messageHash[..], Value::Null, &messageHash[..], Value::Null).await;
         }  else if !matches!(self.safe_bool_k((client).subscriptions.clone(), "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
             // resolved by the first system message, sent by IBKR right after the connection opens
             let messageHash: String = "connected".to_string();
-            self.watch(&url, messageHash.as_str(), Value::Null, messageHash.as_str(), Value::Null).await;
+            self.watch(url.as_deref(), messageHash.as_str(), Value::Null, messageHash.as_str(), Value::Null).await;
         }
-        return url;
+        return url.map(Value::from).unwrap_or(Value::Null);
 
     Value::Null
 }
@@ -491,6 +491,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  */
     pub async fn ibkr_unsubscribe_market_data(&mut self, client: &Value, marketId: Option<&str>) -> Value {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+        if (marketId.is_none()) {
+            return Value::Null;
+        }
         let keys: Vec<Value> = __ch.subscription_keys();
         {
                         let mut i: i64 = 0;
@@ -1156,13 +1159,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (timeframes.len() as i64) } {
             let timeframe: Option<&str> = timeframes.get(i as usize).copied();
-            let mut stored: Value = (if let (Some(__m), Some(__k)) = (ohlcvsBySymbol.as_map(), timeframe.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+            let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&Value::from(symbol)).at(&timeframe);
             let duration: i64 = ((self.parse_timeframe(Value::from(timeframe.as_deref()))) * 1000);
             let candleTimestamp: Option<i64> = (if let Some(__l) = (self.parse_to_int((match ((timestamp).as_f64(), (Value::from(duration)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))) { Some(__l * duration) } else { None });
-            let length: i64 = get_array_length(&stored).as_i64().unwrap_or_default();
+            let length: i64 = Value::Int(CacheSlot::size(&stored)).as_i64().unwrap_or_default();
             let mut candle: Value = Value::Null;
             if length > 0 {
-                let lastCandle: Value = get_value(&stored, &Value::Int((length - 1)));
+                let lastCandle: Value = get_value(&Value::from(&stored), &Value::Int((length - 1)));
                 let lastTimestamp: i64 = self.safe_integer(&lastCandle, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
                 if (Some(lastTimestamp) == candleTimestamp) {
                     candle = lastCandle;
@@ -1186,7 +1189,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let volume: Value = self.sum(&[self.safe_number(&candle, Value::Int(5), &[]), size.clone()]);
                 stored.append(Value::from(vec![Value::from(candleTimestamp), self.safe_number(&candle, Value::Int(1), &[]), Value::from(high), Value::from(low), Value::from(price), volume]));
             }
-            client.resolve(stored, &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", Value::from(symbol)).into()), "::").into()), timeframe.as_deref().unwrap_or("null")).into())));
+            client.resolve(Value::from(&stored), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", Value::from(symbol)).into()), "::").into()), timeframe.as_deref().unwrap_or("null")).into())));
         }
         }
 }
@@ -1224,7 +1227,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let messageHash: String = format!("{}{}", "orderbook::", unifiedSymbol);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         let future: crate::pro::ws_client::Flight = client.reusable_future(messageHash.as_str());
-        let mut request: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "sbd+", accountId.as_deref().unwrap_or("null")).into()), "+").into()), Value::from((market).id.as_deref()));
+        let bookMarketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let mut request: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "sbd+", accountId.as_deref().unwrap_or("null")).into()), "+").into()), bookMarketId);
         if (bookExchange.is_some()) {
             request = format!("{}{}", Value::Str(format!("{}{}", request, "+").into()), bookExchange.as_deref().unwrap_or("null"));
         }

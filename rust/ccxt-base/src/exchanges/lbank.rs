@@ -3055,7 +3055,8 @@ impl Lbank {
         }
         if (sinceValue.is_some()) {
             request.insert("start_date".into(), self.ymd(Value::from(sinceValue), &[Value::Str("-".into())])); // max query 2 days ago
-            request.insert("end_date".into(), self.ymd(Value::from((if let Some(__l) = sinceValue { Some(__l + 86400000) } else { None })), &[Value::Str("-".into())])); // will cover 2 days
+            let endValue: Option<i64> = (if let Some(__l) = sinceValue { Some(__l + 86400000) } else { None });
+            request.insert("end_date".into(), self.ymd(Value::from(endValue), &[Value::Str("-".into())])); // will cover 2 days
         }
         let __ws_arg_17 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.spot_private_post_transaction_history(&[&__ws_arg_17]).await.unwrap_or_default();

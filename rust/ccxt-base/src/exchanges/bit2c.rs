@@ -1409,7 +1409,8 @@ impl Bit2c {
         }
         request.insert("take".into(), Value::from(limit));
         if (since.is_some()) {
-            request.insert("toTime".into(), self.yyyymmdd(Value::Int(self.milliseconds()), &[Value::Str(".".into())]));
+            let toMs: i64 = self.milliseconds();
+            request.insert("toTime".into(), self.yyyymmdd(Value::from(toMs), &[Value::Str(".".into())]));
             request.insert("fromTime".into(), self.yyyymmdd(Value::from(since), &[Value::Str(".".into())]));
         }
         if (symbol != Value::Null) {

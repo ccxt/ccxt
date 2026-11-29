@@ -1769,10 +1769,10 @@ impl Aster {
             m
         });
         let __ws_arg_10 = self.extend(Value::Map(request), &[self.omit(&paramsCallerMethodName, Value::Str("callerMethodName".into()), &[])]);
-        let symboltimeframestoredVariable = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_10, &messageHashes, Value::Null).await;
-        let symbol: Option<String> = get_value(&symboltimeframestoredVariable, &Value::Int(0)).as_str().map(str::to_owned);
-        let timeframe: Value = get_value(&symboltimeframestoredVariable, &Value::Int(1));
-        let mut stored: Option<crate::pro::cache::Cache> = get_value(&symboltimeframestoredVariable, &Value::Int(2)).into();
+        let symboltimeframestoredVariable: Vec<Value> = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_10, &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
+        let symbol: Option<String> = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
+        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(symbol.as_deref(), limit);
@@ -2020,7 +2020,8 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                 client.reject(error.clone(), messageHash.as_deref());
             }
             }
-            { let __bf03d0 = &mut self.options; let __bf03e1 = std::sync::Arc::make_mut(__bf03d0).entry("listenKey".to_string()).or_insert(Value::Null); if let Value::Dict(__r05d) = __bf03e1 { std::sync::Arc::make_mut(__r05d).insert(type_var.to_string(), Value::Null); } }
+            let staleListenKeys: crate::value::Dict = self.safe_dict_k_t(&self.options, "listenKey");
+            { let __be_tmp = self.omit(&staleListenKeys, Value::from(type_var.as_str()), &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("listenKey".into(), __be_tmp); } }
             let mut lastAuthenticatedTimes: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "lastAuthenticatedTime", &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m

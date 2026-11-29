@@ -1741,7 +1741,8 @@ impl crate::exchange::DerivedExchange for Htx {
             url = Value::Str(format!("{}{}", url, Value::Str(format!("{}{}", Value::Str("/".into()), self.implode_params(Value::from(path), &params)).into())).into());
             if (apiName.as_deref() == Some("private")) || (apiName.as_deref() == Some("v2Private")) {
                 self.check_required_credentials(&[]);
-                let timestamp: Option<String> = self.ymdhms(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)), &[Value::Str("T".into())]).as_str().map(str::to_owned);
+                let signMs: i64 = <Self as crate::exchange_generated::ExchangeBase>::nonce(self);
+                let timestamp: Option<String> = self.ymdhms(Value::from(signMs), &[Value::Str("T".into())]).as_str().map(str::to_owned);
                 let mut request: Value = Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("SignatureMethod".to_string(), Value::Str("HmacSHA256".into()));
@@ -1841,7 +1842,8 @@ impl crate::exchange::DerivedExchange for Htx {
                         }
                     }
                 }
-                let timestamp: Option<String> = self.ymdhms(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)), &[Value::Str("T".into())]).as_str().map(str::to_owned);
+                let signMs: i64 = <Self as crate::exchange_generated::ExchangeBase>::nonce(self);
+                let timestamp: Option<String> = self.ymdhms(Value::from(signMs), &[Value::Str("T".into())]).as_str().map(str::to_owned);
                 let mut request: Value = Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("SignatureMethod".to_string(), Value::Str("HmacSHA256".into()));

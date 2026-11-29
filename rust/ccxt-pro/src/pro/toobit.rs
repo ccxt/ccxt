@@ -625,10 +625,10 @@ impl Toobit {
             m
         });
         let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
-        let symboltimeframestoredVariable = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_3, &messageHashes, Value::Null).await;
-        let symbol: Value = get_value(&symboltimeframestoredVariable, &Value::Int(0));
-        let timeframe: Value = get_value(&symboltimeframestoredVariable, &Value::Int(1));
-        let mut stored: Value = get_value(&symboltimeframestoredVariable, &Value::Int(2));
+        let symboltimeframestoredVariable: Vec<Value> = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_3, &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
+        let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
+        let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut stored: Value = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(symbol.as_str(), limit);

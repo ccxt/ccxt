@@ -12465,17 +12465,20 @@ impl Binance {
         }  else if (path == "batchOrders") {
             // the batch legs take the same client order id fields as the single order endpoints
             if (api == "fapiPrivate") || (api == "dapiPrivate") || (api == "eapiPrivate") {
-                let batchClientOrderIdKey: Value = (if (api == "eapiPrivate") { Value::Str("clientOrderId".into()) } else { Value::Str("newClientOrderId".into()) });
+                let batchClientOrderIdKey: String = (if (api == "eapiPrivate") { "clientOrderId".to_string() } else { "newClientOrderId".to_string() });
                 let batchOrders: crate::value::List = self.safe_list_k_t(&params, "batchOrders");
                 let mut checkedBatchOrders: crate::value::List = std::sync::Arc::new(Vec::new());
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_20: bool = true;
                     while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (batchOrders.len() as i64) } {
-                    let mut batchOrder: Value = batchOrders.get(i as usize).cloned().unwrap_or(Value::Null);
+                    let mut batchOrder: Value = self.extend(Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    }), &[batchOrders.get(i as usize).cloned().unwrap_or(Value::Null)]);
                     let batchClientOrderId: Option<String> = self.safe_string_opt(&batchOrder, &batchClientOrderIdKey, &[]);
                     if (batchClientOrderId.is_none()) {
-                        add_element_to_object(&mut batchOrder, &batchClientOrderIdKey, self.generate_client_order_id(None, &[Value::from(api), Value::from(path)]).map(Value::from).unwrap_or(Value::Null));
+                        if let Value::Dict(__d) = &mut batchOrder { std::sync::Arc::make_mut(__d).insert(batchClientOrderIdKey.to_string(), self.generate_client_order_id(None, &[Value::from(api), Value::from(path)]).map(Value::from).unwrap_or(Value::Null)); }
                     }
                     std::sync::Arc::make_mut(&mut checkedBatchOrders).push(batchOrder);
                 }
@@ -17755,7 +17758,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let m = indexmap::IndexMap::new();
             m
         });
-        let symbolResolved: Option<String> = (if (symbol.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { symbol.map(str::to_owned) });
+        let symbolResolved: Option<String> = (if (symbol.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { None });
         if (symbol.is_some()) {
             request.insert("underlying".into(), Value::Str(format!("{}{}", self.safe_string_k(&market, "baseId", &[Value::Str("".into())]), self.safe_string_k(&market, "quoteId", &[Value::Str("".into())])).into()));
         }
@@ -17819,7 +17822,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (symbol.is_some()) {
             request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
         }
-        let symbolResolved: Option<String> = (if (symbol.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { symbol.map(str::to_owned) });
+        let symbolResolved: Option<String> = (if (symbol.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { None });
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
@@ -19232,10 +19235,11 @@ if _try_result.is_err() {
         });
         if (market).option {
             request.insert("underlyingAsset".into(), Value::from((market).base_id.as_deref()));
-            if (self.safe_integer_k(&market, "expiry", &[]) == Value::Null) {
+            let expiry: Option<i64> = self.safe_integer_k(&market, "expiry", &[]).as_i64();
+            if (expiry.is_none()) {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOpenInterest does not support ").into()), symbol)));
             }
-            request.insert("expiration".into(), self.yymmdd(crate::value::KeyRead::key_read(&&market, "expiry"), &[]));
+            request.insert("expiration".into(), self.yymmdd(Value::from(expiry), &[]));
         }  else {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
         }

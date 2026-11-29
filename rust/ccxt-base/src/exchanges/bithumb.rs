@@ -2538,7 +2538,8 @@ impl Bithumb {
                 }
             }
             if (to.is_some()) {
-                request.insert("to".into(), self.ymdhms(Value::from((if let Some(__m0) = to { Some((__m0 + 32400000)) } else { None })), &[Value::Str(" ".into())]));
+                let toKst: Option<i64> = (if let Some(__l) = to { Some(__l + 32400000) } else { None });
+                request.insert("to".into(), self.ymdhms(Value::from(toKst), &[Value::Str(" ".into())]));
             }
             if (timeframe.as_str() == Some("1d")) {
                 let __ws_arg_11 = self.extend(Value::Map(request), &[&requestParams]);

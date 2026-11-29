@@ -3889,7 +3889,8 @@ impl Predictfun {
                 m.insert("subscribeHash".to_string(), Value::from(topic));
             m
         });
-        let messageHash: String = format!("{}{}", Value::Str("unsubscribe::orderbook::".into()), self.safe_outcome_symbol(Value::Null, &[crate::Value::from(outcomeObj.as_ref())]));
+        let outcomeHandle: Option<String> = self.safe_outcome_symbol(Value::Null, &[crate::Value::from(outcomeObj.as_ref())]).as_str().map(str::to_owned);
+        let messageHash: String = format!("{}{}", "unsubscribe::orderbook::", outcomeHandle.as_deref().unwrap_or("null"));
         let url: Option<String> = self.socket_url();
         let __ws_arg_19 = self.extend(Value::Map(request), &[&params]);
         return self.watch(url.as_deref(), &messageHash[..], __ws_arg_19, &messageHash[..], Value::Map(subscription)).await;

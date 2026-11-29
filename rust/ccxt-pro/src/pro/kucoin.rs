@@ -4416,7 +4416,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if Value::Int(match (__ch.url).as_str() { Some(__s) => __s.find(format!("{}{}", Value::Str(format!("{}{}", "connectId=", type_var).into()), "Futures").as_str()).map(|__i| __i as i64).unwrap_or(-1), None => -1 }).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64) {
                 type_var.push_str("Futures");
             }
-            { let __bf03d0 = &mut self.options; let __bf03e1 = std::sync::Arc::make_mut(__bf03d0).entry("urls".to_string()).or_insert(Value::Null); if let Value::Dict(__r05d) = __bf03e1 { std::sync::Arc::make_mut(__r05d).insert(type_var.to_string(), Value::Null); } }
+            let urls: crate::value::Dict = self.safe_dict_k_t(&self.options, "urls");
+            { let __be_tmp = self.omit(&urls, Value::from(type_var), &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("urls".into(), __be_tmp); } }
         }
         self.handle_errors(1, "", (client.url()).as_str().unwrap_or_default(), "", &indexmap::IndexMap::new(), data.as_str(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
         return false;

@@ -2611,17 +2611,16 @@ pub trait ExchangeBase:
         let mut dictionary: Option<crate::value::Dict> = self.safe_dict_o(&methodDict, Value::from(parentKey.as_deref()));
         if (dictionary.is_none()) {
             return (if let (Some(__m), Some(__k)) = (methodDict.as_map(), parentKey.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
-        }  else {
-            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if (subKey.is_none()) {
-                return (if let (Some(__m), Some(__k)) = (methodDict.as_map(), parentKey.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
-            }
-            // throw an exception for unsupported subKey
-            if !(matches!(dictionary.as_deref(), Some(__d) if matches!(subKey.as_deref(), Some(__k) if __d.contains_key(__k)))) {
-                return defaultValue;
-            }
-            return self.safe_value(&dictionary, subKey.map(Value::from).unwrap_or(Value::Null), &[]);
         }
+        // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if (subKey.is_none()) {
+            return (if let (Some(__m), Some(__k)) = (methodDict.as_map(), parentKey.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+        }
+        // throw an exception for unsupported subKey
+        if !(matches!(dictionary.as_deref(), Some(__d) if matches!(subKey.as_deref(), Some(__k) if __d.contains_key(__k)))) {
+            return defaultValue;
+        }
+        return self.safe_value(&dictionary, subKey.map(Value::from).unwrap_or(Value::Null), &[]);
 
     Value::Null
 }
@@ -6100,8 +6099,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (currencyId.is_none()) && (currency != Value::Null) {
             return <crate::types::Currency as crate::types::FromRaw>::from_raw(currency);
         }
-        if (currencyId.is_some()) && (self.currencies_by_id.is_some()) && (matches!((&self.currencies_by_id, &Value::from(currencyId)), (Some(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) && ((if let (Some(__m), Some(__k)) = (self.currencies_by_id.as_deref(), currencyId) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }) != Value::Null) {
-            return self.currencies_by_id_typed().records_by_id(currencyId.unwrap_or_default()).unwrap_or_default().first().cloned().unwrap_or_default();
+        if (currencyId.is_some()) && (self.currencies_by_id.is_some()) && (matches!((&self.currencies_by_id, &Value::from(currencyId)), (Some(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+            if ((if let (Some(__m), Some(__k)) = (self.currencies_by_id.as_deref(), currencyId) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }) != Value::Null) {
+                return self.currencies_by_id_typed().records_by_id(currencyId.unwrap_or_default()).unwrap_or_default().first().cloned().unwrap_or_default();
+            }
         }
         let mut code: Option<String> = currencyId.map(str::to_owned);
         if (currencyId.is_some()) {
@@ -7635,14 +7636,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (numCurrencies == 0) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " currencies not loaded")));
         }
-        if matches!(&Value::from(code), Value::Str(_)) {
-            let currencies: Value = Value::Dict(self.currencies.clone());
-            let currenciesById: Value = Value::from(&self.currencies_by_id);
-            if (matches!((&currencies, &Value::from(code)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-                return self.currencies_by_code_typed().records_by_id(code.unwrap_or_default()).unwrap_or_default().first().cloned().unwrap_or_default();
-            }  else if (currenciesById != Value::Null) && (matches!((&currenciesById, &Value::from(code)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-                return self.currencies_by_id_typed().records_by_id(code.unwrap_or_default()).unwrap_or_default().first().cloned().unwrap_or_default();
-            }
+        let currencies: Value = Value::Dict(self.currencies.clone());
+        let currenciesById: Value = Value::from(&self.currencies_by_id);
+        if (matches!((&currencies, &Value::from(code)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+            return self.currencies_by_code_typed().records_by_id(code.unwrap_or_default()).unwrap_or_default().first().cloned().unwrap_or_default();
+        }  else if (currenciesById != Value::Null) && (matches!((&currenciesById, &Value::from(code)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
+            return self.currencies_by_id_typed().records_by_id(code.unwrap_or_default()).unwrap_or_default().first().cloned().unwrap_or_default();
         }
         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " does not have currency code ").into()), Value::from(code))));
 }
@@ -8296,7 +8295,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(rates), Value::Str("timestamp".into()), &[]);
-        let symbol: Option<String> = (if (market == Value::Null) { None } else { market.as_map().and_then(|__m| __m.get("symbol")).and_then(Value::as_str).map(str::to_owned) });
+        let symbol: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
         return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol.as_deref(), since.as_i64(), limit.as_i64(), &[]));
 
     Value::Null
@@ -8370,7 +8369,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(rates), Value::Str("timestamp".into()), &[]);
-        let symbol: Option<String> = (if (market == Value::Null) { None } else { market.as_map().and_then(|__m| __m.get("symbol")).and_then(Value::as_str).map(str::to_owned) });
+        let symbol: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
         return Value::Arr(self.filter_by_symbol_since_limit(&sorted, symbol.as_deref(), since.as_i64(), limit.as_i64(), &[]));
 
     Value::Null
@@ -8936,9 +8935,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let responseLength: i64 = response.len() as i64;
             numEntries = responseLength;
         }  else {
-            dictResponse = response.clone();
+            dictResponse = self.extend(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[&response]);
         }
-        let keys: Vec<Value> = Value::Array(dictResponse.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut keys: Vec<Value> = Value::Array(dictResponse.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         if !(isArray) {
             let keysLength: i64 = keys.len() as i64;
             numEntries = keysLength;
@@ -8956,7 +8958,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
             }  else {
                 currencyId = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-                dictionary = get_value(&response, &currencyId);
+                dictionary = get_value(&dictResponse, &currencyId);
             }
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_str(), &[]);
             let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);

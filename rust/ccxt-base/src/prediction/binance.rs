@@ -212,7 +212,8 @@ impl crate::exchange::DerivedExchange for Binance {
             let outcome: Option<String> = self.safe_string_upper_k_opt(position, "outcomeName", &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             let marketName: Option<String> = self.safe_string_k_opt(&market, "market", &[&marketId]);
-            outcomeObjResolved = self.safe_outcome((Value::Str(format!("{}{}", Value::Str(format!("{}{}", marketName.as_deref().unwrap_or("null"), ":").into()), outcome.as_deref().unwrap_or("null")).into())).as_str(), None);
+            let outcomeKey: String = format!("{}{}", Value::Str(format!("{}{}", marketName.as_deref().unwrap_or("null"), ":").into()), outcome.as_deref().unwrap_or("null"));
+            outcomeObjResolved = self.safe_outcome(Some(outcomeKey.as_str()), None);
         }
         let timestamp: Option<i64> = self.safe_integer_k(position, "createdTime", &[]).as_i64();
         let totalCost: Option<f64> = self.parse_number(self.safe_string_k(position, "totalCost", &[]), &[]).as_f64();

@@ -2167,7 +2167,8 @@ impl Ndax {
         let now: i64 = self.milliseconds();
         if (since.is_none()) {
             if (limit.is_some()) {
-                request.insert("FromDate".into(), self.ymdhms(Value::from((if let Some(__r) = ((if let Some(__l) = ((if let Some(__r) = limit { Some(duration * __r) } else { None })) { Some(__l * 1000) } else { None })) { Some(now - __r) } else { None })), &[]));
+                let fromMs: Option<i64> = (if let Some(__r) = ((if let Some(__l) = ((if let Some(__r) = limit { Some(duration * __r) } else { None })) { Some(__l * 1000) } else { None })) { Some(now - __r) } else { None });
+                request.insert("FromDate".into(), self.ymdhms(Value::from(fromMs), &[]));
                 request.insert("ToDate".into(), self.ymdhms(Value::from(now), &[]));
             }
         }  else {
@@ -2175,7 +2176,8 @@ impl Ndax {
             if (limit.is_none()) {
                 request.insert("ToDate".into(), self.ymdhms(Value::from(now), &[]));
             }  else {
-                request.insert("ToDate".into(), self.ymdhms(Value::from((if let (Some(__m0), Some(__m1)) = (since, ((if let Some(__l) = ((if let Some(__r) = limit { Some(duration * __r) } else { None })) { Some(__l * 1000) } else { None }))) { Some((__m0 + __m1)) } else { None })), &[]));
+                let toMs: Option<i64> = (if let (Some(__m0), Some(__m1)) = (since, ((if let Some(__l) = ((if let Some(__r) = limit { Some(duration * __r) } else { None })) { Some(__l * 1000) } else { None }))) { Some((__m0 + __m1)) } else { None });
+                request.insert("ToDate".into(), self.ymdhms(Value::from(toMs), &[]));
             }
         }
         let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
