@@ -334,9 +334,11 @@ export default class polymarket extends Exchange {
                 'builderFee': true, // when true, feeRate below is packed into the builder code's upper bytes
                 'feeRate': 0, // builder fee in bps, applied only when builderFee is true
                 // the data API pages positions by cursor, up to 100 rows per page; 10 pages covers 1000
-                // positions. raise via params.maxPages or this option for wallets with more
+                // positions. raise via params.maxPages or this option for wallets with more.
+                // throwOnTruncation: throw instead of returning a cut-off list when pages remain
                 'fetchPositions': {
                     'maxPages': 10,
+                    'throwOnTruncation': false,
                 },
             },
         });
@@ -1718,6 +1720,7 @@ export default class polymarket extends Exchange {
      * @param {string[]} [outcomes] unified outcomes to filter by
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.maxPages] max number of pages to follow, up to 100 positions each (default options.fetchPositions.maxPages, 10); a wallet with more open positions than that gets a truncated list
+     * @param {boolean} [params.throwOnTruncation] throw an ExchangeError instead of returning a truncated list when positions remain after maxPages (default options.fetchPositions.throwOnTruncation, false)
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     override async fetchPositions (outcomes: Strings = undefined, params: Dict = {}): Promise<PredictionPosition[]> {
@@ -1736,10 +1739,12 @@ export default class polymarket extends Exchange {
         };
         // v2 pages by cursor only (an offset parameter is a 400); follow next_cursor while has_more
         const [ maxPages, paramsMaxPages ] = this.handleOptionIntegerAndParams (params, 'fetchPositions', 'maxPages', 10);
+        const [ throwOnTruncation, paramsRest ] = this.handleOptionAndParams (paramsMaxPages, 'fetchPositions', 'throwOnTruncation', false);
         let positions: Dict[] = [];
         let cursor: Str = undefined;
+        let truncated = false;
         for (let page = 0; page < maxPages; page++) {
-            const pageRequest: Dict = this.extend (request, paramsMaxPages);
+            const pageRequest: Dict = this.extend (request, paramsRest);
             if (cursor !== undefined) {
                 pageRequest['cursor'] = cursor;
             }
@@ -1750,9 +1755,13 @@ export default class polymarket extends Exchange {
             positions = this.arrayConcat (positions, this.safeList (response, 'data', []));
             const pagination = this.safeDict (response, 'pagination', {});
             cursor = this.safeString (pagination, 'next_cursor');
-            if (!this.safeBool (pagination, 'has_more', false) || (cursor === undefined)) {
+            truncated = this.safeBool (pagination, 'has_more', false) && (cursor !== undefined);
+            if (!truncated) {
                 break;
             }
+        }
+        if (truncated && throwOnTruncation) {
+            throw new ExchangeError (this.id + ' fetchPositions() stopped at maxPages (' + maxPages.toString () + ') with more positions left, raise params.maxPages or options.fetchPositions.maxPages');
         }
         // parse without the base outcome filter (it resolves standard markets, not outcome tokens),
         // then filter by the requested outcomes' token ids ourselves

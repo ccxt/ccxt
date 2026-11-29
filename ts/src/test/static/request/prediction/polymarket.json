@@ -218,13 +218,14 @@
         ],
         "fetchPositions": [
             {
-                "description": "fetchPositions keeps params.maxPages out of the request",
+                "description": "fetchPositions keeps params.maxPages and params.throwOnTruncation out of the request",
                 "method": "fetchPositions",
                 "url": "https://data-api.polymarket.com/v2/positions?user=wallet",
                 "input": [
                     null,
                     {
-                        "maxPages": 2
+                        "maxPages": 2,
+                        "throwOnTruncation": true
                     }
                 ]
             }
