@@ -502,7 +502,7 @@ export default class modetrade extends modetradeRest {
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
         }
-        return this.filterBySymbolSinceLimit (trades, market['symbol'], since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (trades, this.safeString (market, 'symbol'), since, limitResolved, true);
     }
 
     handleTrade (client: Client, message: Dict) {

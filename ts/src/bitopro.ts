@@ -915,13 +915,13 @@ export default class bitopro extends Exchange {
             limitResolved = this.parseToInt (Math.min (limit, 75000));
         }
         const timeframeInSeconds = this.parseTimeframe (timeframe);
+        const timeframeInMilliseconds = timeframeInSeconds * 1000;
         let alignedSince: Int = undefined;
         if (since === undefined) {
             const toSeconds = this.seconds ();
             request['to'] = toSeconds;
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds);
         } else {
-            const timeframeInMilliseconds = timeframeInSeconds * 1000;
             alignedSince = this.parseToInt (Math.floor (since / timeframeInMilliseconds)) * timeframeInMilliseconds;
             const fromSeconds = Math.floor (since / 1000);
             request['from'] = fromSeconds;
@@ -944,7 +944,7 @@ export default class bitopro extends Exchange {
         //     }
         //
         const sparse = this.parseOHLCVs (data, market, timeframe, since, limitResolved);
-        return this.insertMissingCandles (sparse, timeframeInSeconds * 1000, alignedSince, limitResolved) as OHLCV[];
+        return this.insertMissingCandles (sparse, timeframeInMilliseconds, alignedSince, limitResolved) as OHLCV[];
     }
 
     insertMissingCandles (candles: any[], distanceInMs: number, since: Int, limit: number): any[] {

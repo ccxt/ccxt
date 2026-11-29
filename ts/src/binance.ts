@@ -12949,7 +12949,7 @@ export default class binance extends Exchange {
             throw new NotSupported (this.id + ' fetchSettlementHistory() supports option markets only');
         }
         const request: Dict = {};
-        const symbolResolved: Str = (symbol !== undefined) ? this.safeString (market, 'symbol') : symbol;
+        const symbolResolved: Str = (symbol !== undefined) ? this.safeString (market, 'symbol') : undefined;
         if (symbol !== undefined) {
             request['underlying'] = this.safeString (market, 'baseId', '') + this.safeString (market, 'quoteId', '');
         }
@@ -13003,7 +13003,7 @@ export default class binance extends Exchange {
         if (symbol !== undefined) {
             request['symbol'] = this.safeString (market, 'id');
         }
-        const symbolResolved: Str = (symbol !== undefined) ? this.safeString (market, 'symbol') : symbol;
+        const symbolResolved: Str = (symbol !== undefined) ? this.safeString (market, 'symbol') : undefined;
         if (since !== undefined) {
             request['startTime'] = since;
         }

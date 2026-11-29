@@ -8250,7 +8250,7 @@ export class BaseExchange {
             rates.push (this.parseFundingRateHistory (response[i], market));
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        const symbol = (market === undefined) ? undefined : market['symbol'];
+        const symbol = this.safeString (market, 'symbol');
         return this.filterBySymbolSinceLimit (sorted, symbol, since, limit) as FundingRateHistory[];
     }
 
@@ -8285,7 +8285,7 @@ export class BaseExchange {
             rates.push (this.parseLongShortRatio (this.extend ({}, response[i]), market));
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        const symbol = (market === undefined) ? undefined : market['symbol'];
+        const symbol = this.safeString (market, 'symbol');
         return this.filterBySymbolSinceLimit (sorted, symbol, since, limit) as LongShortRatio[];
     }
 

@@ -118,9 +118,9 @@ public partial class BaseTest
         if (a.GetType() == typeof(string)) return ((string)a).CompareTo((string)b) > 0;
         return false;
     }
-    public static bool isLessThan(object a, object b) => !isGreaterThan(a, b) && !Exchange.isEqual(a, b);
-    public static bool isGreaterThanOrEqual(object a, object b) => isGreaterThan(a, b) || Exchange.isEqual(a, b);
-    public static bool isLessThanOrEqual(object a, object b) => isLessThan(a, b) || Exchange.isEqual(a, b);
+    public static bool isLessThan(object a, object b) => !isGreaterThan(a, b) && !isEqual(a, b);
+    public static bool isGreaterThanOrEqual(object a, object b) => isGreaterThan(a, b) || isEqual(a, b);
+    public static bool isLessThanOrEqual(object a, object b) => isLessThan(a, b) || isEqual(a, b);
     public static object postFixIncrement(ref object a)
     {
         if (a is Int64) { a = (Int64)a + 1; }
@@ -186,7 +186,87 @@ public partial class BaseTest
     public static double divide(Int64 a, Int64 b) => (double)a / b;
     public static double divide(double a, double b) => a / b;
     public static double? divide(Int64? a, Int64? b) => (double?)a / b;
-    public static bool isEqual(object a, object b) => Exchange.isEqual(a, b);
+    private static bool isNumber(object number)
+    {
+        return Double.TryParse(number.ToString(), out _);
+    }
+
+    public static bool isEqual(object a, object b)
+    {
+
+        try
+        {
+
+            if (a == null && b == null)
+            {
+                return true;
+            }
+            else if (a == null || b == null)
+            {
+                return false;
+            }
+
+            if (a.GetType() != b.GetType() && (!isNumber(a) || !isNumber(b)))
+            {
+                return false;
+            }
+
+            // if (a.GetType() != b.GetType())
+            // {
+            //     return false;
+            // }
+            if (Exchange.IsInteger(a) && Exchange.IsInteger(b))
+            {
+                return Convert.ToInt64(a) == Convert.ToInt64(b);
+            }
+            if (a.GetType() == typeof(Int64) && b.GetType() == typeof(Int64))
+            {
+                return Convert.ToInt64(a) == Convert.ToInt64(b);
+            }
+            if (a.GetType() == typeof(decimal) || b.GetType() == typeof(decimal))
+            {
+                return Convert.ToDecimal(a) == Convert.ToDecimal(b);
+            }
+            else if (a.GetType() == typeof(int))
+            {
+                return (int)a == (int)b;
+            }
+            else if (a.GetType() == typeof(double) || b.GetType() == typeof(double))
+            {
+                return Convert.ToDouble(a) == Convert.ToDouble(b);
+            }
+            else if (a.GetType() == typeof(decimal) || b.GetType() == typeof(decimal))
+            {
+                return Convert.ToDecimal(a) == Convert.ToDecimal(b);
+            }
+            else if (a.GetType() == typeof(Single) || b.GetType() == typeof(Single))
+            {
+                return Convert.ToSingle(a) == Convert.ToSingle(b);
+            }
+            // else if (a.GetType() == typeof(double))
+            // {
+            //     return (double)a == (double)b;
+            // }
+            else if (a.GetType() == typeof(string))
+            {
+                return ((string)a) == ((string)b);
+            }
+            else if (a.GetType() == typeof(bool))
+            {
+                return ((bool)a) == ((bool)b);
+            }
+            else
+            {
+                return false;
+            }
+        }
+        catch (Exception e)
+        {
+            return false;
+        }
+
+
+    }
     public static bool isTrue(bool a) => a;
     public static bool isTrue(object value)
     {

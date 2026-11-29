@@ -11573,6 +11573,10 @@ export const CSHARP_STRING_PARAMS = {
     'filterBySymbol': { 1: 'string?' },
     'pro/interactivebrokers.ibkrUnsubscribeMarketData': { 1: 'string?' },
     'findTimeframe': { 0: 'string?' },
+    'filterByValueSinceLimit': { 2: 'string?' },
+    'filterBySymbolSinceLimit': { 1: 'string?' },
+    'filterByOutcomeSinceLimit': { 1: 'string?' },
+    'interactivebrokers.fetchOrdersByStatusFilter': { 1: 'string?' },
 };
 // the table type for a parameter of a listed generated method whose checker type is string-ish
 function csharpStringParamType (csharp, node) {

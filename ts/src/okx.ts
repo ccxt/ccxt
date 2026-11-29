@@ -7260,7 +7260,7 @@ export default class okx extends Exchange {
             request['begin'] = since;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, params);
-        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
+        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
         const [ type, query ] = this.handleMarketTypeAndParams ('fetchFundingHistory', market, paramsUntil);
         if (type === 'swap') {
             requestUntil['instType'] = this.convertToInstrumentType (type);
