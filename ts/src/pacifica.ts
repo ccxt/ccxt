@@ -980,7 +980,8 @@ export default class pacifica extends Exchange {
         //   "error": null,
         //   "code": null
         // }
-        return this.parseAccountSettings (this.safeList (response, 'data', []));
+        const settings = this.safeList (response, 'data', []);
+        return this.parseAccountSettings (settings);
     }
 
     async loadAccountSettings (refresh: boolean = false, params: Dict = {}) {
