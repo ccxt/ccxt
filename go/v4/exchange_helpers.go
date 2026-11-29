@@ -537,42 +537,6 @@ func ToFloat64(v any) float64 {
 	return result
 }
 
-// func AppendToArray(slicePtr *any, element any) {
-// 	array := (*slicePtr).([]any)
-// 	*slicePtr = append(array, element)
-// }
-
-func AppendToArray(slicePtr *any, element any) {
-	// // Check if slicePtr is nil, which indicates we received a function return value
-	// // In this case, we need to handle it differently
-	// if slicePtr == nil {
-	// 	// This shouldn't happen with proper usage, but we'll handle it gracefully
-	// 	return
-	// }
-
-	switch array := (*slicePtr).(type) {
-	case []any:
-		*slicePtr = append(array, element)
-	case []string:
-		if strElement, ok := element.(string); ok {
-			*slicePtr = append(array, strElement)
-		} else {
-			// Handle the case where the element is not a string if needed
-			// fmt.Println("Error: element is not a string")
-		}
-	case any:
-		if array, ok := array.([]any); ok {
-			*slicePtr = append(array, element)
-		}
-	default:
-		// In typescript OrderBookSide extends Array, so some work arounds are made so that the expected behaviour is achieved in the transpiled code
-		if obs, ok := (*slicePtr).(IOrderBookSide); ok {
-			*slicePtr = append(obs.GetData(), element.([]any))
-		}
-		// fmt.Println("Error: Unsupported slice type")
-	}
-}
-
 // without reflection
 func AddElementToObject(arrayOrDict any, stringOrInt any, value any) {
 	stringOrInt = derefScalar(stringOrInt)

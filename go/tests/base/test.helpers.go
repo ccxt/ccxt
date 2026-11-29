@@ -322,7 +322,9 @@ func ToFloat64(v interface{}) float64 {
 }
 
 func AppendToArray(slicePtr *interface{}, element interface{}) {
-	ccxt.AppendToArray(slicePtr, element)
+	if list, ok := (*slicePtr).([]interface{}); ok {
+		*slicePtr = append(list, element)
+	}
 }
 
 func AddElementToObject(arrayOrDict interface{}, stringOrInt interface{}, value interface{}) {
