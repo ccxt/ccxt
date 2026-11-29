@@ -988,7 +988,8 @@ class ndax extends Exchange {
         $now = $this->milliseconds();
         if ($since === null) {
             if ($limit !== null) {
-                $request['FromDate'] = $this->ymdhms($now - $duration * $limit * 1000);
+                $fromMs = $now - $duration * $limit * 1000;
+                $request['FromDate'] = $this->ymdhms($fromMs);
                 $request['ToDate'] = $this->ymdhms($now);
             }
         } else {
@@ -996,7 +997,8 @@ class ndax extends Exchange {
             if ($limit === null) {
                 $request['ToDate'] = $this->ymdhms($now);
             } else {
-                $request['ToDate'] = $this->ymdhms($this->sum($since, $duration * $limit * 1000));
+                $toMs = $this->sum($since, $duration * $limit * 1000);
+                $request['ToDate'] = $this->ymdhms($toMs);
             }
         }
         $response = $this->publicGetGetTickerHistory($this->extend($request, $params));

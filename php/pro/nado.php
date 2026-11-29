@@ -1978,8 +1978,12 @@ class nado extends \ccxt\async\nado {
             $parts = explode(':', $messageHash);
             $timeframe = $this->safe_string($parts, 1);
             $symbol = $this->safe_string($parts, 2);
-            if (($symbol !== null) && ($timeframe !== null) && (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) && (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
-                unset($this->ohlcvs[$symbol][$timeframe]);
+            if (($symbol !== null) && ($timeframe !== null)) {
+                if (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) {
+                    if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
+                        unset($this->ohlcvs[$symbol][$timeframe]);
+                    }
+                }
             }
         } elseif (mb_strpos($messageHash, 'ticker:') === 0) {
             $symbol = str_replace('ticker:', '', $messageHash);

@@ -1404,7 +1404,8 @@ class binance extends Exchange {
             $outcome = $this->safe_string_upper($position, 'outcomeName');
             $market = $this->safe_market($marketId);
             $marketName = $this->safe_string($market, 'market', $marketId);
-            $outcomeObjResolved = $this->safe_outcome($marketName . ':' . $outcome);
+            $outcomeKey = $marketName . ':' . $outcome;
+            $outcomeObjResolved = $this->safe_outcome($outcomeKey);
         }
         $timestamp = $this->safe_integer($position, 'createdTime');
         $totalCost = $this->parse_number($this->safe_string($position, 'totalCost'));

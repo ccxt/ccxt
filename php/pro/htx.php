@@ -3121,7 +3121,8 @@ class htx extends \ccxt\async\htx {
         $future = $client->reusableFuture($messageHash);
         $authenticated = $this->safe_value($client->subscriptions, $messageHash);
         if ($authenticated === null) {
-            $timestamp = $this->ymdhms($this->milliseconds(), 'T');
+            $signMs = $this->milliseconds();
+            $timestamp = $this->ymdhms($signMs, 'T');
             $signatureParams = null;
             if ($type === 'spot') {
                 $signatureParams = array(

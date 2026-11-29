@@ -907,13 +907,13 @@ class bitopro extends Exchange {
             $limitResolved = $this->parse_to_int(min($limit, 75000));
         }
         $timeframeInSeconds = $this->parse_timeframe($timeframe);
+        $timeframeInMilliseconds = $timeframeInSeconds * 1000;
         $alignedSince = null;
         if ($since === null) {
             $toSeconds = $this->seconds();
             $request['to'] = $toSeconds;
             $request['from'] = $toSeconds - ($limitResolved * $timeframeInSeconds);
         } else {
-            $timeframeInMilliseconds = $timeframeInSeconds * 1000;
             $alignedSince = $this->parse_to_int((int) floor($since / $timeframeInMilliseconds)) * $timeframeInMilliseconds;
             $fromSeconds = (int) floor($since / 1000);
             $request['from'] = $fromSeconds;
@@ -936,7 +936,7 @@ class bitopro extends Exchange {
         //     }
         //
         $sparse = $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitResolved);
-        return $this->insert_missing_candles($sparse, $timeframeInSeconds * 1000, $alignedSince, $limitResolved);
+        return $this->insert_missing_candles($sparse, $timeframeInMilliseconds, $alignedSince, $limitResolved);
     }
 
     public function insert_missing_candles(array $candles, float $distanceInMs, ?int $since, float $limit): array {

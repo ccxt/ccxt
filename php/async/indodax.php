@@ -1264,7 +1264,8 @@ class indodax extends Exchange {
         if ($since !== null) {
             $startTime = $this->yyyymmdd($since);
             $request['start'] = $startTime;
-            $request['end'] = $this->yyyymmdd($this->milliseconds());
+            $endMs = $this->milliseconds();
+            $request['end'] = $this->yyyymmdd($endMs);
         }
         $response = Async\await($this->privatePostTransHistory($this->extend($request, $params)));
         //

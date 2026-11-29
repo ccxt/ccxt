@@ -1834,13 +1834,12 @@ class kraken extends Exchange {
         return $this->parse_orders($this->safe_list($result, 'orders'));
     }
 
-    public function find_market_by_altname_or_id(mixed $id): array {
+    public function find_market_by_altname_or_id(?string $id): array {
         $marketsByAltname = $this->safe_dict($this->options, 'marketsByAltname', array());
-        if (is_array($marketsByAltname) && array_key_exists($id ?? '', $marketsByAltname)) {
+        if (($id !== null) && (is_array($marketsByAltname) && array_key_exists($id ?? '', $marketsByAltname))) {
             return $this->safe_dict($marketsByAltname, $id);
-        } else {
-            return $this->safe_market($id);
         }
+        return $this->safe_market($id);
     }
 
     public function resolve_market_by_altname_or_id(?string $marketId, ?array $market = null): array {

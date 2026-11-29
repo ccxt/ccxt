@@ -5825,7 +5825,7 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
         $trigger = $this->safe_bool_2($params, 'trigger', 'stop');
         $type = $this->handle_market_type_and_params('fetchOrdersByStatus', $market, $params)[0];
         // don't omit here, omits done in prepareOrdersByStatusRequest
@@ -7803,7 +7803,7 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchMySettlementHistory', $market, $params);
         $isOption = $type === 'option';
         $isFuture = $type === 'future';

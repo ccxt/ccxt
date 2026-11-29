@@ -101,7 +101,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          */
         Async\await($this->authenticate());
         $useGateway = $this->safe_bool($this->options, 'useGateway', false);
-        $url = null;
+        $url = '';
         $wsUrl = $this->safe_string($this->urls['api'], 'ws', '');
         if ($useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
@@ -276,6 +276,9 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          * @param {string} $marketId the $conid
          * @return {null}
          */
+        if ($marketId === null) {
+            return null; // nothing to release without a conid
+        }
         $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $request = $this->safe_string($client->subscriptions[$keys[$i]], 'request');
@@ -845,7 +848,8 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $messageHash = 'orderbook::' . $unifiedSymbol;
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         $future = $client->reusableFuture($messageHash);
-        $request = 'sbd+' . $accountId . '+' . $market['id'];
+        $bookMarketId = $this->safe_string($market, 'id', '');
+        $request = 'sbd+' . $accountId . '+' . $bookMarketId;
         if ($bookExchange !== null) {
             $request = $request . '+' . $bookExchange;
         }

@@ -1495,7 +1495,8 @@ class aster extends \ccxt\async\aster {
                 $messageHash = $messageHashes[$i];
                 $client->reject($error, $messageHash);
             }
-            $this->options['listenKey'][$type] = null;
+            $staleListenKeys = $this->safe_dict($this->options, 'listenKey', array());
+            $this->options['listenKey'] = $this->omit($staleListenKeys, $type);
             $lastAuthenticatedTimes = $this->safe_dict($this->options, 'lastAuthenticatedTime', array());
             $lastAuthenticatedTimes[$type] = 0;
             $this->options['lastAuthenticatedTime'] = $lastAuthenticatedTimes;

@@ -3061,7 +3061,8 @@ class predictfun extends Exchange {
             'messageHashes' => $messageHashes,
             'subscribeHash' => $topic,
         );
-        $messageHash = 'unsubscribe::orderbook::' . $this->safe_outcome_symbol(null, $outcomeObj);
+        $outcomeHandle = $this->safe_outcome_symbol(null, $outcomeObj);
+        $messageHash = 'unsubscribe::orderbook::' . $outcomeHandle;
         $url = $this->socket_url();
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
     }

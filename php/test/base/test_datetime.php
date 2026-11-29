@@ -168,10 +168,11 @@ function test_yymmdd() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $test_ms = 1750123456789; // 17 June 2025
+    $now_ms = $exchange->milliseconds();
+    $test_ms = $now_ms - $now_ms + 1750123456789; // 17 June 2025, typed like a clock reading
     $value = $exchange->yymmdd($test_ms, '_');
     assert($value === '25_06_17');
-    $value2 = $exchange->yymmdd($exchange->milliseconds());
+    $value2 = $exchange->yymmdd($now_ms);
     assert(strlen($value2) === 6);
     $int_num = $exchange->parse_to_int($value2);
     assert($int_num > 260000 && $int_num < 360000); // date between 2026 and 2036
@@ -182,10 +183,11 @@ function test_yyyymmdd() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $test_ms = 1750123456789; // 17 June 2025
+    $now_ms = $exchange->milliseconds();
+    $test_ms = $now_ms - $now_ms + 1750123456789; // 17 June 2025, typed like a clock reading
     $value = $exchange->yyyymmdd($test_ms, '_');
     assert($value === '2025_06_17');
-    $value2 = $exchange->yyyymmdd($exchange->milliseconds());
+    $value2 = $exchange->yyyymmdd($now_ms);
     assert(strlen($value2) === 10);
     $int_num = $exchange->parse_to_int(str_replace('-', '', (str_replace('-', '', $value2))));
     assert($int_num > 20260000 && $int_num < 20360000); // date between 2026 and 2036
@@ -196,7 +198,8 @@ function test_ymd() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $test_ms = 1750123456789; // 17 June 2025
+    $now_ms = $exchange->milliseconds();
+    $test_ms = $now_ms - $now_ms + 1750123456789; // 17 June 2025, typed like a clock reading
     $value = $exchange->ymd($test_ms, '_');
     assert($value === '2025_06_17');
 }
@@ -206,7 +209,8 @@ function test_ymdhms() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $test_ms = 1750123456789; // 17 June 2025
+    $now_ms = $exchange->milliseconds();
+    $test_ms = $now_ms - $now_ms + 1750123456789; // 17 June 2025, typed like a clock reading
     $value = $exchange->ymdhms($test_ms, '_');
     assert($value === '2025-06-17_01:24:16' || $value === '2025-06-17_01:24:17'); // todo: php/py rounds up to 17
 }

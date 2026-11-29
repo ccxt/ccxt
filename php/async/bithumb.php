@@ -1387,7 +1387,8 @@ class bithumb extends Exchange {
                 }
             }
             if ($to !== null) {
-                $request['to'] = $this->ymdhms($this->sum($to, 32400000), ' ');
+                $toKst = $to + 32400000;
+                $request['to'] = $this->ymdhms($toKst, ' ');
             }
             if ($timeframe === '1d') {
                 $response = Async\await($this->publicGetV1CandlesDays($this->extend($request, $requestParams)));

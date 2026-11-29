@@ -579,8 +579,8 @@ class mexc extends \ccxt\async\mexc {
         $this->check_required_credentials();
         $listenKey = Async\await($this->authenticate($channel));
         $wsUrl = $this->safe_string($this->urls['api']['ws'], 'spot');
-        if ($wsUrl === null) {
-            throw new ExchangeError($this->id . ' watchSpotPrivate() has no spot websocket url');
+        if (($wsUrl === null) || ($listenKey === null)) {
+            throw new ExchangeError($this->id . ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
         $url = $wsUrl . '?listenKey=' . $listenKey;
         $request = array(

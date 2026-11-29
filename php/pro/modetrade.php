@@ -535,7 +535,7 @@ class modetrade extends \ccxt\async\modetrade {
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($market['symbol'], $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $market['symbol'], $since, $limitResolved, true);
+        return $this->filter_by_symbol_since_limit($trades, $this->safe_string($market, 'symbol'), $since, $limitResolved, true);
     }
 
     public function handle_trade(Client $client, array $message) {

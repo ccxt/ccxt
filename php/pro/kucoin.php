@@ -3722,7 +3722,8 @@ class kucoin extends \ccxt\async\kucoin {
             if (mb_strpos($client->url, 'connectId=' . $type . 'Futures') !== false) {
                 $type .= 'Futures';
             }
-            $this->options['urls'][$type] = null;
+            $urls = $this->safe_dict($this->options, 'urls', array());
+            $this->options['urls'] = $this->omit($urls, $type);
         }
         $this->handle_errors(1, '', $client->url, '', array(), $data, $message, array(), null);
         return false;

@@ -7368,7 +7368,7 @@ class binance extends Exchange {
                 $batchOrders = $this->safe_list($params, 'batchOrders', array());
                 $checkedBatchOrders = array();
                 for ($i = 0; $i < count($batchOrders); $i++) {
-                    $batchOrder = $batchOrders[$i];
+                    $batchOrder = $this->extend(array(), $batchOrders[$i]);
                     $batchClientOrderId = $this->safe_string($batchOrder, $batchClientOrderIdKey);
                     if ($batchClientOrderId === null) {
                         $batchOrder[$batchClientOrderIdKey] = $this->generate_client_order_id(null, $api, $path);
@@ -13197,7 +13197,7 @@ class binance extends Exchange {
             throw new NotSupported($this->id . ' fetchSettlementHistory() supports option markets only');
         }
         $request = array();
-        $symbolResolved = ($symbol !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($symbol !== null) ? $this->safe_string($market, 'symbol') : null;
         if ($symbol !== null) {
             $request['underlying'] = $this->safe_string($market, 'baseId', '') . $this->safe_string($market, 'quoteId', '');
         }
@@ -13255,7 +13255,7 @@ class binance extends Exchange {
         if ($symbol !== null) {
             $request['symbol'] = $this->safe_string($market, 'id');
         }
-        $symbolResolved = ($symbol !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($symbol !== null) ? $this->safe_string($market, 'symbol') : null;
         if ($since !== null) {
             $request['startTime'] = $since;
         }
@@ -14857,10 +14857,11 @@ class binance extends Exchange {
         $request = array();
         if ($this->safe_bool($market, 'option', false)) {
             $request['underlyingAsset'] = $market['baseId'];
-            if ($this->safe_integer($market, 'expiry') === null) {
+            $expiry = $this->safe_integer($market, 'expiry');
+            if ($expiry === null) {
                 throw new NotSupported($this->id . ' fetchOpenInterest does not support ' . $symbol);
             }
-            $request['expiration'] = $this->yymmdd($market['expiry']);
+            $request['expiration'] = $this->yymmdd($expiry);
         } else {
             $request['symbol'] = $market['id'];
         }

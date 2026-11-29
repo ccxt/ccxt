@@ -2062,7 +2062,8 @@ class bittrade extends Exchange {
         $query = $this->omit($params, $this->extract_params($path));
         if ($apiName === 'private' || $apiName === 'v2Private') {
             $this->check_required_credentials();
-            $timestamp = $this->ymdhms($this->milliseconds(), 'T');
+            $signMs = $this->milliseconds();
+            $timestamp = $this->ymdhms($signMs, 'T');
             $request = array(
                 'SignatureMethod' => 'HmacSHA256',
                 'SignatureVersion' => '2',

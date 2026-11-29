@@ -1436,7 +1436,7 @@ class interactivebrokers extends Exchange {
             $fxCurrency = $forexCurrencies[$i];
             $pairs = $this->safe_list($pairsResponse, $fxCurrency, array());
             for ($j = 0; $j < count($pairs); $j++) {
-                $pair = $pairs[$j];
+                $pair = $this->safe_dict($pairs, $j, array());
                 $conid = $this->safe_string($pair, 'conid');
                 if ($conid !== null) {
                     $entries[$conid] = $pair;

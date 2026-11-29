@@ -825,7 +825,8 @@ class bit2c extends Exchange {
         }
         $request['take'] = $limit;
         if ($since !== null) {
-            $request['toTime'] = $this->yyyymmdd($this->milliseconds(), '.');
+            $toMs = $this->milliseconds();
+            $request['toTime'] = $this->yyyymmdd($toMs, '.');
             $request['fromTime'] = $this->yyyymmdd($since, '.');
         }
         if ($symbol !== null) {

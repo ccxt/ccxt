@@ -7238,7 +7238,7 @@ class okx extends Exchange {
             $request['begin'] = $since;
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $params);
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
         list($type, $query) = $this->handle_market_type_and_params('fetchFundingHistory', $market, $paramsUntil);
         if ($type === 'swap') {
             $requestUntil['instType'] = $this->convert_to_instrument_type($type);

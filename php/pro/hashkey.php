@@ -84,8 +84,8 @@ class hashkey extends \ccxt\async\hashkey {
 
     public function get_private_url(?string $listenKey): string {
         $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
-        if ($wsUrl === null) {
-            throw new ExchangeError($this->id . ' getPrivateUrl() has no private websocket url');
+        if (($wsUrl === null) || ($listenKey === null)) {
+            throw new ExchangeError($this->id . ' getPrivateUrl() requires a private websocket url and a listen key');
         }
         return $wsUrl . '/' . $listenKey;
     }

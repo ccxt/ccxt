@@ -7860,7 +7860,8 @@ class htx extends Exchange {
             $url .= '/' . $this->implode_params($path, $params);
             if ($apiName === 'private' || $apiName === 'v2Private') {
                 $this->check_required_credentials();
-                $timestamp = $this->ymdhms($this->nonce(), 'T');
+                $signMs = $this->nonce();
+                $timestamp = $this->ymdhms($signMs, 'T');
                 $request = array(
                     'SignatureMethod' => 'HmacSHA256',
                     'SignatureVersion' => '2',
@@ -7948,7 +7949,8 @@ class htx extends Exchange {
                         }
                     }
                 }
-                $timestamp = $this->ymdhms($this->nonce(), 'T');
+                $signMs = $this->nonce();
+                $timestamp = $this->ymdhms($signMs, 'T');
                 $request = array(
                     'SignatureMethod' => 'HmacSHA256',
                     'SignatureVersion' => '2',

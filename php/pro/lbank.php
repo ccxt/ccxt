@@ -1185,7 +1185,10 @@ class lbank extends \ccxt\async\lbank {
                     if ($result !== 'true') {
                         throw new ExchangeError($this->id . ' failed to refresh the SubscribeKey');
                     }
-                    $client->subscriptions['authenticated']['expires'] = $this->sum($now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    $client->subscriptions['authenticated'] = array(
+                        'key' => $this->safe_string($authenticated, 'key'),
+                        'expires' => $this->sum($now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    );
                 }
             }
             // settle the flight through the client so that every write to the
