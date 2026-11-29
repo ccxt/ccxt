@@ -380,7 +380,13 @@ func IsBool(v interface{}) bool {
 }
 
 func IsString(v interface{}) bool {
-	return ccxt.IsString(v)
+	switch s := v.(type) {
+	case string:
+		return true
+	case *string:
+		return s != nil
+	}
+	return false
 }
 
 func IsNumber(v interface{}) bool {

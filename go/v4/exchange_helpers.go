@@ -836,16 +836,6 @@ func InOp(dict any, key any) bool {
 	// return false
 }
 
-// IsString checks if the input is a string
-func IsString(v any) bool {
-	v = derefScalar(v)
-	if v == nil {
-		return false
-	}
-	_, ok := v.(string)
-	return ok
-}
-
 // IsInt checks if the input is an integer
 // func IsInt(v any) bool {
 // 	switch v.(type) {

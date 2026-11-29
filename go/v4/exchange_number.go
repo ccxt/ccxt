@@ -43,6 +43,14 @@ func (this *BaseExchange) NumberToString(x any) *string {
 	return &res
 }
 
+// ForceString is ts/src/base/Exchange.ts forceString: a string stays as it is, anything else is formatted.
+func (this *BaseExchange) ForceString(value any) *string {
+	if s, ok := derefScalar(value).(string); ok {
+		return &s
+	}
+	return this.NumberToString(value)
+}
+
 // zeroPad lets us append runs of '0' without allocating via strings.Repeat.
 const zeroPad = "0000000000000000000000000000000000000000000000000000000000000000"
 
