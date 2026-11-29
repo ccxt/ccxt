@@ -72,6 +72,8 @@ impl Cache {
     pub fn hashmap(&self) -> crate::value::Dict { if let Value::Dict(m) = self.0.hashmap() { m } else { Default::default() } }
     /// `cache.length`: the rolling buffer's size (`Value::len` unwraps the marker).
     pub fn size(&self) -> i64 { self.0.len() as i64 }
+    /// `cache[i]`: the i-th row of the rolling buffer; a negative or out-of-range index reads `Null`.
+    pub fn row(&self, i: i64) -> Value { if i < 0 { Value::Null } else { crate::value::cache_row(&self.0, i as usize) } }
 }
 
 impl From<Cache> for Value { fn from(c: Cache) -> Value { c.0 } }
@@ -109,6 +111,7 @@ pub trait CacheSlot {
     fn clear(&mut self);
     fn hashmap(&self) -> crate::value::Dict;
     fn size(&self) -> i64;
+    fn row(&self, i: i64) -> Value;
 }
 
 impl CacheSlot for Option<Cache> {
@@ -120,6 +123,8 @@ impl CacheSlot for Option<Cache> {
     fn hashmap(&self) -> crate::value::Dict { self.as_ref().map(Cache::hashmap).unwrap_or_default() }
     /// An absent cache has length 0, as `get_array_length(&Value::Null)` did.
     fn size(&self) -> i64 { self.as_ref().map_or(0, Cache::size) }
+    /// An absent cache has no rows.
+    fn row(&self, i: i64) -> Value { self.as_ref().map_or(Value::Null, |c| c.row(i)) }
 }
 
 /// A dictionary of caches keyed by symbol (`Exchange::trades`). Entries are only ever

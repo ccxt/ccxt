@@ -1666,6 +1666,11 @@ fn cache_at(m: &HashMap<String, Value>, i: usize) -> Value {
     match m.get("_data") { Some(Value::Arr(a)) => a.get(i).cloned().unwrap_or(Value::Null), _ => Value::Null }
 }
 
+/// The i-th row of a cache marker's rolling buffer (`Null` for anything else or past the end).
+pub(crate) fn cache_row(v: &Value, i: usize) -> Value {
+    match v { Value::Dict(m) if m.contains_key("__cacheKind") => cache_at(m, i), _ => Value::Null }
+}
+
 /// Public: cache buffer length, or None when `m` isn't a cache marker.
 pub(crate) fn cache_len_of_marker(m: &HashMap<String, Value>) -> Option<usize> {
     if m.contains_key("__cacheKind") { Some(cache_len_of(m)) } else { None }
