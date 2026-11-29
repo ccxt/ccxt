@@ -956,6 +956,9 @@ class bingx extends \ccxt\async\bingx {
         }
         $market = $this->market($symbol);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchOHLCV', $market, $params);
+        if ($marketType === null) {
+            throw new BadRequest($this->id . ' watchOHLCV could not resolve the market type');
+        }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchOHLCV', $market, $paramsMarketType, 'linear');
         $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         if ($marketType === 'swap') {
@@ -1909,7 +1912,7 @@ class bingx extends \ccxt\async\bingx {
             $this->balance[$type] = array();
         }
         $typeBalance = $this->safe_dict($this->balance, $type, array());
-        $typeBalance['info'] = $data;
+        $typeBalance['info'] = $this->safe_list($a, 'B', array());
         $typeBalance['timestamp'] = $timestamp;
         $typeBalance['datetime'] = $this->iso8601($timestamp);
         for ($i = 0; $i < count($data); $i++) {

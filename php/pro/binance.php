@@ -3505,8 +3505,8 @@ class binance extends \ccxt\async\binance {
             $delayParams = $this->extend($paramsOmitted, array( 'portfolioMargin' => true ));
         }
         for ($i = 0; $i < count($clients); $i++) {
-            $client = $this->safe_dict($clients, $i);
-            $clientSubscriptions = $this->safe_dict($client, 'subscriptions', array());
+            $clientEntry = $this->safe_dict($clients, $i);
+            $clientSubscriptions = $this->safe_dict($clientEntry, 'subscriptions', array());
             $subscriptionKeys = is_array($clientSubscriptions) ? array_keys($clientSubscriptions) : array();
             for ($j = 0; $j < count($subscriptionKeys); $j++) {
                 $subscribeType = $subscriptionKeys[$j];

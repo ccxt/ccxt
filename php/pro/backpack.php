@@ -335,12 +335,6 @@ class backpack extends \ccxt\async\backpack {
                 if ($messageHash === 'unsubscribe:orders') {
                     // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                     $this->orders = null;
-                } else {
-                    $symbol = str_replace('unsubscribe:orders:', '', $messageHash);
-                    $cache = $this->orders;
-                    if (($this->orders !== null) && (is_array($cache) && array_key_exists($symbol ?? '', $cache))) {
-                        unset($cache[$symbol]);
-                    }
                 }
             } elseif (mb_strpos($messageHash, 'positions') !== false) {
                 // the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
@@ -774,7 +768,7 @@ class backpack extends \ccxt\async\backpack {
             $interval = $this->safe_string($this->timeframes, $tf, $tf);
             $this->ws_venue_market_id('watchOHLCVForSymbols', $market, $query);
             $topics[] = 'kline.' . $interval . '.' . $this->safe_string($market, 'id', '');
-            $messageHashes[] = 'candles:' . $market['symbol'] . ':' . $interval;
+            $messageHashes[] = 'candles:' . $this->safe_string($market, 'symbol', '') . ':' . $interval;
         }
         list($symbol, $timeframe, $candles) = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' ))));
         $limitResolved = $limit;
@@ -818,7 +812,7 @@ class backpack extends \ccxt\async\backpack {
             $interval = $this->safe_string($this->timeframes, $tf, $tf);
             $this->ws_venue_market_id('watchOHLCVForSymbols', $market, $query);
             $topics[] = 'kline.' . $interval . '.' . $this->safe_string($market, 'id', '');
-            $messageHashes[] = 'unsubscribe:candles:' . $market['symbol'] . ':' . $interval;
+            $messageHashes[] = 'unsubscribe:candles:' . $this->safe_string($market, 'symbol', '') . ':' . $interval;
         }
         return Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array( 'stock', 'source' )), true));
     }

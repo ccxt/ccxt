@@ -1104,9 +1104,9 @@ class phemex extends Exchange {
         //     }
         //
         $v2ProductsData = $this->safe_dict($v2Products, 'data', array());
-        $products = $this->safe_list($v2ProductsData, 'products', array());
+        $spotProducts = $this->safe_list($v2ProductsData, 'products', array());
         $perpetualProductsV2 = $this->safe_list($v2ProductsData, 'perpProductsV2', array());
-        $products = $this->array_concat($products, $perpetualProductsV2);
+        $products = $this->array_concat($spotProducts, $perpetualProductsV2);
         $riskLimitsV1 = $this->safe_list($v2ProductsData, 'riskLimits', array());
         $riskLimitsV2 = $this->safe_list($v2ProductsData, 'riskLimitsV2', array());
         $riskLimits = $this->array_concat($riskLimitsV1, $riskLimitsV2);

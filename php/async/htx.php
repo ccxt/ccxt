@@ -1996,7 +1996,7 @@ class htx extends Exchange {
             }
             if ($constructedId === $symbolOrMarketId) {
                 $futureMarketIdsForSymbolsDict1 = $this->safe_dict($this->options, 'futureMarketIdsForSymbols', array());
-                $futureMarketIdsForSymbolsDict1[$symbolOrMarketId] = $marketSymbol;
+                $futureMarketIdsForSymbolsDict1[$constructedId] = $marketSymbol;
                 $this->options['futureMarketIdsForSymbols'] = $futureMarketIdsForSymbolsDict1;
                 return $marketSymbol;
             }
@@ -2055,8 +2055,7 @@ class htx extends Exchange {
         //     }
         //
         $marketId = $this->safe_string_2($ticker, 'symbol', 'contract_code');
-        $symbol = $this->safe_symbol($marketId, $market);
-        $symbol = $this->try_get_symbol_from_future_markets($symbol);
+        $symbol = $this->try_get_symbol_from_future_markets($this->safe_symbol($marketId, $market));
         $timestamp = $this->safe_integer_2($ticker, 'ts', 'quoteTime');
         $bid = null;
         $bidVolume = null;
@@ -9665,7 +9664,7 @@ class htx extends Exchange {
             return $this->sort_by($settlementsLinear, 'timestamp');
         }
         $data = $this->safe_dict($response, 'data');
-        $settlementRecord = $this->safe_list($data, 'settlement_record');
+        $settlementRecord = $this->safe_list($data, 'settlement_record', array());
         $settlements = $this->parse_settlements($settlementRecord, $market);
         return $this->sort_by($settlements, 'timestamp');
     }
@@ -9799,7 +9798,7 @@ class htx extends Exchange {
         return $result;
     }
 
-    public function parse_settlements(mixed $settlements, array $market): array {
+    public function parse_settlements(array $settlements, array $market): array {
         //
         // coin-m swap, fetchSettlementHistory
         //

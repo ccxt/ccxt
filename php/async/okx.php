@@ -7083,7 +7083,7 @@ class okx extends Exchange {
         $url = $this->implode_hostname($baseApiUrl) . $request;
         $privateHeaders = null;
         $hasJsonBody = false;
-        $jsonBody = null;
+        $jsonBody = '';
         // const type = this.getPathAuthenticationType (path);
         if ($apiName === 'public') {
             if (!$this->is_empty($query)) {
@@ -7114,8 +7114,13 @@ class okx extends Exchange {
                 }
             }
             $hasJsonBody = ($method !== 'GET') && ($isArray || (!$this->is_empty($query)));
-            $jsonBody = $hasJsonBody ? $this->json($query) : null;
+            if ($hasJsonBody) {
+                $jsonBody = $this->json($query);
+            }
             $timestamp = $this->iso8601($this->nonce());
+            if ($timestamp === null) {
+                throw new ExchangeError($this->id . ' sign() could not format the request timestamp');
+            }
             $privateHeaders = array(
                 'OK-ACCESS-KEY' => $this->apiKey,
                 'OK-ACCESS-PASSPHRASE' => $this->password,

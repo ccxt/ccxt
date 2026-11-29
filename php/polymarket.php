@@ -1247,14 +1247,14 @@ class polymarket extends Exchange {
     public function create_order_request(array $market, string $type, string $side, ?string $amount, mixed $price = null, $params = array()): array {
         /**
          * @ignore
-         * builds one order for the createOrders operation, returning the compact $signable $row next to the structured body $entry
+         * builds one order for the createOrders operation, returning the compact $signable row next to the structured body $entry
          * @param {array} $market the $market the order targets
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
          * @param {float} [$price] the $price to fulfill the order at, a $market order can carry one to act like a protective bound
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dict with the $signable $row and the body $entry
+         * @return {array} a dict with the $signable row and the body $entry
          */
         $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount' ));
         $attached = $this->safe_value_n($params, array( 'stopLoss', 'takeProfit' ));
@@ -1290,16 +1290,26 @@ class polymarket extends Exchange {
         $instrumentId = $this->parse_to_int($market['id']);
         $isBuy = ($side === 'buy');
         $quantity = $this->amount_to_precision($symbol, $amount);
-        $priceString = null;
-        if ($price !== null) {
-            $priceString = $this->price_to_precision($symbol, $price);
-        }
+        $priceString = $this->price_to_precision($symbol, $price);
         $reduceOnlyValue = ($reduceOnly) ? true : null;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        $row = array( $instrumentId, $isBuy, $priceString, $quantity, $tif, $postOnly, $reduceOnlyValue, $clientOrderId );
-        $signable = $this->compact_signable($row);
+        $signable = array( $instrumentId, $isBuy );
+        if ($priceString !== null) {
+            $signable[] = $priceString;
+        }
+        if ($quantity !== null) {
+            $signable[] = $quantity;
+        }
+        $signable[] = $tif;
+        $signable[] = $postOnly;
+        if ($reduceOnlyValue !== null) {
+            $signable[] = $reduceOnlyValue;
+        }
+        if ($clientOrderId !== null) {
+            $signable[] = $clientOrderId;
+        }
         $entry = array(
             'iid' => $instrumentId,
             'buy' => $isBuy,
@@ -2740,22 +2750,6 @@ class polymarket extends Exchange {
             $envelope['exp'] = $exp;
         }
         return $envelope;
-    }
-
-    public function compact_signable(array $row): array {
-        /**
-         * @ignore
-         * removes null entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-         * @param {any[]} $row the positional array to compact
-         * @return {any[]} the compacted array
-         */
-        $result = array();
-        for ($i = 0; $i < count($row); $i++) {
-            if ($row[$i] !== null) {
-                $result[] = $row[$i];
-            }
-        }
-        return $result;
     }
 
     public function price_to_precision(?string $symbol, mixed $price): ?string {

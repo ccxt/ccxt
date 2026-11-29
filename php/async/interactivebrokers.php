@@ -1485,7 +1485,7 @@ class interactivebrokers extends Exchange {
         $forexCurrencies = $this->safe_list($options, 'forexCurrencies', array());
         $promises = array();
         for ($i = 0; $i < count($forexCurrencies); $i++) {
-            $fxCurrency = $forexCurrencies[$i];
+            $fxCurrency = $this->safe_string($forexCurrencies, $i, '');
             $pairsRequest = array(
                 'currency' => $fxCurrency,
             );
@@ -1521,7 +1521,7 @@ class interactivebrokers extends Exchange {
         $cryptoSpotSymbols = $this->safe_list($options, 'cryptoSpotSymbols', array());
         $promises = array();
         for ($i = 0; $i < count($cryptoSpotSymbols); $i++) {
-            $cryptoSymbol = $cryptoSpotSymbols[$i];
+            $cryptoSymbol = $this->safe_string($cryptoSpotSymbols, $i, '');
             $searchRequest = array(
                 'symbol' => $cryptoSymbol,
                 'secType' => 'CRYPTO',

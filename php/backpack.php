@@ -3431,7 +3431,7 @@ class backpack extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function generate_batch_payload(mixed $params, string $ts, string $recvWindow, string $instruction): string {
+    public function generate_batch_payload(array $params, string $ts, string $recvWindow, string $instruction): string {
         $payload = '';
         $paramsLength = count($params);
         for ($i = 0; $i < $paramsLength; $i++) {

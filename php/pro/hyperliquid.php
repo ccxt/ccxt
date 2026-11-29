@@ -225,11 +225,19 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $statuses = $this->safe_list($data, 'statuses', array());
         $orders = array();
         for ($i = 0; $i < count($statuses); $i++) {
-            $status = $statuses[$i];
-            $orders[] = $this->safe_order(array(
-                'info' => $status,
-                'status' => $status,
-            ));
+            $statusDict = $this->safe_dict($statuses, $i);
+            if ($statusDict !== null) {
+                $orders[] = $this->safe_order(array(
+                    'info' => $statusDict,
+                    'status' => $statusDict,
+                ));
+            } else {
+                $statusText = $this->safe_string($statuses, $i);
+                $orders[] = $this->safe_order(array(
+                    'info' => $statusText,
+                    'status' => $statusText,
+                ));
+            }
         }
         return $orders;
     }

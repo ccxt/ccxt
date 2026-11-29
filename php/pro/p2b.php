@@ -152,9 +152,11 @@ class p2b extends \ccxt\async\p2b {
         $name = $this->safe_string($watchTickerOptions, 'name', 'state');  // or price
         list($nameOption, $paramsName) = $this->handle_option_string_and_params($params, 'watchTicker', 'name', $name);
         $market = $this->market($symbol);
-        $this->options['tickerSubs'][$market['id']] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         $tickerSubs = $this->safe_dict($this->options, 'tickerSubs', array());
+        $tickerSubId = $this->safe_string($market, 'id', '');
+        $tickerSubs[$tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         $request = is_array($tickerSubs) ? array_keys($tickerSubs) : array();
+        $this->options['tickerSubs'] = $tickerSubs;
         return Async\await($this->subscribe($nameOption . '.subscribe', $nameOption . '::' . $this->safe_string($market, 'symbol', ''), $request, $paramsName));
     }
 

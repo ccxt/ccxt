@@ -129,11 +129,11 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $extraScopeParamsLength = count($extraScopeParams);
         $extraNames = '';
         for ($i = 0; $i < $extraScopeParamsLength; $i++) {
-            $scopeKey = $extraScopeParams[$i];
+            $scopeKey = $this->safe_string($extraScopeParams, $i, '');
             if (is_array($params) && array_key_exists($scopeKey ?? '', $params)) {
                 return null;
             }
-            $extraNames = $extraNames . ', ' . $this->safe_string($extraScopeParams, $i, '');
+            $extraNames = $extraNames . ', ' . $scopeKey;
         }
         throw new ArgumentsRequired($this->id . ' fetchEvents() requires at least one of query, queries, tags, eventId, slug' . $extraNames . ' to scope the search');
     }

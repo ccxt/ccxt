@@ -349,7 +349,7 @@ class toobit extends \ccxt\async\toobit {
             if ($selectedTimeframe !== '' && $selectedTimeframe !== $rawTimeframe) {
                 throw new NotSupported($this->id . ' watchOHLCVForSymbols() only supports a single timeframe for all symbols');
             } else {
-                $selectedTimeframe = $rawTimeframe;
+                $selectedTimeframe = $this->safe_string($timeframes, $unfiedTimeframe, $unfiedTimeframe);
             }
             $marketIds[] = $marketId;
             $messageHashes[] = 'ohlcv::' . $symbolStr . '::' . $unfiedTimeframe;

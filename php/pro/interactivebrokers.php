@@ -608,12 +608,13 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $historyMarketId = $this->safe_string($market, 'id', '');
         $url = Async\await($this->ibkr_connect());
         $client = $this->client($url);
-        $subHashes = array( 'ohlcv::' . $unifiedSymbol . '::' . $timeframe, 'smh::' . $historyMarketId . '::' . $timeframe );
+        $candlesHash = 'ohlcv::' . $unifiedSymbol . '::' . $timeframe;
+        $seedHash = 'smh::' . $historyMarketId . '::' . $timeframe;
         $subscription = array(
             'topic' => 'ohlcv',
             'symbolsAndTimeframes' => array( array( $unifiedSymbol, $timeframe ) ),
         );
-        Async\await($this->ibkr_unsubscribe($client, $subHashes, null, $subscription));
+        Async\await($this->ibkr_unsubscribe($client, array( $candlesHash, $seedHash ), null, $subscription));
         Async\await($this->ibkr_unsubscribe_market_data($client, $historyMarketId));
         return true;
     }
@@ -1373,7 +1374,8 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
         $client = $this->client($url);
         $this->balance = array();
         $emptyArgs = '{}'; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return Async\await($this->ibkr_unsubscribe($client, array( 'balance', 'sld::' . $accountId ), 'uld+' . $accountId . '+' . $emptyArgs, $query));
+        $ledgerHash = 'sld::' . $accountId;
+        return Async\await($this->ibkr_unsubscribe($client, array( 'balance', $ledgerHash ), 'uld+' . $accountId . '+' . $emptyArgs, $query));
     }
 
     public function handle_balance(Client $client, array $message) {

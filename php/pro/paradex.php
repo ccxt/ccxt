@@ -1882,7 +1882,8 @@ class paradex extends \ccxt\async\paradex {
             $this->balance = array();
         }
         $reserved = array( 'free', 'used', 'total' );
-        $keys = is_array($balance) ? array_keys($balance) : array();
+        $balanceCopy = $this->extend(array(), $balance);
+        $keys = is_array($balanceCopy) ? array_keys($balanceCopy) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if ($this->in_array($key, $reserved)) {

@@ -3084,7 +3084,14 @@ class BaseExchange extends \ccxt\BaseExchange {
                 $rateKey = ($rate === null) ? '' : $rate;
                 if (is_array($reduced[$feeCurrencyCode]) && array_key_exists($rateKey ?? '', $reduced[$feeCurrencyCode])) {
                     $previousCost = $this->safe_string($reduced[$feeCurrencyCode][$rateKey], 'cost');
-                    $reduced[$feeCurrencyCode][$rateKey]['cost'] = Precise::string_add($previousCost, $cost);
+                    $summedRateFee = array(
+                        'currency' => $code,
+                        'cost' => Precise::string_add($previousCost, $cost),
+                    );
+                    if ($rate !== null) {
+                        $summedRateFee['rate'] = $rate;
+                    }
+                    $reduced[$feeCurrencyCode][$rateKey] = $summedRateFee;
                 } else {
                     $newRateFee = array(
                         'currency' => $code,
@@ -3504,21 +3511,18 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $result;
     }
 
-    public function filter_by_key(mixed $objects, int|string $key, ?string $value = null) {
-        if ($value === null) {
-            return $objects;
-        }
+    public function filter_by_key(array $objects, int|string $key, ?string $value = null) {
         $result = array();
         for ($i = 0; $i < count($objects); $i++) {
             $objectValue = $this->safe_string($objects[$i], $key);
-            if ($objectValue === $value) {
+            if (($value === null) || ($objectValue === $value)) {
                 $result[] = $objects[$i];
             }
         }
         return $result;
     }
 
-    public function filter_by_symbol(mixed $objects, ?string $symbol = null) {
+    public function filter_by_symbol(array $objects, ?string $symbol = null) {
         return $this->filter_by_key($objects, 'symbol', $symbol);
     }
 
@@ -3740,10 +3744,11 @@ class BaseExchange extends \ccxt\BaseExchange {
                 }
             }
         } else {
-            $keys = is_array($response) ? array_keys($response) : array();
+            $tiersById = $this->extend(array(), $response);
+            $keys = is_array($tiersById) ? array_keys($tiersById) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $marketId = $keys[$i];
-                $item = $this->safe_value($response, $marketId);
+                $item = $this->safe_value($tiersById, $marketId);
                 $market = $this->safe_market($marketId, null, null, 'swap');
                 $symbol = $this->safe_string($market, 'symbol', '');
                 $contract = $this->safe_bool($market, 'contract', false);
@@ -5679,11 +5684,12 @@ class BaseExchange extends \ccxt\BaseExchange {
 
     public function parse_last_prices_dict(array $pricesData, ?array $symbols = null, $params = array()) {
         $results = array();
-        $marketIds = is_array($pricesData) ? array_keys($pricesData) : array();
+        $pricesDict = $this->extend(array(), $pricesData);
+        $marketIds = is_array($pricesDict) ? array_keys($pricesDict) : array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $results[] = $this->extend($this->parse_last_price($this->extend(array(), $pricesData[$marketId]), $market), $params);
+            $results[] = $this->extend($this->parse_last_price($this->extend(array(), $pricesDict[$marketId]), $market), $params);
         }
         return $this->index_by($this->filter_by_array($results, 'symbol', $this->market_symbols($symbols), false), 'symbol');
     }
