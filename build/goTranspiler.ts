@@ -6311,7 +6311,7 @@ function goAnyLocalNilCompareText (fn: string, isEqualFn: string): string {
         }
         return false;
     };
-    const safeWrite = (rhs: string, i: number): boolean => goAnyNilSafeWrite (rhs, scalarLocals, provable, stringSlices) || invokedLiteralSafe (rhs, i) || goOmitOfTypedMap (rhs, fn);
+    const safeWrite = (rhs: string, i: number): boolean => goAnyNilSafeWrite (rhs, scalarLocals, provable, stringSlices) || invokedLiteralSafe (rhs, i) || goOmitOfTypedMap (rhs, fn) || goAwaitedValueNilSafe (rhs, lines, i);
     const provable = (name: string): boolean => {
         if (verdict.has (name)) { return verdict.get (name); }
         // a cycle through another local stays unproven
@@ -6334,6 +6334,8 @@ function goAnyLocalNilCompareText (fn: string, isEqualFn: string): string {
             // `name := func() any {` .. `}()` declares the box from the literal's own returns
             const invoked = new RegExp ('^\\s*' + name + ' := (func\\(\\) .*)$').exec (lines[i]);
             if (invoked) { decls++; ok = invokedLiteralSafe (invoked[1], i); continue; }
+            const received = new RegExp ('^\\s*' + name + ' := (r\\d*\\.Value)$').exec (lines[i]);
+            if (received) { decls++; ok = goAwaitedValueNilSafe (received[1], lines, i); continue; }
             if (new RegExp ('&' + name + '\\b|(?<![.\\w])' + name + '\\s*(?:\\+\\+|--|[-+*/%|&^]=|:=)|\\bvar ' + name + '\\b|,\\s*' + name + '\\s*(?:,[^=\\n]*)?:?=[^=]|(?<![.\\w])' + name + '\\s*,[\\w\\s,]*:?=[^=]|\\bfunc\\b[^{\\n]*[(,]\\s*' + name + ' ').test (line)) {
                 ok = false;
                 continue;
@@ -8665,6 +8667,7 @@ export function formatGoSource (filePath: string, content: string): string {
     content = goPreciseDecimalsWrites (content);
     content = goOhlcvSymbolsRowReads (content);  // again, on the settled key reads
     content = goStructListGuardedFirstRow (content);  // row 0 of a typed list receive after its empty-list return
+    content = goSettledAnyLocalNilCompares (content);  // receives read `rN.Value` only after the channel passes
     return goGofmtSplicedText (content);
 }
 
@@ -11223,7 +11226,7 @@ ${constStatements.join('\n')}
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))), 'PredictionExchange', stringReturns));
+            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))), 'PredictionExchange', stringReturns));
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }
@@ -17771,11 +17774,12 @@ function goPlainBoxIsEqual (content: string): string {
             plainLocal.set (x, ok);
             return ok;
         };
-        const re = new RegExp ('(!?)(?<![\\w.])(?:ccxt\\.)?IsEqual\\((this\\.\\w+|this\\.Has\\[\"\\w+\"\\]|\\w+), ' + lit + '\\)', 'g');
+        const re = new RegExp ('(!?)(?<![\\w.])(?:ccxt\\.)?IsEqual\\((this\\.\\w+|this\\.Has\\[\"\\w+\"\\]|\\w+|(?:ccxt\\.)?GetValue\\((?!this,)[^()\\n]*\\)), ' + lit + '\\)', 'g');
         return fn.replace (re, ((m: string, not: string, x: string, y: string, off: number) => {
             if (masked.slice (off, off + m.length).indexOf ('IsEqual(') < 0) { return m; }
             let ok = false;
-            if (x.startsWith ('this.Has[')) { ok = (y === 'nil') || (y === 'true') || (y === 'false'); } else if (x.startsWith ('this.')) { ok = (y === 'nil') && (creds.indexOf (x.slice (5)) >= 0); } else { ok = isPlainLocal (x); }
+            // an inline GetValue read is already derefScalar'd, like the local seeded from one
+            if (/^(?:ccxt\.)?GetValue\(/.test (x)) { ok = true; } else if (x.startsWith ('this.Has[')) { ok = (y === 'nil') || (y === 'true') || (y === 'false'); } else if (x.startsWith ('this.')) { ok = (y === 'nil') && (creds.indexOf (x.slice (5)) >= 0); } else { ok = isPlainLocal (x); }
             if (!ok) { return m; }
             const form = x + (not ? ' != ' : ' == ') + y;
             const before = fn.slice (0, off);
@@ -17795,6 +17799,14 @@ function goPlainBoxIsEqualCheck (ok: SelfTestOk): void {
     r = f ('\tv := GetValue(p, 0)\n\tif IsEqual(v, nil) {\n\t}\n\tvar a bool = !IsEqual(v, \"x\") || IsEqual(v, true)\n');
     ok (r.includes ('if v == nil {') && r.includes ('var a bool = (v != \"x\") || (v == true)'), 'GetValue local: ' + r);
     ok (formatGoSource ('selftest.go', 'package ccxt\n\nfunc (this *X) f() any {\n\tif IsEqual(this.Secret, nil) {\n\t}\n\treturn nil\n}\n').includes ('if this.Secret == nil {'), 'wired into formatGoSource');
+    r = f ('\tif !IsEqual(GetValue(p, \"spot\"), true) {\n\t}\n');
+    ok (r.includes ('if GetValue(p, \"spot\") != true {'), 'inline GetValue read: ' + r);
+    const settled = (body: string) => goSettledAnyLocalNilCompares ('package ccxt\n\nfunc (this *X) f(p any) any {\n' + body + '\treturn nil\n}\n');
+    ok (settled ('\tr := <-this.FetchWebEndpointAsync(\"a\", \"b\", true)\n\tdata := r.Value\n\tif IsEqual(data, nil) {\n\t}\n').includes ('if data == nil {'), 'plain producer receive compares natively');
+    ok (settled ('\tvar c any = nil\n\tr1 := <-this.GAsync(p)\n\tif r1.Value == nil {\n\t\tc = nil\n\t} else {\n\t\tc = r1.Value\n\t}\n\tif IsEqual(c, nil) {\n\t}\n').includes ('if c == nil {'), 'folded receive compares natively');
+    ok (settled ('\tr := <-this.GAsync(p)\n\tdata := r.Value\n\tif IsEqual(data, nil) {\n\t}\n').includes ('IsEqual(data, nil)'), 'unknown producer receive keeps the helper');
+    ok (settled ('\tvar c any = nil\n\tr1 := <-this.GAsync(p)\n\tc = r1.Value\n\tif IsEqual(c, nil) {\n\t}\n').includes ('IsEqual(c, nil)'), 'unfolded receive keeps the helper');
+    ok (settled ('\tr := <-this.FetchWebEndpointAsync(\"a\", \"b\", true)\n\tdata := r.Value\n\tdata = p\n\tif IsEqual(data, nil) {\n\t}\n').includes ('IsEqual(data, nil)'), 'a rebound receive local keeps the helper');
     for (const keep of [
         f ('\tif IsEqual(this.Token, nil) {\n\t}\n'),
         f ('\tif IsEqual(this.ApiKey, \"\") {\n\t}\n'),
@@ -18934,4 +18946,31 @@ function goLateIndexReadsSelfTest (): string[] {
     keep (spawn ('\turls[id] = this.Other()\n'), 'a slot rewritten in between keeps GetValue');
     keep (spawn ('', 'urls[id] = this.SafeString(urls, id)'), 'a slot filled by another producer keeps GetValue');
     return problems;
+}
+
+// `rN.Value` of a receive is never a typed nil when it is written in the else arm of its own `rN.Value == nil` fold (a non-nil map or
+// list), or when the producer only ever sends decoded JSON, a string or a derefScalar'd read (and nothing at all on its nil paths).
+function goAwaitedValueNilSafe (rhs: string, lines: string[], i: number): boolean {
+    const holder = /^(r\d*)\.Value$/.exec (rhs.trim ());
+    if (holder === null) { return false; }
+    if ((i >= 3) && (lines[i - 1].trim () === '} else {') && /^\w+ = nil$/.test (lines[i - 2].trim ()) && (lines[i - 3].trim () === 'if ' + holder[1] + '.Value == nil {')) { return true; }
+    const plainProducers = [ 'FetchWebEndpointAsync', 'EthRpcAsync' ];
+    const receive = new RegExp ('^\\s*' + holder[1] + ' := <-this\\.(\\w+)\\(');
+    for (let j = i - 1; j >= 0; j--) {
+        const producer = receive.exec (lines[j]);
+        if (producer !== null) { return plainProducers.includes (producer[1]); }
+    }
+    return false;
+}
+
+// the any-local nil proof once more on the settled text
+function goSettledAnyLocalNilCompares (content: string): string {
+    if (content.indexOf ('IsEqual(') < 0) { return content; }
+    return goRewriteFuncBlocks (content, (block) => {
+        const out = goAnyLocalNilCompareText (block, 'IsEqual(');
+        if (out === block) { return block; }
+        // gofmt takes the parentheses off a sole control expression
+        const before = block.split ('\n');
+        return out.split ('\n').map ((line, l) => (line === before[l]) ? line : line.replace (/^(\t*(?:\} else )?if )\((\w+ [!=]= nil)\)( \{)$/, '$1$2$3')).join ('\n');
+    });
 }
