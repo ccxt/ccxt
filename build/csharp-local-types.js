@@ -9245,6 +9245,14 @@ export function installCsharpLocalTypes (transpiler) {
     installTypedDictElementAccess (csharp);
     // slot 1 of a `handle*AndParams` destructuring that retypeElement1Params prints IDictionary
     csharp.csharpDestructuredDictSlotType = (element) => (element1ParamsBinding (csharp, element) ? CSHARP_ELEMENT_1_TYPE : undefined);
+    // the string type a destructured slot's declaration is printed with (see destructuredSlotType); a question asked while it is being answered is unproven
+    const stringSlotsInProgress = new Set ();
+    csharp.csharpDestructuredStringSlotType = (node) => {
+        const declaration = (node?.kind === ts.SyntaxKind.Identifier) ? csharpIdentifierDeclaration (csharp, node) : undefined;
+        if ((declaration?.kind !== ts.SyntaxKind.BindingElement) || stringSlotsInProgress.has (declaration)) { return undefined; }
+        stringSlotsInProgress.add (declaration);
+        try { return destructuredSlotArgumentType (csharp, declaration, node); } finally { stringSlotsInProgress.delete (declaration); }
+    };
     // the printer's guarded `-x` hook asks for the declaration's FINAL type (this module retypes `object x = this.safeNumber(..)` to `double? x` after printing), so `(x = -x)` matches...
     csharp.csharpFinalDeclaredLocalType = (declaration) => referenceDeclaredType (csharp, declaration);
     // the C# type `typeCoreArgs` narrows the parameter at (method, position) to, or undefined (read by stringListParameterElementType); hasOwnProperty avoids Object.prototype keys. Re...

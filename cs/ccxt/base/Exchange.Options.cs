@@ -169,6 +169,47 @@ public partial class BaseExchange
     public object token { get; set; }
     public string twofa { get; set; }
 
+    // each required credential is read from its own declared member; a name with no member counts as missing
+    public virtual bool checkRequiredCredentials(bool? error = null)
+    {
+        bool raise = error ?? true;
+        foreach (string key in new List<string>(this.requiredCredentials.Keys))
+        {
+            if (!(this.requiredCredentials[key] is true))
+            {
+                continue;
+            }
+            bool missing = true;
+            if (key == "token")
+            {
+                missing = (this.token == null) || (this.token is false) || (this.token is "");
+            }
+            else
+            {
+                string credential = null;
+                if (key == "apiKey") { credential = this.apiKey; }
+                else if (key == "secret") { credential = this.secret; }
+                else if (key == "uid") { credential = this.uid; }
+                else if (key == "accountId") { credential = this.accountId; }
+                else if (key == "login") { credential = this.login; }
+                else if (key == "password") { credential = this.password; }
+                else if (key == "twofa") { credential = this.twofa; }
+                else if (key == "privateKey") { credential = this.privateKey; }
+                else if (key == "walletAddress") { credential = this.walletAddress; }
+                missing = string.IsNullOrEmpty(credential);
+            }
+            if (missing)
+            {
+                if (raise)
+                {
+                    throw new AuthenticationError(this.id + " requires \"" + key + "\" credential");
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
     public int minFundingAddressLength { get; set; } = 1;
     public Dictionary<string, object> networkAliases { get; set; } = new Dictionary<string, object>() { { "ETH", "ERC20" }, { "TRX", "TRC20" }, { "BSC", "BEP20" }, { "BSC20", "BEP20" }, { "CRONOS", "CRC20" }, { "ARB", "ARBITRUM" }, { "ARBONE", "ARBITRUM" }, { "ARBNOVA", "ARBITRUM_NOVA" } };
 
