@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import type { ServerContext, AccountConfig } from '../types.js';
 import { accountEnvironment } from '../types.js';
 import { ok, project, type Envelope } from '../format.js';
-import { toErrorEnvelope } from '../errors.js';
+import { toErrorEnvelope, ToolError } from '../errors.js';
 import { requireTier, SafetyError } from '../safety.js';
 import { run, confirmWrite, ArgError, accountNameParam, MAX_EXCHANGE_ID_LENGTH, MAX_CODE_LENGTH } from './common.js';
 import { executeWrite, journalRejection, maybeInjectClientOrderId } from './write-common.js';
@@ -95,6 +95,11 @@ const RETRY_AFTER_PATTERN = /retry after ([0-9]+(?:\.[0-9]+)?)s/;
 // OrderRouter folds the service's retry-after header into the exception message — lift it
 // back out as a number so the agent does not have to parse prose
 export function routerErrorEnvelope (error: any, tool: string): Envelope {
+    if (error instanceof ToolError) {
+        // raised on this side of the router (the hosted server's own limits): its message,
+        // hint and retryAfterSeconds already say what to do
+        return error.envelope ();
+    }
     const envelope = toErrorEnvelope (error, { tool });
     const body = envelope.error as Record<string, any>;
     const match = RETRY_AFTER_PATTERN.exec (String (error?.message ?? ''));

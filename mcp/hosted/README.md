@@ -15,6 +15,7 @@ It shares its tools with the local stdio server in `mcp/` (npm `ccxt-mcp`). It a
 |---|---|
 | Market data | `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades` |
 | Views | `show_chart`, `show_orderbook`, `show_tickers`, `show_table` (MCP Apps views, versioned `ui://ccxt/<view>.<hash>.html`), and `live_update`, the app-only tool a view on screen polls to stay live (hidden from the model where the host supports it) |
+| Routing (quote) | `fetch_route`: a best-route quote from the CCXT order router (no account, no order) behind its own limits (below). `execute_route` is not offered. |
 | Account (stubs) | `get_balance`, `get_orders`, `get_positions`, `get_my_trades`. They return `ACCOUNT_REQUIRED` and never call an exchange. |
 
 - **The list is pinned** by `test/profile.test.ts`, against the table in `DESIGN.md`. A tool added to the local server never appears here unless that list changes.
@@ -93,6 +94,10 @@ All configuration comes from environment variables. [`.env.example`](.env.exampl
 | `BREAKER_*` | 3 failures / 60 s, 30 s cooldown (max 10 min) | Circuit breaker per exchange. |
 | `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_BURST` | `60`, `30` | Per-client token bucket (an IPv4 address, or an IPv6 /64). A tool call costs 1; list and read requests cost 0.25. |
 | `HOST_RATE_LIMIT_PER_MINUTE`, `HOST_RATE_LIMIT_BURST` | `3000`, `600` | Budget for Anthropic's and OpenAI's egress addresses, which all their users share. |
+| `ROUTER_BASE_URL`, `ROUTER_API_KEY`, `ROUTER_TIMEOUT_MS` | `https://docs.ccxt.com/router/api`, empty, `10000` | The CCXT order router `fetch_route` asks. Without a key the router limits this server by its IP address (5 requests a second in production), and every hosted user shares that address. |
+| `ROUTER_RATE_LIMIT_PER_MINUTE`, `ROUTER_RATE_LIMIT_BURST` | `12`, `4` | Route quotes per user (a ChatGPT user, an IP address). Identical requests within `ROUTER_CACHE_MS` (`5000`) are answered from a cache or joined while in flight, and cost nothing. |
+| `ROUTER_HOST_RATE_LIMIT_PER_MINUTE`, `ROUTER_HOST_RATE_LIMIT_BURST` | `120`, `20` | Route quotes per host egress address (every Claude user shares a few). |
+| `ROUTER_GLOBAL_PER_MINUTE`, `ROUTER_GLOBAL_BURST`, `ROUTER_MAX_CONCURRENT` | `240`, `4`, `4` | Every router request this server makes, kept under the router's limit for it: 4 a second against its 5. With `ROUTER_API_KEY`, set these to that key's limit. After a 429 the whole server pauses for the router's `Retry-After`. |
 | `LIVE_STREAMS` | `on` | Live views: `on` lets the hub open shared ccxt.pro streams; `off` answers every `live_update` poll from REST (through the same guard, cache and limits). |
 | `LIVE_IDLE_MS` | `60000` | A stream no view polled for this long is closed (unWatch where ccxt supports it; the WebSocket instance closes with its last stream). At least 45000 (the slowest poll, 30 s, plus a margin); less fails at start-up. |
 | `LIVE_MAX_STREAMS`, `LIVE_MAX_STREAMS_PER_EXCHANGE` | `200`, `50` | Stream caps (one stream per exchange, market type, channel, symbol and timeframe), abandoned subscriptions included (below). At a cap, polls are served from REST and told to poll less often. The per-exchange cap may not exceed the global one. |

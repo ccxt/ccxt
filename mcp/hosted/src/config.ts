@@ -51,6 +51,20 @@ export interface HostedConfig {
         liveHostPerMinute: number;
         liveHostBurst: number;
     };
+    // fetch_route: the CCXT order router and the guard in front of it (guard/router.ts)
+    router: {
+        baseUrl: string;
+        apiKey: string; // empty = anonymous, limited per IP address by the router
+        timeoutMs: number;
+        perMinute: number; // per rate-limit identity of one user
+        burst: number;
+        hostPerMinute: number; // per host egress address (every Claude user shares a few)
+        hostBurst: number;
+        globalPerMinute: number; // every router request this server makes
+        globalBurst: number;
+        maxConcurrent: number;
+        cacheMs: number;
+    };
     // the shared market-data hub behind live views (mcp/ts/live/hub.ts)
     live: LiveOptions & {
         maxConcurrent: number; // live_update calls in flight at once (beside MAX_CONCURRENT_REQUESTS)
@@ -243,6 +257,24 @@ export function loadConfig (env: Record<string, string | undefined> = process.en
             // every Claude user shares an Anthropic egress address: 12000/min is ~400 views
             'liveHostPerMinute': int (env, 'LIVE_HOST_RATE_LIMIT_PER_MINUTE', 12000, 1),
             'liveHostBurst': int (env, 'LIVE_HOST_RATE_LIMIT_BURST', 1200, 1),
+        },
+        // The router limits anonymous callers per IP address (5 requests a second in
+        // production) and every hosted call reaches it from this machine's one address, so the
+        // server-wide budget stays under that: 4 a second. With ROUTER_API_KEY, raise
+        // ROUTER_GLOBAL_PER_MINUTE to the key's own limit. Per user it is a quote every few
+        // seconds, enough for a conversation and far from the server-wide budget
+        'router': {
+            'baseUrl': (env['ROUTER_BASE_URL'] ?? '').trim () || 'https://docs.ccxt.com/router/api',
+            'apiKey': (env['ROUTER_API_KEY'] ?? '').trim (),
+            'timeoutMs': int (env, 'ROUTER_TIMEOUT_MS', 10000, 1000),
+            'perMinute': int (env, 'ROUTER_RATE_LIMIT_PER_MINUTE', 12, 1),
+            'burst': int (env, 'ROUTER_RATE_LIMIT_BURST', 4, 1),
+            'hostPerMinute': int (env, 'ROUTER_HOST_RATE_LIMIT_PER_MINUTE', 120, 1),
+            'hostBurst': int (env, 'ROUTER_HOST_RATE_LIMIT_BURST', 20, 1),
+            'globalPerMinute': int (env, 'ROUTER_GLOBAL_PER_MINUTE', 240, 1),
+            'globalBurst': int (env, 'ROUTER_GLOBAL_BURST', 4, 1),
+            'maxConcurrent': int (env, 'ROUTER_MAX_CONCURRENT', 4, 1),
+            'cacheMs': int (env, 'ROUTER_CACHE_MS', 5000, 0),
         },
         'live': {
             'enabled': onOff (env, 'LIVE_STREAMS', true),

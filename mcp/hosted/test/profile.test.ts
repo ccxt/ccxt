@@ -19,7 +19,7 @@ import { createVenue } from './helpers/venue.js';
 const here = path.dirname (fileURLToPath (import.meta.url));
 
 const PINNED = [
-    'describe_exchange', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders',
+    'describe_exchange', 'fetch_route', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders',
     'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets',
     'show_chart', 'show_orderbook', 'show_table', 'show_tickers',
 ];
@@ -45,15 +45,18 @@ test ('profile: the hosted tool list is pinned', async () => {
 
 test ('profile: the pinned list matches the tool table in DESIGN.md', () => {
     const design = fs.readFileSync (path.join (here, '..', 'DESIGN.md'), 'utf8');
-    const rows = design.split ('\n').filter ((line) => /^\| (Market data|Views|Account \(read\)) \|/.test (line));
+    const rows = design.split ('\n').filter ((line) => /^\| (Market data|Views|Routing \(quote\)|Account \(read\)) \|/.test (line));
     const named = rows.flatMap ((row) => [ ...row.split ('|')[2].matchAll (/`([a-z_]+)`/g) ].map ((match) => match[1]));
     assert.deepEqual (named.sort (), PINNED);
 });
 
-test ('profile: only public and account classes; no write, funds, stream, executor, routing or meta tool', () => {
+test ('profile: only public and account classes, and the route quote; no write, funds, stream, executor or meta tool', () => {
     for (const tool of PINNED) {
-        assert.ok ([ 'public', 'account' ].includes (TOOL_ACCESS[tool]), tool);
+        // fetch_route is the one routing tool: a quote. execute_route places orders
+        assert.ok ([ 'public', 'account' ].includes (TOOL_ACCESS[tool]) || (tool === 'fetch_route' && TOOL_ACCESS[tool] === 'routing'), tool);
     }
+    assert.equal (TOOL_ACCESS['execute_route'], 'routing');
+    assert.equal (new HostedToolProfile ().allows ('execute_route', 'routing'), false);
     const profile = new HostedToolProfile ();
     for (const [ tool, access ] of Object.entries (TOOL_ACCESS)) {
         assert.equal (profile.allows (tool, access), PINNED.includes (tool), tool);
@@ -66,7 +69,7 @@ test ('profile: no hosted definition points at a tool, argument or feature that 
     const tools = await hostedTools ();
     // property keys, not values: "prediction" stays a valid value of the shared marketType enum
     const text = JSON.stringify (tools);
-    for (const absent of [ 'describe_method', 'search_events', 'call_read_method', 'call_implicit_get', 'list_accounts', 'get_safety_status', 'watch_', 'fetch_route', 'create_order', 'params.', '"params":', '"reload":', '"prediction":', 'prediction-market' ]) {
+    for (const absent of [ 'describe_method', 'search_events', 'call_read_method', 'call_implicit_get', 'list_accounts', 'get_safety_status', 'watch_', 'execute_route', 'create_order', 'params.', '"params":', '"reload":', '"prediction":', 'prediction-market' ]) {
         assert.ok (!text.includes (absent), 'hosted tool definitions mention ' + absent);
     }
     for (const tool of tools) {

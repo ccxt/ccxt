@@ -27,6 +27,10 @@ export const HOSTED_TOOLS: Readonly<Record<string, AccessClass>> = Object.freeze
     // listed so the model can answer "what is my balance?" with the way to get it; they
     // return ACCOUNT_REQUIRED and never reach an exchange. Phase 2 gates the same tools by
     // sign-in instead, so the tool list does not change when accounts arrive
+    // a route QUOTE from the CCXT order router (no account, no order), behind its own limits:
+    // every hosted call reaches the router from this machine (guard/router.ts).
+    // execute_route is not offered: it places orders
+    'fetch_route': 'routing',
     'get_balance': 'account',
     'get_orders': 'account',
     'get_positions': 'account',
@@ -69,6 +73,9 @@ const DESCRIPTION_EDITS: Readonly<Record<string, readonly (readonly [ string, st
     ],
     'get_positions': [
         [ ' (prediction-market positions on prediction exchanges)', '' ],
+    ],
+    'fetch_route': [
+        [ ' The returned routeId can be executed with execute_route.', ' Executing a route places orders, which needs the local CCXT MCP server. This shared server limits route quotes per user: on RATE_LIMITED wait retryAfterSeconds.' ],
     ],
 });
 
@@ -196,6 +203,7 @@ Conventions:
 - "since" accepts ms timestamps or ISO8601 strings; results carry timestamp and datetime when the exchange provides them. Ticker fields vary by exchange (some lack timestamp, bid/ask or 24h stats; some count change from the day's open, not a rolling 24h): report what is there, never fill gaps. Results are capped (meta.count, meta.hasMore; a limit over the max is reported in meta.limitClamped) — page with since/offset. Read meta.notice: it says when the exchange did not return data from "since".
 - show_* tools render an interactive view and return a compact summary. show_table lists recent trades, funding rates or open interest (current, or the history of one symbol) of perpetual markets such as "BTC/USDT:USDT". meta.ui (ui at the top level of a structured result) says what happened: "displayed" — the user sees the view, so comment on it instead of repeating numbers; "attached" — a view was sent but the host did not say whether it renders views, so also state the key figures; "unsupported", "unknown" or "off" — nothing was shown, present the summary in text.
 - This server is shared by everyone who uses it: data is briefly cached (order books 1 s, tickers and trades 2 s, candles, funding and open interest up to 60 s), and an error with code RATE_LIMITED or EXCHANGE_UNAVAILABLE carries retryAfterSeconds — wait that long before retrying, do not loop.
+- fetch_route asks the CCXT order router for the best way to convert one asset into another at a given size across exchanges: a quote, not an order. Use it for "where should I buy" or "best price for N" questions instead of comparing order books by hand; read fillRatio before effectiveRate. Executing the route needs the local server. Route quotes are limited per user here: on RATE_LIMITED wait retryAfterSeconds.
 - get_balance, get_orders, get_positions and get_my_trades return ACCOUNT_REQUIRED here: relay its hint (install the local server; API keys stay on the user's machine). Never ask the user for API keys or secrets.
 
 Trading and account requests (buy, sell, place, edit or cancel an order, transfer, withdraw, balances, positions, the user's own orders and trades): no tool here does them, so do not just decline. Say this connector is read-only public data, then offer the local CCXT MCP server, which does them from the user's own computer: it installs with \`npx -y ccxt-mcp\` in Claude Desktop, Claude Code, Cursor, VS Code and other MCP hosts (Claude Desktop also has a one-click bundle); API keys stay on the user's machine and are never seen by the model; trading is off until the user enables it per account in a config file, works on sandbox or demo accounts first, and every order is previewed and confirmed before it is sent. Setup guide: ${LOCAL_SERVER_INSTALL}. You may still show the current price, order book or chart for what they want to trade. Never ask for API keys or secrets in the chat, and never present the trade as done.`;

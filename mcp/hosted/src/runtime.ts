@@ -5,6 +5,8 @@ import { HostedExchanges, ohlcvTtlMs, ORDERBOOK_TTL_MS, TICKER_TTL_MS } from './
 import { LiveHub } from '../../ts/live/hub.js';
 import { currentCallScope, summariseCache } from './scope.js';
 import { UpstreamGuard } from './guard/upstream.js';
+import { RouterGuard } from './guard/router.js';
+import { routerUserAgent } from '../../ts/tools/route.js';
 import { loadViewCatalog } from './views.js';
 import type { Telemetry } from './telemetry/index.js';
 
@@ -58,6 +60,32 @@ export interface HostedRuntime {
     exchanges: HostedExchanges;
     guard: UpstreamGuard;
     live: LiveHub;
+    router: RouterGuard | undefined; // undefined when the ccxt build has no OrderRouter
+}
+
+// fetch_route's router: the real OrderRouter client behind the hosted limits. The facade
+// the tools see has no OrderRouter, so without this the tool would answer NOT_SUPPORTED
+export function createRouterGuard (config: HostedConfig, ccxt: any, now?: () => number): RouterGuard | undefined {
+    const OrderRouter = ccxt?.OrderRouter;
+    if (typeof OrderRouter !== 'function') {
+        return undefined;
+    }
+    const inner = new OrderRouter ({
+        'baseUrl': config.router.baseUrl,
+        'apiKey': config.router.apiKey,
+        'timeoutMs': config.router.timeoutMs,
+        'userAgent': routerUserAgent (ccxt, config.version) + ' hosted',
+    });
+    return new RouterGuard (inner, {
+        'client': { 'perMinute': config.router.perMinute, 'burst': config.router.burst },
+        'host': { 'perMinute': config.router.hostPerMinute, 'burst': config.router.hostBurst },
+        'global': { 'perMinute': config.router.globalPerMinute, 'burst': config.router.globalBurst },
+        'maxConcurrent': config.router.maxConcurrent,
+        'cacheMs': config.router.cacheMs,
+        'cacheMaxEntries': 500,
+        'maxKeys': config.rateLimit.maxKeys,
+        now,
+    });
 }
 
 // The live hub on the hosted server. Streams come from HostedExchanges (public ccxt.pro
@@ -123,6 +151,7 @@ export function createRuntime (config: HostedConfig, ccxt: any, telemetry: Telem
         'random': overrides.random,
     });
     const live = createLiveHub (config, exchanges, guard, telemetry, overrides.now);
+    const router = createRouterGuard (config, ccxt, overrides.now);
     const shared = createSharedState ({
         'config': hostedMcpConfig (),
         'ccxtModule': ccxtFacade (ccxt, exchanges.allowlist),
@@ -140,6 +169,7 @@ export function createRuntime (config: HostedConfig, ccxt: any, telemetry: Telem
         'journal': NULL_JOURNAL,
         'views': loadViewCatalog (),
         live,
+        router,
     });
-    return { shared, exchanges, guard, live };
+    return { shared, exchanges, guard, live, router };
 }

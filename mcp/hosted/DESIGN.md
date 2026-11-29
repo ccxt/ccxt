@@ -42,6 +42,7 @@ An explicit allowlist, pinned by a test so that a tool added to the stdio server
 |---|---|---|
 | Market data | `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades` | Public data from the exchange allowlist |
 | Views | `show_chart`, `show_orderbook`, `show_tickers`, `show_table`, `live_update` | Same as market data, with an MCP Apps view; `show_table` also lists funding rates and open interest (current and history); `live_update` is the views' app-only refresh |
+| Routing (quote) | `fetch_route` | A quote from the CCXT order router (no account, no order), behind its own per-user and server-wide limits (`src/guard/router.ts`); `execute_route` is not offered |
 | Account (read) | `get_balance`, `get_orders`, `get_positions`, `get_my_trades` | Listed; return `ACCOUNT_REQUIRED` with a pointer to the local server. Phase 2 gates the same tools by sign-in instead. |
 | Write, funds, streams, executors, routing | everything else | Not registered |
 

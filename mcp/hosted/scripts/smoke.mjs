@@ -25,7 +25,7 @@ const option = (name) => {
     return (index === -1) ? undefined : args[index + 1];
 };
 
-const EXPECTED = [ 'describe_exchange', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders', 'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers' ];
+const EXPECTED = [ 'describe_exchange', 'fetch_route', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders', 'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers' ];
 const UI = { 'extensions': { 'io.modelcontextprotocol/ui': { 'mimeTypes': [ 'text/html;profile=mcp-app' ] } } };
 
 function freePort () {
@@ -122,6 +122,10 @@ try {
             const book = await client.callTool ({ 'name': 'show_orderbook', 'arguments': { 'exchange': venue, symbol } });
             check (book.isError !== true && Array.isArray (book.structuredContent?.bids), 'show_orderbook ' + venue + ' ' + symbol + ' -> ui ' + book.structuredContent?.ui + ', best bid ' + book.structuredContent?.bids?.[0]?.[0] + ', best ask ' + book.structuredContent?.asks?.[0]?.[0]);
             console.log ('  summary: ' + String (book.content?.[0]?.text).slice (0, 300));
+            // a quote from the order router, through the server's own router limits (a refusal
+            // from those limits is the guard working, not a failure)
+            const route = envelope (await client.callTool ({ 'name': 'fetch_route', 'arguments': { 'from': 'USDT', 'to': 'BTC', 'amountOut': 0.01 } }));
+            check (route?.ok === true || route?.error?.code === 'RATE_LIMITED', 'fetch_route USDT->BTC 0.01 -> ' + ((route?.ok === true) ? 'fillRatio ' + route.data?.fillRatio + ', effectiveRate ' + route.data?.effectiveRate : String (route?.error?.code) + ': ' + String (route?.error?.message)));
         }
         await client.close ();
     }

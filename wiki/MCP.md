@@ -171,13 +171,14 @@ Any MCP host that can add a remote server over Streamable HTTP works. Use the UR
 - **Market data:** `list_exchanges` (which exchanges are served), `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades`.
 - **Interactive views:** `show_chart`, `show_orderbook` and `show_tickers`. They render in hosts that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps), such as Claude and ChatGPT; other hosts get a text summary. [Tools](#tools) describes them.
 - **Live views:** where the host lets a view call tools, an open chart, order book or price board keeps itself up to date: about every 2 seconds from a shared exchange stream ("Live"), or every 5 seconds or more when the server falls back to REST ("Delayed"). It pauses while the view is hidden or off screen and after 10 minutes without activity. Elsewhere the view stays a snapshot with a Refresh button, as does a chart of a past window (one that ends more than two candles ago) or a view rendered with exchange-specific `params`. The views poll an app‑only tool, `live_update`, which the assistant does not call.
+- **Best route:** `fetch_route` asks the CCXT order router for the best way to convert one asset into another at a given size across exchanges ("where should I buy 1 BTC?"). It is a quote, not an order; executing it needs the local server. Route quotes have their own per-user limit on the hosted server.
 - **Exchanges:** a curated set of major exchanges. Ask the assistant to run `list_exchanges` for the current list. Every exchange is available on the local server.
 
 #### What does not
 
 - **Account data:** `get_balance`, `get_orders`, `get_positions` and `get_my_trades` are listed, but return `ACCOUNT_REQUIRED` with a pointer to the local server. They never reach an exchange.
 - **Trading and transfers:** not offered on the hosted server. Use the [local server](#local-server), where trading is opt‑in per account.
-- **Not on the hosted server:** WebSocket streams (`watch_*`), prediction markets, the best‑route tools, generic method calls (`call_read_method`, `call_implicit_get`) and free‑form exchange `params`.
+- **Not on the hosted server:** WebSocket streams (`watch_*`), prediction markets, executing a route (`execute_route`), generic method calls (`call_read_method`, `call_implicit_get`) and free‑form exchange `params`.
 
 #### Limits
 
