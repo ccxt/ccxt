@@ -768,8 +768,8 @@ export declare class BaseExchange {
     marketCodes(codes?: Strings): Strings;
     parseOrderBookBidsAsks(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Num[][];
     parseOrderBookBidsAsksL3(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): any[][];
-    filterByKey(objects: any, key: IndexType, value?: Str): any;
-    filterBySymbol(objects: any, symbol?: Str): any;
+    filterByKey(objects: any[], key: IndexType, value?: Str): Dict[];
+    filterBySymbol(objects: any[], symbol?: Str): Dict[];
     parseOHLCV(ohlcv: any, market?: Market): OHLCV;
     safeNetwork(network: Dict): {
         info: any;

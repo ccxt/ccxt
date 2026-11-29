@@ -909,6 +909,9 @@ export default class bingx extends bingxRest {
         }
         const market = this.market(symbol);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchOHLCV', market, params);
+        if (marketType === undefined) {
+            throw new BadRequest(this.id + ' watchOHLCV could not resolve the market type');
+        }
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchOHLCV', market, paramsMarketType, 'linear');
         let url = this.safeString(this.urls['api']['ws'], marketType);
         if (marketType === 'swap') {
@@ -1817,7 +1820,7 @@ export default class bingx extends bingxRest {
             this.balance[type] = {};
         }
         const typeBalance = this.safeDict(this.balance, type, {});
-        typeBalance['info'] = data;
+        typeBalance['info'] = this.safeList(a, 'B', []);
         typeBalance['timestamp'] = timestamp;
         typeBalance['datetime'] = this.iso8601(timestamp);
         for (let i = 0; i < data.length; i++) {

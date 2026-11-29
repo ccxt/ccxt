@@ -560,12 +560,13 @@ export default class interactivebrokers extends interactivebrokersRest {
         const historyMarketId = this.safeString(market, 'id', '');
         const url = await this.ibkrConnect();
         const client = this.client(url);
-        const subHashes = ['ohlcv::' + unifiedSymbol + '::' + timeframe, 'smh::' + historyMarketId + '::' + timeframe];
+        const candlesHash = 'ohlcv::' + unifiedSymbol + '::' + timeframe;
+        const seedHash = 'smh::' + historyMarketId + '::' + timeframe;
         const subscription = {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [[unifiedSymbol, timeframe]],
         };
-        await this.ibkrUnsubscribe(client, subHashes, undefined, subscription);
+        await this.ibkrUnsubscribe(client, [candlesHash, seedHash], undefined, subscription);
         await this.ibkrUnsubscribeMarketData(client, historyMarketId);
         return true;
     }
@@ -1279,7 +1280,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         const client = this.client(url);
         this.balance = {};
         const emptyArgs = '{}'; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return await this.ibkrUnsubscribe(client, ['balance', 'sld::' + accountId], 'uld+' + accountId + '+' + emptyArgs, query);
+        const ledgerHash = 'sld::' + accountId;
+        return await this.ibkrUnsubscribe(client, ['balance', ledgerHash], 'uld+' + accountId + '+' + emptyArgs, query);
     }
     handleBalance(client, message) {
         //

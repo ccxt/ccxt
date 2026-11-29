@@ -1731,7 +1731,8 @@ export default class paradex extends paradexRest {
             this.balance = {};
         }
         const reserved = ['free', 'used', 'total'];
-        const keys = Object.keys(balance);
+        const balanceCopy = this.extend({}, balance);
+        const keys = Object.keys(balanceCopy);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (this.inArray(key, reserved)) {

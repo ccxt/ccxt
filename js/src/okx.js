@@ -6918,7 +6918,7 @@ export default class okx extends Exchange {
         let url = this.implodeHostname(baseApiUrl) + request;
         let privateHeaders = undefined;
         let hasJsonBody = false;
-        let jsonBody = undefined;
+        let jsonBody = '';
         // const type = this.getPathAuthenticationType (path);
         if (apiName === 'public') {
             if (!this.isEmpty(query)) {
@@ -6951,8 +6951,13 @@ export default class okx extends Exchange {
                 }
             }
             hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
-            jsonBody = hasJsonBody ? this.json(query) : undefined;
+            if (hasJsonBody) {
+                jsonBody = this.json(query);
+            }
             const timestamp = this.iso8601(this.nonce());
+            if (timestamp === undefined) {
+                throw new ExchangeError(this.id + ' sign() could not format the request timestamp');
+            }
             privateHeaders = {
                 'OK-ACCESS-KEY': this.apiKey,
                 'OK-ACCESS-PASSPHRASE': this.password,

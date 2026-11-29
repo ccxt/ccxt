@@ -1965,7 +1965,7 @@ class htx extends htx$1["default"] {
             }
             if (constructedId === symbolOrMarketId) {
                 const futureMarketIdsForSymbolsDict1 = this.safeDict(this.options, 'futureMarketIdsForSymbols', {});
-                futureMarketIdsForSymbolsDict1[symbolOrMarketId] = marketSymbol;
+                futureMarketIdsForSymbolsDict1[constructedId] = marketSymbol;
                 this.options['futureMarketIdsForSymbols'] = futureMarketIdsForSymbolsDict1;
                 return marketSymbol;
             }
@@ -2023,8 +2023,7 @@ class htx extends htx$1["default"] {
         //     }
         //
         const marketId = this.safeString2(ticker, 'symbol', 'contract_code');
-        let symbol = this.safeSymbol(marketId, market);
-        symbol = this.tryGetSymbolFromFutureMarkets(symbol);
+        const symbol = this.tryGetSymbolFromFutureMarkets(this.safeSymbol(marketId, market));
         const timestamp = this.safeInteger2(ticker, 'ts', 'quoteTime');
         let bid = undefined;
         let bidVolume = undefined;
@@ -9573,7 +9572,7 @@ class htx extends htx$1["default"] {
             return this.sortBy(settlementsLinear, 'timestamp');
         }
         const data = this.safeDict(response, 'data');
-        const settlementRecord = this.safeList(data, 'settlement_record');
+        const settlementRecord = this.safeList(data, 'settlement_record', []);
         const settlements = this.parseSettlements(settlementRecord, market);
         return this.sortBy(settlements, 'timestamp');
     }

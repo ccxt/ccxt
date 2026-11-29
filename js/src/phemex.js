@@ -1109,9 +1109,9 @@ export default class phemex extends Exchange {
         //     }
         //
         const v2ProductsData = this.safeDict(v2Products, 'data', {});
-        let products = this.safeList(v2ProductsData, 'products', []);
+        const spotProducts = this.safeList(v2ProductsData, 'products', []);
         const perpetualProductsV2 = this.safeList(v2ProductsData, 'perpProductsV2', []);
-        products = this.arrayConcat(products, perpetualProductsV2);
+        const products = this.arrayConcat(spotProducts, perpetualProductsV2);
         const riskLimitsV1 = this.safeList(v2ProductsData, 'riskLimits', []);
         const riskLimitsV2 = this.safeList(v2ProductsData, 'riskLimitsV2', []);
         const riskLimits = this.arrayConcat(riskLimitsV1, riskLimitsV2);

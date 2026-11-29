@@ -530,15 +530,6 @@ export default class polymarket extends Exchange {
      * @returns {object} the signed request body with the op, sig, salt and ts fields
      */
     signPerpsOp(signable: List, bodyOp: Dict, params?: Dict): Promise<Dict>;
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    compactSignable(row: any[]): any[];
     priceToPrecision(symbol: Str, price: any): Str;
     amountToPrecision(symbol: Str, amount: any): Str;
     calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: {}): any;

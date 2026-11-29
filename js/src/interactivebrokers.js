@@ -1441,7 +1441,7 @@ export default class interactivebrokers extends Exchange {
         const forexCurrencies = this.safeList(options, 'forexCurrencies', []);
         const promises = [];
         for (let i = 0; i < forexCurrencies.length; i++) {
-            const fxCurrency = forexCurrencies[i];
+            const fxCurrency = this.safeString(forexCurrencies, i, '');
             const pairsRequest = {
                 'currency': fxCurrency,
             };
@@ -1472,7 +1472,7 @@ export default class interactivebrokers extends Exchange {
         const cryptoSpotSymbols = this.safeList(options, 'cryptoSpotSymbols', []);
         const promises = [];
         for (let i = 0; i < cryptoSpotSymbols.length; i++) {
-            const cryptoSymbol = cryptoSpotSymbols[i];
+            const cryptoSymbol = this.safeString(cryptoSpotSymbols, i, '');
             const searchRequest = {
                 'symbol': cryptoSymbol,
                 'secType': 'CRYPTO',

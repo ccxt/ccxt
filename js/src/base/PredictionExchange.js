@@ -124,11 +124,11 @@ export default class PredictionExchange extends BaseExchange {
         const extraScopeParamsLength = extraScopeParams.length;
         let extraNames = '';
         for (let i = 0; i < extraScopeParamsLength; i++) {
-            const scopeKey = extraScopeParams[i];
+            const scopeKey = this.safeString(extraScopeParams, i, '');
             if (scopeKey in params) {
                 return undefined;
             }
-            extraNames = extraNames + ', ' + this.safeString(extraScopeParams, i, '');
+            extraNames = extraNames + ', ' + scopeKey;
         }
         throw new ArgumentsRequired(this.id + ' fetchEvents() requires at least one of query, queries, tags, eventId, slug' + extraNames + ' to scope the search');
     }

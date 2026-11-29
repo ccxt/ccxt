@@ -4902,7 +4902,14 @@ class BaseExchange {
                 const rateKey = (rate === undefined) ? '' : rate;
                 if (rateKey in reduced[feeCurrencyCode]) {
                     const previousCost = this.safeString(reduced[feeCurrencyCode][rateKey], 'cost');
-                    reduced[feeCurrencyCode][rateKey]['cost'] = Precise["default"].stringAdd(previousCost, cost);
+                    const summedRateFee = {
+                        'currency': code,
+                        'cost': Precise["default"].stringAdd(previousCost, cost),
+                    };
+                    if (rate !== undefined) {
+                        summedRateFee['rate'] = rate;
+                    }
+                    reduced[feeCurrencyCode][rateKey] = summedRateFee;
                 }
                 else {
                     const newRateFee = {
@@ -5303,13 +5310,10 @@ class BaseExchange {
         return result;
     }
     filterByKey(objects, key, value = undefined) {
-        if (value === undefined) {
-            return objects;
-        }
         const result = [];
         for (let i = 0; i < objects.length; i++) {
             const objectValue = this.safeString(objects[i], key);
-            if (objectValue === value) {
+            if ((value === undefined) || (objectValue === value)) {
                 result.push(objects[i]);
             }
         }
@@ -5535,10 +5539,11 @@ class BaseExchange {
             }
         }
         else {
-            const keys = Object.keys(response);
+            const tiersById = this.extend({}, response);
+            const keys = Object.keys(tiersById);
             for (let i = 0; i < keys.length; i++) {
                 const marketId = keys[i];
-                const item = this.safeValue(response, marketId);
+                const item = this.safeValue(tiersById, marketId);
                 const market = this.safeMarket(marketId, undefined, undefined, 'swap');
                 const symbol = this.safeString(market, 'symbol', '');
                 const contract = this.safeBool(market, 'contract', false);
@@ -7336,11 +7341,12 @@ class BaseExchange {
     }
     parseLastPricesDict(pricesData, symbols = undefined, params = {}) {
         const results = [];
-        const marketIds = Object.keys(pricesData);
+        const pricesDict = this.extend({}, pricesData);
+        const marketIds = Object.keys(pricesDict);
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket(marketId);
-            results.push(this.extend(this.parseLastPrice(this.extend({}, pricesData[marketId]), market), params));
+            results.push(this.extend(this.parseLastPrice(this.extend({}, pricesDict[marketId]), market), params));
         }
         return this.indexBy(this.filterByArray(results, 'symbol', this.marketSymbols(symbols), false), 'symbol');
     }

@@ -3117,7 +3117,9 @@ export default class predictfun extends Exchange {
             await this.loadOutcome(outcomeResolved);
             const outcomeObj = this.outcome(outcomeResolved);
             outcomeResolved = this.safeOutcomeSymbol(undefined, outcomeObj);
-            messageHash = 'orders::' + outcomeResolved;
+            if (outcomeResolved !== undefined) {
+                messageHash = 'orders::' + outcomeResolved;
+            }
         }
         else {
             // events arrive for whatever market the wallet traded, and the handler that resolves
@@ -3152,7 +3154,9 @@ export default class predictfun extends Exchange {
             await this.loadOutcome(outcomeResolved);
             const outcomeObj = this.outcome(outcomeResolved);
             outcomeResolved = this.safeOutcomeSymbol(undefined, outcomeObj);
-            messageHash = 'myTrades::' + outcomeResolved;
+            if (outcomeResolved !== undefined) {
+                messageHash = 'myTrades::' + outcomeResolved;
+            }
         }
         else {
             // same as watchOrders (): the fills come from the one wallet topic and are resolved by

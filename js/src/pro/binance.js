@@ -3339,8 +3339,8 @@ export default class binance extends binanceRest {
             delayParams = this.extend(paramsOmitted, { 'portfolioMargin': true });
         }
         for (let i = 0; i < clients.length; i++) {
-            const client = this.safeDict(clients, i);
-            const clientSubscriptions = this.safeDict(client, 'subscriptions', {});
+            const clientEntry = this.safeDict(clients, i);
+            const clientSubscriptions = this.safeDict(clientEntry, 'subscriptions', {});
             const subscriptionKeys = Object.keys(clientSubscriptions);
             for (let j = 0; j < subscriptionKeys.length; j++) {
                 const subscribeType = subscriptionKeys[j];

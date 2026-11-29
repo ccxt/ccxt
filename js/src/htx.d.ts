@@ -897,7 +897,7 @@ export default class htx extends Exchange {
      */
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
     parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
-    parseSettlements(settlements: any, market: MarketInterface): List;
+    parseSettlements(settlements: List, market: MarketInterface): List;
     parseSettlement(settlement: NullableDict, market: Market): Dict;
     /**
      * @method
