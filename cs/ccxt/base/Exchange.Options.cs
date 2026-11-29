@@ -113,6 +113,15 @@ public partial class BaseExchange
     {
         get { var d = this.exceptionsWs; return (d != null && d.ContainsKey("exact")) ? d["exact"] as IDictionary<string, object> : null; }
     }
+    // exceptions['broad'] / exceptions['ws']['broad']: read live, null when absent or not a dictionary
+    public IDictionary<string, object> exceptionsBroad
+    {
+        get { var d = this.exceptions; return (d != null && d.ContainsKey("broad")) ? d["broad"] as IDictionary<string, object> : null; }
+    }
+    public IDictionary<string, object> exceptionsWsBroad
+    {
+        get { var d = this.exceptionsWs; return (d != null && d.ContainsKey("broad")) ? d["broad"] as IDictionary<string, object> : null; }
+    }
     public IDictionary<string, object> optionsWs
     {
         get { var d = this.options; return (d != null && d.ContainsKey("ws")) ? d["ws"] as IDictionary<string, object> : null; }

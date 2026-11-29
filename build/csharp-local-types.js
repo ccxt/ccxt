@@ -10282,6 +10282,8 @@ export const SIGNATURE_ARG_TYPES = {
     'parseMarginModification': { 0: 'IDictionary<string, object>' },
     // `multiplier: number = 1` on the base (no overrides); callers pass a double literal or nothing, no body writes it
     'handleUntilOption': { 3: 'double?' },
+    // `broad: Dict` on the base, no overrides; every caller passes an entry view (exceptionsBroad / exceptionsWsBroad) or a `Dict`-returning method
+    'throwBroadlyMatchedException': { 0: 'IDictionary<string, object>' },
 };
 // parse* cores whose `market: Market` parameter prints `IDictionary<string, object>` on every declaration (retypeParseMarketParams): every call site passes null, a dictionary valu...
 export const PARSE_MARKET_IDICT_PARAMS = {
