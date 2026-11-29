@@ -1021,7 +1021,7 @@ export default class xt extends xtRest {
             const parts = messageHash.split ('::');
             const symbolsString = parts[2];
             const symbols = symbolsString.split (',');
-            const tickers = this.filterByArray (newTickers, 'symbol', symbols);
+            const tickers = this.indexBy (this.filterByArray (newTickers, 'symbol', symbols, false), 'symbol');
             const tickersSymbols = Object.keys (tickers);
             const numTickers = tickersSymbols.length;
             if (numTickers > 0) {

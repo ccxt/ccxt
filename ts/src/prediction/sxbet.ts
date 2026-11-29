@@ -2231,8 +2231,7 @@ export default class sxbet extends Exchange {
         for (let i = 0; i < linesLength; i++) {
             const line: string = lines[i];
             if (line.length > 0) {
-                const parsed = JSON.parse (line);
-                this.handleCentrifugoFrame (client, parsed);
+                this.handleCentrifugoFrame (client, this.extend ({}, JSON.parse (line)));
             }
         }
     }
