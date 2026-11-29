@@ -4466,17 +4466,16 @@ export class BaseExchange {
         if (dictionary === undefined) {
             // if the value is not dictionary but a scalar value (or undefined), return as is
             return methodDict[parentKey];
-        } else {
-            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if (subKey === undefined) {
-                return methodDict[parentKey];
-            }
-            // throw an exception for unsupported subKey
-            if (!(subKey in dictionary)) {
-                return defaultValue; // unsupported subKey, check "exchange.features" for details
-            }
-            return this.safeValue (dictionary, subKey);
         }
+        // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if (subKey === undefined) {
+            return methodDict[parentKey];
+        }
+        // throw an exception for unsupported subKey
+        if (!(subKey in dictionary)) {
+            return defaultValue; // unsupported subKey, check "exchange.features" for details
+        }
+        return this.safeValue (dictionary, subKey);
     }
 
     orderbookChecksumMessage (symbol:Str): string {
@@ -7066,8 +7065,10 @@ export class BaseExchange {
         if ((currencyId === undefined) && (currency !== undefined)) {
             return currency;
         }
-        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id) && (this.currencies_by_id[currencyId] !== undefined)) {
-            return this.currencies_by_id[currencyId];
+        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id)) {
+            if (this.currencies_by_id[currencyId] !== undefined) {
+                return this.currencies_by_id[currencyId];
+            }
         }
         let code = currencyId;
         if (currencyId !== undefined) {

@@ -98,7 +98,7 @@ export default class interactivebrokers extends interactivebrokersRest {
     async ibkrConnect (): Promise<string> {
         await this.authenticate ();
         const useGateway = this.safeBool (this.options, 'useGateway', false);
-        let url = undefined;
+        let url: string = '';
         const wsUrl: string = this.safeString (this.urls['api'], 'ws', '');
         if (useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
