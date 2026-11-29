@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -634,8 +635,32 @@ func GetArgBoolPtr(args []any, index int, def *bool) *bool {
 	return ccxt.GetArgBoolPtr(args, index, def)
 }
 
+// IsInstance reports whether value is a ccxt error of the constructor typ or of one of its subclasses.
 func IsInstance(value interface{}, typ interface{}) bool {
-	return ccxt.IsInstance(value, typ)
+	constructor := reflect.ValueOf(typ)
+	if constructor.Kind() != reflect.Func {
+		return false
+	}
+	parts := strings.Split(runtime.FuncForPC(constructor.Pointer()).Name(), ".")
+	name := parts[len(parts)-1]
+	if s, ok := value.(string); ok && strings.HasPrefix(s, "panic") {
+		return strings.Contains(s, name)
+	}
+	ccxtErr, ok := value.(*ccxt.Error)
+	if !ok || ccxtErr == nil {
+		return false
+	}
+	for current, seen := ccxtErr.Type, 0; seen <= len(ccxt.ErrorParents); seen++ {
+		if string(current) == name {
+			return true
+		}
+		parent, hasParent := ccxt.ErrorParents[current]
+		if !hasParent {
+			return false
+		}
+		current = parent
+	}
+	return false
 }
 
 func promiseAll(tasksInterface interface{}) <-chan ccxt.AsyncResult[[]any] {

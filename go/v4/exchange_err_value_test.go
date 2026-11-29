@@ -26,36 +26,46 @@ func receiveWithin(t *testing.T, ch <-chan AsyncResult[any]) (AsyncResult[any], 
 	return AsyncResult[any]{}, false
 }
 
-func TestIsInstanceErrorHierarchy(t *testing.T) {
+func TestErrorFamilyHierarchy(t *testing.T) {
 	cases := []struct {
-		name  string
-		value error
-		typ   any
-		want  bool
+		name   string
+		value  error
+		family map[ErrorType]bool
+		want   bool
 	}{
-		{"BadRequest is ExchangeError", BadRequest("x"), ExchangeError, true},
-		{"BadRequest is BadRequest", BadRequest("x"), BadRequest, true},
-		{"BadSymbol is BadRequest", BadSymbol("x"), BadRequest, true},
-		{"ExchangeError is not BadRequest", ExchangeError("x"), BadRequest, false},
-		{"MarginModeAlreadySet is NoChange", MarginModeAlreadySet("x"), NoChange, true},
-		{"MarginModeAlreadySet is OperationRejected", MarginModeAlreadySet("x"), OperationRejected, true},
-		{"MarginModeAlreadySet is ExchangeError", MarginModeAlreadySet("x"), ExchangeError, true},
-		{"MarginModeAlreadySet is not InvalidOrder", MarginModeAlreadySet("x"), InvalidOrder, false},
-		{"NetworkError is not ExchangeError", NetworkError("x"), ExchangeError, false},
-		{"RequestTimeout is NetworkError", RequestTimeout("x"), NetworkError, true},
-		{"RequestTimeout is OperationFailed", RequestTimeout("x"), OperationFailed, true},
-		{"not a constructor", BadRequest("x"), "BadRequest", false},
-		{"unknown type is not ExchangeError", NewError("Exception", "x"), ExchangeError, false},
+		{"BadRequest is ExchangeError", BadRequest("x"), ExchangeErrorFamily, true},
+		{"BadRequest is BadRequest", BadRequest("x"), BadRequestFamily, true},
+		{"BadSymbol is BadRequest", BadSymbol("x"), BadRequestFamily, true},
+		{"ExchangeError is not BadRequest", ExchangeError("x"), BadRequestFamily, false},
+		{"MarginModeAlreadySet is NoChange", MarginModeAlreadySet("x"), NoChangeFamily, true},
+		{"MarginModeAlreadySet is OperationRejected", MarginModeAlreadySet("x"), OperationRejectedFamily, true},
+		{"MarginModeAlreadySet is ExchangeError", MarginModeAlreadySet("x"), ExchangeErrorFamily, true},
+		{"MarginModeAlreadySet is not InvalidOrder", MarginModeAlreadySet("x"), InvalidOrderFamily, false},
+		{"NetworkError is not ExchangeError", NetworkError("x"), ExchangeErrorFamily, false},
+		{"RequestTimeout is NetworkError", RequestTimeout("x"), NetworkErrorFamily, true},
+		{"RequestTimeout is OperationFailed", RequestTimeout("x"), OperationFailedFamily, true},
+		{"unknown type is not ExchangeError", NewError("Exception", "x"), ExchangeErrorFamily, false},
 	}
 	for _, c := range cases {
-		if got := IsInstance(c.value, c.typ); got != c.want {
-			t.Errorf("%s: IsInstance = %v, want %v", c.name, got, c.want)
+		if got := c.family[c.value.(*Error).Type]; got != c.want {
+			t.Errorf("%s: family test = %v, want %v", c.name, got, c.want)
 		}
 	}
-	// Go has no BaseError constructor; the name still matches every ccxt error type
-	for _, typ := range []ErrorType{"MarginModeAlreadySet", "NoChange", "Exception"} {
-		if !errorTypeIs(typ, "BaseError") {
-			t.Errorf("%s must be a BaseError", typ)
+	// every family holds exactly the types whose parent chain reaches its root
+	families := map[ErrorType]map[ErrorType]bool{"ExchangeError": ExchangeErrorFamily, "OperationFailed": OperationFailedFamily, "NoChange": NoChangeFamily, "BadSymbol": BadSymbolFamily}
+	for root, family := range families {
+		for typ := range ErrorParents {
+			descends := false
+			for current, seen := typ, 0; seen <= len(ErrorParents); seen++ {
+				if current == root {
+					descends = true
+					break
+				}
+				current = ErrorParents[current]
+			}
+			if family[typ] != descends {
+				t.Errorf("%sFamily[%s] = %v, want %v", root, typ, family[typ], descends)
+			}
 		}
 	}
 }
@@ -91,7 +101,7 @@ func TestReturnPanicErrorSendsOriginalError(t *testing.T) {
 	if !ok || r.Err != original {
 		t.Fatalf("expected the original error value, got %#v (ok=%v)", r.Err, ok)
 	}
-	if !IsInstance(r.Err, InvalidOrder) || IsInstance(r.Err, NetworkError) {
+	if kept, _ := r.Err.(*Error); kept == nil || !InvalidOrderFamily[kept.Type] || NetworkErrorFamily[kept.Type] {
 		t.Fatalf("error lost its ccxt type: %v", r.Err)
 	}
 }

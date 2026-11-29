@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -1496,66 +1495,6 @@ func GetArgBoolPtr(args []any, index int, def *bool) *bool {
 	}
 	goArgPanic("GetArgBoolPtr", index, args[index])
 	return def
-}
-
-func IsInstance(value any, typ any) bool {
-	// Get the reflect.Type of the value and the type
-
-	if s, ok := value.(string); ok {
-		isError := strings.HasPrefix(s, "panic")
-		if isError {
-			value := reflect.ValueOf(typ)
-			funcName := ""
-			if value.Kind() == reflect.Func {
-				funcName = runtime.FuncForPC(value.Pointer()).Name()
-				// Extract only the function name by removing the package path
-				parts := strings.Split(funcName, ".")
-				funcName = parts[len(parts)-1]
-			}
-			return strings.Contains(s, funcName)
-		}
-	}
-
-	if ccxtErr, ok := value.(*Error); ok && ccxtErr != nil {
-		return errorTypeIs(ccxtErr.Type, errorFuncName(typ))
-	}
-
-	valueType := reflect.TypeOf(value)
-	typeType := reflect.TypeOf(typ)
-
-	// Compare the two types
-	return valueType == typeType
-}
-
-// errorFuncName is the last segment of an error constructor's name ("" for non-funcs).
-func errorFuncName(typ any) string {
-	value := reflect.ValueOf(typ)
-	if value.Kind() != reflect.Func {
-		return ""
-	}
-	parts := strings.Split(runtime.FuncForPC(value.Pointer()).Name(), ".")
-	return parts[len(parts)-1]
-}
-
-// errorTypeIs reports whether typ is name or descends from it via ErrorParents.
-func errorTypeIs(typ ErrorType, name string) bool {
-	if name == "" {
-		return false
-	}
-	if name == "BaseError" {
-		return true
-	}
-	for current, seen := typ, 0; seen <= len(ErrorParents); seen++ {
-		if string(current) == name {
-			return true
-		}
-		parent, ok := ErrorParents[current]
-		if !ok {
-			return false
-		}
-		current = parent
-	}
-	return false
 }
 
 type Task func() any

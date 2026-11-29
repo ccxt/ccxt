@@ -10890,7 +10890,7 @@ ${constStatements.join('\n')}
 )`;
 
         const goBodyIntellisense = 'package ccxt\n' + this.createGeneratedHeader().join('\n') + '\n' + goErrors.join ('\n') + '\n' + functionDecl + '\n\n' + constDecl + '\n'
-            + goTypedErrARtErrorParentsDecl (root);
+            + goTypedErrARtErrorParentsDecl (root) + goErrorFamilyDecls (root);
         if (fs.existsSync (ERRORS_FILE)) { log.bright.cyan (message, (ERRORS_FILE as any).yellow); overwriteFileAndFolder (ERRORS_FILE, goBodyIntellisense); }
 
         log.bright.cyan (message, (ERRORS_FILE as any).yellow);
@@ -11509,6 +11509,9 @@ ${caseStatements.join('\n')}
             }
         }
         results.delete("Exception");
+        // the per-class error family sets are package vars, which the func/type scan above does not see
+        const addErrorFamilies = (map: any) => { for (const key in map) { results.add (key + 'Family'); addErrorFamilies (map[key]); } };
+        addErrorFamilies (errorHierarchy['BaseError']);
         this._typeAndFuncNamesCache[dirPath] = results;
         return results;
     }
@@ -15875,7 +15878,28 @@ function goNativeParseFloatSelfTest (ok: SelfTestOk): void {
     ok (run ('\tvar s *string = nil\n\tmath := 1\n\t_ = math\n\treturn ParseInt(s)\n').includes ('return ParseInt(s)'), 'shadowed math keeps ParseInt');
 }
 
-// ===== ErrorParents map for hierarchy-aware IsInstance =====
+// One `var <Name>Family = map[ErrorType]bool{...}` per error class: the class and its subclasses (gofmt-aligned).
+function goErrorFamilyDecls (root: any): string {
+    const membersOf = (name: string, map: any): string[] => {
+        const members = [ name ];
+        for (const key in map) { members.push (...membersOf (key, map[key])); }
+        return members;
+    };
+    const decls: string[] = [];
+    const walk = (map: any) => {
+        for (const key in map) {
+            const members = membersOf (key, map[key]);
+            const keyColumn = Math.max (...members.map ((name) => name.length + 3)) + 1;
+            const lines = members.map ((name) => `\t${(JSON.stringify (name) + ':').padEnd (keyColumn)}true,`);
+            decls.push ('\nvar ' + key + 'Family = map[ErrorType]bool{\n' + lines.join ('\n') + '\n}\n');
+            walk (map[key]);
+        }
+    };
+    walk (root);
+    return decls.join ('');
+}
+
+// ===== ErrorParents map for the error hierarchy =====
 // Emits `var ErrorParents = map[ErrorType]ErrorType{...}` (gofmt-aligned); top-level classes map to "BaseError".
 function goTypedErrARtErrorParentsDecl (root: any): string {
     const pairs: [string, string][] = [];
