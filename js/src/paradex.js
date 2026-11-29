@@ -884,6 +884,9 @@ export default class paradex extends Exchange {
             strike = strikeId.replace('_', '.');
             optionType = this.safeString(parts, 4, '');
         }
+        if (expiryDate === undefined) {
+            throw new BadSymbol(this.id + ' does not have market symbol ' + symbol);
+        }
         // the id carries the day without a leading zero, 6NOV26
         let idDate = this.convertExpireDateToMarketIdDate(expiryDate);
         if (idDate.startsWith('0')) {

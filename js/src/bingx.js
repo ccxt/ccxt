@@ -6591,11 +6591,11 @@ export default class bingx extends Exchange {
             if (Array.isArray(value)) {
                 let arrStr = '[';
                 for (let j = 0; j < value.length; j++) {
-                    const arrayElement = value[j];
+                    const elementStr = this.safeString(value, j, '');
                     if (j > 0) {
                         arrStr += ',';
                     }
-                    arrStr += arrayElement.toString();
+                    arrStr += elementStr;
                 }
                 arrStr += ']';
                 copied[key] = arrStr;
@@ -7289,22 +7289,15 @@ export default class bingx extends Exchange {
                 for (let j = 0; j < value.length; j++) {
                     const arrayElement = value[j];
                     const isString = (typeof arrayElement === 'string');
+                    let piece = this.safeString(value, j, '');
                     if (isString) {
-                        const elementStr = this.safeString(value, j, '');
-                        if (j > 0) {
-                            arrStr += ',' + '"' + elementStr + '"';
-                        }
-                        else {
-                            arrStr = '"' + elementStr + '"';
-                        }
+                        piece = '"' + piece + '"';
+                    }
+                    if (j > 0) {
+                        arrStr += ',' + piece;
                     }
                     else {
-                        if (j > 0) {
-                            arrStr += ',' + arrayElement.toString();
-                        }
-                        else {
-                            arrStr = arrayElement.toString();
-                        }
+                        arrStr = '' + piece;
                     }
                 }
                 adjustedValue = '[' + arrStr + ']';

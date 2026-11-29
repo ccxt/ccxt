@@ -321,14 +321,8 @@ class backpack extends backpack$1["default"] {
             }
             else if (messageHash.indexOf('orders') >= 0) {
                 if (messageHash === 'unsubscribe:orders') {
-                    const cache = this.orders;
-                    if (this.orders !== undefined) {
-                        const keys = Object.keys(cache);
-                        for (let j = 0; j < keys.length; j++) {
-                            const symbol = keys[j];
-                            delete cache[symbol];
-                        }
-                    }
+                    // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    this.orders = undefined;
                 }
                 else {
                     const symbol = messageHash.replace('unsubscribe:orders:', '');

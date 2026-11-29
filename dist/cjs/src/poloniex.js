@@ -653,8 +653,7 @@ class poloniex extends poloniex$1["default"] {
         //             "1740770099999",
         //           ],
         //
-        const ohlcvLength = ohlcv.length;
-        const isContract = ohlcvLength === 9;
+        const isContract = this.safeString(ohlcv, 9) === undefined;
         if (isContract) {
             return [
                 this.safeInteger(ohlcv, 7),

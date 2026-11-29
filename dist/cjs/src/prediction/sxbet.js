@@ -2198,8 +2198,7 @@ class sxbet extends sxbet$1["default"] {
         for (let i = 0; i < linesLength; i++) {
             const line = lines[i];
             if (line.length > 0) {
-                const parsed = JSON.parse(line);
-                this.handleCentrifugoFrame(client, parsed);
+                this.handleCentrifugoFrame(client, this.extend({}, JSON.parse(line)));
             }
         }
     }
@@ -2688,10 +2687,13 @@ class sxbet extends sxbet$1["default"] {
             return undefined;
         }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        const messageList = this.safeList(response, 'message', []);
+        const messageList = this.safeStringList(response, ['message']);
         let messageString = this.safeString(response, 'message');
-        if (this.safeString(messageList, 0) !== undefined) {
-            messageString = messageList.join(', ');
+        if (messageList !== undefined) {
+            const messageJoined = messageList.join(', ');
+            if (messageJoined !== '') {
+                messageString = messageJoined;
+            }
         }
         if (messageString === undefined) {
             return undefined;

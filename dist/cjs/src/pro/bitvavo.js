@@ -890,12 +890,12 @@ class bitvavo extends bitvavo$1["default"] {
             const symbol = this.safeSymbol(marketId, undefined, '-');
             const messageHash = name + '@' + this.safeString(marketIds, i, '');
             if (!(symbol in this.orderbooks)) {
-                const subscription = this.safeValue(client.subscriptions, messageHash);
+                const subscription = this.safeDict(client.subscriptions, messageHash, {});
                 const method = this.safeValue(subscription, 'method');
                 if (method !== undefined) {
                     method.call(this, client, message, subscription);
                 }
-                else if (subscription !== undefined) {
+                else if (this.safeValue(client.subscriptions, messageHash) !== undefined) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
                     const limit = this.safeInteger(subscription, 'limit');

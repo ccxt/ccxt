@@ -539,8 +539,8 @@ class deribit extends deribit$1["default"] {
             base = this.safeString(optionParts, 0, '');
             expiry = this.convertMarketIdExpireDate(this.safeString(optionParts, 1));
         }
-        if (base === undefined) {
-            throw new errors.ExchangeError(this.id + ' createExpiredOptionMarket() missing base');
+        if ((base === undefined) || (expiry === undefined)) {
+            throw new errors.ExchangeError(this.id + ' createExpiredOptionMarket() missing base or expiry');
         }
         // the slash form of a usdc instrument carries its settlement currency in the base
         let baseSuffix = '';

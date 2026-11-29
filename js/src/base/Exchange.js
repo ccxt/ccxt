@@ -3716,7 +3716,9 @@ export class BaseExchange {
             }
             // default 'GTC' to true
             if (this.safeBool(createOrder['timeInForce'], 'GTC') === undefined) {
-                createOrder['timeInForce']['GTC'] = true;
+                createOrder['timeInForce'] = this.extend(this.safeDict(createOrder, 'timeInForce', {}), {
+                    'GTC': true,
+                });
             }
             featuresObj['createOrder'] = createOrder;
         }

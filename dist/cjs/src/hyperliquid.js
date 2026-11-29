@@ -4693,8 +4693,9 @@ class hyperliquid extends hyperliquid$1["default"] {
             }
             let strAmount = this.numberToString(amount);
             const vaultAddressRaw = this.safeString2(params, 'vaultAddress', 'subAccountAddress');
-            if (vaultAddressRaw !== undefined) {
-                strAmount = strAmount + ' subaccount:' + this.formatVaultAddress(vaultAddressRaw);
+            const vaultAddressFormatted = this.formatVaultAddress(vaultAddressRaw);
+            if (vaultAddressFormatted !== undefined) {
+                strAmount = strAmount + ' subaccount:' + vaultAddressFormatted;
             }
             const strAmountFinal = strAmount; // java req
             const toPerp = (toAccount === 'perp') || (toAccount === 'swap');

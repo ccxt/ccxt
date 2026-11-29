@@ -7865,7 +7865,6 @@ export default class htx extends Exchange {
             const access = this.safeString(api, 1);
             const levelOneNestedPath = this.safeString(api, 2);
             const levelTwoNestedPath = this.safeString(api, 3);
-            let hostname = undefined;
             let hostnames = this.safeValue(this.urls['hostnames'], type);
             if (typeof hostnames !== 'string') {
                 hostnames = this.safeValue(hostnames, levelOneNestedPath);
@@ -7873,7 +7872,7 @@ export default class htx extends Exchange {
                     hostnames = this.safeValue(hostnames, levelTwoNestedPath);
                 }
             }
-            hostname = hostnames;
+            const hostname = this.safeString([hostnames], 0, '');
             url += this.implodeParams(path, params);
             if (access === 'public') {
                 if (Object.keys(query).length > 0) {

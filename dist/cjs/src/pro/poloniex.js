@@ -1056,7 +1056,9 @@ class poloniex extends poloniex$1["default"] {
                     if ((this.safeString(previousOrder['fee'], 'cost') !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
                         const stringOrderCost = this.safeString(previousOrder['fee'], 'cost');
                         const stringTradeCost = this.numberToString(this.safeNumber(trade['fee'], 'cost'));
-                        previousOrder['fee']['cost'] = Precise["default"].stringAdd(stringOrderCost, stringTradeCost);
+                        previousOrder['fee'] = this.extend(this.safeDict(previousOrder, 'fee', {}), {
+                            'cost': Precise["default"].stringAdd(stringOrderCost, stringTradeCost),
+                        });
                     }
                     const rawState = this.safeString(order, 'state');
                     const state = this.parseStatus(rawState);

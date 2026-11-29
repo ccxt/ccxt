@@ -12,7 +12,7 @@ export default class binance extends binanceRest {
     getFutureWsCategory(channel: Str): string;
     getPrivateWsUrl(type: Str, listenKey: Str): string;
     getStockWsUrl(streamType?: Str): string;
-    getStockTickerFromSymbol(symbol: Str): Str;
+    getStockTickerFromSymbol(symbol: Str): string;
     getStockUnifiedSymbol(stockSymbol: Str, quote?: string): Str;
     /**
      * @method

@@ -214,6 +214,9 @@ class xt extends xt$1["default"] {
             }
             else {
                 const listenKey = await this.getListenKey(isContract);
+                if (listenKey === undefined) {
+                    throw new errors.AuthenticationError(this.id + ' subscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 subscribe['params'] = [param];
             }
@@ -275,6 +278,9 @@ class xt extends xt$1["default"] {
             }
             else {
                 const listenKey = await this.getListenKey(isContract);
+                if (listenKey === undefined) {
+                    throw new errors.AuthenticationError(this.id + ' unSubscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 unsubscribe['params'] = [param];
             }
@@ -999,7 +1005,7 @@ class xt extends xt$1["default"] {
             const parts = messageHash.split('::');
             const symbolsString = parts[2];
             const symbols = symbolsString.split(',');
-            const tickers = this.filterByArray(newTickers, 'symbol', symbols);
+            const tickers = this.indexBy(this.filterByArray(newTickers, 'symbol', symbols, false), 'symbol');
             const tickersSymbols = Object.keys(tickers);
             const numTickers = tickersSymbols.length;
             if (numTickers > 0) {

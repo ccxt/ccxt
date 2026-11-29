@@ -1782,7 +1782,8 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         let balance = { 'info': result };
         const summariesLength = summaries.length;
         for (let i = 0; i < summariesLength; i++) {
-            balance = this.deepExtend(balance, this.parseBalanceList(summaries[i], [this.safeDict(summaries, i, {})]));
+            const summary = this.safeDict(summaries, i, {});
+            balance = this.deepExtend(balance, this.parseBalanceList(summary, [summary]));
         }
         return this.safeBalance(balance);
     }

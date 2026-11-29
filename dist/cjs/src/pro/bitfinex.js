@@ -792,14 +792,26 @@ class bitfinex extends bitfinex$1["default"] {
             const bid = this.safeList(bids, i);
             const ask = this.safeList(asks, i);
             if (bid !== undefined) {
-                stringArray.push(this.numberToString(this.safeNumber(bid, idToCheck)));
-                stringArray.push(this.numberToString(this.safeNumber(bid, 1)));
+                const bidId = this.numberToString(this.safeNumber(bid, idToCheck));
+                if (bidId !== undefined) {
+                    stringArray.push(bidId);
+                }
+                const bidAmount = this.numberToString(this.safeNumber(bid, 1));
+                if (bidAmount !== undefined) {
+                    stringArray.push(bidAmount);
+                }
             }
             if (ask !== undefined) {
-                stringArray.push(this.numberToString(this.safeNumber(ask, idToCheck)));
+                const askId = this.numberToString(this.safeNumber(ask, idToCheck));
+                if (askId !== undefined) {
+                    stringArray.push(askId);
+                }
                 const aski1 = this.safeNumber(ask, 1);
                 if (aski1 !== undefined) {
-                    stringArray.push(this.numberToString(-aski1));
+                    const askAmount = this.numberToString(-aski1);
+                    if (askAmount !== undefined) {
+                        stringArray.push(askAmount);
+                    }
                 }
             }
         }

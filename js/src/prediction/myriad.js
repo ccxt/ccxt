@@ -3179,8 +3179,7 @@ export default class myriad extends Exchange {
         for (let i = 0; i < linesLength; i++) {
             const line = lines[i];
             if (line !== '') {
-                const parsed = JSON.parse(line);
-                this.handleCentrifugoFrame(client, parsed);
+                this.handleCentrifugoFrame(client, this.extend({}, JSON.parse(line)));
             }
         }
     }
