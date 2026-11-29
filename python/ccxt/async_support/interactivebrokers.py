@@ -1334,7 +1334,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         forexCurrencies = self.safe_list(options, 'forexCurrencies', [])
         promises = []
         for i in range(0, len(forexCurrencies)):
-            fxCurrency = forexCurrencies[i]
+            fxCurrency = self.safe_string(forexCurrencies, i, '')
             pairsRequest = {
                 'currency': fxCurrency,
             }
@@ -1361,7 +1361,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         cryptoSpotSymbols = self.safe_list(options, 'cryptoSpotSymbols', [])
         promises = []
         for i in range(0, len(cryptoSpotSymbols)):
-            cryptoSymbol = cryptoSpotSymbols[i]
+            cryptoSymbol = self.safe_string(cryptoSpotSymbols, i, '')
             searchRequest = {
                 'symbol': cryptoSymbol,
                 'secType': 'CRYPTO',

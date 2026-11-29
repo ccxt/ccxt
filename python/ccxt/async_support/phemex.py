@@ -1112,9 +1112,9 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         v2ProductsData = self.safe_dict(v2Products, 'data', {})
-        products = self.safe_list(v2ProductsData, 'products', [])
+        spotProducts = self.safe_list(v2ProductsData, 'products', [])
         perpetualProductsV2 = self.safe_list(v2ProductsData, 'perpProductsV2', [])
-        products = self.array_concat(products, perpetualProductsV2)
+        products = self.array_concat(spotProducts, perpetualProductsV2)
         riskLimitsV1 = self.safe_list(v2ProductsData, 'riskLimits', [])
         riskLimitsV2 = self.safe_list(v2ProductsData, 'riskLimitsV2', [])
         riskLimits = self.array_concat(riskLimitsV1, riskLimitsV2)

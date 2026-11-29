@@ -754,6 +754,8 @@ class blofin(ccxt.async_support.blofin):
         if firstSymbol is not None:
             firstMarket = self.market(firstSymbol)
         marketType, paramsMarketType = self.handle_market_type_and_params(callerMethodNameOption, firstMarket, paramsCallerMethodName)
+        if marketType is None:
+            raise NotSupported(self.id + ' ' + callerMethodNameOption + '() could not resolve the market type')
         if marketType != 'swap':
             raise NotSupported(self.id + ' ' + callerMethodNameOption + '() does not support ' + marketType + ' markets yet')
         rawSubscriptions = []

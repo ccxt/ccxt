@@ -865,6 +865,8 @@ class bingx(ccxt.async_support.bingx):
             await self.load_markets()
         market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('watchOHLCV', market, params)
+        if marketType is None:
+            raise BadRequest(self.id + ' watchOHLCV could not resolve the market type')
         subType, paramsSubType = self.handle_sub_type_and_params('watchOHLCV', market, paramsMarketType, 'linear')
         url = self.safe_string(self.urls['api']['ws'], marketType)
         if marketType == 'swap':
@@ -1676,7 +1678,7 @@ class bingx(ccxt.async_support.bingx):
         if not (type in self.balance):
             self.balance[type] = {}
         typeBalance = self.safe_dict(self.balance, type, {})
-        typeBalance['info'] = data
+        typeBalance['info'] = self.safe_list(a, 'B', [])
         typeBalance['timestamp'] = timestamp
         typeBalance['datetime'] = self.iso8601(timestamp)
         for i in range(0, len(data)):

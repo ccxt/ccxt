@@ -1579,7 +1579,8 @@ class paradex(ccxt.async_support.paradex):
         if self.balance is None:
             self.balance = {}
         reserved = ['free', 'used', 'total']
-        keys = list(balance.keys())
+        balanceCopy = self.extend({}, balance)
+        keys = list(balanceCopy.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             if self.in_array(key, reserved):

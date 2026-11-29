@@ -5028,7 +5028,13 @@ class BaseExchange(object):
                 rateKey = '' if (rate is None) else rate
                 if rateKey in reduced[feeCurrencyCode]:
                     previousCost = self.safe_string(reduced[feeCurrencyCode][rateKey], 'cost')
-                    reduced[feeCurrencyCode][rateKey]['cost'] = Precise.string_add(previousCost, cost)
+                    summedRateFee = {
+                        'currency': code,
+                        'cost': Precise.string_add(previousCost, cost),
+                    }
+                    if rate is not None:
+                        summedRateFee['rate'] = rate
+                    reduced[feeCurrencyCode][rateKey] = summedRateFee
                 else:
                     newRateFee = {
                         'currency': code,
@@ -5357,17 +5363,15 @@ class BaseExchange(object):
             result.append(self.parse_order_book_bid_ask_l3(bidasksValue[i], priceKey, amountKey, countOrIdKey))
         return result
 
-    def filter_by_key(self, objects: object, key: IndexType, value: Str = None):
-        if value is None:
-            return objects
+    def filter_by_key(self, objects: list[object], key: IndexType, value: Str = None):
         result = []
         for i in range(0, len(objects)):
             objectValue = self.safe_string(objects[i], key)
-            if objectValue == value:
+            if (value is None) or (objectValue == value):
                 result.append(objects[i])
         return result
 
-    def filter_by_symbol(self, objects: object, symbol: Str = None):
+    def filter_by_symbol(self, objects: list[object], symbol: Str = None):
         return self.filter_by_key(objects, 'symbol', symbol)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
@@ -5557,10 +5561,11 @@ class BaseExchange(object):
                 if (contract) and (noSymbols or ((symbolsNormalized is not None) and self.in_array(symbol, symbolsNormalized))):
                     tiers[symbol] = self.parse_market_leverage_tiers(item, market)
         else:
-            keys = list(response.keys())
+            tiersById = self.extend({}, response)
+            keys = list(tiersById.keys())
             for i in range(0, len(keys)):
                 marketId = keys[i]
-                item = self.safe_value(response, marketId)
+                item = self.safe_value(tiersById, marketId)
                 market = self.safe_market(marketId, None, None, 'swap')
                 symbol = self.safe_string(market, 'symbol', '')
                 contract = self.safe_bool(market, 'contract', False)
@@ -7040,11 +7045,12 @@ class BaseExchange(object):
 
     def parse_last_prices_dict(self, pricesData: dict, symbols: Strings = None, params: dict = {}):
         results = []
-        marketIds = list(pricesData.keys())
+        pricesDict = self.extend({}, pricesData)
+        marketIds = list(pricesDict.keys())
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
-            results.append(self.extend(self.parse_last_price(self.extend({}, pricesData[marketId]), market), params))
+            results.append(self.extend(self.parse_last_price(self.extend({}, pricesDict[marketId]), market), params))
         return self.index_by(self.filter_by_array(results, 'symbol', self.market_symbols(symbols), False), 'symbol')
 
     def parse_tickers(self, tickers: object, symbols: Strings = None, params: dict = {}):

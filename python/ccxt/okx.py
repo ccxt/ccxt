@@ -6523,7 +6523,7 @@ class okx(Exchange, ImplicitAPI):
         url = self.implode_hostname(baseApiUrl) + request
         privateHeaders = None
         hasJsonBody = False
-        jsonBody = None
+        jsonBody = ''
         # const type = this.getPathAuthenticationType (path);
         if apiName == 'public':
             if not self.is_empty(query):
@@ -6548,8 +6548,11 @@ class okx(Exchange, ImplicitAPI):
                         params['clOrdId'] = brokerId + self.uuid16()
                         params['tag'] = brokerId
             hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
-            jsonBody = self.json(query) if hasJsonBody else None
+            if hasJsonBody:
+                jsonBody = self.json(query)
             timestamp = self.iso8601(self.nonce())
+            if timestamp is None:
+                raise ExchangeError(self.id + ' sign() could not format the request timestamp')
             privateHeaders = {
                 'OK-ACCESS-KEY': self.apiKey,
                 'OK-ACCESS-PASSPHRASE': self.password,

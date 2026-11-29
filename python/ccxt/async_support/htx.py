@@ -1923,7 +1923,7 @@ class htx(Exchange, ImplicitAPI):
                 constructedId = marketBase + '-' + marketQuote + '-' + contractSuffix
             if constructedId == symbolOrMarketId:
                 futureMarketIdsForSymbolsDict1 = self.safe_dict(self.options, 'futureMarketIdsForSymbols', {})
-                futureMarketIdsForSymbolsDict1[symbolOrMarketId] = marketSymbol
+                futureMarketIdsForSymbolsDict1[constructedId] = marketSymbol
                 self.options['futureMarketIdsForSymbols'] = futureMarketIdsForSymbolsDict1
                 return marketSymbol
         # if not found, just save it to avoid unnecessary future iterations
@@ -1979,8 +1979,7 @@ class htx(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string_2(ticker, 'symbol', 'contract_code')
-        symbol = self.safe_symbol(marketId, market)
-        symbol = self.try_get_symbol_from_future_markets(symbol)
+        symbol = self.try_get_symbol_from_future_markets(self.safe_symbol(marketId, market))
         timestamp = self.safe_integer_2(ticker, 'ts', 'quoteTime')
         bid = None
         bidVolume = None
@@ -8771,7 +8770,7 @@ class htx(Exchange, ImplicitAPI):
             settlementsLinear = self.parse_settlements(dataLinear, market)
             return self.sort_by(settlementsLinear, 'timestamp')
         data = self.safe_dict(response, 'data')
-        settlementRecord = self.safe_list(data, 'settlement_record')
+        settlementRecord = self.safe_list(data, 'settlement_record', [])
         settlements = self.parse_settlements(settlementRecord, market)
         return self.sort_by(settlements, 'timestamp')
 
@@ -8894,7 +8893,7 @@ class htx(Exchange, ImplicitAPI):
             self.assign_default_deposit_withdraw_fees(result, currency)
         return result
 
-    def parse_settlements(self, settlements: object, market: MarketInterface) -> list:
+    def parse_settlements(self, settlements: list, market: MarketInterface) -> list:
         #
         # coin-m swap, fetchSettlementHistory
         #

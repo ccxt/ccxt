@@ -1255,15 +1255,22 @@ class polymarket(Exchange, ImplicitAPI):
         instrumentId = self.parse_to_int(market['id'])
         isBuy = (side == 'buy')
         quantity = self.amount_to_precision(symbol, amount)
-        priceString = None
-        if price is not None:
-            priceString = self.price_to_precision(symbol, price)
+        priceString = self.price_to_precision(symbol, price)
         reduceOnlyValue = True if (reduceOnly) else None
         # the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         # trigger - undefined entries are removed and later entries shift left,
         # the venue rebuilds the same compact array from the body to verify
-        row = [instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId]
-        signable = self.compact_signable(row)
+        signable = [instrumentId, isBuy]
+        if priceString is not None:
+            signable.append(priceString)
+        if quantity is not None:
+            signable.append(quantity)
+        signable.append(tif)
+        signable.append(postOnly)
+        if reduceOnlyValue is not None:
+            signable.append(reduceOnlyValue)
+        if clientOrderId is not None:
+            signable.append(clientOrderId)
         entry = {
             'iid': instrumentId,
             'buy': isBuy,
@@ -2610,19 +2617,6 @@ class polymarket(Exchange, ImplicitAPI):
         if exp is not None:
             envelope['exp'] = exp
         return envelope
-
-    def compact_signable(self, row: list[object]) -> list[object]:
-        """
- @ignore
-        removes None entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-        :param any[] row: the positional array to compact
-        :returns any[]: the compacted array
-        """
-        result = []
-        for i in range(0, len(row)):
-            if row[i] is not None:
-                result.append(row[i])
-        return result
 
     def price_to_precision(self, symbol: Str, price: object) -> Str:
         if price is None:

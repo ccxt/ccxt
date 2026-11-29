@@ -4704,7 +4704,7 @@ class gate(Exchange, ImplicitAPI):
         if account == 'spot':
             if not isLimitOrder:
                 # exchange doesn't have market orders for spot
-                raise InvalidOrder(self.id + ' editOrder() does not support ' + type + ' orders for ' + marketType + ' markets')
+                raise InvalidOrder(self.id + ' editOrder() does not support ' + type + ' orders for spot markets')
         request = {
             'order_id': str(id),
             'currency_pair': market['id'],

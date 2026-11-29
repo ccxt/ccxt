@@ -2921,7 +2921,8 @@ class predictfun(PredictionExchange, ImplicitAPI):
             await self.load_outcome(outcomeResolved)
             outcomeObj = self.outcome(outcomeResolved)
             outcomeResolved = self.safe_outcome_symbol(None, outcomeObj)
-            messageHash = 'orders::' + outcomeResolved
+            if outcomeResolved is not None:
+                messageHash = 'orders::' + outcomeResolved
         else:
             # events arrive for whatever market the wallet traded, and the handler that resolves
             # them is synchronous - so the universe is warmed here, while there is still a place to
@@ -2953,7 +2954,8 @@ class predictfun(PredictionExchange, ImplicitAPI):
             await self.load_outcome(outcomeResolved)
             outcomeObj = self.outcome(outcomeResolved)
             outcomeResolved = self.safe_outcome_symbol(None, outcomeObj)
-            messageHash = 'myTrades::' + outcomeResolved
+            if outcomeResolved is not None:
+                messageHash = 'myTrades::' + outcomeResolved
         else:
             # same as watchOrders (): the fills come from the one wallet topic and are resolved by
             # a synchronous handler, so the cache is warmed here rather than on the first event

@@ -279,11 +279,6 @@ class backpack(ccxt.async_support.backpack):
                 if messageHash == 'unsubscribe:orders':
                     # the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                     self.orders = None
-                else:
-                    symbol = messageHash.replace('unsubscribe:orders:', '')
-                    cache = self.orders
-                    if (self.orders is not None) and (symbol in cache):
-                        del cache[symbol]
             elif messageHash.find('positions') >= 0:
                 # the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                 if messageHash == 'unsubscribe:positions':
@@ -652,7 +647,7 @@ class backpack(ccxt.async_support.backpack):
             interval = self.safe_string(self.timeframes, tf, tf)
             self.ws_venue_market_id('watchOHLCVForSymbols', market, query)
             topics.append('kline.' + interval + '.' + self.safe_string(market, 'id', ''))
-            messageHashes.append('candles:' + market['symbol'] + ':' + interval)
+            messageHashes.append('candles:' + self.safe_string(market, 'symbol', '') + ':' + interval)
         symbol, timeframe, candles = await self.watch_public(topics, messageHashes, self.omit(query, ['stock', 'source']))
         limitResolved = limit
         if self.newUpdates:
@@ -687,7 +682,7 @@ class backpack(ccxt.async_support.backpack):
             interval = self.safe_string(self.timeframes, tf, tf)
             self.ws_venue_market_id('watchOHLCVForSymbols', market, query)
             topics.append('kline.' + interval + '.' + self.safe_string(market, 'id', ''))
-            messageHashes.append('unsubscribe:candles:' + market['symbol'] + ':' + interval)
+            messageHashes.append('unsubscribe:candles:' + self.safe_string(market, 'symbol', '') + ':' + interval)
         return await self.watch_public(topics, messageHashes, self.omit(query, ['stock', 'source']), True)
 
     def handle_ohlcv(self, client: Client, message: dict):

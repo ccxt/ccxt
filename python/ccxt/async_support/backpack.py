@@ -3131,7 +3131,7 @@ class backpack(Exchange, ImplicitAPI):
             bodyResolved = bodySigned
         return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def generate_batch_payload(self, params: object, ts: str, recvWindow: str, instruction: str) -> str:
+    def generate_batch_payload(self, params: list[object], ts: str, recvWindow: str, instruction: str) -> str:
         payload = ''
         paramsLength = len(params)
         for i in range(0, paramsLength):

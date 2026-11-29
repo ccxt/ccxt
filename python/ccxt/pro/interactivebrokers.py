@@ -505,12 +505,13 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         historyMarketId = self.safe_string(market, 'id', '')
         url = await self.ibkr_connect()
         client = self.client(url)
-        subHashes = ['ohlcv::' + unifiedSymbol + '::' + timeframe, 'smh::' + historyMarketId + '::' + timeframe]
+        candlesHash = 'ohlcv::' + unifiedSymbol + '::' + timeframe
+        seedHash = 'smh::' + historyMarketId + '::' + timeframe
         subscription = {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [[unifiedSymbol, timeframe]],
         }
-        await self.ibkr_unsubscribe(client, subHashes, None, subscription)
+        await self.ibkr_unsubscribe(client, [candlesHash, seedHash], None, subscription)
         await self.ibkr_unsubscribe_market_data(client, historyMarketId)
         return True
 
@@ -1144,7 +1145,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         client = self.client(url)
         self.balance = {}
         emptyArgs = '{}'  # a separate literal, the php transpiler turns '+{}' into '+array()'
-        return await self.ibkr_unsubscribe(client, ['balance', 'sld::' + accountId], 'uld+' + accountId + '+' + emptyArgs, query)
+        ledgerHash = 'sld::' + accountId
+        return await self.ibkr_unsubscribe(client, ['balance', ledgerHash], 'uld+' + accountId + '+' + emptyArgs, query)
 
     def handle_balance(self, client: Client, message: dict):
         #

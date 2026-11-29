@@ -197,11 +197,18 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         statuses = self.safe_list(data, 'statuses', [])
         orders = []
         for i in range(0, len(statuses)):
-            status = statuses[i]
-            orders.append(self.safe_order({
-                'info': status,
-                'status': status,
-            }))
+            statusDict = self.safe_dict(statuses, i)
+            if statusDict is not None:
+                orders.append(self.safe_order({
+                    'info': statusDict,
+                    'status': statusDict,
+                }))
+            else:
+                statusText = self.safe_string(statuses, i)
+                orders.append(self.safe_order({
+                    'info': statusText,
+                    'status': statusText,
+                }))
         return orders
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:

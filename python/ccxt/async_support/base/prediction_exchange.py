@@ -120,10 +120,10 @@ class PredictionExchange(BaseExchange):
         extraScopeParamsLength = len(extraScopeParams)
         extraNames = ''
         for i in range(0, extraScopeParamsLength):
-            scopeKey = extraScopeParams[i]
+            scopeKey = self.safe_string(extraScopeParams, i, '')
             if scopeKey in params:
                 return None
-            extraNames = extraNames + ', ' + self.safe_string(extraScopeParams, i, '')
+            extraNames = extraNames + ', ' + scopeKey
         raise ArgumentsRequired(self.id + ' fetchEvents() requires at least one of query, queries, tags, eventId, slug' + extraNames + ' to scope the search')
 
     def apply_event_fetch_params(self, events: list[object], params: dict = {}, queries: Strings = None):

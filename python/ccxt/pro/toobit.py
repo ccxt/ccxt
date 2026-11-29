@@ -309,7 +309,7 @@ class toobit(ccxt.async_support.toobit):
             if selectedTimeframe != '' and selectedTimeframe != rawTimeframe:
                 raise NotSupported(self.id + ' watchOHLCVForSymbols() only supports a single timeframe for all symbols')
             else:
-                selectedTimeframe = rawTimeframe
+                selectedTimeframe = self.safe_string(timeframes, unfiedTimeframe, unfiedTimeframe)
             marketIds.append(marketId)
             messageHashes.append('ohlcv::' + symbolStr + '::' + unfiedTimeframe)
         request = {

@@ -3038,8 +3038,8 @@ class binance(ccxt.async_support.binance):
         elif isPortfolioMargin:
             delayParams = self.extend(paramsOmitted, {'portfolioMargin': True})
         for i in range(0, len(clients)):
-            client = self.safe_dict(clients, i)
-            clientSubscriptions = self.safe_dict(client, 'subscriptions', {})
+            clientEntry = self.safe_dict(clients, i)
+            clientSubscriptions = self.safe_dict(clientEntry, 'subscriptions', {})
             subscriptionKeys = list(clientSubscriptions.keys())
             for j in range(0, len(subscriptionKeys)):
                 subscribeType = subscriptionKeys[j]
