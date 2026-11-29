@@ -272,7 +272,10 @@ export default class independentreserve extends independentreserveRest {
         const padded: string = this.decimalToPrecision (value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
         const digits = padded.replace ('.', '');
         // remove leading zeros
-        const result: string = this.numberToString (this.parseNumber (digits));
+        const result = this.numberToString (this.parseNumber (digits));
+        if (result === undefined) {
+            return '';
+        }
         return result;
     }
 
