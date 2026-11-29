@@ -14212,6 +14212,8 @@ function r84j1BoxUse (printer, n) {
             if (method === 'push' && parent.arguments.length === 1 && !isThisOrSuperCall (parent)) { return 'same'; }
             // (R3, ral-90j1) the ws cache `append (Object item)`: one hand-written overload, takes the box as is
             if (method === 'append' && parent.arguments.length === 1 && !isThisOrSuperCall (parent)) { return 'same'; }
+            // the message slot of a by-name handler dispatch statement `m.call (this, client, x)`: an Object slot, takes the box as is
+            if (method === 'call' && at === 2 && parent.arguments.length === 3 && parent.arguments[0].kind === ts.SyntaxKind.ThisKeyword && ts.isIdentifier (parent.expression.expression) && ts.isExpressionStatement (parent.parent)) { return 'same'; }
             if (isThisCall (parent) && R84J1_OBJECT_ARG_READERS.has (method) && resolvesToBaseOrStrippedAccessor (printer, parent, method)) { return 'same'; }
         }
         // a fixed parameter the printer declares the json box: the `(Map) (e)` argument cast goes
