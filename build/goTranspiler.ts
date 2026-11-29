@@ -11953,9 +11953,6 @@ ${caseStatements.join('\n')}
                 [/callDynamically\(/gm, 'this.CallDynamically(', 'callDynamically('],
                 [/toFixed/gm, 'ToFixed', 'toFixed'],
                 [/throwDynamicException/gm, 'ThrowDynamicException', 'throwDynamicException'],
-                // for-loops initialized from a transpiled (any-typed) variable need a
-                // numeric loop counter, e.g. `for i := startIndex;` -> `for i := int(ParseInt(startIndex));`
-                [/for (\w+) := ([a-zA-Z_]\w*); /g, 'for $1 := int(ParseInt($2)); '],
             ]);
             // `"\0"` is emitted as a raw NUL byte, which is not valid Go source: splice in
             content = !content.includes ('"\0"') ? content : content.replace (/"\0"/gm, ((_match: string, offset: number) => (this.goGofmtArithmeticDepth (content, offset) > 1) ? '"//"+"0"' : '"//" + "0"') as any);

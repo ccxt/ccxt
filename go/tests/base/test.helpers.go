@@ -199,7 +199,7 @@ func Multiply(a, b interface{}) interface{} {
 	case reflect.Float32, reflect.Float64:
 		res := ccxt.ToFloat64(a) * ccxt.ToFloat64(b)
 		if ccxt.IsInteger(res) {
-			return ccxt.ParseInt(res)
+			return int64(res)
 		}
 		return res
 	default:
@@ -229,7 +229,7 @@ func Divide(a, b interface{}) interface{} {
 		}
 		res := aFloat / bFloat
 		if ccxt.IsInteger(res) {
-			return ccxt.ParseInt(res)
+			return int64(res)
 		}
 		return res
 	default:
@@ -245,7 +245,7 @@ func Subtract(a, b interface{}) interface{} {
 	}
 	res := ccxt.ToFloat64(a) - ccxt.ToFloat64(b)
 	if ccxt.IsInteger(res) {
-		return ccxt.ParseInt(res)
+		return int64(res)
 	}
 	return res
 }
@@ -672,15 +672,44 @@ func PromiseAllTyped[T any, R ccxt.TypedOutcome[T]](tasks ...<-chan R) <-chan cc
 }
 
 func ParseInt(number interface{}) int64 {
-	return ccxt.ParseInt(number)
+	number = ccxt.DerefScalar(number)
+	switch v := number.(type) {
+	case int:
+		return int64(v)
+	case int8:
+		return int64(v)
+	case int16:
+		return int64(v)
+	case int32:
+		return int64(v)
+	case int64:
+		return v
+	case uint:
+		return int64(v)
+	case uint8:
+		return int64(v)
+	case uint16:
+		return int64(v)
+	case uint32:
+		return int64(v)
+	// case uint64:
+	// 	if v <= uint64(^int64(0)) {
+	// 		return int64(v)
+	// 	}
+	case float32:
+		return int64(v)
+	case float64:
+		return int64(v)
+	case string:
+		if i, err := strconv.ParseInt(v, 10, 64); err == nil {
+			return i
+		}
+	}
+	return math.MinInt64 // Default value if conversion is not possible
 }
 
 func mathAbs(a interface{}) interface{} {
 	return math.Abs(ccxt.ToFloat64(a))
-}
-
-func parseInt(input interface{}) interface{} {
-	return ccxt.ParseInt(input)
 }
 
 func ParseJSON(input interface{}) interface{} {

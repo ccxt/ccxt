@@ -187,11 +187,32 @@ func getValue(collection any, key any) any {
 	keyNum := -1
 	keyStr, isStr := derefScalar(key).(string)
 	if !isStr {
-		keyNum64 := ParseInt(key)
-		if keyNum64 == math.MinInt64 {
+		switch k := key.(type) {
+		case int:
+			keyNum = k
+		case int64:
+			keyNum = int(k)
+		case float64:
+			keyNum = int(int64(k))
+		case int32:
+			keyNum = int(k)
+		case int16:
+			keyNum = int(k)
+		case int8:
+			keyNum = int(k)
+		case uint:
+			keyNum = int(k)
+		case uint32:
+			keyNum = int(k)
+		case uint16:
+			keyNum = int(k)
+		case uint8:
+			keyNum = int(k)
+		case float32:
+			keyNum = int(int64(k))
+		default:
 			return nil
 		}
-		keyNum = int(keyNum64)
 	}
 
 	switch v := collection.(type) {
@@ -311,11 +332,14 @@ func getValue(collection any, key any) any {
 	switch reflectValue.Kind() {
 	case reflect.Slice, reflect.Array:
 		// Handle slice or array: key should be an integer index.
-		index2 := ParseInt(key)
-		if index2 == math.MinInt64 {
-			return nil // Key is not an int, invalid index
+		index := keyNum
+		if isStr {
+			parsed, err := strconv.ParseInt(keyStr, 10, 64)
+			if err != nil {
+				return nil // Key is not an int, invalid index
+			}
+			index = int(parsed)
 		}
-		index := int(index2)
 		if index < 0 || index >= reflectValue.Len() {
 			return nil // Index out of bounds
 		}
@@ -1632,43 +1656,6 @@ func receiveOutcome(task any) (UntypedOutcome, bool) {
 		return nil, true
 	}
 	return v.Interface().(UntypedOutcome), true
-}
-
-func ParseInt(number any) int64 {
-	number = derefScalar(number)
-	switch v := number.(type) {
-	case int:
-		return int64(v)
-	case int8:
-		return int64(v)
-	case int16:
-		return int64(v)
-	case int32:
-		return int64(v)
-	case int64:
-		return v
-	case uint:
-		return int64(v)
-	case uint8:
-		return int64(v)
-	case uint16:
-		return int64(v)
-	case uint32:
-		return int64(v)
-	// case uint64:
-	// 	if v <= uint64(^int64(0)) {
-	// 		return int64(v)
-	// 	}
-	case float32:
-		return int64(v)
-	case float64:
-		return int64(v)
-	case string:
-		if i, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return i
-		}
-	}
-	return math.MinInt64 // Default value if conversion is not possible
 }
 
 func mathMin(a, b any) any {
