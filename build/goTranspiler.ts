@@ -6046,7 +6046,10 @@ function goBoxedPointerNames (fn: string): Set<string> {
     const declRe = /var (\w+) any = (\w+)\b/g;
     while ((match = declRe.exec (fn)) !== null) { feeds.push ([ match[1], match[2] ]); }
     const assignRe = /(?:^|[\s;])(\w+) = (\w+)\b/g;
-    while ((match = assignRe.exec (fn)) !== null) { feeds.push ([ match[1], match[2] ]); }
+    while ((match = assignRe.exec (fn)) !== null) {
+        if (pointerNames.has (match[2]) && !anyNames.has (match[2]) && goCopyUnderOwnNilGuard (fn, match.index + match[0].length, match[1], match[2])) { continue; }
+        feeds.push ([ match[1], match[2] ]);
+    }
     const boxed = new Set<string> ();
     let grew = true;
     while (grew) {
@@ -6098,6 +6101,12 @@ function goBoxedPointerSelfTest (ok: SelfTestOk): void {
     ok (param.indexOf ('if !IsEqual(local, nil) {') >= 0, 'a local fed by a native `*T` parameter must keep the helper');
     const plain = pass ('\nfunc (this *X) f(response any) any {\n\tvar data any = nil\n\tdata = this.SafeDict(response, "data", map[string]any{})\n\tif data == nil {\n\t\treturn nil\n\t}\n\treturn data\n}\n');
     ok (plain.indexOf ('if data == nil {') >= 0, 'a box fed by a container keeps the native comparison');
+    const guardedCopy = (guard: string, extra: string): string => pass ('\nfunc (this *X) f(p any) any {\n\tvar a *string = this.SafeString(p, "a")\n\tvar s any = nil\n\tif ' + guard + ' {\n' + extra + '\t\ts = a\n\t} else {\n\t\ts = "x"\n\t}\n\tif s != nil {\n\t\treturn s\n\t}\n\treturn nil\n}\n');
+    ok (guardedCopy ('a != nil', '').indexOf ('if s != nil {') >= 0, 'a pointer copied under its own nil guard keeps the native comparison');
+    ok (guardedCopy ('a != nil', '\t\t_ = p\n').indexOf ('if s != nil {') >= 0, 'unrelated lines inside the guard keep the proof');
+    ok (guardedCopy ('p != nil', '').indexOf ('if !IsEqual(s, nil) {') >= 0, 'a copy under another name\'s guard keeps the helper');
+    ok (guardedCopy ('a != nil', '\t\ta = this.SafeString(p, "b")\n').indexOf ('if !IsEqual(s, nil) {') >= 0, 'a pointer rewritten inside its guard keeps the helper');
+    ok (guardedCopy ('a == nil', '').indexOf ('if !IsEqual(s, nil) {') >= 0, 'a copy under the inverted guard keeps the helper');
     const twice = pass (pass ('\nfunc (this *X) f() any {\n\tvar requested *string = this.SafeString("x", "y")\n\tvar currency any = requested\n\tif currency == nil {\n\t\treturn nil\n\t}\n\treturn currency\n}\n'));
     ok (twice.indexOf ('IsEqual(IsEqual(') < 0, 'a second application must be a no-op');
     ok (twice.indexOf ('if IsEqual(currency, nil) {') >= 0, 'the wrapped form must survive the second pass');
@@ -6322,6 +6331,9 @@ function goAnyLocalNilCompareText (fn: string, isEqualFn: string): string {
                 ok = (decl[1] === undefined) ? (line.indexOf (' any') >= 0) : ((raw !== null) && (raw[1] === 'any' ? safeWrite (raw[2], i) : ((dictRead !== null) && safeWrite ('this.' + dictRead[1] + '(' + dictRead[2], i))));
                 continue;
             }
+            // `name := func() any {` .. `}()` declares the box from the literal's own returns
+            const invoked = new RegExp ('^\\s*' + name + ' := (func\\(\\) .*)$').exec (lines[i]);
+            if (invoked) { decls++; ok = invokedLiteralSafe (invoked[1], i); continue; }
             if (new RegExp ('&' + name + '\\b|(?<![.\\w])' + name + '\\s*(?:\\+\\+|--|[-+*/%|&^]=|:=)|\\bvar ' + name + '\\b|,\\s*' + name + '\\s*(?:,[^=\\n]*)?:?=[^=]|(?<![.\\w])' + name + '\\s*,[\\w\\s,]*:?=[^=]|\\bfunc\\b[^{\\n]*[(,]\\s*' + name + ' ').test (line)) {
                 ok = false;
                 continue;
@@ -6411,6 +6423,9 @@ export function goAnyLocalNativeNilCompares (content: string, isEqualFn: string)
 function goAnyLocalNilSelfTest (ok: SelfTestOk): void {
     const pass = (text: string): string => goAnyLocalNativeNilCompares (text, 'IsEqual(');
     const f = (body: string): string => pass ('\nfunc (this *X) f(p any) any {\n' + body + '\treturn nil\n}\n');
+    const invoked = (ret: string): string => f ('\tvar oPtr *bool = nil\n\to := func() any {\n\t\tif oPtr != nil {\n\t\t\treturn ' + ret + '\n\t\t}\n\t\treturn nil\n\t}()\n\tvar e any = o\n\te = (p == nil)\n\tif IsEqual(e, nil) {\n\t}\n');
+    ok (invoked ('*oPtr').indexOf ('if (e == nil) {') >= 0, 'a box seeded from an invoked literal of plain returns compares natively');
+    ok (invoked ('oPtr').indexOf ('if IsEqual(e, nil) {') >= 0, 'an invoked literal returning a pointer keeps the helper');
     ok (f ('\tvar a any = nil\n\tif true {\n\t\ta = this.SafeDict(p, "x")\n\t} else {\n\t\ta = []any{1}\n\t}\n\tif !IsEqual(a, nil) {\n\t\treturn a\n\t}\n').indexOf ('if (a != nil) {') >= 0, 'SafeDict/literal writes compare natively');
     ok (f ('\tvar s any = DerefScalar(this.SafeString(p, "s"))\n\tvar n int64 = this.Milliseconds()\n\ts = n\n\tif IsEqual(s, nil) {\n\t}\n').indexOf ('if (s == nil) {') >= 0, 'DerefScalar of a scalar accessor and a scalar local are safe');
     ok (f ('\tvar m any = map[string]any{\n\t\t"a": 1,\n\t}\n\tif IsEqual(m, nil) {\n\t}\n').indexOf ('if (m == nil) {') >= 0, 'a multi-line literal is safe');
@@ -11145,7 +11160,7 @@ ${constStatements.join('\n')}
     }
 
     baseFileNilCompares (file: string): string {
-        return goAnyLocalNativeNilCompares (goBoxedPointerNilCompares (goParamNativeNilCompares (coerceGoBoolMethodReturns (file, CCXT_GO_BOOL_METHOD_NAMES), 'IsEqual('), 'IsEqual('), 'IsEqual(');
+        return goAnyLocalNativeNilCompares (goProvenParamNativeNilCompares (goBoxedPointerNilCompares (goParamNativeNilCompares (coerceGoBoolMethodReturns (file, CCXT_GO_BOOL_METHOD_NAMES), 'IsEqual('), 'IsEqual('), 'IsEqual('), 'IsEqual(');
     }
 
     transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', registerOnly = false, force = true) {
@@ -12592,7 +12607,18 @@ async function runMain () {
 
 // (method, parameter) pairs whose every caller passes untyped nil or a value that is never a typed
 // nil (decoded JSON, literals, non-nil maps), so IsEqual(p, nil) is `p == nil`
-const GO_UNTYPED_NIL_PARAMS: { [method: string]: string[] } = { 'HandleErrors': [ 'response' ], };
+const GO_UNTYPED_NIL_PARAMS: { [method: string]: string[] } = {
+    'HandleErrors': [ 'response' ],
+    'WrapAsPostAction': [ 'operationType' ],
+    'subscribePrivateBody': [ 'payload' ],
+    'ibkrUnsubscribeBody': [ 'request' ],
+    'fetchOrdersByStatusBody': [ 'status' ],
+    'CreateSubaccount': [ 'walletAddress' ],
+    'CreateTriggerLegRequest': [ 'price' ],
+    'ParseBorrowRateHistories': [ 'codes' ],
+    'InsertMissingCandles': [ 'since' ],
+    'FilterEventsBySearchIn': [ 'queries' ],
+};
 
 // Producers whose every Go return path is a two-element []any literal (or a call to another entry).
 const GO_TUPLE_PAIR_PRODUCERS: string[] = [
@@ -12644,6 +12670,10 @@ function goProvenParamNilSelfTest (ok: SelfTestOk): void {
     const typed = '\nfunc (this *X) HandleErrors(code any, reason any, url any, method any, headers any, body any, response map[string]any, requestHeaders any, requestBody any) any {\n\tif IsEqual(response, nil) {\n\t\treturn nil\n\t}\n\treturn nil\n}\n';
     ok (goProvenParamNativeNilCompares (typed, 'IsEqual(') === typed, 'non-any param keeps the helper');
     ok (goProvenParamNativeNilCompares (pos, 'IsEqual(') === pos, 'second application is a no-op');
+    const body = '\nfunc (this *X) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status any, optionalArgs ...any) any {\n\tif !IsEqual(status, nil) {\n\t\treturn nil\n\t}\n\treturn nil\n}\n';
+    ok (goProvenParamNativeNilCompares (body, 'IsEqual(').indexOf ('if (status != nil) {') >= 0, 'tabled goroutine-body param compares natively');
+    const typedTwin = body.replace ('status any', 'status string');
+    ok (goProvenParamNativeNilCompares (typedTwin, 'IsEqual(') === typedTwin, 'a same-named method with a typed param keeps its text');
 }
 
 // `func (this *R) <m>Async` whose goroutine body (same file, same receiver) sends only two-element []any literals:
@@ -13283,9 +13313,9 @@ function goTypedBoolCompareText (fn: string): string {
     }) as any);
 }
 
-// BaseExchange.Id (string) and .RateLimit (float64) can never be nil, so the helper is constant.
+// BaseExchange.Id, .Hostname (string) and .RateLimit (float64) can never be nil, so the helper is constant.
 function goTypedFieldNilFold (content: string): string {
-    return content.replace (/(!?)(?<![.\w])IsEqual\(this\.(RateLimit|Id), nil\)/g, ((_m: string, not: string) => (not === '!') ? 'true' : 'false') as any)
+    return content.replace (/(!?)(?<![.\w])IsEqual\(this\.(RateLimit|Id|Hostname), nil\)/g, ((_m: string, not: string) => (not === '!') ? 'true' : 'false') as any)
         .replace (/\bfalse \|\| \(true && (\([^()\n]*\))\)/g, '$1');
 }
 
@@ -18587,3 +18617,20 @@ function goTypedMapDerefArgReadsSelfTest (): string[] {
     return problems;
 }
 
+// `target = source` is the whole line and its enclosing block opens with `if source != nil {`, with no write of source in between: the box gets a non-nil pointer
+function goCopyUnderOwnNilGuard (fn: string, end: number, target: string, source: string): boolean {
+    const lineStart = fn.lastIndexOf ('\n', end - 1) + 1;
+    const lineEnd = fn.indexOf ('\n', end);
+    const line = fn.slice (lineStart, (lineEnd < 0) ? fn.length : lineEnd);
+    if (line.trim () !== target + ' = ' + source) { return false; }
+    const indent = line.length - line.trimStart ().length;
+    const rewritten = new RegExp ('(?<![.\\w])' + source + '\\s*(?:,[^=\\n]*)?(?::=|=[^=])|,\\s*' + source + '\\s*(?:,[^=\\n]*)?:?=[^=]|&' + source + '\\b|\\bfunc\\b');
+    const before = fn.slice (0, lineStart).split ('\n');
+    for (let i = before.length - 2; i >= 0; i--) {
+        const text = before[i].trim ();
+        if (text === '') { continue; }
+        if (before[i].length - before[i].trimStart ().length < indent) { return new RegExp ('^(?:\\} else )?if \\(?' + source + ' != nil\\)? \\{$').test (text); }
+        if (rewritten.test (before[i])) { return false; }
+    }
+    return false;
+}
