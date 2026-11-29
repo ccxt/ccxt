@@ -308,7 +308,7 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 		PanicOnError(handleErrorResult)
 
 		if handleErrorResult == nil {
-			this.HandleHttpStatusCode(resp.StatusCode, statusText, urlStr, methodStr, result)
+			this.HandleHttpStatusCode(resp.StatusCode, statusText, urlStr, methodStr, string(respBody))
 		}
 
 		// Check for HTTP errors
@@ -327,13 +327,13 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 	return ch
 }
 
-func (this *BaseExchange) HandleHttpStatusCode(code int, reason string, url string, method string, body any) {
+func (this *BaseExchange) HandleHttpStatusCode(code int, reason string, url string, method string, body string) {
 
 	codeString := strconv.Itoa(code)
 	codeinHttpExceptions := SafeValue(this.HttpExceptions, codeString, nil)
 
 	if codeinHttpExceptions != nil {
-		errorMessage := this.Id + " " + method + " " + url + " " + codeString + " " + reason + " " + ToString(body)
+		errorMessage := this.Id + " " + method + " " + url + " " + codeString + " " + reason + " " + body
 		functionError := codeinHttpExceptions.(func(...any) error)
 		panic(functionError(errorMessage))
 	}

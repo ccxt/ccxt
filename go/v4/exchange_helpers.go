@@ -1233,7 +1233,7 @@ func goArgIsEmptyList(val any) bool {
 
 // goArgPanic reports an optionalArgs box a typed twin cannot carry.
 func goArgPanic(twin string, index int, box any) {
-	panic(ExchangeError(twin + "(): optionalArgs[" + ToString(index) + "] is " + fmt.Sprintf("%T", box) + ", which is not the declared type of this parameter"))
+	panic(ExchangeError(twin + "(): optionalArgs[" + strconv.Itoa(index) + "] is " + fmt.Sprintf("%T", box) + ", which is not the declared type of this parameter"))
 }
 
 // GetArgMap returns the dictionary the caller passed, or def when the argument is absent.
@@ -2084,7 +2084,7 @@ func RecoveredError(r any) error {
 	if s, ok := r.(string); ok && IsError(s) {
 		return CreateReturnError(s)
 	}
-	return NewError("Exception", ToString(r), string(debug.Stack()))
+	return NewError("Exception", r, string(debug.Stack()))
 }
 
 // ReturnPanicError is deferred by async cores: a panic becomes {Err}, "break" sends nothing.

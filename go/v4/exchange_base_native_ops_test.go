@@ -64,12 +64,12 @@ func TestHandleHttpStatusCodeMessage(t *testing.T) {
 	}}
 	func() {
 		defer func() { recover() }()
-		ex.HandleHttpStatusCode(429, "Too Many Requests", "https://u", "GET", map[string]any{"a": "b"})
+		ex.HandleHttpStatusCode(429, "Too Many Requests", "https://u", "GET", "{\"a\":\"b\"}")
 	}()
-	if msg != "x GET https://u 429 Too Many Requests {a: b}" {
+	if msg != "x GET https://u 429 Too Many Requests {\"a\":\"b\"}" {
 		t.Fatalf("message = %q", msg)
 	}
-	ex.HandleHttpStatusCode(200, "OK", "https://u", "GET", nil) // not in the table: no panic
+	ex.HandleHttpStatusCode(200, "OK", "https://u", "GET", "") // not in the table: no panic
 	if !strings.HasPrefix(msg, "x GET") {
 		t.Fatalf("unexpected rewrite %q", msg)
 	}

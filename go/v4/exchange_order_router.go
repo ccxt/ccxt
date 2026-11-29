@@ -3210,7 +3210,7 @@ func routerRecoveredError(recovered any) error {
 		}
 		return NewError("unknown_error", text)
 	}
-	return NewError("unknown_error", ToString(recovered))
+	return NewError("unknown_error", recovered)
 }
 
 // routerErrorRecord builds one report error entry.
