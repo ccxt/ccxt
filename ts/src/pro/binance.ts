@@ -304,7 +304,7 @@ export default class binance extends binanceRest {
             throw new AuthenticationError (this.id + ' getPrivateWsUrl() requires a listenKey from authenticate()');
         }
         if (type === 'linear') {
-            return this.getWsUrl (type, 'private') + '?listenKey=' + listenKey;
+            return this.getWsUrl ('linear', 'private') + '?listenKey=' + listenKey;
         }
         const urlsApi: Dict = this.safeDict (this.urls, 'api', {});
         const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
@@ -2454,7 +2454,7 @@ export default class binance extends binanceRest {
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams (methodName, firstMarket, paramsMarketType);
         // use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         const isOptionMarkPrice = (isMarkPrice && marketType === 'option');
-        let rawMarketType: Str = undefined;
+        let rawMarketType: string = 'spot';
         if (marketType === 'option') {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             // eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
@@ -2464,7 +2464,7 @@ export default class binance extends binanceRest {
         } else if (this.isInverse (marketType, subType)) {
             rawMarketType = 'inverse';
         } else if (marketType === 'spot') {
-            rawMarketType = marketType;
+            rawMarketType = 'spot';
         } else {
             throw new NotSupported (this.id + ' ' + methodName + '() does not support options markets');
         }
