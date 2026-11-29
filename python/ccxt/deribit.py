@@ -547,8 +547,8 @@ class deribit(Exchange, ImplicitAPI):
         else:
             base = self.safe_string(optionParts, 0, '')
             expiry = self.convert_market_id_expire_date(self.safe_string(optionParts, 1))
-        if base is None:
-            raise ExchangeError(self.id + ' createExpiredOptionMarket() missing base')
+        if (base is None) or (expiry is None):
+            raise ExchangeError(self.id + ' createExpiredOptionMarket() missing base or expiry')
         # the slash form of a usdc instrument carries its settlement currency in the base
         baseSuffix = ''
         if hasSlash and hasUsdc:

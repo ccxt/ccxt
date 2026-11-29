@@ -871,6 +871,8 @@ class paradex(Exchange, ImplicitAPI):
             strikeId = parts[3]
             strike = strikeId.replace('_', '.')
             optionType = self.safe_string(parts, 4, '')
+        if expiryDate is None:
+            raise BadSymbol(self.id + ' does not have market symbol ' + symbol)
         # the id carries the day without a leading zero, 6NOV26
         idDate = self.convert_expire_date_to_market_id_date(expiryDate)
         if idDate.startswith('0'):

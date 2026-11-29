@@ -4386,8 +4386,9 @@ class hyperliquid(Exchange, ImplicitAPI):
                 raise NotSupported(self.id + ' transfer() only support spot <> swap transfer')
             strAmount = self.number_to_string(amount)
             vaultAddressRaw = self.safe_string_2(params, 'vaultAddress', 'subAccountAddress')
-            if vaultAddressRaw is not None:
-                strAmount = strAmount + ' subaccount:' + self.format_vault_address(vaultAddressRaw)
+            vaultAddressFormatted = self.format_vault_address(vaultAddressRaw)
+            if vaultAddressFormatted is not None:
+                strAmount = strAmount + ' subaccount:' + vaultAddressFormatted
             strAmountFinal = strAmount  # java req
             toPerp = (toAccount == 'perp') or (toAccount == 'swap')
             transferPayload = {

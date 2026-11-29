@@ -206,6 +206,8 @@ class xt(ccxt.async_support.xt):
                 subscribe['listenKey'] = await self.get_listen_key(isContract)
             else:
                 listenKey = await self.get_listen_key(isContract)
+                if listenKey is None:
+                    raise AuthenticationError(self.id + ' subscribe() requires a listen key')
                 param = name + '@' + listenKey
                 subscribe['params'] = [param]
         else:
@@ -261,6 +263,8 @@ class xt(ccxt.async_support.xt):
                 unsubscribe['listenKey'] = await self.get_listen_key(isContract)
             else:
                 listenKey = await self.get_listen_key(isContract)
+                if listenKey is None:
+                    raise AuthenticationError(self.id + ' unSubscribe() requires a listen key')
                 param = name + '@' + listenKey
                 unsubscribe['params'] = [param]
         else:
@@ -926,7 +930,7 @@ class xt(ccxt.async_support.xt):
             parts = messageHash.split('::')
             symbolsString = parts[2]
             symbols = symbolsString.split(',')
-            tickers = self.filter_by_array(newTickers, 'symbol', symbols)
+            tickers = self.index_by(self.filter_by_array(newTickers, 'symbol', symbols, False), 'symbol')
             tickersSymbols = list(tickers.keys())
             numTickers = len(tickersSymbols)
             if numTickers > 0:

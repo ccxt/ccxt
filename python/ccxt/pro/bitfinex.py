@@ -735,13 +735,21 @@ class bitfinex(ccxt.async_support.bitfinex):
             bid = self.safe_list(bids, i)
             ask = self.safe_list(asks, i)
             if bid is not None:
-                stringArray.append(self.number_to_string(self.safe_number(bid, idToCheck)))
-                stringArray.append(self.number_to_string(self.safe_number(bid, 1)))
+                bidId = self.number_to_string(self.safe_number(bid, idToCheck))
+                if bidId is not None:
+                    stringArray.append(bidId)
+                bidAmount = self.number_to_string(self.safe_number(bid, 1))
+                if bidAmount is not None:
+                    stringArray.append(bidAmount)
             if ask is not None:
-                stringArray.append(self.number_to_string(self.safe_number(ask, idToCheck)))
+                askId = self.number_to_string(self.safe_number(ask, idToCheck))
+                if askId is not None:
+                    stringArray.append(askId)
                 aski1 = self.safe_number(ask, 1)
                 if aski1 is not None:
-                    stringArray.append(self.number_to_string(-aski1))
+                    askAmount = self.number_to_string(-aski1)
+                    if askAmount is not None:
+                        stringArray.append(askAmount)
         payload = ':'.join(stringArray)
         localChecksum = self.crc32(payload, True)
         responseChecksum = self.safe_integer(message, 2)

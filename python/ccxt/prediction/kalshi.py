@@ -975,7 +975,7 @@ class kalshi(PredictionExchange, ImplicitAPI):
                     continue
                 grouped = outcomesByTicker[marketTicker]
                 for j in range(0, len(grouped)):
-                    ticker = self.parse_prediction_ticker(raw, grouped[j])
+                    ticker = self.parse_prediction_ticker(raw, self.safe_dict(grouped, j))
                     symbolKey = self.safe_string(ticker, 'outcome')
                     if symbolKey is not None:
                         result[symbolKey] = ticker

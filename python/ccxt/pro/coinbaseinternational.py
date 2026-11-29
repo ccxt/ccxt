@@ -1642,7 +1642,8 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         balance = {'info': result}
         summariesLength = len(summaries)
         for i in range(0, summariesLength):
-            balance = self.deep_extend(balance, self.parseBalanceList(summaries[i], [self.safe_dict(summaries, i, {})]))
+            summary = self.safe_dict(summaries, i, {})
+            balance = self.deep_extend(balance, self.parseBalanceList(summary, [summary]))
         return self.safe_balance(balance)
 
     async def fetch_my_trades_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:

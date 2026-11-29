@@ -290,7 +290,7 @@ class binance(ccxt.async_support.binance):
         if listenKey is None:
             raise AuthenticationError(self.id + ' getPrivateWsUrl() requires a listenKey from authenticate()')
         if type == 'linear':
-            return self.get_ws_url(type, 'private') + '?listenKey=' + listenKey
+            return self.get_ws_url('linear', 'private') + '?listenKey=' + listenKey
         urlsApi = self.safe_dict(self.urls, 'api', {})
         wsUrls = self.safe_dict(urlsApi, 'ws', {})
         wsUrl = self.safe_string(wsUrls, type)
@@ -306,11 +306,9 @@ class binance(ccxt.async_support.binance):
             return baseUrl.replace('/ws', '/stream')
         return baseUrl
 
-    def get_stock_ticker_from_symbol(self, symbol: Str) -> Str:
+    def get_stock_ticker_from_symbol(self, symbol: Str) -> str:
         market = self.market(symbol)
-        base = self.safe_string_2(market, 'base', 'id')
-        if base is None:
-            return None
+        base = self.safe_string_2(market, 'base', 'id', '')
         return base.lower()
 
     def get_stock_unified_symbol(self, stockSymbol: Str, quote: str = 'USDC') -> Str:
@@ -2235,7 +2233,7 @@ class binance(ccxt.async_support.binance):
         subType, paramsSubType = self.handle_sub_type_and_params(methodName, firstMarket, paramsMarketType)
         # use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         isOptionMarkPrice = (isMarkPrice and marketType == 'option')
-        rawMarketType = None
+        rawMarketType = 'spot'
         if marketType == 'option':
             # check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             # eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
@@ -2245,7 +2243,7 @@ class binance(ccxt.async_support.binance):
         elif self.isInverse(marketType, subType):
             rawMarketType = 'inverse'
         elif marketType == 'spot':
-            rawMarketType = marketType
+            rawMarketType = 'spot'
         else:
             raise NotSupported(self.id + ' ' + methodName + '() does not support options markets')
         # eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)

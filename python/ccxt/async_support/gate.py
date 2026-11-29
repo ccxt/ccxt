@@ -6760,11 +6760,8 @@ class gate(Exchange, ImplicitAPI):
             settle = self.safe_dict(params, 0)
             pathImploded = self.implode_params(path, settle)
             # remove the first element from params
-            newParams = []
             anyParams = self.to_array(params)
-            for i in range(1, len(anyParams)):
-                newParams.append(params[i])
-            query = newParams
+            query = self.array_slice(anyParams, 1)
         elif isinstance(params, list):
             # endpoints like createOrders use an array instead of an object
             # so we infer the settle from one of the elements

@@ -148,15 +148,19 @@ class extended(ccxt.async_support.extended):
             self.extend_exchange_options(defaultOptions)
             originalOptions = self.safe_dict(self.options['ws'], 'options')
             originalHeaders = self.safe_dict(originalOptions, 'headers', {})
-            self.options['ws']['options'] = self.extend(self.extend({}, originalOptions), {
-                'headers': self.extend(self.extend({
-                    'User-Agent': self.userAgents['chrome'],
-                }, originalHeaders), {
-                    'X-Api-Key': self.apiKey,
+            self.options['ws'] = self.extend(self.safe_dict(self.options, 'ws', {}), {
+                'options': self.extend(self.extend({}, originalOptions), {
+                    'headers': self.extend(self.extend({
+                        'User-Agent': self.userAgents['chrome'],
+                    }, originalHeaders), {
+                        'X-Api-Key': self.apiKey,
+                    }),
                 }),
             })
             self.client(url)
-            self.options['ws']['options'] = originalOptions
+            self.options['ws'] = self.extend(self.safe_dict(self.options, 'ws', {}), {
+                'options': originalOptions,
+            })
         return await self.watch(url, messageHash, None, messageHash, subscription)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:

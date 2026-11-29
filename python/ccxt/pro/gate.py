@@ -2253,7 +2253,9 @@ class gate(ccxt.async_support.gate):
         messageHash = requestIdResolved
         time = self.seconds()
         # unfortunately, PHP demands double quotes for the escaped newline symbol
-        signatureString = "\n".join([event, channel, self.json(reqParams), str(time)])  # eslint-disable-line quotes
+        channelString = self.safe_string([channel], 0, '')
+        signatureParts = [event, channelString, self.json(reqParams), str(time)]
+        signatureString = "\n".join(signatureParts)  # eslint-disable-line quotes
         signature = self.hmac(self.encode(signatureString), self.encode(self.secret), hashlib.sha512, 'hex')
         payload = {
             'req_id': requestIdResolved,

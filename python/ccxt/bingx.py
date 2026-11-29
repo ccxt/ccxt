@@ -6201,10 +6201,10 @@ class bingx(Exchange, ImplicitAPI):
             if isinstance(value, list):
                 arrStr = '['
                 for j in range(0, len(value)):
-                    arrayElement = value[j]
+                    elementStr = self.safe_string(value, j, '')
                     if j > 0:
                         arrStr += ','
-                    arrStr += str(arrayElement)
+                    arrStr += elementStr
                 arrStr += ']'
                 copied[key] = arrStr
         return copied
@@ -6855,17 +6855,13 @@ class bingx(Exchange, ImplicitAPI):
                 for j in range(0, len(value)):
                     arrayElement = value[j]
                     isString = (isinstance(arrayElement, str))
+                    piece = self.safe_string(value, j, '')
                     if isString:
-                        elementStr = self.safe_string(value, j, '')
-                        if j > 0:
-                            arrStr += ',' + '"' + elementStr + '"'
-                        else:
-                            arrStr = '"' + elementStr + '"'
+                        piece = '"' + piece + '"'
+                    if j > 0:
+                        arrStr += ',' + piece
                     else:
-                        if j > 0:
-                            arrStr += ',' + str(arrayElement)
-                        else:
-                            arrStr = str(arrayElement)
+                        arrStr = '' + piece
                 adjustedValue = '[' + arrStr + ']'
                 value = adjustedValue
                 pair = '[' + arrStr + ']'

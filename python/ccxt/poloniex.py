@@ -670,8 +670,7 @@ class poloniex(Exchange, ImplicitAPI):
         #             "1740770099999",
         #           ],
         #
-        ohlcvLength = len(ohlcv)
-        isContract = ohlcvLength == 9
+        isContract = self.safe_string(ohlcv, 9) is None
         if isContract:
             return [
                 self.safe_integer(ohlcv, 7),

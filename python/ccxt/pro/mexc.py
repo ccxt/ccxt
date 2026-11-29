@@ -1579,7 +1579,9 @@ class mexc(ccxt.async_support.mexc):
         timestamp = self.safe_integer_2(data, 'time', futuresTimestamp)
         if not (type in self.balance):
             self.balance[type] = {}
-        self.balance[type]['info'] = data
+        self.balance[type] = self.extend(self.safe_dict(self.balance, type, {}), {
+            'info': data,
+        })
         balance = self.safe_dict(self.balance, type, {})
         balance['timestamp'] = timestamp
         balance['datetime'] = self.iso8601(timestamp)

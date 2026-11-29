@@ -2450,7 +2450,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
             self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
         fields, query = self.handle_option_and_params(params, 'fetchTickers', 'fields')
-        fieldsString = ','.join((fields))
+        fieldsList = self.safe_string_list([fields], [0])
+        fieldsString = ''
+        if fieldsList is not None:
+            fieldsString = ','.join(fieldsList)
         readyFields = ['31', '84', '86']
         response = self.ibkr_fetch_snapshot(symbolsNormalized, fieldsString, readyFields, query)
         #
@@ -3219,8 +3222,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
             #     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             #
             replyId = self.safe_string(first, 'id')
-            messages = self.safe_list(first, 'message', [])
-            message = ' '.join(messages)
+            messages = self.safe_string_list(first, ['message'])
+            message = ''
+            if messages is not None:
+                message = ' '.join(messages)
             if replyId is None:
                 raise InvalidOrder(errorPrefix + 'unexpected response: ' + self.json(current))
             if not autoConfirm:

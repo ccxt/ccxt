@@ -993,7 +993,9 @@ class poloniex(ccxt.async_support.poloniex):
                     if (self.safe_string(previousOrder['fee'], 'cost') is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
                         stringOrderCost = self.safe_string(previousOrder['fee'], 'cost')
                         stringTradeCost = self.number_to_string(self.safe_number(trade['fee'], 'cost'))
-                        previousOrder['fee']['cost'] = Precise.string_add(stringOrderCost, stringTradeCost)
+                        previousOrder['fee'] = self.extend(self.safe_dict(previousOrder, 'fee', {}), {
+                            'cost': Precise.string_add(stringOrderCost, stringTradeCost),
+                        })
                     rawState = self.safe_string(order, 'state')
                     state = self.parse_status(rawState)
                     previousOrder['status'] = state

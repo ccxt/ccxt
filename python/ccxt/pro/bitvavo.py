@@ -841,11 +841,11 @@ class bitvavo(ccxt.async_support.bitvavo):
             symbol = self.safe_symbol(marketId, None, '-')
             messageHash = name + '@' + self.safe_string(marketIds, i, '')
             if not (symbol in self.orderbooks):
-                subscription = self.safe_value(client.subscriptions, messageHash)
+                subscription = self.safe_dict(client.subscriptions, messageHash, {})
                 method = self.safe_value(subscription, 'method')
                 if method is not None:
                     method(client, message, subscription)
-                elif subscription is not None:
+                elif self.safe_value(client.subscriptions, messageHash) is not None:
                     # multi-symbol watches share one subscription object without a
                     # per-market method - initialize the order book directly
                     limit = self.safe_integer(subscription, 'limit')

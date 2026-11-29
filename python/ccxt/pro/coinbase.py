@@ -78,10 +78,13 @@ class coinbase(ccxt.async_support.coinbase):
         market = None
         messageHash = name
         productIds = []
+        authIds = []
         if symbol is not None:
             market = self.market(symbol)
             messageHash = name + '::' + symbol
-            productIds = [self.safe_string(market, 'id')]
+            marketId = self.safe_string(market, 'id', '')
+            productIds = [marketId]
+            authIds.append(marketId)
         url = self.urls['api']['ws']
         subscribe = {
             'type': 'subscribe',
@@ -92,7 +95,7 @@ class coinbase(ccxt.async_support.coinbase):
             # 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         }
         if isPrivate:
-            subscribe = self.extend(subscribe, self.create_ws_auth(name, productIds))
+            subscribe = self.extend(subscribe, self.create_ws_auth(name, ','.join(authIds)))
         return await self.watch(url, messageHash, subscribe, messageHash)
 
     async def un_subscribe(self, topic: str, name: str, isPrivate: bool = False, symbol: Str = None):
@@ -117,12 +120,15 @@ class coinbase(ccxt.async_support.coinbase):
         watchMessageHash = name
         unWatchMessageHash = 'unsubscribe:' + name
         productIds = []
+        authIds = []
         subscriptionSymbols = []
         if symbol is not None:
             market = self.market(symbol)
             watchMessageHash = name + '::' + symbol
             unWatchMessageHash = 'unsubscribe:' + name + '::' + symbol
-            productIds = [self.safe_string(market, 'id')]
+            marketId = self.safe_string(market, 'id', '')
+            productIds = [marketId]
+            authIds.append(marketId)
             subscriptionSymbols.append(market['symbol'])
         url = self.urls['api']['ws']
         # '{"type": "unsubscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channel": "ticker"}'
@@ -139,7 +145,7 @@ class coinbase(ccxt.async_support.coinbase):
             'symbols': subscriptionSymbols,
         }
         if isPrivate:
-            message = self.extend(message, self.create_ws_auth(name, productIds))
+            message = self.extend(message, self.create_ws_auth(name, ','.join(authIds)))
         self.options['unSubscription'] = subscription
         res = await self.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription)
         self.options['unSubscriptionPending'] = False
@@ -162,13 +168,15 @@ class coinbase(ccxt.async_support.coinbase):
         if self.markets is None:
             await self.load_markets()
         productIds = []
+        authIds = []
         messageHashes = []
         symbolsNormalized = self.market_symbols(symbols, None, False)
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             productIds.append(marketId)
+            authIds.append(marketId)
             messageHashes.append(name + '::' + symbol)
         url = self.urls['api']['ws']
         subscribe = {
@@ -177,7 +185,7 @@ class coinbase(ccxt.async_support.coinbase):
             'channel': name,
         }
         if isPrivate:
-            subscribe = self.extend(subscribe, self.create_ws_auth(name, productIds))
+            subscribe = self.extend(subscribe, self.create_ws_auth(name, ','.join(authIds)))
         return await self.watch_multiple(url, messageHashes, subscribe, messageHashes)
 
     async def un_subscribe_multiple(self, topic: str, name: str, isPrivate: bool = False, symbols: Strings = None, params: dict = {}):
@@ -200,14 +208,16 @@ class coinbase(ccxt.async_support.coinbase):
         if self.markets is None:
             await self.load_markets()
         productIds = []
+        authIds = []
         watchMessageHashes = []
         unWatchMessageHashes = []
         symbolsNormalized = self.market_symbols(symbols, None, False)
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             productIds.append(marketId)
+            authIds.append(marketId)
             watchMessageHashes.append(name + '::' + symbol)
             unWatchMessageHashes.append('unsubscribe:' + name + '::' + symbol)
         url = self.urls['api']['ws']
@@ -217,7 +227,7 @@ class coinbase(ccxt.async_support.coinbase):
             'channel': name,
         }
         if isPrivate:
-            message = self.extend(message, self.create_ws_auth(name, productIds))
+            message = self.extend(message, self.create_ws_auth(name, ','.join(authIds)))
         subscription = {
             'messageHashes': unWatchMessageHashes,
             'subMessageHashes': watchMessageHashes,
@@ -231,13 +241,13 @@ class coinbase(ccxt.async_support.coinbase):
         self.options['unSubscription'] = None
         return res
 
-    def create_ws_auth(self, name: str, productIds: list[Str]) -> dict:
+    def create_ws_auth(self, name: str, productIdsJoined: str) -> dict:
         subscribe = {}
         timestamp = self.number_to_string(self.seconds())
         self.check_required_credentials()
         isCloudAPiKey = (self.apiKey.find('organizations/') >= 0) or (self.secret.startswith('-----BEGIN'))
         isV2CloudAPiKey = self.isEddsaApiKey()
-        auth = timestamp + name + ','.join(productIds)
+        auth = timestamp + name + productIdsJoined
         if not isCloudAPiKey and not isV2CloudAPiKey:
             subscribe['api_key'] = self.apiKey
             subscribe['timestamp'] = timestamp

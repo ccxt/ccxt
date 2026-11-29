@@ -2023,8 +2023,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         for i in range(0, linesLength):
             line = lines[i]
             if len(line) > 0:
-                parsed = json.loads(line)
-                self.handle_centrifugo_frame(client, parsed)
+                self.handle_centrifugo_frame(client, self.extend({}, json.loads(line)))
 
     def handle_message(self, client: Client, message: dict):
         # Centrifugo packs several commands per frame joined by newlines; a multi-command frame fails the
@@ -2455,10 +2454,12 @@ class sxbet(PredictionExchange, ImplicitAPI):
         if response is None:
             return None
         # validation failures arrive in string-array form, business errors in single-code-string form
-        messageList = self.safe_list(response, 'message', [])
+        messageList = self.safe_string_list(response, ['message'])
         messageString = self.safe_string(response, 'message')
-        if self.safe_string(messageList, 0) is not None:
-            messageString = ', '.join(messageList)
+        if messageList is not None:
+            messageJoined = ', '.join(messageList)
+            if messageJoined != '':
+                messageString = messageJoined
         if messageString is None:
             return None
         feedback = self.id + ' ' + body

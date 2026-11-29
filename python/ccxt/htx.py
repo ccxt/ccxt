@@ -7184,13 +7184,12 @@ class htx(Exchange, ImplicitAPI):
             access = self.safe_string(api, 1)
             levelOneNestedPath = self.safe_string(api, 2)
             levelTwoNestedPath = self.safe_string(api, 3)
-            hostname = None
             hostnames = self.safe_value(self.urls['hostnames'], type)
             if not isinstance(hostnames, str):
                 hostnames = self.safe_value(hostnames, levelOneNestedPath)
                 if (not isinstance(hostnames, str)) and (levelTwoNestedPath is not None):
                     hostnames = self.safe_value(hostnames, levelTwoNestedPath)
-            hostname = hostnames
+            hostname = self.safe_string([hostnames], 0, '')
             url += self.implode_params(path, params)
             if access == 'public':
                 if len(query) > 0:

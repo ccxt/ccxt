@@ -277,12 +277,8 @@ class backpack(ccxt.async_support.backpack):
                     del self.trades[symbol]
             elif messageHash.find('orders') >= 0:
                 if messageHash == 'unsubscribe:orders':
-                    cache = self.orders
-                    if self.orders is not None:
-                        keys = list(cache.keys())
-                        for j in range(0, len(keys)):
-                            symbol = keys[j]
-                            del cache[symbol]
+                    # the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    self.orders = None
                 else:
                     symbol = messageHash.replace('unsubscribe:orders:', '')
                     cache = self.orders

@@ -2938,8 +2938,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         for i in range(0, linesLength):
             line = lines[i]
             if line != '':
-                parsed = json.loads(line)
-                self.handle_centrifugo_frame(client, parsed)
+                self.handle_centrifugo_frame(client, self.extend({}, json.loads(line)))
 
     def handle_message(self, client: Client, message: dict):
         # Centrifugo packs several commands per frame joined by \n; a multi-command frame fails the

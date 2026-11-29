@@ -4037,7 +4037,9 @@ class BaseExchange(object):
                     createOrder['leverage'] = False
             # default 'GTC' to true
             if self.safe_bool(createOrder['timeInForce'], 'GTC') is None:
-                createOrder['timeInForce']['GTC'] = True
+                createOrder['timeInForce'] = self.extend(self.safe_dict(createOrder, 'timeInForce', {}), {
+                    'GTC': True,
+                })
             featuresObj['createOrder'] = createOrder
         # other methods
         keys = list(featuresObj.keys())
