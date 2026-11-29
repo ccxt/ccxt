@@ -157,6 +157,13 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('1114.5', ROUND, 4, SIGNIFICANT_DIGITS) === '1115');
     assert (exchange.decimalToPrecision ('1114.5', ROUND, 5, SIGNIFICANT_DIGITS) === '1114.5');
     assert (exchange.decimalToPrecision ('1115.5', ROUND, 5, SIGNIFICANT_DIGITS) === '1115.5');
+    // the minus sign is not a significant digit
+    assert (exchange.decimalToPrecision ('-1114.5', ROUND, 3, SIGNIFICANT_DIGITS) === '-1110');
+    assert (exchange.decimalToPrecision ('-1115.5', ROUND, 3, SIGNIFICANT_DIGITS) === '-1120');
+    assert (exchange.decimalToPrecision ('-5596000', ROUND, 1, SIGNIFICANT_DIGITS) === '-6000000');
+    // a tie rounds away from zero
+    assert (exchange.decimalToPrecision ('1250', ROUND, 2, SIGNIFICANT_DIGITS) === '1300');
+    assert (exchange.decimalToPrecision ('-1250', ROUND, 2, SIGNIFICANT_DIGITS) === '-1300');
 
     // ----------------------------------------------------------------------------
 
