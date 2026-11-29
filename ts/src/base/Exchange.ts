@@ -9340,7 +9340,8 @@ export class BaseExchange {
             const currency = this.safeCurrency (currencyId);
             const marketId = (symbolKey === undefined) ? undefined : this.safeString (response[i], symbolKey);
             const market = this.safeMarket (marketId, undefined, undefined, 'option');
-            optionStructures[market['symbol']] = this.parseOption (this.safeDict (response, i, {}), currency, market);
+            const optionSymbol: string = this.safeString (market, 'symbol', '');
+            optionStructures[optionSymbol] = this.parseOption (this.safeDict (response, i, {}), currency, market);
         }
         return optionStructures;
     }
@@ -9353,7 +9354,8 @@ export class BaseExchange {
             const marketId = (symbolKey === undefined) ? undefined : this.safeString (info, symbolKey);
             const market = this.safeMarket (marketId, undefined, undefined, marketTypeResolved);
             if ((symbols === undefined) || this.inArray (market['symbol'], symbols)) {
-                marginModeStructures[market['symbol']] = this.parseMarginMode (this.safeDict (response, i, {}), market);
+                const marginModeSymbol: string = this.safeString (market, 'symbol', '');
+                marginModeStructures[marginModeSymbol] = this.parseMarginMode (this.safeDict (response, i, {}), market);
             }
         }
         return marginModeStructures;
@@ -9371,7 +9373,8 @@ export class BaseExchange {
             const marketId = (symbolKey === undefined) ? undefined : this.safeString (info, symbolKey);
             const market = this.safeMarket (marketId, undefined, undefined, marketTypeResolved);
             if ((symbols === undefined) || this.inArray (market['symbol'], symbols)) {
-                leverageStructures[market['symbol']] = this.parseLeverage (this.extend ({}, info), market);
+                const leverageSymbol: string = this.safeString (market, 'symbol', '');
+                leverageStructures[leverageSymbol] = this.parseLeverage (this.extend ({}, info), market);
             }
         }
         return leverageStructures;
