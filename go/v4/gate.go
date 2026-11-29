@@ -9975,12 +9975,8 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 		var settle map[string]any = SafeMapTyped(params, 0)
 		pathImploded = this.ImplodeParams(path, settle)
 		// remove the first element from params
-		var newParams []any = []any{}
 		var anyParams []any = this.ToArray(params)
-		for i := 1; i < len(anyParams); i++ {
-			newParams = append(newParams, GetValue(params, i))
-		}
-		query = newParams
+		query = this.ArraySlice(anyParams, 1)
 	} else if IsArray(params) {
 		// endpoints like createOrders use an array instead of an object
 		// so we infer the settle from one of the elements
@@ -10275,11 +10271,11 @@ func (this *Gate) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInteres
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes743319 []any = r1.Value
-		if retRes743319 == nil {
+		var retRes742919 []any = r1.Value
+		if retRes742919 == nil {
 			ch <- AsyncResult[[]OpenInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes743319)}
+			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes742919)}
 		}
 		return nil
 	}
@@ -10709,11 +10705,11 @@ func (this *Gate) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes775719 []any = r1.Value
-		if retRes775719 == nil {
+		var retRes775319 []any = r1.Value
+		if retRes775319 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes775719)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes775319)}
 		}
 		return nil
 	}
@@ -11335,7 +11331,7 @@ func (this *Gate) ParseLiquidation(liquidation any, optionalArgs ...any) map[str
 			}
 		}
 	}
-	var literal824737 map[string]any = map[string]any{
+	var literal824337 map[string]any = map[string]any{
 		"info":         liquidation,
 		"symbol":       this.SafeSymbol(marketId, market),
 		"contracts":    this.ParseNumber(contractsString),
@@ -11348,9 +11344,9 @@ func (this *Gate) ParseLiquidation(liquidation any, optionalArgs ...any) map[str
 		"datetime":     this.Iso8601(timestamp),
 	}
 	if side != nil {
-		literal824737["side"] = *side
+		literal824337["side"] = *side
 	}
-	return this.SafeLiquidation(literal824737)
+	return this.SafeLiquidation(literal824337)
 }
 
 /**

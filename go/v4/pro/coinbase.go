@@ -101,10 +101,13 @@ func (this *Coinbase) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 	var market map[string]any = nil
 	var messageHash string = name
 	var productIds []any = []any{}
+	var authIds []string = []string{}
 	if symbol != nil {
 		market = this.Market(symbol)
 		messageHash = name + "::" + *symbol
-		productIds = []any{this.SafeString(market, "id")}
+		var marketId *string = this.SafeString(market, "id", "")
+		productIds = []any{marketId}
+		authIds = append(authIds, *marketId)
 	}
 	var url *string = this.UrlsApiStrings["ws"]
 	var subscribe map[string]any = map[string]any{
@@ -113,7 +116,7 @@ func (this *Coinbase) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 		"channel":     name,
 	}
 	if isPrivate == true {
-		subscribe = this.Extend(subscribe, this.CreateWSAuth(name, productIds))
+		subscribe = this.Extend(subscribe, this.CreateWSAuth(name, strings.Join(authIds, ",")))
 	}
 
 	r1 := <-this.Watch(url, messageHash, subscribe, messageHash)
@@ -162,12 +165,15 @@ func (this *Coinbase) unSubscribeBody(ch chan ccxt.AsyncResult[bool], topic stri
 	var watchMessageHash string = name
 	var unWatchMessageHash string = "unsubscribe:" + name
 	var productIds []any = []any{}
+	var authIds []string = []string{}
 	var subscriptionSymbols []any = []any{}
 	if symbol != nil {
 		market = this.Market(symbol)
 		watchMessageHash = name + "::" + *symbol
 		unWatchMessageHash = "unsubscribe:" + name + "::" + *symbol
-		productIds = []any{this.SafeString(market, "id")}
+		var marketId *string = this.SafeString(market, "id", "")
+		productIds = []any{marketId}
+		authIds = append(authIds, *marketId)
 		subscriptionSymbols = append(subscriptionSymbols, market["symbol"])
 	}
 	var url *string = this.UrlsApiStrings["ws"]
@@ -185,7 +191,7 @@ func (this *Coinbase) unSubscribeBody(ch chan ccxt.AsyncResult[bool], topic stri
 		"symbols":          subscriptionSymbols,
 	}
 	if isPrivate == true {
-		message = this.Extend(message, this.CreateWSAuth(name, productIds))
+		message = this.Extend(message, this.CreateWSAuth(name, strings.Join(authIds, ",")))
 	}
 	this.Options["unSubscription"] = subscription
 
@@ -246,13 +252,15 @@ func (this *Coinbase) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], name 
 		}
 	}
 	var productIds []any = []any{}
+	var authIds []string = []string{}
 	var messageHashes []string = []string{}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
 	for i := 0; i < len(symbolsNormalized); i++ {
 		var symbol string = symbolsNormalized[i]
-		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
-		var marketId *string = market.Id
+		var market map[string]any = this.Market(&symbol)
+		var marketId *string = this.SafeString(market, "id", "")
 		productIds = append(productIds, marketId)
+		authIds = append(authIds, *marketId)
 		messageHashes = append(messageHashes, name+"::"+symbol)
 	}
 	var url *string = this.UrlsApiStrings["ws"]
@@ -262,7 +270,7 @@ func (this *Coinbase) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], name 
 		"channel":     name,
 	}
 	if isPrivate == true {
-		subscribe = this.Extend(subscribe, this.CreateWSAuth(name, productIds))
+		subscribe = this.Extend(subscribe, this.CreateWSAuth(name, strings.Join(authIds, ",")))
 	}
 
 	r1 := <-this.WatchMultiple(url, messageHashes, subscribe, messageHashes)
@@ -311,14 +319,16 @@ func (this *Coinbase) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], to
 		}
 	}
 	var productIds []any = []any{}
+	var authIds []string = []string{}
 	var watchMessageHashes []any = []any{}
 	var unWatchMessageHashes []any = []any{}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
 	for i := 0; i < len(symbolsNormalized); i++ {
 		var symbol string = symbolsNormalized[i]
-		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
-		var marketId *string = market.Id
+		var market map[string]any = this.Market(&symbol)
+		var marketId *string = this.SafeString(market, "id", "")
 		productIds = append(productIds, marketId)
+		authIds = append(authIds, *marketId)
 		watchMessageHashes = append(watchMessageHashes, name+"::"+symbol)
 		unWatchMessageHashes = append(unWatchMessageHashes, "unsubscribe:"+name+"::"+symbol)
 	}
@@ -329,7 +339,7 @@ func (this *Coinbase) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], to
 		"channel":     name,
 	}
 	if isPrivate == true {
-		message = this.Extend(message, this.CreateWSAuth(name, productIds))
+		message = this.Extend(message, this.CreateWSAuth(name, strings.Join(authIds, ",")))
 	}
 	var subscription map[string]any = map[string]any{
 		"messageHashes":    unWatchMessageHashes,
@@ -363,13 +373,13 @@ func (this *Coinbase) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], to
 	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
-func (this *Coinbase) CreateWSAuth(name string, productIds any) map[string]any {
+func (this *Coinbase) CreateWSAuth(name string, productIdsJoined string) map[string]any {
 	var subscribe map[string]any = map[string]any{}
 	var timestamp *string = this.NumberToString(this.Seconds())
 	this.CheckRequiredCredentials()
 	var isCloudAPiKey bool = (strings.Index(this.ApiKey, "organizations/") >= 0) || (strings.HasPrefix(this.Secret, "-----BEGIN"))
 	var isV2CloudAPiKey bool = this.IsEddsaApiKey()
-	var auth string = *timestamp + name + ccxt.Join(productIds, ",")
+	var auth string = *timestamp + name + productIdsJoined
 	if !isCloudAPiKey && !isV2CloudAPiKey {
 		subscribe["api_key"] = this.ApiKey
 		subscribe["timestamp"] = timestamp

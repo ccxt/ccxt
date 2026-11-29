@@ -5090,7 +5090,7 @@ func (this *Binance) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	var crossMarginStored bool = false
 	for i := 0; i < len(results); i++ {
 		var res any = this.SafeValue(results, i)
-		if (fetchMargins != nil && *fetchMargins) && IsArray(res) {
+		if _, isArr := res.([]any); (fetchMargins != nil && *fetchMargins) && isArr {
 			var resBySymbol map[string]any = this.IndexBy(res, "symbol")
 			var keysList []string = nil
 			if resBySymbol != nil {
@@ -5361,7 +5361,7 @@ func (this *Binance) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	}
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var parsed map[string]any = this.ParseMarket(DerefScalar(markets[i]))
+		var parsed map[string]any = this.ParseMarket(markets[i])
 		if parsed != nil {
 			result = append(result, parsed)
 		}
@@ -17782,13 +17782,18 @@ func (this *Binance) CalculateRateLimiterCost(api []string, method string, path 
 	// every 'byLimit' entry in describe() is a non-empty array literal, so the [] default is unreachable
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = config
-	if _, ok := config["noCoin"]; ok && !(InOp(params, "coin")) {
+	has2Map, _ := params.(map[string]any)
+	_, has2 := has2Map["coin"]
+	_, has4 := has2Map["symbol"]
+	_, has6 := has2Map["poolId"]
+	_, has8 := has2Map["limit"]
+	if _, ok := config["noCoin"]; ok && !has2 {
 		return config["noCoin"]
-	} else if _, ok := config["noSymbol"]; ok && !(InOp(params, "symbol")) {
+	} else if _, ok := config["noSymbol"]; ok && !has4 {
 		return config["noSymbol"]
-	} else if _, ok := config["noPoolId"]; ok && !(InOp(params, "poolId")) {
+	} else if _, ok := config["noPoolId"]; ok && !has6 {
 		return config["noPoolId"]
-	} else if _, ok := config["byLimit"]; ok && (InOp(params, "limit")) {
+	} else if _, ok := config["byLimit"]; ok && has8 {
 		var limit *int64 = this.SafeInteger(params, "limit")
 		var byLimit []any = SafeListTyped(config, "byLimit")
 		for i := 0; i < len(byLimit); i++ {

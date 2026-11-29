@@ -945,7 +945,7 @@ func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision int6
 		var decimalPart *string = this.SafeString(priceSplitted, 1, "")
 		// Count the number of leading zeros in the decimal part
 		var leadingZeros int = 0
-		for (leadingZeros <= len(*decimalPart)) && (GetValue(decimalPart, leadingZeros) == "0") {
+		for (leadingZeros <= len(*decimalPart)) && (leadingZeros >= 0 && leadingZeros < len(*decimalPart) && (*decimalPart)[leadingZeros] == '0') {
 			leadingZeros = leadingZeros + 1
 		}
 		// Calculate price precision based on leading zeros and significant digits
@@ -6337,22 +6337,21 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		if !this.InArray(toAccount, []any{"spot", "swap", "perp"}) {
 			panic(NotSupported(this.Id + " transfer() only support spot <> swap transfer"))
 		}
-		var strAmount any
-		if derefPtr := this.NumberToString(amount); derefPtr != nil {
-			strAmount = *derefPtr
-		}
+		var strAmount *string = this.NumberToString(amount)
 		var vaultAddressRaw *string = this.SafeString2(params, "vaultAddress", "subAccountAddress")
-		if vaultAddressRaw != nil {
-			strAmount = Add(Add(strAmount, " subaccount:"), this.FormatVaultAddress(vaultAddressRaw))
+		var vaultAddressFormatted *string = this.FormatVaultAddress(vaultAddressRaw)
+		if vaultAddressFormatted != nil {
+			strAmountStr := *strAmount + " subaccount:" + *vaultAddressFormatted
+			strAmount = &strAmountStr
 		}
-		var strAmountFinal any = strAmount // java req
+		var strAmountFinal *string = strAmount // java req
 		var toPerp bool = (toAccount == "perp") || (toAccount == "swap")
-		var ternaryStr476636 string = "Mainnet"
+		var ternaryStr476736 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr476636 = "Testnet"
+			ternaryStr476736 = "Testnet"
 		}
 		var transferPayload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr476636,
+			"hyperliquidChain": ternaryStr476736,
 			"amount":           strAmountFinal,
 			"toPerp":           toPerp,
 			"nonce":            nonce,
@@ -6432,12 +6431,12 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		}
 		var sourceDex *string = this.SafeString(paramsSendAsset, "sourceDex", defaultDex)
 		var destinationDex *string = this.SafeString(paramsSendAsset, "destinationDex", defaultDex)
-		var ternaryStr482836 string = "Mainnet"
+		var ternaryStr482936 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr482836 = "Testnet"
+			ternaryStr482936 = "Testnet"
 		}
 		var sendAssetPayload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr482836,
+			"hyperliquidChain": ternaryStr482936,
 			"destination":      masterAddress,
 			"sourceDex":        sourceDex,
 			"destinationDex":   destinationDex,
@@ -6613,12 +6612,12 @@ func (this *Hyperliquid) withdrawBody(ch chan AsyncResult[Transaction], code str
 		sig = this.SignL1Action(action, nonce)
 	} else {
 		var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-		var ternaryStr497136 string = "Mainnet"
+		var ternaryStr497236 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr497136 = "Testnet"
+			ternaryStr497236 = "Testnet"
 		}
 		var payload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr497136,
+			"hyperliquidChain": ternaryStr497236,
 			"destination":      address,
 			"amount":           this.NumberToString(amount),
 			"time":             nonce,
@@ -8342,11 +8341,11 @@ func (this *Hyperliquid) fetchAccountsBody(ch chan AsyncResult[[]Account], optio
 	var rows []any = this.InfoList(response)
 	var result []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		rowsDict615044, _ := rows[i].(map[string]any)
-		if rowsDict615044 == nil {
-			rowsDict615044 = map[string]any{}
+		rowsDict615144, _ := rows[i].(map[string]any)
+		if rowsDict615144 == nil {
+			rowsDict615144 = map[string]any{}
 		}
-		result = append(result, this.ParseAccount(rowsDict615044))
+		result = append(result, this.ParseAccount(rowsDict615144))
 	}
 
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(result)}
@@ -8865,16 +8864,16 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 		jsonText := this.Json(params)
 		requestBody = &jsonText
 	}
-	var literal653815 map[string]any = map[string]any{
+	var literal653915 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal653815["body"] = *requestBody
+		literal653915["body"] = *requestBody
 	}
-	return literal653815
+	return literal653915
 }
 func (this *Hyperliquid) CalculateRateLimiterCost(api []string, method string, path string, params any, optionalArgs ...any) any {
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -8924,7 +8923,7 @@ func (this *Hyperliquid) ParseCreateEditOrderArgs(id *string, symbol *string, ty
  */
 func (this *Hyperliquid) InfoList(response any) []any {
 	var result []any = []any{}
-	if IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		result = ArrayTyped(response)
 	}
 	return result

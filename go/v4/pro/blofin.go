@@ -1566,10 +1566,10 @@ func (this *Blofin) HandleMessage(client ccxt.ClientInterface, message map[strin
 	var arg, _ = message["arg"].(map[string]any)
 	var channelName *string = this.SafeString(arg, "channel")
 	method = this.SafeValue(methods, channelName)
-	if (ccxt.IsEqual(method, nil)) && (strings.Index(*channelName, "candle") >= 0) {
+	if (method == nil) && (strings.Index(*channelName, "candle") >= 0) {
 		method = methods["candle"]
 	}
-	if !ccxt.IsEqual(method, nil) {
+	if method != nil {
 		ccxt.CallDynamically(method, client, message)
 	}
 }

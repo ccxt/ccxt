@@ -3459,7 +3459,9 @@ func (this *Gate) requestPrivateBody(ch chan ccxt.AsyncResult[any], url any, req
 	var messageHash any = requestIdResolved
 	var time int64 = this.Seconds()
 	// unfortunately, PHP demands double quotes for the escaped newline symbol
-	var signatureString string = ccxt.Join([]any{event, channel, this.Json(reqParams), strconv.FormatInt(time, 10)}, "\n") // eslint-disable-line quotes
+	var channelString string = *this.SafeString([]any{channel}, 0, "")
+	var signatureParts []string = []string{event, channelString, this.Json(reqParams), strconv.FormatInt(time, 10)}
+	var signatureString string = strings.Join(signatureParts, "\n") // eslint-disable-line quotes
 	var signature string = this.Hmac(this.Encode(signatureString), this.Encode(this.Secret), ccxt.Sha512, "hex")
 	var payload map[string]any = map[string]any{
 		"req_id":    requestIdResolved,

@@ -1286,7 +1286,7 @@ func (this *Polymarket) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 				if mkt == nil {
 					panic(ccxt.ExchangeError(this.Id + " fetchOutcome() could not resolve mkt"))
 				}
-				this.AddMarketsEntry(ccxt.GetValue(mkt, "market"), mkt)
+				this.AddMarketsEntry(mkt["market"], mkt)
 			}
 			this.PopulateOutcomes()
 			if this.SafeDict(this.Outcomes_by_id, outcomeSymbol) != nil {
@@ -1376,7 +1376,7 @@ func (this *Polymarket) fetchOutcomesBody(ch chan ccxt.AsyncResult[map[string]cc
 				if mkt == nil {
 					panic(ccxt.ExchangeError(this.Id + " fetchOutcomes() could not resolve mkt"))
 				}
-				this.AddMarketsEntry(ccxt.GetValue(mkt, "market"), mkt)
+				this.AddMarketsEntry(mkt["market"], mkt)
 			}
 			startIndex = startIndex + *chunkSize
 		}
@@ -1559,14 +1559,14 @@ func (this *Polymarket) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 		var booksResponse any = responses[0]
 		var midpoints any = responses[1]
 		var lastTradesResponse any = responses[2]
-		var booksIsArray bool = ccxt.IsArray(booksResponse)
+		_, booksIsArray := booksResponse.([]any)
 		var books []any
 		if booksIsArray {
 			books = ccxt.ArrayTyped(booksResponse)
 		} else {
 			books = []any{}
 		}
-		var lastTradesIsArray bool = ccxt.IsArray(lastTradesResponse)
+		_, lastTradesIsArray := lastTradesResponse.([]any)
 		var lastTrades []any
 		if lastTradesIsArray {
 			lastTrades = ccxt.ArrayTyped(lastTradesResponse)
@@ -2322,7 +2322,7 @@ func (this *Polymarket) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	}
 	response := r2.Raw
 	var rawTrades []any
-	if ccxt.IsArray(response) {
+	if _, isArr := response.([]any); isArr {
 		rawTrades = ccxt.ArrayTyped(response)
 	} else {
 		rawTrades = ccxt.ArrayTyped(this.SafeList(response, "data", []any{}))
@@ -3752,7 +3752,7 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			if m == nil {
 				panic(ccxt.ExchangeError(this.Id + " fetchEvents() missing m"))
 			}
-			this.AddMarketsEntry(ccxt.GetValue(m, "market"), m)
+			this.AddMarketsEntry(m["market"], m)
 		}
 		var parsedEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, eventForParsing))
 		result = append(result, parsedEvent)

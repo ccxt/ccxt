@@ -1620,19 +1620,12 @@ func (this *Aster) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var result map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OHLCVForSymbolsMapToMap)
-
-	var resolved []any
-	switch resolvedBox := ccxt.GetValue(ccxt.GetValue(result, symbolValue), timeframe).(type) {
-	case []any:
-		resolved = resolvedBox
-	case ccxt.IArrayCache:
-		resolved = resolvedBox.ToArray()
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not []any"))
+	var result map[string]map[string][]ccxt.OHLCV = r1.Value
+	var resolved []ccxt.OHLCV
+	if symbolValue != nil {
+		resolved = result[*symbolValue][timeframe]
 	}
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(resolved)}
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: resolved}
 	return nil
 }
 

@@ -306,7 +306,7 @@ func (this *PredictionExchange) FilterEventsByTags(events []any, optionalArgs ..
 			var tag any = eventTags[ti]
 			// a tag without a label reads as '' and normalizes to an empty key, which matches nothing
 			var tagLabel string = ""
-			if IsString(tag) {
+			if _, isStr := tag.(string); isStr {
 				tagLabel = *this.SafeString(eventTags, ti, "")
 			} else {
 				tagLabel = *this.SafeString2(tag, "slug", "title", "")
@@ -761,7 +761,9 @@ func (this *PredictionExchange) IndexMarketOutcomes(market any) {
 					oc["outcome"] = nil
 				}
 			}
-			AddElementToObject(this.Outcomes, ocSymbol, oc)
+			if this.Outcomes != nil && ocSymbol != nil {
+				this.Outcomes[*ocSymbol] = oc
+			}
 		} else {
 			if oc != nil {
 				if ocSymbol != nil {

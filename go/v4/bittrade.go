@@ -1111,7 +1111,9 @@ func (this *Bittrade) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	//         }
 	//     }
 	//
-	if InOp(response, "tick") {
+	has1Map, _ := response.(map[string]any)
+	_, has1 := has1Map["tick"]
+	if has1 {
 		var tick map[string]any = SafeMapTyped(response, "tick")
 		if tick == nil {
 			panic(BadSymbol(this.Id + " fetchOrderBook() returned empty response: " + this.Json(response)))

@@ -4257,7 +4257,9 @@ func (this *Nado) CalculateRateLimiterCost(api []string, method string, path str
 		}
 		for i := 0; i < len(queryNames); i++ {
 			var queryName string = queryNames[i]
-			if InOp(params, queryName) {
+			has2Map, _ := params.(map[string]any)
+			_, has2 := has2Map[queryName]
+			if has2 {
 				var weights []any = SafeListTyped(byQuery, queryName)
 				var baseWeight *int64 = this.SafeInteger(weights, 0, 2)
 				var rowsPerWeight *int64 = this.SafeInteger(weights, 1)

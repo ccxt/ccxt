@@ -1656,7 +1656,11 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 				if (this.SafeString(previousOrder["fee"], "cost") != nil) && (this.SafeNumber(trade["fee"], "cost") != nil) {
 					var stringOrderCost *string = this.SafeString(previousOrder["fee"], "cost")
 					var stringTradeCost *string = this.NumberToString(this.SafeNumber(trade["fee"], "cost"))
-					ccxt.AddElementToObject(previousOrder["fee"], "cost", ccxt.Precise.StringAdd(stringOrderCost, stringTradeCost))
+					if previousOrder != nil {
+						previousOrder["fee"] = this.Extend(this.SafeDict(previousOrder, "fee", map[string]any{}), map[string]any{
+							"cost": ccxt.Precise.StringAdd(stringOrderCost, stringTradeCost),
+						})
+					}
 				}
 				var rawState *string = this.SafeString(order, "state")
 				var state *string = this.ParseStatus(rawState)
@@ -1783,11 +1787,11 @@ func (this *Poloniex) HandleTicker(client ccxt.ClientInterface, message map[stri
 	for i := 0; i < len(data); i++ {
 		var marketId *string = this.SafeString(data[i], "symbol")
 		if marketId != nil {
-			dataDict120549, _ := data[i].(map[string]any)
-			if dataDict120549 == nil {
-				dataDict120549 = map[string]any{}
+			dataDict120749, _ := data[i].(map[string]any)
+			if dataDict120749 == nil {
+				dataDict120749 = map[string]any{}
 			}
-			var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict120549))
+			var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict120749))
 			var symbol *string = this.SafeString(ticker, "symbol")
 			if symbol != nil {
 				this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)

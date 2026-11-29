@@ -447,14 +447,8 @@ func (this *Backpack) HandleUnsubscriptions(url string, messageHashes any, messa
 			}
 		} else if strings.Index(*messageHash, "orders") >= 0 {
 			if messageHash != nil && *messageHash == "unsubscribe:orders" {
-				var cache ccxt.WsArrayCache = this.Orders
-				if this.Orders != nil {
-					var keys []string = ccxt.ObjectKeys(cache)
-					for j := 0; j < len(keys); j++ {
-						var symbol string = keys[j]
-						cache.Remove(symbol)
-					}
-				}
+				// the orders cache is one ccxt.ArrayCacheBySymbolById: dropping it forgets every symbol
+				this.Orders = nil
 			} else {
 				var symbol string = strings.Replace(*messageHash, "unsubscribe:orders:", "", 1)
 				var cache ccxt.WsArrayCache = this.Orders
@@ -966,19 +960,8 @@ func (this *Backpack) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var result map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OHLCVForSymbolsMapToMap)
-
-	var resolved []any
-	switch resolvedBox := ccxt.GetValue(result[symbol], timeframe).(type) {
-	case []any:
-		resolved = resolvedBox
-	case ccxt.IArrayCache:
-		resolved = resolvedBox.ToArray()
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not []any"))
-	}
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(resolved)}
+	var result map[string]map[string][]ccxt.OHLCV = r1.Value
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: result[symbol][timeframe]}
 	return nil
 }
 
@@ -1539,7 +1522,7 @@ func (this *Backpack) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 	} else {
 		orderId = this.SafeString(trade, "a")
 	}
-	var literal103331 map[string]any = map[string]any{
+	var literal102731 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           id,
 		"timestamp":    timestamp,
@@ -1558,12 +1541,12 @@ func (this *Backpack) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 		},
 	}
 	if orderId != nil {
-		literal103331["order"] = *orderId
+		literal102731["order"] = *orderId
 	}
 	if takerOrMaker != nil {
-		literal103331["takerOrMaker"] = *takerOrMaker
+		literal102731["takerOrMaker"] = *takerOrMaker
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal103331, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal102731, marketResolved))
 }
 
 /**
@@ -2631,7 +2614,7 @@ func (this *Backpack) ParseWsPosition(position map[string]any, optionalArgs ...a
 	var timestamp int64 = this.ParseToInt(float64(microseconds) / 1000)
 	var maintenanceMarginPercentage *float64 = this.SafeNumber(position, "m")
 	var initialMarginPercentage *float64 = this.SafeNumber(position, "f")
-	var literal175534 map[string]any = map[string]any{
+	var literal174934 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          id,
 		"symbol":                      symbol,
@@ -2658,9 +2641,9 @@ func (this *Backpack) ParseWsPosition(position map[string]any, optionalArgs ...a
 		"marginRatio":                 nil,
 	}
 	if side != nil {
-		literal175534["side"] = *side
+		literal174934["side"] = *side
 	}
-	return ccxt.PositionToMap(this.SafePosition(literal175534))
+	return ccxt.PositionToMap(this.SafePosition(literal174934))
 }
 func (this *Backpack) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	if this.HandleErrorMessage(client, message) != true {

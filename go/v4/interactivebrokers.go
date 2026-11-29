@@ -3623,9 +3623,13 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	fieldsqueryVariable := TupleSlice(this.HandleOptionAndParams(params, "fetchTickers", "fields"))
-	fields := GetValue(fieldsqueryVariable, 0)
+	fields := fieldsqueryVariable[0]
 	query := GetValue(fieldsqueryVariable, 1)
-	var fieldsString string = Join(fields, ",")
+	var fieldsList []string = this.SafeStringList([]any{fields}, []any{0})
+	var fieldsString string = ""
+	if fieldsList != nil {
+		fieldsString = strings.Join(fieldsList, ",")
+	}
 	var readyFields []string = []string{"31", "84", "86"}
 
 	r2 := <-this.IbkrFetchSnapshotAsync(symbolsNormalized, fieldsString, readyFields, query)
@@ -4848,8 +4852,11 @@ func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[m
 		//     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
 		//
 		var replyId *string = this.SafeString(first, "id")
-		var messages any = this.SafeList(first, "message", []any{})
-		var message string = Join(messages, " ")
+		var messages []string = this.SafeStringList(first, []any{"message"})
+		var message string = ""
+		if messages != nil {
+			message = strings.Join(messages, " ")
+		}
 		if replyId == nil {
 			panic(InvalidOrder(errorPrefix + "unexpected response: " + this.Json(current)))
 		}
@@ -5633,7 +5640,7 @@ func (this *Interactivebrokers) ParseOrder(order map[string]any, optionalArgs ..
 		sideStr2 := "sell"
 		side = &sideStr2
 	}
-	var literal395631 map[string]any = map[string]any{
+	var literal396331 map[string]any = map[string]any{
 		"id":                  this.SafeString2(order, "order_id", "orderId"),
 		"clientOrderId":       this.SafeString2(order, "order_ref", "cOID"),
 		"timestamp":           timestamp,
@@ -5659,9 +5666,9 @@ func (this *Interactivebrokers) ParseOrder(order map[string]any, optionalArgs ..
 		"info":                order,
 	}
 	if side != nil {
-		literal395631["side"] = *side
+		literal396331["side"] = *side
 	}
-	return this.SafeOrder(literal395631, resolved)
+	return this.SafeOrder(literal396331, resolved)
 }
 
 /**
@@ -5982,7 +5989,7 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 			"currency": resolved["quote"],
 		}
 	}
-	var literal422631 map[string]any = map[string]any{
+	var literal423331 map[string]any = map[string]any{
 		"id":           this.SafeString(trade, "execution_id"),
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -5998,9 +6005,9 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 		"fee":          fee,
 	}
 	if side != nil {
-		literal422631["side"] = *side
+		literal423331["side"] = *side
 	}
-	return this.SafeTrade(literal422631, resolved)
+	return this.SafeTrade(literal423331, resolved)
 }
 
 /**
@@ -6155,11 +6162,11 @@ func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[
 	}
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		positionsDict433349, _ := positions[i].(map[string]any)
-		if positionsDict433349 == nil {
-			positionsDict433349 = map[string]any{}
+		positionsDict434049, _ := positions[i].(map[string]any)
+		if positionsDict434049 == nil {
+			positionsDict434049 = map[string]any{}
 		}
-		var position map[string]any = PositionToMap(this.ParsePosition(positionsDict433349, market))
+		var position map[string]any = PositionToMap(this.ParsePosition(positionsDict434049, market))
 		if Precise.StringGt(this.SafeString(position, "contracts", "0"), "0") {
 			result = append(result, position)
 		}
@@ -6183,7 +6190,7 @@ func (this *Interactivebrokers) ParsePosition(position map[string]any, optionalA
 		sideStr2 := "short"
 		side = &sideStr2
 	}
-	var literal435234 map[string]any = map[string]any{
+	var literal435934 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      resolved["symbol"],
@@ -6214,9 +6221,9 @@ func (this *Interactivebrokers) ParsePosition(position map[string]any, optionalA
 		"lastUpdateTimestamp":         nil,
 	}
 	if side != nil {
-		literal435234["side"] = *side
+		literal435934["side"] = *side
 	}
-	return this.SafePosition(literal435234)
+	return this.SafePosition(literal435934)
 }
 func (this *Interactivebrokers) IbkrEncrypt(value string) string {
 	// RFC 3986 percent-encoding (also escapes !'()*), as required by the oauth 1.0a signature base string

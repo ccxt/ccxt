@@ -3246,8 +3246,7 @@ func (this *Sxbet) HandleTextMessage(client ccxt.ClientInterface, message string
 	for i := 0; i < linesLength; i++ {
 		var line string = lines[i]
 		if len(line) > 0 {
-			var parsed any = ccxt.JsonParse(line)
-			this.HandleCentrifugoFrame(client, parsed)
+			this.HandleCentrifugoFrame(client, this.Extend(map[string]any{}, ccxt.JsonParse(line)))
 		}
 	}
 }
@@ -3256,8 +3255,14 @@ func (this *Sxbet) HandleMessage(client ccxt.ClientInterface, message map[string
 	// base JSON.parse and arrives here in raw-string form, a single command arrives already parsed
 	this.HandleCentrifugoFrame(client, message)
 }
-func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg any) {
-	var keys []string = ccxt.ObjectKeys(msg)
+func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[string]any) {
+	var keys []string = nil
+	if msg != nil {
+		keys = make([]string, 0, len(msg))
+		for objectKey := range msg {
+			keys = append(keys, objectKey)
+		}
+	}
 	var keysLength int = len(keys)
 	if keysLength == 0 {
 		this.Spawn(this.PongAsync, client)
@@ -3273,7 +3278,7 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg any) {
 	if requestIdString != nil {
 		pendingEntry, _ = pendingRequests[*requestIdString].(map[string]any)
 	}
-	var errorReply map[string]any = ccxt.SafeMapTyped(msg, "error")
+	var errorReply, _ = msg["error"].(map[string]any)
 	if errorReply != nil {
 		// a rejected connect (bad or expired realtime token) or subscribe (unauthorized or
 		// unknown channel) - fail the awaiting future and clear the subscription hash that
@@ -3301,14 +3306,14 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg any) {
 		// a successful command ack - the tracked request has served its purpose
 		this.Options["wsPendingRequests"] = this.Omit(pendingRequests, requestIdString)
 	}
-	var connectReply map[string]any = ccxt.SafeMapTyped(msg, "connect")
+	var connectReply, _ = msg["connect"].(map[string]any)
 	if connectReply != nil {
 		// connect acknowledged - unblock connectSxbetCentrifugo so channel subscribes can be sent
 		this.Options["wsConnected"] = true
 		client.Resolve(true, "centrifugoConnected")
 		return
 	}
-	var push map[string]any = ccxt.SafeMapTyped(msg, "push")
+	var push, _ = msg["push"].(map[string]any)
 	if push == nil {
 		return
 	}
@@ -3915,11 +3920,14 @@ func (this *Sxbet) HandleErrors(code int64, reason string, url string, method st
 		return nil
 	}
 	// validation failures arrive in string-array form, business errors in single-code-string form
-	var messageList any = this.SafeList(response, "message", []any{})
+	var messageList []string = this.SafeStringList(response, []any{"message"})
 	var messageString *string = this.SafeString(response, "message")
-	if this.SafeString(messageList, 0) != nil {
-		messageStringStr := ccxt.Join(messageList, ", ")
-		messageString = &messageStringStr
+	if messageList != nil {
+		var messageJoined string = strings.Join(messageList, ", ")
+		if messageJoined != "" {
+			messageStringStr := messageJoined
+			messageString = &messageStringStr
+		}
 	}
 	if messageString == nil {
 		return nil

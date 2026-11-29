@@ -1030,19 +1030,8 @@ func (this *Bybit) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var result map[string]any = ccxt.StructResultMap(r.Value, ccxt.OHLCVForSymbolsMapToMap)
-
-	var resolved []any
-	switch resolvedBox := ccxt.GetValue(result[symbol], timeframe).(type) {
-	case []any:
-		resolved = resolvedBox
-	case ccxt.IArrayCache:
-		resolved = resolvedBox.ToArray()
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not []any"))
-	}
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(resolved)}
+	var result map[string]map[string][]ccxt.OHLCV = r.Value
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: result[symbol][timeframe]}
 	return nil
 }
 
@@ -2677,7 +2666,7 @@ func (this *Bybit) HandleLiquidation(client ccxt.ClientInterface, message map[st
 	//         ]
 	//     }
 	//
-	if ccxt.IsArray(message["data"]) {
+	if _, isArr := message["data"].([]any); isArr {
 		var rawLiquidations, _ = message["data"].([]any)
 		for i := 0; i < len(rawLiquidations); i++ {
 			var rawLiquidation, _ = rawLiquidations[i].(map[string]any)

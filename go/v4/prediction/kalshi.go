@@ -1444,7 +1444,7 @@ func (this *Kalshi) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 			}
 			var grouped any = outcomesByTicker[*marketTicker]
 			for j := 0; j < ccxt.GetArrayLength(grouped); j++ {
-				var ticker map[string]any = this.ParsePredictionTicker(raw, ccxt.GetValue(grouped, j))
+				var ticker map[string]any = this.ParsePredictionTicker(raw, this.SafeDict(grouped, j))
 				var symbolKey *string = this.SafeString(ticker, "outcome")
 				if symbolKey != nil {
 					result[*symbolKey] = ticker

@@ -1011,7 +1011,9 @@ func (this *Whitebit) ParseCurrency(rawCurrency any) map[string]any {
 	// const name = this.safeString (currency, 'name'); // breaks down in Python due to utf8 encoding issues on the exchange side
 	var id *string = this.SafeString(rawCurrency, "_coin_id")
 	var code *string = this.SafeCurrencyCode(id)
-	var hasProvider bool = (InOp(rawCurrency, "providers"))
+	has1Map, _ := rawCurrency.(map[string]any)
+	_, has1 := has1Map["providers"]
+	var hasProvider bool = has1
 	var networks map[string]any = map[string]any{}
 	var rawNetworks map[string]any = SafeMapTyped(rawCurrency, "networks")
 	var depositsNetworks []any = this.SafeListSlice(rawNetworks, "deposits", []any{})

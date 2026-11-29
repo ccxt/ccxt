@@ -7978,11 +7978,11 @@ func (this *Bingx) ParseParams(params map[string]any) map[string]any {
 		if IsArray(value) {
 			var arrStr string = "["
 			for j := 0; j < GetArrayLength(value); j++ {
-				var arrayElement any = GetValue(value, j)
+				var elementStr string = *this.SafeString(value, j, "")
 				if j > 0 {
 					arrStr += ","
 				}
-				arrStr += ToString(arrayElement)
+				arrStr += elementStr
 			}
 			arrStr += "]"
 			copied[key] = arrStr
@@ -8728,19 +8728,14 @@ func (this *Bingx) CustomEncode(params map[string]any) string {
 			for j := 0; j < GetArrayLength(value); j++ {
 				var arrayElement any = GetValue(value, j)
 				_, isString := arrayElement.(string)
+				var piece string = *this.SafeString(value, j, "")
 				if isString {
-					var elementStr string = *this.SafeString(value, j, "")
-					if j > 0 {
-						arrStr += "," + "\"" + elementStr + "\""
-					} else {
-						arrStr = "\"" + elementStr + "\""
-					}
+					piece = "\"" + piece + "\""
+				}
+				if j > 0 {
+					arrStr += "," + piece
 				} else {
-					if j > 0 {
-						arrStr += "," + ToString(arrayElement)
-					} else {
-						arrStr = ToString(arrayElement)
-					}
+					arrStr = "" + piece
 				}
 			}
 			adjustedValue = "[" + arrStr + "]"
@@ -8938,16 +8933,16 @@ func (this *Bingx) Sign(path string, optionalArgs ...any) map[string]any {
 			url += "?" + query + "&" + "signature=" + signature
 		}
 	}
-	var literal745215 map[string]any = map[string]any{
+	var literal744715 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal745215["body"] = *requestBody
+		literal744715["body"] = *requestBody
 	}
-	return literal745215
+	return literal744715
 }
 func (this *Bingx) Nonce() int64 {
 	return this.Milliseconds()

@@ -4001,7 +4001,7 @@ func (this *Kucoin) watchPositionBody(ch chan ccxt.AsyncResult[ccxt.Position], o
 	var fetchPositionSnapshot bool = this.HandleOption("watchPosition", "fetchPositionSnapshot", true) == true
 	var awaitPositionSnapshot bool = this.HandleOption("watchPosition", "awaitPositionSnapshot", true) == true
 	var currentPosition any = this.GetCurrentPosition(*symbol)
-	if (fetchPositionSnapshot == true) && (awaitPositionSnapshot == true) && (ccxt.IsEqual(currentPosition, nil)) {
+	if (fetchPositionSnapshot == true) && (awaitPositionSnapshot == true) && (currentPosition == nil) {
 
 		r2 := <-client.Future("fetchPositionSnapshot:" + *symbol)
 		if r2.Err != nil {

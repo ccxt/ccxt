@@ -1574,7 +1574,9 @@ func (this *Krakenfutures) ParseTrade(trade any, optionalArgs ...any) Trade {
 			takerOrMaker = &takerOrMakerStr2
 		}
 	}
-	var isHistoricalExecution bool = (InOp(trade, "takerOrder"))
+	has1Map, _ := trade.(map[string]any)
+	_, has1 := has1Map["takerOrder"]
+	var isHistoricalExecution bool = has1
 	if isHistoricalExecution {
 		timestamp = this.SafeInteger(trade, "timestamp")
 		var taker map[string]any = this.SafeDictMap(trade, "takerOrder", map[string]any{})
@@ -3777,7 +3779,9 @@ func (this *Krakenfutures) fetchBalanceBody(ch chan AsyncResult[Balances], optio
 		panic(BadRequest(this.Id + " fetchBalance has no account for " + *typeVar))
 	}
 	var balance map[string]any = this.ParseBalance(account)
-	AddElementToObject(balance, "info", response)
+	if balance != nil {
+		balance["info"] = response
+	}
 	if balance != nil {
 		if ptrValue := this.Parse8601(datetime); ptrValue != nil {
 			balance["timestamp"] = *ptrValue
@@ -4969,7 +4973,9 @@ func (this *Krakenfutures) Sign(path string, optionalArgs ...any) map[string]any
 	if path == "batchorder" {
 		postData = "json=" + this.Json(paramsOmitted2)
 	} else if paramsOmitted2Map, _ := paramsOmitted2.(map[string]any); len(paramsOmitted2Map) > 0 {
-		if InOp(paramsOmitted2, "orderIds") {
+		has1Map, _ := paramsOmitted2.(map[string]any)
+		_, has1 := has1Map["orderIds"]
+		if has1 {
 			postData = this.UrlencodeWithArrayRepeat(paramsOmitted2)
 		} else {
 			postData = this.Urlencode(paramsOmitted2)

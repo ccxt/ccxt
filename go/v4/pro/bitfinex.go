@@ -1202,7 +1202,7 @@ func (this *Bitfinex) HandleChecksum(client ccxt.ClientInterface, message []any,
 		return
 	}
 	var depth int = 25 // covers the first 25 bids and asks
-	var stringArray []any = []any{}
+	var stringArray []string = []string{}
 	var bids any = book["bids"]
 	var asks any = book["asks"]
 	var prec string = *this.SafeString(subscription, "prec", "P0")
@@ -1218,18 +1218,30 @@ func (this *Bitfinex) HandleChecksum(client ccxt.ClientInterface, message []any,
 		var bid []any = ccxt.SafeListTyped(bids, i)
 		var ask []any = ccxt.SafeListTyped(asks, i)
 		if bid != nil {
-			stringArray = append(stringArray, this.NumberToString(this.SafeNumber(bid, idToCheck)))
-			stringArray = append(stringArray, this.NumberToString(this.SafeNumber(bid, 1)))
+			var bidId *string = this.NumberToString(this.SafeNumber(bid, idToCheck))
+			if bidId != nil {
+				stringArray = append(stringArray, *bidId)
+			}
+			var bidAmount *string = this.NumberToString(this.SafeNumber(bid, 1))
+			if bidAmount != nil {
+				stringArray = append(stringArray, *bidAmount)
+			}
 		}
 		if ask != nil {
-			stringArray = append(stringArray, this.NumberToString(this.SafeNumber(ask, idToCheck)))
+			var askId *string = this.NumberToString(this.SafeNumber(ask, idToCheck))
+			if askId != nil {
+				stringArray = append(stringArray, *askId)
+			}
 			var aski1 *float64 = this.SafeNumber(ask, 1)
 			if aski1 != nil {
-				stringArray = append(stringArray, this.NumberToString(-*aski1))
+				var askAmount *string = this.NumberToString(-*aski1)
+				if askAmount != nil {
+					stringArray = append(stringArray, *askAmount)
+				}
 			}
 		}
 	}
-	var payload string = ccxt.Join(stringArray, ":")
+	var payload string = strings.Join(stringArray, ":")
 	var localChecksum int64 = this.Crc32(payload, true)
 	var responseChecksum *int64 = this.SafeInteger(message, 2)
 	if responseChecksum == nil || *responseChecksum != localChecksum {

@@ -3273,7 +3273,9 @@ func (this *Kucoin) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 	// if data obtained through `currencies` endpoint
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	if InOp(fee, "chains") {
+	has1Map, _ := fee.(map[string]any)
+	_, has1 := has1Map["chains"]
+	if has1 {
 		var resultNew map[string]any = map[string]any{
 			"info": fee,
 			"withdraw": map[string]any{

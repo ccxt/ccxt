@@ -1321,11 +1321,14 @@ func (this *Bitvavo) HandleOrderBookSubscriptions(client ccxt.ClientInterface, m
 		var symbol *string = this.SafeSymbol(marketId, nil, "-")
 		var messageHash string = name + "@" + *this.SafeString(marketIds, i, "")
 		if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
-			var subscription any = client.SubscriptionSafe(messageHash)
+			var subscription map[string]any = client.SubscriptionDict(messageHash)
+			if subscription == nil {
+				subscription = map[string]any{}
+			}
 			var method any = this.SafeValue(subscription, "method")
 			if method != nil {
 				ccxt.CallDynamically(method, client, message, subscription)
-			} else if subscription != nil {
+			} else if client.SubscriptionSafe(messageHash) != nil {
 				// multi-symbol watches share one subscription object without a
 				// per-market method - initialize the order book directly
 				var limit *int64 = this.SafeInteger(subscription, "limit")

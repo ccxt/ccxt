@@ -3081,7 +3081,12 @@ func (this *Cryptocom) fetchDepositAddressBody(ch chan AsyncResult[DepositAddres
 	var depositAddresses any = depositAddressesRaw
 	if networkParam != nil {
 		var network *string = this.SafeString(this.NetworkAliases, networkParam, networkParam)
-		if InOp(depositAddresses, network) {
+		has1Map, _ := depositAddresses.(map[string]any)
+		var has1 bool
+		if network != nil {
+			_, has1 = has1Map[*network]
+		}
+		if has1 {
 
 			ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(depositAddresses, network))}
 			return nil

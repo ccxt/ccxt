@@ -888,7 +888,9 @@ func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.O
 		}
 		var ohlcvLimit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		if _, ok := this.Ohlcvs[unifiedSymbol][timeframe]; !ok {
-			ccxt.AddElementToObject(this.Ohlcvs[unifiedSymbol], timeframe, ccxt.NewArrayCacheByTimestamp(ohlcvLimit))
+			if this.Ohlcvs[unifiedSymbol] != nil {
+				this.Ohlcvs[unifiedSymbol][timeframe] = ccxt.NewArrayCacheByTimestamp(ohlcvLimit)
+			}
 		}
 		var options, _ = this.Options["watchOHLCV"].(map[string]any)
 		var duration int64 = this.ParseTimeframe(timeframe)
@@ -1425,7 +1427,7 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		}
 	}
 	for i := 0; i < len(rowIds); i++ {
-		var row map[string]any = ccxt.MapTyped(ccxt.GetValue(ladder, rowIds[i]))
+		var row map[string]any = ccxt.MapTyped(ladder[rowIds[i]])
 		var rawPrice *string = this.SafeString(row, "price")
 		if rawPrice == nil {
 			continue
@@ -1723,9 +1725,7 @@ func (this *Interactivebrokers) HandleOrders(client ccxt.ClientInterface, messag
 		}
 	}
 	if subscription != nil {
-		if subscription != nil {
-			subscription["rawOrders"] = rawOrders
-		}
+		subscription["rawOrders"] = rawOrders
 		client.SubscriptionSet("sor", subscription)
 	}
 	client.Resolve(orders, "orders")

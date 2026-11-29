@@ -2055,9 +2055,9 @@ func (this *Mexc) HandleBalance(client ccxt.ClientInterface, message map[string]
 	if _, ok := this.Balance[typeVar]; !ok {
 		this.Balance[typeVar] = map[string]any{}
 	}
-	if entry, ok := this.Balance[typeVar].(map[string]any); ok && (entry != nil) {
-		entry["info"] = data
-	}
+	this.Balance[typeVar] = this.Extend(this.SafeDict(this.Balance, typeVar, map[string]any{}), map[string]any{
+		"info": data,
+	})
 	var balance map[string]any
 	balance, _ = this.Balance[typeVar].(map[string]any)
 	if balance == nil {

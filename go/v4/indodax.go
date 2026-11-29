@@ -2107,7 +2107,9 @@ func (this *Indodax) HandleErrors(code int64, reason string, url string, method 
 	}
 	if *this.SafeInteger(response, "success", 0) == 1 {
 		// { success: 1, return: { orders: [] }}
-		if !(InOp(response, "return")) {
+		has1Map, _ := response.(map[string]any)
+		_, has1 := has1Map["return"]
+		if !has1 {
 			panic(ExchangeError(this.Id + ": malformed response: " + this.Json(response)))
 		} else {
 			return nil

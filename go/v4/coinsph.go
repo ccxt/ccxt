@@ -833,7 +833,9 @@ func (this *Coinsph) CalculateRateLimiterCost(api []string, method string, path 
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = config
 	var hasSymbolParam bool = (this.SafeString(params, "symbol") != nil)
-	var hasSymbolsParam bool = (InOp(params, "symbols"))
+	has1Map, _ := params.(map[string]any)
+	_, has1 := has1Map["symbols"]
+	var hasSymbolsParam bool = has1
 	var limit *int64 = this.SafeInteger(params, "limit")
 	if _, ok := config["noSymbol"]; ok && !hasSymbolParam {
 		return config["noSymbol"]

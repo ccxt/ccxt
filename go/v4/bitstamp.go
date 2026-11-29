@@ -4216,7 +4216,7 @@ func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method
 			for i := 0; i < len(keys); i++ {
 				var key string = keys[i]
 				var value any = this.SafeValue(error, key)
-				if IsArray(value) {
+				if _, isArr := value.([]any); isArr {
 					errors = this.ArrayConcat(errors, value)
 				} else {
 					errors = append(errors, value)
@@ -4229,7 +4229,7 @@ func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method
 		} else {
 			var all []any = SafeListTyped(reasonInner, "__all__")
 			for i := 0; i < len(all); i++ {
-				errors = append(errors, DerefScalar(all[i]))
+				errors = append(errors, all[i])
 			}
 		}
 		var codeError *string = this.SafeString(response, "code")

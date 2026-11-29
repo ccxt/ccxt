@@ -1560,7 +1560,7 @@ func (this *Polymarket) HandleAck(client ccxt.ClientInterface, message map[strin
 	//     { "id": 99, "ts": 1788546831854, "data": { "status": "ok", "ts": 1788546831854, "sq": 35879934302 } }
 	//
 	var id *string = this.SafeString(message, "id")
-	if !ccxt.IsArray(message["data"]) {
+	if _, isArr := message["data"].([]any); !isArr {
 		var data map[string]any
 		data, _ = message["data"].(map[string]any)
 		if data == nil {

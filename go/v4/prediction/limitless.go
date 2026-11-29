@@ -793,7 +793,7 @@ func (this *Limitless) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEv
 func (this *Limitless) ExpandGroupRows(rawRows []any) []any {
 	var result []any = []any{}
 	for i := 0; i < len(rawRows); i++ {
-		var raw any = ccxt.DerefScalar(rawRows[i])
+		var raw any = rawRows[i]
 		var rowType *string = this.SafeString(raw, "marketType")
 		var nestedMarkets []any = ccxt.SafeListTyped(raw, "markets")
 		if (rowType != nil && *rowType == "group") && (nestedMarkets != nil) {

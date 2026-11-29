@@ -811,8 +811,8 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 		base = this.SafeString(optionParts, 0, "")
 		expiry = this.ConvertMarketIdExpireDate(this.SafeString(optionParts, 1))
 	}
-	if base == nil {
-		panic(ExchangeError(this.Id + " createExpiredOptionMarket() missing base"))
+	if (base == nil) || (expiry == nil) {
+		panic(ExchangeError(this.Id + " createExpiredOptionMarket() missing base or expiry"))
 	}
 	// the slash form of a usdc instrument carries its settlement currency in the base
 	var baseSuffix string = ""
@@ -838,7 +838,7 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 	}
 	return map[string]any{
 		"id":             Add(Add(baseResolved+"-", this.ConvertExpireDateToMarketIdDate(expiry)), ("-" + strike + "-" + optionType)),
-		"symbol":         Add(Add(splitBase+"/"+quote+":"+settle+"-", expiry), ("-" + strike + "-" + optionType)),
+		"symbol":         splitBase + "/" + quote + ":" + settle + "-" + *expiry + ("-" + strike + "-" + optionType),
 		"base":           baseResolved,
 		"quote":          quote,
 		"settle":         settle,

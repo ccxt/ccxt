@@ -4101,7 +4101,7 @@ func (this *Polymarket) signPerpsOpBody(ch chan AsyncResult[map[string]any], sig
 func (this *Polymarket) CompactSignable(row []any) []any {
 	var result []any = []any{}
 	for i := 0; i < len(row); i++ {
-		if !IsEqual(DerefScalar(row[i]), nil) {
+		if DerefScalar(row[i]) != nil {
 			result = append(result, DerefScalar(row[i]))
 		}
 	}

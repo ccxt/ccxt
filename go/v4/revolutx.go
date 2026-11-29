@@ -1457,7 +1457,7 @@ func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	//
 	var data any = this.SafeValue(response, "data", map[string]any{})
 	var orderData any
-	if IsArray(data) {
+	if _, isArr := data.([]any); isArr {
 		orderData = this.SafeDict(data, 0, map[string]any{})
 	} else {
 		orderData = this.SafeDict(response, "data", map[string]any{})
@@ -2134,7 +2134,7 @@ func (this *Revolutx) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	//
 	var data any = this.SafeValue(response, "data", map[string]any{})
 	var orderData any
-	if IsArray(data) {
+	if _, isArr := data.([]any); isArr {
 		orderData = this.SafeDict(data, 0, map[string]any{})
 	} else {
 		orderData = this.SafeDict(response, "data", map[string]any{})

@@ -4656,7 +4656,9 @@ func (this *Bybit) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var id *string = this.SafeStringN(trade, []any{"execId", "id", "tradeId"})
 	var marketId *string = this.SafeString(trade, "symbol")
 	var marketType string = "spot"
-	if InOp(trade, "createType") {
+	has1Map, _ := trade.(map[string]any)
+	_, has1 := has1Map["createType"]
+	if has1 {
 		marketType = "contract"
 	}
 	var category *string = this.SafeString(trade, "category")
@@ -12313,10 +12315,16 @@ func (this *Bybit) ParseLeverageTiers(response any, optionalArgs ...any) map[str
 	}
 	for i := 0; i < len(keys); i++ {
 		var marketId string = keys[i]
-		var entry any = grouped[marketId]
-		for j := 0; j < GetArrayLength(entry); j++ {
-			var id *int64 = this.SafeInteger(GetValue(entry, j), "id")
-			AddElementToObject(GetValue(entry, j), "id", id)
+		var entry, _ = grouped[marketId].([]any)
+		for j := 0; j < len(entry); j++ {
+			var id *int64 = this.SafeInteger(entry[j], "id")
+			if row, ok := entry[j].(map[string]any); ok && (row != nil) {
+				if id != nil {
+					row["id"] = *id
+				} else {
+					row["id"] = nil
+				}
+			}
 		}
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, "contract")
 		var symbol string = *this.SafeString(market, "symbol", "")

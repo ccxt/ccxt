@@ -323,7 +323,10 @@ func (this *Xt) subscribeBody(ch chan ccxt.AsyncResult[any], name string, access
 				panic(r1.Err)
 			}
 			var listenKey *string = r1.Value
-			var param *string = ccxt.SafeStringPtr(ccxt.Add(name+"@", listenKey))
+			if listenKey == nil {
+				panic(ccxt.AuthenticationError(this.Id + " subscribe() requires a listen key"))
+			}
+			var param string = name + "@" + *listenKey
 			subscribe["params"] = []any{param}
 		}
 	} else {
@@ -398,12 +401,12 @@ func (this *Xt) unSubscribeBody(ch chan ccxt.AsyncResult[bool], messageHash stri
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams(methodName, market, params)
 	var isContract bool = (typeVar == nil || *typeVar != "spot")
 	var id string = strconv.FormatInt(this.Milliseconds(), 10) + name // call back ID
-	var ternaryStr26922 string = "unsubscribe"
+	var ternaryStr27222 string = "unsubscribe"
 	if isContract {
-		ternaryStr26922 = "UNSUBSCRIBE"
+		ternaryStr27222 = "UNSUBSCRIBE"
 	}
 	var unsubscribe map[string]any = map[string]any{
-		"method": ternaryStr26922,
+		"method": ternaryStr27222,
 		"id":     id,
 	}
 	if privateAccess {
@@ -421,7 +424,10 @@ func (this *Xt) unSubscribeBody(ch chan ccxt.AsyncResult[bool], messageHash stri
 				panic(r1.Err)
 			}
 			var listenKey *string = r1.Value
-			var param *string = ccxt.SafeStringPtr(ccxt.Add(name+"@", listenKey))
+			if listenKey == nil {
+				panic(ccxt.AuthenticationError(this.Id + " unSubscribe() requires a listen key"))
+			}
+			var param string = name + "@" + *listenKey
 			unsubscribe["params"] = []any{param}
 		}
 	} else {
@@ -769,8 +775,8 @@ func (this *Xt) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes46915 := r1.Value
-	ch <- ccxt.AsyncResult[bool]{Value: retRes46915}
+	retRes47515 := r1.Value
+	ch <- ccxt.AsyncResult[bool]{Value: retRes47515}
 	return nil
 }
 
@@ -1584,8 +1590,14 @@ func (this *Xt) HandleTickers(client ccxt.ClientInterface, message map[string]an
 			symbolsString = &parts[2]
 		}
 		var symbols []string = strings.Split(*symbolsString, ",")
-		var tickers any = this.FilterByArray(newTickers, "symbol", symbols)
-		var tickersSymbols []string = ccxt.ObjectKeys(tickers)
+		var tickers map[string]any = this.IndexBy(this.FilterByArray(newTickers, "symbol", symbols, false), "symbol")
+		var tickersSymbols []string = nil
+		if tickers != nil {
+			tickersSymbols = make([]string, 0, len(tickers))
+			for objectKey := range tickers {
+				tickersSymbols = append(tickersSymbols, objectKey)
+			}
+		}
 		var numTickers int = len(tickersSymbols)
 		if numTickers > 0 {
 			client.Resolve(tickers, messageHash)
@@ -2207,7 +2219,7 @@ func (this *Xt) HandleMessage(client ccxt.ClientInterface, message map[string]an
 				method = this.HandleTrade
 			}
 		}
-		if !ccxt.IsEqual(method, nil) {
+		if method != nil {
 			ccxt.CallDynamically(method, client, message)
 		}
 	} else {

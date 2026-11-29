@@ -177,7 +177,7 @@ func (this *Hyperliquid) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order],
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []any = ccxt.OrdersToList(r1.Value)
+	var orders []ccxt.Order = r1.Value
 	var ordersLength int = len(orders)
 	if ordersLength == 0 {
 
@@ -185,9 +185,9 @@ func (this *Hyperliquid) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order],
 		ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.SafeOrder(map[string]any{})}
 		return nil
 	}
-	var parsedOrder any = ccxt.GetValue(orders, 0)
+	var parsedOrder ccxt.Order = orders[0]
 
-	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(parsedOrder)}
+	ch <- ccxt.AsyncResult[ccxt.Order]{Value: parsedOrder}
 	return nil
 }
 

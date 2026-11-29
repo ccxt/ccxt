@@ -1475,19 +1475,8 @@ func (this *Coinbaseinternational) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccx
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var ohlcvs map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OHLCVForSymbolsMapToMap)
-
-	var resolved []any
-	switch resolvedBox := ccxt.GetValue(ohlcvs[symbolResolved], timeframe).(type) {
-	case []any:
-		resolved = resolvedBox
-	case ccxt.IArrayCache:
-		resolved = resolvedBox.ToArray()
-	case nil:
-	default:
-		panic(ccxt.ExchangeError("resolved value is not []any"))
-	}
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(resolved)}
+	var ohlcvs map[string]map[string][]ccxt.OHLCV = r1.Value
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ohlcvs[symbolResolved][timeframe]}
 	return nil
 }
 
@@ -2959,7 +2948,11 @@ func (this *Coinbaseinternational) fetchBalanceWsBody(ch chan ccxt.AsyncResult[c
 	}
 	var summariesLength int = len(summaries)
 	for i := 0; i < summariesLength; i++ {
-		balance = this.DeepExtend(balance, this.ParseBalanceList(ccxt.DerefScalar(summaries[i]), []any{this.SafeDict(summaries, i, map[string]any{})}))
+		var summary, _ = summaries[i].(map[string]any)
+		if summary == nil {
+			summary = map[string]any{}
+		}
+		balance = this.DeepExtend(balance, this.ParseBalanceList(summary, []any{summary}))
 	}
 
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(this.SafeBalance(balance))}

@@ -214,15 +214,19 @@ func (this *Extended) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHas
 		this.ExtendExchangeOptions(defaultOptions)
 		var originalOptions any = this.SafeDict(this.Options["ws"], "options")
 		var originalHeaders map[string]any = this.SafeDictMap(originalOptions, "headers", map[string]any{})
-		ccxt.AddElementToObject(this.Options["ws"], "options", this.Extend(this.Extend(map[string]any{}, originalOptions), map[string]any{
-			"headers": this.Extend(this.Extend(map[string]any{
-				"User-Agent": this.UserAgents["chrome"],
-			}, originalHeaders), map[string]any{
-				"X-Api-Key": this.ApiKey,
+		this.Options["ws"] = this.Extend(this.SafeDict(this.Options, "ws", map[string]any{}), map[string]any{
+			"options": this.Extend(this.Extend(map[string]any{}, originalOptions), map[string]any{
+				"headers": this.Extend(this.Extend(map[string]any{
+					"User-Agent": this.UserAgents["chrome"],
+				}, originalHeaders), map[string]any{
+					"X-Api-Key": this.ApiKey,
+				}),
 			}),
-		}))
+		})
 		this.Client(url)
-		ccxt.AddElementToObject(this.Options["ws"], "options", originalOptions)
+		this.Options["ws"] = this.Extend(this.SafeDict(this.Options, "ws", map[string]any{}), map[string]any{
+			"options": originalOptions,
+		})
 	}
 
 	r := <-this.Watch(url, messageHash, nil, messageHash, subscription)
@@ -643,11 +647,11 @@ func (this *Extended) HandlePositions(client ccxt.ClientInterface, message map[s
 		if marketId == nil {
 			continue
 		}
-		rawPositionsDict44849, _ := rawPositions[i].(map[string]any)
-		if rawPositionsDict44849 == nil {
-			rawPositionsDict44849 = map[string]any{}
+		rawPositionsDict45249, _ := rawPositions[i].(map[string]any)
+		if rawPositionsDict45249 == nil {
+			rawPositionsDict45249 = map[string]any{}
 		}
-		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict44849))
+		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict45249))
 		newPositions = append(newPositions, position)
 		stored.Append(position)
 	}
@@ -711,11 +715,11 @@ func (this *Extended) HandleOrders(client ccxt.ClientInterface, message map[stri
 		return
 	}
 	for i := 0; i < len(rawOrders); i++ {
-		rawOrdersDict51043, _ := rawOrders[i].(map[string]any)
-		if rawOrdersDict51043 == nil {
-			rawOrdersDict51043 = map[string]any{}
+		rawOrdersDict51443, _ := rawOrders[i].(map[string]any)
+		if rawOrdersDict51443 == nil {
+			rawOrdersDict51443 = map[string]any{}
 		}
-		var order map[string]any = ccxt.OrderToMap(this.ParseOrder(rawOrdersDict51043))
+		var order map[string]any = ccxt.OrderToMap(this.ParseOrder(rawOrdersDict51443))
 		var symbol *string = this.SafeString(order, "symbol")
 		if symbol != nil {
 			symbols[*symbol] = true
@@ -786,8 +790,8 @@ func (this *Extended) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.Funding
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes55215 := r1.Value
-	ch <- ccxt.AsyncResult[ccxt.FundingRate]{Value: ccxt.FundingRateFromMap(retRes55215)}
+	retRes55615 := r1.Value
+	ch <- ccxt.AsyncResult[ccxt.FundingRate]{Value: ccxt.FundingRateFromMap(retRes55615)}
 	return nil
 }
 func (this *Extended) HandleFundingRate(client ccxt.ClientInterface, message map[string]any) {
@@ -887,8 +891,8 @@ func (this *Extended) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes62615 := r1.Value
-	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(retRes62615)}
+	retRes63015 := r1.Value
+	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(retRes63015)}
 	return nil
 }
 func (this *Extended) HandleMarkPrice(client ccxt.ClientInterface, message map[string]any) {

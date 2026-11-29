@@ -1355,7 +1355,7 @@ func (this *Phemex) HandleMyTrades(client ccxt.ClientInterface, message []any) {
 	var marketIds map[string]any = map[string]any{}
 	var typeVar *string = nil
 	for i := 0; i < tradesLength; i++ {
-		var rawTrade any = ccxt.DerefScalar(message[i])
+		var rawTrade any = message[i]
 		var marketId *string = this.SafeString(rawTrade, "symbol")
 		var market map[string]any = this.SafeMarket(marketId)
 		var parsed map[string]any = ccxt.TradeToMap(this.ParseTrade(rawTrade))

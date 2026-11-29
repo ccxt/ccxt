@@ -354,7 +354,7 @@ func (this *Luno) CustomParseBidAsk(bidask any, optionalArgs ...any) []any {
 	var price *float64 = this.SafeNumber(bidask, priceKey)
 	var amount *float64 = this.SafeNumber(bidask, amountKey)
 	var result []any = []any{price, amount}
-	if !ccxt.IsEqual(thirdKey, nil) {
+	if thirdKey != nil {
 		result = append(result, this.SafeString(bidask, thirdKey))
 	}
 	return result

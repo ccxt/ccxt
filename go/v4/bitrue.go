@@ -2104,7 +2104,9 @@ func (this *Bitrue) ParseTrade(trade any, optionalArgs ...any) Trade {
 		side = &sideStr2 // this is a true side
 	}
 	var fee map[string]any = nil
-	if InOp(trade, "commission") {
+	has1Map, _ := trade.(map[string]any)
+	_, has1 := has1Map["commission"]
+	if has1 {
 		fee = map[string]any{
 			"cost":     this.SafeString2(trade, "commission", "fee"),
 			"currency": this.SafeCurrencyCode(this.SafeString(trade, "commissionAssert")),

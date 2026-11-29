@@ -10446,7 +10446,6 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 		var access *string = this.SafeString(api, 1)
 		var levelOneNestedPath *string = this.SafeString(api, 2)
 		var levelTwoNestedPath *string = this.SafeString(api, 3)
-		var hostname any = nil
 		var hostnames any = this.SafeValue(this.Urls["hostnames"], typeVar)
 		if _, isStr := hostnames.(string); !isStr {
 			hostnames = this.SafeValue(hostnames, levelOneNestedPath)
@@ -10454,7 +10453,7 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 				hostnames = this.SafeValue(hostnames, levelTwoNestedPath)
 			}
 		}
-		hostname = hostnames
+		var hostname string = *this.SafeString([]any{hostnames}, 0, "")
 		url += this.ImplodeParams(path, params)
 		if access != nil && *access == "public" {
 			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
@@ -10497,8 +10496,8 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 			var auth string = strings.Replace(this.Urlencode(request, true), "%2c", "%2C", 1) // in c# it manually needs to be uppercased
 			// unfortunately, PHP demands double quotes for the escaped newline symbol
-			var content2 []any = []any{method, hostname, url, auth}
-			var payload string = Join(content2, "\n") // eslint-disable-line quotes
+			var content2 []string = []string{method, hostname, url, auth}
+			var payload string = strings.Join(content2, "\n") // eslint-disable-line quotes
 			var signature string = this.Hmac(this.Encode(payload), this.Encode(this.Secret), sha256, "base64")
 			auth += "&" + this.Urlencode(map[string]any{
 				"Signature": signature,
@@ -10528,7 +10527,7 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 				}
 			}
 		}
-		var finalHostname any = hostname // java req
+		var finalHostname string = hostname // java req
 		var baseApiUrl2 *string = this.SafeString(this.Urls["api"], typeVar)
 		if baseApiUrl2 == nil {
 			panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
@@ -11282,11 +11281,11 @@ func (this *Htx) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArg
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes858919 []any = r1.Value
-		if retRes858919 == nil {
+		var retRes858819 []any = r1.Value
+		if retRes858819 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes858919)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes858819)}
 		}
 		return nil
 	}

@@ -7847,7 +7847,12 @@ func (this *Okx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 		return nil
 	}
 	var codeNetwork *string = this.NetworkIdToCode(codeValue, codeValue)
-	if (codeNetwork != nil) && (InOp(response, codeNetwork)) {
+	has1Map, _ := response.(map[string]any)
+	var has1 bool
+	if codeNetwork != nil {
+		_, has1 = has1Map[*codeNetwork]
+	}
+	if (codeNetwork != nil) && has1 {
 
 		ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(response, codeNetwork))}
 		return nil

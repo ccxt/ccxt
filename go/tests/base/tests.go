@@ -3481,7 +3481,7 @@ func (this *testMainClass) runStaticTestsBody(ch chan ccxt.AsyncResult[any], typ
 		folder = Add(folder, "prediction/")
 	}
 	var staticData any = this.LoadStaticData(folder, targetExchange)
-	if IsEqual(staticData, nil) {
+	if staticData == nil {
 
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return nil

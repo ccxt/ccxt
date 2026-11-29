@@ -7540,7 +7540,9 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 		}
 	}
 	var advancedTrade *bool = this.SafeBool(this.Options, "advanced", false)
-	if !(InOp(response, "data")) && !(advancedTrade != nil && *advancedTrade) {
+	has1Map, _ := response.(map[string]any)
+	_, has1 := has1Map["data"]
+	if !has1 && !(advancedTrade != nil && *advancedTrade) {
 		panic(ExchangeError(this.Id + " failed due to a malformed response " + this.Json(response)))
 	}
 	return nil

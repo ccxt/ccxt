@@ -845,8 +845,7 @@ func (this *Poloniex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var ohlcvLength int = GetArrayLength(ohlcv)
-	var isContract bool = (ohlcvLength == 9)
+	var isContract bool = (this.SafeString(ohlcv, 9) == nil)
 	if isContract {
 		return OHLCVFromList([]any{this.SafeInteger(ohlcv, 7), this.SafeNumber(ohlcv, 2), this.SafeNumber(ohlcv, 1), this.SafeNumber(ohlcv, 0), this.SafeNumber(ohlcv, 3), this.SafeNumber(ohlcv, 5)})
 	}
@@ -896,11 +895,11 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes69719 []any = r1.Value
-		if retRes69719 == nil {
+		var retRes69619 []any = r1.Value
+		if retRes69619 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes69719)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes69619)}
 		}
 		return nil
 	}
@@ -2024,11 +2023,11 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes158719 []any = r1.Value
-		if retRes158719 == nil {
+		var retRes158619 []any = r1.Value
+		if retRes158619 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes158719)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes158619)}
 		}
 		return nil
 	}
@@ -3062,11 +3061,11 @@ func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 		//        }
 		//    }
 		//
-		rawDict239836, _ := raw["data"].(map[string]any)
-		if rawDict239836 == nil {
-			rawDict239836 = map[string]any{}
+		rawDict239736, _ := raw["data"].(map[string]any)
+		if rawDict239736 == nil {
+			rawDict239736 = map[string]any{}
 		}
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(rawDict239836)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(rawDict239736)}
 		return nil
 	}
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
@@ -5527,7 +5526,9 @@ func (this *Poloniex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = params
 	var apiName string = api[0]
 	var isArray bool = IsArray(params)
-	if (method == "GET") && (InOp(params, "symbol")) {
+	has1Map, _ := params.(map[string]any)
+	_, has1 := has1Map["symbol"]
+	if (method == "GET") && has1 {
 		AddElementToObject(params, "symbol", this.EncodeURIComponent(this.SafeString(params, "symbol"))) // handle symbols like 索拉拉/USDT'
 	}
 	var query any = this.Omit(params, this.ExtractParams(path))
