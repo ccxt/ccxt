@@ -2018,8 +2018,7 @@ export default class htx extends Exchange {
         //     }
         //
         const marketId = this.safeString2 (ticker, 'symbol', 'contract_code');
-        let symbol = this.safeSymbol (marketId, market);
-        symbol = this.tryGetSymbolFromFutureMarkets (symbol);
+        const symbol = this.tryGetSymbolFromFutureMarkets (this.safeSymbol (marketId, market));
         const timestamp = this.safeInteger2 (ticker, 'ts', 'quoteTime');
         let bid: Str = undefined;
         let bidVolume: Str = undefined;

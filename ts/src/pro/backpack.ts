@@ -320,12 +320,6 @@ export default class backpack extends backpackRest {
                 if (messageHash === 'unsubscribe:orders') {
                     // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                     this.orders = undefined;
-                } else {
-                    const symbol = messageHash.replace ('unsubscribe:orders:', '');
-                    const cache = this.orders as Dict;
-                    if ((this.orders !== undefined) && (symbol in cache)) {
-                        delete cache[symbol];
-                    }
                 }
             } else if (messageHash.indexOf ('positions') >= 0) {
                 // the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
