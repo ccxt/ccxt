@@ -17843,6 +17843,68 @@ export function installJavaTypedBaseFields (transpiler) {
         }
         return upstreamDynamic (node, identation);
     };
+    // the paged helpers take the paginated method by name and by reference (BaseExchange.PagedEndpoint / TimeframeEndpoint): the signature gains
+    // the endpoint parameters, a literal name also prints `this::<name>` and `this[method] (..)` prints `methodEndpoint.call(..)`
+    if (typeof printer.printCoreMethodParameters !== 'function' || typeof printer.javaStashAsyncCore !== 'function' || typeof printer.javaBareNullArguments !== 'function') return;
+    const upstreamCoreParams = printer.printCoreMethodParameters.bind (printer);
+    printer.printCoreMethodParameters = function (node) {
+        const printed = upstreamCoreParams (node);
+        const kind = javaPagedEndpointParam (node?.parameters?.[0]);
+        if (kind === undefined || !printed.startsWith ('Object method, ')) { return printed; }
+        return `Object method, PagedEndpoint methodEndpoint, ${kind === 'timeframe' ? 'TimeframeEndpoint methodTimeframeEndpoint, ' : ''}${printed.slice (15)}`;
+    };
+    const upstreamStash = printer.javaStashAsyncCore.bind (printer);
+    printer.javaStashAsyncCore = function (node, identation, supplier, executorArg, coreBody, blockClose) {
+        upstreamStash (node, identation, supplier, executorArg, coreBody, blockClose);
+        const core = printer.javaAsyncCores?.get (node);
+        const kind = javaPagedEndpointParam (node?.parameters?.[0]);
+        if (core !== undefined && kind !== undefined) { core.wrapperBody = core.wrapperBody.replace ('Core(method, ', `Core(method, ${JAVA_PAGED_ENDPOINT_FORWARD[kind].join (', ')}, `); }
+    };
+    const upstreamPagedNulls = printer.javaBareNullArguments.bind (printer);
+    printer.javaBareNullArguments = function (call, args, printed) {
+        const callee = call?.expression;
+        const arg = args?.[0];
+        const kind = callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression.kind === ts.SyntaxKind.ThisKeyword ? JAVA_PAGED_ENDPOINT_METHODS.get (callee.name.text) : undefined;
+        if (kind === undefined || arg === undefined || !javaApiEndpointCallee (printer, callee.name)) { return upstreamPagedNulls (call, args, printed); }
+        let extra;
+        if (arg.kind === ts.SyntaxKind.StringLiteral && /^[A-Za-z_]\w*$/.test (arg.text)) {
+            const reference = `this::${arg.text}`;
+            extra = kind === 'paged' ? [ reference ] : (javaPagedTargetTakesTimeframe (call, arg.text) ? [ 'null', reference ] : [ reference, 'null' ]);
+        } else if (arg.kind === ts.SyntaxKind.Identifier && javaPagedEndpointParam (printer.javaDeclarationOfIdentifier (arg)) === kind) {
+            extra = JAVA_PAGED_ENDPOINT_FORWARD[kind];
+        }
+        if (extra === undefined) { return upstreamPagedNulls (call, args, printed); }
+        const bare = upstreamPagedNulls (call, args, printed);
+        return [ bare[0], ...extra, ...bare.slice (1) ];
+    };
+    const upstreamPagedDynamic = printer.printDynamicCall.bind (printer);
+    printer.printDynamicCall = function (node, identation) {
+        const access = node?.expression;
+        const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
+        const count = node?.arguments?.length;
+        const kind = key?.kind === ts.SyntaxKind.Identifier && !node.arguments.some ((a) => ts.isSpreadElement (a)) ? javaPagedEndpointParam (printer.javaDeclarationOfIdentifier (key)) : undefined;
+        if (kind !== undefined && (count === 4 || (count === 5 && kind === 'timeframe'))) {
+            return `${count === 4 ? 'methodEndpoint' : 'methodTimeframeEndpoint'}.call(${node.arguments.map ((a) => printer.printNode (a, identation).trimStart ()).join (', ')})`;
+        }
+        return upstreamPagedDynamic (node, identation);
+    };
+}
+const JAVA_PAGED_ENDPOINT_METHODS = new Map ([ [ 'fetchPaginatedCallDynamic', 'paged' ], [ 'fetchPaginatedCallIncremental', 'paged' ], [ 'fetchPaginatedCallDeterministic', 'timeframe' ], [ 'safeDeterministicCall', 'timeframe' ] ]);
+const JAVA_PAGED_ENDPOINT_FORWARD = { 'paged': [ 'methodEndpoint' ], 'timeframe': [ 'methodEndpoint', 'methodTimeframeEndpoint' ] };
+// 'paged' / 'timeframe' for the `method` name parameter of a paged helper (the base declaration, or a venue override of safeDeterministicCall)
+function javaPagedEndpointParam (node) {
+    const method = node?.parent;
+    if (node?.kind !== ts.SyntaxKind.Parameter || node.name?.kind !== ts.SyntaxKind.Identifier || node.name.text !== 'method' || method?.kind !== ts.SyntaxKind.MethodDeclaration || method.parameters.indexOf (node) !== 0) { return undefined; }
+    const name = method.name?.text;
+    return name === 'safeDeterministicCall' || JAVA_BASE_EXCHANGE_SOURCE.test (node.getSourceFile ().fileName) ? JAVA_PAGED_ENDPOINT_METHODS.get (name) : undefined;
+}
+// whether the paginated method takes (symbol, timeframe, since, limit, params): read off the calling class when it declares the name
+function javaPagedTargetTakesTimeframe (call, name) {
+    let owner = call;
+    while (owner !== undefined && owner.kind !== ts.SyntaxKind.ClassDeclaration) { owner = owner.parent; }
+    const declared = (owner?.members ?? []).find ((m) => m.kind === ts.SyntaxKind.MethodDeclaration && m.name?.text === name);
+    if (declared !== undefined) { return declared.parameters?.[1]?.name?.text === 'timeframe'; }
+    return /OHLCV$/.test (name) || name === 'fetchOpenInterestHistory';
 }
 const JAVA_BASE_EXCHANGE_SOURCE = /[\\/]ts[\\/]src[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/;
 function javaApiEndpointParam (node) {

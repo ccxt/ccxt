@@ -5685,12 +5685,10 @@ export default class kucoin extends Exchange {
             if (symbol === undefined) {
                 paramsContract = this.extend (paramsContract, { 'type': 'contract' });
             }
-            const paginatedMethods: Dict = {
-                'active': 'fetchOpenOrders',
-                'open': 'fetchOpenOrders',
-            };
-            const paginatedMethod = this.safeString (paginatedMethods, status, 'fetchClosedOrders');
-            return await this.fetchPaginatedCallDynamic (paginatedMethod, symbol, since, limit, paramsContract) as Order[];
+            if ((status === 'active') || (status === 'open')) {
+                return await this.fetchPaginatedCallDynamic ('fetchOpenOrders', symbol, since, limit, paramsContract) as Order[];
+            }
+            return await this.fetchPaginatedCallDynamic ('fetchClosedOrders', symbol, since, limit, paramsContract) as Order[];
         }
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
         const until = this.safeInteger (paramsPaginate, 'until');
@@ -5804,7 +5802,15 @@ export default class kucoin extends Exchange {
         const maxLimit = 200;
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOrdersByStatus', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic ('fetchOrdersByStatus', symbol, since, limit, paramsPaginate, maxLimit) as Order[];
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            let paramsUtaPaginate: Dict = this.extend (paramsPaginate, { 'paginate': false, 'uta': true });
+            if (symbol === undefined) {
+                paramsUtaPaginate = this.extend (paramsUtaPaginate, { 'type': this.safeString (paramsPaginate, 'marketType') });
+            }
+            if ((status === 'active') || (status === 'open')) {
+                return await this.fetchPaginatedCallDynamic ('fetchOpenOrders', symbol, since, limit, paramsUtaPaginate, maxLimit) as Order[];
+            }
+            return await this.fetchPaginatedCallDynamic ('fetchClosedOrders', symbol, since, limit, paramsUtaPaginate, maxLimit) as Order[];
         }
         const accountMode = 'unified';
         const [ accountModeOption, paramsAccountMode ] = this.handleOptionStringAndParams (paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', accountMode);

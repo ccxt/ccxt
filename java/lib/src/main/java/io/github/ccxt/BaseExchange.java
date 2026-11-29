@@ -510,6 +510,18 @@ public class BaseExchange {
         CompletableFuture<?> call(Object... optionalArgs);
     }
 
+    /** A paginated method passed by reference (TS `this[method] (symbol, since, limit, params)`). */
+    @FunctionalInterface
+    public interface PagedEndpoint {
+        CompletableFuture<?> call(String symbol, Long since, Long limit, Map<String, Object> params);
+    }
+
+    /** A paginated method with a timeframe passed by reference (TS `this[method] (symbol, timeframe, since, limit, params)`). */
+    @FunctionalInterface
+    public interface TimeframeEndpoint {
+        CompletableFuture<?> call(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params);
+    }
+
     public ProxyCallback httpsProxyCallback = null;
     public ProxyCallback https_proxy_callback = null;
     public ProxyCallback proxyUrlCallback = null;
@@ -11809,12 +11821,12 @@ public Map<String, Object> describe()
         return new ArrayList<Object>(Arrays.asList(maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest));
     }
 
-    public CompletableFuture<Object> fetchPaginatedCallDynamic(Object method, String symbol, Long since, Long limit, Map<String, Object> parameters, Long maxEntriesPerRequest, Boolean removeRepeated)
+    public CompletableFuture<Object> fetchPaginatedCallDynamic(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, Long maxEntriesPerRequest, Boolean removeRepeated)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDynamicCore(method, symbol, since, limit, parameters, maxEntriesPerRequest, removeRepeated));
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDynamicCore(method, methodEndpoint, symbol, since, limit, parameters, maxEntriesPerRequest, removeRepeated));
     }
 
-    private Object fetchPaginatedCallDynamicCore(Object method, String symbol, Long since, Long limit, Map<String, Object> parameters, Long maxEntriesPerRequest, Boolean removeRepeated)
+    private Object fetchPaginatedCallDynamicCore(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, Long maxEntriesPerRequest, Boolean removeRepeated)
     {
 
         List<Object> maxCallsPaginationCallsparamsPaginationCallsVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", 10L);
@@ -11857,7 +11869,7 @@ public Map<String, Object> describe()
                     {
                         paramsMaxEntriesPerRequest.put("until", (paginationTimestamp - 1L));
                     }
-                    Object response = ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest })).join();
+                    Object response = (methodEndpoint.call(symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
                     Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v12 -> j39v12.size(); case String j39v13 -> j39v13.length(); case Object j39v14 -> j39v14.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v14) : 0; });
                     if (this.verbose)
                     {
@@ -11890,7 +11902,7 @@ public Map<String, Object> describe()
                 } else
                 {
                     // do it forwards, starting from the since
-                    Object response = ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest })).join();
+                    Object response = (methodEndpoint.call(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
                     Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v9 -> j39v9.size(); case String j39v10 -> j39v10.length(); case Object j39v11 -> j39v11.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v11) : 0; });
                     if (this.verbose)
                     {
@@ -11947,12 +11959,12 @@ public Map<String, Object> describe()
 
     }
 
-    public CompletableFuture<Object> safeDeterministicCall(Object method, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
+    public CompletableFuture<Object> safeDeterministicCall(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
     {
-        return BaseExchange.supplyAsync(() -> this.safeDeterministicCallCore(method, symbol, since, limit, timeframe, parameters));
+        return BaseExchange.supplyAsync(() -> this.safeDeterministicCallCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters));
     }
 
-    private Object safeDeterministicCallCore(Object method, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
+    private Object safeDeterministicCallCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters)
     {
 
         Long maxRetries = 3L;
@@ -11966,10 +11978,10 @@ public Map<String, Object> describe()
             {
                 if ((!java.util.Objects.equals(timeframe, null) && !java.util.Objects.equals(timeframe, "")) && !java.util.Objects.equals(method, "fetchFundingRateHistory"))
                 {
-                    return ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, timeframe, since, limit, paramsMaxRetries })).join();
+                    return (methodTimeframeEndpoint.call(symbol, timeframe, since, limit, paramsMaxRetries)).join();
                 } else
                 {
-                    return ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, since, limit, paramsMaxRetries })).join();
+                    return (methodEndpoint.call(symbol, since, limit, paramsMaxRetries)).join();
                 }
             } catch(Exception e)
             {
@@ -11989,12 +12001,12 @@ public Map<String, Object> describe()
 
     }
 
-    public CompletableFuture<Object> fetchPaginatedCallDeterministic(Object method, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters, Long maxEntriesPerRequest)
+    public CompletableFuture<Object> fetchPaginatedCallDeterministic(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters, Long maxEntriesPerRequest)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDeterministicCore(method, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest));
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest));
     }
 
-    private Object fetchPaginatedCallDeterministicCore(Object method, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters, Long maxEntriesPerRequest)
+    private Object fetchPaginatedCallDeterministicCore(Object method, PagedEndpoint methodEndpoint, TimeframeEndpoint methodTimeframeEndpoint, String symbol, Long since, Long limit, String timeframe, Map<String, Object> parameters, Long maxEntriesPerRequest)
     {
 
         Long maxCalls = 10L;
@@ -12055,7 +12067,7 @@ public Map<String, Object> describe()
             {
                 break;
             }
-            tasks.add(this.safeDeterministicCall(method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
+            tasks.add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
             // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
             currentSince = ((this.sum(currentSince, step)) - 1L);
         }
@@ -12205,12 +12217,12 @@ public Map<String, Object> describe()
 
     }
 
-    public CompletableFuture<Object> fetchPaginatedCallIncremental(Object method, String symbol, Long since, Long limit, Map<String, Object> parameters, String pageKey, Long maxEntriesPerRequest)
+    public CompletableFuture<Object> fetchPaginatedCallIncremental(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, String pageKey, Long maxEntriesPerRequest)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallIncrementalCore(method, symbol, since, limit, parameters, pageKey, maxEntriesPerRequest));
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallIncrementalCore(method, methodEndpoint, symbol, since, limit, parameters, pageKey, maxEntriesPerRequest));
     }
 
-    private Object fetchPaginatedCallIncrementalCore(Object method, String symbol, Long since, Long limit, Map<String, Object> parameters, String pageKey, Long maxEntriesPerRequest)
+    private Object fetchPaginatedCallIncrementalCore(Object method, PagedEndpoint methodEndpoint, String symbol, Long since, Long limit, Map<String, Object> parameters, String pageKey, Long maxEntriesPerRequest)
     {
 
         Long maxCalls = 10L;
@@ -12233,7 +12245,7 @@ public Map<String, Object> describe()
             try
             {
                 paramsMaxEntriesPerRequest.put(((String)pageKey), (((long) i) + 1L));
-                Object response = ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest })).join();
+                Object response = (methodEndpoint.call(symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
                 errors = 0;
                 Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v15 -> j39v15.size(); case String j39v16 -> j39v16.length(); case Object j39v17 -> j39v17.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v17) : 0; });
                 if (this.verbose)
