@@ -5965,21 +5965,18 @@ export class BaseExchange {
         return result;
     }
 
-    filterByKey (objects: any, key: IndexType, value: Str = undefined) {
-        if (value === undefined) {
-            return objects;
-        }
+    filterByKey (objects: any[], key: IndexType, value: Str = undefined) {
         const result: Dict[] = [];
         for (let i = 0; i < objects.length; i++) {
             const objectValue = this.safeString (objects[i], key);
-            if (objectValue === value) {
+            if ((value === undefined) || (objectValue === value)) {
                 result.push (objects[i]);
             }
         }
         return result;
     }
 
-    filterBySymbol (objects: any, symbol: Str = undefined) {
+    filterBySymbol (objects: any[], symbol: Str = undefined) {
         return this.filterByKey (objects, 'symbol', symbol);
     }
 

@@ -3399,7 +3399,7 @@ export default class backpack extends Exchange {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
         const requestParams = Array.isArray (params) ? params : this.omit (params, [ 'stock', 'defaultStock', 'rfq', 'callerMethodName' ]);
-        const sortedParams = Array.isArray (requestParams) ? requestParams : this.keysort (requestParams);
+        const sortedParams: any = Array.isArray (requestParams) ? requestParams : this.keysort (requestParams);
         let headersSigned: Dict = {};
         let bodySigned: Str = undefined;
         if (apiName === 'private') {
@@ -3449,7 +3449,7 @@ export default class backpack extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    generateBatchPayload (params: any, ts: string, recvWindow: string, instruction: string): string {
+    generateBatchPayload (params: any[], ts: string, recvWindow: string, instruction: string): string {
         let payload = '';
         const paramsLength = params.length;
         for (let i = 0; i < paramsLength; i++) {
