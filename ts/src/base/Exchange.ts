@@ -7822,14 +7822,12 @@ export class BaseExchange {
         if (numCurrencies === 0) {
             throw new ExchangeError (this.id + ' currencies not loaded');
         }
-        if (typeof code === 'string') {
-            const currencies = this.currencies;
-            const currenciesById = this.currencies_by_id;
-            if (code in currencies) {
-                return currencies[code];
-            } else if ((currenciesById !== undefined) && (code in currenciesById)) {
-                return currenciesById[code];
-            }
+        const currencies = this.currencies;
+        const currenciesById = this.currencies_by_id;
+        if (code in currencies) {
+            return currencies[code];
+        } else if ((currenciesById !== undefined) && (code in currenciesById)) {
+            return currenciesById[code];
         }
         throw new ExchangeError (this.id + ' does not have currency code ' + code);
     }
