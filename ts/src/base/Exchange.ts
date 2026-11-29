@@ -8654,13 +8654,13 @@ export class BaseExchange {
          */
         const depositWithdrawFees: Dict = {};
         const isArray = Array.isArray (response);
-        let dictResponse = {};
+        let dictResponse: Dict = {};
         let numEntries = 0;
         if (isArray) {
             const responseLength = response.length;
             numEntries = responseLength;
         } else {
-            dictResponse = response;
+            dictResponse = this.extend ({}, response);
         }
         const keys = Object.keys (dictResponse);
         if (!isArray) {
@@ -8677,7 +8677,7 @@ export class BaseExchange {
                 }
             } else {
                 currencyId = keys[i];
-                dictionary = response[currencyId];
+                dictionary = dictResponse[currencyId];
             }
             const currency = this.safeCurrency (currencyId);
             const code = this.safeString (currency, 'code');
