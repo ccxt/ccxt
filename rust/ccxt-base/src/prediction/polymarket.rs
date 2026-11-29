@@ -1850,9 +1850,9 @@ impl Polymarket {
             m
         });
         firstPageRequest = self.extend_t(firstPageRequest, &[&baseRequest]);
-        let mut firstPageResponse: Option<crate::value::List> = self.gamma_public_get_events(&[&Value::Dict(firstPageRequest)]).await;
+        let firstPageResponse: Option<crate::value::List> = self.gamma_public_get_events(&[&Value::Dict(firstPageRequest)]).await;
         let firstPageIsArray: bool = firstPageResponse.is_some();
-        let firstPage: crate::value::List = (if (firstPageIsArray) { firstPageResponse.map_or(Value::Null, Value::Arr) } else { Value::from(vec![]) }).into_list();
+        let firstPage: crate::value::List = (if (firstPageIsArray) { firstPageResponse.unwrap_or_default() } else { Default::default() });
         let firstPageLength: i64 = firstPage.len() as i64;
         let mut allRawEvents: Vec<Value> = Vec::new();
         {
@@ -2863,7 +2863,7 @@ impl Polymarket {
         });
         request.insert("limit".into(), self.safe_integer_k(&self.options, "tradesPageSize", &[Value::Int(500)]));
         let __ws_arg_7 = self.extend(Value::Map(request), &[&params]);
-        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.call_method(Value::Str("data_public_get_trades".into()), &[&__ws_arg_7]).await { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
+        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.call_method(Value::Str("data_public_get_trades".into()), &[&__ws_arg_7]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         let rawTrades: Vec<crate::value::Dict> = crate::value::dict_rows((if (response.is_some()) { response.clone().map_or(Value::Null, Value::Arr) } else { self.safe_list_k(&response__map, "data", &[Value::from(vec![])]) }).into_list());
         let mut filteredTrades: Vec<Value> = Vec::new();
         {
@@ -2914,7 +2914,7 @@ impl Polymarket {
             request.insert("asset_id".into(), self.safe_string_k(&outcomeObj, "outcomeId", &[]));
         }
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
-        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.clob_private_get_data_trades(&[&__ws_arg_8]).await { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
+        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.clob_private_get_data_trades(&[&__ws_arg_8]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         let rawTrades: Value = (if (response.is_some()) { response.clone().map_or(Value::Null, Value::Arr) } else { self.safe_list_k(&response__map, "data", &[Value::from(vec![])]) });
         return Value::Arr(self.parse_prediction_trades(rawTrades, &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
         Value::Null
@@ -3372,7 +3372,7 @@ impl Polymarket {
             })]));
         }
         }
-        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.call_method(Value::Str("clob_private_post_orders".into()), &[&Value::from(bodies)]).await { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
+        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.call_method(Value::Str("clob_private_post_orders".into()), &[&Value::from(bodies)]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         let mut result: Vec<Value> = Vec::new();
         if (response.is_some()) {
             {
@@ -4054,9 +4054,9 @@ impl Polymarket {
             }  else {
                 lookup.insert("slug".into(), requestedSlug.map(Value::from).unwrap_or(Value::Null));
             }
-            let mut response: Option<crate::value::List> = self.gamma_public_get_events(&[&Value::Map(lookup)]).await;
+            let response: Option<crate::value::List> = self.gamma_public_get_events(&[&Value::Map(lookup)]).await;
             let responseIsArray: bool = response.is_some();
-            rawEvents = (if (responseIsArray) { response.map_or(Value::Null, Value::Arr) } else { Value::from(vec![]) }).into_list();
+            rawEvents = (if (responseIsArray) { response.unwrap_or_default() } else { Default::default() });
         }  else if queriesLength > 0 {
             rawEvents = self.fetch_raw_events_by_search(&queries, &[&Value::from(&rest)]).await;
         }  else {

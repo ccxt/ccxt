@@ -4790,7 +4790,7 @@ impl Btse {
             m
         });
         let __ws_arg_40 = self.extend(Value::Map(request), &[&params]);
-        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.call_method(Value::Str("private_get_futures_api_v3_trade_leverage".into()), &[&__ws_arg_40]).await { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
+        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.call_method(Value::Str("private_get_futures_api_v3_trade_leverage".into()), &[&__ws_arg_40]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         //
         //     [
         //         {

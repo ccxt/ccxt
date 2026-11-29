@@ -2174,7 +2174,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                                 let mut i: i64 = 0;
                         let mut __for_first_7: bool = true;
                         while { if !__for_first_7 { i += 1; } __for_first_7 = false; (i as f64) < Value::Int(CacheSlot::size(&self.orders)).as_f64().unwrap_or(f64::NAN) } {
-                        let previousOrder: Value = get_value(&Value::from(&self.orders), &Value::Int(i));
+                        let previousOrder: Value = CacheSlot::row(&self.orders, i);
                         if ((orderId.as_deref() == self.safe_string_k(&previousOrder, "id", &[]).as_str())) && (self.safe_string_k(&previousOrder, "symbol", &[]).as_str() == self.safe_string_k(&parsedOrder, "symbol", &[]).as_str()) {
                             let previousTimestamp: Option<i64> = self.safe_integer_k(&previousOrder, "lastUpdateTimestamp", &[]).as_i64();
                             if (previousTimestamp.is_some()) && ((updateTimestamp.is_some() && previousTimestamp.is_some() && updateTimestamp < previousTimestamp)) {

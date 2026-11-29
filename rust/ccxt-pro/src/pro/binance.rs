@@ -583,14 +583,14 @@ impl Binance {
         return stream;
 }
 
-    pub fn get_ws_url(&self, mut type_var: Value, mut category: Value) -> Option<String> {
+    pub fn get_ws_url(&self, type_var: &str, mut category: Value) -> Option<String> {
         let urlsApi: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&urlsApi, "ws");
-        if (type_var.as_str() == Some("option")) || (type_var.as_str() == Some("optionMarket")) || (type_var.as_str() == Some("optionPrivate")) {
+        if (type_var == "option") || (type_var == "optionMarket") || (type_var == "optionPrivate") {
             return self.safe_string_opt(&wsUrls, &type_var, &[&Value::Str("".into())]);
         }
-        let mut baseUrl: Value = self.safe_string(&wsUrls, &type_var, &[Value::Str("".into())]);
-        if (type_var.as_str() == Some("linear")) {
+        let mut baseUrl: Value = self.safe_string(&wsUrls, Value::from(type_var), &[Value::Str("".into())]);
+        if (type_var == "linear") {
             // skip URL manipulation for proxied/bridge URLs (contain an embedded protocol)
             // const firstProtocol = baseUrl.indexOf ('://');
             // if (firstProtocol !== -1 && baseUrl.indexOf ('://', firstProtocol + 3) !== -1) {
@@ -628,7 +628,7 @@ impl Binance {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " getPrivateWsUrl() requires a listenKey from authenticate()")));
         }
         if (type_var == Some("linear")) {
-            return Some(format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url(Value::from(type_var), Value::Str("private".into())).map(Value::from).unwrap_or(Value::Null), Value::Str("?listenKey=".into())).into()), Value::from(listenKey)));
+            return Some(format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url("linear", Value::Str("private".into())).map(Value::from).unwrap_or(Value::Null), Value::Str("?listenKey=".into())).into()), Value::from(listenKey)));
         }
         let urlsApi: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&urlsApi, "ws");
@@ -654,11 +654,8 @@ impl Binance {
 
     pub fn get_stock_ticker_from_symbol(&self, mut symbol: Value) -> Option<String> {
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let base: Option<String> = self.safe_string2_opt(&market, Value::Str("base".into()), Value::Str("id".into()), &[]);
-        if (base.is_none()) {
-            return None;
-        }
-        return base.as_deref().map(str::to_lowercase).map(Value::from).unwrap_or(Value::Null).as_str().map(str::to_owned);
+        let base: String = self.safe_string2(&market, Value::Str("base".into()), Value::Str("id".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        return Value::from(base.to_lowercase()).as_str().map(str::to_owned);
 }
 
     pub fn get_stock_unified_symbol(&self, stockSymbol: Option<&str>, optional_args: &[&Value]) -> Option<String> {
@@ -803,7 +800,7 @@ impl Binance {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " watchLiquidationsForSymbols() does not support options markets, there is no public liquidation stream for eOptions")));
         }
         let numSubscriptions: i64 = subscriptionHashes.len() as i64;
-        let url: String = format!("{}{}{}", self.get_ws_url(Value::from(type_var.as_deref()), self.get_future_ws_category(Some("forceOrder")).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(type_var.as_deref(), Some(streamHash.as_str()), &[Value::from(numSubscriptions)]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}{}", self.get_ws_url(type_var.as_deref().unwrap_or_default(), self.get_future_ws_category(Some("forceOrder")).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(type_var.as_deref(), Some(streamHash.as_str()), &[Value::from(numSubscriptions)]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -1262,7 +1259,7 @@ impl Binance {
         }
         }
         let messageHashesLength: i64 = messageHashes.len() as i64;
-        let url: String = format!("{}{}{}", self.get_ws_url(Value::from(type_var.as_str()), self.get_future_ws_category(Some(name.as_str())).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(messageHashesLength)]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}{}", self.get_ws_url(type_var.as_str(), self.get_future_ws_category(Some(name.as_str())).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(messageHashesLength)]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -1349,7 +1346,7 @@ impl Binance {
         }
         }
         let messageHashesLength: i64 = subMessageHashes.len() as i64;
-        let url: String = format!("{}{}{}", self.get_ws_url(Value::from(type_var.as_str()), self.get_future_ws_category(Some("depth")).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(messageHashesLength)]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}{}", self.get_ws_url(type_var.as_str(), self.get_future_ws_category(Some("depth")).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(messageHashesLength)]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -1902,7 +1899,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         }
         let query: crate::value::Dict = self.omit_t(&paramsOmitted, Value::Str("type".into()), &[]);
         let subParamsLength: i64 = subParams.len() as i64;
-        let url: String = format!("{}{}{}", self.get_ws_url(Value::from(type_var.as_str()), self.get_future_ws_category(name.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(subParamsLength)]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}{}", self.get_ws_url(type_var.as_str(), self.get_future_ws_category(name.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(subParamsLength)]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2019,7 +2016,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         }
         let query: crate::value::Dict = self.omit_t(&paramsOmitted, Value::Str("type".into()), &[]);
         let subParamsLength: i64 = subParams.len() as i64;
-        let url: String = format!("{}{}{}", self.get_ws_url(Value::from(type_var.as_str()), self.get_future_ws_category(name.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(subParamsLength)]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}{}", self.get_ws_url(type_var.as_str(), self.get_future_ws_category(name.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(Some(type_var.as_str()), Some(streamHash.as_str()), &[Value::from(subParamsLength)]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2490,7 +2487,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             subscribeHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("ohlcv::".into()), Value::from((market).symbol.as_str())).into()), "::").into()), timeframeString).into()));
         }
         }
-        let url: String = format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url(Value::from(wsUrlType.as_str()), self.get_future_ws_category(klineType.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into())).into()), self.stream(Some(wsUrlType.as_str()), Some("multipleOHLCV"), &[]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url(wsUrlType.as_str(), self.get_future_ws_category(klineType.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into())).into()), self.stream(Some(wsUrlType.as_str()), Some("multipleOHLCV"), &[]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2600,7 +2597,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("unsubscribe::ohlcv::".into()), Value::from((market).symbol.as_str())).into()), "::").into()), timeframeString).into()));
         }
         }
-        let url: String = format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url(Value::from(wsUrlType.as_str()), self.get_future_ws_category(klineType.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into())).into()), self.stream(Some(wsUrlType.as_str()), Some("multipleOHLCV"), &[]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url(wsUrlType.as_str(), self.get_future_ws_category(klineType.as_deref()).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into())).into()), self.stream(Some(wsUrlType.as_str()), Some("multipleOHLCV"), &[]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3358,25 +3355,25 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
         // use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         let isOptionMarkPrice: bool = (isMarkPrice && (marketType.as_deref() == Some("option")));
-        let mut rawMarketType: Option<String> = None;
+        let mut rawMarketType: String = "spot".to_string();
         if (marketType.as_deref() == Some("option")) {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             // eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
-            rawMarketType = (if (isOptionMarkPrice) { Some("optionMarket".to_string()) } else { Some("option".to_string()) });
+            rawMarketType = (if (isOptionMarkPrice) { "optionMarket".to_string() } else { "option".to_string() });
         }  else if self.parent.is_linear(marketType.as_deref().unwrap_or_default(), subType.as_deref()).as_bool() == Some(true) {
-            rawMarketType = Some("linear".to_string());
+            rawMarketType = "linear".to_string();
         }  else if self.parent.is_inverse(marketType.as_deref().unwrap_or_default(), subType.as_deref()).as_bool() == Some(true) {
-            rawMarketType = Some("inverse".to_string());
+            rawMarketType = "inverse".to_string();
         }  else if (marketType.as_deref() == Some("spot")) {
-            rawMarketType = marketType.clone();
+            rawMarketType = "spot".to_string();
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() does not support options markets")));
         }
         // eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)
         // so only the subscription arg changes — channel stays as-is to keep messageHashes aligned
         let isOptionTicker: bool = (((marketType.as_deref() == Some("option")) && !(isMarkPrice)) && !(isBidAsk));
-        if isMarkPrice && !self.in_array(&marketType, Value::from(vec![Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())])) {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() does not support ").into()), marketType.as_deref().unwrap_or("null")).into()), " markets yet")));
+        if isMarkPrice && !self.in_array(marketType.clone().map(Value::from).unwrap_or(Value::Null), Value::from(vec![Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())])) {
+            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(methodName)).into()), "() does not support ").into()), marketType.map(Value::from).unwrap_or(Value::Null)).into()), " markets yet")));
         }
         let mut subscriptionArgs: Vec<Value> = Vec::new();
         let mut messageHashes: Value = Value::from(vec![]);
@@ -3474,7 +3471,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         if (symbolsNormalized.is_some()) {
             streamHash = format!("{}{}", Value::Str(format!("{}{}", channel, "::").into()), Value::Str(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
         }
-        let url: String = format!("{}{}{}", self.get_ws_url(Value::from(rawMarketType.as_deref()), self.get_future_ws_category(Some(channel.as_str())).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into()), self.stream(rawMarketType.as_deref(), Some(streamHash.as_str()), &[]).map(Value::from).unwrap_or(Value::Null));
+        let url: String = format!("{}{}", Value::Str(format!("{}{}", self.get_ws_url(rawMarketType.as_str(), self.get_future_ws_category(Some(channel.as_str())).map(Value::from).unwrap_or(Value::Null)).map(Value::from).unwrap_or(Value::Null), Value::Str("/".into())).into()), self.stream(Some(rawMarketType.as_str()), Some(streamHash.as_str()), &[]).map(Value::from).unwrap_or(Value::Null));
         let requestId: i64 = self.request_id(url.as_str());
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

@@ -8269,11 +8269,11 @@ impl Bingx {
                                         let mut j: i64 = 0;
                     let mut __for_first_8: bool = true;
                     while { if !__for_first_8 { j += 1; } __for_first_8 = false; j < (value.len() as i64) } {
-                    let arrayElement: Value = value.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
+                    let elementStr: String = self.safe_string(&value, Value::Int(j), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     if j > 0 {
                         arrStr.push_str(",");
                     }
-                    arrStr.push_str(&format!("{}", arrayElement));
+                    arrStr.push_str(&elementStr);
                 }
                 }
                 arrStr.push_str("]");
@@ -8876,32 +8876,27 @@ impl Bingx {
                 pair = (if (flag == Some(true)) { "true".to_string() } else { "false".to_string() });
             }
             if (matches!(&value, Value::Arr(_))) {
-                let mut arrStr: Value = Value::Null;
+                let mut arrStr: Option<String> = None;
                 {
                                         let mut j: i64 = 0;
                     let mut __for_first_11: bool = true;
                     while { if !__for_first_11 { j += 1; } __for_first_11 = false; j < (value.len() as i64) } {
                     let arrayElement: Value = value.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
                     let isString: bool = matches!(&arrayElement, Value::Str(_));
+                    let mut piece: String = self.safe_string(&value, Value::Int(j), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     if isString {
-                        let elementStr: String = self.safe_string(&value, Value::Int(j), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-                        if j > 0 {
-                            arrStr = Value::Str(format!("{}{}", arrStr, Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", ",", "\"").into()), elementStr).into()), "\"").into())).into());
-                        }  else {
-                            arrStr = Value::Str(format!("{}{}", Value::Str(format!("{}{}", "\"", elementStr).into()), "\"").into());
-                        }
+                        piece = format!("{}{}", Value::Str(format!("{}{}", "\"", piece).into()), "\"");
+                    }
+                    if j > 0 {
+                        arrStr = Some(format!("{}{}", arrStr.as_deref().unwrap_or("null"), format!("{}{}", ",", piece)));
                     }  else {
-                        if j > 0 {
-                            arrStr = Value::Str(format!("{}{}", arrStr, Value::Str(format!("{}{}", Value::Str(",".into()), Value::Str(format!("{}", arrayElement).into())).into())).into());
-                        }  else {
-                            arrStr = Value::Str(format!("{}", arrayElement).into());
-                        }
+                        arrStr = Some(format!("{}{}", "", piece));
                     }
                 }
                 }
-                adjustedValue = Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", arrStr).into()), "]").into());
+                adjustedValue = Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", arrStr.as_deref().unwrap_or("null")).into()), "]").into());
                 value = adjustedValue.clone();
-                pair = format!("{}{}", Value::Str(format!("{}{}", "[", arrStr).into()), "]");
+                pair = format!("{}{}", Value::Str(format!("{}{}", "[", arrStr.as_deref().unwrap_or("null")).into()), "]");
             }
             if (i == 0) {
                 result = format!("{}{}", Value::Str(format!("{}{}", key.as_deref().unwrap_or("null"), "=").into()), pair);

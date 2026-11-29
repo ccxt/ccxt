@@ -1807,7 +1807,6 @@ impl crate::exchange::DerivedExchange for Htx {
             let access: Option<String> = self.safe_string_opt(&api, Value::Int(1), &[]);
             let levelOneNestedPath: Option<String> = self.safe_string_opt(&api, Value::Int(2), &[]);
             let levelTwoNestedPath: Option<String> = self.safe_string_opt(api, Value::Int(3), &[]);
-            let mut hostname: Value = Value::Null;
             let mut hostnames: Value = self.safe_value(self.urls.get("hostnames").cloned().unwrap_or(Value::Null), Value::from(type_var.as_deref()), &[]);
             if !matches!(&hostnames, Value::Str(_)) {
                 hostnames = self.safe_value(&hostnames, levelOneNestedPath.map(Value::from).unwrap_or(Value::Null), &[]);
@@ -1815,7 +1814,7 @@ impl crate::exchange::DerivedExchange for Htx {
                     hostnames = self.safe_value(&hostnames, levelTwoNestedPath.map(Value::from).unwrap_or(Value::Null), &[]);
                 }
             }
-            hostname = hostnames;
+            let hostname: String = self.safe_string(Value::from(vec![hostnames]), Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             url = Value::Str(format!("{}{}", url, self.implode_params(Value::from(path), &params)).into());
             if (access.as_deref() == Some("public")) {
                 if ((Value::Array(query.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).len() as i64) as f64) > ((0i64) as f64) {
@@ -1860,7 +1859,7 @@ impl crate::exchange::DerivedExchange for Htx {
                 }
                 let mut auth: Value = (Value::from(self.urlencode(&request, &[Value::Bool(true)]))).as_str().map(|__s| Value::Str(__s.replace("%2c", "%2C").into())).unwrap_or_else(|| (Value::from(self.urlencode(request, &[Value::Bool(true)]))).clone()); // in c# it manually needs to be uppercased
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                let content2: Value = Value::from(vec![method.clone(), hostname.clone(), url.clone(), auth.clone()]);
+                let content2: Value = Value::from(vec![method.clone(), Value::from(hostname.as_str()), url.clone(), auth.clone()]);
                 let payload: String = content2.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join("\n")).unwrap_or_default(); // eslint-disable-line quotes
                 let signature: String = self.hmac(self.encode(Value::from(payload)), self.encode(&self.secret), "sha256", &[Value::Str("base64".into())]);
                 auth = Value::Str(format!("{}{}", auth, Value::Str(format!("{}{}", Value::Str("&".into()), self.urlencode(Value::Map({
@@ -1895,14 +1894,14 @@ impl crate::exchange::DerivedExchange for Htx {
                     }));
                 }
             }
-            let finalHostname: Value = hostname; // java req
+            let finalHostname: String = hostname; // java req
             let baseApiUrl2: Option<String> = self.safe_string_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), type_var.map(Value::from).unwrap_or(Value::Null), &[]);
             if (baseApiUrl2.is_none()) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " sign() has no API URL for this endpoint")));
             }
             url = Value::Str(format!("{}{}", self.implode_params(baseApiUrl2.map(Value::from).unwrap_or(Value::Null), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("hostname".to_string(), finalHostname);
+        m.insert("hostname".to_string(), Value::from(finalHostname));
     m
 })), url).into());
         }

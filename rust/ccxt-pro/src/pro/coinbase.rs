@@ -224,22 +224,25 @@ impl Coinbase {
         }
         let mut market: Option<crate::types::Market> = None;
         let mut messageHash: String = name.to_string();
-        let mut productIds: Value = Value::from(vec![]);
+        let mut productIds: crate::value::List = std::sync::Arc::new(Vec::new());
+        let mut authIds: Vec<Value> = Vec::new();
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             messageHash = format!("{}{}", Value::Str(format!("{}{}", Value::from(name), "::").into()), symbol);
-            productIds = Value::from(vec![self.safe_string_k(&market, "id", &[])]);
+            let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            productIds = std::sync::Arc::new(vec![Value::from(marketId.as_str())]);
+            authIds.push(Value::from(marketId));
         }
         let url: Option<String> = self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
         let mut subscribe: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subscribe".into()));
-                m.insert("product_ids".to_string(), productIds.clone());
+                m.insert("product_ids".to_string(), Value::Arr(productIds));
                 m.insert("channel".to_string(), Value::from(name));
             m
         });
         if isPrivate {
-            let __ws_arg_0 = self.create_ws_auth(Value::from(name), productIds);
+            let __ws_arg_0 = self.create_ws_auth(Value::from(name), Value::Str(authIds.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
             subscribe = self.extend_t(subscribe, &[Value::Dict(__ws_arg_0)]);
         }
         return self.watch(url.as_deref(), &messageHash[..], &subscribe, &messageHash[..], Value::Null).await;
@@ -271,13 +274,16 @@ impl Coinbase {
         let mut market: Option<crate::types::Market> = None;
         let mut watchMessageHash: String = name.to_string();
         let mut unWatchMessageHash: String = format!("{}{}", "unsubscribe:", Value::from(name));
-        let mut productIds: Value = Value::from(vec![]);
+        let mut productIds: crate::value::List = std::sync::Arc::new(Vec::new());
+        let mut authIds: Vec<Value> = Vec::new();
         let mut subscriptionSymbols: Vec<Value> = Vec::new();
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             watchMessageHash = format!("{}{}", Value::Str(format!("{}{}", Value::from(name), "::").into()), symbol);
             unWatchMessageHash = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:", Value::from(name)).into()), "::").into()), symbol);
-            productIds = Value::from(vec![self.safe_string_k(&market, "id", &[])]);
+            let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            productIds = std::sync::Arc::new(vec![Value::from(marketId.as_str())]);
+            authIds.push(Value::from(marketId));
             subscriptionSymbols.push(crate::value::KeyRead::key_read(&&market, "symbol"));
         }
         let url: Option<String> = self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
@@ -285,7 +291,7 @@ impl Coinbase {
         let mut message: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("product_ids".to_string(), productIds.clone());
+                m.insert("product_ids".to_string(), Value::Arr(productIds));
                 m.insert("channel".to_string(), Value::from(name));
             m
         });
@@ -299,7 +305,7 @@ impl Coinbase {
             m
         });
         if isPrivate {
-            let __ws_arg_1 = self.create_ws_auth(Value::from(name), productIds);
+            let __ws_arg_1 = self.create_ws_auth(Value::from(name), Value::Str(authIds.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
             message = self.extend_t(message, &[Value::Dict(__ws_arg_1)]);
         }
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("unSubscription".into(), Value::Map(subscription.clone())); }
@@ -333,6 +339,7 @@ impl Coinbase {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut productIds: Vec<Value> = Vec::new();
+        let mut authIds: Vec<Value> = Vec::new();
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         let symbolsNormalized: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         {
@@ -341,8 +348,9 @@ impl Coinbase {
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbolsNormalized.len() as i64) } {
             let symbol: Option<String> = symbolsNormalized.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let marketId: Option<String> = (market).id.as_deref().map(str::to_owned);
-            productIds.push(marketId.map(Value::from).unwrap_or(Value::Null));
+            let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            productIds.push(Value::from(marketId.as_str()));
+            authIds.push(Value::from(marketId));
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(name), "::").into()), symbol.as_deref().unwrap_or("null")).into()));
         }
         }
@@ -350,12 +358,12 @@ impl Coinbase {
         let mut subscribe: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("subscribe".into()));
-                m.insert("product_ids".to_string(), Value::from(productIds.clone()));
+                m.insert("product_ids".to_string(), Value::from(productIds));
                 m.insert("channel".to_string(), Value::from(name));
             m
         });
         if isPrivate {
-            let __ws_arg_2 = self.create_ws_auth(Value::from(name), Value::from(productIds));
+            let __ws_arg_2 = self.create_ws_auth(Value::from(name), Value::Str(authIds.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
             subscribe = self.extend_t(subscribe, &[Value::Dict(__ws_arg_2)]);
         }
         return self.watch_multiple(url.as_deref(), &messageHashes, &subscribe, &messageHashes, Value::Null).await;
@@ -390,6 +398,7 @@ impl Coinbase {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut productIds: Vec<Value> = Vec::new();
+        let mut authIds: Vec<Value> = Vec::new();
         let mut watchMessageHashes: Vec<Value> = Vec::new();
         let mut unWatchMessageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]);
@@ -399,8 +408,9 @@ impl Coinbase {
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             let symbol: Option<String> = symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let marketId: Option<String> = (market).id.as_deref().map(str::to_owned);
-            productIds.push(marketId.map(Value::from).unwrap_or(Value::Null));
+            let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            productIds.push(Value::from(marketId.as_str()));
+            authIds.push(Value::from(marketId));
             watchMessageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(name), "::").into()), symbol.as_deref().unwrap_or("null")).into()));
             std::sync::Arc::make_mut(&mut unWatchMessageHashes).push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "unsubscribe:", Value::from(name)).into()), "::").into()), symbol.as_deref().unwrap_or("null")).into()));
         }
@@ -409,12 +419,12 @@ impl Coinbase {
         let mut message: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("product_ids".to_string(), Value::from(productIds.clone()));
+                m.insert("product_ids".to_string(), Value::from(productIds));
                 m.insert("channel".to_string(), Value::from(name));
             m
         });
         if isPrivate {
-            let __ws_arg_3 = self.create_ws_auth(Value::from(name), Value::from(productIds));
+            let __ws_arg_3 = self.create_ws_auth(Value::from(name), Value::Str(authIds.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",").into()));
             message = self.extend_t(message, &[Value::Dict(__ws_arg_3)]);
         }
         let subscription: indexmap::IndexMap<String, Value> = ({
@@ -435,7 +445,7 @@ impl Coinbase {
     Value::Null
 }
 
-    pub fn create_ws_auth(&mut self, mut name: Value, mut productIds: Value) -> crate::value::Dict {
+    pub fn create_ws_auth(&mut self, mut name: Value, mut productIdsJoined: Value) -> crate::value::Dict {
         let mut subscribe: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -444,7 +454,7 @@ impl Coinbase {
         self.check_required_credentials(&[]);
         let isCloudAPiKey: bool = (self.apiKey.as_str().unwrap_or("").contains("organizations/")) || (self.secret.as_str().unwrap_or("").starts_with("-----BEGIN"));
         let isV2CloudAPiKey: bool = self.parent.is_eddsa_api_key().as_bool().unwrap_or_default();
-        let auth: String = format!("{}{}", Value::Str(format!("{}{}", timestamp.as_deref().unwrap_or("null"), name).into()), Value::Str(productIds.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
+        let auth: String = format!("{}{}", Value::Str(format!("{}{}", timestamp.as_deref().unwrap_or("null"), name).into()), productIdsJoined);
         if !isCloudAPiKey && !isV2CloudAPiKey {
             subscribe.insert("api_key".into(), self.apiKey.clone());
             subscribe.insert("timestamp".into(), timestamp.map(Value::from).unwrap_or(Value::Null));

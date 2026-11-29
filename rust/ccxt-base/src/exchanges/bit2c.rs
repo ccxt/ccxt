@@ -1002,7 +1002,7 @@ impl Bit2c {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (rawBids.len() as i64) } {
-            let bidRow: crate::value::List = rawBids.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let bidRow: crate::value::List = (if let Some(Value::Arr(__l)) = rawBids.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let bidAmount: Option<String> = self.safe_string_opt(&bidRow, Value::Int(1), &[]);
             if crate::precise::Precise::stringGt(&bidAmount, &Value::Str("0".into())).as_bool() == Some(true) {
                 bids.push(Value::Arr(bidRow));
@@ -1013,7 +1013,7 @@ impl Bit2c {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (rawAsks.len() as i64) } {
-            let askRow: crate::value::List = rawAsks.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let askRow: crate::value::List = (if let Some(Value::Arr(__l)) = rawAsks.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let askAmount: Option<String> = self.safe_string_opt(&askRow, Value::Int(1), &[]);
             if crate::precise::Precise::stringGt(&askAmount, &Value::Str("0".into())).as_bool() == Some(true) {
                 asks.push(Value::Arr(askRow));

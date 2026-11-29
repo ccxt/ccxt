@@ -4370,8 +4370,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < linesLength } {
             let line: Value = lines.get(i as usize).cloned().unwrap_or(Value::Null);
             if (line.as_str() != Some("")) {
-                let parsed: Value = json_parse(&line);
-                self.handle_centrifugo_frame(client.clone(), parsed);
+                let __ws_arg_49 = self.extend(Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                }), &[json_parse(&line)]);
+                self.handle_centrifugo_frame(client.clone(), __ws_arg_49);
             }
         }
         }
@@ -4380,11 +4383,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         // Centrifugo packs several commands per frame joined by \n; a multi-command frame fails the
         // base JSON.parse and arrives here as a raw string, a single command arrives already parsed
-        self.handle_centrifugo_frame(client.as_value(), Value::Dict(std::sync::Arc::clone(message)));
+        self.handle_centrifugo_frame(client.as_value(), Value::from(message));
 }
 
-    pub fn handle_centrifugo_frame(&mut self, mut client: Value, msg: impl Into<crate::Value>) {
-        let mut msg: Value = msg.into();
+    pub fn handle_centrifugo_frame(&mut self, mut client: Value, mut msg: Value) {
         let __msg_empty = indexmap::IndexMap::new();
         let msg = msg.as_map().unwrap_or(&__msg_empty);
         let mut keys: Vec<Value> = Value::Array(msg.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();

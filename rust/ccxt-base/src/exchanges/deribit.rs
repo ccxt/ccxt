@@ -841,8 +841,8 @@ impl crate::exchange::DerivedExchange for Deribit {
             base = self.safe_string_opt(&optionParts, Value::Int(0), &[&Value::Str("".into())]);
             expiry = self.convert_market_id_expire_date(self.safe_string(&optionParts, Value::Int(1), &[]).as_str()).as_str().map(str::to_owned);
         }
-        if (base.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " createExpiredOptionMarket() missing base")));
+        if (base.is_none()) || (expiry.is_none()) {
+            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " createExpiredOptionMarket() missing base or expiry")));
         }
         // the slash form of a usdc instrument carries its settlement currency in the base
         let mut baseSuffix: String = "".to_string();

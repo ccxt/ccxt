@@ -413,6 +413,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 subscribe.insert("listenKey".into(), self.get_listen_key(isContract).await);
             }  else {
                 let listenKey: Value = self.get_listen_key(isContract).await;
+                if (listenKey == Value::Null) {
+                    panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " subscribe() requires a listen key")));
+                }
                 let param: String = format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), listenKey);
                 subscribe.insert("params".into(), Value::from(vec![Value::from(param)]));
             }
@@ -490,6 +493,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 unsubscribe.insert("listenKey".into(), self.get_listen_key(isContract).await);
             }  else {
                 let listenKey: Value = self.get_listen_key(isContract).await;
+                if (listenKey == Value::Null) {
+                    panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " unSubscribe() requires a listen key")));
+                }
                 let param: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(name), "@").into()), listenKey);
                 unsubscribe.insert("params".into(), Value::from(vec![Value::from(param)]));
             }
@@ -1436,7 +1442,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let parts: Vec<Value> = Value::Array(if let Some(__s) = messageHash.as_deref() { __s.split("::").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
             let symbolsString: Option<String> = parts.get(2).and_then(Value::as_str).map(str::to_owned);
             let symbols: crate::value::List = crate::value::List::new(if let Some(__s) = symbolsString.as_deref() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
-            let tickers: crate::value::Dict = self.filter_by_array_dict(&newTickers, Value::Str("symbol".into()), &symbols);
+            let tickers: crate::value::Dict = self.index_by(Value::Arr(self.filter_by_array_list(&newTickers, Value::Str("symbol".into()), &symbols)), Value::Str("symbol".into()));
             let tickersSymbols: Vec<Value> = Value::Array(tickers.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             let numTickers: i64 = tickersSymbols.len() as i64;
             if numTickers > 0 {

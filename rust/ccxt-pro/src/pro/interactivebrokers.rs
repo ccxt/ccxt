@@ -1042,7 +1042,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; (i as f64) < Value::Int(CacheSlot::size(&stored)).as_f64().unwrap_or(f64::NAN) } {
-            let candle: Value = get_value(&Value::from(&stored), &Value::Int(i));
+            let candle: Value = CacheSlot::row(&stored, i);
             let candleTimestamp: i64 = self.safe_integer(&candle, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
             if (lastHistoryTimestamp.is_none()) || ((lastHistoryTimestamp.is_some() && Some(candleTimestamp) > lastHistoryTimestamp)) {
                 bars.push(candle);
@@ -1165,7 +1165,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let length: i64 = Value::Int(CacheSlot::size(&stored)).as_i64().unwrap_or_default();
             let mut candle: Value = Value::Null;
             if length > 0 {
-                let lastCandle: Value = get_value(&Value::from(&stored), &Value::Int((length - 1)));
+                let lastCandle: Value = CacheSlot::row(&stored, (length - 1));
                 let lastTimestamp: i64 = self.safe_integer(&lastCandle, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
                 if (Some(lastTimestamp) == candleTimestamp) {
                     candle = lastCandle;

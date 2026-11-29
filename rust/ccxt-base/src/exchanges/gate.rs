@@ -1802,16 +1802,8 @@ impl crate::exchange::DerivedExchange for Gate {
             let settle: Value = self.safe_dict(&params, Value::Int(0), &[]);
             pathImploded = self.implode_params(Value::from(path), settle);
             // remove the first element from params
-            let mut newParams: crate::value::List = std::sync::Arc::new(Vec::new());
-            let anyParams: crate::value::List = self.to_array_t(params.clone());
-            {
-                                let mut i: i64 = 1;
-                let mut __for_first_27: bool = true;
-                while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (anyParams.len() as i64) } {
-                std::sync::Arc::make_mut(&mut newParams).push(get_value(&params, &Value::Int(i)));
-            }
-            }
-            query = Value::Arr(newParams);
+            let anyParams: crate::value::List = self.to_array_t(params);
+            query = Value::Arr(self.array_slice(Value::Arr(anyParams), Value::Int(1), &[]));
         }  else if (matches!(&params, Value::Arr(_))) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements
@@ -10597,8 +10589,8 @@ if _try_result.is_err() {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_28: bool = true;
-            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (settlements.len() as i64) } {
+            let mut __for_first_27: bool = true;
+            while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (settlements.len() as i64) } {
             let settlementRow: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -10823,8 +10815,8 @@ if _try_result.is_err() {
         let mut underlyings: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_29: bool = true;
-            while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (response.len() as i64) } {
+            let mut __for_first_28: bool = true;
+            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (response.len() as i64) } {
             let underlying: crate::value::Dict = response.get(i as usize).cloned().unwrap_or_default();
             let name: Option<String> = self.safe_string_k_opt(&underlying, "name", &[]);
             if (name.is_some()) {
@@ -11006,8 +10998,8 @@ if _try_result.is_err() {
         let marketId: Option<String> = self.safe_string_k_opt(&market, "id", &[]);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_30: bool = true;
-            while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (response.len() as i64) } {
+            let mut __for_first_29: bool = true;
+            while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (response.len() as i64) } {
             let entry: crate::value::Dict = response.get(i as usize).cloned().unwrap_or_default();
             let entryMarketId: Option<String> = self.safe_string_k_opt(&entry, "name", &[]);
             if (entryMarketId == marketId) {

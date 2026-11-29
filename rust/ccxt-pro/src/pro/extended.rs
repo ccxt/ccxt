@@ -322,13 +322,18 @@ impl Extended {
                 m
             });
             self.extend_exchange_options(&[Value::Map(defaultOptions)]);
-            let originalOptions: Value = self.safe_dict(self.options.get("ws").cloned().unwrap_or(Value::Null), Value::Str("options".into()), &[]);
+            let mut originalOptions: Option<crate::value::Dict> = (if let Some(Value::Dict(__p1)) = self.options.get("ws") { if let Some(Value::Dict(__m)) = __p1.get("options") { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             let originalHeaders: crate::value::Dict = self.safe_dict_k_t(&originalOptions, "headers");
-            let __ws_arg_0 = self.extend(Value::Map({
+            let __ws_arg_0 = self.safe_dict_k(&self.options, "ws", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &[&originalOptions]);
+})]);
             let __ws_arg_1 = self.extend(self.extend(Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}), &[&originalOptions]), &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("headers".to_string(), self.extend(self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("User-Agent".to_string(), self.userAgents.get("chrome").cloned().unwrap_or(Value::Null));
     m
@@ -336,14 +341,24 @@ impl Extended {
     let mut m = indexmap::IndexMap::new();
         m.insert("X-Api-Key".to_string(), self.apiKey.clone());
     m
+})]));
+    m
 })]);
             { let __be_tmp = self.extend(__ws_arg_0, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("headers".to_string(), __ws_arg_1);
+        m.insert("options".to_string(), __ws_arg_1);
     m
-})]); { let __rda = &mut self.options; if let Value::Dict(__rdb) = std::sync::Arc::make_mut(__rda).entry("ws".to_string()).or_insert(Value::Null) { std::sync::Arc::make_mut(__rdb).insert("options".to_string(), __be_tmp); } } }
+})]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), __be_tmp); } }
             self.client(url.as_str());
-            { let __rda = &mut self.options; if let Value::Dict(__rdb) = std::sync::Arc::make_mut(__rda).entry("ws".to_string()).or_insert(Value::Null) { std::sync::Arc::make_mut(__rdb).insert("options".to_string(), originalOptions); } }
+            let __ws_arg_2 = self.safe_dict_k(&self.options, "ws", &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]);
+            { let __be_tmp = self.extend(__ws_arg_2, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("options".to_string(), originalOptions.map_or(Value::Null, Value::Dict));
+    m
+})]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), __be_tmp); } }
         }
         return self.watch(url.as_str(), messageHash, Value::Null, messageHash, subscription).await;
 
@@ -1148,12 +1163,12 @@ impl Extended {
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["candleType", "price"], &[]);
         let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv:", symbolValue).into()), ":").into()), timeframe).into()), ":").into()), candleType.as_deref().unwrap_or("null"));
-        let __ws_arg_2 = self.extend(Value::Map({
+        let __ws_arg_3 = self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("interval".to_string(), interval.map(Value::from).unwrap_or(Value::Null));
     m
 }), &[&paramsOmitted]);
-        let query: String = self.urlencode(__ws_arg_2, &[]);
+        let query: String = self.urlencode(__ws_arg_3, &[]);
         let url: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]), Value::Str("/candles/".into())).into()),
             Value::from((market).id.as_deref().unwrap_or(""))).into()), "/").into()), Value::from(candleType.as_deref())).into()), "?").into()), query);
         let mut ohlcv: Value = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({

@@ -4111,7 +4111,7 @@ impl Bitrue {
                                 let mut i: i64 = 0;
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (byLimit.len() as i64) } {
-                let entry: crate::value::List = byLimit.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+                let entry: crate::value::List = (if let Some(Value::Arr(__l)) = byLimit.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let threshold: Option<i64> = self.safe_integer(&entry, Value::Int(0), &[]).as_i64();
                 if (limit.is_some()) && (threshold.is_some()) && (limit.is_some() && threshold.is_some() && limit <= threshold) {
                     return self.safe_number(&entry, Value::Int(1), &[]);

@@ -984,6 +984,9 @@ impl crate::exchange::DerivedExchange for Paradex {
             strike = (if let Some(__s) = strikeId.as_deref() { Some(__s.replace("_", ".")) } else { None });
             optionType = self.safe_string(&parts, Value::Int(4), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         }
+        if (expiryDate.is_none()) {
+            panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " does not have market symbol ").into()), symbol)));
+        }
         // the id carries the day without a leading zero, 6NOV26
         let mut idDate: Value = self.convert_expire_date_to_market_id_date(expiryDate.as_deref());
         if (idDate.as_str().unwrap_or("").starts_with("0")) {

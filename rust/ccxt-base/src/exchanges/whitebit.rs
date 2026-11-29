@@ -3500,7 +3500,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             request.insert("market".into(), crate::value::KeyRead::key_read(&&market, "id"));
         }
         let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
-        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.v4_private_post_trade_account_executed_history(&[&__ws_arg_5]).await { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
+        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.v4_private_post_trade_account_executed_history(&[&__ws_arg_5]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         //
         // when no symbol is provided
         //
@@ -4137,8 +4137,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         // Fetch both open and closed orders in parallel
         let openOrdersclosedOrdersVariable: Vec<Value> = promise_all(&Value::from(vec![crate::types::IntoRaw::into_raw(self.fetch_open_orders(symbol.as_str(), since, limit, params.clone()).await), crate::types::IntoRaw::into_raw(self.fetch_closed_orders(symbol.as_str(), since, limit, params).await)])).await.to_vec();
-        let openOrders: crate::value::List = openOrdersclosedOrdersVariable.get(0).cloned().unwrap_or(Value::Null).into_list();
-        let closedOrders: crate::value::List = openOrdersclosedOrdersVariable.get(1).cloned().unwrap_or(Value::Null).into_list();
+        let openOrders: crate::value::List = (if let Some(Value::Arr(__l)) = openOrdersclosedOrdersVariable.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
+        let closedOrders: crate::value::List = (if let Some(Value::Arr(__l)) = openOrdersclosedOrdersVariable.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         let allOrders: crate::value::List = self.array_concat_t(&openOrders, &closedOrders);
         // Sort by timestamp (most recent first)
         let sortedOrders: crate::value::List = self.sort_by_t(Value::Arr(allOrders), Value::Str("timestamp".into()), &[Value::Bool(true)]);

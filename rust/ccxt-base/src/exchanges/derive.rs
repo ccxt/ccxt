@@ -2194,9 +2194,9 @@ impl Derive {
         let swapMarketsPromise: Value = Value::Arr(self.fetch_swap_markets(&[Value::from(&params)]).await);
         let optionMarketsPromise: Value = Value::Arr(self.fetch_option_markets(&[Value::Dict(params)]).await);
         let spotMarketsswapMarketsoptionMarketsVariable: Vec<Value> = promise_all(&Value::from(vec![spotMarketsPromise, swapMarketsPromise, optionMarketsPromise])).await.to_vec();
-        let spotMarkets: crate::value::List = spotMarketsswapMarketsoptionMarketsVariable.get(0).cloned().unwrap_or(Value::Null).into_list();
-        let swapMarkets: crate::value::List = spotMarketsswapMarketsoptionMarketsVariable.get(1).cloned().unwrap_or(Value::Null).into_list();
-        let optionMarkets: crate::value::List = spotMarketsswapMarketsoptionMarketsVariable.get(2).cloned().unwrap_or(Value::Null).into_list();
+        let spotMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
+        let swapMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
+        let optionMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(2) { std::sync::Arc::clone(__l) } else { Default::default() });
         //
         //     {
         //         "id": "dd959aa7-d878-45b8-926d-3a247376de90",

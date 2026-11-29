@@ -869,7 +869,7 @@ impl Bitvavo {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (symbolsAndTimeframes.len() as i64) } {
-            let symbolAndTimeframe: crate::value::List = symbolsAndTimeframes.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let symbolAndTimeframe: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let mut market: crate::types::Market = (match self.market((self.safe_string(&symbolAndTimeframe, Value::Int(0), &[Value::Str("".into())])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let timeframeString: String = self.safe_string(&symbolAndTimeframe, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let interval: Value = self.safe_string(&self.timeframes, Value::from(timeframeString.as_str()), &[Value::from(timeframeString)]);
@@ -1434,11 +1434,14 @@ impl Bitvavo {
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[Value::Str("-".into())]).as_str().map(str::to_owned);
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, "@").into()), self.safe_string(&marketIds, Value::Int(i), &[Value::Str("".into())]));
             if !(self.orderbooks.has(&symbol)) {
-                let subscription: Value = self.safe_value(&__ch.subscriptions, Value::from(messageHash), &[]);
+                let subscription: Value = self.safe_dict(&__ch.subscriptions, Value::from(messageHash.as_str()), &[Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                })]);
                 let method: Option<String> = self.safe_value_k(&subscription, "method", &[]).as_str().map(str::to_owned);
                 if (method.is_some()) {
                     self.dispatch_ws_handler(&method, &[client, message, &subscription]);
-                }  else if (subscription != Value::Null) {
+                }  else if (self.safe_value(&__ch.subscriptions, Value::from(messageHash), &[]) != Value::Null) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
                     let limit: Option<i64> = self.safe_integer_k(&subscription, "limit", &[]).as_i64();

@@ -222,11 +222,11 @@ impl crate::exchange::DerivedExchange for Sxbet {
             baseUrl = groupUrl;
         }
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseUrl.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), &params));
-        let __ws_arg_22 = self.omit(params, self.extract_params(Value::from(path)), &[]);
+        let __ws_arg_23 = self.omit(params, self.extract_params(Value::from(path)), &[]);
         let query: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[__ws_arg_22]);
+        }), &[__ws_arg_23]);
         let existingHeaders: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -3239,8 +3239,11 @@ impl Sxbet {
             while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < linesLength } {
             let line: Value = lines.get(i as usize).cloned().unwrap_or(Value::Null);
             if ((line.len() as i64) as f64) > ((0i64) as f64) {
-                let parsed: Value = json_parse(&line);
-                self.handle_centrifugo_frame(client.clone(), parsed);
+                let __ws_arg_20 = self.extend(Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                }), &[json_parse(&line)]);
+                self.handle_centrifugo_frame(client.clone(), __ws_arg_20);
             }
         }
         }
@@ -3249,11 +3252,10 @@ impl Sxbet {
     pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         // Centrifugo packs several commands per frame joined by newlines; a multi-command frame fails the
         // base JSON.parse and arrives here in raw-string form, a single command arrives already parsed
-        self.handle_centrifugo_frame(client.as_value(), Value::Dict(std::sync::Arc::clone(message)));
+        self.handle_centrifugo_frame(client.as_value(), Value::from(message));
 }
 
-    pub fn handle_centrifugo_frame(&mut self, mut client: Value, msg: impl Into<crate::Value>) {
-        let msg: Value = msg.into();
+    pub fn handle_centrifugo_frame(&mut self, mut client: Value, mut msg: Value) {
         let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = msg.as_map().unwrap_or(&__pro_message_empty);
@@ -3560,11 +3562,11 @@ impl Sxbet {
         });
         let future: Value = self.watch(url.as_deref(), messageHash.as_str(), Value::Map(subscribeMsg), channel.as_str(), Value::Null).await;
         if hydrated {
-            let __ws_arg_20 = self.safe_dict_k(&self.options, "wsTickers", &[Value::Map({
+            let __ws_arg_21 = self.safe_dict_k(&self.options, "wsTickers", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-            client.resolve(self.safe_dict(__ws_arg_20, Value::from(sym), &[]), messageHash.as_str());
+            client.resolve(self.safe_dict(__ws_arg_21, Value::from(sym), &[]), messageHash.as_str());
         }
         let tickerResult: Value = crate::exchange_stubs::ws_await_flight(&future).await;
         return tickerResult;
@@ -3876,11 +3878,11 @@ impl Sxbet {
             while { if !__for_first_41 { i += 1; } __for_first_41 = false; i < rowsLength } {
             let rawRow: Value = rows.get(i as usize).cloned().unwrap_or(Value::Null);
             let row: crate::value::Dict = self.safe_dict_k_or(&rawRow, "order", &rawRow);
-            let __ws_arg_21 = self.extend(Value::Map({
+            let __ws_arg_22 = self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[&row]);
-            let order: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_21).as_ref(), None).unwrap_or_default();
+            let order: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_22).as_ref(), None).unwrap_or_default();
             if (self.orders.is_none()) {
                 let cacheLimit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                 self.orders = Some(ArrayCacheByOutcomeById::new(Value::from(cacheLimit)));
@@ -3904,10 +3906,13 @@ impl Sxbet {
             return None;
         }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        let messageList: crate::value::List = self.safe_list_k_t(&response, "message");
+        let messageList: Option<crate::value::List> = self.safe_string_list(&response, Value::from(vec![Value::Str("message".into())]));
         let mut messageString: Option<String> = self.safe_string_k_opt(response, "message", &[]);
-        if (self.safe_string(&messageList, Value::Int(0), &[]) != Value::Null) {
-            messageString = Some(messageList.iter().map(crate::runtime::stringify_param).collect::<Vec<String>>().join(", "));
+        if (messageList.is_some()) {
+            let messageJoined: String = messageList.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(", ");
+            if (messageJoined != "") {
+                messageString = Some(messageJoined);
+            }
         }
         if (messageString.is_none()) {
             return None;

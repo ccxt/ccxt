@@ -16331,7 +16331,7 @@ impl Binance {
                         let mut i: i64 = 0;
             let mut __for_first_33: bool = true;
             while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (leverageBracket.len() as i64) } {
-            let bracket: crate::value::List = leverageBracket.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let bracket: crate::value::List = (if let Some(Value::Arr(__l)) = leverageBracket.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             if crate::precise::Precise::stringLt(&notionalStringAbs, &self.safe_string(&bracket, Value::Int(0), &[])).as_bool() == Some(true) {
                 break;
             }
@@ -16568,7 +16568,7 @@ impl Binance {
                         let mut i: i64 = 0;
             let mut __for_first_34: bool = true;
             while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < (leverageBracket.len() as i64) } {
-            let bracket: crate::value::List = leverageBracket.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let bracket: crate::value::List = (if let Some(Value::Arr(__l)) = leverageBracket.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             if crate::precise::Precise::stringLt(&notionalStringAbs, &self.safe_string(&bracket, Value::Int(0), &[])).as_bool() == Some(true) {
                 break;
             }

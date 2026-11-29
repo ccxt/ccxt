@@ -3318,8 +3318,10 @@ impl Gate {
         let messageHash: Option<String> = requestIdResolved.clone();
         let time: i64 = self.seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        let signatureString: Value = Value::Str((Value::from(vec![Value::from(event.as_str()), Value::from(channel), json_stringify(&reqParams), Value::Str(format!("{}", time).into())])).as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join("\n")).unwrap_or_default().into()); // eslint-disable-line quotes
-        let signature: String = self.hmac(self.encode(signatureString), self.encode(&self.secret), "sha512", &[Value::Str("hex".into())]);
+        let channelString: String = self.safe_string(Value::from(vec![Value::from(channel)]), Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let signatureParts: crate::value::List = std::sync::Arc::new(vec![Value::from(event.as_str()), Value::from(channelString), json_stringify(&reqParams), Value::Str(format!("{}", time).into())]);
+        let signatureString: String = signatureParts.iter().map(Value::to_string).collect::<Vec<String>>().join("\n"); // eslint-disable-line quotes
+        let signature: String = self.hmac(self.encode(Value::from(signatureString)), self.encode(&self.secret), "sha512", &[Value::Str("hex".into())]);
         let mut payload: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("req_id".to_string(), Value::from(requestIdResolved.as_deref()));

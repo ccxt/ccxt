@@ -2100,7 +2100,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                         let mut j: i64 = 0;
                     let mut __for_first_11: bool = true;
                     while { if !__for_first_11 { j += 1; } __for_first_11 = false; (j as f64) < Value::Int(grouped.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                    let ticker: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_ticker(self, Some(&raw), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(get_value(&grouped, &Value::Int(j))).as_ref()).unwrap_or_default();
+                    let ticker: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_prediction_ticker(self, Some(&raw), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(self.safe_dict(&grouped, Value::Int(j), &[])).as_ref()).unwrap_or_default();
                     let symbolKey: Option<String> = self.safe_string_k_opt(&ticker, "outcome", &[]);
                     if (symbolKey.is_some()) {
                         result.insert(symbolKey.as_deref().unwrap_or("null").to_string(), Value::Dict(ticker));

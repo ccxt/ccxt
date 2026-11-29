@@ -4170,9 +4170,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let fieldsqueryVariable = self.handle_option_and_params(params, Value::Str("fetchTickers".into()), Value::Str("fields".into()), &[]);
         let fields: Value = fieldsqueryVariable.0;
         let query: crate::value::Dict = fieldsqueryVariable.1;
-        let fieldsString: Value = Value::Str(fields.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into());
+        let fieldsList: Option<crate::value::List> = self.safe_string_list(Value::from(vec![fields]), Value::from(vec![Value::Int(0)]));
+        let mut fieldsString: String = "".to_string();
+        if (fieldsList.is_some()) {
+            fieldsString = fieldsList.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",");
+        }
         let readyFields: Vec<Value> = vec![Value::Str("31".into()), Value::Str("84".into()), Value::Str("86".into())];
-        let response: Option<crate::value::List> = Some(self.ibkr_fetch_snapshot(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default(), fieldsString.as_str().unwrap_or_default(), &readyFields, &[Value::Dict(query)]).await);
+        let response: Option<crate::value::List> = Some(self.ibkr_fetch_snapshot(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default(), fieldsString.as_str(), &readyFields, &[Value::Dict(query)]).await);
         return self.parse_tickers(&response, &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))
@@ -4948,8 +4952,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
             let replyId: Option<String> = self.safe_string_k_opt(&first, "id", &[]);
-            let messages: crate::value::List = self.safe_list_k_t(&first, "message");
-            let message: String = messages.iter().map(crate::runtime::stringify_param).collect::<Vec<String>>().join(" ");
+            let messages: Option<crate::value::List> = self.safe_string_list(&first, Value::from(vec![Value::Str("message".into())]));
+            let mut message: String = "".to_string();
+            if (messages.is_some()) {
+                message = messages.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(" ");
+            }
             if (replyId.is_none()) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", errorPrefix, "unexpected response: ").into()), json_stringify(&current))));
             }
@@ -5693,7 +5700,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             m
         });
         let __ws_arg_20 = self.extend(Value::Map(request), &[&query]);
-        let mut response: Option<crate::value::List> = self.webapi_get_v1_api_portfolio_account_id_position_conid(&[&__ws_arg_20]).await;
+        let response: Option<crate::value::List> = self.webapi_get_v1_api_portfolio_account_id_position_conid(&[&__ws_arg_20]).await;
         //
         //     [
         //         {
@@ -5713,7 +5720,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
         //         }
         //     ]
         //
-        let positions: crate::value::List = (if (response.is_some()) { response.map_or(Value::Null, Value::Arr) } else { Value::from(vec![]) }).into_list();
+        let positions: crate::value::List = (if (response.is_some()) { response.clone().unwrap_or_default() } else { Default::default() });
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;

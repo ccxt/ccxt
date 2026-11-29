@@ -2470,7 +2470,7 @@ impl Bitfinex {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (orders.len() as i64) } {
-            let order: crate::value::List = orders.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let order: crate::value::List = (if let Some(Value::Arr(__l)) = orders.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let price: Option<f64> = self.safe_number(&order, Value::from(priceIndex), &[]).as_f64();
             let signedAmount: Option<String> = self.safe_string_opt(&order, Value::Int(2), &[]);
             let amount: Option<String> = crate::precise::Precise::stringAbs(&signedAmount).as_str().map(str::to_owned);
@@ -4856,7 +4856,7 @@ impl Bitfinex {
                         let mut i: i64 = 0;
             let mut __for_first_22: bool = true;
             while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (rawRatesData.len() as i64) } {
-            let fr: crate::value::List = rawRatesData.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let fr: crate::value::List = (if let Some(Value::Arr(__l)) = rawRatesData.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             rates.push(self.parse_funding_rate_history_row(Value::Arr(fr), Some(&market)));
         }
         }

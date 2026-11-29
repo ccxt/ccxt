@@ -2045,7 +2045,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 }
                 let length: i64 = Value::Int(CacheSlot::size(&self.orders)).as_i64().unwrap_or_default();
                 if (length == limit) && (previousOrder.is_none()) {
-                    let first: Value = get_value(&Value::from(&self.orders), &Value::Int(0));
+                    let first: Value = CacheSlot::row(&self.orders, 0);
                     let mut symbolsByOrderId: crate::value::Dict = self.safe_dict_k_t(&self.options, "symbolsByOrderId");
                     let mut firstId: Option<String> = self.safe_string_k_opt(&first, "id", &[]);
                     if (firstId.is_some()) && (matches!(firstId.as_deref(), Some(__k) if symbolsByOrderId.contains_key(__k))) {

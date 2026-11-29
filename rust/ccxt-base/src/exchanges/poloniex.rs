@@ -510,8 +510,7 @@ impl crate::exchange::DerivedExchange for Poloniex {
         //             "1740770099999",
         //           ],
         //
-        let ohlcvLength: i64 = get_array_length(&ohlcv).as_i64().unwrap_or_default();
-        let isContract: bool = ohlcvLength == 9;
+        let isContract: bool = self.safe_string(&ohlcv, Value::Int(9), &[]) == Value::Null;
         if isContract {
             return Some(std::sync::Arc::new(vec![self.safe_integer(&ohlcv, Value::Int(7), &[]), self.safe_number(&ohlcv, Value::Int(2), &[]), self.safe_number(&ohlcv, Value::Int(1), &[]), self.safe_number(&ohlcv, Value::Int(0), &[]), self.safe_number(&ohlcv, Value::Int(3), &[]), self.safe_number(&ohlcv, Value::Int(5), &[])]));
         }

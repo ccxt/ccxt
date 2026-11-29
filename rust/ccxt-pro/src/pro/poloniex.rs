@@ -1498,7 +1498,15 @@ impl Poloniex {
                     if (self.safe_string_k(crate::value::KeyRead::key_read(&&previousOrder, "fee"), "cost", &[]) != Value::Null) && (self.safe_number(trade.as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null), Value::Str("cost".into()), &[]) != Value::Null) {
                         let stringOrderCost: Option<String> = self.safe_string_k_opt(crate::value::KeyRead::key_read(&&previousOrder, "fee"), "cost", &[]);
                         let stringTradeCost: Option<String> = self.number_to_string(self.safe_number(trade.as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null), Value::Str("cost".into()), &[]));
-                        if let Some(__d) = &mut previousOrder { if let Value::Dict(__f) = std::sync::Arc::make_mut(__d).entry("fee".to_string()).or_insert(Value::Null) { std::sync::Arc::make_mut(__f).insert("cost".into(), Value::from(crate::precise::Precise::stringAdd(&stringOrderCost, &stringTradeCost))); } }
+                        let __ws_arg_3 = self.safe_dict_k(&previousOrder, "fee", &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]);
+                        { let __be_tmp = self.extend(__ws_arg_3, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("cost".to_string(), crate::precise::Precise::stringAdd(&stringOrderCost, &stringTradeCost));
+    m
+})]); if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("fee".into(), __be_tmp); }; }
                     }
                     let rawState: Option<String> = self.safe_string_k_opt(&order, "state", &[]);
                     let state: Option<String> = self.parse_status(rawState.as_deref());

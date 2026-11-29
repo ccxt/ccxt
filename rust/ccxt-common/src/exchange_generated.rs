@@ -459,7 +459,7 @@ pub trait ExchangeBase:
         self.ids = Value::Null;
         self.markets = None;
         self.markets_by_id = None;
-        self.symbols = Value::from(vec![]).into_list();
+        self.symbols = std::sync::Arc::new(Vec::new());
         self.codes = Value::Null;
         self.currencies = crate::value::Dict::default();
         self.currencies_by_id = None;
@@ -2474,26 +2474,33 @@ pub trait ExchangeBase:
         //
         // createOrder
         if (matches!(&featuresObj, Value::Dict(__d) if __d.contains_key("createOrder"))) {
-            let mut createOrder: Value = self.extend(Value::Map({
+            let mut createOrder: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[featuresObj.as_map().and_then(|__m| __m.get("createOrder")).cloned().unwrap_or(Value::Null)]);
             let mut value: Option<crate::value::Dict> = self.safe_dict_k_o(&createOrder, "attachedStopLossTakeProfit");
-            if let Value::Dict(__rda) = &mut createOrder { std::sync::Arc::make_mut(__rda).insert("stopLoss".to_string(), value.clone().map_or(Value::Null, Value::Dict)); }
-            if let Value::Dict(__rda) = &mut createOrder { std::sync::Arc::make_mut(__rda).insert("takeProfit".to_string(), value.map_or(Value::Null, Value::Dict)); }
+            std::sync::Arc::make_mut(&mut createOrder).insert("stopLoss".into(), value.clone().map_or(Value::Null, Value::Dict));
+            std::sync::Arc::make_mut(&mut createOrder).insert("takeProfit".into(), value.map_or(Value::Null, Value::Dict));
             if (marketType.as_str() == Some("spot")) {
                 // default 'hedged': false
-                if let Value::Dict(__rda) = &mut createOrder { std::sync::Arc::make_mut(__rda).insert("hedged".to_string(), Value::Bool(false)); }
+                std::sync::Arc::make_mut(&mut createOrder).insert("hedged".into(), Value::Bool(false));
                 // default 'leverage': false
-                if !(createOrder.as_map().is_some_and(|__m| __m.contains_key("leverage"))) {
-                    if let Value::Dict(__rda) = &mut createOrder { std::sync::Arc::make_mut(__rda).insert("leverage".to_string(), Value::Bool(false)); }
+                if !(createOrder.contains_key("leverage")) {
+                    std::sync::Arc::make_mut(&mut createOrder).insert("leverage".into(), Value::Bool(false));
                 }
             }
             // default 'GTC' to true
-            if (self.safe_bool(createOrder.as_map().and_then(|__m| __m.get("timeInForce")).cloned().unwrap_or(Value::Null), Value::Str("GTC".into()), &[]) == Value::Null) {
-                if let Value::Dict(__rda) = &mut createOrder { if let Value::Dict(__rdb) = std::sync::Arc::make_mut(__rda).entry("timeInForce".to_string()).or_insert(Value::Null) { std::sync::Arc::make_mut(__rdb).insert("GTC".to_string(), Value::Bool(true)); } }
+            if (self.safe_bool_k(crate::value::KeyRead::key_read(&&createOrder, "timeInForce"), "GTC", &[]) == Value::Null) {
+                { let __be_tmp = self.extend(self.safe_dict_k(&createOrder, "timeInForce", &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]), &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("GTC".to_string(), Value::Bool(true));
+    m
+})]); std::sync::Arc::make_mut(&mut createOrder).insert("timeInForce".into(), __be_tmp); }
             }
-            add_element_to_object(&mut featuresObj, &Value::Str("createOrder".into()), createOrder);
+            add_element_to_object(&mut featuresObj, &Value::Str("createOrder".into()), Value::Dict(createOrder));
         }
         // other methods
         let keys: Vec<Value> = Value::Array(featuresObj.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -10366,7 +10373,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                 let mut i: i64 = 0;
                 let mut __for_first_179: bool = true;
                 while { if !__for_first_179 { i += 1; } __for_first_179 = false; i < (symbolsAndTimeframes.len() as i64) } {
-                let symbolAndTimeFrame: crate::value::List = symbolsAndTimeframes.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+                let symbolAndTimeFrame: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let symbol: Option<String> = self.safe_string_opt(&symbolAndTimeFrame, Value::Int(0), &[]);
                 let timeframe: Option<String> = self.safe_string_opt(&symbolAndTimeFrame, Value::Int(1), &[]);
                 if (symbol.is_none()) {

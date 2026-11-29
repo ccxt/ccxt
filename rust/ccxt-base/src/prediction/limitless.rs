@@ -2397,13 +2397,13 @@ impl Limitless {
         let rawBids: crate::value::List = self.safe_list_k_t(&response, "bids");
         let rawAsks: crate::value::List = self.safe_list_k_t(&response, "asks");
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        let mut bidsSource: crate::value::List = Value::from(&rawAsks).into_list();
+        let mut bidsSource: crate::value::List = std::sync::Arc::clone(&rawAsks);
         if isYes {
-            bidsSource = Value::from(&rawBids).into_list();
+            bidsSource = std::sync::Arc::clone(&rawBids);
         }
-        let mut asksSource: crate::value::List = Value::from(&rawBids).into_list();
+        let mut asksSource: crate::value::List = std::sync::Arc::clone(&rawBids);
         if isYes {
-            asksSource = Value::from(&rawAsks).into_list();
+            asksSource = std::sync::Arc::clone(&rawAsks);
         }
         let mut bids: Vec<Value> = Vec::new();
         let mut asks: Vec<Value> = Vec::new();
@@ -2486,7 +2486,7 @@ impl Limitless {
         m.insert("interval".to_string(), Value::from(interval));
     m
 }), &[&params]);
-        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.limitless_public_get_markets_slug_historical_price(&[&__ws_arg_21]).await { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
+        let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.limitless_public_get_markets_slug_historical_price(&[&__ws_arg_21]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         //
         //     {
         //         "data": [

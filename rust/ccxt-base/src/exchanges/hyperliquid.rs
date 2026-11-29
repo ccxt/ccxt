@@ -6438,8 +6438,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             let mut strAmount: Option<String> = self.number_to_string(&amount);
             let vaultAddressRaw: Option<String> = self.safe_string2_opt(&params, Value::Str("vaultAddress".into()), Value::Str("subAccountAddress".into()), &[]);
-            if (vaultAddressRaw.is_some()) {
-                strAmount = Some(format!("{}{}", Value::Str(format!("{}{}", strAmount.as_deref().unwrap_or("null"), " subaccount:").into()), self.format_vault_address(vaultAddressRaw.as_deref()).map(Value::from).unwrap_or(Value::Null)));
+            let vaultAddressFormatted: Option<String> = self.format_vault_address(vaultAddressRaw.as_deref());
+            if (vaultAddressFormatted.is_some()) {
+                strAmount = Some(format!("{}{}", Value::Str(format!("{}{}", strAmount.as_deref().unwrap_or("null"), " subaccount:").into()), vaultAddressFormatted.as_deref().unwrap_or("null")));
             }
             let strAmountFinal: Option<String> = strAmount; // java req
             let toPerp: bool = (toAccount.as_str() == Some("perp")) || (toAccount.as_str() == Some("swap"));

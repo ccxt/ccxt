@@ -1635,7 +1635,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < symbolsAndTimeframesLength } {
-            let current: crate::value::List = symbolsAndTimeframes.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let current: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let currentTimeframe: String = self.safe_string(&current, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let resolution: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(currentTimeframe.as_str()), &[&currentTimeframe]);
             let mut market: crate::types::Market = (match self.market((self.safe_string(&current, Value::Int(0), &[])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -1720,7 +1720,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < symbolsAndTimeframesLength } {
-            let current: crate::value::List = symbolsAndTimeframes.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let current: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let timeframe: String = self.safe_string(&current, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let resolution: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(timeframe.as_str()), &[&timeframe]);
             let mut market: crate::types::Market = (match self.market((self.safe_string(&current, Value::Int(0), &[])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -2371,10 +2371,7 @@ impl Coinbaseinternational {
         //         }
         //     }
         //
-        let result: Option<crate::value::Dict> = (match message.get("result") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) }).into_opt_dict();
+        let result: Option<crate::value::Dict> = Some(if let Some(Value::Dict(__m)) = message.get("result") { std::sync::Arc::clone(__m) } else { Default::default() });
         let expiresIn: i64 = self.safe_integer_k(&result, "expires_in", &[Value::Int(900)]).as_i64().unwrap_or(900);
         let ratio: Option<f64> = self.safe_number_k(&self.options, "wsAuthRefreshRatio", &[]).as_f64();
         let refreshRatio: f64 = ratio.unwrap_or(0.8);
@@ -2911,7 +2908,7 @@ impl Coinbaseinternational {
 }));
         let paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchBalanceWs", &[&params]);
         let result: Value = self.request_ws(Value::Str("private/get_account_summaries".into()), &[&Value::Dict(paramsResolved), &Value::Bool(true)]).await;
-        let summaries: crate::value::List = self.safe_list_k_t(&result, "summaries");
+        let summaries: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&result, "summaries"));
         let mut balance: Value = Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("info".to_string(), result);
@@ -2922,10 +2919,8 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_21: bool = true;
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < summariesLength } {
-            balance = self.deep_extend(balance, &[Value::Dict(self.parent.parse_balance_list(summaries.get(i as usize).cloned().unwrap_or(Value::Null), Value::from(vec![self.safe_dict(&summaries, Value::Int(i), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})])])))]);
+            let summary: crate::value::Dict = summaries.get(i as usize).cloned().unwrap_or_default();
+            balance = self.deep_extend(balance, &[Value::Dict(self.parent.parse_balance_list(&summary, Value::from(vec![Value::from(&summary)])))]);
         }
         }
         return Value::Dict(self.safe_balance(balance));

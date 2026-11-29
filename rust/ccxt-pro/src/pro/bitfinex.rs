@@ -1134,14 +1134,26 @@ impl Bitfinex {
             let bid: Option<crate::value::List> = self.safe_list_o(&bids, Value::Int(i));
             let ask: Option<crate::value::List> = self.safe_list_o(&asks, Value::Int(i));
             if (bid.is_some()) {
-                stringArray.push(Value::from(self.number_to_string(self.safe_number(&bid, Value::from(idToCheck), &[]))));
-                stringArray.push(Value::from(self.number_to_string(self.safe_number(&bid, Value::Int(1), &[]))));
+                let bidId: Option<String> = self.number_to_string(self.safe_number(&bid, Value::from(idToCheck), &[]));
+                if (bidId.is_some()) {
+                    stringArray.push(bidId.map(Value::from).unwrap_or(Value::Null));
+                }
+                let bidAmount: Option<String> = self.number_to_string(self.safe_number(&bid, Value::Int(1), &[]));
+                if (bidAmount.is_some()) {
+                    stringArray.push(bidAmount.map(Value::from).unwrap_or(Value::Null));
+                }
             }
             if (ask.is_some()) {
-                stringArray.push(Value::from(self.number_to_string(self.safe_number(&ask, Value::from(idToCheck), &[]))));
+                let askId: Option<String> = self.number_to_string(self.safe_number(&ask, Value::from(idToCheck), &[]));
+                if (askId.is_some()) {
+                    stringArray.push(askId.map(Value::from).unwrap_or(Value::Null));
+                }
                 let aski1: Option<f64> = self.safe_number(&ask, Value::Int(1), &[]).as_f64();
                 if (aski1.is_some()) {
-                    stringArray.push(Value::from(self.number_to_string(Value::from((if let Some(__v) = aski1 { Some(-__v) } else { None })))));
+                    let askAmount: Option<String> = self.number_to_string(Value::from((if let Some(__v) = aski1 { Some(-__v) } else { None })));
+                    if (askAmount.is_some()) {
+                        stringArray.push(askAmount.map(Value::from).unwrap_or(Value::Null));
+                    }
                 }
             }
         }

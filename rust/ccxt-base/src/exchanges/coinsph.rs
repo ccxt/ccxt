@@ -1658,7 +1658,7 @@ impl Coinsph {
                                 let mut i: i64 = 0;
                 let mut __for_first_1: bool = true;
                 while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (byNumberOfSymbols.len() as i64) } {
-                let entry: crate::value::List = byNumberOfSymbols.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+                let entry: crate::value::List = (if let Some(Value::Arr(__l)) = byNumberOfSymbols.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let threshold: Option<i64> = self.safe_integer(&entry, Value::Int(0), &[]).as_i64();
                 if (threshold.is_some()) && (threshold.is_some() && Some(symbolsAmount) >= threshold) {
                     return self.safe_integer(&entry, Value::Int(1), &[]);
@@ -1671,7 +1671,7 @@ impl Coinsph {
                                 let mut i: i64 = 0;
                 let mut __for_first_2: bool = true;
                 while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (byLimit.len() as i64) } {
-                let entry: crate::value::List = byLimit.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+                let entry: crate::value::List = (if let Some(Value::Arr(__l)) = byLimit.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let threshold: Option<i64> = self.safe_integer(&entry, Value::Int(0), &[]).as_i64();
                 if (threshold.is_some()) && (limit.is_some() && threshold.is_some() && limit >= threshold) {
                     return self.safe_integer(&entry, Value::Int(1), &[]);

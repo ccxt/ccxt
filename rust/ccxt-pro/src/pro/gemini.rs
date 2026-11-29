@@ -642,7 +642,7 @@ impl Gemini {
                                 let mut i: i64 = 0;
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (changes.len() as i64) } {
-                let delta: crate::value::List = changes.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+                let delta: crate::value::List = (if let Some(Value::Arr(__l)) = changes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let bidAsk: Value = Value::from(vec![self.safe_number(&delta, Value::Int(1), &[]), self.safe_number(&delta, Value::Int(2), &[])]);
                 if (self.safe_string(&delta, Value::Int(0), &[]).as_str() == Some("buy")) {
                     bidsSnapshot.push(bidAsk);
@@ -665,7 +665,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (changes.len() as i64) } {
-            let delta: crate::value::List = changes.get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let delta: crate::value::List = (if let Some(Value::Arr(__l)) = changes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let price: Option<f64> = self.safe_number(&delta, Value::Int(1), &[]).as_f64();
             let size: Option<f64> = self.safe_number(&delta, Value::Int(2), &[]).as_f64();
             if (self.safe_string(&delta, Value::Int(0), &[]).as_str() == Some("buy")) {
