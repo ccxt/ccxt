@@ -11702,6 +11702,9 @@ ${caseStatements.join('\n')}
                     const expr = returns[r].replace (/^[ \t]*return[ \t]+/, '');
                     const indent = returns[r].substring (0, returns[r].length - returns[r].trimStart ().length);
                     if (expr.trim () === 'nil') { continue; } // an absent result is already the nil *string
+                    // the base accessor forwarded whole already answers that *string
+                    const forwarded = new RegExp ('^(?:base|this\\.Exchange)\\.' + names[i] + '\\(').exec (expr.trim ());
+                    if ((forwarded !== null) && (goCallArgsSpanningText (expr.trim (), forwarded[0].length - 1) !== undefined)) { continue; }
                     wrapped = wrapped.replace (returns[r], indent + 'return SafeStringPtr(' + expr + ')');
                 }
                 // keep the printer's own signature spacing and swap only the result type
