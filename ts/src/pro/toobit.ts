@@ -325,7 +325,7 @@ export default class toobit extends toobitRest {
             if (selectedTimeframe !== '' && selectedTimeframe !== rawTimeframe) {
                 throw new NotSupported (this.id + ' watchOHLCVForSymbols() only supports a single timeframe for all symbols');
             } else {
-                selectedTimeframe = rawTimeframe;
+                selectedTimeframe = this.safeString (timeframes, unfiedTimeframe, unfiedTimeframe);
             }
             marketIds.push (marketId);
             messageHashes.push ('ohlcv::' + symbolStr + '::' + unfiedTimeframe);
