@@ -949,7 +949,7 @@ export default class bingx extends bingxRest {
             'interval': rawTimeframe,
             'params': paramsSubType,
         };
-        const result = await this.watch (url, messageHash, this.extend (request, paramsSubType), subscriptionHash, subscriptionArgs);
+        const result: List = await this.watch (url, messageHash, this.extend (request, paramsSubType), subscriptionHash, subscriptionArgs);
         const ohlcv = result[2];
         let limitResolved: Int = limit;
         if (this.newUpdates) {

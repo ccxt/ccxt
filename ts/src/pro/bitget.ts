@@ -5,7 +5,7 @@ import bitgetRest from '../bitget.js';
 import { AuthenticationError, BadRequest, ArgumentsRequired, ChecksumError, ExchangeError, RateLimitExceeded, UnsubscribeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -1033,13 +1033,13 @@ export default class bitget extends bitgetRest {
                 const payloadArray: string[] = [];
                 for (let i = 0; i < 25; i++) {
                     if (i < bidsLength) {
-                        const bidLevel = storedBids[i];
+                        const bidLevel: List = storedBids[i];
                         const bidParts = bidLevel[2];
                         payloadArray.push (this.safeString (bidParts, 0, ''));
                         payloadArray.push (this.safeString (bidParts, 1, ''));
                     }
                     if (i < asksLength) {
-                        const askLevel = storedAsks[i];
+                        const askLevel: List = storedAsks[i];
                         const askParts = askLevel[2];
                         payloadArray.push (this.safeString (askParts, 0, ''));
                         payloadArray.push (this.safeString (askParts, 1, ''));
