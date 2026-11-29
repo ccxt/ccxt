@@ -253,6 +253,8 @@ class independentreserve(ccxt.async_support.independentreserve):
         digits = padded.replace('.', '')
         # remove leading zeros
         result = self.number_to_string(self.parse_number(digits))
+        if result is None:
+            return ''
         return result
 
     def handle_delta(self, bookside: object, delta: object):

@@ -4158,7 +4158,7 @@ class BaseExchange(object):
                     direction = 'in'
         fee = self.safe_value(entry, 'fee')
         if fee is not None:
-            fee['cost'] = self.safe_number(fee, 'cost')
+            fee = self.parse_fee_numeric(fee)
         timestamp = self.safe_integer(entry, 'timestamp')
         info = self.safe_dict(entry, 'info', {})
         return {
@@ -4608,19 +4608,16 @@ class BaseExchange(object):
             if reducedFees is None:
                 reducedFees = []
             reducedLength = len(reducedFees)
+            numericFees = []
             for i in range(0, reducedLength):
-                reducedFees[i] = self.parse_fee_numeric(reducedFees[i])
+                numericFees.append(self.parse_fee_numeric(reducedFees[i]))
             if not parseFee and (reducedLength == 0):
                 # copy fee to avoid modification by reference
-                feeCopy = self.deep_extend(fee)
-                feeCopy['cost'] = self.safe_number(feeCopy, 'cost')
-                if 'rate' in feeCopy:
-                    feeCopy['rate'] = self.safe_number(feeCopy, 'rate')
-                orderDict['fees'] = [feeCopy]
+                orderDict['fees'] = [self.parse_fee_numeric(fee)]
             else:
-                orderDict['fees'] = reducedFees
+                orderDict['fees'] = numericFees
             if parseFee and (reducedLength == 1):
-                orderDict['fee'] = reducedFees[0]
+                orderDict['fee'] = self.parse_fee_numeric(reducedFees[0])
         if amount is None:
             # ensure amount = filled + remaining
             if filled is not None and remaining is not None:
@@ -4677,10 +4674,9 @@ class BaseExchange(object):
         if emptyPrice and (orderType == 'market'):
             price = average
         # we have trades with string values at this point so we will mutate them
+        numericTrades = []
         for i in range(0, len(trades)):
-            entry = self.safe_dict(trades, i)
-            if entry is None:
-                continue
+            entry = self.extend({}, self.safe_dict(trades, i, {}))
             entry['amount'] = self.safe_number(entry, 'amount')
             entry['price'] = self.safe_number(entry, 'price')
             entry['cost'] = self.safe_number(entry, 'cost')
@@ -4693,6 +4689,8 @@ class BaseExchange(object):
                 entryFees[j]['cost'] = self.safe_number(entryFees[j], 'cost')
             entry['fees'] = entryFees
             entry['fee'] = tradeFee
+            numericTrades.append(entry)
+        trades = numericTrades
         timeInForce = self.safe_string(orderDict, 'timeInForce')
         postOnly = self.safe_value(orderDict, 'postOnly')
         # timeInForceHandling
@@ -7807,9 +7805,7 @@ class BaseExchange(object):
                     raise NullResponse(self.id + ' fetchPaginatedCallCursor() returned empty response')
                 responseLength = len(response)
                 if self.verbose:
-                    cursorString = ''
-                    if cursorValue is not None:
-                        cursorString = str(cursorValue)
+                    cursorString = self.safe_string(paramsOmitted, cursorSent, '')
                     cursorMessage = 'Cursor pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
                     self.log(cursorMessage)
                 if responseLength == 0:
@@ -8014,7 +8010,8 @@ class BaseExchange(object):
             currency = self.safe_currency(currencyId)
             marketId = None if (symbolKey is None) else self.safe_string(response[i], symbolKey)
             market = self.safe_market(marketId, None, None, 'option')
-            optionStructures[market['symbol']] = self.parse_option(self.safe_dict(response, i, {}), currency, market)
+            optionSymbol = self.safe_string(market, 'symbol', '')
+            optionStructures[optionSymbol] = self.parse_option(self.safe_dict(response, i, {}), currency, market)
         return optionStructures
 
     def parse_margin_modes(self, response: list[object], symbols: Strings = None, symbolKey: Str = None, marketType: MarketType | None = None):
@@ -8025,7 +8022,8 @@ class BaseExchange(object):
             marketId = None if (symbolKey is None) else self.safe_string(info, symbolKey)
             market = self.safe_market(marketId, None, None, marketTypeResolved)
             if (symbols is None) or self.in_array(market['symbol'], symbols):
-                marginModeStructures[market['symbol']] = self.parse_margin_mode(self.safe_dict(response, i, {}), market)
+                marginModeSymbol = self.safe_string(market, 'symbol', '')
+                marginModeStructures[marginModeSymbol] = self.parse_margin_mode(self.safe_dict(response, i, {}), market)
         return marginModeStructures
 
     def parse_margin_mode(self, marginMode: dict, market: Market = None):
@@ -8039,7 +8037,8 @@ class BaseExchange(object):
             marketId = None if (symbolKey is None) else self.safe_string(info, symbolKey)
             market = self.safe_market(marketId, None, None, marketTypeResolved)
             if (symbols is None) or self.in_array(market['symbol'], symbols):
-                leverageStructures[market['symbol']] = self.parse_leverage(self.extend({}, info), market)
+                leverageSymbol = self.safe_string(market, 'symbol', '')
+                leverageStructures[leverageSymbol] = self.parse_leverage(self.extend({}, info), market)
         return leverageStructures
 
     def parse_leverage(self, leverage: dict, market: Market = None):

@@ -975,13 +975,10 @@ class polymarket(PredictionExchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())')
         # batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         await self.load_outcomes(outcomes)
-        targets = []
-        for oi in range(0, len(outcomes)):
-            targets.append(outcomes[oi])
         outcomesByTokenId = {}
         tokenIds = []
-        for i in range(0, len(targets)):
-            outcomeObj = self.outcome(targets[i])
+        for i in range(0, len(outcomes)):
+            outcomeObj = self.outcome(outcomes[i])
             tokenId = self.safe_string(outcomeObj, 'outcomeId')
             if (tokenId is not None) and not (tokenId in outcomesByTokenId):
                 outcomesByTokenId[tokenId] = outcomeObj
@@ -2815,7 +2812,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         for j in range(0, len(rawAsks)):
             a = self.safe_dict(rawAsks, j)
             asks.append([self.safe_number(a, 'price'), self.safe_number(a, 'size')])
-        outcomeObj = self.safe_outcome(outcome)
+        outcomeObj = self.safe_outcome(tokenId)
         orderbook.reset({
             'bids': bids,
             'asks': asks,

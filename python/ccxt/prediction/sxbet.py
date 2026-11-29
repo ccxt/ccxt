@@ -1151,11 +1151,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
         orderId = self.safe_string_2(order, 'id', 'orderId')
         marketHash = self.safe_string(order, 'marketHash', '')
         isBettingOutcomeOne = self.safe_bool(order, 'isBettingOutcomeOne', True)
-        outcomeId = None
-        if isBettingOutcomeOne:
-            outcomeId = marketHash
-        else:
-            outcomeId = (marketHash + '-2')
+        outcomeSuffix = ''
+        if not isBettingOutcomeOne:
+            outcomeSuffix = '-2'
+        outcomeId = marketHash + outcomeSuffix
         outcomeObj = self.safe_outcome(outcomeId, market)
         oneDenom = '100000000000000000000'
         usdcDecimals = '1000000'
@@ -1374,11 +1373,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
         #
         marketHash = self.safe_string(fill, 'marketHash', '')
         isBettingOutcomeOne = self.safe_bool(fill, 'isBettingOutcomeOne', True)
-        outcomeId = None
-        if isBettingOutcomeOne:
-            outcomeId = marketHash
-        else:
-            outcomeId = (marketHash + '-2')
+        outcomeSuffix = ''
+        if not isBettingOutcomeOne:
+            outcomeSuffix = '-2'
+        outcomeId = marketHash + outcomeSuffix
         outcomeObj = self.safe_outcome(outcomeId, market)
         oneDenom = '100000000000000000000'
         usdcDecimals = '1000000'
@@ -1511,11 +1509,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
         #
         marketHash = self.safe_string(raw, 'marketHash', '')
         isOutcomeOneMaxWin = self.safe_bool(raw, 'isOutcomeOneMaxWin', True)
-        outcomeId = None
-        if isOutcomeOneMaxWin:
-            outcomeId = marketHash
-        else:
-            outcomeId = (marketHash + '-2')
+        outcomeSuffix = ''
+        if not isOutcomeOneMaxWin:
+            outcomeSuffix = '-2'
+        outcomeId = marketHash + outcomeSuffix
         outcomeObj = self.safe_outcome(outcomeId)
         oneDenom = '100000000000000000000'
         usdcDecimals = '1000000'
@@ -1605,11 +1602,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
         #
         marketHash = self.safe_string(trade, 'marketHash', '')
         isBettingOutcomeOne = self.safe_bool(trade, 'isBettingOutcomeOne', True)
-        outcomeId = None
-        if isBettingOutcomeOne:
-            outcomeId = marketHash
-        else:
-            outcomeId = (marketHash + '-2')
+        outcomeSuffix = ''
+        if not isBettingOutcomeOne:
+            outcomeSuffix = '-2'
+        outcomeId = marketHash + outcomeSuffix
         outcomeObj = self.safe_outcome(outcomeId, market)
         settlement = self.safe_dict(trade, 'settlement', {})
         winner = self.safe_integer(settlement, 'outcome')
@@ -2303,11 +2299,10 @@ class sxbet(PredictionExchange, ImplicitAPI):
         """
         marketHash = self.safe_string(trade, 'marketHash', '')
         isBettingOutcomeOne = self.safe_bool(trade, 'isBettingOutcomeOne', True)
-        outcomeId = None
-        if isBettingOutcomeOne:
-            outcomeId = marketHash
-        else:
-            outcomeId = (marketHash + '-2')
+        outcomeSuffix = ''
+        if not isBettingOutcomeOne:
+            outcomeSuffix = '-2'
+        outcomeId = marketHash + outcomeSuffix
         outcomeObj = self.safe_outcome(outcomeId)
         oneDenom = '100000000000000000000'
         usdcDecimals = '1000000'

@@ -964,7 +964,8 @@ class pacifica(Exchange, ImplicitAPI):
         #   "error": null,
         #   "code": null
         # }
-        return self.parse_account_settings(self.safe_list(response, 'data', []))
+        settings = self.safe_list(response, 'data', [])
+        return self.parse_account_settings(settings)
 
     def load_account_settings(self, refresh: bool = False, params: dict = {}):
         settings = self.handle_option('loadAccountSettings', 'settings')

@@ -1623,9 +1623,7 @@ class BaseExchange(SyncExchange):
                     raise NullResponse(self.id + ' fetchPaginatedCallCursor() returned empty response')
                 responseLength = len(response)
                 if self.verbose:
-                    cursorString = ''
-                    if cursorValue is not None:
-                        cursorString = str(cursorValue)
+                    cursorString = self.safe_string(paramsOmitted, cursorSent, '')
                     cursorMessage = 'Cursor pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
                     self.log(cursorMessage)
                 if responseLength == 0:

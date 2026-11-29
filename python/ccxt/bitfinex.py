@@ -3354,7 +3354,8 @@ class bitfinex(Exchange, ImplicitAPI):
         for i in range(0, len(interestRows)):
             interestSymbol = self.safe_symbol(self.safe_string(self.safe_list(interestRows, i, []), 0), None, None, 'swap')
             if interestSymbol is not None:
-                openInterests[interestSymbol] = self.parse_open_interest_row(self.safe_list(interestRows, i, []))
+                interestRow = self.safe_list(interestRows, i, [])
+                openInterests[interestSymbol] = self.parse_open_interest_row(interestRow)
         return self.index_by(self.filter_by_array(openInterests, 'symbol', symbolsNormalized, False), 'symbol')
 
     def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
@@ -3469,7 +3470,8 @@ class bitfinex(Exchange, ImplicitAPI):
         interests = []
         historyRows = self.to_array(response)
         for i in range(0, len(historyRows)):
-            interests.append(self.parse_open_interest_row(self.safe_list(historyRows, i, []), market))
+            historyRow = self.safe_list(historyRows, i, [])
+            interests.append(self.parse_open_interest_row(historyRow, market))
         sortedInterests = self.sort_by(interests, 'timestamp')
         return self.filter_by_symbol_since_limit(sortedInterests, self.safe_string(market, 'symbol'), since, limit)
 

@@ -4432,11 +4432,13 @@ class bybit(Exchange, ImplicitAPI):
         retInfo = self.safe_dict(response, 'retExtInfo', {})
         codes = self.safe_list(retInfo, 'list', [])
         # extend the error with the unsuccessful orders
-        for i in range(0, len(codes)):
-            code = codes[i]
-            retCode = self.safe_integer(code, 'code')
+        rows = []
+        for i in range(0, len(data)):
+            retCode = self.safe_integer(self.safe_dict(codes, i), 'code')
             if retCode != 0:
-                data[i] = self.extend(data[i], code)
+                rows.append(self.extend(data[i], self.safe_dict(codes, i, {})))
+            else:
+                rows.append(data[i])
         #
         # {
         #     "retCode":0,
@@ -4474,7 +4476,7 @@ class bybit(Exchange, ImplicitAPI):
         #     "time":1698075516029
         # }
         #
-        return self.parse_orders(data)
+        return self.parse_orders(rows)
 
     def edit_order_request(self, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -4636,11 +4638,13 @@ class bybit(Exchange, ImplicitAPI):
         retInfo = self.safe_dict(response, 'retExtInfo', {})
         codes = self.safe_list(retInfo, 'list', [])
         # extend the error with the unsuccessful orders
-        for i in range(0, len(codes)):
-            code = codes[i]
-            retCode = self.safe_integer(code, 'code')
+        rows = []
+        for i in range(0, len(data)):
+            retCode = self.safe_integer(self.safe_dict(codes, i), 'code')
             if retCode != 0:
-                data[i] = self.extend(data[i], code)
+                rows.append(self.extend(data[i], self.safe_dict(codes, i, {})))
+            else:
+                rows.append(data[i])
         #
         # {
         #     "retCode": 0,
@@ -4676,7 +4680,7 @@ class bybit(Exchange, ImplicitAPI):
         #     "time": 1672222808060
         # }
         #
-        return self.parse_orders(data)
+        return self.parse_orders(rows)
 
     def cancel_order_request(self, id: str, symbol: Str = None, params: dict = {}) -> dict:
         market = self.market(symbol)

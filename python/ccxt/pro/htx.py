@@ -544,7 +544,8 @@ class htx(ccxt.async_support.htx):
                 return
             snapshot['nonce'] = nonce
             snapshotTimestamp = self.safe_integer(message, 'ts')
-            subscription['lastTimestamp'] = snapshotTimestamp
+            if snapshotTimestamp is not None:
+                subscription['lastTimestamp'] = snapshotTimestamp
             snapshotLimit = self.safe_integer(subscription, 'limit')
             snapshotOrderBook = self.order_book(snapshot, snapshotLimit)
             client.resolve(snapshotOrderBook, id)

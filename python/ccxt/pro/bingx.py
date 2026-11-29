@@ -1161,6 +1161,8 @@ class bingx(ccxt.async_support.bingx):
             messageHash = '::' + ','.join(symbolsNormalized)
         type, paramsMarketType = self.handle_market_type_and_params('watchPositions', market, params, 'swap')
         subType, paramsSubType = self.handle_sub_type_and_params('watchPositions', market, paramsMarketType, 'linear')
+        if type is None:
+            raise NotSupported(self.id + ' watchPositions could not resolve the market type')
         if type == 'spot':
             raise NotSupported(self.id + ' watchPositions is not supported for spot markets')
         if subType == 'inverse':

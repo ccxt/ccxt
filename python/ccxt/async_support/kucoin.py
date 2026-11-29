@@ -5370,12 +5370,9 @@ class kucoin(Exchange, ImplicitAPI):
             paramsContract = self.extend(paramsPaginate, {'paginate': False, 'uta': False})
             if symbol is None:
                 paramsContract = self.extend(paramsContract, {'type': 'contract'})
-            paginatedMethods = {
-                'active': 'fetchOpenOrders',
-                'open': 'fetchOpenOrders',
-            }
-            paginatedMethod = self.safe_string(paginatedMethods, status, 'fetchClosedOrders')
-            return await self.fetch_paginated_call_dynamic(paginatedMethod, symbol, since, limit, paramsContract)
+            if (status == 'active') or (status == 'open'):
+                return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsContract)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsContract)
         trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
         until = self.safe_integer(paramsPaginate, 'until')
         paramsOmitted = self.omit(paramsPaginate, ['stop', 'until', 'trigger'])
@@ -5481,7 +5478,13 @@ class kucoin(Exchange, ImplicitAPI):
         maxLimit = 200
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrdersByStatus', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOrdersByStatus', symbol, since, limit, paramsPaginate, maxLimit)
+            # paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            paramsUtaPaginate = self.extend(paramsPaginate, {'paginate': False, 'uta': True})
+            if symbol is None:
+                paramsUtaPaginate = self.extend(paramsUtaPaginate, {'type': self.safe_string(paramsPaginate, 'marketType')})
+            if (status == 'active') or (status == 'open'):
+                return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsUtaPaginate, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsUtaPaginate, maxLimit)
         accountMode = 'unified'
         accountModeOption, paramsAccountMode = self.handle_option_string_and_params(paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', accountMode)
         request = {

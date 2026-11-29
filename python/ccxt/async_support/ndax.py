@@ -676,7 +676,7 @@ class ndax(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_order_book(self, orderbook: object, symbol: object, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2):
+    def parse_order_book(self, orderbook: list[object], symbol: object, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2):
         nonce = self.safe_integer(self.safe_list(orderbook, 0), 0)
         latestTimestamp = self.safe_integer([timestamp], 0)
         result = {

@@ -3238,12 +3238,12 @@ class myriad(PredictionExchange, ImplicitAPI):
         seenChannels = {}
         resolvedSymbols = []
         for i in range(0, symbolsLength):
-            outcomeObj = self.outcome(self.safe_string(outcomes, i, ''))
+            outcomeObj = self.outcome(outcomes[i])
             info = self.safe_dict(outcomeObj, 'info', {})
             networkId = self.safe_string(info, 'networkId', '')
             marketId = self.safe_string(info, 'marketId', '')
             channel = 'prices:' + networkId + ':' + marketId
-            resolvedSymbols.append(self.safe_outcome_symbol(self.safe_string(outcomes, i, ''), outcomeObj))
+            resolvedSymbols.append(self.safe_outcome_symbol(outcomes[i], outcomeObj))
             if not (channel in seenChannels):
                 seenChannels[channel] = True
                 requestId = self.request_id(url)

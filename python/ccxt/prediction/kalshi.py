@@ -1522,11 +1522,9 @@ class kalshi(PredictionExchange, ImplicitAPI):
             heldLabel = 'YES'
         tickerMissing = (ticker is None)
         useHeldYesTicker = (heldYes or tickerMissing)
-        heldTicker = None
-        if useHeldYesTicker:
-            heldTicker = ticker
-        else:
-            heldTicker = (ticker + '-NO')
+        heldTicker = ticker
+        if not useHeldYesTicker:
+            heldTicker = self.safe_string(settlement, 'ticker', '') + '-NO'
         mkt = self.safe_outcome(heldTicker, market)
         # which leg won; market_result is yes or no
         marketResult = self.safe_string_upper(settlement, 'market_result')

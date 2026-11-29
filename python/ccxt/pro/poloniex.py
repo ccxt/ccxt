@@ -649,8 +649,12 @@ class poloniex(ccxt.async_support.poloniex):
                 self.balance[key] = response[key]
         if not ('info' in self.balance):
             self.balance['info'] = response['info']
-            self.balance['timestamp'] = self.safe_integer(response, 'timestamp')
-            self.balance['datetime'] = self.safe_string(response, 'datetime')
+            snapshotTimestamp = self.safe_integer(response, 'timestamp')
+            if snapshotTimestamp is not None:
+                self.balance['timestamp'] = snapshotTimestamp
+            snapshotDatetime = self.safe_string(response, 'datetime')
+            if snapshotDatetime is not None:
+                self.balance['datetime'] = snapshotDatetime
         self.balance = self.safe_balance(self.balance)
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
