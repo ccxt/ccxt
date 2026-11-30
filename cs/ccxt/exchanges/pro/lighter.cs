@@ -654,7 +654,9 @@ public partial class lighter : ccxt.lighter
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
-            stored = new ArrayCache(limit);
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            stored = new ArrayCacheBySymbolById(limit);
             this.trades[(string)symbol] = stored;
         }
         int dataLength = data.Count;
@@ -692,7 +694,12 @@ public partial class lighter : ccxt.lighter
         };
         string? messageHash = this.getMessageHash("trade", this.safeString(market, "symbol"));
         object trades = await this.subscribePublic(messageHash, this.extend(request, parameters));
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limit, "timestamp", true));
+        Int64? limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, this.safeString(market, "symbol"), limit));
+        }
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
     }
 
     /**

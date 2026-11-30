@@ -8180,7 +8180,7 @@ public partial class BaseExchange
                 }
             }
         }
-        // client.resolve(true, unsubHash);
+        client.resolve(true, unsubHash);
     }
 
     public virtual void cleanCache(object subscription)
