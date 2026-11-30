@@ -584,8 +584,7 @@ export default class coinbaseinternational extends Exchange {
         const isPerpetual = (settlementPeriod === 'perpetual');
         const isFuture = !isPerpetual && (kind.indexOf ('future') >= 0);
         const isOption = (kind.indexOf ('option') >= 0);
-        const comboPosition = kind.indexOf ('combo');
-        const isComboMarket = comboPosition >= 0;
+        const isComboMarket = (kind.indexOf ('combo') >= 0);
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
         const settle = this.safeCurrencyCode (settleId);
