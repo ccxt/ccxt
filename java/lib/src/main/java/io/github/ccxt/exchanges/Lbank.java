@@ -3701,21 +3701,18 @@ public class Lbank extends LbankApi
             if (java.util.Objects.equals(signatureMethod, "RSA"))
             {
                 Boolean cacheSecretAsPem = this.safeBool(this.options, "cacheSecretAsPem", true);
+                String cachedPem = this.safeString(this.options, "pem");
                 String pem = null;
-                if (Boolean.TRUE.equals(cacheSecretAsPem))
+                if (Boolean.TRUE.equals(cacheSecretAsPem) && (!java.util.Objects.equals(cachedPem, null)))
                 {
-                    String cachedPem = this.safeString(this.options, "pem");
-                    if (java.util.Objects.equals(cachedPem, null))
-                    {
-                        pem = this.convertSecretToPem(this.encode(this.secret));
-                        this.options.put("pem", pem);
-                    } else
-                    {
-                        pem = cachedPem;
-                    }
+                    pem = cachedPem;
                 } else
                 {
-                    pem = this.convertSecretToPem(this.encode(this.secret));
+                    pem = this.convertSecretToPem((String) (this.secret));
+                    if (Boolean.TRUE.equals(cacheSecretAsPem))
+                    {
+                        this.options.put("pem", pem);
+                    }
                 }
                 sign = rsa(uppercaseHash, pem, sha256());
             } else if (java.util.Objects.equals(signatureMethod, "HmacSHA256"))
@@ -3748,16 +3745,16 @@ public class Lbank extends LbankApi
         }
     }
 
-    public String convertSecretToPem(Object secret)
+    public String convertSecretToPem(String secret)
     {
-        Integer secretLength = (switch ((Object)(secret)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; });
+        Integer secretLength = secret.length();
         Long fullLines = this.parseToInt((((double) secretLength) / ((double) 64)));
         String pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for (var i = 0; ((fullLines != null && i <= fullLines)); i++)
         {
             Long start = (((long) i) * 64L);
             Long end = (start + 64L);
-            pem = (pem + ((this.secret == null ? null : ((String)this.secret).substring((int) Math.min(Math.min(start, ((String)this.secret).length()), Math.min(end < 0 ? ((String)this.secret).length() + end : end, ((String)this.secret).length())), (int) Math.min(end < 0 ? ((String)this.secret).length() + end : end, ((String)this.secret).length()))) + "\n")); // eslint-disable-line
+            pem = (pem + ((secret == null ? null : secret.substring((int) Math.min(Math.min(start, secret.length()), Math.min(end < 0 ? secret.length() + end : end, secret.length())), (int) Math.min(end < 0 ? secret.length() + end : end, secret.length()))) + "\n")); // eslint-disable-line
         }
         return (pem + "-----END PRIVATE KEY-----");
     }
