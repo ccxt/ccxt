@@ -4276,17 +4276,15 @@ func (this *Lbank) Sign(path string, optionalArgs ...any) map[string]any {
 		var sign string = ""
 		if signatureMethod == "RSA" {
 			var cacheSecretAsPem *bool = this.SafeBool(this.Options, "cacheSecretAsPem", true)
+			var cachedPem *string = this.SafeString(this.Options, "pem")
 			var pem any = nil
-			if cacheSecretAsPem != nil && *cacheSecretAsPem {
-				var cachedPem *string = this.SafeString(this.Options, "pem")
-				if cachedPem == nil {
-					pem = this.ConvertSecretToPem(this.Encode(this.Secret))
-					this.Options["pem"] = pem
-				} else {
-					pem = cachedPem
-				}
+			if (cacheSecretAsPem != nil && *cacheSecretAsPem) && (cachedPem != nil) {
+				pem = cachedPem
 			} else {
-				pem = this.ConvertSecretToPem(this.Encode(this.Secret))
+				pem = this.ConvertSecretToPem(this.Secret)
+				if cacheSecretAsPem != nil && *cacheSecretAsPem {
+					this.Options["pem"] = pem
+				}
 			}
 			sign = Rsa(uppercaseHash, pem, sha256)
 		} else if signatureMethod == "HmacSHA256" {
@@ -4321,7 +4319,7 @@ func (this *Lbank) ConvertSecretToPem(secret string) string {
 	for i := 0; int64(i) <= fullLines; i++ {
 		var start int64 = int64(i) * 64
 		var end int64 = start + 64
-		pem += this.Secret[min(start, int64(len(this.Secret))):min(max(end, start), int64(len(this.Secret)))] + "\n" // eslint-disable-line
+		pem += secret[min(start, int64(len(secret))):min(max(end, start), int64(len(secret)))] + "\n" // eslint-disable-line
 	}
 	return pem + "-----END PRIVATE KEY-----"
 }
