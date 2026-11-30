@@ -191,7 +191,9 @@ export default class backpack extends backpackRest {
                     delete this.tickers[symbol];
                 }
             } else {
-                subscriptions[messageHash] = { 'symbol': symbol, 'bidAsk': bidAsk };
+                const added: Dict = {};
+                added[messageHash] = { 'symbol': symbol, 'bidAsk': bidAsk };
+                subscriptions = this.extend (subscriptions, added);
                 messageHashes.push (messageHash);
             }
             client.subscriptions[subscriptionKey] = subscriptions;
