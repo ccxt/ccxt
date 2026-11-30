@@ -142,26 +142,6 @@ func marketValueIsPlain(v any) bool {
 	return true
 }
 
-// ListTyped is MapTyped's slice twin: []any passes through, []string is boxed element-wise,
-// and absent (nil) answers a nil slice.
-func ListTyped(v any) []any {
-	v = derefScalar(v)
-	if v == nil {
-		return nil
-	}
-	if asSlice, ok := v.([]any); ok {
-		return asSlice
-	}
-	if asStrings, ok := v.([]string); ok {
-		out := make([]any, len(asStrings))
-		for i, item := range asStrings {
-			out[i] = item
-		}
-		return out
-	}
-	return nil
-}
-
 func getValue(collection any, key any) any {
 	collection = derefScalar(collection)
 	key = derefScalar(key)
@@ -1882,8 +1862,6 @@ func endpointValue[T any](raw any) T {
 	switch p := any(&out).(type) {
 	case *map[string]any:
 		*p = MapTyped(raw)
-	case *[]any:
-		*p = ListTyped(raw)
 	case *string:
 		if s, ok := derefScalar(raw).(string); ok {
 			*p = s

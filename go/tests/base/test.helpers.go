@@ -724,10 +724,6 @@ func SafeBoolPtr(v any) *bool {
 	return ccxt.SafeBoolPtr(v)
 }
 
-func ListTyped(v any) []any {
-	return ccxt.ListTyped(v)
-}
-
 func GetArgMap(args []any, index int, def map[string]any) map[string]any {
 	return ccxt.GetArgMap(args, index, def)
 }

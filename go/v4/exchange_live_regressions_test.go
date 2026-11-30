@@ -87,7 +87,7 @@ func TestPromiseAllTypedMarketListsConcat(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	promises := ListTyped(r.Value)
+	promises := r.Value
 	first := e.SafeListSlice(promises, 0, []any{})         // bingx form
 	second := ArrayTyped(e.SafeList(promises, 1, []any{})) // hyperliquid / kucoin form
 	all := e.ArrayConcat(first, second)
