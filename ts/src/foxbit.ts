@@ -1617,11 +1617,18 @@ export default class foxbit extends Exchange {
         }
         const response = await this.v3PrivatePostWithdrawals (this.extend (request, paramsNetworkCode));
         // {
-        //     "amount": "2",
+        //     "sn": "WBZYUBF73C4GUU",
+        //     "state": "SUBMITTED",
         //     "currency_symbol": "xrp",
-        //     "network_code": "ripple",
-        //     "destination_address": "0x1234567890123456789012345678",
-        //     "destination_tag": "123456"
+        //     "amount": "2",
+        //     "fee": "0.25",
+        //     "created_at": "2026-10-07T16:45:00.000Z",
+        //     "details_crypto": {
+        //         "transaction_id": null,
+        //         "destination_address": "r00000000000000000000000000000000",
+        //         "destination_tag": "123456",
+        //         "network_code": "ripple"
+        //     }
         // }
         return this.parseTransaction (response);
     }
@@ -1932,8 +1939,9 @@ export default class foxbit extends Exchange {
     }
 
     override parseTransaction (transaction: any, currency: Currency = undefined, since: Int = undefined, limit: Int = undefined): Transaction {
-        const cryptoDetails = this.safeDict (transaction, 'details_crypto');
+        const cryptoDetails = this.safeDict (transaction, 'details_crypto', transaction);
         const address = this.safeString2 (cryptoDetails, 'receiving_address', 'destination_address');
+        const tag = this.safeString (cryptoDetails, 'destination_tag');
         const sn = this.safeString (transaction, 'sn');
         let type = 'withdrawal';
         if (sn !== undefined && sn.startsWith ('D')) {
@@ -1964,12 +1972,12 @@ export default class foxbit extends Exchange {
             'txid': this.safeString (cryptoDetails, 'transaction_id'),
             'timestamp': timestamp,
             'datetime': datetime,
-            'network': this.networkIdToCode (this.safeString (transaction, 'network_code'), currencyCode),
+            'network': this.networkIdToCode (this.safeString (cryptoDetails, 'network_code'), currencyCode),
             'address': address,
             'addressTo': address,
             'addressFrom': undefined,
-            'tag': this.safeString (transaction, 'destination_tag'),
-            'tagTo': this.safeString (transaction, 'destination_tag'),
+            'tag': tag,
+            'tagTo': tag,
             'tagFrom': undefined,
             'type': type,
             'amount': this.parseNumber (amount),
