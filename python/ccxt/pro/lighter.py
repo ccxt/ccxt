@@ -4,7 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
 from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
@@ -550,7 +550,9 @@ class lighter(ccxt.async_support.lighter):
         stored = self.safe_value(self.trades, symbol)
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
+            # keyed by trade id so a trade resent by the exchange (e.g. in the
+            # subscribed/trade snapshot after a resubscribe) is not stored twice
+            stored = ArrayCacheBySymbolById(limit)
             self.trades[symbol] = stored
         dataLength = len(data)
         for i in range(0, dataLength):
@@ -580,7 +582,10 @@ class lighter(ccxt.async_support.lighter):
         }
         messageHash = self.get_message_hash('trade', self.safe_string(market, 'symbol'))
         trades = await self.subscribe_public(messageHash, self.extend(request, params))
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+        limitResolved = limit
+        if self.newUpdates:
+            limitResolved = trades.getLimit(self.safe_string(market, 'symbol'), limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """

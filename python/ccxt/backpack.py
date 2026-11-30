@@ -1669,8 +1669,8 @@ class backpack(Exchange, ImplicitAPI):
         openInterest = self.safe_number(interest, 'openInterest')
         return self.safe_open_interest({
             'symbol': self.safe_string(market, 'symbol'),
-            'openInterestAmount': None,
-            'openInterestValue': openInterest,
+            'openInterestAmount': openInterest,
+            'openInterestValue': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,

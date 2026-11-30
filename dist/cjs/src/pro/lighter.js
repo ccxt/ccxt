@@ -573,7 +573,9 @@ class lighter extends lighter$1["default"] {
         let stored = this.safeValue(this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            stored = new Cache.ArrayCacheBySymbolById(limit);
             this.trades[symbol] = stored;
         }
         const dataLength = data.length;
@@ -606,7 +608,11 @@ class lighter extends lighter$1["default"] {
         };
         const messageHash = this.getMessageHash('trade', this.safeString(market, 'symbol'));
         const trades = await this.subscribePublic(messageHash, this.extend(request, params));
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit(this.safeString(market, 'symbol'), limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     /**
      * @method

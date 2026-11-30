@@ -2389,8 +2389,8 @@ func (this *Backpack) ParseOpenInterest(interest any, optionalArgs ...any) OpenI
 	var openInterest *float64 = this.SafeNumber(interest, "openInterest")
 	return this.SafeOpenInterest(map[string]any{
 		"symbol":             this.SafeString(market, "symbol"),
-		"openInterestAmount": nil,
-		"openInterestValue":  openInterest,
+		"openInterestAmount": openInterest,
+		"openInterestValue":  nil,
 		"timestamp":          timestamp,
 		"datetime":           this.Iso8601(timestamp),
 		"info":               interest,

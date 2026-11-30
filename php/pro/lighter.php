@@ -13,6 +13,7 @@ use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
+use ccxt\pro\ArrayCacheBySymbolById;
 
 class lighter extends \ccxt\async\lighter {
     public function describe(): array {
@@ -652,7 +653,9 @@ class lighter extends \ccxt\async\lighter {
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            $stored = new ArrayCacheBySymbolById($limit);
             $this->trades[$symbol] = $stored;
         }
         $dataLength = count($data);
@@ -690,7 +693,11 @@ class lighter extends \ccxt\async\lighter {
         );
         $messageHash = $this->get_message_hash('trade', $this->safe_string($market, 'symbol'));
         $trades = Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
-        return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $trades->getLimit($this->safe_string($market, 'symbol'), $limit);
+        }
+        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {

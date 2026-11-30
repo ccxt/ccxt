@@ -2258,8 +2258,8 @@ public class Backpack extends BackpackApi
         Double openInterest = this.safeNumber(interest, "openInterest", null);
         return this.safeOpenInterest(new HashMap<String, Object>() {{
             put( "symbol", Backpack.this.safeString(market, "symbol") );
-            put( "openInterestAmount", null );
-            put( "openInterestValue", openInterest );
+            put( "openInterestAmount", openInterest );
+            put( "openInterestValue", null );
             put( "timestamp", timestamp );
             put( "datetime", Backpack.this.iso8601(timestamp) );
             put( "info", interest );
