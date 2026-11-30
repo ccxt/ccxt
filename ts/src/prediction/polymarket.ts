@@ -733,25 +733,13 @@ export default class polymarket extends Exchange {
             const parsedOutcomes = this.parseJson (this.safeString (market, 'outcomes', '[]'));
             const parsedTokenIds = this.parseJson (this.safeString (market, 'clobTokenIds', '[]'));
             const parsedPrices = this.parseJson (this.safeString (market, 'outcomePrices', '[]'));
-            let parsedOutcomesLength: Int = undefined;
             if (parsedOutcomes !== undefined) {
-                parsedOutcomesLength = (parsedOutcomes as any[]).length;
-            }
-            let parsedTokenIdsLength: Int = undefined;
-            if (parsedTokenIds !== undefined) {
-                parsedTokenIdsLength = (parsedTokenIds as any[]).length;
-            }
-            let parsedPricesLength: Int = undefined;
-            if (parsedPrices !== undefined) {
-                parsedPricesLength = (parsedPrices as any[]).length;
-            }
-            if ((parsedOutcomes !== undefined) && (parsedOutcomesLength !== undefined)) {
                 outcomeLabels = parsedOutcomes as any[];
             }
-            if ((parsedTokenIds !== undefined) && (parsedTokenIdsLength !== undefined)) {
+            if (parsedTokenIds !== undefined) {
                 clobTokenIds = parsedTokenIds as any[];
             }
-            if ((parsedPrices !== undefined) && (parsedPricesLength !== undefined)) {
+            if (parsedPrices !== undefined) {
                 outcomePrices = parsedPrices;
             }
             const outcomeLabelsLength = outcomeLabels.length;
