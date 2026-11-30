@@ -420,3 +420,12 @@ public partial class BaseTest
         testOptionTypes();
     }
 }
+
+// `exchange.encode (x)` in the generated base tests: the string is its own byte form in this port
+public static class EncodeBridge
+{
+    public static string encode(this ccxt.Exchange exchange, object data)
+    {
+        return (string)data;
+    }
+}

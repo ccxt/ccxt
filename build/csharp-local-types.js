@@ -8825,6 +8825,25 @@ function runtimeStringListCall (node) {
     }
     return runtimeStringListMethods.has (callee.name?.text) ? 'List<string>' : undefined;
 }
+// a hand-written base method (cs/ccxt/base) whose one declaration returns a value tuple: the destructuring holder is that tuple, each slot read as `.ItemN`
+let runtimeTupleMethods;
+function runtimeTupleCall (node) {
+    const callee = (node?.kind === ts.SyntaxKind.CallExpression) ? node.expression : undefined;
+    if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
+    if (runtimeTupleMethods === undefined) {
+        const counts = new Map ();
+        let names = [];
+        try { names = fs.readdirSync (CSHARP_TYPED_CORE_FOLDER).filter ((n) => n.endsWith ('.cs') && n !== 'Exchange.BaseMethods.cs' && n !== 'PredictionExchange.cs'); } catch (e) { names = []; }
+        for (const name of names) {
+            for (const line of fs.readFileSync (path.join (CSHARP_TYPED_CORE_FOLDER, name), 'utf8').split ('\n')) {
+                const m = /^\s*public (?:virtual |override )?(\([\w<>?, ]+\)|[\w<>?, .\[\]]+?) (\w+)\(/.exec (line);
+                if (m !== null) { counts.set (m[2], (counts.get (m[2]) ?? []).concat ([ m[1] ])); }
+            }
+        }
+        runtimeTupleMethods = new Map ([ ...counts ].filter (([ , types ]) => types.length === 1 && types[0].startsWith ('(')).map (([ n, types ]) => [ n, types[0] ]));
+    }
+    return runtimeTupleMethods.get (callee.name?.text);
+}
 function retypeDestructuringTemp (csharp, scope, printed) {
     const match = DESTRUCTURING_TEMP_RE.exec (printed);
     if (match === null) { return undefined; }
@@ -9245,8 +9264,8 @@ export function installCsharpLocalTypes (transpiler) {
         return 'IList<object>';
     };
     const handleTempType = csharp.csharpDestructuringTempType;
-    csharp.csharpDestructuringTempType = (initializer) => handleTempType (initializer) ?? runtimeStringListCall (initializer);
-    csharp.csharpDestructuringTempNeedsCast = (initializer) => runtimeStringListCall (initializer) === undefined;
+    csharp.csharpDestructuringTempType = (initializer) => handleTempType (initializer) ?? runtimeStringListCall (initializer) ?? runtimeTupleCall (initializer);
+    csharp.csharpDestructuringTempNeedsCast = (initializer) => (runtimeStringListCall (initializer) === undefined) && (runtimeTupleCall (initializer) === undefined);
     installTypedDictElementAccess (csharp);
     // slot 1 of a `handle*AndParams` destructuring that retypeElement1Params prints IDictionary
     csharp.csharpDestructuredDictSlotType = (element) => (element1ParamsBinding (csharp, element) ? CSHARP_ELEMENT_1_TYPE : undefined);
@@ -11602,6 +11621,8 @@ export const CSHARP_STRING_PARAMS = {
     'filterBySymbolSinceLimit': { 1: 'string?' },
     'filterByOutcomeSinceLimit': { 1: 'string?' },
     'interactivebrokers.fetchOrdersByStatusFilter': { 1: 'string?' },
+    'lighter.hashMessage': { 0: 'string?' },
+    'lighter.signL1AndPrepareTxInfo': { 0: 'string?', 1: 'string?' },
 };
 // the table type for a parameter of a listed generated method whose checker type is string-ish
 function csharpStringParamType (csharp, node) {

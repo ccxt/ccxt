@@ -250,7 +250,7 @@ public partial class BaseExchange
         return this.formatSignedLighterTx(signedTx);
     }
 
-    public List<object> lighterSignApproveIntegrator(object signer, IDictionary<string, object> request)
+    public (byte, string, string?) lighterSignApproveIntegrator(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignApproveIntegrator(
             Convert.ToInt64((request != null && request.ContainsKey("integrator_account_index") ? request["integrator_account_index"] : null)),
@@ -262,7 +262,7 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
     // same shape as formatSignedLighterTx: { privateKey, publicKey } list, every path a list
@@ -272,7 +272,7 @@ public partial class BaseExchange
         return new List<string>() { PrivateKey, PublicKey };
     }
 
-    public List<object> lighterSignChangePubkey(object signer, IDictionary<string, object> request)
+    public (byte, string, string?) lighterSignChangePubkey(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignChangePubKey(
             (request != null && request.ContainsKey("pubkey") ? request["pubkey"] : null).ToString(),
@@ -281,6 +281,6 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 }

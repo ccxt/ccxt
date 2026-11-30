@@ -255,11 +255,6 @@ public partial class BaseExchange
         return Encoding.UTF8.GetString(buff as byte[]);
     }
 
-    public string encode(object data)
-    {
-        return (string)data; // stub for python
-    }
-
     public string decode(object data)
     {
         return (string)data; // stub for python
