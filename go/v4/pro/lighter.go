@@ -875,7 +875,9 @@ func (this *Lighter) HandleTrades(client any, message map[string]any) {
 	var stored ccxt.WsArrayCache = this.Trades[*symbol]
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-		stored = ccxt.NewArrayCache(limit)
+		// keyed by trade id so a trade resent by the exchange (e.g. in the
+		// subscribed/trade snapshot after a resubscribe) is not stored twice
+		stored = ccxt.NewArrayCacheBySymbolById(limit)
 		if symbol != nil {
 			this.Trades[*symbol] = stored
 		}
@@ -933,8 +935,12 @@ func (this *Lighter) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 		panic(r1.Err)
 	}
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1.Value)
+	var limitResolved *int64 = limit
+	if this.NewUpdates {
+		limitResolved = ccxt.ToGetsLimit(trades).GetLimit(this.SafeString(market, "symbol"), limit)
+	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
 	return nil
 }
 
