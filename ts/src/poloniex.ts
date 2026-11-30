@@ -2179,7 +2179,7 @@ export default class poloniex extends Exchange {
             ordersRequests.push (merged);
             ordersMarkets.push (marketInner);
         }
-        let data = [];
+        let data: List = [];
         if (isContract) {
             const response = await this.swapPrivatePostV3TradeOrders (ordersRequests);
             //

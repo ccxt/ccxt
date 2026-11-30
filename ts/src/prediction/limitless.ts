@@ -1310,37 +1310,37 @@ export default class limitless extends Exchange {
         const rawBids = this.safeList (response, 'bids', []);
         const rawAsks = this.safeList (response, 'asks', []);
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        let bidsSource: List = rawAsks;
-        if (isYes) {
-            bidsSource = rawBids;
-        }
-        let asksSource: List = rawBids;
-        if (isYes) {
-            asksSource = rawAsks;
-        }
         const bids: any[] = [];
         const asks: any[] = [];
-        for (let bi = 0; bi < bidsSource.length; bi++) {
-            let priceStr = this.safeString (this.safeDict (bidsSource, bi), 'price');
+        for (let bi = 0; bi < rawBids.length; bi++) {
+            let priceStr = this.safeString (this.safeDict (rawBids, bi), 'price');
             if (!isYes && (priceStr !== undefined)) {
                 priceStr = Precise.stringSub ('1', priceStr);
             }
-            let sizeStr = this.safeString (this.safeDict (bidsSource, bi), 'size');
+            let sizeStr = this.safeString (this.safeDict (rawBids, bi), 'size');
             if (sizeStr !== undefined) {
                 sizeStr = Precise.stringDiv (sizeStr, scaleStr);
             }
-            bids.push ([ this.parseNumber (priceStr), this.parseNumber (sizeStr) ]);
+            if (isYes) {
+                bids.push ([ this.parseNumber (priceStr), this.parseNumber (sizeStr) ]);
+            } else {
+                asks.push ([ this.parseNumber (priceStr), this.parseNumber (sizeStr) ]);
+            }
         }
-        for (let ai = 0; ai < asksSource.length; ai++) {
-            let priceStr = this.safeString (this.safeDict (asksSource, ai), 'price');
+        for (let ai = 0; ai < rawAsks.length; ai++) {
+            let priceStr = this.safeString (this.safeDict (rawAsks, ai), 'price');
             if (!isYes && (priceStr !== undefined)) {
                 priceStr = Precise.stringSub ('1', priceStr);
             }
-            let sizeStr = this.safeString (this.safeDict (asksSource, ai), 'size');
+            let sizeStr = this.safeString (this.safeDict (rawAsks, ai), 'size');
             if (sizeStr !== undefined) {
                 sizeStr = Precise.stringDiv (sizeStr, scaleStr);
             }
-            asks.push ([ this.parseNumber (priceStr), this.parseNumber (sizeStr) ]);
+            if (isYes) {
+                asks.push ([ this.parseNumber (priceStr), this.parseNumber (sizeStr) ]);
+            } else {
+                bids.push ([ this.parseNumber (priceStr), this.parseNumber (sizeStr) ]);
+            }
         }
         const orderbook = {
             'outcome': this.safeOutcomeSymbol (outcome, outcomeObj),
