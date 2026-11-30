@@ -4774,7 +4774,8 @@ export class BaseExchange {
         this.ids = Object.keys (marketsSortedById);
         let numCurrencies = 0;
         if (currencies !== undefined) {
-            const keys = Object.keys (currencies);
+            const currenciesDict: Dict = this.extend ({}, currencies);
+            const keys = Object.keys (currenciesDict);
             numCurrencies = keys.length;
         }
         if (numCurrencies > 0) {
@@ -5440,7 +5441,8 @@ export class BaseExchange {
 
     addKeyInArrayItems (obj: any, keyName: any): Dict[] {
         const result: Dict[] = [];
-        const keys = Object.keys (obj);
+        const objDict: Dict = this.extend ({}, obj);
+        const keys = Object.keys (objDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const item = obj[key];
@@ -7505,7 +7507,8 @@ export class BaseExchange {
 
     findBroadlyMatchedKey (broad: Dict, errorString: Str): Str {
         // a helper for matching error strings exactly vs broadly
-        const keys = Object.keys (broad);
+        const broadDict: Dict = this.extend ({}, broad);
+        const keys = Object.keys (broadDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (errorString !== undefined) { // #issues/12698
@@ -8720,7 +8723,8 @@ export class BaseExchange {
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        const networkKeys = Object.keys (fee['networks']);
+        const feeNetworks: Dict = this.extend ({}, fee['networks']);
+        const networkKeys = Object.keys (feeNetworks);
         const numNetworks = networkKeys.length;
         const currencyCode = this.safeString (currency, 'code');
         for (let i = 0; i < numNetworks; i++) {

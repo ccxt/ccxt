@@ -964,42 +964,6 @@ func joinListValue(value any) []string {
 	return []string{}
 }
 
-// ObjectKeys returns the keys of a map as a slice of strings
-func ObjectKeys(v any) []string {
-	v = derefScalar(v)
-
-	if v == nil {
-		return nil
-	}
-
-	if mapObject, ok := v.(map[string]any); ok {
-		keys := make([]string, 0, len(mapObject))
-		for key := range mapObject {
-			keys = append(keys, key)
-		}
-		return keys
-	}
-	if futures, ok := v.(map[string]*Future); ok {
-		keys := make([]string, 0, len(futures))
-		for key := range futures {
-			keys = append(keys, key)
-		}
-		return keys
-	}
-	return nil
-	// val := reflect.ValueOf(v)
-	// if val.Kind() != reflect.Map {
-	// 	return nil
-	// }
-
-	// keys := val.MapKeys()
-	// strKeys := make([]string, len(keys))
-	// for i, key := range keys {
-	// 	strKeys[i] = ToString(key.Interface())
-	// }
-	// return strKeys
-}
-
 func JsonParse(jsonStr2 any) any {
 	jsonStr2 = derefScalar(jsonStr2)
 	jsonStr := derefScalar(jsonStr2).(string)

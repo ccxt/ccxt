@@ -610,7 +610,8 @@ export default class PredictionExchange extends BaseExchange {
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        const marketKeys = Object.keys (stored);
+        const storedCopy: Dict = this.extend ({}, stored);
+        const marketKeys = Object.keys (storedCopy);
         for (let i = 0; i < marketKeys.length; i++) {
             const key = marketKeys[i];
             stored[key] = this.omit (this.safeDict (stored, key, {}), 'symbol');

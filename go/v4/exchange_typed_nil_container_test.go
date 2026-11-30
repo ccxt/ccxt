@@ -33,8 +33,8 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 		if SafeValue(map[string]any{"k": v}, "k", "def") != "def" {
 			t.Errorf("%s: SafeValue did not answer the default", name)
 		}
-		if GetArrayLength(v) != 0 || ObjectKeys(v) != nil {
-			t.Errorf("%s: GetArrayLength/ObjectKeys differ from absent", name)
+		if GetArrayLength(v) != 0 {
+			t.Errorf("%s: GetArrayLength differs from absent", name)
 		}
 		if ex.Omit(v, "k") != nil || ex.Clone(v) != nil || ex.ArrayConcat(v, []any{1}) != nil {
 			t.Errorf("%s: Omit/Clone/ArrayConcat differ from absent", name)
