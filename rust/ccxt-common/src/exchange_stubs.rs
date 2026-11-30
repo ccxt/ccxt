@@ -2339,13 +2339,13 @@ impl Exchange {
         _optional_args: &[Value],
     ) -> crate::value::List {
         let k = key_str(&key);
+        let index = k.parse::<usize>().ok();
         if let Value::Arr(items) = arr {
             let items = Arc::try_unwrap(items).unwrap_or_else(|a| (*a).clone());
             let out: Vec<Value> = items
                 .into_iter()
                 .filter(|it| {
-                    let v = crate::get_value(it, &Value::Str(k.clone().into()));
-                    value.needle_eq(&v)
+                    value.needle_eq(index.and_then(|i| it.as_array().and_then(|r| r.get(i))).unwrap_or_else(|| it.at(&k)))
                 })
                 .collect();
             Arc::new(out)
@@ -2362,11 +2362,15 @@ impl Exchange {
             other => return other,
         };
         let descending = matches!(optional_args.get(0), Some(Value::Bool(true)));
-        let key = Value::Str(stringify_param(&key).into());
+        // a numeric key orders list rows by that position, any other key orders dict rows by that field
+        let name = stringify_param(&key);
+        let index = name.parse::<usize>().ok();
         items.sort_by(|a, b| {
-            let av = crate::get_value(a, &key);
-            let bv = crate::get_value(b, &key);
-            let ord = value_cmp(&av, &bv);
+            let (av, bv) = match index {
+                Some(i) => (a.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| a.at(&name)), b.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| b.at(&name))),
+                None => (a.at(&name), b.at(&name)),
+            };
+            let ord = value_cmp(av, bv);
             if descending {
                 ord.reverse()
             } else {
@@ -2385,12 +2389,18 @@ impl Exchange {
             _ => return crate::value::List::default(),
         };
         let descending = matches!(optional_args.get(0), Some(Value::Bool(true)));
-        let k1 = Value::Str(stringify_param(&k1).into());
-        let k2 = Value::Str(stringify_param(&k2).into());
+        let (n1, n2) = (stringify_param(&k1), stringify_param(&k2));
+        let (i1, i2) = (n1.parse::<usize>().ok(), n2.parse::<usize>().ok());
         items.sort_by(|a, b| {
-            let ord = value_cmp(&crate::get_value(a, &k1), &crate::get_value(b, &k1)).then(
-                value_cmp(&crate::get_value(a, &k2), &crate::get_value(b, &k2)),
-            );
+            let (a1, b1) = match i1 {
+                Some(i) => (a.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| a.at(&n1)), b.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| b.at(&n1))),
+                None => (a.at(&n1), b.at(&n1)),
+            };
+            let (a2, b2) = match i2 {
+                Some(i) => (a.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| a.at(&n2)), b.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| b.at(&n2))),
+                None => (a.at(&n2), b.at(&n2)),
+            };
+            let ord = value_cmp(a1, b1).then(value_cmp(a2, b2));
             if descending {
                 ord.reverse()
             } else {
@@ -2704,7 +2714,10 @@ impl Exchange {
     /// reads from the unified `to_value()` view so both access paths
     /// (`exchange.prop(k)` and `testSharedMethods.exchangeProp`) agree.
     pub fn prop(&self, key: &Value) -> Value {
-        crate::get_value(&self.to_value(), key)
+        match (self.to_value(), key) {
+            (Value::Dict(m), Value::Str(k)) => m.get(k.as_ref()).cloned().unwrap_or(Value::Null),
+            _ => Value::Null,
+        }
     }
 
     /// Full `Value::Map` snapshot of every transpiler-visible field —
@@ -3156,7 +3169,10 @@ impl Exchange {
         ).into())
     }
     pub fn get_property(&self, obj: Value, key: Value) -> Value {
-        crate::get_value(&obj, &Value::Str(stringify_param(&key).into()))
+        match obj {
+            Value::Dict(m) => m.get(stringify_param(&key).as_str()).cloned().unwrap_or(Value::Null),
+            _ => Value::Null,
+        }
     }
     pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
         let infix = match optional_args.get(0) {
