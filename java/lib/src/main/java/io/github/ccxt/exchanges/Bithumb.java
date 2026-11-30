@@ -1549,8 +1549,7 @@ public class Bithumb extends BithumbApi
         Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{}};
-        Object response = null;
-        Object data = new ArrayList<Object>(Arrays.asList());
+        List<Object> data = new ArrayList<Object>(Arrays.asList());
         if ((generation != null && generation == 2))
         {
             Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
@@ -1596,13 +1595,13 @@ public class Bithumb extends BithumbApi
             }
             if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d"))
             {
-                response = (this.publicGetV1CandlesDays(this.extend(request, requestParams))).join();
+                data = (this.publicGetV1CandlesDays(this.extend(request, requestParams))).join();
             } else if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w"))
             {
-                response = (this.publicGetV1CandlesWeeks(this.extend(request, requestParams))).join();
+                data = (this.publicGetV1CandlesWeeks(this.extend(request, requestParams))).join();
             } else if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M"))
             {
-                response = (this.publicGetV1CandlesMonths(this.extend(request, requestParams))).join();
+                data = (this.publicGetV1CandlesMonths(this.extend(request, requestParams))).join();
             } else
             {
                 Long timeframeInteger = this.safeInteger(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"));
@@ -1611,26 +1610,8 @@ public class Bithumb extends BithumbApi
                     throw new BadRequest(((this.id + " fetchOHLCV() unsupported timeframe ") + java.util.Objects.requireNonNullElse(timeframe, "1m"))) ;
                 }
                 request.put("unit", timeframeInteger);
-                response = (this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams))).join();
+                data = (this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams))).join();
             }
-            //
-            //     [
-            //         {
-            //             "market": "BTC-USDC",
-            //             "candle_date_time_utc": "2026-07-02T08:59:00",
-            //             "candle_date_time_kst": "2026-07-02T17:59:00",
-            //             "opening_price": 0.0000165,
-            //             "high_price": 0.0000165,
-            //             "low_price": 0.0000165,
-            //             "trade_price": 0.0000165,
-            //             "timestamp": 1782982784329,
-            //             "candle_acc_trade_price": 0.001155,
-            //             "candle_acc_trade_volume": 70,
-            //             "unit": 1
-            //         },
-            //     ]
-            //
-            data = response;
         } else
         {
             Map<String, Object> legacyTimeframes = new HashMap<String, Object>() {{
@@ -1649,7 +1630,7 @@ public class Bithumb extends BithumbApi
             request.put("interval", this.safeString(legacyTimeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m")));
             request.put("baseId", market.get("baseId"));
             request.put("quoteId", market.get("quoteId"));
-            response = (this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration))).join();
+            Map<String, Object> response = (this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration))).join();
             //
             //     {
             //         "status": "0000",
@@ -1673,7 +1654,7 @@ public class Bithumb extends BithumbApi
             //         }
             //     }
             //
-            data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            data = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         }
         return this.parseOHLCVs(data, market, java.util.Objects.requireNonNullElse(timeframe, "1m"), since, limit, false);
 
