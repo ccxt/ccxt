@@ -1753,7 +1753,7 @@ public class Pacifica extends PacificaApi
         Long defaultLimit = 100L; // Default max limit
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Pair<Map<String, Object>, Map<String, Object>> requestUntilparamsUntilVariable = this.handleUntilOption("end_time", request, (Map<String, Object>) (paramsOriginAndSingleAddress), 1);
@@ -2625,7 +2625,7 @@ public class Pacifica extends PacificaApi
         Long defaultLimit = 100L; // Default max limit
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -2954,7 +2954,7 @@ public class Pacifica extends PacificaApi
         Long defaultLimit = 100L; // max default 100
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchOrders", symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit)).join();
+            return (this.fetchPaginatedCallCursor("fetchOrders", this::fetchOrders, null, null, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit)).join();
         }
         List<Object> userAddressparamsOriginAndSingleAddressVariable = (List<Object>) this.handleOriginAndSingleAddress("fetchOrders", paramsPaginate);
         String userAddress = (String) ((List<Object>) userAddressparamsOriginAndSingleAddressVariable).get(0);
@@ -3832,7 +3832,7 @@ public class Pacifica extends PacificaApi
         Long defaultLimit = 100L; // Default max limit
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchLedger", code, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit)).join();
+            return (this.fetchPaginatedCallCursor("fetchLedger", this::fetchLedger, null, null, code, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "account", userAddress );
@@ -4095,7 +4095,7 @@ public class Pacifica extends PacificaApi
         Long defaultLimit = 100L;
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchFundingHistory", symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit)).join();
         }
         Map<String, Object> response = (this.publicGetFundingHistory(this.extend(request, paramsOriginAndSingleAddress))).join();
         // {

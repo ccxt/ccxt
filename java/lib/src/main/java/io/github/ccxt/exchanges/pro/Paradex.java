@@ -486,7 +486,8 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
     {
 
         Map<String, Object> unsubscription = this.safeDict(client.subscriptions, unsubHash, new HashMap<String, Object>() {{}});
-        if (java.util.Objects.equals(this.safeString(unsubscription, "id"), requestId))
+        String pendingId = this.safeString(unsubscription, "id");
+        if (java.util.Objects.equals(requestId, pendingId))
         {
             var error = new RequestTimeout((((this.id + " ") + unsubHash) + " was not acknowledged"));
             client.reject(error, unsubHash);

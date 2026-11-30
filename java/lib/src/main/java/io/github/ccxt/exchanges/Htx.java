@@ -8987,7 +8987,7 @@ public class Htx extends HtxApi
             {
                 return (this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 100L, true)).join();
             }
-            return (this.fetchPaginatedCallCursor("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, "current_page", "page_index", 1L, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, limit, paramsPaginate, "current_page", "page_index", 1L, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "contract_code", market.get("id") );

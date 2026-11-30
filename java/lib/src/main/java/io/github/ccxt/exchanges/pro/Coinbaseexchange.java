@@ -98,15 +98,16 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> market = null;
-        String messageHash = messageHashStart;
+        String messageHashEnd = "";
         List<String> productIds = new ArrayList<String>(Arrays.asList());
         if (!java.util.Objects.equals(symbol, null))
         {
             market = this.market(symbol);
             String marketId = this.safeString(market, "id", "");
-            messageHash = (messageHash + (":" + marketId));
+            messageHashEnd = (":" + marketId);
             productIds.add(marketId);
         }
+        String messageHash = (messageHashStart + messageHashEnd);
         String url = this.safeString(this.urls.get("api"), "ws");
         if (java.util.Objects.equals(url, null))
         {

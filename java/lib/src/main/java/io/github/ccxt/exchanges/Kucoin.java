@@ -5074,7 +5074,8 @@ public class Kucoin extends KucoinApi
         String result = this.decimalToPrecision(amount, TRUNCATE, marketInfo.get("quoteIncrement"), this.precisionMode, this.paddingMode);
         if (java.util.Objects.equals(result, "0"))
         {
-            throw new InvalidOrder(((((this.id + " amount of ") + market.get("symbol")) + " must be greater than minimum amount precision of ") + this.numberToString(marketPrecision.get("amount")))) ;
+            String minPrecision = this.safeString(marketPrecision, "amount", "");
+            throw new InvalidOrder(((((this.id + " amount of ") + market.get("symbol")) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }

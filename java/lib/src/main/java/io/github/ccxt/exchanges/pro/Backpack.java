@@ -259,10 +259,12 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
                 }
             } else
             {
-                subscriptions.put(messageHash, new HashMap<String, Object>() {{
+                Map<String, Object> added = new HashMap<String, Object>() {{}};
+                added.put(messageHash, new HashMap<String, Object>() {{
     put( "symbol", symbol );
     put( "bidAsk", java.util.Objects.requireNonNullElse(bidAsk, false) );
 }});
+                subscriptions = this.extend(subscriptions, added);
                 messageHashes.add(messageHash);
             }
             client.subscriptions.put(subscriptionKey, subscriptions);

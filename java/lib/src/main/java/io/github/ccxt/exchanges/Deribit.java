@@ -4226,7 +4226,7 @@ public class Deribit extends DeribitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchLiquidations", symbol, since, limit, paramsPaginate, "continuation", "continuation", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchLiquidations", this::fetchLiquidations, null, null, symbol, since, limit, paramsPaginate, "continuation", "continuation", null, null)).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))

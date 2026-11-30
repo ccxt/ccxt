@@ -7014,7 +7014,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchOrdersClassic", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchOrdersClassic", this::fetchOrdersClassic, null, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -7240,7 +7240,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, null, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -7455,7 +7455,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchOpenOrders", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchOpenOrders", this::fetchOpenOrders, null, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -7624,7 +7624,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "execType", "Trade" );
@@ -7846,7 +7846,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchDeposits", code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> currency = null;
@@ -7929,7 +7929,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchWithdrawals", code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> currency = null;
@@ -8136,7 +8136,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchLedger", code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchLedger", this::fetchLedger, null, null, code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>() {{}})).join();
@@ -8599,7 +8599,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchPositions", symbols, null, null, paramsPaginate, "nextPageCursor", "cursor", null, 200L)).join();
+            return (this.fetchPaginatedCallCursor("fetchPositions", null, null, this::fetchPositions, symbols, null, null, paramsPaginate, "nextPageCursor", "cursor", null, 200L)).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         String symbol = null;
@@ -9490,7 +9490,7 @@ public class Bybit extends BybitApi
         {
             Map<String, Object> paramsPaginate = this.omit(parameters, "paginate");
             paramsPaginate.put("timeframe", java.util.Objects.requireNonNullElse(timeframe, "1h"));
-            return (this.fetchPaginatedCallCursor("fetchOpenInterestHistory", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 200L)).join();
+            return (this.fetchPaginatedCallCursor("fetchOpenInterestHistory", null, this::fetchOpenInterestHistory, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 200L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals((this.safeBool(market, "spot", false))) || Boolean.TRUE.equals((this.safeBool(market, "option", false))))
@@ -9879,7 +9879,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchTransfers", code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join();
         }
         Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -10999,7 +10999,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyLiquidations", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyLiquidations", this::fetchMyLiquidations, null, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "execType", "BustTrade" );
@@ -11144,7 +11144,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("getLeverageTiersPaginated", symbol, null, null, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("getLeverageTiersPaginated", null, null, this::getLeverageTiersPaginated, symbol, null, null, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
         }
         Pair<Object, Map<String, Object>> subTypeparamsSubTypeVariable = this.handleSubTypeAndParams("getLeverageTiersPaginated", market, paramsPaginate, "linear");
         String subType = (String) ((List<Object>) subTypeparamsSubTypeVariable).get(0);
@@ -11323,7 +11323,7 @@ public class Bybit extends BybitApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchFundingHistory", symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "execType", "Funding" );

@@ -1662,7 +1662,8 @@ public class Apex extends ApexApi
                     Integer numMarkets = markets.size();
                     for (var i = 0; (numMarkets != null && i < numMarkets); i++)
                     {
-                        if (((i == 0)) && (java.util.Objects.equals(this.safeString((markets == null || i < 0 || i >= markets.size() ? null : markets.get(i)), "id2"), marketId)))
+                        String secondId = this.safeString((markets == null || i < 0 || i >= markets.size() ? null : markets.get(i)), "id2");
+                        if (((i == 0)) && (java.util.Objects.equals(marketId, secondId)))
                         {
                             marketResolved = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
                         }

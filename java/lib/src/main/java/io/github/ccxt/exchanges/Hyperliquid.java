@@ -1991,7 +1991,8 @@ public class Hyperliquid extends HyperliquidApi
         // became zero after rounding, never an explicitly requested zero
         if (Precise.stringEq(result, "0") && Precise.stringGt(this.numberToString(amount), "0"))
         {
-            throw new InvalidOrder(((((this.id + " amount of ") + market.get("symbol")) + " must be greater than minimum amount precision of ") + this.numberToString(this.safeNumber(market.get("precision"), "amount", null)))) ;
+            String minPrecision = this.safeString(market.get("precision"), "amount", "");
+            throw new InvalidOrder(((((this.id + " amount of ") + market.get("symbol")) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }

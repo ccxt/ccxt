@@ -912,8 +912,11 @@ public class Polymarket extends PolymarketApi
         }};
         firstPageRequest = this.extend(firstPageRequest, baseRequest);
         List<Object> firstPageResponse = (this.gammaPublicGetEvents(firstPageRequest)).join();
-        Boolean firstPageIsArray = (firstPageResponse instanceof List);
-        List<Object> firstPage = ((Boolean.TRUE.equals(firstPageIsArray))) ? firstPageResponse : new ArrayList<Object>(Arrays.asList());
+        List<Object> firstPage = new ArrayList<Object>(Arrays.asList());
+        if ((firstPageResponse instanceof List))
+        {
+            firstPage = firstPageResponse;
+        }
         Integer firstPageLength = firstPage.size();
         List<Object> allRawEvents = new ArrayList<Object>(Arrays.asList());
         for (var fi = 0; (firstPageLength != null && fi < firstPageLength); fi++)

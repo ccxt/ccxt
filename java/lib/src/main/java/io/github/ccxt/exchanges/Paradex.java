@@ -1991,7 +1991,7 @@ public class Paradex extends ParadexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchTrades", symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -3284,7 +3284,7 @@ public class Paradex extends ParadexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchOrders", symbol, since, limit, paramsPaginate, "next", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchOrders", this::fetchOrders, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 50L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -3511,7 +3511,7 @@ public class Paradex extends ParadexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> market = null;
@@ -3852,7 +3852,7 @@ public class Paradex extends ParadexApi
         if (Boolean.TRUE.equals(paginate))
         {
             // a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
-            Object transactions = (this.fetchPaginatedCallCursor("fetchDeposits", code, since, null, this.extend(paramsPaginate, new HashMap<String, Object>() {{
+            Object transactions = (this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, null, this.extend(paramsPaginate, new HashMap<String, Object>() {{
                 put( "allKinds", true );
             }}), "next", "cursor", null, 100L)).join();
             List<Object> transactionsOfKind = this.filterTransactionsByKind(transactions, "DEPOSIT");
@@ -3944,7 +3944,7 @@ public class Paradex extends ParadexApi
         if (Boolean.TRUE.equals(paginate))
         {
             // a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
-            Object transactions = (this.fetchPaginatedCallCursor("fetchWithdrawals", code, since, null, this.extend(paramsPaginate, new HashMap<String, Object>() {{
+            Object transactions = (this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, null, this.extend(paramsPaginate, new HashMap<String, Object>() {{
                 put( "allKinds", true );
             }}), "next", "cursor", null, 100L)).join();
             List<Object> transactionsOfKind = this.filterTransactionsByKind(transactions, "WITHDRAWAL");
@@ -4035,7 +4035,7 @@ public class Paradex extends ParadexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchTransfers", code, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Map<String, Object> currency = null;
@@ -4835,7 +4835,7 @@ public class Paradex extends ParadexApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchFundingHistory", symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -4974,7 +4974,7 @@ public class Paradex extends ParadexApi
             j39v2.put("end_at", endAt);
             Map<String, Object> paramsEndAt = this.extend(this.omit(paramsPaginate, "until"), j39v2);
             // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
-            Object pages = (this.fetchPaginatedCallCursor("fetchFundingRateHistory", symbol, since, null, paramsEndAt, "next", "cursor", null, 5000L)).join();
+            Object pages = (this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, null, paramsEndAt, "next", "cursor", null, 5000L)).join();
             List<Object> sortedPages = this.sortBy(pages, "timestamp");
             return this.filterBySinceLimit(sortedPages, since, limit, "timestamp", false);
         }

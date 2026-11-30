@@ -1565,15 +1565,19 @@ public class Blockchaincom extends BlockchaincomApi
         String url = (apiUrl + requestPath);
         Object query = this.omit(parameters, this.extractParams(path));
         Boolean isPrivate = (java.util.Objects.equals(apiName, "private"));
+        Boolean isPrivatePost = Boolean.TRUE.equals(isPrivate) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"));
         Map<String, Object> privateHeaders = new HashMap<String, Object>() {{
             put( "X-API-Token", Blockchaincom.this.secret );
         }};
+        if (Boolean.TRUE.equals(isPrivatePost))
+        {
+            privateHeaders.put("Content-Type", "application/json");
+        }
         Map<String, Object> requestHeaders = null;
         if (Boolean.TRUE.equals(isPrivate))
         {
             requestHeaders = privateHeaders;
         }
-        Boolean isPrivatePost = Boolean.TRUE.equals(isPrivate) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"));
         String requestBody = null;
         if (Boolean.TRUE.equals(isPrivatePost))
         {
@@ -1594,9 +1598,6 @@ public class Blockchaincom extends BlockchaincomApi
                 {
                     url = (url + ("?" + this.urlencode(query)));
                 }
-            } else
-            {
-                privateHeaders.put("Content-Type", "application/json");
             }
         }
         {

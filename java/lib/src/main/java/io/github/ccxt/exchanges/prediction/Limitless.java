@@ -1573,45 +1573,47 @@ public class Limitless extends LimitlessApi
         List<Object> rawBids = this.safeList(response, "bids", new ArrayList<Object>(Arrays.asList()));
         List<Object> rawAsks = this.safeList(response, "asks", new ArrayList<Object>(Arrays.asList()));
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        List<Object> bidsSource = rawAsks;
-        if (Boolean.TRUE.equals(isYes))
-        {
-            bidsSource = rawBids;
-        }
-        List<Object> asksSource = rawBids;
-        if (Boolean.TRUE.equals(isYes))
-        {
-            asksSource = rawAsks;
-        }
         List<Object> bids = new ArrayList<Object>(Arrays.asList());
         List<Object> asks = new ArrayList<Object>(Arrays.asList());
-        for (var bi = 0; bi < bidsSource.size(); bi++)
+        for (var bi = 0; bi < rawBids.size(); bi++)
         {
-            String priceStr = this.safeString(this.safeDict(bidsSource, bi, null), "price");
+            String priceStr = this.safeString(this.safeDict(rawBids, bi, null), "price");
             if (!Boolean.TRUE.equals(isYes) && (!java.util.Objects.equals(priceStr, null)))
             {
                 priceStr = Precise.stringSub("1", priceStr);
             }
-            String sizeStr = this.safeString(this.safeDict(bidsSource, bi, null), "size");
+            String sizeStr = this.safeString(this.safeDict(rawBids, bi, null), "size");
             if (!java.util.Objects.equals(sizeStr, null))
             {
                 sizeStr = Precise.stringDiv(sizeStr, scaleStr);
             }
-            bids.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(priceStr), this.parseNumber(sizeStr))));
+            if (Boolean.TRUE.equals(isYes))
+            {
+                bids.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(priceStr), this.parseNumber(sizeStr))));
+            } else
+            {
+                asks.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(priceStr), this.parseNumber(sizeStr))));
+            }
         }
-        for (var ai = 0; ai < asksSource.size(); ai++)
+        for (var ai = 0; ai < rawAsks.size(); ai++)
         {
-            String priceStr = this.safeString(this.safeDict(asksSource, ai, null), "price");
+            String priceStr = this.safeString(this.safeDict(rawAsks, ai, null), "price");
             if (!Boolean.TRUE.equals(isYes) && (!java.util.Objects.equals(priceStr, null)))
             {
                 priceStr = Precise.stringSub("1", priceStr);
             }
-            String sizeStr = this.safeString(this.safeDict(asksSource, ai, null), "size");
+            String sizeStr = this.safeString(this.safeDict(rawAsks, ai, null), "size");
             if (!java.util.Objects.equals(sizeStr, null))
             {
                 sizeStr = Precise.stringDiv(sizeStr, scaleStr);
             }
-            asks.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(priceStr), this.parseNumber(sizeStr))));
+            if (Boolean.TRUE.equals(isYes))
+            {
+                asks.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(priceStr), this.parseNumber(sizeStr))));
+            } else
+            {
+                bids.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(priceStr), this.parseNumber(sizeStr))));
+            }
         }
         Map<String, Object> orderbook = new HashMap<String, Object>() {{
             put( "outcome", Limitless.this.safeOutcomeSymbol(outcome, outcomeObj) );
@@ -2998,7 +3000,7 @@ public class Limitless extends LimitlessApi
         if (Boolean.TRUE.equals(paginate))
         {
             Map<String, Object> paramsCursor = this.omit(paramsValue, "paginate");
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", outcome, since, limit, paramsCursor, "nextCursor", "cursor", null, maxLimit)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, outcome, since, limit, paramsCursor, "nextCursor", "cursor", null, maxLimit)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(limit, null))

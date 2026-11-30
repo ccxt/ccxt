@@ -227,11 +227,14 @@ public Map<String, Object> describe()
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
+                List<Object> sortable = new ArrayList<Object>(Arrays.asList());
                 for (var i = 0; i < ((List<?>)result).size(); i++)
                 {
-                    Helpers.addElementToObject(Helpers.GetValue(result, i), sortKey, this.safeNumber((result == null || i < 0 || i >= ((List<?>)result).size() ? null : ((List<?>)result).get(i)), sortKey, 0));
+                    Map<String, Object> sortPatch = new HashMap<String, Object>() {{}};
+                    sortPatch.put(sortKey, this.safeNumber((result == null || i < 0 || i >= ((List<?>)result).size() ? null : ((List<?>)result).get(i)), sortKey, 0));
+                    sortable.add(this.extend(this.safeDict(result, i, new HashMap<String, Object>() {{}}), sortPatch));
                 }
-                result = this.sortBy(result, sortKey, true, 0);
+                result = this.sortBy(sortable, sortKey, true, 0);
             }
         }
         Long limit = this.safeInteger(parameters, "limit");
@@ -765,7 +768,8 @@ public Map<String, Object> describe()
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        List<String> marketKeys = new ArrayList<String>(stored.keySet());
+        Map<String, Object> storedCopy = this.extend(new HashMap<String, Object>() {{}}, stored);
+        List<String> marketKeys = new ArrayList<String>(storedCopy.keySet());
         for (var i = 0; i < marketKeys.size(); i++)
         {
             String key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));

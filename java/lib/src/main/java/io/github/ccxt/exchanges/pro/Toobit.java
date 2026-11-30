@@ -105,28 +105,63 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
 
     public void handleListMessage(Client client, List<Object> message)
     {
-        // private streams
-        Map<String, Object> methods = new HashMap<String, Object>() {{
-            put( "trade", "handleTrades");
-            put( "kline", "handleOHLCV");
-            put( "realtimes", "handleTickers");
-            put( "depth", "handleOrderBookPartialSnapshot");
-            put( "diffDepth", "handleOrderBook");
-            put( "outboundAccountInfo", "handleBalance");
-            put( "outboundContractAccountInfo", "handleBalance");
-            put( "executionReport", "handleOrder");
-            put( "contractExecutionReport", "handleOrder");
-            put( "ticketInfo", "handleMyTrade");
-            put( "outboundContractPositionInfo", "handlePositions");
-        }};
         for (var i = 0; i < message.size(); i++)
         {
-            Object item = (message == null || i < 0 || i >= message.size() ? null : message.get(i));
-            String eventVar = this.safeString(item, "e");
-            Object method = this.safeValue(methods, eventVar);
-            if (!java.util.Objects.equals(method, null))
-            {
-                Helpers.callDynamically(this, method, new Object[] {client, item});
+            // a non-object element reads as {}, which carries no event name and is ignored
+            this.handleListItem(client, this.safeDict(message, i, new HashMap<String, Object>() {{}}));
+        }
+    }
+
+    public void handleListItem(Client client, Map<String, Object> item)
+    {
+        // private streams
+        Map<String, String> methods = new HashMap<String, String>() {{
+            put("trade", "handleTrades");
+            put("kline", "handleOHLCV");
+            put("realtimes", "handleTickers");
+            put("depth", "handleOrderBookPartialSnapshot");
+            put("diffDepth", "handleOrderBook");
+            put("outboundAccountInfo", "handleBalance");
+            put("outboundContractAccountInfo", "handleBalance");
+            put("executionReport", "handleOrder");
+            put("contractExecutionReport", "handleOrder");
+            put("ticketInfo", "handleMyTrade");
+            put("outboundContractPositionInfo", "handlePositions");
+        }};
+        String eventVar = this.safeString(item, "e");
+        String method = methods.get(eventVar);
+        if (!java.util.Objects.equals(method, null))
+        {
+            switch (method) {
+                case "handleTrades":
+                    this.handleTrades(client, item);
+                    break;
+                case "handleOHLCV":
+                    this.handleOHLCV(client, item);
+                    break;
+                case "handleTickers":
+                    this.handleTickers(client, item);
+                    break;
+                case "handleOrderBookPartialSnapshot":
+                    this.handleOrderBookPartialSnapshot(client, item);
+                    break;
+                case "handleOrderBook":
+                    this.handleOrderBook(client, item);
+                    break;
+                case "handleBalance":
+                    this.handleBalance(client, item);
+                    break;
+                case "handleOrder":
+                    this.handleOrder(client, item);
+                    break;
+                case "handleMyTrade":
+                    this.handleMyTrade(client, item);
+                    break;
+                case "handlePositions":
+                    this.handlePositions(client, item);
+                    break;
+                default:
+                    throw new RuntimeException("Method not found: " + method);
             }
         }
     }

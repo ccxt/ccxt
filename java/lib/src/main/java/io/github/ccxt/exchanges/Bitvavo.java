@@ -1823,7 +1823,7 @@ public class Bitvavo extends BitvavoApi
             }
             if (!java.util.Objects.equals(cost, null))
             {
-                Double precision = this.safeNumber(this.currency((String) (market.get("quote"))), "precision", null);
+                Double precision = this.safeNumber(this.currency(this.safeString(market, "quote")), "precision", null);
                 request.put("amountQuote", this.decimalToPrecision(cost, TRUNCATE, precision, this.precisionMode));
             } else
             {

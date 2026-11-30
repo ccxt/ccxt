@@ -1251,7 +1251,9 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
         }
         Map<String, Object> marketTimeframes = this.safeDict(subscription, marketId, new HashMap<String, Object>() {{}});
         marketTimeframes.put((String)java.util.Objects.requireNonNullElse(timeframe, "1m"), true);
-        subscription.put(marketId, marketTimeframes);
+        Map<String, Object> added = new HashMap<String, Object>() {{}};
+        added.put(marketId, marketTimeframes);
+        subscription = this.extend(subscription, added);
         List<Object> properties = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> subscribed = this.extend(new HashMap<String, Object>() {{}}, subscription);
         List<String> marketIds = new ArrayList<String>(subscribed.keySet());
@@ -1564,11 +1566,13 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading
                 subscription = new HashMap<String, Object>() {{}};
             }
         }
+        Map<String, Object> added = new HashMap<String, Object>() {{}};
         for (var i = 0; i < marketIds.size(); i++)
         {
             String marketId = (marketIds == null || i < 0 || i >= marketIds.size() ? null : marketIds.get(i));
-            subscription.put(marketId, true);
+            added.put(marketId, true);
         }
+        subscription = this.extend(subscription, added);
         request.put("type", type);
         Map<String, Object> subscribed = this.extend(new HashMap<String, Object>() {{}}, subscription);
         List<String> instrumentCodes = new ArrayList<String>(subscribed.keySet());

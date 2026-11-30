@@ -569,7 +569,7 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey
         Long timestamp = this.safeInteger(order, "O");
         String rawSide = this.safeStringLower(order, "S");
         String side = this.parseOrderSideValue(rawSide);
-        String rawType = this.parseOrderType(this.safeString(order, "o"));
+        String rawType = this.safeString(order, "o");
         String rawTimeInForce = this.safeString(order, "f");
         String timeInForce = this.parseOrderTimeInForceValue(rawType, rawTimeInForce);
         String type = this.parseOrderType(rawType);

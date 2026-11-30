@@ -3215,7 +3215,7 @@ public class Lighter extends LighterApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchTransfers", code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join();
         }
         List<Object> accountIndexparamsAccountIndexVariable = (List<Object>) (this.handleAccountIndex(paramsPaginate, "fetchTransfers", "accountIndex", "account_index", null)).join();
         Long accountIndex = (Long) ((List<Object>) accountIndexparamsAccountIndexVariable).get(0);
@@ -3337,7 +3337,7 @@ public class Lighter extends LighterApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchDeposits", code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join();
         }
         Pair<String, Map<String, Object>> addressparamsAddressVariable = this.handleOptionStringAndParams2(paramsPaginate, "fetchDeposits", "address", "l1_address", null);
         String address = addressparamsAddressVariable.first();
@@ -3418,7 +3418,7 @@ public class Lighter extends LighterApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchWithdrawals", code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50L)).join();
         }
         List<Object> accountIndexparamsAccountIndexVariable = (List<Object>) (this.handleAccountIndex(paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index", null)).join();
         Long accountIndex = (Long) ((List<Object>) accountIndexparamsAccountIndexVariable).get(0);
@@ -3697,7 +3697,7 @@ public class Lighter extends LighterApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50L)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50L)).join();
         }
         List<Object> accountIndexparamsAccountIndexVariable = (List<Object>) (this.handleAccountIndex(paramsPaginate, "fetchMyTrades", "accountIndex", "account_index", null)).join();
         Long accountIndex = (Long) ((List<Object>) accountIndexparamsAccountIndexVariable).get(0);

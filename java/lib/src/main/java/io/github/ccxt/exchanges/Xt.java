@@ -5913,7 +5913,7 @@ public class Xt extends XtApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, "id", "id", 1L, 200L)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, limit, paramsPaginate, "id", "id", 1L, 200L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))

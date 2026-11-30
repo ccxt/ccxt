@@ -4235,9 +4235,13 @@ public class Cryptocom extends CryptocomApi
                 {
                     returnString = (returnString + this.paramsToString((value == null || j < 0 || j >= ((List<?>)value).size() ? null : ((List<?>)value).get(j)), (depth + 1L)));
                 }
+            } else if ((value instanceof String))
+            {
+                String valueString = this.safeString(obj, key, "");
+                returnString = (returnString + valueString);
             } else
             {
-                returnString = (returnString + String.valueOf(value));
+                returnString = (returnString + this.json(value));
             }
         }
         return returnString;

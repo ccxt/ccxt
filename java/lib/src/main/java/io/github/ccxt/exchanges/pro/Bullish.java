@@ -1143,10 +1143,9 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish
         String subscribeHash = "positions";
         String messageHash = subscribeHash;
         Boolean hasSymbols = (!java.util.Objects.equals(symbols, null)) && !this.isEmpty(symbols);
-        List<String> symbolsNormalized = symbols;
-        if (Boolean.TRUE.equals(hasSymbols))
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        if (Boolean.TRUE.equals(hasSymbols) && (!java.util.Objects.equals(symbolsNormalized, null)))
         {
-            symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
             messageHash = (messageHash + ("::" + String.join(",", (List<String>)symbolsNormalized)));
         }
         Map<String, Object> request = new HashMap<String, Object>() {{

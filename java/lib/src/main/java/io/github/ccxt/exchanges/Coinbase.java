@@ -767,7 +767,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchAccounts", null, null, null, paramsPaginate, "next_starting_after", "starting_after", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchAccounts", null, null, null, null, null, null, paramsPaginate, "next_starting_after", "starting_after", null, 100L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "limit", 100 );
@@ -850,7 +850,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchAccounts", null, null, null, paramsPaginate, "cursor", "cursor", null, 250L)).join();
+            return (this.fetchPaginatedCallCursor("fetchAccounts", null, null, null, null, null, null, paramsPaginate, "cursor", "cursor", null, 250L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "limit", 250 );
@@ -3202,7 +3202,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchLedger", code, since, limit, paramsPaginate, "next_starting_after", "starting_after", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchLedger", this::fetchLedger, null, null, code, since, limit, paramsPaginate, "next_starting_after", "starting_after", null, 100L)).join();
         }
         Map<String, Object> currency = null;
         if (!java.util.Objects.equals(code, null))
@@ -4421,7 +4421,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchOrders", symbol, since, java.util.Objects.requireNonNullElse(limit, 100L), paramsPaginate, "cursor", "cursor", null, 1000L)).join();
+            return (this.fetchPaginatedCallCursor("fetchOrders", this::fetchOrders, null, null, symbol, since, java.util.Objects.requireNonNullElse(limit, 100L), paramsPaginate, "cursor", "cursor", null, 1000L)).join();
         }
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))
@@ -4627,7 +4627,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchOpenOrders", symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchOpenOrders", this::fetchOpenOrders, null, null, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100L)).join();
         }
         return (this.fetchOrdersByStatus("OPEN", symbol, since, limit, paramsPaginate)).join();
 
@@ -4663,7 +4663,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchClosedOrders", symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 1000L)).join();
+            return (this.fetchPaginatedCallCursor("fetchClosedOrders", this::fetchClosedOrders, null, null, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 1000L)).join();
         }
         return (this.fetchOrdersByStatus("FILLED", symbol, since, limit, paramsPaginate)).join();
 
@@ -4922,7 +4922,7 @@ public class Coinbase extends CoinbaseApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 250L)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 250L)).join();
         }
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))

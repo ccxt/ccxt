@@ -1856,10 +1856,9 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         String topic = "clearinghouseState";
         String messageHash = (topic + "::positions");
         Boolean hasSymbols = (!java.util.Objects.equals(symbols, null)) && !this.isEmpty(symbols);
-        List<String> symbolsNormalized = symbols;
-        if (Boolean.TRUE.equals(hasSymbols))
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        if (Boolean.TRUE.equals(hasSymbols) && (!java.util.Objects.equals(symbolsNormalized, null)))
         {
-            symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
             List<String> joinParts = new ArrayList<String>(Arrays.asList());
             for (var si = 0; si < symbolsNormalized.size(); si++)
             {

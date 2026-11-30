@@ -312,17 +312,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
         //   ]
         //
         List<Object> data = this.safeList(message, 1, new ArrayList<Object>(Arrays.asList()));
-        List<Object> ohlcvs = new ArrayList<Object>(Arrays.asList());
         List<Object> first = this.safeList(data, 0, null);
-        if (!java.util.Objects.equals(first, null))
-        {
-            // snapshot
-            ohlcvs = data;
-        } else
-        {
-            // update
-            ohlcvs = new ArrayList<Object>(Arrays.asList(data));
-        }
         String channel = this.safeString(subscription, "channel", "");
         String key = this.safeString(subscription, "key", "");
         List<Object> keyParts = new ArrayList<Object>(Arrays.asList(((String)key).split(java.util.regex.Pattern.quote(":"))));
@@ -340,11 +330,19 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
             stored = new ArrayCache.ArrayCacheByTimestamp(((Number)limit).intValue());
             this.ohlcvs.get(symbol).put(timeframe, stored);
         }
-        Integer ohlcvsLength = ohlcvs.size();
-        for (var i = 0; (ohlcvsLength != null && i < ohlcvsLength); i++)
+        if (!java.util.Objects.equals(first, null))
         {
-            List<Object> parsed = this.parseOHLCV(this.safeList(ohlcvs, ((((long) ohlcvsLength) - ((long) i)) - 1L), null), market);
-            stored.append(parsed);
+            // snapshot
+            Integer dataLength = data.size();
+            for (var i = 0; (dataLength != null && i < dataLength); i++)
+            {
+                List<Object> parsed = this.parseOHLCV(this.safeList(data, ((((long) dataLength) - ((long) i)) - 1L), null), market);
+                stored.append(parsed);
+            }
+        } else
+        {
+            // update
+            stored.append(this.parseOHLCV(data, market));
         }
         client.resolve(stored, messageHash);
     }
@@ -1114,18 +1112,18 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
         //   ]
         //
         String updateType = this.safeString(message, 1);
-        List<Object> data = new ArrayList<Object>(Arrays.asList());
-        if (java.util.Objects.equals(updateType, "ws"))
-        {
-            data = (List<Object>) this.safeList(message, 2, null);
-        } else
-        {
-            data = new ArrayList<Object>(Arrays.asList(this.safeList(message, 2, null)));
-        }
+        List<Object> payload = this.safeList(message, 2, new ArrayList<Object>(Arrays.asList()));
+        Boolean isSnapshot = (java.util.Objects.equals(updateType, "ws"));
+        Integer snapshotLength = payload.size();
+        Integer balancesLength = ((Boolean.TRUE.equals(isSnapshot))) ? snapshotLength : 1;
         Map<String, Object> updatedTypes = new HashMap<String, Object>() {{}};
-        for (var i = 0; i < data.size(); i++)
+        for (var i = 0; (balancesLength != null && i < balancesLength); i++)
         {
-            Object rawBalance = (data == null || i < 0 || i >= data.size() ? null : data.get(i));
+            List<Object> rawBalance = this.safeList(message, 2, new ArrayList<Object>(Arrays.asList()));
+            if (Boolean.TRUE.equals(isSnapshot))
+            {
+                rawBalance = (List<Object>) this.safeList(payload, i, new ArrayList<Object>(Arrays.asList()));
+            }
             String currencyId = this.safeString(rawBalance, 1);
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> balance = (Map<String, Object>) this.parseWsBalance(rawBalance);
@@ -1148,7 +1146,7 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex
         }
     }
 
-    public Object parseWsBalance(Object balance)
+    public Object parseWsBalance(List<Object> balance)
     {
         //
         //     [

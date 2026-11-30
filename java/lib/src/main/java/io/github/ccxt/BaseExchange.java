@@ -5193,19 +5193,6 @@ public Map<String, Object> describe()
         return defaultValue;
     }
 
-    public void storeByKey(Map<String, Object> dict, Object key, Object value)
-    {
-        /**
-         * @ignore
-         * @method
-         * @description store value under key if key is defined (no-op on undefined)
-         */
-        if (!java.util.Objects.equals(key, null))
-        {
-            Helpers.addElementToObject(dict, key, value);
-        }
-    }
-
     public void handleDeltas(io.github.ccxt.ws.OrderBookSide bookside, List<Object> deltas)
     {
         for (var i = 0; i < deltas.size(); i++)
@@ -6877,7 +6864,8 @@ public Map<String, Object> describe()
         Integer numCurrencies = 0;
         if (!java.util.Objects.equals(currencies, null))
         {
-            List<Object> keys = ((List<Object>) switch ((Object)(currencies)) { case Map<?, ?> j39v3 -> { synchronized (j39v3) { yield new ArrayList<Object>(j39v3.keySet()); } } case null, default -> new ArrayList<Object>(); });
+            Map<String, Object> currenciesDict = this.extend(new HashMap<String, Object>() {{}}, currencies);
+            List<String> keys = new ArrayList<String>(currenciesDict.keySet());
             numCurrencies = keys.size();
         }
         if ((numCurrencies != null && numCurrencies > 0))
@@ -6986,10 +6974,10 @@ public Map<String, Object> describe()
         List<Object> sourceExchangeHelpers = this.safeList(sourceExchange.options, "marketHelperProps", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < (sourceExchangeHelpers == null ? 0 : ((List<?>)sourceExchangeHelpers).size()); i++)
         {
-            Object helper = (sourceExchangeHelpers == null || i < 0 || i >= sourceExchangeHelpers.size() ? null : sourceExchangeHelpers.get(i));
+            String helper = this.safeString(sourceExchangeHelpers, i, "");
             if (!java.util.Objects.equals((sourceExchange == null || sourceExchange.options == null || !(helper instanceof String) ? null : sourceExchange.options.get(helper)), null))
             {
-                Helpers.addElementToObject(this.options, helper, (sourceExchange == null || sourceExchange.options == null || !(helper instanceof String) ? null : sourceExchange.options.get(helper)));
+                this.options.put(helper, (sourceExchange == null || sourceExchange.options == null || !(helper instanceof String) ? null : sourceExchange.options.get(helper)));
             }
         }
         return this;
@@ -7425,7 +7413,8 @@ public Map<String, Object> describe()
             }
         } else
         {
-            return this.parseOrders(this.addKeyInArrayItems(orders, "id"), market, since, limit, parameters);
+            Map<String, Object> noExtraKeys = new HashMap<String, Object>() {{}};
+            return this.parseOrders(this.addKeyInArrayItems(this.extend(orders, noExtraKeys), "id"), market, since, limit, parameters);
         }
         results = this.sortBy(results, "timestamp");
         String symbol = this.safeString(market, "symbol");
@@ -7673,14 +7662,15 @@ public Map<String, Object> describe()
         return (arr == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= arr.size() ? null : arr.get(((int) (((long) length) - 1L))));
     }
 
-    public Object addKeyInArrayItems(Object obj, Object keyName)
+    public Object addKeyInArrayItems(Map<String, Object> obj, Object keyName)
     {
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        List<Object> keys = ((List<Object>) switch ((Object)(obj)) { case Map<?, ?> j39v4 -> { synchronized (j39v4) { yield new ArrayList<Object>(j39v4.keySet()); } } case null, default -> new ArrayList<Object>(); });
+        Map<String, Object> objDict = this.extend(new HashMap<String, Object>() {{}}, obj);
+        List<String> keys = new ArrayList<String>(objDict.keySet());
         for (var i = 0; i < keys.size(); i++)
         {
-            Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object item = Helpers.GetValue(obj, key);
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            Object item = (obj == null || key == null ? null : obj.get(key));
             if (java.util.Objects.equals(item, null))
             {
                 continue;
@@ -7780,7 +7770,7 @@ public Map<String, Object> describe()
                     reduced.put(feeCurrencyCode, new HashMap<String, Object>() {{}});
                 }
                 String rateKey = (((java.util.Objects.equals(rate, null)))) ? "" : rate;
-                if ((switch ((Object)((reduced == null || feeCurrencyCode == null ? null : reduced.get(feeCurrencyCode)))) { case List<?> j39v6 -> ((Object)(rateKey)) != null && j39v6.contains(rateKey); case Map<?, ?> j39v5 -> ((Object)(rateKey)) instanceof String && j39v5.containsKey(rateKey); case null, default -> false; }))
+                if ((switch ((Object)((reduced == null || feeCurrencyCode == null ? null : reduced.get(feeCurrencyCode)))) { case List<?> j39v4 -> ((Object)(rateKey)) != null && j39v4.contains(rateKey); case Map<?, ?> j39v3 -> ((Object)(rateKey)) instanceof String && j39v3.containsKey(rateKey); case null, default -> false; }))
                 {
                     String previousCost = this.safeString((reduced.get(feeCurrencyCode) == null || rateKey == null ? null : reduced.get(feeCurrencyCode).get(rateKey)), "cost");
                     Map<String, Object> summedRateFee = new HashMap<String, Object>();
@@ -8641,7 +8631,7 @@ public Map<String, Object> describe()
                 for (var i = 0; i < symbols.size(); i++)
                 {
                     String symbol = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
-                    Helpers.addElementToObject(markets, symbol, this.deepExtend((markets == null || symbol == null ? null : markets.get(symbol)), (response == null || symbol == null ? null : response.get(symbol))));
+                    markets.put(symbol, this.deepExtend((markets == null || symbol == null ? null : markets.get(symbol)), (response == null || symbol == null ? null : response.get(symbol)), new HashMap<String, Object>() {{}}));
                 }
                 this.options.put("limitsLoaded", BaseExchange.this.milliseconds());
             }
@@ -9703,11 +9693,11 @@ public Map<String, Object> describe()
             String upperId = currencyId.toUpperCase();
             code = this.commonCurrencyCode(upperId);
         }
-        HashMap<String, Object> j39v7 = new HashMap<String, Object>();
-        j39v7.put("id", currencyId);
-        j39v7.put("code", code);
-        j39v7.put("precision", null);
-        return (Map<String, Object>) (this.safeCurrencyStructure(j39v7));
+        HashMap<String, Object> j39v5 = new HashMap<String, Object>();
+        j39v5.put("id", currencyId);
+        j39v5.put("code", code);
+        j39v5.put("precision", null);
+        return (Map<String, Object>) (this.safeCurrencyStructure(j39v5));
     }
 
     public Map<String, Object> safeMarket(String marketId, Map<String, Object> market, String delimiter, String marketType)
@@ -10115,7 +10105,8 @@ public Map<String, Object> describe()
     public String findBroadlyMatchedKey(Map<String, Object> broad, String errorString)
     {
         // a helper for matching error strings exactly vs broadly
-        List<String> keys = new ArrayList<String>(broad.keySet());
+        Map<String, Object> broadDict = this.extend(new HashMap<String, Object>() {{}}, broad);
+        List<String> keys = new ArrayList<String>(broadDict.keySet());
         for (var i = 0; i < keys.size(); i++)
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
@@ -11678,12 +11669,13 @@ public Map<String, Object> describe()
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        List<Object> networkKeys = ((List<Object>) switch ((Object)(fee.get("networks"))) { case Map<?, ?> j39v8 -> { synchronized (j39v8) { yield new ArrayList<Object>(j39v8.keySet()); } } case null, default -> new ArrayList<Object>(); });
+        Map<String, Object> feeNetworks = this.extend(new HashMap<String, Object>() {{}}, fee.get("networks"));
+        List<String> networkKeys = new ArrayList<String>(feeNetworks.keySet());
         Integer numNetworks = networkKeys.size();
         String currencyCode = this.safeString(currency, "code");
         for (var i = 0; (numNetworks != null && i < numNetworks); i++)
         {
-            Object network = (networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i));
+            String network = (networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i));
             if ((java.util.Objects.equals(numNetworks, 1)) || (java.util.Objects.equals(network, currencyCode)))
             {
                 Map<String, Object> networkFee = this.safeDict(fee.get("networks"), (networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i)), new HashMap<String, Object>() {{}});
@@ -11880,7 +11872,7 @@ public Map<String, Object> describe()
                         paramsMaxEntriesPerRequest.put("until", (paginationTimestamp - 1L));
                     }
                     Object response = (methodEndpoint.call(symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
-                    Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v12 -> j39v12.size(); case String j39v13 -> j39v13.length(); case Object j39v14 -> j39v14.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v14) : 0; });
+                    Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v9 -> j39v9.size(); case String j39v10 -> j39v10.length(); case Object j39v11 -> j39v11.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v11) : 0; });
                     if (this.verbose)
                     {
                         String backwardMessage = ((((("Dynamic pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength));
@@ -11912,8 +11904,8 @@ public Map<String, Object> describe()
                 } else
                 {
                     // do it forwards, starting from the since
-                    Object response = (methodEndpoint.call(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
-                    Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v9 -> j39v9.size(); case String j39v10 -> j39v10.length(); case Object j39v11 -> j39v11.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v11) : 0; });
+                    Object forwardResponse = (methodEndpoint.call(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
+                    Integer responseLength = (switch ((Object)(forwardResponse)) { case null -> 0; case List<?> j39v6 -> j39v6.size(); case String j39v7 -> j39v7.length(); case Object j39v8 -> j39v8.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v8) : 0; });
                     if (this.verbose)
                     {
                         String forwardMessage = ((((("Dynamic pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength));
@@ -11929,8 +11921,8 @@ public Map<String, Object> describe()
                         break;
                     }
                     errors = 0;
-                    result = this.arrayConcat(result, response);
-                    Map<String, Object> last = this.safeDict(response, (((long) responseLength) - 1L), null);
+                    result = this.arrayConcat(result, forwardResponse);
+                    Map<String, Object> last = this.safeDict(forwardResponse, (((long) responseLength) - 1L), null);
                     Long lastTimestamp = this.safeInteger(last, "timestamp", 0);
                     if (java.util.Objects.equals(lastTimestamp, null))
                     {
@@ -12253,7 +12245,7 @@ public Map<String, Object> describe()
                 paramsMaxEntriesPerRequest.put(((String)pageKey), (((long) i) + 1L));
                 Object response = (methodEndpoint.call(symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
                 errors = 0;
-                Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v15 -> j39v15.size(); case String j39v16 -> j39v16.length(); case Object j39v17 -> j39v17.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v17) : 0; });
+                Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v12 -> j39v12.size(); case String j39v13 -> j39v13.length(); case Object j39v14 -> j39v14.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v14) : 0; });
                 if (this.verbose)
                 {
                     String incrementalMessage = ((((("Incremental pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength));
@@ -12380,16 +12372,16 @@ public Map<String, Object> describe()
         {
             symbol = this.safeString(market, "symbol");
         }
-        HashMap<String, Object> j39v18 = new HashMap<String, Object>();
-        j39v18.put("symbol", symbol);
-        j39v18.put("baseVolume", this.safeNumber(interest, "baseVolume", null));
-        j39v18.put("quoteVolume", this.safeNumber(interest, "quoteVolume", null));
-        j39v18.put("openInterestAmount", this.safeNumber(interest, "openInterestAmount", null));
-        j39v18.put("openInterestValue", this.safeNumber(interest, "openInterestValue", null));
-        j39v18.put("timestamp", this.safeInteger(interest, "timestamp"));
-        j39v18.put("datetime", this.safeString(interest, "datetime"));
-        j39v18.put("info", this.safeValue(interest, "info"));
-        return (Map<String, Object>) (this.extend(interest, j39v18));
+        HashMap<String, Object> j39v15 = new HashMap<String, Object>();
+        j39v15.put("symbol", symbol);
+        j39v15.put("baseVolume", this.safeNumber(interest, "baseVolume", null));
+        j39v15.put("quoteVolume", this.safeNumber(interest, "quoteVolume", null));
+        j39v15.put("openInterestAmount", this.safeNumber(interest, "openInterestAmount", null));
+        j39v15.put("openInterestValue", this.safeNumber(interest, "openInterestValue", null));
+        j39v15.put("timestamp", this.safeInteger(interest, "timestamp"));
+        j39v15.put("datetime", this.safeString(interest, "datetime"));
+        j39v15.put("info", this.safeValue(interest, "info"));
+        return (Map<String, Object>) (this.extend(interest, j39v15));
     }
 
     public Map<String, Object> parseLiquidation(Object liquidation, Map<String, Object> market)

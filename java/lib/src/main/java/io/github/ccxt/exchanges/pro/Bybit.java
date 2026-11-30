@@ -720,7 +720,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         {
             return;
         }
-        String symbol = null;
+        String symbol = "";
         Map<String, Object> tickerInput = data;
         if (java.util.Objects.equals(updateType, "delta"))
         {
@@ -728,7 +728,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             Integer topicLength = topicParts.size();
             String marketId = this.safeString(topicParts, (((long) topicLength) - 1L));
             Map<String, Object> market = this.safeMarket(marketId, null, null, type);
-            symbol = this.safeString(market, "symbol");
+            symbol = this.safeString(market, "symbol", "");
             // update the info in place
             Map<String, Object> ticker = this.safeDict(this.tickers, symbol, new HashMap<String, Object>() {{}});
             Map<String, Object> rawTicker = this.safeDict(ticker, "info", new HashMap<String, Object>() {{}});
@@ -737,9 +737,9 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         Map<String, Object> parsed = (Map<String, Object>) this.parseTicker(this.extend(new HashMap<String, Object>() {{}}, tickerInput), null);
         if (java.util.Objects.equals(updateType, "snapshot"))
         {
-            symbol = this.safeString(parsed, "symbol");
+            symbol = this.safeString(parsed, "symbol", "");
         }
-        if (java.util.Objects.equals(symbol, null))
+        if (java.util.Objects.equals(symbol, ""))
         {
             return;
         }

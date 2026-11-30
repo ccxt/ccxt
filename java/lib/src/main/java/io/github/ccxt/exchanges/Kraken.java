@@ -3829,7 +3829,7 @@ public class Kraken extends KrakenApi
         if (Boolean.TRUE.equals(paginate))
         {
             ((Map<String, Object>)paramsPaginate).put("cursor", true);
-            return (this.fetchPaginatedCallCursor("fetchWithdrawals", code, since, limit, paramsPaginate, "next_cursor", "cursor", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, limit, paramsPaginate, "next_cursor", "cursor", null, null)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(code, null))

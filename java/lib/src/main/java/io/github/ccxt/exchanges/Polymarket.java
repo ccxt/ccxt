@@ -3382,7 +3382,8 @@ public class Polymarket extends PolymarketApi
         String result = this.decimalToPrecision(significant, ROUND, precision.get("price"), TICK_SIZE);
         if (java.util.Objects.equals(result, "0"))
         {
-            throw new InvalidOrder(((((this.id + " price of ") + market.get("symbol")) + " must be greater than minimum price precision of ") + this.numberToString(precision.get("price")))) ;
+            String minPrecision = this.safeString(precision, "price", "");
+            throw new InvalidOrder(((((this.id + " price of ") + market.get("symbol")) + " must be greater than minimum price precision of ") + minPrecision)) ;
         }
         return result;
     }
@@ -3400,7 +3401,8 @@ public class Polymarket extends PolymarketApi
         String result = this.decimalToPrecision(significant, TRUNCATE, precision.get("amount"), TICK_SIZE);
         if (java.util.Objects.equals(result, "0"))
         {
-            throw new InvalidOrder(((((this.id + " amount of ") + market.get("symbol")) + " must be greater than minimum amount precision of ") + this.numberToString(precision.get("amount")))) ;
+            String minPrecision = this.safeString(precision, "amount", "");
+            throw new InvalidOrder(((((this.id + " amount of ") + market.get("symbol")) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }

@@ -751,7 +751,8 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca
                 put( "key", Alpaca.this.apiKey );
                 put( "secret", Alpaca.this.secret );
             }};
-            if (java.util.Objects.equals(url, this.safeString(this.safeDict(this.urls.get("api"), "ws", null), "trading")))
+            String tradingUrl = this.safeString(this.safeDict(this.urls.get("api"), "ws", null), "trading");
+            if (java.util.Objects.equals(url, tradingUrl))
             {
                 // this auth request is being deprecated in test environment
                 request = ((Object)new HashMap<String, Object>() {{

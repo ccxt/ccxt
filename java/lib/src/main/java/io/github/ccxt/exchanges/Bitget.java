@@ -4908,9 +4908,9 @@ public class Bitget extends BitgetApi
         {
             if (java.util.Objects.equals(uta, true))
             {
-                return (this.fetchPaginatedCallCursor("fetchDeposits", null, since, limit, paramsPaginate, "orderId", "cursor", null, 100L)).join();
+                return (this.<String>fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, null, since, limit, paramsPaginate, "orderId", "cursor", null, 100L)).join();
             }
-            return (this.fetchPaginatedCallCursor("fetchDeposits", null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100L)).join();
+            return (this.<String>fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100L)).join();
         }
         Long defaultWindow = 7776000000L; // uta allows a window of 30 days at most, else 90 days
         if (java.util.Objects.equals(uta, true))
@@ -5152,9 +5152,9 @@ public class Bitget extends BitgetApi
         {
             if (java.util.Objects.equals(uta, true))
             {
-                return (this.fetchPaginatedCallCursor("fetchWithdrawals", null, since, limit, paramsPaginate, "orderId", "cursor", null, 100L)).join();
+                return (this.<String>fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, null, since, limit, paramsPaginate, "orderId", "cursor", null, 100L)).join();
             }
-            return (this.fetchPaginatedCallCursor("fetchWithdrawals", null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100L)).join();
+            return (this.<String>fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100L)).join();
         }
         Map<String, Object> currency = null;
         if (!java.util.Objects.equals(code, null))
@@ -6405,7 +6405,7 @@ public class Bitget extends BitgetApi
             {
                 throw new BadRequest((this.id + " fetchTrades() does not support paginate for tokenized stock markets")) ;
             }
-            return (this.fetchPaginatedCallCursor("fetchTrades", symbol, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, null)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
@@ -9863,7 +9863,7 @@ public class Bitget extends BitgetApi
                 cursorReceived = "endId";
                 cursorSent = "idLessThan";
             }
-            return (this.fetchPaginatedCallCursor("fetchOpenOrders", symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent, null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchOpenOrders", this::fetchOpenOrders, null, null, symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent, null, null)).join();
         }
         Map<String, Object> response = null;
         Boolean trailing = this.safeBool(paramsMarginMode, "trailing", false);
@@ -10400,7 +10400,7 @@ public class Bitget extends BitgetApi
             {
                 cursorReceived = "endId";
             }
-            return (this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", symbol, since, limit, paramsUTA, cursorReceived, "idLessThan", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, null, null, symbol, since, limit, paramsUTA, cursorReceived, "idLessThan", null, null)).join();
         }
         Object response = null;
         Boolean trailing = this.safeBool(paramsUTA, "trailing", false);
@@ -10732,7 +10732,7 @@ public class Bitget extends BitgetApi
         paramsProductType = paginateparamsProductTypeVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", symbol, since, limit, paramsProductType, "cursor", "cursor", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, null, null, symbol, since, limit, paramsProductType, "cursor", "cursor", null, null)).join();
         }
         Pair<Map<String, Object>, Map<String, Object>> requestparamsProductTypeVariable = this.handleUntilOption("endTime", request, paramsProductType, 1);
         request = requestparamsProductTypeVariable.first();
@@ -10911,7 +10911,7 @@ public class Bitget extends BitgetApi
                     mapLiteral17.put("symbol", symbol);
                     paramsOmitted = this.extend(paramsOmitted, mapLiteral17);
                 }
-                return (this.fetchPaginatedCallCursor("fetchLedger", code, since, limit, paramsOmitted, "id", "cursor", null, 100L)).join();
+                return (this.fetchPaginatedCallCursor("fetchLedger", this::fetchLedger, null, null, code, since, limit, paramsOmitted, "id", "cursor", null, 100L)).join();
             }
             String cursorReceived = null;
             if (!java.util.Objects.equals(marketType, "spot"))
@@ -10927,7 +10927,7 @@ public class Bitget extends BitgetApi
                 mapLiteral19.put("symbol", symbol);
                 paramsOmitted = this.extend(paramsOmitted, mapLiteral19);
             }
-            return (this.fetchPaginatedCallCursor("fetchLedger", code, since, limit, paramsOmitted, cursorReceived, "idLessThan", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchLedger", this::fetchLedger, null, null, code, since, limit, paramsOmitted, cursorReceived, "idLessThan", null, null)).join();
         }
         Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>() {{}};
@@ -11432,7 +11432,7 @@ public class Bitget extends BitgetApi
                 cursorReceived = "endId";
                 cursorSent = "idLessThan";
             }
-            return (this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsUTA, cursorReceived, cursorSent, null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsUTA, cursorReceived, cursorSent, null, null)).join();
         }
         Map<String, Object> response = null;
         if (java.util.Objects.equals(uta, true))
@@ -11775,7 +11775,7 @@ public class Bitget extends BitgetApi
         paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchPositions", null, null, null, paramsPaginate, "endId", "idLessThan", null, null)).join();
+            return (this.<List<String>>fetchPaginatedCallCursor("fetchPositions", null, null, this::fetchPositions, null, null, null, paramsPaginate, "endId", "idLessThan", null, null)).join();
         }
         String method = null;
         Boolean useHistoryEndpoint = this.safeBool(paramsPaginate, "useHistoryEndpoint", false);
@@ -12694,9 +12694,9 @@ public class Bitget extends BitgetApi
         {
             if (java.util.Objects.equals(uta, true))
             {
-                return (this.fetchPaginatedCallCursor("fetchFundingHistory", symbol, since, limit, paramsPaginate, "cursor", "cursor", null, null)).join();
+                return (this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, null)).join();
             }
-            return (this.fetchPaginatedCallCursor("fetchFundingHistory", symbol, since, limit, paramsPaginate, "endId", "idLessThan", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsPaginate, "endId", "idLessThan", null, null)).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
@@ -13925,7 +13925,7 @@ public class Bitget extends BitgetApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchMyLiquidations", symbol, since, limit, paramsPaginate, "minId", "idLessThan", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchMyLiquidations", this::fetchMyLiquidations, null, null, symbol, since, limit, paramsPaginate, "minId", "idLessThan", null, null)).join();
         }
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))
@@ -14368,7 +14368,7 @@ public class Bitget extends BitgetApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchBorrowInterest", symbol, since, limit, paramsPaginate, "minId", "idLessThan", null, null)).join();
+            return (this.fetchPaginatedCallCursor("fetchBorrowInterest", null, null, null, symbol, since, limit, paramsPaginate, "minId", "idLessThan", null, null)).join();
         }
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))

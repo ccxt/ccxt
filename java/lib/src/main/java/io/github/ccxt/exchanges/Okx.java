@@ -3719,7 +3719,7 @@ public class Okx extends OkxApi
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchTrades", symbol, since, limit, paramsPaginate, "tradeId", "after", null, 100L)).join();
+            return (this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "tradeId", "after", null, 100L)).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
@@ -8622,6 +8622,7 @@ public class Okx extends OkxApi
         Map<String, Object> privateHeaders = null;
         Boolean hasJsonBody = false;
         String jsonBody = "";
+        String batchBody = "";
         // const type = this.getPathAuthenticationType (path);
         if (java.util.Objects.equals(apiName, "public"))
         {
@@ -8638,6 +8639,7 @@ public class Okx extends OkxApi
                 String brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
                 if ((parameters instanceof List))
                 {
+                    List<Object> taggedOrders = new ArrayList<Object>(Arrays.asList());
                     for (var i = 0; i < ((List<?>)parameters).size(); i++)
                     {
                         Object entry = (parameters == null || i < 0 || i >= ((List<?>)parameters).size() ? null : ((List<?>)parameters).get(i));
@@ -8647,9 +8649,13 @@ public class Okx extends OkxApi
                             Map<String, Object> taggedEntry = this.extend(new HashMap<String, Object>() {{}}, entry);
                             taggedEntry.put("clOrdId", (brokerId + this.uuid16()));
                             taggedEntry.put("tag", brokerId);
-                            Helpers.addElementToObject(parameters, i, taggedEntry);
+                            taggedOrders.add(taggedEntry);
+                        } else
+                        {
+                            taggedOrders.add(entry);
                         }
                     }
+                    batchBody = this.json(taggedOrders);
                 } else
                 {
                     String clientOrderId = this.safeString(parameters, "clOrdId");
@@ -8664,6 +8670,10 @@ public class Okx extends OkxApi
             if (Boolean.TRUE.equals(hasJsonBody))
             {
                 jsonBody = this.json(query);
+                if (!java.util.Objects.equals(batchBody, ""))
+                {
+                    jsonBody = batchBody;
+                }
             }
             String timestamp = this.iso8601(this.nonce());
             if (java.util.Objects.equals(timestamp, null))

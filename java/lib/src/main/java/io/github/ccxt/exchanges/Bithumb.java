@@ -834,22 +834,6 @@ public class Bithumb extends BithumbApi
                 account.put("free", this.safeString(balances, ("available_" + lowerCurrencyId)));
                 result.put(code, account);
             }
-        } else
-        {
-            for (var i = 0; i < (switch ((Object)(response)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; }); i++)
-            {
-                Map<String, Object> entry = this.safeDict(response, i, null);
-                Map<String, Object> account = this.account();
-                String currencyId = this.safeString(entry, "currency");
-                String code = this.safeCurrencyCode(currencyId, null);
-                if (java.util.Objects.equals(code, null))
-                {
-                    continue;
-                }
-                account.put("free", this.safeString(entry, "balance"));
-                account.put("used", this.safeString(entry, "locked"));
-                result.put(code, account);
-            }
         }
         return this.safeBalance(result);
     }
@@ -879,17 +863,54 @@ public class Bithumb extends BithumbApi
         List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "fetchBalance", "generation", 2L);
         Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
         Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
-        Object response = null;
         if ((generation != null && generation == 2))
         {
-            response = (this.privateGetV1Accounts(paramsGeneration)).join();
-        } else
-        {
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "currency", "ALL" );
+            List<Object> accounts = (this.privateGetV1Accounts(paramsGeneration)).join();
+            //
+            //     [
+            //         {
+            //             "currency": "KRW",
+            //             "balance": "51026",
+            //             "locked": "0",
+            //             "avg_buy_price": "0",
+            //             "avg_buy_price_modified": false,
+            //             "unit_currency": "KRW"
+            //         },
+            //     ]
+            //
+            Map<String, Object> result = new HashMap<String, Object>() {{
+                put( "info", accounts );
             }};
-            response = (this.privatePostInfoBalance(this.extend(request, paramsGeneration))).join();
+            for (var i = 0; i < accounts.size(); i++)
+            {
+                Map<String, Object> entry = this.safeDict(accounts, i, null);
+                Map<String, Object> account = this.account();
+                String currencyId = this.safeString(entry, "currency");
+                String code = this.safeCurrencyCode(currencyId, null);
+                if (java.util.Objects.equals(code, null))
+                {
+                    continue;
+                }
+                account.put("free", this.safeString(entry, "balance"));
+                account.put("used", this.safeString(entry, "locked"));
+                result.put(code, account);
+            }
+            return this.safeBalance(result);
         }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "currency", "ALL" );
+        }};
+        Map<String, Object> response = (this.privatePostInfoBalance(this.extend(request, paramsGeneration))).join();
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
         return this.parseBalanceList(response);
 
     }
@@ -2140,13 +2161,13 @@ public class Bithumb extends BithumbApi
         {
             throw new InvalidOrder((this.id + " createOrder() did not return an order id")) ;
         }
-        HashMap<String, Object> j39v4 = new HashMap<String, Object>();
-        j39v4.put("info", response);
-        j39v4.put("symbol", symbol);
-        j39v4.put("type", type);
-        j39v4.put("side", side);
-        j39v4.put("id", id);
-        return this.extend(this.parseOrder(response, market), j39v4);
+        HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+        j39v1.put("info", response);
+        j39v1.put("symbol", symbol);
+        j39v1.put("type", type);
+        j39v1.put("side", side);
+        j39v1.put("id", id);
+        return this.extend(this.parseOrder(response, market), j39v1);
 
     }
 

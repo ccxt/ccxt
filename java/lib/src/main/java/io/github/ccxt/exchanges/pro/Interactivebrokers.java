@@ -320,7 +320,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
 
         for (var i = 0; i < subHashes.size(); i++)
         {
-            String subHash = (String) (subHashes == null || i < 0 || i >= subHashes.size() ? null : subHashes.get(i));
+            String subHash = this.safeString(subHashes, i, "");
             this.cleanUnsubscription(client, subHash, ("unsubscribe::" + subHash), false);
         }
         this.cleanCache(subscription);
@@ -1151,7 +1151,9 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             mapLiteral3.put("ask", this.safeString(entry, "ask"));
             ladder.put(rowId, mapLiteral3);
         }
-        subscription.put("ladder", ladder);
+        subscription = this.extend(subscription, new HashMap<String, Object>() {{
+            put( "ladder", ladder );
+        }});
         // the order book is rebuilt from all the rows of the ladder
         List<Object> bids = new ArrayList<Object>(Arrays.asList());
         List<Object> asks = new ArrayList<Object>(Arrays.asList());
@@ -1209,7 +1211,9 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             {
                 Long now = this.milliseconds();
                 Long firstFilled = this.safeInteger(subscription, "firstFilled", now);
-                subscription.put("firstFilled", firstFilled);
+                subscription = this.extend(subscription, new HashMap<String, Object>() {{
+                    put( "firstFilled", firstFilled );
+                }});
                 client.subscriptions.put(messageHash, subscription);
                 Long skipTimeout = this.safeInteger(options, "skipFirstItemTimeout", 10000);
                 if ((skipTimeout != null && ((now - firstFilled)) < skipTimeout))
@@ -1218,7 +1222,9 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
                 }
             }
         }
-        subscription.put("emitted", true);
+        subscription = this.extend(subscription, new HashMap<String, Object>() {{
+            put( "emitted", true );
+        }});
         client.subscriptions.put(messageHash, subscription);
         Long timestamp = this.milliseconds();
         Map<String, Object> snapshot = this.parseOrderBook(new HashMap<String, Object>() {{
@@ -1406,8 +1412,9 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         }
         if (!java.util.Objects.equals(subscription, null))
         {
-            subscription.put("rawOrders", rawOrders);
-            client.subscriptions.put("sor", subscription);
+            client.subscriptions.put("sor", this.extend(subscription, new HashMap<String, Object>() {{
+    put( "rawOrders", rawOrders );
+}}));
         }
         client.resolve(orders, "orders");
         List<Object> keys = new ArrayList<Object>(symbols.keySet());

@@ -1119,12 +1119,12 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         Boolean isOHLCV = (java.util.Objects.equals(channelName, "chart.trades"));
         Object symbols = ((Boolean.TRUE.equals(isOHLCV))) ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
-        this.marketSymbols(symbols, null, false, false, false);
+        List<String> marketSymbols = this.marketSymbols(symbols, null, false, false, false);
         if (java.util.Objects.equals(symbolsArray, null))
         {
             throw new ArgumentsRequired((this.id + " watchMultipleWrapper() symbolsArray is required")) ;
         }
-        for (var i = 0; i < (switch ((Object)(symbolsArray)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; }); i++)
+        for (var i = 0; i < marketSymbols.size(); i++)
         {
             if (java.util.Objects.equals(symbolsArray, null))
             {

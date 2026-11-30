@@ -198,7 +198,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             put( "marketId", market.get("id") );
         }});
         Boolean isLinearMarket = (java.util.Objects.equals(market.get("linear"), true));
-        String url = this.getUrlByMarketType(market.get("type"), isLinearMarket, false, false, false);
+        String url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, false, false);
         return (this.subscribePublic(url, symbolValue, messageHash, (Object) null, parameters)).join();
 
     }
@@ -326,7 +326,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         String marketId = this.safeString(market, "id", "");
         String messageHash = (("market." + marketId) + ".trade.detail");
         Boolean isLinearMarket = (java.util.Objects.equals(market.get("linear"), true));
-        String url = this.getUrlByMarketType(market.get("type"), isLinearMarket, false, false, false);
+        String url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, false, false);
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.subscribePublic(url, symbolValue, messageHash, (Object) null, parameters)).join();
         Long limitResolved = limit;
         if (this.newUpdates)
@@ -452,7 +452,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         String marketId = this.safeString(market, "id", "");
         String messageHash = ((("market." + marketId) + ".kline.") + interval);
         Boolean isLinearMarket = (java.util.Objects.equals(market.get("linear"), true));
-        String url = this.getUrlByMarketType(market.get("type"), isLinearMarket, false, false, false);
+        String url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, false, false);
         io.github.ccxt.ws.ArrayCache ohlcv = (io.github.ccxt.ws.ArrayCache) (this.subscribePublic(url, symbolValue, messageHash, (Object) null, parameters)).join();
         Long limitResolved = limit;
         if (this.newUpdates)
@@ -596,7 +596,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             messageHash = (((("market." + marketId) + ".depth.size_") + String.valueOf(limitResolved)) + ".high_freq");
         }
         Boolean isLinearMarket = (java.util.Objects.equals(market.get("linear"), true));
-        String url = this.getUrlByMarketType(market.get("type"), isLinearMarket, false, true, false);
+        String url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, true, false);
         Object method = "handleOrderBookSubscription";
         Map<String, Object> paramsExtended = parameters;
         if (!Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
@@ -783,7 +783,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         Long attempts = this.safeInteger(subscription, "numAttempts", 0);
         Map<String, Object> market = this.market(symbol);
         Boolean isLinearMarket = (java.util.Objects.equals(market.get("linear"), true));
-        String url = this.getUrlByMarketType(market.get("type"), isLinearMarket, false, true, false);
+        String url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, true, false);
         Long requestId = this.requestId();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("req", messageHash);
@@ -1070,12 +1070,12 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        String type = null;
+        String type = this.safeString(parameters, "type", this.safeString(this.options, "defaultType", "spot"));
         Map<String, Object> market = null;
         String messageHash = null;
         String channel = null;
         Object trades = null;
-        String subType = null;
+        String subType = this.safeString(parameters, "subType", this.safeString2(this.options, "subType", "defaultSubType", "linear"));
         if (!java.util.Objects.equals(symbol, null))
         {
             market = this.market(symbol);
@@ -1087,12 +1087,6 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             {
                 subType = "inverse";
             }
-        } else
-        {
-            type = this.safeString(this.options, "defaultType", "spot");
-            type = this.safeString(parameters, "type", type);
-            subType = this.safeString2(this.options, "subType", "defaultSubType", "linear");
-            subType = this.safeString(parameters, "subType", subType);
         }
         String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : symbol;
         Map<String, Object> paramsRequest = (((!java.util.Objects.equals(symbol, null)))) ? parameters : this.omit(parameters, new ArrayList<Object>(Arrays.asList("type", "subType")));
@@ -1255,8 +1249,8 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        String type = null;
-        String subType = null;
+        String type = this.safeString(parameters, "type", this.safeString(this.options, "defaultType", "spot"));
+        String subType = this.safeString(parameters, "subType", this.safeString2(this.options, "subType", "defaultSubType", "linear"));
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))
         {
@@ -1269,12 +1263,6 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             {
                 subType = "inverse";
             }
-        } else
-        {
-            type = this.safeString(this.options, "defaultType", "spot");
-            type = this.safeString(parameters, "type", type);
-            subType = this.safeString2(this.options, "subType", "defaultSubType", "linear");
-            subType = this.safeString(parameters, "subType", subType);
         }
         String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : symbol;
         Map<String, Object> paramsRequest = (((!java.util.Objects.equals(symbol, null)))) ? parameters : this.omit(parameters, new ArrayList<Object>(Arrays.asList("type", "subType")));
@@ -1905,9 +1893,14 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             market = (Map<String, Object>) this.getMarketFromSymbols(symbols);
             messageHash = ("::" + String.join(",", (List<String>)symbols));
         }
-        String type = null;
-        String subType = null;
-        Map<String, Object> paramsSubType = new HashMap<String, Object>() {{}};
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("watchPositions", market, parameters, null);
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        Pair<String, Map<String, Object>> subTypeOptionparamsSubTypeVariable = this.handleOptionStringAndParams(paramsMarketType, "watchPositions", "subType", null);
+        String subTypeOption = subTypeOptionparamsSubTypeVariable.first();
+        Map<String, Object> paramsSubType = subTypeOptionparamsSubTypeVariable.second();
+        String type = marketType;
+        String subType = subTypeOption;
         if (Boolean.TRUE.equals(hasMarket))
         {
             type = this.safeString(market, "type");
@@ -1918,18 +1911,16 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             {
                 subType = "inverse";
             }
-        } else
+        } else if (java.util.Objects.equals(type, "spot"))
         {
-            Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("watchPositions", market, parameters, null);
-            String marketType = marketTypeparamsMarketTypeVariable.first();
-            Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
-            type = (((java.util.Objects.equals(marketType, "spot")))) ? "future" : marketType;
-            Pair<String, Map<String, Object>> subTypeparamsSubTypeVariable = this.handleOptionStringAndParams(paramsMarketType, "watchPositions", "subType", subType);
-            subType = subTypeparamsSubTypeVariable.first();
-            paramsSubType = subTypeparamsSubTypeVariable.second();
+            type = "future";
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> paramsPositions = ((Boolean.TRUE.equals(hasMarket))) ? parameters : paramsSubType;
+        Map<String, Object> paramsPositions = this.extend(new HashMap<String, Object>() {{}}, parameters);
+        if (!Boolean.TRUE.equals(hasMarket))
+        {
+            paramsPositions = paramsSubType;
+        }
         Pair<String, Map<String, Object>> marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("watchPositions", paramsPositions, "cross");
         String marginMode = marginModeparamsMarginModeVariable.first();
         Map<String, Object> paramsMarginMode = marginModeparamsMarginModeVariable.second();
@@ -1965,7 +1956,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         Map<String, Object> subscriptionParams = new HashMap<String, Object>();
         subscriptionParams.put("isV5", isV5Linear);
         subscriptionParams.put("margin", marginMode);
-        List<Object> newPositions = (List<Object>) (this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams)).join();
+        List<Object> newPositions = (List<Object>) (this.subscribePrivate(channel, messageHash, (String) (type), (String) (subType), paramsRequest, subscriptionParams)).join();
         if (this.newUpdates)
         {
             return newPositions;
@@ -3344,7 +3335,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         return this.safeTrade(mapLiteral5, marketResolved);
     }
 
-    public String getUrlByMarketType(Object type, Object isLinear, Boolean isPrivate, Boolean isFeed, Boolean isV5)
+    public String getUrlByMarketType(String type, Object isLinear, Boolean isPrivate, Boolean isFeed, Boolean isV5)
     {
         String api = this.safeString(this.options, "api", "api");
         Map<String, Object> hostname = new HashMap<String, Object>() {{
@@ -3447,7 +3438,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
             throw new ArgumentsRequired((this.id + " unsubscribePublic() market is required")) ;
         }
         Boolean isLinearMarket = (java.util.Objects.equals(market.get("linear"), true));
-        String url = this.getUrlByMarketType(market.get("type"), isLinearMarket, false, isFeed, false);
+        String url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, isFeed, false);
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("unsubscribe", true);
         subscription.put("id", String.valueOf(requestId));

@@ -117,11 +117,10 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         // subscribed yet, so a pending entry is registered under the same
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
-        List<?> hashesToCheck = (List<?>) ((((java.util.Objects.equals(checkHashes, null)))) ? messageHashes : checkHashes);
         Boolean willSend = false;
-        for (var i = 0; i < hashesToCheck.size(); i++)
+        for (var i = 0; i < ((List<?>)checkHashes).size(); i++)
         {
-            String hashToCheck = this.safeString(hashesToCheck, i, "");
+            String hashToCheck = this.safeString(checkHashes, i, "");
             if (!(client.subscriptions.containsKey(hashToCheck)))
             {
                 willSend = true;
@@ -170,7 +169,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         Map<String, Object> market = this.market(symbol);
         String symbolResolved = this.safeString(market, "symbol", "");
         String messageHash = ("orderbook:" + symbolResolved);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("book::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("book::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, messageHash, null)).join();
         return orderbook.limit();
@@ -204,7 +203,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             put( "topic", "orderbook" );
             put( "symbol", symbolResolved );
         }};
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
@@ -267,7 +266,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         Map<String, Object> market = this.market(symbol);
         String symbolResolved = this.safeString(market, "symbol", "");
         String messageHash = ("ticker:" + symbolResolved);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("tickers::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("tickers::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
@@ -300,7 +299,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             put( "topic", "ticker" );
             put( "symbol", symbolResolved );
         }};
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
@@ -341,7 +340,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
                 channels.add(("tickers::" + this.safeString(market, "id", "")));
             }
         }
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", channels, messageHashes, messageHashes, new HashMap<String, Object>() {{}}, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", channels, messageHashes, messageHashes, new HashMap<String, Object>() {{}}, parameters, messageHashes);
         Map<String, Object> newTicker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
@@ -421,7 +420,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             messageHashes.add(("bidask:" + this.safeString(market, "symbol", "")));
             channels.add(("bbo::" + this.safeString(market, "id", "")));
         }
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", channels, messageHashes, messageHashes, new HashMap<String, Object>() {{}}, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", channels, messageHashes, messageHashes, new HashMap<String, Object>() {{}}, parameters, messageHashes);
         Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates)
         {
@@ -492,7 +491,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         Map<String, Object> market = this.market(symbol);
         String symbolResolved = this.safeString(market, "symbol", "");
         String messageHash = ("trade:" + symbolResolved);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("trades::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(("trades::" + this.safeString(market, "id", "")))), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
@@ -531,7 +530,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             put( "topic", "trades" );
             put( "symbol", symbolResolved );
         }};
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
@@ -666,7 +665,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         }
         String messageHash = ((("candles:" + java.util.Objects.requireNonNullElse(timeframe, "1m")) + ":") + symbolResolved);
         String channel = ((("klines::" + this.safeString(market, "id", "")) + "::") + interval);
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("sub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(messageHash)), new HashMap<String, Object>() {{}}, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         List<Object> ohlcv = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
@@ -709,7 +708,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             put( "symbol", symbolResolved );
             put( "timeframe", java.util.Objects.requireNonNullElse(timeframe, "1m") );
         }};
-        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, null);
+        Map<String, Object> request = (Map<String, Object>) this.sendSubscription("unsub", new ArrayList<Object>(Arrays.asList(channel)), new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList(subMessageHash)), context, parameters, new ArrayList<Object>(Arrays.asList(messageHash)));
         String url = this.safeString(this.urls.get("api"), "ws");
         return (this.watch(url, messageHash, request, messageHash, null)).join();
 
