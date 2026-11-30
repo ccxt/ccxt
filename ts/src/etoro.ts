@@ -188,13 +188,14 @@ export default class etoro extends Exchange {
             'commonCurrencies': {},
             'options': {
                 'fetchMarkets': {
-                    'types': [ 1, 2, 4, 5, 6, 10 ], // forex, commodities, indices, stocks, etf, crypto
+                    // 1:forex | 2: commodities | 4: indices | 5: stocks | 6: ETFs | 10: crypto
+                    'typeIds': [ 1, 2, 4, 5, 6, 10 ],
                     'futures': true, // CME futures (exchangeId 40)
                 },
                 // instrument type ids that are also tradeable without leverage (settlementType real)
                 'spotInstrumentTypes': [ 5, 6, 10 ],
                 'futuresExchangeId': 40,
-                'futuresTemplateIds': [ 998, 999 ],
+                'futuresIgnoredInstrumentIds': [ 998, 999 ], // CME futures contains some placeholder (non-real) instruments that needs to be skipped
                 // the default quote currency of each eToro exchange id, refined with the conversion rate in fetchMarkets
                 'exchangeCurrencies': {
                     '1': 'USD',
@@ -431,16 +432,16 @@ export default class etoro extends Exchange {
         const instruments = this.safeList (instrumentsResponse, 'instrumentDisplayDatas', []);
         const searchById = this.safeDict (results, 1, {});
         const futuresById = this.safeDict (results, 2, {});
-        const allowedTypes = this.safeList (fetchMarketsOptions, 'types', []);
+        const allowedTypes = this.safeList (fetchMarketsOptions, 'typeIds', []);
         const futuresExchangeId = this.safeString (this.options, 'futuresExchangeId', '40');
-        const templateIds = this.safeList (this.options, 'futuresTemplateIds', []);
+        const ignoredIds = this.safeList (this.options, 'futuresIgnoredInstrumentIds', []);
         const spotTypes = this.safeList (this.options, 'spotInstrumentTypes', []);
         const publicInstruments = [];
         for (let i = 0; i < instruments.length; i++) {
             const instrument = instruments[i];
             const isInternal = this.safeBool (instrument, 'isInternalInstrument', false);
             const instrumentId = this.safeInteger (instrument, 'instrumentID');
-            if (isInternal || (this.inArray (instrumentId, templateIds))) {
+            if (isInternal || (this.inArray (instrumentId, ignoredIds))) {
                 continue;
             }
             publicInstruments.push (instrument);
