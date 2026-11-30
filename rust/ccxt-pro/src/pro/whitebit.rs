@@ -634,15 +634,29 @@ impl Whitebit {
         }
         let data: crate::value::List = self.safe_list_t(&params, Value::Int(1));
         let parsedTrades: crate::value::List = self.parse_trades(&data, Some(&market), &[]);
+        // every re-subscribe replays the recent trades of the markets already subscribed
+        let tradeIdPrefix: String = format!("{}{}", Value::Str(format!("{}{}", "tradeId:", symbol).into()), ":");
+        let mut appended: i64 = 0;
         {
                         let mut j: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < (parsedTrades.len() as i64) } {
+            let tradeId: Option<String> = self.safe_string_k_opt(crate::value::KeyRead::read(&&parsedTrades, &Value::Int(j)), "id", &[]);
+            if (tradeId.is_some()) {
+                let seenKey: String = format!("{}{}", tradeIdPrefix, tradeId.as_deref().unwrap_or("null"));
+                if matches!(self.safe_bool(&self.options, Value::from(seenKey.as_str()), &[Value::Bool(false)]), Value::Bool(true)) {
+                    continue;
+                }
+                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert(seenKey.to_string(), Value::Bool(true)); }
+            }
             stored.append(crate::value::KeyRead::read(&&parsedTrades, &Value::Int(j)));
+            appended = (appended + 1);
         }
         }
-        let messageHash: String = format!("{}{}", "trades:", symbol);
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        if appended > 0 {
+            let messageHash: String = format!("{}{}", "trades:", symbol);
+            client.resolve(Value::from(&stored), messageHash.as_str());
+        }
 }
 
 /*
