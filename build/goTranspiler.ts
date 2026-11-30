@@ -6176,6 +6176,8 @@ const GO_ANY_NIL_SAFE_CALLS = new Set ([
     'MathMin', 'MathMax', 'ParseFloat', 'OpNeg', 'Iso8601',
     // venue methods (one definition each) whose every return is untyped nil or a non-nil map
     'this.GetPositionFromClobEntry', 'this.FindSubscription',
+    // every pro definition returns untyped nil or a TradeToMap row (a struct value always maps to a non-nil map)
+    'this.ParseMyTrade',
 ]);
 // SafeDict/SafeList* return a non-nil container or their default: safe with a nil/literal default
 const GO_ANY_NIL_SAFE_DEFAULTED = new Set (['this.SafeDict', 'this.SafeDict2', 'this.SafeDictN', 'this.SafeList', 'this.SafeList2', 'this.SafeListN',]);
@@ -9752,6 +9754,8 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goNativeParseFloat (path, content) : content;  // ParseFloat on typed string/*string -> strconv.ParseFloat
     // the ws files: map locals and their string keys are typed only by the late passes above
     content = /[\\/]pro[\\/][^\\/]+\.go$/.test (path) ? goLateIndexReads (goLateTypedListReads (goTypedMapDerefArgReads (nativeLoopBoundedSliceReads (content)))) : content;
+    // struct rows and their key loops are typed only by the struct-returns and late index passes above
+    content = path.endsWith ('.go') ? goTypedIsEqualNative (goGetLimitLocalRetype (goPlainMapValueIsEqual (content))) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -14576,6 +14580,12 @@ function goTypedIsEqualNativeForm (a: string, b: string, maskedFunc: string, sig
         return (decl === undefined) ? undefined : decl.type;
     };
     const scalar = [ 'string', 'bool', 'int64', 'int', 'float64' ];
+    // slot 0 of the one bind `x, p := this.HandleOptionStringAndParams(..)` (base only, returns *string), never rewritten
+    const pairSlotType = (x: string): string | undefined => {
+        if (!/^[A-Za-z_]\w*$/.test (x) || new RegExp ('[(,]\\s*' + x + ' ').test (signature)) { return undefined; }
+        const binds = maskedFunc.match (new RegExp ('(?<![\\w.])' + x + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|,\\s*' + x + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|\\bvar ' + x + '\\b|&' + x + '\\b|\\bfunc\\b[^{\\n]*[(,]\\s*' + x + ' ', 'g')) || [];
+        return ((binds.length === 1) && new RegExp ('(?:^|\\n)\\t+' + x + ', \\w+ := this\\.HandleOptionStringAndParams\\(').test (maskedFunc)) ? '*string' : undefined;
+    };
     const rowLocal = (x: string): boolean => {
         const m = /^([A-Za-z_]\w*)\["[^"\\\n]*"\]$/.exec (x);
         if ((m === null) || (declType (m[1]) !== 'map[string]any')) { return false; }
@@ -14607,6 +14617,12 @@ function goTypedIsEqualNativeForm (a: string, b: string, maskedFunc: string, sig
         const u = declType (y);
         if ((safeArgs.length === 3) && (goTypedIsEqualLiteral (safeArgs[2].trim ()) === ((safeType === 'int64') ? 'int' : 'string')) && ((lit !== undefined) ? goTypedIsEqualScalarVsLiteral (safeType, y) : (u === safeType))) {
             return '*' + x + eq + y;
+        }
+        // a *string local against a *string pair slot: equal when both are nil, the same pointer, or point at equal values
+        const pt = t ?? pairSlotType (x);
+        const pu = u ?? pairSlotType (y);
+        if (((t === undefined) !== (u === undefined)) && (pt === '*string') && (pu === '*string')) {
+            return negate ? ('(' + x + ' != ' + y + ' && (' + x + ' == nil || ' + y + ' == nil || *' + x + ' != *' + y + '))') : ('(' + x + ' == ' + y + ' || (' + x + ' != nil && ' + y + ' != nil && *' + x + ' == *' + y + '))');
         }
         // two scalar idents (int widened to int64), or a pointer against a scalar ident
         if ((t !== undefined) && (u !== undefined) && (scalar.indexOf (u) >= 0)) {
@@ -14673,6 +14689,15 @@ function goTypedIsEqualSelfTest (ok: SelfTestOk): void {
     ok (rowNil.indexOf ('IsEqual(market["k"], nil) || IsEqual(market["k"], 1)') >= 0, 'row values vs nil/number keep the helper: ' + rowNil);
     const sd = f ('\tif !IsEqual(this.SafeInteger(p, "k", 0), 0) || IsEqual(this.SafeString(p, "k", ""), "x") || IsEqual(this.SafeInteger(p, "k"), 0) {\n\t}\n');
     ok (sd.indexOf ('if (*this.SafeInteger(p, "k", 0) != 0) || (*this.SafeString(p, "k", "") == "x") || IsEqual(this.SafeInteger(p, "k"), 0) {') >= 0, 'defaulted Safe* deref: ' + sd);
+    const pp = f ('\tvar a *string = this.SafeString(p, "k")\n\tvar c *string = this.SafeString(p, "j")\n\tt, rest := this.HandleOptionStringAndParams(p, "m", "type", "SPOT")\n\t_ = rest\n\tif ccxt.IsEqual(a, t) {\n\t}\n\tvar b bool = !IsEqual(t, c)\n');
+    ok (pp.indexOf ('\tif a == t || (a != nil && t != nil && *a == *t) {\n') >= 0 && pp.indexOf ('var b bool = (t != c && (t == nil || c == nil || *t != *c))') >= 0, 'a *string local against a *string pair slot: ' + pp);
+    const pk = f ('\tvar a *string = this.SafeString(p, "k")\n\tt, rest := this.HandleOptionAndParams(p, "m", "type", "SPOT")\n\tu, rest2 := this.HandleOptionStringAndParams(p, "m", "type")\n\tu = nil\n\tvar i *int64 = this.SafeInteger(p, "k")\n\tif IsEqual(a, t) || IsEqual(a, u) || IsEqual(a, p) || IsEqual(a, i) {\n\t}\n');
+    ok (pk.indexOf ('if IsEqual(a, t) || IsEqual(a, u) || IsEqual(a, p) || IsEqual(a, i) {') >= 0, 'a box, a rebound slot and a pointer of another type keep the helper: ' + pk);
+    const gl = (body: string): string => goTypedIsEqualNative (goGetLimitLocalRetype ('\nfunc (this *X) f(p any, n int) any {\n' + body + '\treturn nil\n}\n'));
+    const glPos = gl ('\tvar c any = ccxt.ToGetsLimit(p).GetLimit(nil, nil)\n\tif ccxt.IsEqual(c, 0) {\n\t\treturn nil\n\t}\n\tthis.Filter(p, nil, c, "t")\n');
+    ok (glPos.indexOf ('\tvar c *int64 = ccxt.ToGetsLimit(p).GetLimit(nil, nil)\n\tif c != nil && *c == 0 {\n') >= 0, 'a GetLimit box is *int64: ' + glPos);
+    const glKeep = gl ('\tvar c any = ToGetsLimit(p).GetLimit(nil, nil)\n\tvar d any = ToGetsLimit(p).GetLimit(nil, nil)\n\tvar e any = this.Other(p)\n\tc = 1\n\tif IsEqual(c, 0) || IsEqual(d, 0) || (d == nil) || IsEqual(e, 0) {\n\t}\n');
+    ok (glKeep.indexOf ('var c any = ') >= 0 && glKeep.indexOf ('var d any = ') >= 0 && glKeep.indexOf ('if IsEqual(c, 0) || IsEqual(d, 0) || (d == nil) || IsEqual(e, 0) {') >= 0, 'a rewritten or nil-tested GetLimit box and other producers keep the helper: ' + glKeep);
     ok (goTypedIsEqualNative (pos) === pos, 'second application is a no-op');
 }
 
@@ -17781,6 +17806,7 @@ function goPlainTupleSlotLocal (fn: string, masked: string, fileMasked: string, 
 
 function goPlainBoxIsEqual (content: string): string {
     if (!/IsEqual\(/.test (content)) { return content; }
+    content = goExchangeParamMarketsIsEqual (goPlainMapValueIsEqual (content));
     const fileMasked = goMaskGoCode (content);
     const creds = [ 'ApiKey', 'Secret', 'Uid', 'Password', 'Login', 'Twofa', 'PrivateKey', 'WalletAddress', 'AccountId' ]
         .filter ((f) => !new RegExp ('\\bthis\\.' + f + '\\s*=(?!=)').test (fileMasked));
@@ -17851,6 +17877,13 @@ function goPlainBoxIsEqualCheck (ok: SelfTestOk): void {
     ]) {
         ok (keep.includes ('IsEqual('), 'keeps IsEqual: ' + keep);
     }
+    const rows = (body: string) => goPlainBoxIsEqual ('package ccxt\n\nfunc (this *X) P(a any) map[string]any {\n\treturn ccxt.OrderToMap(this.SafeOrder(a))\n}\n\nfunc (this *X) Q(a any) map[string]any {\n\tif a == nil {\n\t\treturn this.M(a)\n\t}\n\treturn ccxt.OrderToMap(this.SafeOrder(a))\n}\n\nfunc (this *X) f(p map[string]any, src *BaseExchange, c any) any {\n' + body + '\treturn nil\n}\n');
+    r = rows ('\tvar o map[string]any = ccxt.PositionToMap(this.ParsePosition(c))\n\tif IsEqual(o[key], nil) {\n\t\tdelete(o, key)\n\t}\n\tvar w map[string]any = this.P(c)\n\tvar b bool = !ccxt.IsEqual(w[key], nil)\n\tvar z map[string]any = this.Extend(c, o)\n');
+    ok (r.includes ('\tif o[key] == nil {\n') && r.includes ('var b bool = (w[key] != nil)'), 'struct rows read natively: ' + r);
+    r = rows ('\tvar o map[string]any = this.Q(c)\n\tvar w map[string]any = this.P(c)\n\tw[key] = c\n\tvar v map[string]any = this.P(c)\n\tthis.Fill(v)\n\tif IsEqual(o[key], nil) || IsEqual(w[key], nil) || IsEqual(v[key], nil) || IsEqual(p[key], nil) || IsEqual(this.Markets_by_id[key], nil) {\n\t}\n');
+    ok (r.includes ('if IsEqual(o[key], nil) || IsEqual(w[key], nil) || IsEqual(v[key], nil) || IsEqual(p[key], nil) || IsEqual(this.Markets_by_id[key], nil) {'), 'mixed producer, written, escaped and param rows keep the helper: ' + r);
+    r = rows ('\tif !IsEqual(this.Currencies_by_id[*id], nil) {\n\t}\n\tif (IsEqual(src.Markets, nil)) || (IsEqual(src.Markets, nil)) {\n\t}\n\tif IsEqual(c.Markets, nil) {\n\t}\n');
+    ok (r.includes ('\tif this.Currencies_by_id[*id] != nil {\n') && r.includes ('\tif src.Markets == nil {\n') && r.includes ('IsEqual(c.Markets, nil)'), 'currency index and exchange-param markets: ' + r);
 }
 
 // `x := GetValue(h, 0)` / `x = GetValue(h, 0)` (x an `any` local) where `var h []any = this.P(..)` is unwritten and P is a
@@ -19002,5 +19035,85 @@ function goSettledAnyLocalNilCompares (content: string): string {
         // gofmt takes the parentheses off a sole control expression
         const before = block.split ('\n');
         return out.split ('\n').map ((line, l) => (line === before[l]) ? line : line.replace (/^(\t*(?:\} else )?if )\((\w+ [!=]= nil)\)( \{)$/, '$1$2$3')).join ('\n');
+    });
+}
+
+// A StructToMap row (Order/Position/Trade/TickerToMap) holds untyped nil or a non-nil plain value per key (structValueToAny unwraps
+// pointers and nil containers), and so does the base currency index (IndexBy keeps non-nil rows, the entry writer derefs):
+// `IsEqual(row[k], nil)` is `row[k] == nil` while the row is only read, ranged, deleted from or merged by Extend.
+function goPlainMapValueIsEqual (content: string): string {
+    if (!/IsEqual\((?:\w+|this\.Currencies_by_id)\[/.test (content)) { return content; }
+    const toMap = '(?:ccxt\\.)?(?:Order|Position|Trade|Ticker)ToMap\\(';
+    const rowMethods = new Set<string> ();
+    for (const r of goFuncBlockRanges (content)) {
+        const fn = content.slice (r.start, r.end);
+        const sig = /^\nfunc \(this \*\w+\) (\w+)\([^\n]*\) map\[string\]any \{\n/.exec (fn);
+        const returns = fn.match (/^\t+return\b.*$/gm) || [];
+        if ((sig !== null) && (returns.length > 0) && returns.every ((line) => new RegExp ('^\\treturn ' + toMap).test (line))) { rowMethods.add (sig[1]); }
+    }
+    const fileMasked = goMaskGoCode (content);
+    return goRewriteFuncBlocks (content, (fn, start) => {
+        if (fn.indexOf ('IsEqual(') < 0) { return fn; }
+        const masked = fileMasked.slice (start, start + fn.length);
+        const lines = masked.split ('\n');
+        const header = masked.replace (/^\n/, '').split ('\n')[0];
+        const rowLocal = (name: string): boolean => {
+            const mention = new RegExp ('(?<![\\w.])' + name + '(?!\\w)');
+            const decl = new RegExp ('^\\t+var ' + name + ' map\\[string\\]any = (?:' + toMap + '|this\\.(\\w+)\\()');
+            let decls = 0;
+            for (const line of lines) {
+                if (!mention.test (line)) { continue; }
+                const d = decl.exec (line);
+                if (d !== null) {
+                    if ((d[1] !== undefined) && !rowMethods.has (d[1])) { return false; }
+                    decls++;
+                    continue;
+                }
+                const rest = line.replace (new RegExp ('(?<![\\w.])(?:' + name + ' [!=]= nil|len\\(' + name + '\\)|range ' + name + '(?!\\w)|delete\\(' + name + ', |this\\.Extend\\(\\w+, ' + name + '\\)|' + name + '\\[\\w+\\](?!\\s*(?:=(?!=)|[-+*/%|&^]=|\\+\\+|--)))', 'g'), '');
+                if (mention.test (rest)) { return false; }
+            }
+            return (decls === 1) && !new RegExp ('[(,]\\s*' + name + ' ').test (header);
+        };
+        return fn.replace (/(!?)(?<![\w.])(?:ccxt\.)?IsEqual\(((\w+)\[\w+\]|this\.Currencies_by_id\[\*?\w+\]), nil\)/g, ((m: string, not: string, read: string, name: string, off: number) => {
+            if ((masked.slice (off, off + m.length).indexOf ('IsEqual(') < 0) || ((name !== undefined) && !rowLocal (name))) { return m; }
+            const form = read + (not ? ' != nil' : ' == nil');
+            const before = fn.slice (0, off);
+            const after = fn.slice (off + m.length);
+            const bare = (/\n\t*(?:\} else )?if $/.test (before) && /^ \{\n/.test (after)) || (before.endsWith ('(') && after.startsWith (')'));
+            return bare ? form : ('(' + form + ')');
+        }) as any);
+    });
+}
+
+// `Markets` of a `*BaseExchange` parameter is a map[string]any field: IsEqual's deref folds only its nil map, which is `== nil`
+function goExchangeParamMarketsIsEqual (content: string): string {
+    if (!/IsEqual\(\w+\.Markets, nil\)/.test (content)) { return content; }
+    return goRewriteFuncBlocks (content, (fn) => {
+        if (fn.indexOf ('.Markets, nil)') < 0) { return fn; }
+        const header = fn.replace (/^\n/, '').split ('\n')[0];
+        return fn.replace (/(!?)(?<![\w.])(?:ccxt\.)?IsEqual\((\w+)\.Markets, nil\)/g, ((m: string, not: string, name: string, off: number) => {
+            const rebound = new RegExp ('(?<![\\w.])' + name + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|,\\s*' + name + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|\\bvar ' + name + '\\b|&' + name + '\\b').test (fn.slice (header.length));
+            if (!new RegExp ('[(,]\\s*' + name + ' \\*(?:ccxt\\.)?BaseExchange[,)]').test (header) || rebound) { return m; }
+            const form = name + '.Markets' + (not ? ' != nil' : ' == nil');
+            return (fn.slice (0, off).endsWith ('(') && fn.slice (off + m.length).startsWith (')')) ? form : ('(' + form + ')');
+        }) as any).replace (/^(\t*(?:\} else )?if )\((\w+\.Markets [!=]= nil)\) (?:\|\||&&) \(\2\) \{$/gm, '$1$2 {');
+    });
+}
+
+// `var n any = ToGetsLimit(c).GetLimit(..)` boxes the *int64 the interface method returns; when the local is bound once and is
+// otherwise only compared through IsEqual with an integer literal or passed on as a call argument, it is declared *int64
+function goGetLimitLocalRetype (content: string): string {
+    if (!/ any = (?:ccxt\.)?ToGetsLimit\(/.test (content)) { return content; }
+    const fileMasked = goMaskGoCode (content);
+    return goRewriteFuncBlocks (content, (fn, start) => {
+        const masked = fileMasked.slice (start, start + fn.length);
+        const header = masked.replace (/^\n/, '').split ('\n')[0];
+        return fn.replace (/^(\t+var (\w+) )any( = (?:ccxt\.)?ToGetsLimit\(\w+\)\.GetLimit\([^()\n]*\))$/gm, (m: string, head: string, name: string, tail: string) => {
+            const n = '(?<![\\w.])' + name + '(?!\\w)';
+            const binds = masked.match (new RegExp ('\\bvar ' + name + '\\b|' + n + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|,\\s*' + name + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|&' + name + '\\b|\\bfunc\\b[^{\\n]*[(,]\\s*' + name + ' ', 'g')) || [];
+            const uses = (masked.match (new RegExp (n, 'g')) || []).length;
+            const known = (masked.match (new RegExp ('IsEqual\\(' + name + ', \\d+\\)|(?<=[\\w)\\]]\\((?:[^()\\n]*, )?)' + name + '(?=[,)])', 'g')) || []).length;
+            return ((binds.length === 1) && (uses === known + 1) && !new RegExp ('[(,]\\s*' + name + ' ').test (header)) ? (head + '*int64' + tail) : m;
+        });
     });
 }
