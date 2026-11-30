@@ -204,7 +204,13 @@ impl Side {
         }
     }
     /// `side[i]`: the stored level (`Null` out of range or for no side).
-    pub fn level(&self, i: &Value) -> Value { crate::value::get_value(&self.0, i) }
+    pub fn level(&self, i: &Value) -> Value {
+        let at = if let Value::Int(n) = i { usize::try_from(*n).ok() } else { i.as_str().and_then(|s| s.parse::<usize>().ok()) };
+        if let (Value::Dict(d), Some(n)) = (&self.0, at) {
+            if d.contains_key("__sideKind") { return crate::value::side_entry_at(d, n); }
+        }
+        Value::Null
+    }
 }
 
 impl From<Side> for Value { fn from(s: Side) -> Value { s.0 } }
@@ -226,10 +232,12 @@ mod side_tests {
         let mut side = Side::of(book.book_field("bids"));
         let sides = || [book.book_field("bids"), Value::Null, Value::Int(3), Value::Str("x".into())];
         let lengths = [Value::Int(2), Value::Int(0), Value::Int(0), Value::Int(1)];
-        for ((v, raw), n) in sides().into_iter().map(Side::of).zip(sides()).zip(lengths) {
+        let keys = || [Value::Int(0), Value::Int(1), Value::Int(2), Value::Int(-1), Value::Str("0".into()), Value::Null];
+        let stored = [level(10.0, 1.0), level(9.0, 2.0), Value::Null, Value::Null, level(10.0, 1.0), Value::Null];
+        for (k, (v, n)) in sides().into_iter().map(Side::of).zip(lengths).enumerate() {
             assert_eq!(v.length(), n);
-            for i in [Value::Int(0), Value::Int(1), Value::Int(2), Value::Int(-1), Value::Str("0".into()), Value::Null] {
-                assert_eq!(v.level(&i), crate::value::get_value(&raw, &i), "level {:?}", i);
+            for (i, want) in keys().into_iter().zip(&stored) {
+                assert_eq!(&v.level(&i), if k == 0 { want } else { &Value::Null }, "side {} level {:?}", k, i);
             }
         }
         side.store(Value::Float(9.5), Value::Float(4.0));

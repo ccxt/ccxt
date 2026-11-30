@@ -1123,14 +1123,21 @@ pub struct ClientHandle {
 #[allow(dead_code)]
 impl ClientHandle {
     pub fn from_value(value: &Value) -> ClientHandle {
-        let read = |k: &str| crate::get_value(value, &Value::Str(k.to_string().into()));
-        ClientHandle {
-            url: read("url"),
-            subscriptions: read("subscriptions"),
-            futures: read("futures"),
-            rejections: read("rejections"),
-            value: value.clone(),
+        let mut handle = ClientHandle { url: Value::Null, subscriptions: Value::Null, futures: Value::Null, rejections: Value::Null, value: value.clone() };
+        if let Value::Dict(m) = value {
+            handle.url = m.get("url").cloned().unwrap_or(Value::Null);
+            handle.subscriptions = m.get("subscriptions").cloned().unwrap_or(Value::Null);
+            handle.futures = m.get("futures").cloned().unwrap_or(Value::Null);
+            handle.rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
+            // a client map carrying both registries serves them from the live client, not from its embedded snapshot
+            if m.contains_key("subscriptions") && m.contains_key("futures") {
+                if let Some(Value::Str(u)) = m.get("url") {
+                    handle.subscriptions = client_field_live(u, "subscriptions");
+                    handle.futures = client_field_live(u, "futures");
+                }
+            }
         }
+        handle
     }
 
     pub fn url(&self) -> Option<String> {
@@ -1526,6 +1533,21 @@ pub fn value_on_pong(client: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // a non-map handle reads nothing; a map without both registries reads its own snapshot fields
+    #[test]
+    fn from_value_reads_the_snapshot_fields_of_a_plain_map() {
+        let none = ClientHandle::from_value(&Value::Null);
+        assert_eq!((none.url, none.subscriptions, none.futures, none.rejections), (Value::Null, Value::Null, Value::Null, Value::Null));
+        let subs = || { let mut s = indexmap::IndexMap::new(); s.insert("a".to_string(), Value::Int(1)); Value::Map(s) };
+        let mut m = indexmap::IndexMap::new();
+        m.insert("url".to_string(), Value::Str("wss://from-value.test".to_string().into()));
+        m.insert("subscriptions".to_string(), subs());
+        let plain = ClientHandle::from_value(&Value::Map(m));
+        assert_eq!(plain.url, Value::Str("wss://from-value.test".to_string().into()));
+        assert_eq!(plain.subscriptions, subs());
+        assert_eq!((plain.futures, plain.rejections), (Value::Null, Value::Null));
+    }
 
     // ral-51s: a typed `&str` / `Option<&str>` key writes the same entry the boxed `&Value` key wrote
     #[test]

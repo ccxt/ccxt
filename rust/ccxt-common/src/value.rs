@@ -2212,7 +2212,7 @@ fn side_entries_view(m: &HashMap<String, Value>) -> Vec<Value> {
     }
 }
 
-fn side_entry_at(m: &HashMap<String, Value>, i: usize) -> Value {
+pub(crate) fn side_entry_at(m: &HashMap<String, Value>, i: usize) -> Value {
     match side_id_of(m) {
         Some(id) => store_op(move |s| s.sides.get(&id)
             .and_then(|c| c.entries.get(i).map(|l| l.entry.clone())).unwrap_or(Value::Null)),
