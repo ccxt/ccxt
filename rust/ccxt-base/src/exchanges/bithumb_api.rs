@@ -73,8 +73,8 @@ impl Bithumb {
     }
 
     /// Auto-generated wrapper for the `publicGetPublicCandlestickBaseIdQuoteIdInterval` implicit endpoint.
-    pub async fn public_get_public_candlestick_base_id_quote_id_interval(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("public_get_public_candlestick_base_id_quote_id_interval".into()), optional_args).await
+    pub async fn public_get_public_candlestick_base_id_quote_id_interval(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_public_candlestick_base_id_quote_id_interval", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetV1MarketAll` implicit endpoint.

@@ -2519,8 +2519,7 @@ impl Bithumb {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut response: Value = Value::Null;
-        let mut data: Value = Value::from(vec![]);
+        let mut data: crate::value::List = std::sync::Arc::new(Vec::new());
         if (generation == Some(2)) {
             let paginateparamsPaginateVariable = self.handle_option_bool_and_params(params, Value::Str("fetchOHLCV".into()), Value::Str("paginate".into()), &[Value::Bool(false)]);
             let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
@@ -2558,13 +2557,13 @@ impl Bithumb {
             }
             if (timeframe.as_str() == Some("1d")) {
                 let __ws_arg_11 = self.extend(Value::Map(request), &[&requestParams]);
-                response = self.call_method(Value::Str("public_get_v1_candles_days".into()), &[&__ws_arg_11]).await;
+                data = self.public_get_v1_candles_days(&[&__ws_arg_11]).await.unwrap_or_default();
             }  else if (timeframe.as_str() == Some("1w")) {
                 let __ws_arg_12 = self.extend(Value::Map(request), &[&requestParams]);
-                response = self.call_method(Value::Str("public_get_v1_candles_weeks".into()), &[&__ws_arg_12]).await;
+                data = self.public_get_v1_candles_weeks(&[&__ws_arg_12]).await.unwrap_or_default();
             }  else if (timeframe.as_str() == Some("1M")) {
                 let __ws_arg_13 = self.extend(Value::Map(request), &[&requestParams]);
-                response = self.call_method(Value::Str("public_get_v1_candles_months".into()), &[&__ws_arg_13]).await;
+                data = self.public_get_v1_candles_months(&[&__ws_arg_13]).await.unwrap_or_default();
             }  else {
                 let timeframeInteger: Option<i64> = self.safe_integer(&self.timeframes, &timeframe, &[]).as_i64();
                 if (timeframeInteger.is_none()) {
@@ -2572,26 +2571,8 @@ impl Bithumb {
                 }
                 request.insert("unit".into(), Value::from(timeframeInteger));
                 let __ws_arg_14 = self.extend(Value::Map(request), &[&requestParams]);
-                response = self.call_method(Value::Str("public_get_v1_candles_minutes_unit".into()), &[&__ws_arg_14]).await;
+                data = self.public_get_v1_candles_minutes_unit(&[&__ws_arg_14]).await.unwrap_or_default();
             }
-            //
-            //     [
-            //         {
-            //             "market": "BTC-USDC",
-            //             "candle_date_time_utc": "2026-07-02T08:59:00",
-            //             "candle_date_time_kst": "2026-07-02T17:59:00",
-            //             "opening_price": 0.0000165,
-            //             "high_price": 0.0000165,
-            //             "low_price": 0.0000165,
-            //             "trade_price": 0.0000165,
-            //             "timestamp": 1782982784329,
-            //             "candle_acc_trade_price": 0.001155,
-            //             "candle_acc_trade_volume": 70,
-            //             "unit": 1
-            //         },
-            //     ]
-            //
-            data = response;
         }  else {
             let legacyTimeframes: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
@@ -2612,7 +2593,7 @@ impl Bithumb {
             request.insert("baseId".into(), Value::from((market).base_id.as_deref()));
             request.insert("quoteId".into(), Value::from((market).quote_id.as_deref()));
             let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsGeneration]);
-            response = self.public_get_public_candlestick_base_id_quote_id_interval(&[&__ws_arg_15]).await;
+            let response: crate::value::Dict = self.public_get_public_candlestick_base_id_quote_id_interval(&[&__ws_arg_15]).await.unwrap_or_default();
             //
             //     {
             //         "status": "0000",
@@ -2636,9 +2617,9 @@ impl Bithumb {
             //         }
             //     }
             //
-            data = self.safe_list_k(&response, "data", &[Value::from(vec![])]);
+            data = self.safe_list_k_t(&response, "data");
         }
-        return Value::Arr(self.parse_ohlc_vs(data, Some(&market), &[timeframe, since, Value::from(limit)]));
+        return Value::Arr(self.parse_ohlc_vs(&data, Some(&market), &[timeframe, since, Value::from(limit)]));
         Value::Null
         }).await?))
     }
