@@ -1227,9 +1227,10 @@ class dydx(Exchange, ImplicitAPI):
         else:
             signature = self.sign_onboarding_action()
             credentials = self.retrieve_dydx_credentials(self.hash_message(self.base16_to_binary(self.safe_string(signature, 'r', '') + self.safe_string(signature, 's', ''))))
+        derived = self.extend({}, credentials)
         credentials = {
-            'privateKey': self.binary_to_base16(credentials['privateKey']),
-            'publicKey': self.binary_to_base16(credentials['publicKey']),
+            'privateKey': self.binary_to_base16(derived['privateKey']),
+            'publicKey': self.binary_to_base16(derived['publicKey']),
         }
         self.options['dydxCredentials'] = credentials
         return self.safe_dict(self.options, 'dydxCredentials', {})

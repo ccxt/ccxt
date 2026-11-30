@@ -198,7 +198,7 @@ class PredictionExchange(BaseExchange):
                 result.append(self.safe_value(events, i))
         return result
 
-    def filter_events_by_search_in(self, events: list[object], queries: Strings, searchIn: Str = None):
+    def filter_events_by_search_in(self, events: list[object], queries: Strings = None, searchIn: Str = None):
         # keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         # own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         queriesLength = 0

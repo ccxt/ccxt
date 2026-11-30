@@ -983,14 +983,17 @@ class deribit(Exchange, ImplicitAPI):
                 if isSpot:
                     symbol = base + '/' + quote
                 elif not isComboMarket:
-                    symbol = base + '/' + quote + ':' + settle
+                    symbolSuffix = ''
                     if option or future:
-                        symbol = symbol + ('-' + self.yymmdd(expiry, ''))
+                        symbolSuffix = '-' + self.yymmdd(expiry, '')
                         if option:
                             strike = self.safe_number(market, 'strike')
                             optionType = self.safe_string(market, 'option_type')
                             letter = 'C' if (optionType == 'call') else 'P'
-                            symbol = symbol + '-' + self.number_to_string(strike) + '-' + letter
+                            strikeString = self.number_to_string(strike)
+                            if strikeString is not None:
+                                symbolSuffix = symbolSuffix + '-' + strikeString + '-' + letter
+                    symbol = base + '/' + quote + ':' + settle + symbolSuffix
                     inverse = (quote != settle)
                     linear = (settle == quote)
                 parsedMarketValue = self.safe_bool(parsedMarkets, symbol)
@@ -3316,16 +3319,14 @@ class deribit(Exchange, ImplicitAPI):
         return self.parse_liquidations(settlementsWithCursor, market, since, limit)
 
     def add_pagination_cursor_to_result(self, cursor: Str, data: list) -> list:
-        if cursor is not None:
-            dataLength = len(data)
-            if dataLength > 0:
-                first = self.safe_dict(data, 0, {})
-                last = self.safe_dict(data, dataLength - 1, {})
-                first['continuation'] = cursor
-                last['continuation'] = cursor
-                data[0] = first
-                data[dataLength - 1] = last
-        return data
+        dataLength = len(data)
+        withCursor = []
+        for i in range(0, dataLength):
+            if (cursor is not None) and ((i == 0) or (i == dataLength - 1)):
+                withCursor.append(self.extend(self.safe_dict(data, i, {}), {'continuation': cursor}))
+            else:
+                withCursor.append(self.safe_dict(data, i, {}))
+        return withCursor
 
     async def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """

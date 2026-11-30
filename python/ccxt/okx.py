@@ -6998,7 +6998,7 @@ class okx(Exchange, ImplicitAPI):
                 selectedAccount = self.safe_dict(accountsById, accountId)
         else:
             selectedAccount = accounts[0]
-        mainAccount = selectedAccount['info']
+        mainAccount = self.extend({}, self.safe_dict(selectedAccount, 'info'))
         posMode = self.safe_string(mainAccount, 'posMode')  # long_short_mode, net_mode
         isHedged = posMode == 'long_short_mode'
         return {
@@ -8110,7 +8110,7 @@ class okx(Exchange, ImplicitAPI):
         depositWithdrawFees = {}
         codesValue = self.market_codes(codes)
         for i in range(0, len(response)):
-            feeInfo = response[i]
+            feeInfo = self.extend({}, self.safe_dict(response, i))
             currencyId = self.safe_string(feeInfo, 'ccy')
             code = self.safe_currency_code(currencyId)
             if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):

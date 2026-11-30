@@ -3354,7 +3354,7 @@ class gate(Exchange, ImplicitAPI):
                 flatBalances.append(content)
             data = flatBalances
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.extend({}, self.safe_dict(data, i))
             if isolated:
                 base = self.safe_dict(entry, 'base', {})
                 quote = self.safe_dict(entry, 'quote', {})

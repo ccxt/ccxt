@@ -50,7 +50,7 @@ class bitopro(ccxt.async_support.bitopro):
             },
         })
 
-    async def watch_public(self, path: str, messageHash: str, marketId: Str):
+    async def watch_public(self, path: str, messageHash: str, marketId: str):
         wsUrl = self.safe_string(self.urls['ws'], 'public')
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPublic() has no public websocket url')
@@ -77,11 +77,12 @@ class bitopro(ccxt.async_support.bitopro):
         symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'ORDER_BOOK' + ':' + symbolValue
         marketIdValue = self.safe_string(market, 'id', '')
-        endPart = None
-        if limit is None:
-            endPart = marketIdValue
-        else:
-            endPart = marketIdValue + ':' + self.number_to_string(limit)
+        limitSuffix = ''
+        if limit is not None:
+            limitString = self.number_to_string(limit)
+            if limitString is not None:
+                limitSuffix = ':' + limitString
+        endPart = marketIdValue + limitSuffix
         orderbook = await self.watch_public('order-books', messageHash, endPart)
         return orderbook.limit()
 
@@ -138,7 +139,8 @@ class bitopro(ccxt.async_support.bitopro):
         market = self.market(symbol)
         symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'TRADE' + ':' + symbolValue
-        trades = await self.watch_public('trades', messageHash, market['id'])
+        marketIdValue = self.safe_string(market, 'id', '')
+        trades = await self.watch_public('trades', messageHash, marketIdValue)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
@@ -344,7 +346,8 @@ class bitopro(ccxt.async_support.bitopro):
         market = self.market(symbol)
         symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'TICKER' + ':' + symbolValue
-        return await self.watch_public('tickers', messageHash, market['id'])
+        marketIdValue = self.safe_string(market, 'id', '')
+        return await self.watch_public('tickers', messageHash, marketIdValue)
 
     def handle_ticker(self, client: Client, message: dict):
         #

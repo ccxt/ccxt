@@ -675,7 +675,10 @@ class extended(ccxt.async_support.extended):
         nonce = self.safe_integer(message, 'seq')
         if (previousNonce is not None) and (nonce is not None) and (nonce <= previousNonce):
             return
-        subscription['nonce'] = nonce
+        if self.safe_string(subscription, 'symbol') is not None:
+            nonceUpdate = {}
+            nonceUpdate['nonce'] = nonce
+            client.subscriptions[messageHash] = self.extend(subscription, nonceUpdate)
         for i in range(0, len(data)):
             trade = self.parse_trade(self.safe_dict(data, i, {}), market)
             stored.append(trade)
@@ -765,7 +768,10 @@ class extended(ccxt.async_support.extended):
         nonce = self.safe_integer(message, 'seq')
         if (previousNonce is not None) and (nonce is not None) and (nonce <= previousNonce):
             return
-        subscription['nonce'] = nonce
+        if messageHash is not None:
+            candleNonceUpdate = {}
+            candleNonceUpdate['nonce'] = nonce
+            client.subscriptions[messageHash] = self.extend(subscription, candleNonceUpdate)
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             parsed = self.parse_ohlcv(data[i])

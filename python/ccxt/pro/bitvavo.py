@@ -742,7 +742,9 @@ class bitvavo(ccxt.async_support.bitvavo):
             flagKey = 'watchingOrderBookSnapshot@' + self.safe_string(message, 'market', '')
             watchingOrderBookSnapshot = self.safe_bool(subscription, flagKey)
             if watchingOrderBookSnapshot is None:
-                subscription[flagKey] = True
+                flagged = {}
+                flagged[flagKey] = True
+                subscription = self.extend(subscription, flagged)
                 client.subscriptions[messageHash] = subscription
                 options = self.safe_dict(self.options, 'watchOrderBookSnapshot', {})
                 delay = self.safe_integer(options, 'delay', self.rateLimit)

@@ -4195,10 +4195,8 @@ class bybit(Exchange, ImplicitAPI):
         if (price is None) and (lowerCaseType == 'limit') and not endpointIsTradingStop:
             raise ArgumentsRequired(self.id + ' createOrder requires a price argument for limit orders')
         # workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        amountValue = None
-        if Precise.string_gt(self.number_to_string(amount), '0'):
-            amountValue = amount
-        amountString = self.get_amount(symbolValue, amountValue) if (amountValue is not None) else None
+        amountIsPositive = Precise.string_gt(self.number_to_string(amount), '0')
+        amountString = self.get_amount(symbolValue, amount) if amountIsPositive else None
         priceString = self.get_price(symbolValue, self.number_to_string(price)) if (price is not None) else None
         if endpointIsTradingStop:
             if hasStopLoss or hasTakeProfit or isTriggerOrder or (self.safe_bool(market, 'spot', False)):
@@ -4301,7 +4299,9 @@ class bybit(Exchange, ImplicitAPI):
                 if (price is None) and (cost is None):
                     raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
                 else:
-                    quoteAmount = Precise.string_mul(self.number_to_string(amountValue), priceString)
+                    quoteAmount = None
+                    if amountIsPositive:
+                        quoteAmount = Precise.string_mul(self.number_to_string(amount), priceString)
                     costRequest = quoteAmount
                     if cost is not None:
                         costRequest = cost
@@ -7092,7 +7092,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         id = self.safe_string(result, 'symbol')
         safeMarketObj = self.safe_market(id, market, None, 'contract')
         data = self.add_pagination_cursor_to_result(response)
-        return self.parse_open_interest(data[0], safeMarketObj)
+        dataLength = len(data)
+        if dataLength > 0:
+            return self.parse_open_interest(data[0], safeMarketObj)
+        return self.parse_open_interest(None, safeMarketObj)
 
     def fetch_open_interest_history(self, symbol: str, timeframe='1h', since: Int = None, limit: Int = None, params: dict = {}):
         """

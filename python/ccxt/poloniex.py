@@ -2565,35 +2565,35 @@ class poloniex(Exchange, ImplicitAPI):
             'timestamp': None,
             'datetime': None,
         }
-        # for swap
-        if not isinstance(response, list):
-            ts = self.safe_integer(response, 'uTime')
-            result['timestamp'] = ts
-            result['datetime'] = self.iso8601(ts)
-            details = self.safe_list(response, 'details', [])
-            for i in range(0, len(details)):
-                balance = self.safe_dict(details, i)
-                currencyId = self.safe_string(balance, 'ccy')
-                code = self.safe_currency_code(currencyId)
-                account = self.account()
-                account['total'] = self.safe_string(balance, 'avail')
-                account['used'] = self.safe_string(balance, 'im')
-                if code is not None:
-                    result[code] = account
-            return self.safe_balance(result)
         # for spot
-        for i in range(0, len(response)):
-            account = self.safe_dict(response, i, {})
-            balances = self.safe_list(account, 'balances', [])
-            for j in range(0, len(balances)):
-                balance = self.safe_dict(balances, j)
-                currencyId = self.safe_string(balance, 'currency')
-                code = self.safe_currency_code(currencyId)
-                newAccount = self.account()
-                newAccount['free'] = self.safe_string(balance, 'available')
-                newAccount['used'] = self.safe_string(balance, 'hold')
-                if code is not None:
-                    result[code] = newAccount
+        if isinstance(response, list):
+            for i in range(0, len(response)):
+                account = self.safe_dict(response, i, {})
+                balances = self.safe_list(account, 'balances', [])
+                for j in range(0, len(balances)):
+                    balance = self.safe_dict(balances, j)
+                    currencyId = self.safe_string(balance, 'currency')
+                    code = self.safe_currency_code(currencyId)
+                    newAccount = self.account()
+                    newAccount['free'] = self.safe_string(balance, 'available')
+                    newAccount['used'] = self.safe_string(balance, 'hold')
+                    if code is not None:
+                        result[code] = newAccount
+            return self.safe_balance(result)
+        # for swap
+        ts = self.safe_integer(response, 'uTime')
+        result['timestamp'] = ts
+        result['datetime'] = self.iso8601(ts)
+        details = self.safe_list(response, 'details', [])
+        for i in range(0, len(details)):
+            balance = self.safe_dict(details, i)
+            currencyId = self.safe_string(balance, 'ccy')
+            code = self.safe_currency_code(currencyId)
+            account = self.account()
+            account['total'] = self.safe_string(balance, 'avail')
+            account['used'] = self.safe_string(balance, 'im')
+            if code is not None:
+                result[code] = account
         return self.safe_balance(result)
 
     def fetch_balance(self, params: dict = {}) -> Balances:

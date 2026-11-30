@@ -3208,9 +3208,13 @@ class cryptocom(Exchange, ImplicitAPI):
     def params_to_string(self, object: object, level: float) -> str:
         maxLevel = 3
         depth = self.parse_to_int(level)
-        if (depth >= maxLevel) or (isinstance(object, str)):
-            return str(object)
         returnString = ''
+        if isinstance(object, str):
+            # only an empty string item reaches here, the caller's loop appends the others
+            return returnString
+        if depth >= maxLevel:
+            returnString += self.json(object)
+            return returnString
         paramsKeys = None
         if isinstance(object, list):
             paramsKeys = object
@@ -3226,7 +3230,11 @@ class cryptocom(Exchange, ImplicitAPI):
                 returnString += 'None'
             elif isinstance(value, list):
                 for j in range(0, len(value)):
-                    returnString += self.params_to_string(value[j], depth + 1)
+                    itemString = self.safe_string(value, j, '')
+                    if itemString != '':
+                        returnString += itemString
+                    else:
+                        returnString += self.params_to_string(value[j], depth + 1)
             elif isinstance(value, str):
                 valueString = self.safe_string(object, key, '')
                 returnString += valueString

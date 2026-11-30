@@ -1640,12 +1640,11 @@ class bitget(ccxt.async_support.bitget):
         if uta:
             instType = 'UTA'
             channel = 'order'
-        subscriptionHashInst = subscriptionHash + ':'
-        if instType is not None:
-            subscriptionHashInst = subscriptionHashInst + instType
         args = {
             'instType': instType,
         }
+        instTypeValue = self.safe_string(args, 'instType', '')
+        subscriptionHashInst = subscriptionHash + ':' + instTypeValue
         topicOrChannel = 'channel'
         if uta:
             topicOrChannel = 'topic'
@@ -2102,10 +2101,11 @@ class bitget(ccxt.async_support.bitget):
             instType, paramsInstType = self.get_inst_type('watchMyTrades', market, uta, paramsUta)
         if uta:
             instType = 'UTA'
-        subscriptionHash = 'fill:' + instType
         args = {
             'instType': instType,
         }
+        instTypeValue = self.safe_string(args, 'instType', '')
+        subscriptionHash = 'fill:' + instTypeValue
         topicOrChannel = 'channel'
         if uta:
             topicOrChannel = 'topic'

@@ -694,20 +694,11 @@ class polymarket(PredictionExchange, ImplicitAPI):
             parsedOutcomes = self.parse_json(self.safe_string(market, 'outcomes', '[]'))
             parsedTokenIds = self.parse_json(self.safe_string(market, 'clobTokenIds', '[]'))
             parsedPrices = self.parse_json(self.safe_string(market, 'outcomePrices', '[]'))
-            parsedOutcomesLength = None
             if parsedOutcomes is not None:
-                parsedOutcomesLength = (len(parsedOutcomes))
-            parsedTokenIdsLength = None
-            if parsedTokenIds is not None:
-                parsedTokenIdsLength = (len(parsedTokenIds))
-            parsedPricesLength = None
-            if parsedPrices is not None:
-                parsedPricesLength = (len(parsedPrices))
-            if (parsedOutcomes is not None) and (parsedOutcomesLength is not None):
                 outcomeLabels = parsedOutcomes
-            if (parsedTokenIds is not None) and (parsedTokenIdsLength is not None):
+            if parsedTokenIds is not None:
                 clobTokenIds = parsedTokenIds
-            if (parsedPrices is not None) and (parsedPricesLength is not None):
+            if parsedPrices is not None:
                 outcomePrices = parsedPrices
             outcomeLabelsLength = len(outcomeLabels)
             clobTokenIdsLength = len(clobTokenIds)
@@ -2291,8 +2282,10 @@ class polymarket(PredictionExchange, ImplicitAPI):
             else:
                 lookup['slug'] = requestedSlug
             response = await self.gammaPublicGetEvents(lookup)
-            responseIsArray = isinstance(response, list)
-            rawEvents = response if (responseIsArray) else []
+            lookupPage = []
+            if isinstance(response, list):
+                lookupPage = response
+            rawEvents = self.array_concat(rawEvents, lookupPage)
         elif queriesLength > 0:
             rawEvents = await self.fetch_raw_events_by_search(queries, rest)
         else:
@@ -2948,23 +2941,21 @@ class polymarket(PredictionExchange, ImplicitAPI):
             if outcomeValue is not None:
                 self.orderbooks[outcomeValue] = seededBook
         url = self.urls['api']['ws']
-        orderbook = await self.watch(url, messageHash, subscribeMsg, subscribeHash)
-        bids = self.safe_list(orderbook, 'bids', [])
-        asks = self.safe_list(orderbook, 'asks', [])
+        await self.watch(url, messageHash, subscribeMsg, subscribeHash)
+        # the watch resolves with the book cached under this outcome
+        orderbook = self.orderbooks[outcomeValue]
+        bids = orderbook['bids']
+        asks = orderbook['asks']
         bestBid = None
         bestBidVolume = None
-        bidsLength = 0
-        if bids is not None:
-            bidsLength = len(bids)
-        if (bids is not None) and (bidsLength > 0):
+        bidsLength = len(bids)
+        if bidsLength > 0:
             bestBid = self.safe_number(bids[0], 0)
             bestBidVolume = self.safe_number(bids[0], 1)
         bestAsk = None
         bestAskVolume = None
-        asksLength = 0
-        if asks is not None:
-            asksLength = len(asks)
-        if (asks is not None) and (asksLength > 0):
+        asksLength = len(asks)
+        if asksLength > 0:
             bestAsk = self.safe_number(asks[0], 0)
             bestAskVolume = self.safe_number(asks[0], 1)
         mid = None

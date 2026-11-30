@@ -3123,13 +3123,13 @@ class binance(ccxt.async_support.binance):
         #
         #
         messageHash = self.safe_string(message, 'id')
-        if isinstance(message['result'], list):
+        result = self.safe_dict(message, 'result')
+        if result is None:
             # account.balance
             rawBalance = self.safe_list(message, 'result', [])
             client.resolve(self.parseBalanceList(rawBalance), messageHash)
             return
         # account.status
-        result = self.safe_dict(message, 'result', {})
         assets = self.safe_list(result, 'assets', [])
         client.resolve(self.parseBalanceList(assets), messageHash)
 

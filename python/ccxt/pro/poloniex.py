@@ -639,7 +639,8 @@ class poloniex(ccxt.async_support.poloniex):
         # the object keeps its identity and deltas that arrived while the
         # snapshot was in flight are not overwritten; the free/used/total
         # aggregates are rebuilt from the merged currencies by safeBalance
-        reserved = ['info', 'timestamp', 'datetime', 'free', 'used', 'total']
+        hadInfo = ('info' in self.balance)
+        reserved = ['timestamp', 'datetime', 'free', 'used', 'total']
         keys = list(response.keys())
         for i in range(0, len(keys)):
             key = keys[i]
@@ -647,8 +648,7 @@ class poloniex(ccxt.async_support.poloniex):
                 continue
             if not (key in self.balance):
                 self.balance[key] = response[key]
-        if not ('info' in self.balance):
-            self.balance['info'] = response['info']
+        if not hadInfo:
             snapshotTimestamp = self.safe_integer(response, 'timestamp')
             if snapshotTimestamp is not None:
                 self.balance['timestamp'] = snapshotTimestamp

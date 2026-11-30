@@ -1628,11 +1628,10 @@ class nado(ccxt.async_support.nado):
         subscriptions = list(client.subscriptions.keys())
         for i in range(0, len(subscriptions)):
             unsubscribeHash = subscriptions[i]
-            subscription = self.safe_dict(client.subscriptions, unsubscribeHash)
-            subscriptionId = self.safe_string(subscription, 'id')
+            subscriptionId = self.safe_string(self.safe_dict(client.subscriptions, unsubscribeHash), 'id')
             if subscriptionId != id:
                 continue
-            messageHash = self.safe_string(subscription, 'messageHash')
+            messageHash = self.safe_string(self.safe_dict(client.subscriptions, unsubscribeHash), 'messageHash')
             if messageHash is not None:
                 self.clean_unsubscription(client, messageHash, unsubscribeHash)
                 self.handle_unsubscription_cache(messageHash)

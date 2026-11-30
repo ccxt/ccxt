@@ -4931,7 +4931,7 @@ class BaseExchange(object):
                 return current
         return arr[length - 1]
 
-    def add_key_in_array_items(self, obj: dict, keyName: object):
+    def add_key_in_array_items(self, obj: dict, keyName: str):
         result = []
         objDict = self.extend({}, obj)
         keys = list(objDict.keys())
@@ -6773,14 +6773,17 @@ class BaseExchange(object):
             result[code] = account
             return result
         fields = ['free', 'used', 'total', 'debt']
+        merged = {}
         for i in range(0, len(fields)):
             field = fields[i]
             current = self.safe_string(result[code], field)
             incoming = self.safe_string(account, field)
             if current is None:
-                result[code][field] = incoming
+                merged[field] = incoming
             elif incoming is not None:
-                result[code][field] = Precise.string_add(current, incoming)
+                merged[field] = Precise.string_add(current, incoming)
+        mergedAccount = self.extend(result[code], merged)
+        result[code] = mergedAccount
         return result
 
     def common_currency_code(self, code: str):
@@ -7516,14 +7519,15 @@ class BaseExchange(object):
         :param dict currency: A currency structure, the response from self.currency()
         :returns dict: A deposit withdraw fee structure
         """
-        feeNetworks = self.extend({}, fee['networks'])
+        feeDict = self.extend({}, fee)
+        feeNetworks = self.extend({}, feeDict['networks'])
         networkKeys = list(feeNetworks.keys())
         numNetworks = len(networkKeys)
         currencyCode = self.safe_string(currency, 'code')
         for i in range(0, numNetworks):
             network = networkKeys[i]
             if (numNetworks == 1) or (network == currencyCode):
-                networkFee = self.safe_dict(fee['networks'], networkKeys[i], {})
+                networkFee = self.safe_dict(feeNetworks, network, {})
                 fee['withdraw'] = networkFee['withdraw']
                 fee['deposit'] = networkFee['deposit']
         return fee

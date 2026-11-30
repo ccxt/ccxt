@@ -125,7 +125,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
             'feed': name,
         }
         marketIds = []
-        messageHash = name
+        feed = self.safe_string(subscribe, 'feed', '')
+        messageHashSuffix = ''
         symbolsValue = symbols
         for i in range(0, len(symbolsValue)):
             symbol = symbolsValue[i]
@@ -133,7 +134,9 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         length = len(symbolsValue)
         if length == 1:
             market = self.market(symbolsValue[0])
-            messageHash += ':' + market['symbol']
+            marketSymbol = self.safe_string(market, 'symbol', '')
+            messageHashSuffix = ':' + marketSymbol
+        messageHash = feed + messageHashSuffix
         subscribe['product_ids'] = marketIds
         request = self.extend(subscribe, params)
         return await self.watch(url, messageHash, request, messageHash)
@@ -768,7 +771,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                         'currency': self.number_to_string(self.safe_string(trade['fee'], 'currency')),
                     }
                 previousFee = self.safe_dict(previousOrder, 'fee', {})
-                if (previousFee['cost'] is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
+                if (self.safe_string(previousFee, 'cost') is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
                     stringOrderCost = self.number_to_string(previousFee['cost'])
                     stringTradeCost = self.number_to_string(self.safe_number(trade['fee'], 'cost'))
                     previousFee['cost'] = Precise.string_add(stringOrderCost, stringTradeCost)
@@ -801,10 +804,10 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                         info = self.extend(self.safe_dict(currentOrder, 'info', {}), {
                             'reason': reason,
                         })
-                        orders[i] = self.extend(currentOrder, {
+                        orders.append(self.extend(currentOrder, {
                             'status': status,
                             'info': info,
-                        })
+                        }))
                         client.resolve(orders, messageHash)
                         client.resolve(orders, messageHash + ':' + self.safe_string(currentOrder, 'symbol', ''))
                         break

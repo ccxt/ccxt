@@ -371,7 +371,8 @@ class upbit(ccxt.async_support.upbit):
         channelsByKey = self.extend({}, subscriptions)
         channelKeys = list(channelsByKey.keys())
         for i in range(0, len(channelKeys)):
-            message.append(subscriptions[channelKeys[i]])
+            storedKey = channelKeys[i]
+            message.append(subscriptions[storedKey])
         return await self.watch(url, messageHashResolved, message, messageHashResolved)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:

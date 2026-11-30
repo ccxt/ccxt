@@ -1411,7 +1411,7 @@ class bingx(ccxt.async_support.bingx):
                 client.reject(e, messageHash)
             await future
 
-    async def pong(self, client: Client, message: object):
+    async def pong(self, client: Client, message: dict):
         #
         # spot
         # {
@@ -1422,15 +1422,16 @@ class bingx(ccxt.async_support.bingx):
         # Ping
         #
         try:
-            if message == 'Ping':
-                await client.send('Pong')
-            else:
+            if 'ping' in message:
                 ping = self.safe_string(message, 'ping')
                 time = self.safe_string(message, 'time')
                 await client.send({
                     'pong': ping,
                     'time': time,
                 })
+            else:
+                # the swap text frame "Ping" carries no payload
+                await client.send('Pong')
         except Exception as e:
             error = NetworkError(self.id + ' pong failed with error ' + self.exception_message(e))
             client.reset(error)
@@ -1698,7 +1699,7 @@ class bingx(ccxt.async_support.bingx):
 
     def handle_text_message(self, client: Client, message: str):
         if message == 'Ping':
-            self.spawn(self.pong, client, message)
+            self.spawn(self.pong, client, {})
 
     def handle_message(self, client: Client, message: dict):
         if not self.handle_error_message(client, message):

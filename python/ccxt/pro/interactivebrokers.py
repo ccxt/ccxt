@@ -566,7 +566,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             timestamp = self.safe_integer(parsed, 0, 0)
             if timestamp < 100000000000:
                 timestamp = timestamp * 1000  # seconds
-                parsed[0] = timestamp
+                parsed = [timestamp, self.safe_number(parsed, 1), self.safe_number(parsed, 2), self.safe_number(parsed, 3), self.safe_number(parsed, 4), self.safe_number(parsed, 5)]
             bars.append(parsed)
             if lastHistoryTimestamp is None:
                 lastHistoryTimestamp = timestamp

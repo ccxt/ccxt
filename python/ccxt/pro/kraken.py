@@ -1170,7 +1170,7 @@ class kraken(ccxt.async_support.kraken):
             # rethrows the leader's own failure and attaches the handler that
             # keeps an alone leader's rejection from killing the process
             await future
-            subscription = self.safe_dict(client.subscriptions, authenticated)
+            return self.safe_string(self.safe_dict(client.subscriptions, authenticated), 'token')
         return self.safe_string(subscription, 'token')
 
     async def watch_private(self, name: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):

@@ -427,8 +427,11 @@ class hitbtc(ccxt.async_support.hitbtc):
             },
         }
         newTickers = await self.subscribe_public(name, 'tickers', symbolsNormalized, self.deep_extend(request, paramsOmitted))
+        # a per-symbol hash resolves one ticker, the batch hash resolves the list
+        isBatch = name.find('batch') >= 0
+        resolvedPerSymbol = not isBatch and (symbolsNormalized is not None)
         if self.newUpdates:
-            if not isinstance(newTickers, list):
+            if resolvedPerSymbol:
                 tickers = {}
                 newTickersSymbol = self.safe_string(newTickers, 'symbol')
                 if newTickersSymbol is not None:
@@ -573,8 +576,10 @@ class hitbtc(ccxt.async_support.hitbtc):
             },
         }
         newTickers = await self.subscribe_public(name, 'bidask', symbolsNormalized, self.deep_extend(request, paramsOmitted))
+        # a per-symbol hash resolves one ticker, the batch hash resolves the list
+        isBatch = name.find('batch') >= 0
         if self.newUpdates:
-            if not isinstance(newTickers, list):
+            if not isBatch:
                 tickers = {}
                 newTickersSymbol = self.safe_string(newTickers, 'symbol')
                 if newTickersSymbol is not None:

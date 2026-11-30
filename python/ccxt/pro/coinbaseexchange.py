@@ -649,14 +649,16 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                         order = self.parse_ws_order(info)
                         keys = list(order.keys())
                         # update the reference
+                        orderUpdates = {}
                         for i in range(0, len(keys)):
                             key = keys[i]
                             if order[key] is not None:
-                                previousOrder[key] = order[key]
+                                orderUpdates[key] = order[key]
                         # update the newUpdates count
                         if self.orders is None:
                             return
-                        orders.append(previousOrder)
+                        updatedOrder = self.extend(previousOrder, orderUpdates)
+                        orders.append(updatedOrder)
                         client.resolve(orders, messageHash)
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
