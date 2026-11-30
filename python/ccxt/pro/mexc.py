@@ -1053,7 +1053,7 @@ class mexc(ccxt.async_support.mexc):
         for j in range(0, len(trades)):
             parsedTrade: Trade
             if self.safe_bool(market, 'spot', False):
-                parsedTrade = self.parse_ws_trade(trades[j], market)
+                parsedTrade = self.parse_ws_trade(self.safe_dict(trades, j), market)
             else:
                 parsedTrade = self.parse_trade(self.safe_dict(trades, j, {}), market)
             stored.append(parsedTrade)

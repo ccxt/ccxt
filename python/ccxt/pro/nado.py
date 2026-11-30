@@ -936,7 +936,7 @@ class nado(ccxt.async_support.nado):
         stream = {
             'type': streamType,
         }
-        if market is not None:
+        if self.safe_string(market, 'id') is not None:
             stream['product_id'] = self.parse_to_int(self.safe_string(market, 'id'))
         request = {
             'method': 'subscribe',

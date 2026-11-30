@@ -743,8 +743,7 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 client.resolve(orders, messageHash + ':' + symbol)
             else:
                 trade = self.parse_ws_trade(order)
-                if previousOrder['trades'] is None:
-                    previousOrder['trades'] = []
+                previousOrder['trades'] = self.safe_list(previousOrder, 'trades', [])
                 previousOrder['trades'].append(trade)
                 previousOrder['lastTradeTimestamp'] = self.safe_integer(trade, 'timestamp')
                 totalCost = '0'
@@ -764,12 +763,11 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 prevAmountString = self.safe_string(previousOrder, 'amount')
                 remaining = Precise.string_sub(prevAmountString, totalFilled)
                 previousOrder['remaining'] = remaining
-                if previousOrder['fee'] is None:
-                    previousOrder['fee'] = {
-                        'rate': None,
-                        'cost': '0',
-                        'currency': self.number_to_string(self.safe_string(trade['fee'], 'currency')),
-                    }
+                previousOrder['fee'] = self.safe_dict(previousOrder, 'fee', {
+                    'rate': None,
+                    'cost': '0',
+                    'currency': self.number_to_string(self.safe_string(trade['fee'], 'currency')),
+                })
                 previousFee = self.safe_dict(previousOrder, 'fee', {})
                 if (self.safe_string(previousFee, 'cost') is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
                     stringOrderCost = self.number_to_string(previousFee['cost'])

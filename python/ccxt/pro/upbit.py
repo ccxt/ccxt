@@ -41,8 +41,9 @@ class upbit(ccxt.async_support.upbit):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.symbols
-        if symbols is not None:
-            symbolsNormalized = self.market_symbols(symbols)
+        requestedSymbols = self.market_symbols(symbols)
+        if requestedSymbols is not None:
+            symbolsNormalized = requestedSymbols
         marketIds = self.market_ids(symbolsNormalized)
         url = self.implode_params(self.safe_string(self.urls['api'], 'ws'), {
             'hostname': self.hostname,

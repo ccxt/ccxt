@@ -962,8 +962,7 @@ class poloniex(ccxt.async_support.poloniex):
                         orders.append(parsedOrder)
                         marketIds.append(marketId)
                         continue
-                    if previousOrder['trades'] is None:
-                        previousOrder['trades'] = []
+                    previousOrder['trades'] = self.safe_list(previousOrder, 'trades', [])
                     previousOrder['trades'].append(trade)
                     previousOrder['lastTradeTimestamp'] = self.safe_integer(trade, 'timestamp')
                     totalCost = '0'
@@ -988,12 +987,11 @@ class poloniex(ccxt.async_support.poloniex):
                         if previousOrderAmountRaw is not None:
                             previousOrderAmount = self.number_to_string(previousOrder['amount'])
                             previousOrder['remaining'] = self.parse_number(Precise.string_sub(previousOrderAmount, previousOrderFilled))
-                    if previousOrder['fee'] is None:
-                        previousOrder['fee'] = {
-                            'rate': None,
-                            'cost': 0,
-                            'currency': self.safe_string(trade['fee'], 'currency'),
-                        }
+                    previousOrder['fee'] = self.safe_dict(previousOrder, 'fee', {
+                        'rate': None,
+                        'cost': 0,
+                        'currency': self.safe_string(trade['fee'], 'currency'),
+                    })
                     if (self.safe_string(previousOrder['fee'], 'cost') is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
                         stringOrderCost = self.safe_string(previousOrder['fee'], 'cost')
                         stringTradeCost = self.number_to_string(self.safe_number(trade['fee'], 'cost'))

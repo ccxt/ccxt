@@ -832,7 +832,6 @@ class htx(ccxt.async_support.htx):
         market = None
         messageHash = None
         channel = None
-        trades = None
         subType = self.safe_string(params, 'subType', self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear'))
         if symbol is not None:
             market = self.market(symbol)
