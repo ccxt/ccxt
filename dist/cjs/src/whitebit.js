@@ -4359,14 +4359,19 @@ class whitebit extends whitebit$1["default"] {
                 const errMsg = this.safeDict(response, 'message', {});
                 const errKeys = Object.keys(errMsg);
                 const errKeysLength = errKeys.length;
-                let errorInfo = body;
+                let errorInfo = undefined;
                 if (errKeysLength > 0) {
                     const errorKey = this.safeString(errKeys, 0, '');
                     const errorMessageArray = this.safeList(errMsg, errorKey, []);
                     errorInfo = this.safeString(errorMessageArray, 0, body);
                 }
                 const feedback = this.id + ' ' + body;
-                this.throwExactlyMatchedException(this.exceptions['exact'], errorInfo, feedback);
+                if (errorInfo !== undefined) {
+                    this.throwExactlyMatchedException(this.exceptions['exact'], errorInfo, feedback);
+                }
+                else {
+                    this.throwExactlyMatchedException(this.exceptions['exact'], body, feedback);
+                }
                 this.throwBroadlyMatchedException(this.exceptions['broad'], body, feedback);
                 throw new errors.ExchangeError(feedback);
             }

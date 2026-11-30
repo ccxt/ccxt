@@ -2507,7 +2507,6 @@ export default class htx extends htxRest {
         //     }
         //
         const status = this.safeString(message, 'status');
-        const wsExceptions = this.safeDict(this.exceptions, 'ws', {});
         if (status === 'error') {
             const id = this.safeString(message, 'id');
             if (id === undefined) {
@@ -2518,7 +2517,7 @@ export default class htx extends htxRest {
             if (subscription !== undefined) {
                 const errorCode = this.safeString(message, 'err-code');
                 try {
-                    this.throwExactlyMatchedException(this.safeDict(wsExceptions, 'exact', {}), errorCode, this.json(message));
+                    this.throwExactlyMatchedException(this.exceptions['ws']['exact'], errorCode, this.json(message));
                     throw new ExchangeError(this.json(message));
                 }
                 catch (e) {
@@ -2545,7 +2544,7 @@ export default class htx extends htxRest {
         if (code !== undefined && ((code !== '200') && (code !== '0'))) {
             const feedback = this.id + ' ' + this.json(message);
             try {
-                this.throwExactlyMatchedException(wsExceptions['exact'], code, feedback);
+                this.throwExactlyMatchedException(this.exceptions['ws']['exact'], code, feedback);
                 throw new ExchangeError(feedback);
             }
             catch (e) {

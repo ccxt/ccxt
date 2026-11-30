@@ -522808,7 +522808,8 @@ class opinion extends _abstract_prediction_opinion_js__rspack_import_0/* ["defau
         if (errno !== undefined && errno !== 0) {
             const errmsg = this.safeString(response, 'errmsg', '');
             const feedback = this.id + ' ' + body;
-            this.throwExactlyMatchedException(this.exceptions['exact'], this.numberToString(errno), feedback);
+            const errnoStr = this.numberToString(errno);
+            this.throwExactlyMatchedException(this.exceptions['exact'], errnoStr, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], errmsg, feedback);
             throw new _base_errors_js__rspack_import_1.ExchangeError(feedback);
         }
@@ -589145,7 +589146,6 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
         //     }
         //
         const status = this.safeString(message, 'status');
-        const wsExceptions = this.safeDict(this.exceptions, 'ws', {});
         if (status === 'error') {
             const id = this.safeString(message, 'id');
             if (id === undefined) {
@@ -589156,7 +589156,7 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
             if (subscription !== undefined) {
                 const errorCode = this.safeString(message, 'err-code');
                 try {
-                    this.throwExactlyMatchedException(this.safeDict(wsExceptions, 'exact', {}), errorCode, this.json(message));
+                    this.throwExactlyMatchedException(this.exceptions['ws']['exact'], errorCode, this.json(message));
                     throw new _base_errors_js__rspack_import_1.ExchangeError(this.json(message));
                 } catch (e) {
                     const messageHash = this.safeString(subscription, 'messageHash');
@@ -589182,7 +589182,7 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
         if (code !== undefined && code !== '200' && code !== '0') {
             const feedback = this.id + ' ' + this.json(message);
             try {
-                this.throwExactlyMatchedException(wsExceptions['exact'], code, feedback);
+                this.throwExactlyMatchedException(this.exceptions['ws']['exact'], code, feedback);
                 throw new _base_errors_js__rspack_import_1.ExchangeError(feedback);
             } catch (e) {
                 if (e instanceof _base_errors_js__rspack_import_1.AuthenticationError) {
@@ -658846,14 +658846,18 @@ class whitebit extends _abstract_whitebit_js__rspack_import_0/* ["default"] */.A
                 const errMsg = this.safeDict(response, 'message', {});
                 const errKeys = Object.keys(errMsg);
                 const errKeysLength = errKeys.length;
-                let errorInfo = body;
+                let errorInfo = undefined;
                 if (errKeysLength > 0) {
                     const errorKey = this.safeString(errKeys, 0, '');
                     const errorMessageArray = this.safeList(errMsg, errorKey, []);
                     errorInfo = this.safeString(errorMessageArray, 0, body);
                 }
                 const feedback = this.id + ' ' + body;
-                this.throwExactlyMatchedException(this.exceptions['exact'], errorInfo, feedback);
+                if (errorInfo !== undefined) {
+                    this.throwExactlyMatchedException(this.exceptions['exact'], errorInfo, feedback);
+                } else {
+                    this.throwExactlyMatchedException(this.exceptions['exact'], body, feedback);
+                }
                 this.throwBroadlyMatchedException(this.exceptions['broad'], body, feedback);
                 throw new _base_errors_js__rspack_import_2.ExchangeError(feedback);
             }

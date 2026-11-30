@@ -2123,7 +2123,8 @@ export default class opinion extends Exchange {
         if ((errno !== undefined) && (errno !== 0)) {
             const errmsg = this.safeString(response, 'errmsg', '');
             const feedback = this.id + ' ' + body;
-            this.throwExactlyMatchedException(this.exceptions['exact'], this.numberToString(errno), feedback);
+            const errnoStr = this.numberToString(errno);
+            this.throwExactlyMatchedException(this.exceptions['exact'], errnoStr, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], errmsg, feedback);
             throw new ExchangeError(feedback);
         }
