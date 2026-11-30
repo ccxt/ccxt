@@ -16672,7 +16672,7 @@ public class Binance extends BinanceApi
             {
                 try
                 {
-                    responseParsed = Helpers.parseJson(messageNew);
+                    responseParsed = io.github.ccxt.base.JsonHelper.deserialize(messageNew);
                 } catch(Exception e)
                 {
                     // do nothing

@@ -2778,7 +2778,7 @@ public class Sxbet extends SxbetApi
             String line = (String) (lines == null || i < 0 || i >= lines.size() ? null : lines.get(i));
             if (line.length() > 0)
             {
-                this.handleCentrifugoFrame(client, this.extend(new HashMap<String, Object>() {{}}, Helpers.parseJson(line)));
+                this.handleCentrifugoFrame(client, this.extend(new HashMap<String, Object>() {{}}, io.github.ccxt.base.JsonHelper.deserialize(line)));
             }
         }
     }

@@ -2739,7 +2739,7 @@ public class Ndax extends NdaxApi
         //     }
         //
         String depositInfoString = this.safeString(depositAddress, "DepositInfo", "[]");
-        Object depositInfo = Helpers.parseJson(depositInfoString);
+        Object depositInfo = io.github.ccxt.base.JsonHelper.deserialize(depositInfoString);
         Integer depositInfoLength = (switch ((Object)(depositInfo)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; });
         String lastString = this.safeString(depositInfo, (depositInfoLength - 1L), "");
         List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)lastString).split(java.util.regex.Pattern.quote("?memo="))));
@@ -2853,7 +2853,7 @@ public class Ndax extends NdaxApi
         //
         if ((response instanceof String))
         {
-            return this.parseTransactions(this.toArray(Helpers.parseJson(response)), currency, since, limit, new HashMap<String, Object>() {{}});
+            return this.parseTransactions(this.toArray(io.github.ccxt.base.JsonHelper.deserialize((String) response)), currency, since, limit, new HashMap<String, Object>() {{}});
         }
         return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>() {{}});
 
@@ -3179,7 +3179,7 @@ public class Ndax extends NdaxApi
         {
             throw new ExchangeError(((this.id + " withdraw() could not find a withdraw template for ") + currency.get("code"))) ;
         }
-        Map<String, Object> withdrawTemplate = this.extend(new HashMap<String, Object>() {{}}, Helpers.parseJson(template));
+        Map<String, Object> withdrawTemplate = this.extend(new HashMap<String, Object>() {{}}, io.github.ccxt.base.JsonHelper.deserialize(template));
         withdrawTemplate.put("ExternalAddress", address);
         if (!java.util.Objects.equals(tagWithdrawTag, null))
         {

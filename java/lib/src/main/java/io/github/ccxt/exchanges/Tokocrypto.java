@@ -3207,7 +3207,7 @@ public class Tokocrypto extends TokocryptoApi
             {
                 try
                 {
-                    responseParsed = Helpers.parseJson(messageInner);
+                    responseParsed = io.github.ccxt.base.JsonHelper.deserialize(messageInner);
                 } catch(Exception e)
                 {
                     // do nothing

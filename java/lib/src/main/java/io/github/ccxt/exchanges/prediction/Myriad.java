@@ -3925,7 +3925,7 @@ public class Myriad extends MyriadApi
             String line = (String) (lines == null || i < 0 || i >= lines.size() ? null : lines.get(i));
             if (!java.util.Objects.equals(line, ""))
             {
-                this.handleCentrifugoFrame(client, this.extend(new HashMap<String, Object>() {{}}, Helpers.parseJson(line)));
+                this.handleCentrifugoFrame(client, this.extend(new HashMap<String, Object>() {{}}, io.github.ccxt.base.JsonHelper.deserialize(line)));
             }
         }
     }

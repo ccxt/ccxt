@@ -1073,7 +1073,7 @@ public class Btcbox extends BtcboxApi
             {
                 throw new ExchangeError(((this.id + " ") + strippedResponse)) ;
             }
-            response = Helpers.parseJson(strippedResponse);
+            response = io.github.ccxt.base.JsonHelper.deserialize(strippedResponse);
         }
         return response;
 

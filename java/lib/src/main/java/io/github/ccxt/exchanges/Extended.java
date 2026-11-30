@@ -3114,7 +3114,7 @@ public class Extended extends ExtendedApi
         settlement.put("expiration", this.numberToString(settlementExpiration));
         settlement.put("salt", nonce);
         String msgHash = this.getExtendedOrderMsgHash(settlement);
-        Object sig = Helpers.parseJson(this.extendedStarknetSign(msgHash, this.privateKey));
+        Object sig = io.github.ccxt.base.JsonHelper.deserialize(this.extendedStarknetSign(msgHash, this.privateKey));
         String r = this.getExtendedSignatureHex(this.safeString(sig, 0, "0"));
         String s = this.getExtendedSignatureHex(this.safeString(sig, 1, "0"));
         settlement.put("r", r);
@@ -3148,7 +3148,7 @@ public class Extended extends ExtendedApi
             }});
         settlement.put("salt", nonce);
         String msgHash = this.getExtendedWithdrawalMsgHash(settlement, starkKey);
-        Object sig = Helpers.parseJson(this.extendedStarknetSign(msgHash, this.privateKey));
+        Object sig = io.github.ccxt.base.JsonHelper.deserialize(this.extendedStarknetSign(msgHash, this.privateKey));
         settlement.put("signature", new HashMap<String, Object>() {{
     put( "r", Extended.this.getExtendedSignatureHex(Extended.this.safeString(sig, 0, "0")) );
     put( "s", Extended.this.getExtendedSignatureHex(Extended.this.safeString(sig, 1, "0")) );
@@ -3181,7 +3181,7 @@ public class Extended extends ExtendedApi
         settlement.put("senderPositionId", fromVault);
         settlement.put("senderPublicKey", fromL2Key);
         String msgHash = this.getExtendedTransferMsgHash(settlement);
-        Object sig = Helpers.parseJson(this.extendedStarknetSign(msgHash, this.privateKey));
+        Object sig = io.github.ccxt.base.JsonHelper.deserialize(this.extendedStarknetSign(msgHash, this.privateKey));
         settlement.put("signature", new HashMap<String, Object>() {{
     put( "r", Extended.this.getExtendedSignatureHex(Extended.this.safeString(sig, 0, "0")) );
     put( "s", Extended.this.getExtendedSignatureHex(Extended.this.safeString(sig, 1, "0")) );

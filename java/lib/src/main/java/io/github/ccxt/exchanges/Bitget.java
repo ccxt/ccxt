@@ -7760,11 +7760,11 @@ public class Bitget extends BitgetApi
                 fee = hx4NewMap3;
             }
         }
-        Object feeDetail = this.safeValue(order, "feeDetail");
         String category = this.safeString(order, "category");
         Boolean uta = (!java.util.Objects.equals(category, null));
         if (Boolean.TRUE.equals(uta))
         {
+            Object feeDetail = this.safeValue(order, "feeDetail");
             Map<String, Object> feeResult = this.safeDict(feeDetail, 0, new HashMap<String, Object>() {{}});
             String utaFee = this.safeString(feeResult, "fee");
             fee = new HashMap<String, Object>() {{
@@ -7773,9 +7773,10 @@ public class Bitget extends BitgetApi
             }};
         } else
         {
-            if (!java.util.Objects.equals(feeDetail, null))
+            String feeDetailStr = this.safeString(order, "feeDetail");
+            if (!java.util.Objects.equals(feeDetailStr, null))
             {
-                Map<String, Object> parsedFeeDetail = (Map<String, Object>) Helpers.parseJson(feeDetail);
+                Map<String, Object> parsedFeeDetail = (Map<String, Object>) io.github.ccxt.base.JsonHelper.deserialize(feeDetailStr);
                 List<Object> feeValues = (parsedFeeDetail == null ? new ArrayList<Object>() : new ArrayList<Object>(parsedFeeDetail.values()));
                 Object feeObject = null;
                 for (var i = 0; i < feeValues.size(); i++)
@@ -9752,7 +9753,7 @@ public class Bitget extends BitgetApi
         //
         if ((!java.util.Objects.equals(uta, true)) && ((response instanceof String)))
         {
-            response = Helpers.parseJson(response);
+            response = io.github.ccxt.base.JsonHelper.deserialize((String) response);
         }
         Map<String, Object> data = this.safeDict(response, "data", null);
         if ((!java.util.Objects.equals(data, null)))
@@ -10683,7 +10684,7 @@ public class Bitget extends BitgetApi
         }
         if ((response instanceof String))
         {
-            response = Helpers.parseJson(response);
+            response = io.github.ccxt.base.JsonHelper.deserialize((String) response);
         }
         List<Object> orders = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         return this.parseOrders(orders, market, sinceResolved, limit, new HashMap<String, Object>() {{}});

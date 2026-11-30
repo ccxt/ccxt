@@ -10844,7 +10844,7 @@ public class Kucoin extends KucoinApi
         {
             try
             {
-                Object parsed = Helpers.parseJson(context);
+                Object parsed = io.github.ccxt.base.JsonHelper.deserialize(context);
                 String orderId = this.safeString(parsed, "orderId");
                 String tradeId = this.safeString(parsed, "tradeId");
                 // transactions only have an orderId but for trades we wish to use tradeId
