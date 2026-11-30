@@ -2296,7 +2296,7 @@ export default class ndax extends Exchange {
         //     }
         //
         const depositInfoString = this.safeString (depositAddress, 'DepositInfo', '[]');
-        const depositInfo = JSON.parse (depositInfoString);
+        const depositInfo: List = JSON.parse (depositInfoString);
         const depositInfoLength = depositInfo.length;
         const lastString = this.safeString (depositInfo, depositInfoLength - 1, '');
         const parts = lastString.split ('?memo=');
