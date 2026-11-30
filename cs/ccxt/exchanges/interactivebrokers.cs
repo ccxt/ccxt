@@ -2557,13 +2557,13 @@ public partial class interactivebrokers : Exchange
                 { "exchange", exchange },
                 { "assetClass", "STK" },
             };
-            object stocks = await this.marketsEndpointCall(this.extend(stockRequest, parameters), "webapiGetV1ApiTrsrvAllConids", new List<object>() {});
+            IList<object> stocks = (await this.marketsEndpointCall(this.extend(stockRequest, parameters), "webapiGetV1ApiTrsrvAllConids", new List<object>() {}) as IList<object>);
             //
             //     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
             //
-            for (int k = 0; k < getArrayLength(stocks); k++)
+            for (int k = 0; k < (stocks?.Count ?? 0); k++)
             {
-                object stock = getValue(stocks, k);
+                object stock = stocks[k];
                 string? stockConid = this.safeString(stock, "conid");
                 if ((stockConid != null))
                 {

@@ -1035,10 +1035,9 @@ public partial class bullish : ccxt.bullish
         string subscribeHash = "positions";
         string messageHash = subscribeHash;
         bool hasSymbols = ((symbols != null)) && !this.isEmpty(symbols);
-        IList<object> symbolsNormalized = symbols;
-        if (hasSymbols)
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        if (hasSymbols && ((symbolsNormalized != null)))
         {
-            symbolsNormalized = this.marketSymbols(symbols);
             messageHash = messageHash + ("::" + String.Join(",", symbolsNormalized.ToArray()));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {

@@ -3047,7 +3047,7 @@ public partial class poloniex : Exchange
             { "datetime", null },
         };
         // for swap
-        if (!(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen126983))
+        if (!(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen126989))
         {
             Int64? ts = this.safeInteger(response, "uTime");
             result["timestamp"] = ts;
@@ -3069,7 +3069,7 @@ public partial class poloniex : Exchange
             return this.safeBalance(result);
         }
         // for spot
-        for (int i = 0; i < hxLen126983.Count; i++)
+        for (int i = 0; i < hxLen126989.Count; i++)
         {
             IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
             List<object> balances = this.safeList(account, "balances", new List<object>() {});

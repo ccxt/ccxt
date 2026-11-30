@@ -4856,7 +4856,8 @@ public partial class kucoin : Exchange
         string result = this.decimalToPrecision(amount, TRUNCATE, (marketInfo != null && marketInfo.ContainsKey("quoteIncrement") ? marketInfo["quoteIncrement"] : null), this.precisionMode, this.paddingMode);
         if (result == "0")
         {
-            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + this.numberToString((marketPrecision != null && marketPrecision.ContainsKey("amount") ? marketPrecision["amount"] : null)))) ;
+            string? minPrecision = this.safeString(marketPrecision, "amount", "");
+            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }

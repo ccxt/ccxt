@@ -10725,11 +10725,11 @@ public partial class bybit : Exchange
         for (int i = 0; i < keys.Count; i++)
         {
             string? marketId = ((string)keys[i]);
-            object entry = (marketId != null && grouped.ContainsKey(marketId) ? grouped[marketId] : null);
-            for (int j = 0; j < getArrayLength(entry); j++)
+            IList<object> entry = ((marketId != null && grouped.ContainsKey(marketId) ? grouped[marketId] : null) as IList<object>);
+            for (int j = 0; j < (entry?.Count ?? 0); j++)
             {
-                Int64? id = this.safeInteger(getValue(entry, j), "id");
-                ((IDictionary<string,object>)getValue(entry, j))["id"] = id;
+                Int64? id = this.safeInteger(entry[j], "id");
+                ((IDictionary<string,object>)entry[j])["id"] = id;
             }
             Dictionary<string, object> market = this.safeMarket(marketId, null, null, "contract");
             string? symbol = this.safeString(market, "symbol", "");

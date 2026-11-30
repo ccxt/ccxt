@@ -764,9 +764,9 @@ public partial class lighter : Exchange
         return r;
     }
 
-    public virtual string? hashMessage(object message)
+    public virtual string? hashMessage(string? message)
     {
-        string? binaryMessage = this.encode(message);
+        string? binaryMessage = message;
         int binaryMessageLength = this.binaryLength(binaryMessage);
         byte[] x19 = this.base16ToBinary("19");
         byte[] newline = this.base16ToBinary("0a");
@@ -784,7 +784,7 @@ public partial class lighter : Exchange
         return ((("0x" + ((r as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))) + ((s as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))) + v);
     }
 
-    public virtual string? signL1AndPrepareTxInfo(object txInfo, object message, string privateKey)
+    public virtual string? signL1AndPrepareTxInfo(string? txInfo, string? message, string privateKey)
     {
         string? hashMessage = this.hashMessage(message);
         string signature = this.signHash(hashMessage, privateKey);
@@ -886,10 +886,10 @@ public partial class lighter : Exchange
             { "api_key_index", apiKeyIndex },
             { "account_index", accountIndex },
         };
-        var txTypetxInfomessageToSignVariable = this.lighterSignApproveIntegrator(signer, this.extend(signRaw, parameters));
-        var txType = ((IList<object>) txTypetxInfomessageToSignVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfomessageToSignVariable)[1];
-        var messageToSign = ((IList<object>) txTypetxInfomessageToSignVariable)[2];
+        (byte, string, string?) txTypetxInfomessageToSignVariable = this.lighterSignApproveIntegrator(signer, this.extend(signRaw, parameters));
+        byte txType = txTypetxInfomessageToSignVariable.Item1;
+        string txInfo = txTypetxInfomessageToSignVariable.Item2;
+        string? messageToSign = txTypetxInfomessageToSignVariable.Item3;
         string? newTxInfo = this.signL1AndPrepareTxInfo(txInfo, messageToSign, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tx_type", txType },
@@ -925,10 +925,10 @@ public partial class lighter : Exchange
         };
         // create lighter client
         LighterSigner.Signer signer = this.lighterCreateClient(signerNotLoad, this.safeInteger(this.options, "chainId"), privateKey, apiKeyIndex, accountIndex);
-        var txTypetxInfomessageToSignVariable = this.lighterSignChangePubkey(signer, this.extend(signRaw, paramsAccountIndex));
-        var txType = ((IList<object>) txTypetxInfomessageToSignVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfomessageToSignVariable)[1];
-        var messageToSign = ((IList<object>) txTypetxInfomessageToSignVariable)[2];
+        (byte, string, string?) txTypetxInfomessageToSignVariable = this.lighterSignChangePubkey(signer, this.extend(signRaw, paramsAccountIndex));
+        byte txType = txTypetxInfomessageToSignVariable.Item1;
+        string txInfo = txTypetxInfomessageToSignVariable.Item2;
+        string? messageToSign = txTypetxInfomessageToSignVariable.Item3;
         string? newTxInfo = this.signL1AndPrepareTxInfo(txInfo, messageToSign, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tx_type", txType },

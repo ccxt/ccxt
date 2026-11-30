@@ -405,10 +405,11 @@ public partial class paradex : ccxt.paradex
         return null;
     }
 
-    public async virtual Task expirePendingUnsubscribe(WebSocketClient client, string unsubHash, string requestId)
+    public async virtual Task expirePendingUnsubscribe(WebSocketClient client, string unsubHash, string? requestId)
     {
         IDictionary<string, object> unsubscription = this.safeDict(client.subscriptions, unsubHash, new Dictionary<string, object>() {});
-        if ((this.safeString(unsubscription, "id") == requestId))
+        string? pendingId = this.safeString(unsubscription, "id");
+        if ((requestId == pendingId))
         {
             var error = new RequestTimeout((((this.id + " ") + unsubHash) + " was not acknowledged"));
             client.reject(error, unsubHash);

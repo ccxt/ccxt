@@ -324,8 +324,8 @@ public partial class nado : ccxt.nado
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "granularity", this.safeInteger(this.timeframes, timeframeVar, this.parseTimeframe(timeframeVar)) },
         };
-        object result = await this.watchPublic<object>("latest_candlestick", market, messageHash, this.extend(request, parameters));
-        object stored = getValue(result, 2);
+        IList<object> result = (await this.watchPublic<object>("latest_candlestick", market, messageHash, this.extend(request, parameters)) as IList<object>);
+        object stored = (result != null && 2 < result.Count ? result[2] : null);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {

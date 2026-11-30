@@ -588,19 +588,6 @@ public partial class BaseExchange
         return defaultValue as List<object>;
     }
 
-    public virtual void storeByKey(object dict, object key, object value)
-    {
-        /**
-         * @ignore
-         * @method
-         * @description store value under key if key is defined (no-op on undefined)
-         */
-        if (!(key == null))
-        {
-            ((IDictionary<string,object>)dict)[(string)key] = value;
-        }
-    }
-
     public virtual void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
         for (int i = 0; i < (deltas?.Count ?? 0); i++)
@@ -2223,7 +2210,8 @@ public partial class BaseExchange
         int numCurrencies = 0;
         if ((currencies != null))
         {
-            List<object> keys = new List<object>(((IDictionary<string,object>)currencies).Keys);
+            Dictionary<string, object> currenciesDict = this.extend(new Dictionary<string, object>() {}, currencies);
+            List<object> keys = new List<object>(currenciesDict.Keys);
             numCurrencies = keys.Count;
         }
         if (numCurrencies > 0)
@@ -2332,10 +2320,10 @@ public partial class BaseExchange
         List<object> sourceExchangeHelpers = this.safeList(sourceExchange.options, "marketHelperProps", new List<object>() {});
         for (int i = 0; i < (sourceExchangeHelpers?.Count ?? 0); i++)
         {
-            object helper = sourceExchangeHelpers[i];
-            if (!((sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2328_18) ? sourceExchangeOption2328_18 : null) == null))
+            string? helper = this.safeString(sourceExchangeHelpers, i, "");
+            if (!((sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2316_18) ? sourceExchangeOption2316_18 : null) == null))
             {
-                this.options[(string)helper] = (sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2330_47) ? sourceExchangeOption2330_47 : null);
+                this.options[(string)helper] = (sourceExchange.options != null && helper != null && sourceExchange.options.TryGetValue((string)helper, out var sourceExchangeOption2318_47) ? sourceExchangeOption2318_47 : null);
             }
         }
         return this;
@@ -2762,9 +2750,9 @@ public partial class BaseExchange
             return ccxt.BaseExchange.ToOrderList(new List<object>() {});
         }
         List<object> results = new List<object>() {};
-        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238567))
+        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238378))
         {
-            for (int i = 0; i < hxLen238567.Count; i++)
+            for (int i = 0; i < hxLen238378.Count; i++)
             {
                 ccxt.Order parsed = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}), market); // don't inline this call
                 Dictionary<string, object> order = this.extend(ccxt.BaseExchange.FromOrder(parsed), parameters);
@@ -2772,7 +2760,8 @@ public partial class BaseExchange
             }
         } else
         {
-            return this.parseOrders(this.addKeyInArrayItems(orders, "id"), market, since, limit, parameters);
+            Dictionary<string, object> noExtraKeys = new Dictionary<string, object>() {};
+            return this.parseOrders(this.addKeyInArrayItems(this.extend(orders, noExtraKeys), "id"), market, since, limit, parameters);
         }
         results = this.sortBy(results, "timestamp");
         string? symbol = this.safeString(market, "symbol");
@@ -3025,7 +3014,8 @@ public partial class BaseExchange
     public virtual List<object> addKeyInArrayItems(object obj, object keyName)
     {
         List<object> result = new List<object>() {};
-        List<object> keys = new List<object>(((IDictionary<string,object>)obj).Keys);
+        Dictionary<string, object> objDict = this.extend(new Dictionary<string, object>() {}, obj);
+        List<object> keys = new List<object>(objDict.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
@@ -3949,9 +3939,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285010))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen284948))
         {
-            for (int i = 0; i < hxLen285010.Count; i++)
+            for (int i = 0; i < hxLen284948.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -4004,7 +3994,7 @@ public partial class BaseExchange
                 for (int i = 0; i < (symbols?.Count ?? 0); i++)
                 {
                     string? symbol = ((string)symbols[i]);
-                    markets[(string)symbol] = this.deepExtend((markets != null && symbol != null && markets.ContainsKey(symbol) ? markets[symbol] : null), (response != null && symbol != null && response.ContainsKey(symbol) ? response[symbol] : null));
+                    markets[(string)symbol] = this.deepExtend((markets != null && symbol != null && markets.ContainsKey(symbol) ? markets[symbol] : null), (response != null && symbol != null && response.ContainsKey(symbol) ? response[symbol] : null), new Dictionary<string, object>() {});
                 }
                 this.options["limitsLoaded"] = this.milliseconds();
             }
@@ -5587,7 +5577,8 @@ public partial class BaseExchange
     public virtual string? findBroadlyMatchedKey(object broad, object errorString)
     {
         // a helper for matching error strings exactly vs broadly
-        List<object> keys = new List<object>(((IDictionary<string,object>)broad).Keys);
+        Dictionary<string, object> broadDict = this.extend(new Dictionary<string, object>() {}, broad);
+        List<object> keys = new List<object>(broadDict.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
@@ -7052,9 +7043,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen408700))
+        if ((isArray && response is System.Collections.IList hxLen408703))
         {
-            int responseLength = hxLen408700.Count;
+            int responseLength = hxLen408703.Count;
             numEntries = responseLength;
         } else
         {
@@ -7070,9 +7061,9 @@ public partial class BaseExchange
         {
             object dictionary = null;
             string? currencyId = null;
-            if ((isArray && response is System.Collections.IList hxLen409194))
+            if ((isArray && response is System.Collections.IList hxLen409197))
             {
-                dictionary = (i < hxLen409194.Count ? hxLen409194[i] : null);
+                dictionary = (i < hxLen409197.Count ? hxLen409197[i] : null);
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);
@@ -7123,7 +7114,8 @@ public partial class BaseExchange
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        List<object> networkKeys = new List<object>(((IDictionary<string,object>)getValue(fee, "networks")).Keys);
+        Dictionary<string, object> feeNetworks = this.extend(new Dictionary<string, object>() {}, getValue(fee, "networks"));
+        List<object> networkKeys = new List<object>(feeNetworks.Keys);
         int numNetworks = networkKeys.Count;
         string? currencyCode = this.safeString(currency, "code");
         for (int i = 0; i < numNetworks; i++)
@@ -7318,8 +7310,9 @@ public partial class BaseExchange
                     {
                         paramsMaxEntriesPerRequest["until"] = (paginationTimestamp - 1);
                     }
-                    object response = FromTyped(await methodEndpoint((string)symbol, null, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));
-                    int responseLength = getArrayLength(response);
+                    List<T> typedResponse = await methodEndpoint((string)symbol, null, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);
+                    object response = FromTyped(typedResponse);
+                    int responseLength = (typedResponse?.Count ?? 0);
                     if (this.verbose)
                     {
                         string backwardMessage = ((((("Dynamic pagination call " + ((object)((i + 1L))).ToString()) + " method ") + (method)) + " response length ") + ((object)responseLength).ToString());
@@ -7351,8 +7344,9 @@ public partial class BaseExchange
                 } else
                 {
                     // do it forwards, starting from the since
-                    object response = FromTyped(await methodEndpoint((string)symbol, paginationTimestamp, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));
-                    int responseLength = getArrayLength(response);
+                    List<T> typedResponse = await methodEndpoint((string)symbol, paginationTimestamp, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);
+                    object forwardResponse = FromTyped(typedResponse);
+                    int responseLength = (typedResponse?.Count ?? 0);
                     if (this.verbose)
                     {
                         string forwardMessage = ((((("Dynamic pagination call " + ((object)((i + 1L))).ToString()) + " method ") + (method)) + " response length ") + ((object)responseLength).ToString());
@@ -7368,8 +7362,8 @@ public partial class BaseExchange
                         break;
                     }
                     errors = 0;
-                    result = this.arrayConcat(result, response);
-                    IDictionary<string, object> last = this.safeDict(response, (responseLength - 1));
+                    result = this.arrayConcat(result, forwardResponse);
+                    IDictionary<string, object> last = this.safeDict(forwardResponse, (responseLength - 1));
                     Int64? lastTimestamp = this.safeInteger(last, "timestamp", 0);
                     if ((lastTimestamp == null))
                     {
@@ -7679,9 +7673,10 @@ public partial class BaseExchange
             try
             {
                 paramsMaxEntriesPerRequest[(string)pageKey] = (i + 1L);
-                object response = FromTyped(await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));
+                List<T> typedResponse = await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);
+                object response = FromTyped(typedResponse);
                 errors = 0;
-                int responseLength = getArrayLength(response);
+                int responseLength = (typedResponse?.Count ?? 0);
                 if (this.verbose)
                 {
                     string incrementalMessage = ((((("Incremental pagination call " + ((object)((i + 1L))).ToString()) + " method ") + method) + " response length ") + ((object)responseLength).ToString());

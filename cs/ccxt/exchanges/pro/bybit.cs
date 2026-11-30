@@ -647,7 +647,7 @@ public partial class bybit : ccxt.bybit
         {
             return;
         }
-        string? symbol = null;
+        string? symbol = "";
         IDictionary<string, object> tickerInput = data;
         if (updateType == "delta")
         {
@@ -655,25 +655,25 @@ public partial class bybit : ccxt.bybit
             int topicLength = topicParts.Count;
             string? marketId = this.safeString(topicParts, (topicLength - 1));
             Dictionary<string, object> market = this.safeMarket(marketId, null, null,type);
-            symbol = this.safeString(market, "symbol");
+            symbol = this.safeString(market, "symbol", "");
             // update the info in place
             IDictionary<string, object> ticker = this.safeDict(this.tickers, symbol, new Dictionary<string, object>() {});
             IDictionary<string, object> rawTicker = this.safeDict(ticker, "info", new Dictionary<string, object>() {});
             tickerInput = this.extend(rawTicker, data);
         }
-        ccxt.Ticker parsed = this.parseTicker(this.extend(new Dictionary<string, object>() {}, tickerInput));
+        Dictionary<string, object> parsed = ccxt.BaseExchange.FromTicker(this.parseTicker(this.extend(new Dictionary<string, object>() {}, tickerInput)));
         if (updateType == "snapshot")
         {
-            symbol = parsed.symbol;
+            symbol = this.safeString(parsed, "symbol", "");
         }
-        if ((symbol == null))
+        if (symbol == "")
         {
             return;
         }
         Int64? timestamp = this.safeInteger(message, "ts");
-        parsed.timestamp = ccxt.BaseExchange.StructInt64(timestamp);
-        parsed.datetime = ccxt.BaseExchange.StructString(this.iso8601(timestamp));
-        this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(parsed);
+        parsed["timestamp"] = timestamp;
+        parsed["datetime"] = this.iso8601(timestamp);
+        this.tickers[(string)symbol] = parsed;
         string messageHash = ("ticker:" + symbol);
         client.resolve((this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol) ? this.tickers[symbol] : null), messageHash);
     }
@@ -2023,7 +2023,7 @@ public partial class bybit : ccxt.bybit
         //         ]
         //     }
         //
-        if ((((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr88632 && ((hxArr88632 is IList<object>) || (hxArr88632 is not null && hxArr88632.GetType().IsGenericType && hxArr88632.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr88621 && ((hxArr88621 is IList<object>) || (hxArr88621 is not null && hxArr88621.GetType().IsGenericType && hxArr88621.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             List<object> rawLiquidations = this.safeList(message, "data", new List<object>() {});
             for (int i = 0; i < rawLiquidations.Count; i++)

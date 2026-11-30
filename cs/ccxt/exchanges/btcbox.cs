@@ -266,7 +266,8 @@ public partial class btcbox : Exchange
         var response2 = await promise2;
         //
         IDictionary<string, object> result2Data = this.safeDict(response2, "data", new Dictionary<string, object>() {});
-        List<object> marketIds = new List<object>(((IDictionary<string,object>)response1).Keys);
+        Dictionary<string, object> tickersById = this.extend(new Dictionary<string, object>() {}, response1);
+        List<object> marketIds = new List<object>(tickersById.Keys);
         List<object> markets = new List<object>() {};
         for (int i = 0; i < marketIds.Count; i++)
         {
@@ -276,7 +277,7 @@ public partial class btcbox : Exchange
             string? quote = this.safeString(symbolParts, 1, "");
             string quoteId = quote.ToLower();
             string id = baseCurr.ToLower();
-            IDictionary<string, object> res = this.safeDict(response1, marketId, new Dictionary<string, object>() {});
+            IDictionary<string, object> res = this.safeDict(tickersById, marketId, new Dictionary<string, object>() {});
             string symbol = ((baseCurr + "/") + quote);
             double? fee = (id == "BTC") ? this.parseNumber("0.0005") : this.parseNumber("0.0010");
             IDictionary<string, object> details = this.safeDict(result2Data, id, new Dictionary<string, object>() {});

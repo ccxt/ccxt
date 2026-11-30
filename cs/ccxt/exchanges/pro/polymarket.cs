@@ -86,17 +86,17 @@ public partial class polymarket : ccxt.polymarket
     {
         context ??= new Dictionary<string, object>();
         parameters ??= new Dictionary<string, object>();
+        checkHashes ??= new List<object>();
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         var client = this.client(url);
         // the base watch only sends the request when one of the hashes is not
         // subscribed yet, so a pending entry is registered under the same
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
-        IList<object> hashesToCheck = ((checkHashes == null)) ? messageHashes : checkHashes;
         bool willSend = false;
-        for (int i = 0; i < (hashesToCheck?.Count ?? 0); i++)
+        for (int i = 0; i < (checkHashes?.Count ?? 0); i++)
         {
-            string? hashToCheck = this.safeString(hashesToCheck, i, "");
+            string? hashToCheck = this.safeString(checkHashes, i, "");
             if (!(((hashToCheck != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(hashToCheck)))))
             {
                 willSend = true;
@@ -140,7 +140,7 @@ public partial class polymarket : ccxt.polymarket
         Dictionary<string, object> market = this.market(symbol);
         string? symbolResolved = this.safeString(market, "symbol", "");
         string messageHash = ("orderbook:" + symbolResolved);
-        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {("book::" + this.safeString(market, "id", ""))}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters);
+        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {("book::" + this.safeString(market, "id", ""))}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, request, messageHash));
         return (orderbook as IOrderBook).limit().Copy();
@@ -168,7 +168,7 @@ public partial class polymarket : ccxt.polymarket
             { "topic", "orderbook" },
             { "symbol", symbolResolved },
         };
-        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters);
+        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -225,7 +225,7 @@ public partial class polymarket : ccxt.polymarket
         Dictionary<string, object> market = this.market(symbol);
         string? symbolResolved = this.safeString(market, "symbol", "");
         string messageHash = ("ticker:" + symbolResolved);
-        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {("tickers::" + this.safeString(market, "id", ""))}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters);
+        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {("tickers::" + this.safeString(market, "id", ""))}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return ccxt.BaseExchange.ToTicker(await this.watch(url, messageHash, request, messageHash));
     }
@@ -252,7 +252,7 @@ public partial class polymarket : ccxt.polymarket
             { "topic", "ticker" },
             { "symbol", symbolResolved },
         };
-        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters);
+        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -287,7 +287,7 @@ public partial class polymarket : ccxt.polymarket
                 channels.Add(("tickers::" + this.safeString(market, "id", "")));
             }
         }
-        Dictionary<string, object> request = this.sendSubscription("sub", channels, messageHashes, messageHashes, new Dictionary<string, object>() {}, parameters);
+        Dictionary<string, object> request = this.sendSubscription("sub", channels, messageHashes, messageHashes, new Dictionary<string, object>() {}, parameters, messageHashes);
         Dictionary<string, object> newTicker = ((Dictionary<string, object>)await this.watchMultiple(url, messageHashes, request, messageHashes));
         if (this.newUpdates)
         {
@@ -361,7 +361,7 @@ public partial class polymarket : ccxt.polymarket
             messageHashes.Add(("bidask:" + this.safeString(market, "symbol", "")));
             channels.Add(("bbo::" + this.safeString(market, "id", "")));
         }
-        Dictionary<string, object> request = this.sendSubscription("sub", channels, messageHashes, messageHashes, new Dictionary<string, object>() {}, parameters);
+        Dictionary<string, object> request = this.sendSubscription("sub", channels, messageHashes, messageHashes, new Dictionary<string, object>() {}, parameters, messageHashes);
         Dictionary<string, object> ticker = ((Dictionary<string, object>)await this.watchMultiple(url, messageHashes, request, messageHashes));
         if (this.newUpdates)
         {
@@ -426,7 +426,7 @@ public partial class polymarket : ccxt.polymarket
         Dictionary<string, object> market = this.market(symbol);
         string? symbolResolved = this.safeString(market, "symbol", "");
         string messageHash = ("trade:" + symbolResolved);
-        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {("trades::" + this.safeString(market, "id", ""))}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters);
+        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {("trades::" + this.safeString(market, "id", ""))}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, request, messageHash));
         Int64? limitResolved = limit;
@@ -459,7 +459,7 @@ public partial class polymarket : ccxt.polymarket
             { "topic", "trades" },
             { "symbol", symbolResolved },
         };
-        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters);
+        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -590,7 +590,7 @@ public partial class polymarket : ccxt.polymarket
         }
         string messageHash = ((("candles:" + (timeframeVar)) + ":") + symbolResolved);
         string channel = ((("klines::" + this.safeString(market, "id", "")) + "::") + interval);
-        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters);
+        Dictionary<string, object> request = this.sendSubscription("sub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {messageHash}, new Dictionary<string, object>() {}, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         ccxt.pro.ArrayCacheByTimestamp ohlcv = ((ccxt.pro.ArrayCacheByTimestamp)await this.watch(url, messageHash, request, messageHash));
         Int64? limitResolved = limit;
@@ -629,7 +629,7 @@ public partial class polymarket : ccxt.polymarket
             { "symbol", symbolResolved },
             { "timeframe", timeframeVar },
         };
-        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters);
+        Dictionary<string, object> request = this.sendSubscription("unsub", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {subMessageHash}, context, parameters, new List<object>() {messageHash});
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -1160,7 +1160,7 @@ public partial class polymarket : ccxt.polymarket
         //     { "id": 99, "ts": 1788546831854, "data": { "status": "ok", "ts": 1788546831854, "sq": 35879934302 } }
         //
         string? id = this.safeString(message, "id");
-        if (!(((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr48502 && ((hxArr48502 is IList<object>) || (hxArr48502 is not null && hxArr48502.GetType().IsGenericType && hxArr48502.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if (!(((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr48569 && ((hxArr48569 is IList<object>) || (hxArr48569 is not null && hxArr48569.GetType().IsGenericType && hxArr48569.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
             // post replies carry a data object - the auth op is matched back

@@ -1038,8 +1038,8 @@ public partial class bingx : ccxt.bingx
             { "interval", rawTimeframe },
             { "params", paramsSubType },
         };
-        object result = await this.watch(url, messageHash, this.extend(request, paramsSubType), subscriptionHash, subscriptionArgs);
-        object ohlcv = getValue(result, 2);
+        IList<object> result = (await this.watch(url, messageHash, this.extend(request, paramsSubType), subscriptionHash, subscriptionArgs) as IList<object>);
+        object ohlcv = (result != null && 2 < result.Count ? result[2] : null);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {

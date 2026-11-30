@@ -195,11 +195,14 @@ public partial class PredictionExchange : BaseExchange
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
+                List<object> sortable = new List<object>() {};
                 for (int i = 0; i < (result?.Count ?? 0); i++)
                 {
-                    ((IDictionary<string,object>)result[i])[sortKey] = this.safeNumber(result[i], sortKey, 0);
+                    Dictionary<string, object> sortPatch = new Dictionary<string, object>() {};
+                    sortPatch[(string)sortKey] = this.safeNumber((result != null && i < result.Count ? result[i] : null), sortKey, 0);
+                    sortable.Add(this.extend(this.safeDict(result, i, new Dictionary<string, object>() {}), sortPatch));
                 }
-                result = this.sortBy(result, sortKey, true, 0);
+                result = this.sortBy(sortable, sortKey, true, 0);
             }
         }
         Int64? limit = this.safeInteger(parameters, "limit");
@@ -722,7 +725,8 @@ public partial class PredictionExchange : BaseExchange
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        List<object> marketKeys = new List<object>(stored.Keys);
+        Dictionary<string, object> storedCopy = this.extend(new Dictionary<string, object>() {}, stored);
+        List<object> marketKeys = new List<object>(storedCopy.Keys);
         for (int i = 0; i < marketKeys.Count; i++)
         {
             string? key = ((string)marketKeys[i]);

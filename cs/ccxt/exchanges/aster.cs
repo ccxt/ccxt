@@ -5080,7 +5080,15 @@ public partial class aster : Exchange
             string key = ((string)keys[i]);
             object value = (values != null && key != null && values.ContainsKey(key) ? values[key] : null);
             bool isObj = ((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) || this.isDictionary(value);
-            string valueJsonified = isObj ? this.json(value) : value.ToString();
+            bool isBool = !(this.safeBool(values, key) == null);
+            string? valueJsonified = "";
+            if (isObj || isBool)
+            {
+                valueJsonified = this.json(value);
+            } else
+            {
+                valueJsonified = this.safeString(values, key, "");
+            }
             string encoded = this.encodeURIComponent(valueJsonified);
             encodedString = encodedString + (((key + "=") + encoded) + "&");
         }

@@ -262,17 +262,7 @@ public partial class bitfinex : ccxt.bitfinex
         //   ]
         //
         List<object> data = this.safeList(message, 1, new List<object>() {});
-        List<object> ohlcvs = new List<object>() {};
         List<object> first = this.safeList(data, 0);
-        if ((first != null))
-        {
-            // snapshot
-            ohlcvs = data;
-        } else
-        {
-            // update
-            ohlcvs = new List<object>() {data};
-        }
         string channel = this.safeString(subscription, "channel", "");
         string? key = this.safeString(subscription, "key", "");
         List<object> keyParts = key.Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
@@ -290,11 +280,19 @@ public partial class bitfinex : ccxt.bitfinex
             stored = new ArrayCacheByTimestamp(limit);
             (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
-        int ohlcvsLength = (ohlcvs?.Count ?? 0);
-        for (Int64 i = 0; i < ohlcvsLength; i++)
+        if ((first != null))
         {
-            IList<object> parsed = this.parseOHLCV(this.safeList(ohlcvs, ((ohlcvsLength - i) - 1)), market);
-            stored.append(parsed);
+            // snapshot
+            int dataLength = data.Count;
+            for (Int64 i = 0; i < dataLength; i++)
+            {
+                IList<object> parsed = this.parseOHLCV(this.safeList(data, ((dataLength - i) - 1)), market);
+                stored.append(parsed);
+            }
+        } else
+        {
+            // update
+            stored.append(this.parseOHLCV(data, market));
         }
         client.resolve(stored, messageHash);
     }
@@ -1021,18 +1019,18 @@ public partial class bitfinex : ccxt.bitfinex
         //   ]
         //
         string? updateType = this.safeString(message, 1);
-        List<object> data = new List<object>() {};
-        if (updateType == "ws")
-        {
-            data = this.safeList(message, 2);
-        } else
-        {
-            data = new List<object> {this.safeList(message, 2)};
-        }
+        List<object> payload = this.safeList(message, 2, new List<object>() {});
+        bool isSnapshot = (updateType == "ws");
+        int snapshotLength = payload.Count;
+        int balancesLength = isSnapshot ? snapshotLength : 1;
         Dictionary<string, object> updatedTypes = new Dictionary<string, object>() {};
-        for (int i = 0; i < (data?.Count ?? 0); i++)
+        for (int i = 0; i < balancesLength; i++)
         {
-            object rawBalance = data[i];
+            List<object> rawBalance = this.safeList(message, 2, new List<object>() {});
+            if (isSnapshot)
+            {
+                rawBalance = this.safeList(payload, i, new List<object>() {});
+            }
             string? currencyId = this.safeString(rawBalance, 1);
             string? code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> balance = this.parseWsBalance(rawBalance);
@@ -1055,7 +1053,7 @@ public partial class bitfinex : ccxt.bitfinex
         }
     }
 
-    public virtual Dictionary<string, object> parseWsBalance(object balance)
+    public virtual Dictionary<string, object> parseWsBalance(IList<object> balance)
     {
         //
         //     [

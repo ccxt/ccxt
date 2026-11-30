@@ -1188,7 +1188,9 @@ public partial class onetrading : ccxt.onetrading
         }
         IDictionary<string, object> marketTimeframes = this.safeDict(subscription, marketId, new Dictionary<string, object>() {});
         marketTimeframes[timeframeVar] = true;
-        subscription[(string)marketId] = marketTimeframes;
+        Dictionary<string, object> added = new Dictionary<string, object>() {};
+        added[(string)marketId] = marketTimeframes;
+        subscription = this.extend(subscription, added);
         List<object> properties = new List<object>() {};
         Dictionary<string, object> subscribed = this.extend(new Dictionary<string, object>() {}, subscription);
         List<object> marketIds = new List<object>(subscribed.Keys);
@@ -1462,11 +1464,13 @@ public partial class onetrading : ccxt.onetrading
                 subscription = new Dictionary<string, object>() {};
             }
         }
+        Dictionary<string, object> added = new Dictionary<string, object>() {};
         for (int i = 0; i < (marketIds?.Count ?? 0); i++)
         {
             object marketId = marketIds[i];
-            subscription[(string)marketId] = true;
+            added[(string)marketId] = true;
         }
+        subscription = this.extend(subscription, added);
         request["type"] = type;
         Dictionary<string, object> subscribed = this.extend(new Dictionary<string, object>() {}, subscription);
         List<object> instrumentCodes = new List<object>(subscribed.Keys);

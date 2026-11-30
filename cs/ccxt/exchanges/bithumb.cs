@@ -798,22 +798,6 @@ public partial class bithumb : Exchange
                 account["free"] = this.safeString(balances, ("available_" + lowerCurrencyId));
                 result[(string)code] = account;
             }
-        } else
-        {
-            for (int i = 0; i < getArrayLength(response); i++)
-            {
-                IDictionary<string, object> entry = this.safeDict(response, i);
-                Dictionary<string, object> account = this.account();
-                string? currencyId = this.safeString(entry, "currency");
-                string? code = this.safeCurrencyCode(currencyId);
-                if ((code == null))
-                {
-                    continue;
-                }
-                account["free"] = this.safeString(entry, "balance");
-                account["used"] = this.safeString(entry, "locked");
-                result[(string)code] = account;
-            }
         }
         return this.safeBalance(result);
     }
@@ -838,17 +822,54 @@ public partial class bithumb : Exchange
         (Int64?, object) generationparamsGenerationVariable = this.handleOptionIntegerAndParams(parameters, "fetchBalance", "generation", 2);
         Int64? generation = generationparamsGenerationVariable.Item1;
         IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)generationparamsGenerationVariable.Item2);
-        object response = null;
         if ((generation == 2))
         {
-            response = await this.privateGetV1Accounts(paramsGeneration);
-        } else
-        {
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "currency", "ALL" },
+            List<object> accounts = await this.privateGetV1Accounts(paramsGeneration);
+            //
+            //     [
+            //         {
+            //             "currency": "KRW",
+            //             "balance": "51026",
+            //             "locked": "0",
+            //             "avg_buy_price": "0",
+            //             "avg_buy_price_modified": false,
+            //             "unit_currency": "KRW"
+            //         },
+            //     ]
+            //
+            Dictionary<string, object> result = new Dictionary<string, object>() {
+                { "info", accounts },
             };
-            response = await this.privatePostInfoBalance(this.extend(request, paramsGeneration));
+            for (int i = 0; i < (accounts?.Count ?? 0); i++)
+            {
+                IDictionary<string, object> entry = this.safeDict(accounts, i);
+                Dictionary<string, object> account = this.account();
+                string? currencyId = this.safeString(entry, "currency");
+                string? code = this.safeCurrencyCode(currencyId);
+                if ((code == null))
+                {
+                    continue;
+                }
+                account["free"] = this.safeString(entry, "balance");
+                account["used"] = this.safeString(entry, "locked");
+                result[(string)code] = account;
+            }
+            return ccxt.BaseExchange.ToBalances(this.safeBalance(result));
         }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "currency", "ALL" },
+        };
+        Dictionary<string, object> response = await this.privatePostInfoBalance(this.extend(request, paramsGeneration));
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
         return ccxt.BaseExchange.ToBalances(this.parseBalanceList(response));
     }
 
@@ -3662,12 +3683,12 @@ public partial class bithumb : Exchange
         {
             string? key = ((string)keys[i]);
             object value = this.safeValue(query, key);
-            if ((value is System.Collections.IList hxList161879 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList161863 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string encodedKey = (this.encodeURIComponent(key) + "[]");
-                for (int j = 0; j < hxList161879.Count; j++)
+                for (int j = 0; j < hxList161863.Count; j++)
                 {
-                    object item = (j < hxList161879.Count ? hxList161879[j] : null);
+                    object item = (j < hxList161863.Count ? hxList161863[j] : null);
                     string? valueString = this.safeString(value, j);
                     if ((valueString == null))
                     {

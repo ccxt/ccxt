@@ -1700,10 +1700,9 @@ public partial class hyperliquid : ccxt.hyperliquid
         string topic = "clearinghouseState";
         string messageHash = (topic + "::positions");
         bool hasSymbols = ((symbols != null)) && !this.isEmpty(symbols);
-        IList<object> symbolsNormalized = symbols;
-        if (hasSymbols)
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        if (hasSymbols && ((symbolsNormalized != null)))
         {
-            symbolsNormalized = this.marketSymbols(symbols);
             List<object> joinParts = new List<object>() {};
             for (int si = 0; si < (symbolsNormalized?.Count ?? 0); si++)
             {

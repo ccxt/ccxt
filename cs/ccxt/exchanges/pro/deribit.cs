@@ -1018,12 +1018,12 @@ public partial class deribit : ccxt.deribit
         List<object> messageHashes = new List<object>() {};
         bool isOHLCV = ((channelName == "chart.trades"));
         IList<object> symbols = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
-        this.marketSymbols(symbols, null, false);
+        IList<object> marketSymbols = this.marketSymbols(symbols, null, false);
         if ((symbolsArray == null))
         {
             throw new ArgumentsRequired ((this.id + " watchMultipleWrapper() symbolsArray is required")) ;
         }
-        for (int i = 0; i < (symbolsArray?.Count ?? 0); i++)
+        for (int i = 0; i < (marketSymbols?.Count ?? 0); i++)
         {
             if ((symbolsArray == null))
             {

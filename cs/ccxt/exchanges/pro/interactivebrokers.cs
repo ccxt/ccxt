@@ -268,8 +268,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         subscription ??= new Dictionary<string, object>();
         for (int i = 0; i < (subHashes?.Count ?? 0); i++)
         {
-            object subHash = subHashes[i];
-            this.cleanUnsubscription(client, subHash, ("unsubscribe::" + (subHash)));
+            string? subHash = this.safeString(subHashes, i, "");
+            this.cleanUnsubscription(client, subHash, ("unsubscribe::" + subHash));
         }
         this.cleanCache(subscription);
         if ((request != null))
@@ -1031,7 +1031,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                 { "ask", this.safeString(entry, "ask") },
             };
         }
-        subscription["ladder"] = ladder;
+        subscription = this.extend(subscription, new Dictionary<string, object>() {
+            { "ladder", ladder },
+        });
         // the order book is rebuilt from all the rows of the ladder
         List<object> bids = new List<object>() {};
         List<object> asks = new List<object>() {};
@@ -1089,7 +1091,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             {
                 Int64 now = this.milliseconds();
                 Int64? firstFilled = this.safeInteger(subscription, "firstFilled", now);
-                subscription["firstFilled"] = firstFilled;
+                subscription = this.extend(subscription, new Dictionary<string, object>() {
+                    { "firstFilled", firstFilled },
+                });
                 ((IDictionary<string,object>)client.subscriptions)[messageHash] = subscription;
                 Int64? skipTimeout = this.safeInteger(options, "skipFirstItemTimeout", 10000);
                 if ((((now - firstFilled)) < skipTimeout))
@@ -1098,7 +1102,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                 }
             }
         }
-        subscription["emitted"] = true;
+        subscription = this.extend(subscription, new Dictionary<string, object>() {
+            { "emitted", true },
+        });
         ((IDictionary<string,object>)client.subscriptions)[messageHash] = subscription;
         Int64 timestamp = this.milliseconds();
         ccxt.OrderBook snapshot = this.parseOrderBook(new Dictionary<string, object>() {
@@ -1275,8 +1281,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         }
         if ((subscription != null))
         {
-            subscription["rawOrders"] = rawOrders;
-            ((IDictionary<string,object>)client.subscriptions)["sor"] = subscription;
+            ((IDictionary<string,object>)client.subscriptions)["sor"] = this.extend(subscription, new Dictionary<string, object>() {
+                { "rawOrders", rawOrders },
+            });
         }
         client.resolve(orders, "orders");
         List<object> keys = new List<object>(symbols.Keys);

@@ -1382,15 +1382,19 @@ public partial class blockchaincom : Exchange
         string url = (apiUrl + requestPath);
         object query = this.omit(parameters, this.extractParams(path));
         bool isPrivate = (apiName == "private");
+        bool isPrivatePost = isPrivate && ((method != "GET"));
         Dictionary<string, object> privateHeaders = new Dictionary<string, object>() {
             { "X-API-Token", this.secret },
         };
+        if (isPrivatePost)
+        {
+            privateHeaders["Content-Type"] = "application/json";
+        }
         Dictionary<string, object> requestHeaders = null;
         if (isPrivate)
         {
             requestHeaders = privateHeaders;
         }
-        bool isPrivatePost = isPrivate && ((method != "GET"));
         string? requestBody = null;
         if (isPrivatePost)
         {
@@ -1411,9 +1415,6 @@ public partial class blockchaincom : Exchange
                 {
                     url = url + ("?" + this.urlencode(query));
                 }
-            } else
-            {
-                privateHeaders["Content-Type"] = "application/json";
             }
         }
         return new Dictionary<string, object>() {

@@ -8282,6 +8282,7 @@ public partial class okx : Exchange
         Dictionary<string, object> privateHeaders = null;
         bool hasJsonBody = false;
         string jsonBody = "";
+        string batchBody = "";
         // const type = this.getPathAuthenticationType (path);
         if (apiName == "public")
         {
@@ -8296,20 +8297,25 @@ public partial class okx : Exchange
             if ((method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")))
             {
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if ((parameters is System.Collections.IList hxList373137 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((parameters is System.Collections.IList hxList373165 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
-                    for (int i = 0; i < hxList373137.Count; i++)
+                    List<object> taggedOrders = new List<object>() {};
+                    for (int i = 0; i < hxList373165.Count; i++)
                     {
-                        object entry = (i < hxList373137.Count ? hxList373137[i] : null);
+                        object entry = hxList373165[i];
                         string? clientOrderId = this.safeString(entry, "clOrdId");
                         if ((clientOrderId == null))
                         {
                             Dictionary<string, object> taggedEntry = this.extend(new Dictionary<string, object>() {}, entry);
                             taggedEntry["clOrdId"] = (brokerId + this.uuid16());
                             taggedEntry["tag"] = brokerId;
-                            ((List<object>)parameters)[Convert.ToInt32(i)] = taggedEntry;
+                            taggedOrders.Add(taggedEntry);
+                        } else
+                        {
+                            taggedOrders.Add(entry);
                         }
                     }
+                    batchBody = this.json(taggedOrders);
                 } else
                 {
                     string? clientOrderId = this.safeString(parameters, "clOrdId");
@@ -8324,6 +8330,10 @@ public partial class okx : Exchange
             if (hasJsonBody)
             {
                 jsonBody = this.json(query);
+                if (batchBody != "")
+                {
+                    jsonBody = batchBody;
+                }
             }
             string? timestamp = this.iso8601(this.nonce());
             if ((timestamp == null))

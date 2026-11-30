@@ -1544,7 +1544,8 @@ public partial class apex : Exchange
                     int numMarkets = (markets?.Count ?? 0);
                     for (int i = 0; i < numMarkets; i++)
                     {
-                        if (((i == 0)) && ((this.safeString((markets != null && i < markets.Count ? markets[i] : null), "id2") == marketId)))
+                        string? secondId = this.safeString((markets != null && i < markets.Count ? markets[i] : null), "id2");
+                        if (((i == 0)) && ((marketId == secondId)))
                         {
                             marketResolved = (markets != null && i < markets.Count ? markets[i] : null);
                         }

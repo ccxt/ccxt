@@ -1689,7 +1689,7 @@ public partial class bitvavo : Exchange
             }
             if ((cost != null))
             {
-                double? precision = this.safeNumber(this.currency(((string)(market.ContainsKey("quote") ? market["quote"] : null))), "precision");
+                double? precision = this.safeNumber(this.currency(this.safeString(market, "quote")), "precision");
                 request["amountQuote"] = this.decimalToPrecision(cost, TRUNCATE, precision, this.precisionMode);
             } else
             {

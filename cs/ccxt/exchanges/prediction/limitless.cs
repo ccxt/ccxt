@@ -1507,45 +1507,47 @@ public partial class limitless : PredictionExchange
         List<object> rawBids = this.safeList(response, "bids", new List<object>() {});
         List<object> rawAsks = this.safeList(response, "asks", new List<object>() {});
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        List<object> bidsSource = rawAsks;
-        if (isYes)
-        {
-            bidsSource = rawBids;
-        }
-        List<object> asksSource = rawBids;
-        if (isYes)
-        {
-            asksSource = rawAsks;
-        }
         List<object> bids = new List<object>() {};
         List<object> asks = new List<object>() {};
-        for (int bi = 0; bi < (bidsSource?.Count ?? 0); bi++)
+        for (int bi = 0; bi < rawBids.Count; bi++)
         {
-            string? priceStr = this.safeString(this.safeDict(bidsSource, bi), "price");
+            string? priceStr = this.safeString(this.safeDict(rawBids, bi), "price");
             if (!isYes && ((priceStr != null)))
             {
                 priceStr = Precise.stringSub("1", priceStr);
             }
-            string? sizeStr = this.safeString(this.safeDict(bidsSource, bi), "size");
+            string? sizeStr = this.safeString(this.safeDict(rawBids, bi), "size");
             if ((sizeStr != null))
             {
                 sizeStr = Precise.stringDiv(sizeStr, scaleStr);
             }
-            bids.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+            if (isYes)
+            {
+                bids.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+            } else
+            {
+                asks.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+            }
         }
-        for (int ai = 0; ai < (asksSource?.Count ?? 0); ai++)
+        for (int ai = 0; ai < rawAsks.Count; ai++)
         {
-            string? priceStr = this.safeString(this.safeDict(asksSource, ai), "price");
+            string? priceStr = this.safeString(this.safeDict(rawAsks, ai), "price");
             if (!isYes && ((priceStr != null)))
             {
                 priceStr = Precise.stringSub("1", priceStr);
             }
-            string? sizeStr = this.safeString(this.safeDict(asksSource, ai), "size");
+            string? sizeStr = this.safeString(this.safeDict(rawAsks, ai), "size");
             if ((sizeStr != null))
             {
                 sizeStr = Precise.stringDiv(sizeStr, scaleStr);
             }
-            asks.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+            if (isYes)
+            {
+                asks.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+            } else
+            {
+                bids.Add(new List<object> {this.parseNumber(priceStr), this.parseNumber(sizeStr)});
+            }
         }
         Dictionary<string, object> orderbook = new Dictionary<string, object>() {
             { "outcome", this.safeOutcomeSymbol(outcome, outcomeObj) },

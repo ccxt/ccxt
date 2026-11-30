@@ -4006,9 +4006,13 @@ public partial class cryptocom : Exchange
                 {
                     returnString = returnString + this.paramsToString(hxList165785[j], (depth + 1));
                 }
+            } else if ((value is string))
+            {
+                string? valueString = this.safeString(obj, key, "");
+                returnString = returnString + valueString;
             } else
             {
-                returnString = returnString + ((object)value).ToString();
+                returnString = returnString + this.json(value);
             }
         }
         return returnString;

@@ -3056,7 +3056,8 @@ public partial class polymarket : Exchange
         string result = this.decimalToPrecision(significant, ROUND, (precision != null && precision.ContainsKey("price") ? precision["price"] : null), TICK_SIZE);
         if (result == "0")
         {
-            throw new InvalidOrder (((((this.id + " price of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum price precision of ") + this.numberToString((precision != null && precision.ContainsKey("price") ? precision["price"] : null)))) ;
+            string? minPrecision = this.safeString(precision, "price", "");
+            throw new InvalidOrder (((((this.id + " price of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum price precision of ") + minPrecision)) ;
         }
         return result;
     }
@@ -3074,7 +3075,8 @@ public partial class polymarket : Exchange
         string result = this.decimalToPrecision(significant, TRUNCATE, (precision != null && precision.ContainsKey("amount") ? precision["amount"] : null), TICK_SIZE);
         if (result == "0")
         {
-            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + this.numberToString((precision != null && precision.ContainsKey("amount") ? precision["amount"] : null)))) ;
+            string? minPrecision = this.safeString(precision, "amount", "");
+            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }

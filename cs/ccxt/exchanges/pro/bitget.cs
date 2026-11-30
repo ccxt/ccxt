@@ -1160,15 +1160,15 @@ public partial class bitget : ccxt.bitget
                 {
                     if (i < bidsLength)
                     {
-                        object bidLevel = (storedBids != null && i < storedBids.Count ? storedBids[i] : null);
-                        object bidParts = getValue(bidLevel, 2);
+                        IList<object> bidLevel = ((storedBids != null && i < storedBids.Count ? storedBids[i] : null) as IList<object>);
+                        object bidParts = (bidLevel != null && 2 < bidLevel.Count ? bidLevel[2] : null);
                         payloadArray.Add(this.safeString(bidParts, 0, ""));
                         payloadArray.Add(this.safeString(bidParts, 1, ""));
                     }
                     if (i < asksLength)
                     {
-                        object askLevel = (storedAsks != null && i < storedAsks.Count ? storedAsks[i] : null);
-                        object askParts = getValue(askLevel, 2);
+                        IList<object> askLevel = ((storedAsks != null && i < storedAsks.Count ? storedAsks[i] : null) as IList<object>);
+                        object askParts = (askLevel != null && 2 < askLevel.Count ? askLevel[2] : null);
                         payloadArray.Add(this.safeString(askParts, 0, ""));
                         payloadArray.Add(this.safeString(askParts, 1, ""));
                     }

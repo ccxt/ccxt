@@ -1853,7 +1853,8 @@ public partial class hyperliquid : Exchange
         // became zero after rounding, never an explicitly requested zero
         if (Precise.stringEq(result, "0") && Precise.stringGt(this.numberToString(amount), "0"))
         {
-            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + this.numberToString(this.safeNumber((market.ContainsKey("precision") ? market["precision"] : null), "amount")))) ;
+            string? minPrecision = this.safeString((market.ContainsKey("precision") ? market["precision"] : null), "amount", "");
+            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }

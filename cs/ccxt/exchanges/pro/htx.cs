@@ -169,7 +169,7 @@ public partial class htx : ccxt.htx
             { "marketId", (market.ContainsKey("id") ? market["id"] : null) },
         });
         bool isLinearMarket = ((((market.ContainsKey("linear") ? market["linear"] : null) as bool?) == true));
-        string? url = this.getUrlByMarketType((market.ContainsKey("type") ? market["type"] : null), isLinearMarket);
+        string? url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket);
         return ccxt.BaseExchange.ToTicker(await this.subscribePublic<object>(url, symbolValue, messageHash, null, parameters));
     }
 
@@ -285,7 +285,7 @@ public partial class htx : ccxt.htx
         string? marketId = this.safeString(market, "id", "");
         string messageHash = (("market." + marketId) + ".trade.detail");
         bool isLinearMarket = ((((market.ContainsKey("linear") ? market["linear"] : null) as bool?) == true));
-        string? url = this.getUrlByMarketType((market.ContainsKey("type") ? market["type"] : null), isLinearMarket);
+        string? url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket);
         ccxt.pro.ArrayCache trades = await this.subscribePublic<ccxt.pro.ArrayCache>(url, symbolValue, messageHash, null, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
@@ -401,7 +401,7 @@ public partial class htx : ccxt.htx
         string? marketId = this.safeString(market, "id", "");
         string messageHash = ((("market." + marketId) + ".kline.") + interval);
         bool isLinearMarket = ((((market.ContainsKey("linear") ? market["linear"] : null) as bool?) == true));
-        string? url = this.getUrlByMarketType((market.ContainsKey("type") ? market["type"] : null), isLinearMarket);
+        string? url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket);
         ccxt.pro.ArrayCacheByTimestamp ohlcv = await this.subscribePublic<ccxt.pro.ArrayCacheByTimestamp>(url, symbolValue, messageHash, null, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
@@ -535,7 +535,7 @@ public partial class htx : ccxt.htx
             messageHash = (((("market." + marketId) + ".depth.size_") + ((object)limitResolved).ToString()) + ".high_freq");
         }
         bool isLinearMarket = ((((market.ContainsKey("linear") ? market["linear"] : null) as bool?) == true));
-        string? url = this.getUrlByMarketType((market.ContainsKey("type") ? market["type"] : null), isLinearMarket, false, true);
+        string? url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, true);
         object method = this.handleOrderBookSubscription;
         IDictionary<string, object> paramsExtended = parameters;
         if (!(this.safeBool(market, "spot", false) == true))
@@ -709,7 +709,7 @@ public partial class htx : ccxt.htx
         Int64? attempts = this.safeInteger(subscription, "numAttempts", 0);
         Dictionary<string, object> market = this.market(symbol);
         bool isLinearMarket = ((((market.ContainsKey("linear") ? market["linear"] : null) as bool?) == true));
-        string? url = this.getUrlByMarketType((market.ContainsKey("type") ? market["type"] : null), isLinearMarket, false, true);
+        string? url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, true);
         Int64 requestId = this.requestId();
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "req", messageHash },
@@ -992,12 +992,12 @@ public partial class htx : ccxt.htx
         {
             await this.loadMarkets();
         }
-        string? type = null;
+        string? type = this.safeString(parameters, "type", this.safeString(this.options, "defaultType", "spot"));
         IDictionary<string, object> market = null;
         string? messageHash = null;
         string? channel = null;
         object trades = null;
-        string? subType = null;
+        string? subType = this.safeString(parameters, "subType", this.safeString2(this.options, "subType", "defaultSubType", "linear"));
         if ((symbol != null))
         {
             market = this.market(symbol);
@@ -1009,12 +1009,6 @@ public partial class htx : ccxt.htx
             {
                 subType = "inverse";
             }
-        } else
-        {
-            type = this.safeString(this.options, "defaultType", "spot");
-            type = this.safeString(parameters, "type", type);
-            subType = this.safeString2(this.options, "subType", "defaultSubType", "linear");
-            subType = this.safeString(parameters, "subType", subType);
         }
         string? symbolResolved = ((market != null)) ? this.safeString(market, "symbol") : symbol;
         IDictionary<string, object> paramsRequest = ((symbol != null)) ? parameters : this.omit(parameters, new List<object>() {"type", "subType"});
@@ -1173,8 +1167,8 @@ public partial class htx : ccxt.htx
         {
             await this.loadMarkets();
         }
-        string? type = null;
-        string? subType = null;
+        string? type = this.safeString(parameters, "type", this.safeString(this.options, "defaultType", "spot"));
+        string? subType = this.safeString(parameters, "subType", this.safeString2(this.options, "subType", "defaultSubType", "linear"));
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -1187,12 +1181,6 @@ public partial class htx : ccxt.htx
             {
                 subType = "inverse";
             }
-        } else
-        {
-            type = this.safeString(this.options, "defaultType", "spot");
-            type = this.safeString(parameters, "type", type);
-            subType = this.safeString2(this.options, "subType", "defaultSubType", "linear");
-            subType = this.safeString(parameters, "subType", subType);
         }
         string? symbolResolved = ((market != null)) ? this.safeString(market, "symbol") : symbol;
         IDictionary<string, object> paramsRequest = ((symbol != null)) ? parameters : this.omit(parameters, new List<object>() {"type", "subType"});
@@ -1818,9 +1806,14 @@ public partial class htx : ccxt.htx
             market = this.getMarketFromSymbols(symbols);
             messageHash = ("::" + String.Join(",", symbols.ToArray()));
         }
-        string? type = null;
-        string? subType = null;
-        IDictionary<string, object> paramsSubType = new Dictionary<string, object>() {};
+        IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchPositions", market, parameters);
+        string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
+        (string?, IDictionary<string, object>) subTypeOptionparamsSubTypeVariable = this.handleOptionStringAndParams(paramsMarketType, "watchPositions", "subType");
+        string? subTypeOption = subTypeOptionparamsSubTypeVariable.Item1;
+        IDictionary<string, object> paramsSubType = (subTypeOptionparamsSubTypeVariable.Item2);
+        string? type = marketType;
+        string? subType = subTypeOption;
         if (hasMarket)
         {
             type = this.safeString(market, "type");
@@ -1831,18 +1824,16 @@ public partial class htx : ccxt.htx
             {
                 subType = "inverse";
             }
-        } else
+        } else if (type == "spot")
         {
-            IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchPositions", market, parameters);
-            string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
-            IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
-            type = ((marketType == "spot")) ? "future" : marketType;
-            (string?, IDictionary<string, object>) subTypeparamsSubTypeVariable = this.handleOptionStringAndParams(paramsMarketType, "watchPositions", "subType", subType);
-            subType = subTypeparamsSubTypeVariable.Item1;
-            paramsSubType = subTypeparamsSubTypeVariable.Item2;
+            type = "future";
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        IDictionary<string, object> paramsPositions = hasMarket ? parameters : paramsSubType;
+        object paramsPositions = this.extend(new Dictionary<string, object>() {}, parameters);
+        if (!hasMarket)
+        {
+            paramsPositions = paramsSubType;
+        }
         (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("watchPositions", paramsPositions, "cross");
         string marginMode = marginModeparamsMarginModeVariable.Item1;
         IDictionary<string, object> paramsMarginMode = (marginModeparamsMarginModeVariable.Item2);
@@ -3223,7 +3214,7 @@ public partial class htx : ccxt.htx
         }, marketResolved);
     }
 
-    public virtual string? getUrlByMarketType(object type, bool? isLinear = null, bool? isPrivate = null, bool? isFeed = null, bool? isV5 = null)
+    public virtual string? getUrlByMarketType(string? type, bool? isLinear = null, bool? isPrivate = null, bool? isFeed = null, bool? isV5 = null)
     {
         isLinear ??= true;
         isPrivate ??= false;
@@ -3238,7 +3229,7 @@ public partial class htx : ccxt.htx
         IDictionary<string, object> typeUrlsByApi = this.safeDict(wsUrls, api, new Dictionary<string, object>() {});
         string? hostnameURL = null;
         string? url = null;
-        if ((type is "spot"))
+        if ((type == "spot"))
         {
             IDictionary<string, object> spotUrls = this.safeDict(typeUrlsByApi, "spot", new Dictionary<string, object>() {});
             if (isPrivate == true)
@@ -3319,7 +3310,7 @@ public partial class htx : ccxt.htx
             throw new ArgumentsRequired ((this.id + " unsubscribePublic() market is required")) ;
         }
         bool isLinearMarket = (((market != null && market.ContainsKey("linear") ? market["linear"] : null) is true));
-        string? url = this.getUrlByMarketType((market != null && market.ContainsKey("type") ? market["type"] : null), isLinearMarket, false, isFeed);
+        string? url = this.getUrlByMarketType(this.safeString(market, "type"), isLinearMarket, false, isFeed);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "unsubscribe", true },
             { "id", requestId.ToString() },

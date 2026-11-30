@@ -2646,14 +2646,14 @@ public partial class kalshi : PredictionExchange
             Dictionary<string, object> parsedEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, (rawEvents != null && di < rawEvents.Count ? rawEvents[di] : null)));
             result.Add(parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
-            object parsedMarkets = (parsedEvent != null && parsedEvent.ContainsKey("markets") ? parsedEvent["markets"] : null);
-            int parsedMarketsLength = getArrayLength(parsedMarkets);
+            IList<object> parsedMarkets = ((parsedEvent != null && parsedEvent.ContainsKey("markets") ? parsedEvent["markets"] : null) as IList<object>);
+            int parsedMarketsLength = (parsedMarkets?.Count ?? 0);
             for (int mi = 0; mi < parsedMarketsLength; mi++)
             {
-                string? marketKey = this.safeString(getValue(parsedMarkets, mi), "market");
+                string? marketKey = this.safeString((parsedMarkets != null && mi < parsedMarkets.Count ? parsedMarkets[mi] : null), "market");
                 if ((marketKey != null))
                 {
-                    this.markets[(string)marketKey] = getValue(parsedMarkets, mi);
+                    this.markets[(string)marketKey] = (parsedMarkets != null && mi < parsedMarkets.Count ? parsedMarkets[mi] : null);
                 }
             }
         }

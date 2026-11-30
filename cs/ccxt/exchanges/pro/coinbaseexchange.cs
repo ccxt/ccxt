@@ -69,15 +69,16 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
             await this.loadMarkets();
         }
         IDictionary<string, object> market = null;
-        string? messageHash = messageHashStart;
+        string messageHashEnd = "";
         List<object> productIds = new List<object>() {};
         if ((symbol != null))
         {
             market = this.market(symbol);
             string? marketId = this.safeString(market, "id", "");
-            messageHash = (messageHash == null ? null : messageHash + (":" + marketId));
+            messageHashEnd = (":" + marketId);
             productIds.Add(marketId);
         }
+        string messageHash = (messageHashStart + messageHashEnd);
         string url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         if ((url == null))
         {

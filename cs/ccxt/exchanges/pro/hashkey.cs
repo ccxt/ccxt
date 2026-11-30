@@ -501,7 +501,7 @@ public partial class hashkey : ccxt.hashkey
         Int64? timestamp = this.safeInteger(order, "O");
         string? rawSide = this.safeStringLower(order, "S");
         string? side = this.parseOrderSideValue(rawSide);
-        string? rawType = this.parseOrderType(this.safeString(order, "o"));
+        string? rawType = this.safeString(order, "o");
         string? rawTimeInForce = this.safeString(order, "f");
         string? timeInForce = this.parseOrderTimeInForceValue(rawType, rawTimeInForce);
         string? type = this.parseOrderType(rawType);

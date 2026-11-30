@@ -865,8 +865,11 @@ public partial class polymarket : PredictionExchange
         };
         firstPageRequest = this.extend(firstPageRequest, baseRequest);
         List<object> firstPageResponse = await this.gammaPublicGetEvents(firstPageRequest);
-        bool firstPageIsArray = ((firstPageResponse is IList<object>) || (firstPageResponse is not null && firstPageResponse.GetType().IsGenericType && firstPageResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-        List<object> firstPage = firstPageIsArray ? firstPageResponse : new List<object>() {};
+        List<object> firstPage = new List<object>() {};
+        if (((firstPageResponse is IList<object>) || (firstPageResponse is not null && firstPageResponse.GetType().IsGenericType && firstPageResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        {
+            firstPage = firstPageResponse;
+        }
         int firstPageLength = (firstPage?.Count ?? 0);
         List<object> allRawEvents = new List<object>() {};
         for (int fi = 0; fi < firstPageLength; fi++)
@@ -3373,7 +3376,7 @@ public partial class polymarket : PredictionExchange
             List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr152345 && ((hxArr152345 is IList<object>) || (hxArr152345 is not null && hxArr152345.GetType().IsGenericType && hxArr152345.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr152342 && ((hxArr152342 is IList<object>) || (hxArr152342 is not null && hxArr152342.GetType().IsGenericType && hxArr152342.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }

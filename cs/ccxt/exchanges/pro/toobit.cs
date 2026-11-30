@@ -77,6 +77,15 @@ public partial class toobit : ccxt.toobit
 
     public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
+        for (int i = 0; i < (message?.Count ?? 0); i++)
+        {
+            // a non-object element reads as {}, which carries no event name and is ignored
+            this.handleListItem(client, this.safeDict(message, i, new Dictionary<string, object>() {}));
+        }
+    }
+
+    public virtual void handleListItem(WebSocketClient client, IDictionary<string, object> item)
+    {
         // private streams
         Dictionary<string, object> methods = new Dictionary<string, object>() {
             { "trade", this.handleTrades },
@@ -91,15 +100,11 @@ public partial class toobit : ccxt.toobit
             { "ticketInfo", this.handleMyTrade },
             { "outboundContractPositionInfo", this.handlePositions },
         };
-        for (int i = 0; i < (message?.Count ?? 0); i++)
+        string? eventVar = this.safeString(item, "e");
+        Delegate method = ((Delegate)this.safeValue(methods, eventVar));
+        if ((method != null))
         {
-            object item = (message != null && i < message.Count ? message[i] : null);
-            string? eventVar = this.safeString(item, "e");
-            Delegate method = ((Delegate)this.safeValue(methods, eventVar));
-            if ((method != null))
-            {
-                DynamicInvoker.InvokeMethod(method, new object[] { client, item});
-            }
+            DynamicInvoker.InvokeMethod(method, new object[] { client, item});
         }
     }
 
