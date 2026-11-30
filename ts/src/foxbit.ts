@@ -1804,11 +1804,11 @@ export default class foxbit extends Exchange {
 
     parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
+            'PARTIALLY_CANCELED': 'canceled',
             'ACTIVE': 'open',
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
             'PENDING_CANCEL': 'canceled',
-            'PARTIALLY_CANCELED': 'canceled',
             'CANCELED': 'canceled',
         };
         return this.safeString (statuses, status, status);
