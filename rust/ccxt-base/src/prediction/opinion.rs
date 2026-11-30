@@ -3131,7 +3131,8 @@ if _try_result.is_err() {
         if (errno.is_some()) && (errno != Some(0)) {
             let errmsg: String = self.safe_string_k(response, "errmsg", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));
-            self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(self.number_to_string(Value::from(errno))), feedback.as_str());
+            let errnoStr: Option<String> = self.number_to_string(Value::from(errno));
+            self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errnoStr, feedback.as_str());
             self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(errmsg), feedback.as_str());
             panic!("{}", crate::exchange_errors::exchange_error(feedback));
         }

@@ -5980,14 +5980,18 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let errMsg: crate::value::Dict = self.safe_dict_k_t(response, "message");
                 let errKeys: Vec<Value> = Value::Array(errMsg.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
                 let errKeysLength: i64 = errKeys.len() as i64;
-                let mut errorInfo: Option<String> = Some(body).map(str::to_owned);
+                let mut errorInfo: Option<String> = None;
                 if errKeysLength > 0 {
                     let errorKey: String = self.safe_string(&errKeys, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     let errorMessageArray: crate::value::List = self.safe_list_t(&errMsg, Value::from(errorKey));
                     errorInfo = self.safe_string_opt(&errorMessageArray, Value::Int(0), &[&body]);
                 }
                 let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));
-                self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorInfo, feedback.as_str());
+                if (errorInfo.is_some()) {
+                    self.throw_exactly_matched_exception(self.exceptions.at("exact"), &errorInfo, feedback.as_str());
+                }  else {
+                    self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(body), feedback.as_str());
+                }
                 self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(body), feedback.as_str());
                 panic!("{}", crate::exchange_errors::exchange_error(feedback));
             }
