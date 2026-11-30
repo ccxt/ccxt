@@ -1661,7 +1661,11 @@ export default class htx extends htxRest {
             type = 'future';
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('watchPositions', hasMarket ? params : paramsSubType, 'cross');
+        let paramsPositions: Dict = this.extend ({}, params);
+        if (!hasMarket) {
+            paramsPositions = paramsSubType;
+        }
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('watchPositions', paramsPositions, 'cross');
         let paramsRequest: Dict = paramsMarginMode;
         const linear = (subType === 'linear');
         const swap = (type === 'swap');
