@@ -2,6 +2,287 @@
     "exchange": "foxbit",
     "options": {},
     "methods": {
+        "fetchCanceledOrders": [
+            {
+                "description": "canceled orders, including the partially executed ones, from one request per state",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "httpResponseByUrl": {
+                    "state=CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890123",
+                                "sn": "OPXJI6CSIIRPWG",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    },
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890123",
+                        "info": {
+                            "id": "1234567890123",
+                            "sn": "OPXJI6CSIIRPWG",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "LIMIT",
+                            "state": "CANCELED",
+                            "price": "600000.0",
+                            "price_avg": "0.0",
+                            "quantity": "1",
+                            "quantity_executed": "0.0",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "0",
+                            "remark": null,
+                            "fee_paid": "0.0",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "LIMIT",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "sell",
+                        "price": 600000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 0,
+                        "average": null,
+                        "amount": 1,
+                        "filled": 0,
+                        "remaining": 1,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BRL",
+                            "cost": 0
+                        },
+                        "fees": [
+                            {
+                                "currency": "BRL",
+                                "cost": 0
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    },
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "LIMIT",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "params.state fetches only the partially canceled orders",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    null,
+                    {
+                        "state": "PARTIALLY_CANCELED"
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "LIMIT",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
         "fetchStatus": [
             {
                 "description": "status in the current payload, on data",

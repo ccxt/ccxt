@@ -898,8 +898,27 @@ export default class foxbit extends Exchange {
         return await this.fetchOrdersByStatus ('FILLED', symbol, since, limit, params);
     }
 
+    /**
+     * @method
+     * @name foxbit#fetchCanceledOrders
+     * @description fetches the canceled orders, including the partially executed ones
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     override async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        return await this.fetchOrdersByStatus ('CANCELED', symbol, since, limit, params);
+        const state = this.safeString (params, 'state');
+        if (state !== undefined) {
+            return await this.fetchOrdersByStatus (state, symbol, since, limit, this.omit (params, 'state'));
+        }
+        const canceled = await this.fetchOrdersByStatus ('CANCELED', symbol, since, limit, params);
+        const partiallyCanceled = await this.fetchOrdersByStatus ('PARTIALLY_CANCELED', symbol, since, limit, params);
+        const orders = this.sortBy (this.arrayConcat (canceled, partiallyCanceled), 'timestamp');
+        return this.filterBySinceLimit (orders, since, limit, 'timestamp', true) as Order[];
     }
 
     async fetchOrdersByStatus (status: Str, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
