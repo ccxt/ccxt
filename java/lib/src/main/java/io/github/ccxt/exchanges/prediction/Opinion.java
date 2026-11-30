@@ -2695,7 +2695,8 @@ public class Opinion extends OpinionApi
         {
             String errmsg = this.safeString(response, "errmsg", "");
             String feedback = ((this.id + " ") + body);
-            this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), this.numberToString(errno), feedback);
+            String errnoStr = this.numberToString(errno);
+            this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), errnoStr, feedback);
             this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), errmsg, feedback);
             throw new ExchangeError(feedback) ;
         }

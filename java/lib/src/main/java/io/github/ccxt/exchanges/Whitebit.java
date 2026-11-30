@@ -5388,7 +5388,7 @@ public class Whitebit extends WhitebitApi
             if (Boolean.TRUE.equals(hasErrorStatus) || !java.util.Objects.equals(codeNew, null))
             {
                 String feedback = ((this.id + " ") + body);
-                Object errorInfo = message;
+                String errorInfo = message;
                 if (Boolean.TRUE.equals(hasErrorStatus))
                 {
                     errorInfo = status;
@@ -5404,7 +5404,7 @@ public class Whitebit extends WhitebitApi
                         errorInfo = this.safeString(errorMessageArray, 0, body);
                     }
                 }
-                this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), (String) (errorInfo), feedback);
+                this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), errorInfo, feedback);
                 this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), body, feedback);
                 throw new ExchangeError(feedback) ;
             }
@@ -5415,7 +5415,7 @@ public class Whitebit extends WhitebitApi
                 Map<String, Object> errMsg = this.safeDict(response, "message", new HashMap<String, Object>() {{}});
                 List<String> errKeys = new ArrayList<String>(errMsg.keySet());
                 Integer errKeysLength = errKeys.size();
-                String errorInfo = body;
+                String errorInfo = null;
                 if ((errKeysLength != null && errKeysLength > 0))
                 {
                     String errorKey = this.safeString(errKeys, 0, "");
@@ -5423,7 +5423,13 @@ public class Whitebit extends WhitebitApi
                     errorInfo = this.safeString(errorMessageArray, 0, body);
                 }
                 String feedback = ((this.id + " ") + body);
-                this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), (String) (errorInfo), feedback);
+                if (!java.util.Objects.equals(errorInfo, null))
+                {
+                    this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), errorInfo, feedback);
+                } else
+                {
+                    this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), body, feedback);
+                }
                 this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), body, feedback);
                 throw new ExchangeError(feedback) ;
             }
