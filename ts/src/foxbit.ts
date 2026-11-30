@@ -1405,7 +1405,7 @@ export default class foxbit extends Exchange {
         //     ]
         // }
         const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTransactions (data, currency, since, limit);
+        return this.parseTransactions (data, currency, since, limit, { 'type': 'deposit' });
     }
 
     /**
@@ -1470,7 +1470,7 @@ export default class foxbit extends Exchange {
         //     ]
         // }
         const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTransactions (data, currency, since, limit);
+        return this.parseTransactions (data, currency, since, limit, { 'type': 'withdrawal' });
     }
 
     /**
