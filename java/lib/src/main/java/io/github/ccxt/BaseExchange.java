@@ -2067,7 +2067,7 @@ public class BaseExchange {
     }
 
     public Object parseJson(Object input) {
-        return Helpers.parseJson(input);
+        return JsonHelper.deserialize((String) input);
     }
 
     // The loadMarkets single-flight and the currencies it hands to setMarkets are owner state:

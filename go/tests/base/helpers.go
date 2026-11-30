@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	// TRUNCATE           = 0
+	TRUNCATE   = 0
 	ROUND      = 1
 	ROUND_UP   = 2
 	ROUND_DOWN = 3
@@ -23,7 +23,6 @@ const (
 var DECIMAL_PLACES int = 2
 var SIGNIFICANT_DIGITS int = 3
 var TICK_SIZE int = 4
-const TRUNCATE = 0
 var NO_PADDING = 5
 var PAD_WITH_ZERO int = 6
 

@@ -1900,7 +1900,7 @@ function jsonParseMapLocalType (printer, declaration, initializer) {
         uses++;
     }
     if (uses === 0) { return undefined; }
-    return { type: JAVA_STRUCTURE_TYPE, cast: '(java.util.Map<String, Object>)', valuePrefix: 'Helpers.parseJson(', anyValueShape: true };
+    return { type: JAVA_STRUCTURE_TYPE, cast: '(java.util.Map<String, Object>)', valuePrefixes: [ 'Helpers.parseJson(', 'io.github.ccxt.base.JsonHelper.deserialize(' ], anyValueShape: true };
 }
 function localInitializerType (printer, declaration, isProFile, narrowed) {
     const initializer = unwrapParens (declaration.initializer);

@@ -130,12 +130,6 @@ public class Helpers {
         return t;
     }
 
-    // In Java, wire up your preferred JSON lib and return Map/List accordingly.
-    public static Object parseJson(Object json) {
-        // placeholder: return the string itself (or plug in Jackson/Gson here)
-        return  JsonHelper.deserialize((String) json);
-    }
-
     private static boolean isInteger(Object value) {
         if (value == null) return false;
 
