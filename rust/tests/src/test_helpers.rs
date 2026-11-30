@@ -385,47 +385,81 @@ pub fn callExchangeMethodDynamicallySync(
 }
 
 // ── static-WS-test mock transport helpers (mirror tests.helpers.ts) ──────────
-// `url` arrives as a Value::Str; route to the url-keyed ClientState mock façade.
+thread_local! {
+    // The static test runner serializes cases on its main thread. This cache
+    // is not a cross-thread or concurrent-consumer harness interface.
+    static WS_MOCK_CLIENTS: std::cell::RefCell<HashMap<(String, String), Value>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
+pub(crate) fn clear_ws_mock_clients(id: &str) {
+    WS_MOCK_CLIENTS.with(|clients| clients.borrow_mut().retain(|(live_id, _), _| live_id != id));
+}
+
 fn ws_url(url: &Value) -> String {
     match url { Value::Str(s) => s.to_string(), _ => String::new() }
 }
 
+fn ws_mock_key(exchange: &Value, url: &Value) -> (String, String) {
+    // Read the snapshot directly: get_value's live lookup could touch a Core
+    // already mutably borrowed by a pending watch.
+    let snapshot = exchange.as_map().expect("static WS exchange snapshot");
+    let id = snapshot.get("__live_id").or_else(|| snapshot.get("id"))
+        .and_then(Value::as_str).expect("static WS exchange live id");
+    (id.to_owned(), ws_url(url))
+}
+
+fn ws_mock_client(exchange: &Value, url: &Value) -> Value {
+    let key = ws_mock_key(exchange, url);
+    WS_MOCK_CLIENTS.with(|clients| clients.borrow().get(&key).cloned())
+        .unwrap_or_else(|| panic!("static WS mock was not set up for {} at {}", key.0, key.1))
+}
+
+fn ws_mock_state(exchange: &Value, url: &Value) -> std::sync::Arc<ccxt::pro::ws_client::ClientState> {
+    ccxt::pro::ws_client::client_state(&ws_mock_client(exchange, url))
+        .expect("static WS mock client is no longer owned by the exchange")
+}
+
 /// Register a connected, socket-less client whose sends are captured.
-pub fn setupWsMockTransport(_exchange: Value, url: Value) -> Value {
+pub fn setupWsMockTransport(exchange: Value, url: Value) -> Value {
     // Mark static-WS mode so `dispatch` propagates per-case `options` (e.g. okx
     // `watchOrderBook` depth) to the fresh Core — safe here, unlike live `--ws`.
     crate::live_dispatch::set_static_ws_mode(true);
-    ccxt::pro::ws_client::mock_setup(&ws_url(&url));
+    let key = ws_mock_key(&exchange, &url);
+    let client = crate::live_dispatch::ws_client_for_setup(&key.0, &key.1);
+    ccxt::pro::ws_client::mock_setup_handle(&client);
+    WS_MOCK_CLIENTS.with(|clients| clients.borrow_mut().insert(key, client));
     Value::Null
 }
 
 /// The captured outgoing frames (subscribe requests etc.).
-pub fn getWsSentMessages(_exchange: Value, url: Value) -> Value {
-    ccxt::pro::ws_client::mock_sent_messages(&ws_url(&url))
+pub fn getWsSentMessages(exchange: Value, url: Value) -> Value {
+    ws_mock_state(&exchange, &url).mock_sent_value()
 }
 
 /// Feed one already-parsed frame into the client's inbound queue — the watch's
 /// own drive loop dispatches it to handle_message (so no concurrent &mut Core).
-pub fn injectWsMessage(_exchange: Value, url: Value, message: Value) -> Value {
-    ccxt::pro::ws_client::mock_inject(&ws_url(&url), message);
+pub fn injectWsMessage(exchange: Value, url: Value, message: Value) -> Value {
+    ws_mock_state(&exchange, &url).mock_inject(message);
     Value::Null
 }
 
-pub fn wsClientHasPendingFutures(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_has_pending_futures(&ws_url(&url)))
+pub fn wsClientHasPendingFutures(exchange: Value, url: Value) -> Value {
+    Value::Bool(ws_mock_state(&exchange, &url).has_pending_futures())
 }
 
-pub fn markWsTestCompleted(_exchange: Value, url: Value) -> Value {
-    ccxt::pro::ws_client::mock_mark_completed(&ws_url(&url));
+pub fn markWsTestCompleted(exchange: Value, url: Value) -> Value {
+    ws_mock_state(&exchange, &url).mark_ws_test_completed();
     Value::Null
 }
 
-pub fn isWsTestCompleted(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_is_completed(&ws_url(&url)))
+pub fn isWsTestCompleted(exchange: Value, url: Value) -> Value {
+    Value::Bool(ws_mock_state(&exchange, &url).is_ws_test_completed())
 }
 
-pub fn rejectPendingWsFutures(_exchange: Value, url: Value) -> Value {
-    ccxt::pro::ws_client::mock_reject_futures(&ws_url(&url));
+pub fn rejectPendingWsFutures(exchange: Value, url: Value) -> Value {
+    ws_mock_state(&exchange, &url).reject_pending_futures(Value::from(
+        "[ExchangeError] static ws test: the injected messages did not resolve the watch future"));
     Value::Null
 }
 
@@ -434,10 +468,10 @@ pub fn rejectPendingWsFutures(_exchange: Value, url: Value) -> Value {
 /// both `&mut self` in Rust and can't run concurrently, so instead we pre-load
 /// the mock inbound queue and let `watch_and_assert_sequence` drain it one frame
 /// per watch call (next_message's mock timeout bounds any under-feed).
-pub fn preloadWsMessages(_exchange: Value, url: Value, messages: Value) -> Value {
-    let u = ws_url(&url);
+pub fn preloadWsMessages(exchange: Value, url: Value, messages: Value) -> Value {
+    let state = ws_mock_state(&exchange, &url);
     if let Value::Arr(a) = &messages {
-        for m in a.iter() { ccxt::pro::ws_client::mock_inject(&u, binary_frame(m)); }
+        for m in a.iter() { state.mock_inject(binary_frame(m)); }
     }
     Value::Null
 }
@@ -460,10 +494,10 @@ fn binary_frame(m: &Value) -> Value {
 /// sentMessages assertion counts it (kraken acks a multi-symbol unsubscribe once
 /// per symbol, so its fixture holds more acks than the one that resolves the call).
 pub async fn drainWsMessages(exchange: &mut Value, url: Value) -> Value {
-    let u = ws_url(&url);
-    let client = ccxt::pro::ws_client::client_value(&u);
+    let client = ws_mock_client(exchange, &url);
+    let state = ws_mock_state(exchange, &url);
     let mut guard = 0;
-    while let Some(msg) = ccxt::pro::ws_client::mock_pop_message(&u) {
+    while let Some(msg) = state.pop_queued_message() {
         crate::live_dispatch::dispatch(exchange, "handleMessage", vec![client.clone(), msg]).await;
         guard += 1;
         if guard >= 500 { break; }
@@ -474,8 +508,8 @@ pub async fn drainWsMessages(exchange: &mut Value, url: Value) -> Value {
 /// Whether the mock inbound queue still has frames to drain — the
 /// parsedResponse loop keeps re-watching until every frame is consumed so the
 /// asserted structure reflects the final state after all deltas.
-pub fn wsHasQueuedMessages(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_has_queued_messages(&ws_url(&url)))
+pub fn wsHasQueuedMessages(exchange: Value, url: Value) -> Value {
+    Value::Bool(ws_mock_state(&exchange, &url).has_queued_messages())
 }
 
 #[cfg(feature = "exchange-tests")]

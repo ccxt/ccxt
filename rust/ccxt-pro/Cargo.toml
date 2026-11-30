@@ -113,4 +113,9 @@ ccxt-base = { path = "../ccxt-base", version = "4.5.94", features = ["engine"] }
 # backing store) and `futures::FutureExt` (`.boxed()` on watch* futures).
 # Everything else is reached through `ccxt_base::*` re-exports.
 futures = "0.3"
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 indexmap = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }

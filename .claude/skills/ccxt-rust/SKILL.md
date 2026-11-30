@@ -69,12 +69,11 @@ async fn main() -> Result<(), ccxt::ExchangeError> {
 ### WebSocket API — real-time updates
 
 ```rust
-use ccxt::Params;
-use ccxt_pro::{Binance, ExchangeBase, ExchangeRuntime};
+use ccxt_pro::{Binance, Params};
 
 #[tokio::main]
-async fn main() -> Result<(), ccxt::ExchangeError> {
-    let mut exchange = Binance::new(None);
+async fn main() -> Result<(), ccxt_pro::ExchangeError> {
+    let exchange = Binance::new(None);
     exchange.load_markets(false, ()).await?;
 
     loop {
@@ -86,6 +85,16 @@ async fn main() -> Result<(), ccxt::ExchangeError> {
 
 Each `watch_*` call resolves to **one** decoded update, so consuming a stream is just calling it in
 a loop.
+
+`ccxt_pro::Binance` and `ccxt_pro::Binanceusdm` are shared session handles: their
+inherent methods take `&self`, so `tokio::join!` can await public/private streams
+and REST on the same instance. Cloning a handle shares its state, connections,
+authentication and rate limiter; it does not construct another exchange.
+`close()` closes every clone. Direct field access is replaced by construction
+options or synchronous `with_core` inspection. This is a breaking binding change
+for these two root exports only. Other venues, `ccxt_pro::pro::<venue>` and the
+dynamic/`TypedExchange` visitor APIs retain the single-owner model. Do not hold
+a mutex around an entire pending watch or imply that all venues are migrated.
 
 ## Crate layout
 

@@ -161,6 +161,8 @@ dependencies = [
  "ccxt-base",
  "futures",
  "indexmap",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]

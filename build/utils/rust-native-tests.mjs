@@ -5,12 +5,17 @@ export function needsRustNativeTests(paths) {
     return paths.some(path =>
         (path.startsWith('rust/ccxt-base/') && !path.endsWith('.md')) ||
         (path.startsWith('rust/ccxt-common/') && !path.endsWith('.md')) ||
+        (path.startsWith('rust/ccxt-async-gen/')) ||
+        (path.startsWith('rust/ccxt-pro/tests/')) ||
+        path === 'rust/ccxt-pro/src/shared.rs' ||
+        path === 'rust/ccxt-pro/Cargo.toml' ||
         path.startsWith('ts/src/base/') ||
         path.startsWith('build/rust') ||
         // Rust helpers outside the build/rust* family must be listed here.
         [
             'rust/Cargo.toml', 'rust/Cargo.lock',
             'build/granular-rust-build.ts', 'build/cache-remove-call.js',
+            'build/generateRustWrappers.ts', 'build/tests/test.rust-shared-sessions.ts',
             'package.json', 'package-lock.json',
             '.github/workflows/rust.yml',
             'build/utils/rust-native-tests.mjs',

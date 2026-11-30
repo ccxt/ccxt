@@ -13,10 +13,13 @@ test('runtime, generator, shared base and dependency changes select native tests
         'rust/ccxt-base/src/exchange.rs', 'rust/ccxt-base/src/value.rs',
         'rust/ccxt-base/tests/regression.rs', 'rust/ccxt-base/Cargo.toml',
         'rust/ccxt-common/Cargo.toml',
+        'rust/ccxt-pro/src/shared.rs', 'rust/ccxt-pro/tests/ws_instance_isolation.rs',
+        'rust/ccxt-pro/Cargo.toml', 'rust/ccxt-async-gen/src/main.rs',
         'rust/Cargo.toml', 'rust/Cargo.lock', 'ts/src/base/ws/Cache.ts',
         'build/rustTranspiler.ts',
         'build/rustFutureGenerator.ts', 'build/rust/helpers/new-pass.mjs',
         'build/granular-rust-build.ts', 'build/cache-remove-call.js',
+        'build/generateRustWrappers.ts', 'build/tests/test.rust-shared-sessions.ts',
         'package.json', 'package-lock.json', '.github/workflows/rust.yml',
         'build/utils/rust-native-tests.mjs', 'build/tests/test.rust-native-tests.mjs',
     ]) assert.equal(needsRustNativeTests([file]), true, file);

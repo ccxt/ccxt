@@ -147,6 +147,11 @@ jobs:
           cargo test --jobs 4 --manifest-path rust/ccxt-common/Cargo.toml
           # ccxt-base unit tests are gated on engine+binance; transpiled-base would recompile every venue Core.
           cargo test --jobs 4 --manifest-path rust/ccxt-base/Cargo.toml --features engine,binance
+          cargo test --jobs 4 --manifest-path rust/Cargo.toml -p ccxt-pro --no-default-features --features binance,binanceusdm --test ws_instance_isolation --locked
+          cargo test --jobs 4 --manifest-path rust/Cargo.toml -p ccxt-pro --no-default-features --features binance,binanceusdm --test shared_api_compile --locked
+          cargo test --manifest-path rust/ccxt-async-gen/Cargo.toml --locked
+          tsx build/rustTranspiler.ts --self-test
+          tsx --test build/tests/test.rust-shared-sessions.ts
       - name: Cargo test gate
         if: github.ref == 'refs/heads/master' && env.important_modified == 'true'
         run: |

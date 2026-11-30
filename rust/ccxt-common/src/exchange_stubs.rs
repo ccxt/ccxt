@@ -575,70 +575,6 @@ fn value_to_biguint(v: &Value) -> Option<num_bigint::BigUint> {
     }
 }
 
-// ── deferred coroutine (`spawn` / `delay`) queue ─────────────────────────────
-// JS `this.spawn(this.method, ...args)` backgrounds a coroutine. We can't truly
-// background it (it needs `&mut self`, held by the WS drive loop), so `spawn`
-// records the (method-name, args) and the drive loop (`ws_run`) drains and runs
-// them inline. The transpiler already lowers the method reference to a
-// dispatchable name string.
-/// A queued coroutine. `due_at` is `None` for `spawn` (run at the next drain)
-/// and `Some(instant)` for `delay` (run at the first drain at or after it —
-/// the drive loop bounds its socket read by the earliest deadline so a timer
-/// fires even on a silent stream).
-///
-/// The queue is thread-local, so a coroutine is only ever run by the drive loop
-/// that queued it. That holds because a `watch` drive loop and the venue code
-/// feeding it are one task, and tokio only migrates a task when another worker
-/// steals it — measured as not happening for this loop. A long-deadline item
-/// (a 20-minute `keepAliveListenKey`) now sits here across many iterations
-/// rather than being drained immediately, so if a future change contends the
-/// runtime hard enough to provoke stealing, this queue is the thing to move to
-/// a task-local.
-struct QueuedSpawn {
-    method: String,
-    args: Vec<Value>,
-    due_at: Option<std::time::Instant>,
-}
-
-thread_local! {
-    static SPAWN_QUEUE: std::cell::RefCell<Vec<QueuedSpawn>> =
-        std::cell::RefCell::new(Vec::new());
-}
-
-/// Take everything queued by `spawn`, plus every `delay` whose deadline has
-/// passed. Items still waiting on their deadline stay queued.
-pub(crate) fn drain_spawn_queue() -> Vec<(String, Vec<Value>)> {
-    let now = std::time::Instant::now();
-    SPAWN_QUEUE.with(|q| {
-        let mut q = q.borrow_mut();
-        let mut due = Vec::new();
-        let mut pending = Vec::new();
-        for item in std::mem::take(&mut *q) {
-            if item.due_at.map(|t| t <= now).unwrap_or(true) {
-                due.push((item.method, item.args));
-            } else {
-                pending.push(item);
-            }
-        }
-        *q = pending;
-        due
-    })
-}
-
-/// How long until the earliest not-yet-due `delay` fires, or `None` when
-/// nothing is waiting on a deadline. The WS drive loop uses this to bound its
-/// read, so a timer still fires on a stream that has gone quiet.
-pub(crate) fn next_spawn_due() -> Option<std::time::Duration> {
-    let now = std::time::Instant::now();
-    SPAWN_QUEUE.with(|q| {
-        q.borrow()
-            .iter()
-            .filter_map(|i| i.due_at)
-            .min()
-            .map(|t| t.saturating_duration_since(now))
-    })
-}
-
 /// Await a WS single-flight handle (what `client.future ()` /
 /// `client.reusable_future ()` return). Re-exported here because the generated
 /// venue files reach the base through `crate::exchange_stubs::…`, a path that
@@ -647,36 +583,35 @@ pub async fn ws_await_flight(handle: impl Into<crate::pro::ws_client::Flight>) -
     crate::pro::ws_client::ws_await_flight(handle.into()).await
 }
 
-/// Queue an async WS handler for the drive loop to run. The sync
-/// `dispatch_ws_handler` can't `.await` an async handler (e.g. htx's
-/// `handle_order_book_snapshot`), so it enqueues it here; `ws_run` drains and
-/// dispatches it asynchronously right after the current `handle_message`.
-pub fn enqueue_spawn(name: &str, args: Vec<Value>) {
-    SPAWN_QUEUE.with(|q| {
-        q.borrow_mut().push(QueuedSpawn {
-            method: name.to_string(),
-            args,
-            due_at: None,
-        })
-    });
-}
-
-/// Queue a coroutine to run no earlier than `ms` from now — the scheduling half
-/// of `delay`. Used for the venues' periodic self-rescheduling loops
-/// (`keepAliveListenKey`, token refresh, …), which must fire on their own
-/// cadence rather than on the next inbound frame.
-pub fn enqueue_spawn_after(name: &str, args: Vec<Value>, ms: i64) {
-    let due_at = std::time::Instant::now() + std::time::Duration::from_millis(ms.max(0) as u64);
-    SPAWN_QUEUE.with(|q| {
-        q.borrow_mut().push(QueuedSpawn {
-            method: name.to_string(),
-            args,
-            due_at: Some(due_at),
-        })
-    });
-}
-
 impl Exchange {
+    /// Close only this instance's WebSocket connections and scheduled jobs.
+    /// The transport tasks are signalled immediately, including silent peers.
+    pub async fn close(&mut self) {
+        let clients = self.begin_close();
+        for client in clients { client.wait_stopped().await; }
+    }
+
+    #[doc(hidden)]
+    pub fn begin_close(&mut self) -> Vec<std::sync::Arc<crate::pro::ws_client::ClientState>> {
+        let clients = self.internals.ws_scope.close();
+        self.internals.ws_jobs.clear();
+        self.internals.http_client = None;
+        self.clients = Value::Map(HashMap::new());
+        clients
+    }
+
+    #[doc(hidden)]
+    pub fn deferred_notifier(&self) -> std::sync::Arc<tokio::sync::Notify> { self.internals.ws_jobs.notifier() }
+    #[doc(hidden)]
+    pub fn drain_deferred(&self) -> Vec<(String, Vec<Value>)> { self.internals.ws_jobs.drain_due() }
+    #[doc(hidden)]
+    pub fn next_deferred(&self) -> Option<std::time::Duration> { self.internals.ws_jobs.next_due() }
+
+    #[doc(hidden)]
+    pub fn schedule_deferred(&self,milliseconds:f64,args:&[Value]) {
+        if let Some(Value::Str(name))=args.first(){self.internals.ws_jobs.enqueue(name,args[1..].to_vec(),Some(std::time::Duration::from_millis(milliseconds.max(0.0) as u64)));}
+    }
+
     // ── safe_* aliases (above-marker in TS) ─────────────────────────────────
 
     /// Coerce a caught panic payload into the `[ClassName] message`
@@ -1233,21 +1168,25 @@ impl Exchange {
     // established lazily by `watch()`.
     pub fn client<'a>(&mut self, url: impl Into<Option<&'a str>>) -> Value {
         match url.into() {
-            Some(url) => crate::pro::ws_client::client_value(url),
+            Some(url) => {
+                let client = crate::pro::ws_client::client_value_scoped(self.internals.ws_scope.id(), url);
+                crate::runtime::add_element_to_object(&mut self.clients, &Value::from(url), client.clone());
+                client
+            }
             None => Value::Null,
         }
     }
-    // `spawn(fn, ...)` / `delay(ms, fn, ...)`: the transpiler lowers the JS
-    // function reference to `Value::Null` (it has no Rust callable to pass), so
-    // these can't invoke the coroutine and are necessarily no-ops. Background
-    // keep-alive/auth-refresh loops that rely on them are a known gap.
+    // The transpiler represents method references as dispatchable names.
     pub fn spawn(&self, args: &[Value]) -> Value {
         // args = [ method_name, ...call_args ]; queue it for the drive loop.
         if let Some(Value::Str(name)) = args.get(0) {
             let call_args: Vec<Value> = args.get(1..).map(|s| s.to_vec()).unwrap_or_default();
-            enqueue_spawn(name, call_args);
+            self.enqueue_spawn(name, call_args);
         }
         Value::Null
+    }
+    pub fn enqueue_spawn(&self, method: &str, args: Vec<Value>) {
+        self.internals.ws_jobs.enqueue(method, args, None);
     }
     pub async fn delay(&mut self, ms: Value, args: &[Value]) -> Value {
         // `delay(ms, method, ...args)` schedules a coroutine after a warm-up
@@ -1258,7 +1197,12 @@ impl Exchange {
         // deadline and runs the coroutine when it comes due.
         if let Some(Value::Str(name)) = args.get(0) {
             let call_args: Vec<Value> = args.get(1..).map(|s| s.to_vec()).unwrap_or_default();
-            enqueue_spawn_after(name, call_args, ms.as_f64().unwrap_or(0.0) as i64);
+            let milliseconds = ms.as_f64().unwrap_or(0.0);
+            if !milliseconds.is_finite() {
+                panic!("[BadRequest] delay must be finite");
+            }
+            self.internals.ws_jobs.enqueue(name, call_args,
+                Some(std::time::Duration::from_millis(milliseconds.max(0.0) as u64)));
         }
         Value::Null
     }
@@ -3121,6 +3065,7 @@ impl Exchange {
         fn enc(buf: &mut Vec<u8>, v: &Value) {
             match v {
                 Value::Null => buf.push(0xc0),
+                Value::Future(_) => panic!("[BadRequest] cannot serialize a Future"),
                 Value::Bool(b) => buf.push(0xc2 | *b as u8),
                 Value::Int(i) if *i >= 0 => head(buf, 0x00, 0x7f, [0xcc, 0xcd, 0xce, 0xcf], *i as u64),
                 Value::Int(i) if *i >= -32 => buf.push(*i as u8),
@@ -3649,32 +3594,34 @@ mod spawn_queue_tests {
     #[test]
     fn delayed_spawns_wait_for_their_deadline() {
         // Not yet due: held back, and reported as the next deadline.
-        enqueue_spawn_after("keep_alive_listen_key", vec![], 10_000);
-        assert!(drain_spawn_queue().is_empty(), "not due yet");
-        let due_in = next_spawn_due().expect("a deadline is pending");
+        let exchange = Exchange::new(None);
+        exchange.internals.ws_jobs.enqueue("keep_alive_listen_key", vec![], Some(std::time::Duration::from_secs(10)));
+        assert!(exchange.internals.ws_jobs.drain_due().is_empty(), "not due yet");
+        let due_in = exchange.internals.ws_jobs.next_due().expect("a deadline is pending");
         assert!(due_in > std::time::Duration::from_secs(9));
 
         // An undelayed spawn still runs on the next drain, and does not
         // disturb the queued deadline.
-        enqueue_spawn("handle_order_book_snapshot", vec![]);
-        let batch = drain_spawn_queue();
+        exchange.enqueue_spawn("handle_order_book_snapshot", vec![]);
+        let batch = exchange.internals.ws_jobs.drain_due();
         assert_eq!(batch.len(), 1);
         assert_eq!(batch[0].0, "handle_order_book_snapshot");
         assert!(
-            next_spawn_due().is_some(),
+            exchange.internals.ws_jobs.next_due().is_some(),
             "the delayed item is still queued"
         );
     }
 
     #[test]
     fn spawns_run_once_their_deadline_passes() {
-        enqueue_spawn_after("keep_alive_listen_key", vec![], 1);
+        let exchange = Exchange::new(None);
+        exchange.internals.ws_jobs.enqueue("keep_alive_listen_key", vec![], Some(std::time::Duration::from_millis(1)));
         std::thread::sleep(std::time::Duration::from_millis(5));
-        assert_eq!(next_spawn_due(), Some(std::time::Duration::ZERO));
-        let batch = drain_spawn_queue();
+        assert_eq!(exchange.internals.ws_jobs.next_due(), Some(std::time::Duration::ZERO));
+        let batch = exchange.internals.ws_jobs.drain_due();
         assert_eq!(batch.len(), 1);
         assert_eq!(batch[0].0, "keep_alive_listen_key");
-        assert!(next_spawn_due().is_none(), "queue drained");
+        assert!(exchange.internals.ws_jobs.next_due().is_none(), "queue drained");
     }
 }
 
