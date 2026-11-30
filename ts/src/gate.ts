@@ -3494,7 +3494,7 @@ export default class gate extends Exchange {
             data = flatBalances;
         }
         for (let i = 0; i < (data as List).length; i++) {
-            const entry = data[i];
+            const entry = (data as List)[i];
             if (isolated) {
                 const base = this.safeDict (entry, 'base', {});
                 const quote = this.safeDict (entry, 'quote', {});

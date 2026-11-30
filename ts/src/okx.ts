@@ -8631,7 +8631,7 @@ export default class okx extends Exchange {
         const depositWithdrawFees: Dict = {};
         const codesValue: Strings = this.marketCodes (codes);
         for (let i = 0; i < response.length; i++) {
-            const feeInfo = response[i];
+            const feeInfo = (response as List)[i];
             const currencyId = this.safeString (feeInfo, 'ccy');
             const code = this.safeCurrencyCode (currencyId);
             if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {
