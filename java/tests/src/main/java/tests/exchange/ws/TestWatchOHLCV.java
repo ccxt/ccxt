@@ -63,7 +63,7 @@ public class TestWatchOHLCV extends BaseTest {
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 for (var i = 0; i < TestHelpers.getArrayLength(response); i++)
                 {
-                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, Helpers.GetValue(response, i), symbol, now);
+                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, TestHelpers.GetValue(response, i), symbol, now);
                 }
                 if (TestHelpers.isGreaterThan((TestHelpers.subtract(now, startTime)), maxIdleTime))
                 {

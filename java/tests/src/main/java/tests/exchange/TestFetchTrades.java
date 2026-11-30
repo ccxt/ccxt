@@ -86,9 +86,9 @@ public class TestFetchTrades extends BaseTest {
         for (var i = 0; i < ((List<?>)trades).size(); i++)
         {
             Object trade = (trades == null || i < 0 || i >= ((List<?>)trades).size() ? null : ((List<?>)trades).get(i));
-            Object ts = Helpers.GetValue(trade, "timestamp");
+            Object ts = TestHelpers.GetValue(trade, "timestamp");
             String price = exchange.safeString(trade, "price");
-            Object side = Helpers.GetValue(trade, "side");
+            Object side = TestHelpers.GetValue(trade, "side");
             //
             Boolean isSameTs = TestHelpers.isEqual(ts, lastTs);
             Boolean isSamePrice = Precise.stringEq(price, lastPrice);

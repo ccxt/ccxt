@@ -66,10 +66,10 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
                 String AssertionMessage = ((((((((exchange.id + " ") + method) + " ") + symbol) + " ") + chosenTimeframeKey) + " | ") + exchange.json(response));
                 Assert(exchange.isDictionary(response), ("Response must be a dictionary. " + AssertionMessage));
                 Assert(((Map<?, ?>)response).containsKey(symbol), ("Response should contain the symbol as key. " + AssertionMessage));
-                Object symbolObj = Helpers.GetValue(response, symbol);
+                Object symbolObj = TestHelpers.GetValue(response, symbol);
                 Assert(exchange.isDictionary(symbolObj), ("Response.Symbol should be a dictionary. " + AssertionMessage));
                 Assert(TestHelpers.inOp(symbolObj, chosenTimeframeKey), ("Response.symbol should contain the timeframe key. " + AssertionMessage));
-                Object ohlcvs = Helpers.GetValue(symbolObj, chosenTimeframeKey);
+                Object ohlcvs = TestHelpers.GetValue(symbolObj, chosenTimeframeKey);
                 Assert((ohlcvs instanceof List), ("Response.symbol.timeframe should be an array. " + AssertionMessage));
                 for (var i = 0; i < ((List<?>)ohlcvs).size(); i++)
                 {

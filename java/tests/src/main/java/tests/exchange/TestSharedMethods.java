@@ -118,7 +118,7 @@ public class TestSharedMethods extends BaseTest {
                 }
                 Assert(TestHelpers.inOp(entry, key), ((("\"" + stringValue(key)) + "\" key is missing from structure") + logText));
                 Boolean emptyAllowedForThisKey = (java.util.Objects.equals(emptyAllowedFor, null)) || TestHelpers.isTrue(exchange.inArray(key, emptyAllowedFor));
-                Object value = Helpers.GetValue(entry, key);
+                Object value = TestHelpers.GetValue(entry, key);
                 // check when:
                 // - it's not inside "allowed empty values" list
                 // - it's not undefined
@@ -137,7 +137,7 @@ public class TestSharedMethods extends BaseTest {
                     {
                         if (TestHelpers.isTrue(exchange.isDictionary(value)) || (value instanceof List))
                         {
-                            AssertStructure(exchange, skippedProperties, method, value, Helpers.GetValue(format, key), emptyAllowedFor, deep);
+                            AssertStructure(exchange, skippedProperties, method, value, TestHelpers.GetValue(format, key), emptyAllowedFor, deep);
                         }
                     }
                 }
@@ -162,9 +162,9 @@ public class TestSharedMethods extends BaseTest {
         } else
         {
             // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-            Assert(!(java.util.Objects.equals(Helpers.GetValue(entry, keyNameOrIndex), null)), ((("timestamp index " + stringValue(keyNameOrIndex)) + " is undefined") + logText));
+            Assert(!(java.util.Objects.equals(TestHelpers.GetValue(entry, keyNameOrIndex), null)), ((("timestamp index " + stringValue(keyNameOrIndex)) + " is undefined") + logText));
         }
-        Object ts = Helpers.GetValue(entry, keyNameOrIndex);
+        Object ts = TestHelpers.GetValue(entry, keyNameOrIndex);
         Assert(!java.util.Objects.equals(ts, null) || TestHelpers.isTrue(allowNull), ("timestamp is null" + logText));
         if (!java.util.Objects.equals(ts, null))
         {
@@ -199,7 +199,7 @@ public class TestSharedMethods extends BaseTest {
         {
             // we also test 'datetime' here because it's certain sibling of 'timestamp'
             Assert((TestHelpers.inOp(entry, "datetime")), ("\"datetime\" key is missing from structure" + logText));
-            Object dt = Helpers.GetValue(entry, "datetime");
+            Object dt = TestHelpers.GetValue(entry, "datetime");
             Assert(!java.util.Objects.equals(dt, null) || TestHelpers.isTrue(allowNull), ("timestamp is null" + logText));
             if (!java.util.Objects.equals(dt, null))
             {
@@ -430,14 +430,14 @@ public class TestSharedMethods extends BaseTest {
         if (!java.util.Objects.equals(feeObject, null))
         {
             Assert(TestHelpers.inOp(feeObject, "cost"), TestHelpers.add((keyString + " fee object should contain \"cost\" key"), logText));
-            if (java.util.Objects.equals(Helpers.GetValue(feeObject, "cost"), null))
+            if (java.util.Objects.equals(TestHelpers.GetValue(feeObject, "cost"), null))
             {
                 return;  // todo: remove undefined check to make stricter
             }
-            Assert((Helpers.GetValue(feeObject, "cost") instanceof Long || Helpers.GetValue(feeObject, "cost") instanceof Integer || Helpers.GetValue(feeObject, "cost") instanceof Float || Helpers.GetValue(feeObject, "cost") instanceof Double), TestHelpers.add((keyString + " \"cost\" must be numeric type"), logText));
+            Assert((TestHelpers.GetValue(feeObject, "cost") instanceof Long || TestHelpers.GetValue(feeObject, "cost") instanceof Integer || TestHelpers.GetValue(feeObject, "cost") instanceof Float || TestHelpers.GetValue(feeObject, "cost") instanceof Double), TestHelpers.add((keyString + " \"cost\" must be numeric type"), logText));
             // AssertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
             Assert(TestHelpers.inOp(feeObject, "currency"), ((("\"" + keyString) + "\" fee object should contain \"currency\" key") + logText));
-            AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (Helpers.GetValue(feeObject, "currency")));
+            AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (TestHelpers.GetValue(feeObject, "currency")));
         }
     }
     public static void AssertTimestampOrder(BaseExchange exchange, String method, String codeOrSymbol, Object items, Object... optionalArgs)
@@ -447,8 +447,8 @@ public class TestSharedMethods extends BaseTest {
         {
             if (i > 0)
             {
-                Object currentTs = Helpers.GetValue(Helpers.GetValue(items, (((long) i) - 1L)), "timestamp");
-                Object nextTs = Helpers.GetValue((items == null || i < 0 || i >= ((List<?>)items).size() ? null : ((List<?>)items).get(i)), "timestamp");
+                Object currentTs = TestHelpers.GetValue(TestHelpers.GetValue(items, (((long) i) - 1L)), "timestamp");
+                Object nextTs = TestHelpers.GetValue((items == null || i < 0 || i >= ((List<?>)items).size() ? null : ((List<?>)items).get(i)), "timestamp");
                 if (!java.util.Objects.equals(currentTs, null) && !java.util.Objects.equals(nextTs, null))
                 {
                     String ascendingOrDescending = ((TestHelpers.isTrue(ascending))) ? "ascending" : "descending";
@@ -495,7 +495,7 @@ public class TestSharedMethods extends BaseTest {
             }
             for (var i = 0; i < decimalNumbers.size(); i++)
             {
-                String num = (String) Helpers.GetValue(decimalNumbers, i);
+                String num = (String) TestHelpers.GetValue(decimalNumbers, i);
                 String numStr = num;
                 AssertNonEqual(exchange, skippedProperties, method, entry, key, numStr);
             }
@@ -517,7 +517,7 @@ public class TestSharedMethods extends BaseTest {
         Object bestBid = null;
         Object bestAsk = null;
         String usedMethod = null;
-        if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchOrderBook"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchOrderBook"), false)))
+        if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchOrderBook"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchOrderBook"), false)))
         {
             usedMethod = "fetchOrderBook";
             Object orderbook = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
@@ -527,20 +527,20 @@ public class TestSharedMethods extends BaseTest {
             Object bestAskArray = exchange.safeList(asks, 0, null);
             bestBid = exchange.safeNumber(bestBidArray, 0, (Object) null);
             bestAsk = exchange.safeNumber(bestAskArray, 0, (Object) null);
-        } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBidsAsks"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBidsAsks"), false)))
+        } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchBidsAsks"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchBidsAsks"), false)))
         {
             usedMethod = "fetchBidsAsks";
             Object tickers = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchBidsAsks", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
             Object ticker = exchange.safeDict(tickers, symbol, null);
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
-        } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTicker"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTicker"), false)))
+        } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchTicker"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchTicker"), false)))
         {
             usedMethod = "fetchTicker";
             Object ticker = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTicker", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
-        } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTickers"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTickers"), false)))
+        } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchTickers"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchTickers"), false)))
         {
             usedMethod = "fetchTickers";
             Object tickers = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
@@ -567,12 +567,12 @@ public class TestSharedMethods extends BaseTest {
         List<String> methods_singular = new ArrayList<String>(Arrays.asList("fetchOrder", "fetchOpenOrder", "fetchClosedOrder", "fetchCanceledOrder"));
         for (var i = 0; i < methods_singular.size(); i++)
         {
-            String singularFetchName = (String) Helpers.GetValue(methods_singular, i);
-            if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, singularFetchName), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, singularFetchName), false)))
+            String singularFetchName = (String) TestHelpers.GetValue(methods_singular, i);
+            if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, singularFetchName), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, singularFetchName), false)))
             {
                 Object currentOrder = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, singularFetchName, new Object[] { originalId, symbol })).join();
                 // if there is an id inside the order, it means the order was fetched successfully
-                if (java.util.Objects.equals(Helpers.GetValue(currentOrder, "id"), originalId))
+                if (java.util.Objects.equals(TestHelpers.GetValue(currentOrder, "id"), originalId))
                 {
                     fetchedOrder = currentOrder;
                     break;
@@ -586,15 +586,15 @@ public class TestSharedMethods extends BaseTest {
             List<String> methods_plural = new ArrayList<String>(Arrays.asList("fetchOrders", "fetchOpenOrders", "fetchClosedOrders", "fetchCanceledOrders"));
             for (var i = 0; i < methods_plural.size(); i++)
             {
-                String pluralFetchName = (String) Helpers.GetValue(methods_plural, i);
-                if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, pluralFetchName), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, pluralFetchName), false)))
+                String pluralFetchName = (String) TestHelpers.GetValue(methods_plural, i);
+                if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, pluralFetchName), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, pluralFetchName), false)))
                 {
                     Object orders = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, pluralFetchName, new Object[] { symbol, sinceTime })).join();
                     Boolean found = false;
                     for (var j = 0; j < TestHelpers.getArrayLength(orders); j++)
                     {
-                        Object currentOrder = Helpers.GetValue(orders, j);
-                        if (java.util.Objects.equals(Helpers.GetValue(currentOrder, "id"), originalId))
+                        Object currentOrder = TestHelpers.GetValue(orders, j);
+                        if (java.util.Objects.equals(TestHelpers.GetValue(currentOrder, "id"), originalId))
                         {
                             fetchedOrder = currentOrder;
                             found = true;
@@ -620,10 +620,10 @@ public class TestSharedMethods extends BaseTest {
         String filled = exchange.safeString(order, "filled");
         String amount = exchange.safeString(order, "amount");
         // shorthand variables
-        Boolean statusUndefined = (java.util.Objects.equals(Helpers.GetValue(order, "status"), null));
-        Boolean statusOpen = (java.util.Objects.equals(Helpers.GetValue(order, "status"), "open"));
-        Boolean statusClosed = (java.util.Objects.equals(Helpers.GetValue(order, "status"), "closed"));
-        Boolean statusClanceled = (java.util.Objects.equals(Helpers.GetValue(order, "status"), "canceled"));
+        Boolean statusUndefined = (java.util.Objects.equals(TestHelpers.GetValue(order, "status"), null));
+        Boolean statusOpen = (java.util.Objects.equals(TestHelpers.GetValue(order, "status"), "open"));
+        Boolean statusClosed = (java.util.Objects.equals(TestHelpers.GetValue(order, "status"), "closed"));
+        Boolean statusClanceled = (java.util.Objects.equals(TestHelpers.GetValue(order, "status"), "canceled"));
         Boolean filledDefined = (!java.util.Objects.equals(filled, null));
         Boolean amountDefined = (!java.util.Objects.equals(amount, null));
         Object condition = null;
@@ -813,7 +813,7 @@ public class TestSharedMethods extends BaseTest {
         Object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
         if (((String)eMessage).indexOf("percentage should be above") >= 0 || ((String)eMessage).indexOf("percentage should be below") >= 0)
         {
-            Object symbol = Helpers.GetValue(ticker, "symbol");
+            Object symbol = TestHelpers.GetValue(ticker, "symbol");
             if (!java.util.Objects.equals(symbol, null))
             {
                 if ((!java.util.Objects.equals(exchange.markets, null)) && ((symbol != null && ((Map<?, ?>)exchange.markets).containsKey(symbol))))
@@ -836,7 +836,7 @@ public class TestSharedMethods extends BaseTest {
         Object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
         if (((String)eMessage).indexOf("percentage should be above") >= 0 || ((String)eMessage).indexOf("percentage should be below") >= 0)
         {
-            Object symbol = Helpers.GetValue(ticker, "symbol");
+            Object symbol = TestHelpers.GetValue(ticker, "symbol");
             if (!java.util.Objects.equals(symbol, null))
             {
                 // if it's not in markets, then maybe newly added symbol, so can can compromise there

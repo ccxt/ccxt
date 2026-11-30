@@ -57,7 +57,7 @@ public class TestWatchPositions extends BaseTest {
                 now = exchange.milliseconds();
                 for (var i = 0; i < TestHelpers.getArrayLength(response); i++)
                 {
-                    TestPosition.testPosition(exchange, skippedProperties, method, Helpers.GetValue(response, i), (String) (null), now);
+                    TestPosition.testPosition(exchange, skippedProperties, method, TestHelpers.GetValue(response, i), (String) (null), now);
                 }
                 TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, response);
             }

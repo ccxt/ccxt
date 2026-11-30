@@ -83,15 +83,15 @@ public class TestFetchCurrencies extends BaseTest {
         for (var i = 0; i < keys.size(); i++)
         {
             Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object currency = Helpers.GetValue(currencyValues, key);
-            Object code = Helpers.GetValue(currency, "code");
+            Object currency = TestHelpers.GetValue(currencyValues, key);
+            Object code = TestHelpers.GetValue(currency, "code");
             if (!((code != null && ids.containsKey(code))))
             {
-                ((Map<Object, Object>) (Map<?, ?>) ids).put(code, Helpers.GetValue(currency, "id"));
+                ((Map<Object, Object>) (Map<?, ?>) ids).put(code, TestHelpers.GetValue(currency, "id"));
             } else
             {
-                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), Helpers.GetValue(currency, "id"));
-                Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchCurrencies() has different ids for the same code: "), code) + " "), (ids == null || !(code instanceof String) ? null : ids.get(code))) + " "), Helpers.GetValue(currency, "id")));
+                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), TestHelpers.GetValue(currency, "id"));
+                Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchCurrencies() has different ids for the same code: "), code) + " "), (ids == null || !(code instanceof String) ? null : ids.get(code))) + " "), TestHelpers.GetValue(currency, "id")));
             }
         }
         return true;

@@ -46,19 +46,19 @@ public class TestLoadMarkets extends BaseTest {
         for (var i = 0; i < allMarkets.size(); i++)
         {
             Object market = (allMarkets == null || i < 0 || i >= allMarkets.size() ? null : allMarkets.get(i));
-            if (!TestHelpers.isTrue(exchange.inArray(Helpers.GetValue(market, "type"), collectedTypes)))
+            if (!TestHelpers.isTrue(exchange.inArray(TestHelpers.GetValue(market, "type"), collectedTypes)))
             {
-                collectedTypes.add(Helpers.GetValue(market, "type"));
+                collectedTypes.add(TestHelpers.GetValue(market, "type"));
             }
         }
         for (var i = 0; i < marketTypes.size(); i++)
         {
-            Object mType = Helpers.GetValue(marketTypes, i);
-            if (!java.util.Objects.equals(Helpers.GetValue(exchange.has, mType), null) && !java.util.Objects.equals(Helpers.GetValue(exchange.has, mType), false))
+            Object mType = TestHelpers.GetValue(marketTypes, i);
+            if (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), null) && !java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), false))
             {
                 Boolean skipMarketTypes = (TestHelpers.inOp(skippedProperties, "optionsNotLoadedByDefault")) && java.util.Objects.equals(mType, "option");
                 Assert(TestHelpers.isTrue(exchange.inArray(mType, collectedTypes)) || Boolean.TRUE.equals(skipMarketTypes), (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
-            } else if (java.util.Objects.equals(Helpers.GetValue(exchange.has, mType), false))
+            } else if (java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), false))
             {
                 // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
                 // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange

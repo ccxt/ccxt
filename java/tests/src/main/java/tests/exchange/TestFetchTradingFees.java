@@ -29,7 +29,7 @@ public class TestFetchTradingFees extends BaseTest {
         for (var i = 0; i < symbols.size(); i++)
         {
             String symbol = (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
-            TestTradingFee.testTradingFee(exchange, skippedProperties, method, symbol, Helpers.GetValue(fees, symbol));
+            TestTradingFee.testTradingFee(exchange, skippedProperties, method, symbol, TestHelpers.GetValue(fees, symbol));
         }
         return true;
         });

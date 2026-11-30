@@ -9314,13 +9314,24 @@ public Map<String, Object> describe()
         return new ArrayList<Object>(Arrays.asList(this.implodeParams(path, parameters), this.omit(parameters, this.extractParams(path))));
     }
 
-    public List<Object> getListFromObjectValues(Object objects, Object key)
+    public List<Object> getListFromObjectValues(Object objects, String key)
     {
-        List<Object> newArray = this.toArray(objects);
+        List<Map<String, Object>> newArray = this.toArray(objects);
         List<Object> results = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < newArray.size(); i++)
         {
-            results.add(Helpers.GetValue((newArray == null || i < 0 || i >= newArray.size() ? null : newArray.get(i)), key));
+            results.add((newArray == null || i < 0 || i >= newArray.size() || newArray.get(i) == null || key == null ? null : newArray.get(i).get(key)));
+        }
+        return results;
+    }
+
+    public List<Object> getListFromArrayIndex(Object rows, Long index)
+    {
+        List<Object> newArray = this.toArray(rows);
+        List<Object> results = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < newArray.size(); i++)
+        {
+            results.add(this.safeString((newArray == null || i < 0 || i >= newArray.size() ? null : newArray.get(i)), index, ""));
         }
         return results;
     }
@@ -9350,9 +9361,9 @@ public Map<String, Object> describe()
         return this.getListFromObjectValues(filteredMarkets, "symbol");
     }
 
-    public Object filterByArray(Object objects, Object key, Object values, Boolean indexed)
+    public Object filterByArray(Object objects, String key, Object values, Boolean indexed)
     {
-        List<Object> objectsValue = this.toArray(objects);
+        List<Map<String, Object>> objectsValue = this.toArray(objects);
         // return all of them if no values were passed
         if ((java.util.Objects.equals(values, null)) || (java.util.Objects.equals(values, null)) || (java.util.Objects.equals(values, false)) || (java.util.Objects.equals(values, "")))
         {
@@ -9368,7 +9379,7 @@ public Map<String, Object> describe()
         List<Object> results = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < objectsValue.size(); i++)
         {
-            if (this.inArray(Helpers.GetValue((objectsValue == null || i < 0 || i >= objectsValue.size() ? null : objectsValue.get(i)), key), values))
+            if (this.inArray((objectsValue == null || i < 0 || i >= objectsValue.size() || objectsValue.get(i) == null || key == null ? null : objectsValue.get(i).get(key)), values))
             {
                 results.add((objectsValue == null || i < 0 || i >= objectsValue.size() ? null : objectsValue.get(i)));
             }
@@ -9381,9 +9392,9 @@ public Map<String, Object> describe()
         return results;
     }
 
-    public Object filterOutByArray(Object objects, Object key, Object values, Boolean indexed)
+    public Object filterOutByArray(Object objects, String key, Object values, Boolean indexed)
     {
-        List<Object> objectsValue = this.toArray(objects);
+        List<Map<String, Object>> objectsValue = this.toArray(objects);
         // return all of them if no values were passed
         if ((java.util.Objects.equals(values, null)) || (java.util.Objects.equals(values, null)) || (java.util.Objects.equals(values, false)) || (java.util.Objects.equals(values, "")))
         {
@@ -9399,7 +9410,7 @@ public Map<String, Object> describe()
         List<Object> results = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < objectsValue.size(); i++)
         {
-            if (!this.inArray(Helpers.GetValue((objectsValue == null || i < 0 || i >= objectsValue.size() ? null : objectsValue.get(i)), key), values))
+            if (!this.inArray((objectsValue == null || i < 0 || i >= objectsValue.size() || objectsValue.get(i) == null || key == null ? null : objectsValue.get(i).get(key)), values))
             {
                 results.add((objectsValue == null || i < 0 || i >= objectsValue.size() ? null : objectsValue.get(i)));
             }
@@ -11778,7 +11789,7 @@ public Map<String, Object> describe()
 
     }
 
-    public List<Object> filterByArrayPositions(Object objects, Object key, Object values)
+    public List<Object> filterByArrayPositions(Object objects, String key, Object values)
     {
         /**
          * @ignore
@@ -11788,7 +11799,7 @@ public Map<String, Object> describe()
         return this.toArray(this.filterByArray(objects, key, values, false));
     }
 
-    public Map<String, Object> filterByArrayTickers(Object objects, Object key, Object values)
+    public Map<String, Object> filterByArrayTickers(Object objects, String key, Object values)
     {
         /**
          * @ignore
@@ -11798,7 +11809,7 @@ public Map<String, Object> describe()
         return this.indexBy(this.filterByArray(objects, key, values, false), key);
     }
 
-    public Object filterByArrayADLRanks(Object objects, Object key, Object values, Boolean indexed)
+    public Object filterByArrayADLRanks(Object objects, String key, Object values, Boolean indexed)
     {
         /**
          * @ignore

@@ -1118,7 +1118,7 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
         List<String> rawSubscriptions = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         Boolean isOHLCV = (java.util.Objects.equals(channelName, "chart.trades"));
-        Object symbols = ((Boolean.TRUE.equals(isOHLCV))) ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        Object symbols = ((Boolean.TRUE.equals(isOHLCV))) ? this.getListFromArrayIndex(symbolsArray, 0L) : symbolsArray;
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, false, false);
         if (java.util.Objects.equals(symbolsArray, null))
         {

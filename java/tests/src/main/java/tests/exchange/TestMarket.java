@@ -153,8 +153,8 @@ public class TestMarket extends BaseTest {
         List<String> checkedTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option"));
         for (var i = 0; i < checkedTypes.size(); i++)
         {
-            Object type = Helpers.GetValue(checkedTypes, i);
-            if (java.util.Objects.equals(Helpers.GetValue(market, type), true))
+            Object type = TestHelpers.GetValue(checkedTypes, i);
+            if (java.util.Objects.equals(TestHelpers.GetValue(market, type), true))
             {
                 Assert(java.util.Objects.equals(type, market.get("type")), ((((("market.type (" + market.get("type")) + ") not equal to \"") + type) + "\"") + logText));
             }
@@ -165,8 +165,8 @@ public class TestMarket extends BaseTest {
             List<String> checkedSubTypes = new ArrayList<String>(Arrays.asList("linear", "inverse"));
             for (var i = 0; i < checkedSubTypes.size(); i++)
             {
-                Object subType = Helpers.GetValue(checkedSubTypes, i);
-                if (java.util.Objects.equals(Helpers.GetValue(market, subType), true))
+                Object subType = TestHelpers.GetValue(checkedSubTypes, i);
+                if (java.util.Objects.equals(TestHelpers.GetValue(market, subType), true))
                 {
                     Assert(java.util.Objects.equals(subType, market.get("subType")), ((((("market.subType (" + market.get("subType")) + ") not equal to \"") + subType) + "\"") + logText));
                 }
@@ -294,7 +294,7 @@ public class TestMarket extends BaseTest {
         for (var i = 0; i < limitsKeys.size(); i++)
         {
             String key = (limitsKeys == null || i < 0 || i >= limitsKeys.size() ? null : limitsKeys.get(i));
-            Object limitEntry = Helpers.GetValue(market.get("limits"), key);
+            Object limitEntry = TestHelpers.GetValue(market.get("limits"), key);
             if (Boolean.TRUE.equals(isInactiveMarket))
             {
                 continue;

@@ -60,7 +60,7 @@ public class TestAfterConstruct extends BaseTest {
             for (var i = 0; i < networkCodes.size(); i++)
             {
                 Object networkCode = (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i));
-                Object networkId = Helpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
+                Object networkId = TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
                 if (!TestHelpers.isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
                 {
                     Assert(!TestHelpers.isTrue(exchange.inArray(networkId, collectedNetworkIds)), (TestHelpers.add("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"", networkId) + "\""));
@@ -79,7 +79,7 @@ public class TestAfterConstruct extends BaseTest {
             for (var i = 0; i < networkCodes.size(); i++)
             {
                 Object networkCode = (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i));
-                Object networkId = Helpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
+                Object networkId = TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
                 // check networkCodeToId
                 Object networkIdConverted = exchange.networkCodeToId((String) (networkCode), (String) null);
                 Assert(java.util.Objects.equals(networkId, networkIdConverted), (TestHelpers.add((((((("exchange.networkCodeToId (\"" + networkCode) + "\")=\"") + networkIdConverted) + "\" does not match exchange.options[\"networks\"][\"") + networkCode) + "\"]=\""), networkId) + "\""));
@@ -88,7 +88,7 @@ public class TestAfterConstruct extends BaseTest {
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
                 if (!TestHelpers.isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
                 {
-                    Assert(java.util.Objects.equals(Helpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId), networkCode), (TestHelpers.add((((TestHelpers.add("exchange.options[\"networksById\"][\"", networkId) + "\"] value is not expected \"") + networkCode) + "\", but: \""), Helpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId)) + "\""));
+                    Assert(java.util.Objects.equals(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId), networkCode), (TestHelpers.add((((TestHelpers.add("exchange.options[\"networksById\"][\"", networkId) + "\"] value is not expected \"") + networkCode) + "\", but: \""), TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId)) + "\""));
                     // check networkIdToCode conversion back
                     Object networkCodeConverted = exchange.networkIdToCode(TestHelpers.toStringArg(networkId), (String) null);
                     Assert(java.util.Objects.equals(networkCode, networkCodeConverted), (((((TestHelpers.add("exchange.networkIdToCode (\"", networkId) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));

@@ -78,7 +78,7 @@ public class TestOrder extends BaseTest {
             {
                 for (var i = 0; i < TestHelpers.getArrayLength(((Map<String, Object>)entry).get("trades")); i++)
                 {
-                    TestTrade.testTrade(exchange, skippedNew, method, Helpers.GetValue(((Map<String, Object>)entry).get("trades"), i), symbol, now, false);
+                    TestTrade.testTrade(exchange, skippedNew, method, TestHelpers.GetValue(((Map<String, Object>)entry).get("trades"), i), symbol, now, false);
                 }
             }
         }

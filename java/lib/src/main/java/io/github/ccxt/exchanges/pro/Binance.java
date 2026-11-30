@@ -2120,7 +2120,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         List<Object> klineTypeparamsChannelVariable = (List<Object>) this.handleParamString2(paramsStock, "channel", "name", "kline");
         String klineType = (String) ((List<Object>) klineTypeparamsChannelVariable).get(0);
         Map<String, Object> paramsChannel = (Map<String, Object>) ((List<Object>) klineTypeparamsChannelVariable).get(1);
-        List<Object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, false, true);
         Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
         String type = this.safeString(firstMarket, "type", "");
@@ -2225,7 +2225,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         List<Object> klineTypeparamsChannelVariable = (List<Object>) this.handleParamString2(parameters, "channel", "name", "kline");
         String klineType = (String) ((List<Object>) klineTypeparamsChannelVariable).get(0);
         Map<String, Object> paramsChannel = (Map<String, Object>) ((List<Object>) klineTypeparamsChannelVariable).get(1);
-        List<Object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, false, true);
         Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
         String type = this.safeString(firstMarket, "type", "");

@@ -4217,25 +4217,15 @@ public class Cryptocom extends CryptocomApi
             returnString = (returnString + this.json(obj));
             return returnString;
         }
-        Object paramsKeys = null;
-        if ((obj instanceof List))
-        {
-            paramsKeys = obj;
-        } else
-        {
-            Map<String, Object> objectDict = this.extend(new HashMap<String, Object>() {{}}, obj);
-            List<String> objectKeys = new ArrayList<String>(objectDict.keySet());
-            paramsKeys = this.sort(objectKeys);
-        }
-        for (var i = 0; i < ((List<?>)(List<String>)(paramsKeys)).size(); i++)
+        Map<String, Object> objectDict = this.extend(new HashMap<String, Object>() {{}}, obj);
+        List<String> objectKeys = new ArrayList<String>(objectDict.keySet());
+        Object paramsKeys = this.sort(objectKeys);
+        for (var i = 0; i < ((List<?>)paramsKeys).size(); i++)
         {
             String key = this.safeString(paramsKeys, i, "");
             returnString = (returnString + key);
-            Object value = Helpers.GetValue(obj, key);
-            if (java.util.Objects.equals(value, "undefined"))
-            {
-                returnString = (returnString + "null");
-            } else if ((value instanceof List))
+            Object value = (objectDict == null || key == null ? null : objectDict.get(key));
+            if ((value instanceof List))
             {
                 for (var j = 0; j < ((List<?>)value).size(); j++)
                 {
@@ -4248,13 +4238,26 @@ public class Cryptocom extends CryptocomApi
                         returnString = (returnString + this.paramsToString((value == null || j < 0 || j >= ((List<?>)value).size() ? null : ((List<?>)value).get(j)), (depth + 1L)));
                     }
                 }
-            } else if ((value instanceof String))
-            {
-                String valueString = this.safeString(obj, key, "");
-                returnString = (returnString + valueString);
             } else
             {
-                returnString = (returnString + this.json(value));
+                String valueString = this.safeString(objectDict, key);
+                if (!java.util.Objects.equals(valueString, null))
+                {
+                    if (java.util.Objects.equals(valueString, "undefined"))
+                    {
+                        returnString = (returnString + "null");
+                    } else
+                    {
+                        returnString = (returnString + valueString);
+                    }
+                } else
+                {
+                    String jsonValue = this.json(value);
+                    if (!java.util.Objects.equals(jsonValue, "\"\""))
+                    {
+                        returnString = (returnString + jsonValue);
+                    }
+                }
             }
         }
         return returnString;

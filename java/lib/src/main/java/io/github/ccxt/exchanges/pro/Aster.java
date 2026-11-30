@@ -1463,7 +1463,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols")) ;
         }
-        List<Object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
         String type = this.safeString(firstMarket, "type", "swap");
@@ -1537,7 +1537,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols")) ;
         }
-        List<Object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         Map<String, Object> firstMarket = this.market((marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0)));
         String type = this.safeString(firstMarket, "type", "swap");

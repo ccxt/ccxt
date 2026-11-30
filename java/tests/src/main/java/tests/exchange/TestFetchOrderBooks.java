@@ -34,7 +34,7 @@ public class TestFetchOrderBooks extends BaseTest {
         for (var i = 0; i < orderBookKeys.size(); i++)
         {
             Object symbolInner = (orderBookKeys == null || i < 0 || i >= orderBookKeys.size() ? null : orderBookKeys.get(i));
-            TestOrderBook.testOrderBook(exchange, skippedProperties, method, Helpers.GetValue(orderBooks, symbolInner), symbolInner);
+            TestOrderBook.testOrderBook(exchange, skippedProperties, method, TestHelpers.GetValue(orderBooks, symbolInner), symbolInner);
         }
         return true;
         });

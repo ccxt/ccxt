@@ -1083,7 +1083,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         Map<String, Object> paramsCallerMethodName = (Map<String, Object>) ((List<Object>) callerMethodNameOptionparamsCallerMethodNameVariable).get(1);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         Boolean isOHLCV = (java.util.Objects.equals(channelName, "candle"));
-        Object symbolsRaw = ((Boolean.TRUE.equals(isOHLCV))) ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        Object symbolsRaw = ((Boolean.TRUE.equals(isOHLCV))) ? this.getListFromArrayIndex(symbolsArray, 0L) : symbolsArray;
         List<String> symbols = this.marketSymbols(symbolsRaw, null, true, true, false);
         Map<String, Object> firstMarket = null;
         String firstSymbol = this.safeString(symbols, 0);
@@ -1174,7 +1174,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
         List<String> symbols = new ArrayList<String>(Arrays.asList());
         if (Boolean.TRUE.equals(isOHLCV))
         {
-            symbols = this.marketSymbols(this.getListFromObjectValues(symbolsArray, 0), null, false, true, false);
+            symbols = this.marketSymbols(this.getListFromArrayIndex(symbolsArray, 0L), null, false, true, false);
         } else
         {
             symbols = this.marketSymbols(symbolsArray, null, false, true, false);

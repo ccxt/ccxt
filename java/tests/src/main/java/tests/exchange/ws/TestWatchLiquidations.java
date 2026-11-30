@@ -32,7 +32,7 @@ public class TestWatchLiquidations extends BaseTest {
             System.out.println(m1);
             return false;
         }
-        if (java.util.Objects.equals(Helpers.GetValue(exchange.has, method), null) || java.util.Objects.equals(Helpers.GetValue(exchange.has, method), false))
+        if (java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), null) || java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), false))
         {
             String m2 = ((((exchange.id + " does not support ") + method) + "() method"));
             System.out.println(m2);

@@ -94,8 +94,8 @@ public class TestProxies extends BaseTest {
             {
                 if ((j != i))
                 {
-                    Object proxyFirst = Helpers.GetValue(possibleOptionsArray, i);
-                    String proxySecond = (String) Helpers.GetValue(possibleOptionsArray, j);
+                    Object proxyFirst = TestHelpers.GetValue(possibleOptionsArray, i);
+                    String proxySecond = (String) TestHelpers.GetValue(possibleOptionsArray, j);
                     exchange.setProperty(exchange, proxyFirst, "0.0.0.0"); // actual value does not matter
                     exchange.setProperty(exchange, proxySecond, "0.0.0.0"); // actual value does not matter
                     Boolean exceptionCaught = false;

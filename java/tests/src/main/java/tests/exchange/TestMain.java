@@ -160,7 +160,7 @@ public class TestMain extends BaseTest
                     Object testFileName = (testFileNames == null || i < 0 || i >= testFileNames.size() ? null : testFileNames.get(i));
                     for (var j = 0; j < (possibleMethodNames == null ? 0 : possibleMethodNames.size()); j++)
                     {
-                        Object methodName = Helpers.GetValue(possibleMethodNames, j);
+                        Object methodName = TestHelpers.GetValue(possibleMethodNames, j);
                         methodName = TestHelpers.replace(((String)methodName), "()", "");
                         if (java.util.Objects.equals(testFileName, methodName))
                         {
@@ -200,13 +200,13 @@ public class TestMain extends BaseTest
         for (var i = 0; i < objkeys.size(); i++)
         {
             String credential = (String) (objkeys == null || i < 0 || i >= objkeys.size() ? null : objkeys.get(i));
-            boolean isRequired = Boolean.TRUE.equals(Helpers.GetValue(reqCreds, credential));
+            boolean isRequired = Boolean.TRUE.equals(TestHelpers.GetValue(reqCreds, credential));
             if ((isRequired) && (java.util.Objects.equals(getExchangeProp(exchange, credential), null)))
             {
                 String fullKey = ((exchangeId + "_") + credential);
                 String credentialEnvName = fullKey.toUpperCase(); // example: KRAKEN_APIKEY
                 Object envVars = getEnvVars();
-                Object credentialValue = (((((Map<?, ?>)envVars).containsKey(credentialEnvName)))) ? Helpers.GetValue(envVars, credentialEnvName) : null;
+                Object credentialValue = (((((Map<?, ?>)envVars).containsKey(credentialEnvName)))) ? TestHelpers.GetValue(envVars, credentialEnvName) : null;
                 if (!java.util.Objects.equals(credentialValue, null) && !java.util.Objects.equals(credentialValue, ""))
                 {
                     setExchangeProp(exchange, credential, credentialValue);
@@ -240,18 +240,18 @@ public class TestMain extends BaseTest
             for (var i = 0; i < settingKeys.size(); i++)
             {
                 String key = (String) (settingKeys == null || i < 0 || i >= settingKeys.size() ? null : settingKeys.get(i));
-                Object settingValue = Helpers.GetValue(exchangeSettings, key);
+                Object settingValue = TestHelpers.GetValue(exchangeSettings, key);
                 Boolean settingIsEmpty = (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, "")) || (java.util.Objects.equals(settingValue, false)) || (TestHelpers.isEqual(settingValue, 0));
                 if (!Boolean.TRUE.equals(settingIsEmpty))
                 {
                     Object finalValue = null;
-                    if (TestHelpers.isTrue(exchange.isDictionary(Helpers.GetValue(exchangeSettings, key))))
+                    if (TestHelpers.isTrue(exchange.isDictionary(TestHelpers.GetValue(exchangeSettings, key))))
                     {
                         Object existing = getExchangeProp(exchange, key, new HashMap<String, Object>() {{}});
-                        finalValue = exchange.deepExtend(existing, Helpers.GetValue(exchangeSettings, key));
+                        finalValue = exchange.deepExtend(existing, TestHelpers.GetValue(exchangeSettings, key));
                     } else
                     {
-                        finalValue = Helpers.GetValue(exchangeSettings, key);
+                        finalValue = TestHelpers.GetValue(exchangeSettings, key);
                     }
                     setExchangeProp(exchange, key, finalValue);
                 }
@@ -327,7 +327,7 @@ public class TestMain extends BaseTest
                 return true;
             }
             String skipMessage = null;
-            Boolean supportedByExchange = (TestHelpers.inOp(exchange.has, methodName)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, methodName), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, methodName), false));
+            Boolean supportedByExchange = (TestHelpers.inOp(exchange.has, methodName)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, methodName), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, methodName), false));
             if (!Boolean.TRUE.equals(isLoadMarkets) && ((((List<?>)this.onlySpecificTests).size() > 0) && !TestHelpers.isTrue(exchange.inArray(methodName, this.onlySpecificTests))))
             {
                 skipMessage = "[INFO] IGNORED_TEST";
@@ -391,12 +391,12 @@ public class TestMain extends BaseTest
             if (TestHelpers.inOp(this.skippedMethods, mName))
             {
                 // if whole method is skipped, by assigning a string to it, i.e. "fetchOrders":"blabla"
-                if ((Helpers.GetValue(this.skippedMethods, mName) instanceof String))
+                if ((TestHelpers.GetValue(this.skippedMethods, mName) instanceof String))
                 {
-                    return Helpers.GetValue(this.skippedMethods, mName);
+                    return TestHelpers.GetValue(this.skippedMethods, mName);
                 } else
                 {
-                    finalSkips = exchange.deepExtend(finalSkips, Helpers.GetValue(this.skippedMethods, mName));
+                    finalSkips = exchange.deepExtend(finalSkips, TestHelpers.GetValue(this.skippedMethods, mName));
                 }
             }
         }
@@ -418,9 +418,9 @@ public class TestMain extends BaseTest
             if (TestHelpers.isTrue(exchange.inArray(methodName, objectMethods)))
             {
                 // if whole object is skipped, by assigning a string to it, i.e. "orderBook":"blabla"
-                if ((TestHelpers.inOp(this.skippedMethods, objectName)) && ((Helpers.GetValue(this.skippedMethods, objectName) instanceof String)))
+                if ((TestHelpers.inOp(this.skippedMethods, objectName)) && ((TestHelpers.GetValue(this.skippedMethods, objectName) instanceof String)))
                 {
-                    return Helpers.GetValue(this.skippedMethods, objectName);
+                    return TestHelpers.GetValue(this.skippedMethods, objectName);
                 }
                 Object extraSkips = exchange.safeDict(this.skippedMethods, objectName, new HashMap<String, Object>() {{}});
                 finalSkips = exchange.deepExtend(finalSkips, extraSkips);
@@ -565,7 +565,7 @@ public class TestMain extends BaseTest
         Object url = "";
         if (TestHelpers.getArrayLength(fetchCache) > 0)
         {
-            Map<String, Object> lastEntry = (Map<String, Object>) (Helpers.GetValue(fetchCache, TestHelpers.subtract(TestHelpers.getArrayLength(fetchCache), 1)));
+            Map<String, Object> lastEntry = (Map<String, Object>) (TestHelpers.GetValue(fetchCache, TestHelpers.subtract(TestHelpers.getArrayLength(fetchCache), 1)));
             Object lastRequest = lastEntry.get("request");
             if (!java.util.Objects.equals(lastRequest, null))
             {
@@ -580,7 +580,7 @@ public class TestMain extends BaseTest
 
         return BaseExchange.supplyAsync(() -> {
 
-            Object primarySymbol = Helpers.GetValue(symbols, 0);
+            Object primarySymbol = TestHelpers.GetValue(symbols, 0);
             Map<String, Object> tests = new HashMap<String, Object>() {{
                 put( "features", new ArrayList<Object>(Arrays.asList()) );
                 put( "afterConstruct", new ArrayList<Object>(Arrays.asList()) );
@@ -611,7 +611,7 @@ public class TestMain extends BaseTest
                 }};
             }
             Object market = exchange.market(primarySymbol);
-            boolean isSpot = Boolean.TRUE.equals(Helpers.GetValue(market, "spot"));
+            boolean isSpot = Boolean.TRUE.equals(TestHelpers.GetValue(market, "spot"));
             if (!TestHelpers.isTrue(this.wsTests))
             {
                 if (isSpot)
@@ -644,7 +644,7 @@ public class TestMain extends BaseTest
             for (var i = 0; i < testNames.size(); i++)
             {
                 Object testName = (testNames == null || i < 0 || i >= testNames.size() ? null : testNames.get(i));
-                Object testArgs = Helpers.GetValue(tests, testName);
+                Object testArgs = TestHelpers.GetValue(tests, testName);
                 promises.add(this.testSafe(testName, exchange, testArgs, isPublicTest));
             }
             // todo - not yet ready in other langs too
@@ -707,7 +707,7 @@ public class TestMain extends BaseTest
         }
         for (var i = 0; i < TestHelpers.getArrayLength(symbols); i++)
         {
-            Object s = Helpers.GetValue(symbols, i);
+            Object s = TestHelpers.GetValue(symbols, i);
             Object market = exchange.safeValue(exchange.markets, s);
             if (!java.util.Objects.equals(market, null))
             {
@@ -747,13 +747,13 @@ public class TestMain extends BaseTest
         for (var i = 0; i < keys.size(); i++)
         {
             Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object market = Helpers.GetValue(markets, key);
-            if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)) && (java.util.Objects.equals(Helpers.GetValue(market, "spot"), true)))
+            Object market = TestHelpers.GetValue(markets, key);
+            if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)) && (java.util.Objects.equals(TestHelpers.GetValue(market, "spot"), true)))
             {
-                ((Map<Object, Object>) (Map<?, ?>) res).put(Helpers.GetValue(market, "symbol"), market);
-            } else if (!Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)) && (!java.util.Objects.equals(Helpers.GetValue(market, "spot"), true)))
+                ((Map<Object, Object>) (Map<?, ?>) res).put(TestHelpers.GetValue(market, "symbol"), market);
+            } else if (!Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)) && (!java.util.Objects.equals(TestHelpers.GetValue(market, "spot"), true)))
             {
-                ((Map<Object, Object>) (Map<?, ?>) res).put(Helpers.GetValue(market, "symbol"), market);
+                ((Map<Object, Object>) (Map<?, ?>) res).put(TestHelpers.GetValue(market, "symbol"), market);
             }
         }
         return res;
@@ -772,7 +772,7 @@ public class TestMain extends BaseTest
         {
             for (var i = 0; i < codes.size(); i++)
             {
-                String currentCode = (String) Helpers.GetValue(codes, i);
+                String currentCode = (String) TestHelpers.GetValue(codes, i);
                 Object marketsArrayForCurrentCode = exchange.filterBy(currentTypeMarkets, "base", currentCode);
                 Object indexedMkts = exchange.indexBy(marketsArrayForCurrentCode, "symbol");
                 List<Object> symbolsArrayForCurrentCode = TestHelpers.objectKeys(indexedMkts);
@@ -791,7 +791,7 @@ public class TestMain extends BaseTest
             List<Object> activeSymbols = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; i < TestHelpers.getArrayLength(activeMarkets); i++)
             {
-                activeSymbols.add(Helpers.GetValue(Helpers.GetValue(activeMarkets, i), "symbol"));
+                activeSymbols.add(TestHelpers.GetValue(TestHelpers.GetValue(activeMarkets, i), "symbol"));
             }
             symbol = this.getTestSymbol(exchange, java.util.Objects.requireNonNullElse(spot, true), activeSymbols);
         }
@@ -804,7 +804,7 @@ public class TestMain extends BaseTest
                 Object first = (values == null || 0 >= ((List<?>)values).size() ? null : ((List<?>)values).get(0));
                 if (!java.util.Objects.equals(first, null))
                 {
-                    symbol = Helpers.GetValue(first, "symbol");
+                    symbol = TestHelpers.GetValue(first, "symbol");
                 }
             }
         }
@@ -919,10 +919,10 @@ public class TestMain extends BaseTest
             {
                 return defaultSymbols;
             }
-            List<Object> result = new ArrayList<Object>(Arrays.asList(exchange.safeString(Helpers.GetValue(ranked, 0), "symbol")));
+            List<Object> result = new ArrayList<Object>(Arrays.asList(exchange.safeString(TestHelpers.GetValue(ranked, 0), "symbol")));
             if ((rankedLength != null && rankedLength > 1))
             {
-                result.add(exchange.safeString(Helpers.GetValue(ranked, 1), "symbol"));
+                result.add(exchange.safeString(TestHelpers.GetValue(ranked, 1), "symbol"));
             }
             return result;
         });
@@ -944,12 +944,12 @@ public class TestMain extends BaseTest
             Object spotSymbols = null;
             Object swapSymbols = null;
             // `has` values can be true, false, undefined or 'emulated', so only false/undefined mean unsupported
-            Boolean hasSpot = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "spot"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "spot"), false));
-            Boolean hasSwap = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "swap"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "swap"), false));
+            Boolean hasSpot = (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "spot"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "spot"), false));
+            Boolean hasSwap = (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "swap"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "swap"), false));
             if (!java.util.Objects.equals(providedSymbol, null))
             {
                 Object market = exchange.market(providedSymbol);
-                if (java.util.Objects.equals(Helpers.GetValue(market, "spot"), true))
+                if (java.util.Objects.equals(TestHelpers.GetValue(market, "spot"), true))
                 {
                     spotSymbols = new ArrayList<Object>(Arrays.asList(providedSymbol));
                 } else
@@ -1064,11 +1064,11 @@ public class TestMain extends BaseTest
                 List<Object> pinnedKeys = TestHelpers.objectKeys(exchange.markets);
                 for (var i = 0; i < pinnedKeys.size(); i++)
                 {
-                    Object pinnedMarket = Helpers.GetValue(exchange.markets, (pinnedKeys == null || i < 0 || i >= pinnedKeys.size() ? null : pinnedKeys.get(i)));
+                    Object pinnedMarket = TestHelpers.GetValue(exchange.markets, (pinnedKeys == null || i < 0 || i >= pinnedKeys.size() ? null : pinnedKeys.get(i)));
                     Object pinnedOutcomes = exchange.safeList(pinnedMarket, "outcomes", new ArrayList<Object>(Arrays.asList()));
                     for (var j = 0; j < TestHelpers.getArrayLength(pinnedOutcomes); j++)
                     {
-                        if (java.util.Objects.equals(exchange.safeString(Helpers.GetValue(pinnedOutcomes, j), "outcome"), outcomeSymbol))
+                        if (java.util.Objects.equals(exchange.safeString(TestHelpers.GetValue(pinnedOutcomes, j), "outcome"), outcomeSymbol))
                         {
                             pinFound = true;
                             break;
@@ -1090,12 +1090,12 @@ public class TestMain extends BaseTest
                 List<Object> marketKeys = TestHelpers.objectKeys(exchange.markets);
                 for (var i = 0; i < marketKeys.size(); i++)
                 {
-                    Object market = Helpers.GetValue(exchange.markets, (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i)));
+                    Object market = TestHelpers.GetValue(exchange.markets, (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i)));
                     Object outcomesList = exchange.safeList(market, "outcomes", new ArrayList<Object>(Arrays.asList()));
                     Integer outcomesListLength = TestHelpers.getArrayLength(outcomesList);
                     if ((outcomesListLength != null && outcomesListLength > 0))
                     {
-                        outcomeSymbol = exchange.safeString(Helpers.GetValue(outcomesList, 0), "outcome");
+                        outcomeSymbol = exchange.safeString(TestHelpers.GetValue(outcomesList, 0), "outcome");
                         if (!java.util.Objects.equals(outcomeSymbol, null))
                         {
                             break;
@@ -1161,7 +1161,7 @@ public class TestMain extends BaseTest
                     Integer eventsLength = TestHelpers.getArrayLength(eventsList);
                     if ((eventsLength != null && eventsLength > 0))
                     {
-                        eventId = exchange.safeString(Helpers.GetValue(eventsList, 0), "id");
+                        eventId = exchange.safeString(TestHelpers.GetValue(eventsList, 0), "id");
                     }
                     if ((!java.util.Objects.equals(eventId, null)) && (java.util.Objects.equals(exchange.safeBool(exchange.has, "fetchEvent", false), true)))
                     {
@@ -1189,7 +1189,7 @@ public class TestMain extends BaseTest
                     Integer extraScopesLength = TestHelpers.getArrayLength(extraScopes);
                     for (var si = 0; (extraScopesLength != null && si < extraScopesLength); si++)
                     {
-                        scopesToTest.add(Helpers.GetValue(extraScopes, si));
+                        scopesToTest.add(TestHelpers.GetValue(extraScopes, si));
                     }
                     Integer scopesToTestLength = scopesToTest.size();
                     for (var sj = 0; (scopesToTestLength != null && sj < scopesToTestLength); sj++)
@@ -1311,7 +1311,7 @@ public class TestMain extends BaseTest
         Assert(java.util.Objects.equals(exchange.safeString(eventVar, "symbol"), null), (TestHelpers.add(exchange.id, " event must not carry the deprecated symbol key") + logText));
         for (var i = 0; (marketsLength != null && i < marketsLength); i++)
         {
-            Object market = Helpers.GetValue(markets, i);
+            Object market = TestHelpers.GetValue(markets, i);
             Assert(java.util.Objects.equals(exchange.isDictionary(market), true), (TestHelpers.add(exchange.id, " event market should be a dict") + logText));
             Assert(!java.util.Objects.equals(exchange.safeString(market, "market"), null), (TestHelpers.add(exchange.id, " event market missing the unified market handle") + logText));
             // 'symbol' is deprecated on prediction structures — the unified 'market' handle is the identity
@@ -1321,7 +1321,7 @@ public class TestMain extends BaseTest
             Integer outcomesLength = TestHelpers.getArrayLength(outcomes);
             for (var j = 0; (outcomesLength != null && j < outcomesLength); j++)
             {
-                Assert(java.util.Objects.equals(exchange.safeString(Helpers.GetValue(outcomes, j), "symbol"), null), (TestHelpers.add(exchange.id, " event outcome must not carry the deprecated symbol key") + logText));
+                Assert(java.util.Objects.equals(exchange.safeString(TestHelpers.GetValue(outcomes, j), "symbol"), null), (TestHelpers.add(exchange.id, " event outcome must not carry the deprecated symbol key") + logText));
             }
         }
         // optional typed fields must have the right type when present
@@ -1457,7 +1457,7 @@ public class TestMain extends BaseTest
             // mirrors runPublicTests: the caller always passes the selected symbols as an array
             // (even a CLI-provided symbol arrives as a one-element array), and private tests run
             // on the primary symbol per market type
-            Object symbol = Helpers.GetValue(symbols, 0);
+            Object symbol = TestHelpers.GetValue(symbols, 0);
             if (!java.util.Objects.equals(exchange.checkRequiredCredentials(false), true))
             {
                 dump("[INFO] Skipping private tests", "Keys not found");
@@ -1515,7 +1515,7 @@ public class TestMain extends BaseTest
                 }};
             }
             Object market = exchange.market(symbol);
-            boolean isSpot = Boolean.TRUE.equals(Helpers.GetValue(market, "spot"));
+            boolean isSpot = Boolean.TRUE.equals(TestHelpers.GetValue(market, "spot"));
             if (!TestHelpers.isTrue(this.wsTests))
             {
                 if (isSpot)
@@ -1608,7 +1608,7 @@ public class TestMain extends BaseTest
             exchange.returnResponseHeaders = true;
             Object ticker = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/USDT", new HashMap<String, Object>() {{}}})).join();
             Object info = ((Map<String, Object>)ticker).get("info");
-            Object headers = Helpers.GetValue(info, "responseHeaders");
+            Object headers = TestHelpers.GetValue(info, "responseHeaders");
             List<Object> headersKeys = TestHelpers.objectKeys(headers);
             Assert(headersKeys.size() > 0, "Response headers should not be empty");
             List<Object> headerValues = TestHelpers.objectValues(headers);
@@ -1787,13 +1787,13 @@ public class TestMain extends BaseTest
         {
             if (i > 2)
             {
-                String current = (String) Helpers.GetValue(urlParts, i);
+                String current = (String) TestHelpers.GetValue(urlParts, i);
                 if (current.indexOf("?") > -1)
                 {
                     // handle urls like this: /v1/account/accounts?AccessK
                     List<Object> currentParts = new ArrayList<Object>(Arrays.asList(current.split(java.util.regex.Pattern.quote("?"))));
                     res = (res + "/");
-                    res = (res + Helpers.GetValue(currentParts, 0));
+                    res = (res + TestHelpers.GetValue(currentParts, 0));
                     break;
                 }
                 res = (res + "/");
@@ -1809,15 +1809,15 @@ public class TestMain extends BaseTest
         List<Object> parts = new ArrayList<Object>(Arrays.asList(url.split(java.util.regex.Pattern.quote("&"))));
         for (var i = 0; i < parts.size(); i++)
         {
-            String part = (String) Helpers.GetValue(parts, i);
+            String part = (String) TestHelpers.GetValue(parts, i);
             List<Object> keyValue = new ArrayList<Object>(Arrays.asList(part.split(java.util.regex.Pattern.quote("="))));
             Integer keysLength = keyValue.size();
             if (!java.util.Objects.equals(keysLength, 2))
             {
                 continue;
             }
-            String key = (String) Helpers.GetValue(keyValue, 0);
-            Object value = Helpers.GetValue(keyValue, 1);
+            String key = (String) TestHelpers.GetValue(keyValue, 0);
+            Object value = TestHelpers.GetValue(keyValue, 1);
             if ((!java.util.Objects.equals(value, null)) && ((((String)value).startsWith("[")) || (((String)value).startsWith("{"))))
             {
                 // some exchanges might return something like this: timestamp=1699382693405&batchOrders=[{\"symbol\":\"LTCUSDT\",\"side\":\"BUY\",\"newClientOrderI
@@ -1881,7 +1881,7 @@ public class TestMain extends BaseTest
             List<Object> keys = TestHelpers.objectKeys(value);
             for (var i = 0; i < keys.size(); i++)
             {
-                if (!Boolean.TRUE.equals(this.isVacantValue(exchange, Helpers.GetValue(value, (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i))))))
+                if (!Boolean.TRUE.equals(this.isVacantValue(exchange, TestHelpers.GetValue(value, (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i))))))
                 {
                     return false;
                 }
@@ -1900,7 +1900,7 @@ public class TestMain extends BaseTest
         for (var i = 0; i < keys.size(); i++)
         {
             Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            if (!TestHelpers.isTrue((exchange.inArray(key, otherKeys))) && Boolean.TRUE.equals(this.isVacantValue(exchange, Helpers.GetValue(target, key))))
+            if (!TestHelpers.isTrue((exchange.inArray(key, otherKeys))) && Boolean.TRUE.equals(this.isVacantValue(exchange, TestHelpers.GetValue(target, key))))
             {
                 continue;
             }
@@ -1977,7 +1977,7 @@ public class TestMain extends BaseTest
                 Object key = (storedOutputKeys == null || i < 0 || i >= storedOutputKeys.size() ? null : storedOutputKeys.get(i));
                 if (!TestHelpers.isTrue((exchange.inArray(key, newOutputKeys))))
                 {
-                    if (((java.util.Objects.equals(this.lang, "C#")) || (java.util.Objects.equals(this.lang, "GO"))) && Boolean.TRUE.equals(this.isVacantValue(exchange, Helpers.GetValue(storedOutput, key))))
+                    if (((java.util.Objects.equals(this.lang, "C#")) || (java.util.Objects.equals(this.lang, "GO"))) && Boolean.TRUE.equals(this.isVacantValue(exchange, TestHelpers.GetValue(storedOutput, key))))
                     {
                         continue;
                     }
@@ -1987,8 +1987,8 @@ public class TestMain extends BaseTest
                 {
                     continue;
                 }
-                Object storedValue = Helpers.GetValue(storedOutput, key);
-                Object newValue = Helpers.GetValue(newOutput, key);
+                Object storedValue = TestHelpers.GetValue(storedOutput, key);
+                Object newValue = TestHelpers.GetValue(newOutput, key);
                 // Recurse into the *inner* (non-try/catch) variant: the
                 // wrapper's try/catch is only for top-level failure
                 // reporting, and in the Rust port it transpiles to a
@@ -2323,7 +2323,7 @@ public class TestMain extends BaseTest
         List<Object> newInput = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < TestHelpers.getArrayLength(input); i++)
         {
-            Object current = Helpers.GetValue(input, i);
+            Object current = TestHelpers.GetValue(input, i);
             if (TestHelpers.isTrue(isNullValue(current)))
             {
                 newInput.add(null);
@@ -2380,7 +2380,7 @@ public class TestMain extends BaseTest
                     for (var i = 0; i < storedHeaderKeys.size(); i++)
                     {
                         Object headerKey = (storedHeaderKeys == null || i < 0 || i >= storedHeaderKeys.size() ? null : storedHeaderKeys.get(i));
-                        Object storedHeaderValue = Helpers.GetValue(storedHeaders, headerKey);
+                        Object storedHeaderValue = TestHelpers.GetValue(storedHeaders, headerKey);
                         String sentHeaderValue = exchange.safeString(sentHeaders, headerKey);
                         this.AssertStaticError(java.util.Objects.equals(sentHeaderValue, storedHeaderValue), ("header mismatch for " + headerKey), storedHeaderValue, sentHeaderValue, null);
                     }
@@ -2448,7 +2448,7 @@ public class TestMain extends BaseTest
         Object sentMessages = getWsSentMessages(exchange, url);
         for (var i = 0; i < TestHelpers.getArrayLength(sentMessages); i++)
         {
-            if (java.util.Objects.equals(exchange.safeString(Helpers.GetValue(sentMessages, i), "id"), id))
+            if (java.util.Objects.equals(exchange.safeString(TestHelpers.GetValue(sentMessages, i), "id"), id))
             {
                 return true;
             }
@@ -2574,8 +2574,8 @@ public class TestMain extends BaseTest
         Assert(java.util.Objects.equals(sentLength, expectedLength), ((((("sent ws messages count mismatch: sent " + String.valueOf(sentLength)) + ", expected ") + String.valueOf(expectedLength)) + " ") + jsonStringify(sentMessages)));
         for (var i = 0; (expectedLength != null && i < expectedLength); i++)
         {
-            Object unifiedSent = jsonParse(jsonStringify(Helpers.GetValue(sentMessages, i)));
-            this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, Helpers.GetValue(expectedSent, i));
+            Object unifiedSent = jsonParse(jsonStringify(TestHelpers.GetValue(sentMessages, i)));
+            this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, TestHelpers.GetValue(expectedSent, i));
         }
     }
 
@@ -2647,11 +2647,11 @@ public class TestMain extends BaseTest
             for (var i = 0; i < methodsNames.size(); i++)
             {
                 String method = (String) (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-                Object results = Helpers.GetValue(methods, method);
+                Object results = TestHelpers.GetValue(methods, method);
                 for (var j = 0; j < TestHelpers.getArrayLength(results); j++)
                 {
-                    Object result = Helpers.GetValue(results, j);
-                    Object description = Helpers.GetValue(result, "description");
+                    Object result = TestHelpers.GetValue(results, j);
+                    Object description = TestHelpers.GetValue(result, "description");
                     if ((!java.util.Objects.equals(testName, null)) && (!java.util.Objects.equals(testName, description)))
                     {
                         continue;
@@ -2903,10 +2903,10 @@ public class TestMain extends BaseTest
             for (var i = 0; i < methodsNames.size(); i++)
             {
                 String method = (String) (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-                Object results = Helpers.GetValue(methods, method);
+                Object results = TestHelpers.GetValue(methods, method);
                 for (var j = 0; j < TestHelpers.getArrayLength(results); j++)
                 {
-                    Object result = Helpers.GetValue(results, j);
+                    Object result = TestHelpers.GetValue(results, j);
                     Object oldExchangeOptions = exchange.options; // snapshot options;
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
                     // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
@@ -3001,10 +3001,10 @@ public class TestMain extends BaseTest
             for (var i = 0; i < methodsNames.size(); i++)
             {
                 String method = (String) (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-                Object results = Helpers.GetValue(methods, method);
+                Object results = TestHelpers.GetValue(methods, method);
                 for (var j = 0; j < TestHelpers.getArrayLength(results); j++)
                 {
-                    Object result = Helpers.GetValue(results, j);
+                    Object result = TestHelpers.GetValue(results, j);
                     Object description = exchange.safeValue(result, "description");
                     Object oldExchangeOptions = exchange.options; // snapshot options;
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
@@ -3072,7 +3072,7 @@ public class TestMain extends BaseTest
         for (var i = 0; i < methodsNames.size(); i++)
         {
             Object method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-            Object results = Helpers.GetValue(methods, method);
+            Object results = TestHelpers.GetValue(methods, method);
             Integer resultsLength = TestHelpers.getArrayLength(results);
             sum = exchange.sum(sum, resultsLength);
         }
@@ -3172,7 +3172,7 @@ public class TestMain extends BaseTest
             for (var i = 0; i < exchanges.size(); i++)
             {
                 String exchangeName = (exchanges == null || i < 0 || i >= exchanges.size() ? null : exchanges.get(i));
-                Object exchangeData = Helpers.GetValue(staticData, exchangeName);
+                Object exchangeData = TestHelpers.GetValue(staticData, exchangeName);
                 Object disabled = this.checkIfExchangeIsDisabled(exchangeName, exchangeData);
                 if (Boolean.TRUE.equals(disabled))
                 {
@@ -3452,8 +3452,8 @@ public class TestMain extends BaseTest
             Object batchOrders = ((Map<String, Object>)createOrdersRequest).get("batchOrders");
             for (var i = 0; i < TestHelpers.getArrayLength(batchOrders); i++)
             {
-                Object current = Helpers.GetValue(batchOrders, i);
-                Object currentClientOrderId = Helpers.GetValue(current, "newClientOrderId");
+                Object current = TestHelpers.GetValue(batchOrders, i);
+                Object currentClientOrderId = TestHelpers.GetValue(current, "newClientOrderId");
                 Assert(java.util.Objects.equals(((String)currentClientOrderId).startsWith(swapId), true), ((TestHelpers.add("binance createOrders - clientOrderId: ", currentClientOrderId) + " does not start with swapId") + swapId));
             }
             // linear conditional orders cannot be batched
@@ -4019,10 +4019,10 @@ public class TestMain extends BaseTest
             {
                 spotOrderRequest = jsonParse(exchange.last_request_body);
             }
-            Object clientOrderId = Helpers.GetValue(Helpers.GetValue(spotOrderRequest, 0), "clOrdId"); // returns order inside array
+            Object clientOrderId = TestHelpers.GetValue(TestHelpers.GetValue(spotOrderRequest, 0), "clOrdId"); // returns order inside array
             String idString = String.valueOf(id);
             Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(idString), true), ((TestHelpers.add("okx - spot clientOrderId: ", clientOrderId) + " does not start with id: ") + idString));
-            Object spotTag = Helpers.GetValue(Helpers.GetValue(spotOrderRequest, 0), "tag");
+            Object spotTag = TestHelpers.GetValue(TestHelpers.GetValue(spotOrderRequest, 0), "tag");
             Assert(java.util.Objects.equals(spotTag, id), TestHelpers.add((("okx - id: " + id) + " different from spot tag: "), spotTag));
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
@@ -4032,9 +4032,9 @@ public class TestMain extends BaseTest
             {
                 swapOrderRequest = jsonParse(exchange.last_request_body);
             }
-            Object clientOrderIdSwap = Helpers.GetValue(Helpers.GetValue(swapOrderRequest, 0), "clOrdId");
+            Object clientOrderIdSwap = TestHelpers.GetValue(TestHelpers.GetValue(swapOrderRequest, 0), "clOrdId");
             Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(idString), true), ((TestHelpers.add("okx - swap clientOrderId: ", clientOrderIdSwap) + " does not start with id: ") + idString));
-            Object swapTag = Helpers.GetValue(Helpers.GetValue(swapOrderRequest, 0), "tag");
+            Object swapTag = TestHelpers.GetValue(TestHelpers.GetValue(swapOrderRequest, 0), "tag");
             Assert(java.util.Objects.equals(swapTag, id), TestHelpers.add((("okx - id: " + id) + " different from swap tag: "), swapTag));
             if (!TestHelpers.isTrue(isSync()))
             {
@@ -4061,7 +4061,7 @@ public class TestMain extends BaseTest
             {
                 request = jsonParse(exchange.last_request_body);
             }
-            Object brokerId = Helpers.GetValue(((Map<String, Object>)request).get("params"), "broker_id");
+            Object brokerId = TestHelpers.GetValue(((Map<String, Object>)request).get("params"), "broker_id");
             Assert(java.util.Objects.equals(brokerId, id), TestHelpers.add((("cryptocom - id: " + id) + " different from  broker_id: "), brokerId));
             if (!TestHelpers.isTrue(isSync()))
             {
@@ -4235,12 +4235,12 @@ public class TestMain extends BaseTest
             BaseExchange exchange = this.initOfflineExchange("kucoin", false);
             ((Map<String, Object>)exchange.options).put("uta", false); // prevents fetching account mode inside createOrder
             Object reqHeaders = new HashMap<String, Object>() {{}};
-            Object spotId = Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "spot"), "id");
-            Object spotKey = Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "spot"), "key");
+            Object spotId = TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "spot"), "id");
+            Object spotKey = TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "spot"), "key");
             Assert(java.util.Objects.equals(spotId, "ccxt"), (TestHelpers.add("kucoin - id: ", spotId) + " not in options"));
             Assert(java.util.Objects.equals(spotKey, "9e58cc35-5b5e-4133-92ec-166e3f077cb8"), (TestHelpers.add("kucoin - key: ", spotKey) + " not in options."));
-            Object futureId = Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "id");
-            Object futureKey = Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "key");
+            Object futureId = TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "id");
+            Object futureKey = TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "key");
             Assert(java.util.Objects.equals(futureId, "ccxtfutures"), (TestHelpers.add("kucoin - id: ", futureId) + " not in options."));
             Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (TestHelpers.add("kucoin - key: ", futureKey) + " not in options."));
             try
@@ -4299,8 +4299,8 @@ public class TestMain extends BaseTest
             BaseExchange exchange = this.initOfflineExchange("kucoinfutures", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "ccxtfutures";
-            Object futureId = Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "id");
-            Object futureKey = Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "key");
+            Object futureId = TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "id");
+            Object futureKey = TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("partner"), "future"), "key");
             Assert(java.util.Objects.equals(futureId, id), (TestHelpers.add("kucoinfutures - id: ", futureId) + " not in options."));
             Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (TestHelpers.add("kucoinfutures - key: ", futureKey) + " not in options."));
             try
@@ -4570,7 +4570,7 @@ public class TestMain extends BaseTest
             {
                 request = jsonParse(exchange.last_request_body);
             }
-            String brokerId = String.valueOf((Helpers.GetValue(Helpers.GetValue(((Map<String, Object>)request).get("action"), "builder"), "b")));
+            String brokerId = String.valueOf((TestHelpers.GetValue(TestHelpers.GetValue(((Map<String, Object>)request).get("action"), "builder"), "b")));
             Assert(java.util.Objects.equals(brokerId, id), ((("hyperliquid - brokerId: " + brokerId) + " does not start with id: ") + id));
             if (!TestHelpers.isTrue(isSync()))
             {
@@ -4607,7 +4607,7 @@ public class TestMain extends BaseTest
                 String url = ((String)exchange.last_request_url);
                 List<Object> urlParts = new ArrayList<Object>(Arrays.asList(url.split(java.util.regex.Pattern.quote("?"))));
                 Assert(urlParts.size() > 1, ("last_request_url has no query string: " + url));
-                Object query = this.urlencodedToDict((String) (Helpers.GetValue(urlParts, 1)));
+                Object query = this.urlencodedToDict((String) (TestHelpers.GetValue(urlParts, 1)));
                 clientOrderId = ((Map<String, Object>)query).get("label");
             }
             // the label is built as "<brokerId>-<uuid22>", so Assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id

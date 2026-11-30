@@ -20,7 +20,7 @@ public class TestSignIn extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "signIn";
-        if (!java.util.Objects.equals(Helpers.GetValue(exchange.has, method), null) && !java.util.Objects.equals(Helpers.GetValue(exchange.has, method), false))
+        if (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), null) && !java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), false))
         {
             ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "signIn", new Object[]{new HashMap<String, Object>() {{}}})).join();
         }

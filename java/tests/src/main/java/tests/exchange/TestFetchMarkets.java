@@ -42,14 +42,14 @@ public class TestFetchMarkets extends BaseTest {
         for (var i = 0; i < ((List<?>)marketValues).size(); i++)
         {
             Object market = (marketValues == null || i < 0 || i >= ((List<?>)marketValues).size() ? null : ((List<?>)marketValues).get(i));
-            Object symbol = Helpers.GetValue(market, "symbol");
+            Object symbol = TestHelpers.GetValue(market, "symbol");
             if (!((symbol != null && ids.containsKey(symbol))))
             {
-                ((Map<Object, Object>) (Map<?, ?>) ids).put(symbol, Helpers.GetValue(market, "id"));
+                ((Map<Object, Object>) (Map<?, ?>) ids).put(symbol, TestHelpers.GetValue(market, "id"));
             } else
             {
-                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(symbol instanceof String) ? null : ids.get(symbol)), Helpers.GetValue(market, "id"));
-                Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchMarkets() has different ids for the same symbol: "), symbol) + " "), (ids == null || !(symbol instanceof String) ? null : ids.get(symbol))) + " "), Helpers.GetValue(market, "id")));
+                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(symbol instanceof String) ? null : ids.get(symbol)), TestHelpers.GetValue(market, "id"));
+                Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchMarkets() has different ids for the same symbol: "), symbol) + " "), (ids == null || !(symbol instanceof String) ? null : ids.get(symbol))) + " "), TestHelpers.GetValue(market, "id")));
             }
         }
         return true;

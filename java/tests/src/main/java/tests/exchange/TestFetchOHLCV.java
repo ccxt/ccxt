@@ -87,7 +87,7 @@ public class TestFetchOHLCV extends BaseTest {
         for (var i = 0; (barsLength != null && i < barsLength); i++)
         {
             Object ohlcv = (ohlcvs == null || i < 0 || i >= ((List<?>)ohlcvs).size() ? null : ((List<?>)ohlcvs).get(i));
-            Object barTs = Helpers.GetValue(ohlcv, 0);
+            Object barTs = TestHelpers.GetValue(ohlcv, 0);
             // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
             if (!(TestHelpers.inOp(skippedProperties, "compareTimestampToSince")))
             {
@@ -118,7 +118,7 @@ public class TestFetchOHLCV extends BaseTest {
             {
                 if (i > 0)
                 {
-                    Object previousBarTs = Helpers.GetValue(Helpers.GetValue(ohlcvs, (((long) i) - 1L)), 0);
+                    Object previousBarTs = TestHelpers.GetValue(TestHelpers.GetValue(ohlcvs, (((long) i) - 1L)), 0);
                     Object diffBetweenCurrentAndPrevious = TestHelpers.subtract(barTs, previousBarTs);
                     Assert(TestHelpers.isGreaterThan(diffBetweenCurrentAndPrevious, 0), ((((("Difference between current bar timestamp (" + String.valueOf(barTs)) + ") and previous bar timestamp (") + String.valueOf(previousBarTs)) + ") should be positive") + logText));
                     // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)

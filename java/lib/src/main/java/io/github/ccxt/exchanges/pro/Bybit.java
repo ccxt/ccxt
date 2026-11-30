@@ -904,7 +904,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         Object firstSymbol = (marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0));
         String url = (this.getUrlByMarketType(java.util.Objects.toString(firstSymbol, null), false, "watchOHLCVForSymbols", parameters)).join();
@@ -957,7 +957,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<Object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0L);
         List<String> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         Object firstSymbol = (marketSymbols == null || 0 >= ((List<?>)marketSymbols).size() ? null : ((List<?>)marketSymbols).get(0));
         String url = (this.getUrlByMarketType(java.util.Objects.toString(firstSymbol, null), false, "watchOHLCVForSymbols", parameters)).join();

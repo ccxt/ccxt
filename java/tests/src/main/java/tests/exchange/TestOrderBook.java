@@ -51,7 +51,7 @@ public class TestOrderBook extends BaseTest {
                 Object nextI = (((long) i) + 1L);
                 if (TestHelpers.isGreaterThan(bidsLength, nextI))
                 {
-                    String nextBidString = exchange.safeString(Helpers.GetValue(bids, nextI), 0);
+                    String nextBidString = exchange.safeString(TestHelpers.GetValue(bids, nextI), 0);
                     Assert(Precise.stringGt(currentBidString, nextBidString), TestHelpers.add(((("current bid should be > than the next one: " + currentBidString) + ">") + nextBidString), logText));
                 }
             }
@@ -72,7 +72,7 @@ public class TestOrderBook extends BaseTest {
                 Object nextI = (((long) i) + 1L);
                 if (TestHelpers.isGreaterThan(asksLength, nextI))
                 {
-                    String nextAskString = exchange.safeString(Helpers.GetValue(asks, nextI), 0);
+                    String nextAskString = exchange.safeString(TestHelpers.GetValue(asks, nextI), 0);
                     Assert(Precise.stringLt(currentAskString, nextAskString), TestHelpers.add(((("current ask should be < than the next one: " + currentAskString) + "<") + nextAskString), logText));
                 }
             }

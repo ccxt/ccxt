@@ -27,7 +27,7 @@ public class TestCreateOrder extends BaseTest {
         if (Boolean.TRUE.equals(debugCreateOrder))
         {
             // for c# fix, extra step to convert them to string
-            String msg = (((((" >>>>> testCreateOrder [" + String.valueOf((Helpers.GetValue(exchange, "id")))) + " : ") + symbol) + "] ") + message);
+            String msg = (((((" >>>>> testCreateOrder [" + String.valueOf((TestHelpers.GetValue(exchange, "id")))) + " : ") + symbol) + "] ") + message);
             System.out.println(msg);
         }
         return true;
@@ -39,21 +39,21 @@ public class TestCreateOrder extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         Object logPrefix = TestSharedMethods.logTemplate(exchange, "createOrder", new ArrayList<Object>(Arrays.asList(symbol)));
-        Boolean hasCancelOrder = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrder"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrder"), false));
-        Boolean hasCancelOrders = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrders"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrders"), false));
-        Boolean hasCancelAllOrders = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelAllOrders"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelAllOrders"), false));
+        Boolean hasCancelOrder = (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrder"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrder"), false));
+        Boolean hasCancelOrders = (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrders"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrders"), false));
+        Boolean hasCancelAllOrders = (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelAllOrders"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelAllOrders"), false));
         Assert(Boolean.TRUE.equals(hasCancelOrder) || Boolean.TRUE.equals(hasCancelOrders) || Boolean.TRUE.equals(hasCancelAllOrders), (logPrefix + " does not have cancelOrder|cancelOrders|canelAllOrders method, which is needed to make tests for `createOrder` method. Skipping the test..."));
         // pre-define some coefficients, which will be used down below
         Double limitPriceSafetyMultiplierFromMedian = 1.045; // todo: when this https://github.com/ccxt/ccxt/issues/22442 is implemented, we'll remove hardcoded value. atm 5% is enough
         Object market = exchange.market(symbol);
-        Boolean isSwapFuture = (java.util.Objects.equals(Helpers.GetValue(market, "swap"), true)) || (java.util.Objects.equals(Helpers.GetValue(market, "future"), true));
-        Boolean hasFetchBalance = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBalance"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBalance"), false));
+        Boolean isSwapFuture = (java.util.Objects.equals(TestHelpers.GetValue(market, "swap"), true)) || (java.util.Objects.equals(TestHelpers.GetValue(market, "future"), true));
+        Boolean hasFetchBalance = (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchBalance"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchBalance"), false));
         Assert(hasFetchBalance, (logPrefix + " does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test..."));
         Object balance = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchBalance", new Object[]{new HashMap<String, Object>() {{}}})).join();
-        Object initialBaseBalance = Helpers.GetValue(Helpers.GetValue(balance, Helpers.GetValue(market, "base")), "free");
-        Object initialQuoteBalance = Helpers.GetValue(Helpers.GetValue(balance, Helpers.GetValue(market, "quote")), "free");
-        Assert(!java.util.Objects.equals(initialQuoteBalance, null), (TestHelpers.add((logPrefix + " - testing account not have balance of"), Helpers.GetValue(market, "quote")) + " in fetchBalance() which is required to test"));
-        tcoDebug(exchange, symbol, (String) (TestHelpers.add((TestHelpers.add((TestHelpers.add((((("fetched balance for " + symbol) + " : ") + String.valueOf(initialBaseBalance)) + " "), Helpers.GetValue(market, "base")) + "/"), initialQuoteBalance) + " "), Helpers.GetValue(market, "quote"))));
+        Object initialBaseBalance = TestHelpers.GetValue(TestHelpers.GetValue(balance, TestHelpers.GetValue(market, "base")), "free");
+        Object initialQuoteBalance = TestHelpers.GetValue(TestHelpers.GetValue(balance, TestHelpers.GetValue(market, "quote")), "free");
+        Assert(!java.util.Objects.equals(initialQuoteBalance, null), (TestHelpers.add((logPrefix + " - testing account not have balance of"), TestHelpers.GetValue(market, "quote")) + " in fetchBalance() which is required to test"));
+        tcoDebug(exchange, symbol, (String) (TestHelpers.add((TestHelpers.add((TestHelpers.add((((("fetched balance for " + symbol) + " : ") + String.valueOf(initialBaseBalance)) + " "), TestHelpers.GetValue(market, "base")) + "/"), initialQuoteBalance) + " "), TestHelpers.GetValue(market, "quote"))));
         var bestBidbestAskVariable = (TestSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol)).join();
         var bestBid = ((List<Object>) bestBidbestAskVariable).get(0);
         var bestAsk = ((List<Object>) bestBidbestAskVariable).get(1);
@@ -104,8 +104,8 @@ public class TestCreateOrder extends BaseTest {
         {
             Object symbol = market.get("symbol");
             Object minimunPrices = exchange.safeDict(market.get("limits"), "price", new HashMap<String, Object>() {{}});
-            Object minimumPrice = Helpers.GetValue(minimunPrices, "min");
-            Object maximumPrice = Helpers.GetValue(minimunPrices, "max");
+            Object minimumPrice = TestHelpers.GetValue(minimunPrices, "min");
+            Object maximumPrice = TestHelpers.GetValue(minimunPrices, "max");
             Object limitBuyPrice_nonFillable = TestHelpers.divide(bestBid, limitPriceSafetyMultiplierFromMedian);
             if (!java.util.Objects.equals(minimumPrice, null) && TestHelpers.isLessThan(limitBuyPrice_nonFillable, minimumPrice))
             {
@@ -174,7 +174,7 @@ public class TestCreateOrder extends BaseTest {
             Object entryAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, entryorderPrice);
             Object entryorderFilled = (tcoCreateOrderSafe(exchange, (String) (symbol), "limit", entrySide, entryAmount, entryorderPrice, new HashMap<String, Object>() {{}}, skippedProperties)).join();
             (tcoTryCancelOrder(exchange, (String) (symbol), entryorderFilled, skippedProperties)).join();
-            Object entryorderFetched = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (Helpers.GetValue(entryorderFilled, "id")), skippedProperties)).join();
+            Object entryorderFetched = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (TestHelpers.GetValue(entryorderFilled, "id")), skippedProperties)).join();
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, entryorderFilled, entryorderFetched, entrySide, entryAmount);
             Object amountToClose = exchange.safeNumber(entryorderFetched, "filled", (Object) null);
             Map<String, Object> parameters = new HashMap<String, Object>() {{}};
@@ -184,7 +184,7 @@ public class TestCreateOrder extends BaseTest {
             }
             Object exitorderPriceArg = (((java.util.Objects.equals(market.get("spot"), true)))) ? null : exitorderPrice;
             Object exitorderFilled = (tcoCreateOrderSafe(exchange, (String) (symbol), "market", exitSide, amountToClose, exitorderPriceArg, parameters, skippedProperties)).join();
-            Object exitorderFetched = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (Helpers.GetValue(exitorderFilled, "id")), skippedProperties)).join();
+            Object exitorderFetched = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (TestHelpers.GetValue(exitorderFilled, "id")), skippedProperties)).join();
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
         } catch(Exception e)
         {
@@ -225,15 +225,15 @@ public class TestCreateOrder extends BaseTest {
         Object logPrefix = TestSharedMethods.logTemplate(exchange, "createOrder", new ArrayList<Object>(Arrays.asList(symbol)));
         String usedMethod = "";
         Object cancelResult = null;
-        if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrder"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrder"), false)) && (!java.util.Objects.equals(orderId, null)))
+        if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrder"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrder"), false)) && (!java.util.Objects.equals(orderId, null)))
         {
             usedMethod = "cancelOrder";
             cancelResult = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "cancelOrder", new Object[]{orderId, symbol, new HashMap<String, Object>() {{}}})).join();
-        } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelAllOrders"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelAllOrders"), false)))
+        } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelAllOrders"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelAllOrders"), false)))
         {
             usedMethod = "cancelAllOrders";
             cancelResult = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "cancelAllOrders", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
-        } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrders"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrders"), false)))
+        } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrders"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "cancelOrders"), false)))
         {
             throw new RuntimeException((String)(logPrefix + " cancelOrders method is not unified yet, coming soon...")) ;
         }
@@ -324,7 +324,7 @@ public class TestCreateOrder extends BaseTest {
         }
         finalAmount = TestHelpers.add(finalAmount, amountPrecision);
         finalAmount = TestHelpers.multiply(finalAmount, 1.1); // add around 10% to ensure "cost" is enough
-        finalAmount = Double.parseDouble(((String)exchange.decimalToPrecision(finalAmount, 2, Helpers.GetValue(market.get("precision"), "amount"), exchange.precisionMode))); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+        finalAmount = Double.parseDouble(((String)exchange.decimalToPrecision(finalAmount, 2, TestHelpers.GetValue(market.get("precision"), "amount"), exchange.precisionMode))); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
         return finalAmount;
     }
     public CompletableFuture<Object> tcoTryCancelOrder(BaseExchange exchange, String symbol, Object order, Object skippedProperties)
@@ -332,7 +332,7 @@ public class TestCreateOrder extends BaseTest {
 
         return BaseExchange.supplyAsync(() -> {
 
-        Object orderFetched = (TestSharedMethods.fetchOrder(exchange, symbol, (String) (Helpers.GetValue(order, "id")), skippedProperties)).join();
+        Object orderFetched = (TestSharedMethods.fetchOrder(exchange, symbol, (String) (TestHelpers.GetValue(order, "id")), skippedProperties)).join();
         if (java.util.Objects.equals(orderFetched, null))
         {
             return true;
@@ -344,7 +344,7 @@ public class TestCreateOrder extends BaseTest {
             tcoDebug(exchange, symbol, "trying to cancel the remaining amount of partially filled order...");
             try
             {
-                (tcoCancelOrder(exchange, symbol, Helpers.GetValue(order, "id"))).join();
+                (tcoCancelOrder(exchange, symbol, TestHelpers.GetValue(order, "id"))).join();
             } catch(Exception e)
             {
                 // order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw new RuntimeException(e)xception

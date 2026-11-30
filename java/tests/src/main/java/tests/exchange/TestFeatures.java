@@ -31,7 +31,7 @@ public class TestFeatures extends BaseTest {
         {
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", keys, i, marketTypes);
             String marketType = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object value = Helpers.GetValue(features, marketType);
+            Object value = TestHelpers.GetValue(features, marketType);
             // Assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
             if (java.util.Objects.equals(value, null))
             {
@@ -47,7 +47,7 @@ public class TestFeatures extends BaseTest {
                 {
                     String subKey = (subKeys == null || j < 0 || j >= subKeys.size() ? null : subKeys.get(j));
                     TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes);
-                    Object subValue = Helpers.GetValue(value, subKey);
+                    Object subValue = TestHelpers.GetValue(value, subKey);
                     // sometimes it might not be available for exchange, eg. future>inverse)
                     if (!java.util.Objects.equals(subValue, null))
                     {
