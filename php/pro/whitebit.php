@@ -442,21 +442,18 @@ class whitebit extends \ccxt\async\whitebit {
         $data = $this->safe_list($params, 1, array());
         $parsedTrades = $this->parse_trades($data, $market);
         // every re-subscribe replays the recent trades of the markets already subscribed
-        $storedIds = array();
-        for ($i = 0; $i < count($stored); $i++) {
-            $storedId = $this->safe_string($stored[$i], 'id');
-            if ($storedId !== null) {
-                $storedIds[$storedId] = true;
-            }
-        }
+        $tradeIdPrefix = 'tradeId:' . $symbol . ':';
         $appended = 0;
         for ($j = 0; $j < count($parsedTrades); $j++) {
-            $trade = $parsedTrades[$j];
-            $tradeId = $this->safe_string($trade, 'id');
-            if (($tradeId !== null) && $this->safe_bool($storedIds, $tradeId, false)) {
-                continue;
+            $tradeId = $this->safe_string($parsedTrades[$j], 'id');
+            if ($tradeId !== null) {
+                $seenKey = $tradeIdPrefix . $tradeId;
+                if ($this->safe_bool($this->options, $seenKey, false)) {
+                    continue;
+                }
+                $this->options[$seenKey] = true;
             }
-            $stored->append($trade);
+            $stored->append($parsedTrades[$j]);
             $appended = $appended + 1;
         }
         if ($appended > 0) {

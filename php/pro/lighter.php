@@ -688,14 +688,15 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $request = array(
             'channel' => 'trade/' . $this->safe_string($market, 'id', ''),
         );
-        $messageHash = $this->get_message_hash('trade', $this->safe_string($market, 'symbol'));
+        $messageHash = $this->get_message_hash('trade', $symbolValue);
         $trades = Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
         $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limitResolved = $trades->getLimit($this->safe_string($market, 'symbol'), $limit);
+            $limitResolved = $trades->getLimit($symbolValue, $limit);
         }
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
