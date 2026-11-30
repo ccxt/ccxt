@@ -126,7 +126,8 @@ export default class krakenfutures extends krakenfuturesRest {
             'feed': name,
         };
         const marketIds: Str[] = [];
-        let messageHash: string = name;
+        const feed: string = this.safeString (subscribe, 'feed', '');
+        let messageHashSuffix = '';
         const symbolsValue: string[] = symbols;
         for (let i = 0; i < symbolsValue.length; i++) {
             const symbol = symbolsValue[i];
@@ -135,8 +136,10 @@ export default class krakenfutures extends krakenfuturesRest {
         const length = symbolsValue.length;
         if (length === 1) {
             const market = this.market (symbolsValue[0]);
-            messageHash += ':' + market['symbol'];
+            const marketSymbol: string = this.safeString (market, 'symbol', '');
+            messageHashSuffix = ':' + marketSymbol;
         }
+        const messageHash: string = feed + messageHashSuffix;
         subscribe['product_ids'] = marketIds;
         const request = this.extend (subscribe, params);
         return await this.watch (url, messageHash, request, messageHash);

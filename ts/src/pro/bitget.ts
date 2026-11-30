@@ -1781,13 +1781,11 @@ export default class bitget extends bitgetRest {
             instType = 'UTA';
             channel = 'order';
         }
-        let subscriptionHashInst: string = subscriptionHash + ':';
-        if (instType !== undefined) {
-            subscriptionHashInst = subscriptionHashInst + instType;
-        }
         const args: Dict = {
             'instType': instType,
         };
+        const instTypeValue: string = this.safeString (args, 'instType', '');
+        const subscriptionHashInst: string = subscriptionHash + ':' + instTypeValue;
         let topicOrChannel: Str = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -2278,10 +2276,11 @@ export default class bitget extends bitgetRest {
         if (uta) {
             instType = 'UTA';
         }
-        const subscriptionHash = 'fill:' + instType;
         const args: Dict = {
             'instType': instType,
         };
+        const instTypeValue: string = this.safeString (args, 'instType', '');
+        const subscriptionHash = 'fill:' + instTypeValue;
         let topicOrChannel: Str = 'channel';
         if (uta) {
             topicOrChannel = 'topic';

@@ -995,16 +995,20 @@ export default class deribit extends Exchange {
                 if (isSpot) {
                     symbol = base + '/' + quote;
                 } else if (!isComboMarket) {
-                    symbol = base + '/' + quote + ':' + settle;
+                    let symbolSuffix = '';
                     if (option || future) {
-                        symbol = symbol + ('-' + this.yymmdd (expiry, ''));
+                        symbolSuffix = '-' + this.yymmdd (expiry, '');
                         if (option) {
                             strike = this.safeNumber (market, 'strike');
                             optionType = this.safeString (market, 'option_type');
                             const letter = (optionType === 'call') ? 'C' : 'P';
-                            symbol = symbol + '-' + this.numberToString (strike) + '-' + letter;
+                            const strikeString = this.numberToString (strike);
+                            if (strikeString !== undefined) {
+                                symbolSuffix = symbolSuffix + '-' + strikeString + '-' + letter;
+                            }
                         }
                     }
+                    symbol = base + '/' + quote + ':' + settle + symbolSuffix;
                     inverse = (quote !== settle);
                     linear = (settle === quote);
                 }

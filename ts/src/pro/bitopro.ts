@@ -50,7 +50,7 @@ export default class bitopro extends bitoproRest {
         });
     }
 
-    async watchPublic (path: string, messageHash: string, marketId: Str) {
+    async watchPublic (path: string, messageHash: string, marketId: string) {
         const wsUrl = this.safeString (this.urls['ws'], 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
@@ -81,13 +81,15 @@ export default class bitopro extends bitoproRest {
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'ORDER_BOOK' + ':' + symbolValue;
-        const marketIdValue = this.safeString (market, 'id', '');
-        let endPart: Str = undefined;
-        if (limit === undefined) {
-            endPart = marketIdValue;
-        } else {
-            endPart = marketIdValue + ':' + this.numberToString (limit);
+        const marketIdValue: string = this.safeString (market, 'id', '');
+        let limitSuffix = '';
+        if (limit !== undefined) {
+            const limitString = this.numberToString (limit);
+            if (limitString !== undefined) {
+                limitSuffix = ':' + limitString;
+            }
         }
+        const endPart: string = marketIdValue + limitSuffix;
         const orderbook: WsOrderBook = await this.watchPublic ('order-books', messageHash, endPart);
         return orderbook.limit ();
     }
@@ -149,7 +151,8 @@ export default class bitopro extends bitoproRest {
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'TRADE' + ':' + symbolValue;
-        const trades = await this.watchPublic ('trades', messageHash, market['id']);
+        const marketIdValue: string = this.safeString (market, 'id', '');
+        const trades = await this.watchPublic ('trades', messageHash, marketIdValue);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolValue, limit);
@@ -378,7 +381,8 @@ export default class bitopro extends bitoproRest {
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'TICKER' + ':' + symbolValue;
-        return await this.watchPublic ('tickers', messageHash, market['id']);
+        const marketIdValue: string = this.safeString (market, 'id', '');
+        return await this.watchPublic ('tickers', messageHash, marketIdValue);
     }
 
     handleTicker (client: Client, message: Dict) {
