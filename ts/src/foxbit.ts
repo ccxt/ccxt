@@ -1848,9 +1848,7 @@ export default class foxbit extends Exchange {
         }
         let cost = this.safeString (order, 'funds_received');
         if ((cost === undefined) || (cost === '')) {
-            const priceAverage = this.safeString (order, 'price_avg');
-            const priceToCalculate = this.safeString (order, 'price', priceAverage);
-            cost = Precise.stringMul (priceToCalculate, amount);
+            cost = Precise.stringMul (this.safeString (order, 'price_avg'), filled);
         }
         const side = this.safeStringLower (order, 'side');
         let feeCurrency = this.safeStringUpper (marketResolved, 'quoteId');
