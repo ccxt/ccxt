@@ -184057,6 +184057,14 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         }
         return results;
     }
+    getListFromArrayIndex(rows, index) {
+        const newArray = this.toArray(rows);
+        const results = [];
+        for(let i = 0; i < newArray.length; i++){
+            results.push(this.safeString(newArray[i], index, ''));
+        }
+        return results;
+    }
     getSymbolsForMarketType(marketType = undefined, subType = undefined, symbolWithActiveStatus = true, symbolWithUnknownStatus = true) {
         let filteredMarkets = this.markets;
         if (marketType !== undefined) {
@@ -329744,21 +329752,14 @@ class cryptocom extends _abstract_cryptocom_js__rspack_import_0/* ["default"] */
             returnString += this.json(object);
             return returnString;
         }
-        let paramsKeys = undefined;
-        if (Array.isArray(object)) {
-            paramsKeys = object;
-        } else {
-            const objectDict = this.extend({}, object);
-            const objectKeys = Object.keys(objectDict);
-            paramsKeys = this.sort(objectKeys);
-        }
+        const objectDict = this.extend({}, object);
+        const objectKeys = Object.keys(objectDict);
+        const paramsKeys = this.sort(objectKeys);
         for(let i = 0; i < paramsKeys.length; i++){
             const key = this.safeString(paramsKeys, i, '');
             returnString += key;
-            const value = object[key];
-            if (value === 'undefined') {
-                returnString += 'null';
-            } else if (Array.isArray(value)) {
+            const value = objectDict[key];
+            if (Array.isArray(value)) {
                 for(let j = 0; j < value.length; j++){
                     const itemString = this.safeString(value, j, '');
                     if (itemString !== '') {
@@ -329767,11 +329768,20 @@ class cryptocom extends _abstract_cryptocom_js__rspack_import_0/* ["default"] */
                         returnString += this.paramsToString(value[j], depth + 1);
                     }
                 }
-            } else if (typeof value === 'string') {
-                const valueString = this.safeString(object, key, '');
-                returnString += valueString;
             } else {
-                returnString += this.json(value);
+                const valueString = this.safeString(objectDict, key);
+                if (valueString !== undefined) {
+                    if (valueString === 'undefined') {
+                        returnString += 'null';
+                    } else {
+                        returnString += valueString;
+                    }
+                } else {
+                    const jsonValue = this.json(value);
+                    if (jsonValue !== '""') {
+                        returnString += jsonValue;
+                    }
+                }
             }
         }
         return returnString;
@@ -536964,7 +536974,7 @@ class aster extends _aster_js__rspack_import_0/* ["default"] */.A {
         if (symbolsLength === 0) {
             throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstMarket = this.market(marketSymbols[0]);
         const type = this.safeString(firstMarket, 'type', 'swap');
@@ -537017,7 +537027,7 @@ class aster extends _aster_js__rspack_import_0/* ["default"] */.A {
         if (symbolsLength === 0) {
             throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstMarket = this.market(marketSymbols[0]);
         const type = this.safeString(firstMarket, 'type', 'swap');
@@ -541619,7 +541629,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             return this.createOHLCVObject(stockSymbol, stockTimeframe, stockFiltered);
         }
         const [klineType, paramsChannel] = this.handleParamString2(paramsStock, 'channel', 'name', 'kline');
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
         let type = this.safeString(firstMarket, 'type', '');
@@ -541699,7 +541709,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const [klineType, paramsChannel] = this.handleParamString2(params, 'channel', 'name', 'kline');
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
         let type = this.safeString(firstMarket, 'type', '');
@@ -561499,7 +561509,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         const [callerMethodNameOption, paramsCallerMethodName] = this.handleParamString(params, 'callerMethodName', callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         const isOHLCV = channelName === 'candle';
-        const symbolsRaw = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        const symbolsRaw = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
         const symbols = this.marketSymbols(symbolsRaw, undefined, true, true);
         let firstMarket = undefined;
         const firstSymbol = this.safeString(symbols, 0);
@@ -561572,7 +561582,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         const isOHLCV = channelName === 'candle';
         let symbols = [];
         if (isOHLCV) {
-            symbols = this.marketSymbols(this.getListFromObjectValues(symbolsArray, 0), undefined, false, true);
+            symbols = this.marketSymbols(this.getListFromArrayIndex(symbolsArray, 0), undefined, false, true);
         } else {
             symbols = this.marketSymbols(symbolsArray, undefined, false, true);
         }
@@ -563583,7 +563593,7 @@ class bybit extends _bybit_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType(firstSymbol, false, 'watchOHLCVForSymbols', params);
@@ -563620,7 +563630,7 @@ class bybit extends _bybit_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType(firstSymbol, false, 'watchOHLCVForSymbols', params);
@@ -576135,7 +576145,7 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         const rawSubscriptions = [];
         const messageHashes = [];
         const isOHLCV = channelName === 'chart.trades';
-        const symbols = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        const symbols = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
         const marketSymbols = this.marketSymbols(symbols, undefined, false);
         if (symbolsArray === undefined) {
             throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' watchMultipleWrapper() symbolsArray is required');

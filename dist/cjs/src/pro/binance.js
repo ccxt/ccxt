@@ -1754,7 +1754,7 @@ class binance extends binance$1["default"] {
             return this.createOHLCVObject(stockSymbol, stockTimeframe, stockFiltered);
         }
         const [klineType, paramsChannel] = this.handleParamString2(paramsStock, 'channel', 'name', 'kline');
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
         let type = this.safeString(firstMarket, 'type', '');
@@ -1836,7 +1836,7 @@ class binance extends binance$1["default"] {
             await this.loadMarkets();
         }
         const [klineType, paramsChannel] = this.handleParamString2(params, 'channel', 'name', 'kline');
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
         let type = this.safeString(firstMarket, 'type', '');

@@ -838,10 +838,11 @@ export declare class BaseExchange {
     handleParamBool(params: object, paramName: string, defaultValue?: Bool): [Bool, object];
     handleParamBool2(params: object, paramName1: string, paramName2: string, defaultValue?: Bool): [Bool, object];
     resolvePath(path: any, params: any): any[];
-    getListFromObjectValues(objects: any, key: IndexType): string[];
+    getListFromObjectValues(objects: any, key: string): string[];
+    getListFromArrayIndex(rows: List, index: int): string[];
     getSymbolsForMarketType(marketType?: Str, subType?: Str, symbolWithActiveStatus?: boolean, symbolWithUnknownStatus?: boolean): string[];
-    filterByArray(objects: Dictionary<any> | object[] | undefined, key: IndexType, values?: any, indexed?: boolean): any;
-    filterOutByArray(objects: any, key: IndexType, values?: any, indexed?: boolean): any;
+    filterByArray(objects: Dictionary<any> | object[] | undefined, key: string, values?: any, indexed?: boolean): any;
+    filterOutByArray(objects: any, key: string, values?: any, indexed?: boolean): any;
     fetch2(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     request(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     loadAccounts(reload?: boolean, params?: Dict): Promise<Account[]>;
@@ -1024,9 +1025,9 @@ export declare class BaseExchange {
     getMarketFromSymbols(symbols?: Strings): Market;
     parseWsOHLCVs(ohlcvs: object[], market?: Market, timeframe?: string, since?: Int, limit?: Int): OHLCV[];
     fetchTransactions(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
-    filterByArrayPositions(objects: Dictionary<any> | object[] | undefined, key: IndexType, values?: any): Position[];
-    filterByArrayTickers(objects: Dictionary<any> | object[] | undefined, key: IndexType, values?: any): Dictionary<Ticker>;
-    filterByArrayADLRanks(objects: Dictionary<any> | object[] | undefined, key: IndexType, values?: any, indexed?: boolean): ADL[];
+    filterByArrayPositions(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Position[];
+    filterByArrayTickers(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Dictionary<Ticker>;
+    filterByArrayADLRanks(objects: Dictionary<any> | object[] | undefined, key: string, values?: any, indexed?: boolean): ADL[];
     createOHLCVObject(symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>>;
     handleMaxEntriesPerRequestAndParams(method: string, maxEntriesPerRequest?: Int, params?: Dict): [Int, any];
     fetchPaginatedCallDynamic(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, maxEntriesPerRequest?: Int, removeRepeated?: boolean): Promise<any[]>;

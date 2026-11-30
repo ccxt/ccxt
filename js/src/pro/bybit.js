@@ -744,7 +744,7 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType(firstSymbol, false, 'watchOHLCVForSymbols', params);
@@ -782,7 +782,7 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType(firstSymbol, false, 'watchOHLCVForSymbols', params);

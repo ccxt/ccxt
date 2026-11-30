@@ -906,7 +906,7 @@ export default class deribit extends deribitRest {
         const rawSubscriptions = [];
         const messageHashes = [];
         const isOHLCV = (channelName === 'chart.trades');
-        const symbols = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        const symbols = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
         const marketSymbols = this.marketSymbols(symbols, undefined, false);
         if (symbolsArray === undefined) {
             throw new ArgumentsRequired(this.id + ' watchMultipleWrapper() symbolsArray is required');

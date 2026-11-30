@@ -6109,6 +6109,14 @@ export class BaseExchange {
         }
         return results;
     }
+    getListFromArrayIndex(rows, index) {
+        const newArray = this.toArray(rows);
+        const results = [];
+        for (let i = 0; i < newArray.length; i++) {
+            results.push(this.safeString(newArray[i], index, ''));
+        }
+        return results;
+    }
     getSymbolsForMarketType(marketType = undefined, subType = undefined, symbolWithActiveStatus = true, symbolWithUnknownStatus = true) {
         let filteredMarkets = this.markets;
         if (marketType !== undefined) {

@@ -3405,23 +3405,14 @@ class cryptocom extends cryptocom$1["default"] {
             returnString += this.json(object);
             return returnString;
         }
-        let paramsKeys = undefined;
-        if (Array.isArray(object)) {
-            paramsKeys = object;
-        }
-        else {
-            const objectDict = this.extend({}, object);
-            const objectKeys = Object.keys(objectDict);
-            paramsKeys = this.sort(objectKeys);
-        }
+        const objectDict = this.extend({}, object);
+        const objectKeys = Object.keys(objectDict);
+        const paramsKeys = this.sort(objectKeys);
         for (let i = 0; i < paramsKeys.length; i++) {
             const key = this.safeString(paramsKeys, i, '');
             returnString += key;
-            const value = object[key];
-            if (value === 'undefined') {
-                returnString += 'null';
-            }
-            else if (Array.isArray(value)) {
+            const value = objectDict[key];
+            if (Array.isArray(value)) {
                 for (let j = 0; j < value.length; j++) {
                     const itemString = this.safeString(value, j, '');
                     if (itemString !== '') {
@@ -3432,12 +3423,22 @@ class cryptocom extends cryptocom$1["default"] {
                     }
                 }
             }
-            else if (typeof value === 'string') {
-                const valueString = this.safeString(object, key, '');
-                returnString += valueString;
-            }
             else {
-                returnString += this.json(value);
+                const valueString = this.safeString(objectDict, key);
+                if (valueString !== undefined) {
+                    if (valueString === 'undefined') {
+                        returnString += 'null';
+                    }
+                    else {
+                        returnString += valueString;
+                    }
+                }
+                else {
+                    const jsonValue = this.json(value);
+                    if (jsonValue !== '""') {
+                        returnString += jsonValue;
+                    }
+                }
             }
         }
         return returnString;
