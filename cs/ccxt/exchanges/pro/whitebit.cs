@@ -445,25 +445,21 @@ public partial class whitebit : ccxt.whitebit
         List<object> data = this.safeList(parameters, 1, new List<object>() {});
         IList<object> parsedTrades = ccxt.BaseExchange.FromTradeList(this.parseTrades(data, market));
         // every re-subscribe replays the recent trades of the markets already subscribed
-        Dictionary<string, object> storedIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (stored?.Count ?? 0); i++)
-        {
-            string? storedId = this.safeString((stored != null && i < stored.Count ? stored[i] : null), "id");
-            if ((storedId != null))
-            {
-                storedIds[(string)storedId] = true;
-            }
-        }
+        string tradeIdPrefix = (("tradeId:" + symbol) + ":");
         Int64 appended = 0;
         for (int j = 0; j < (parsedTrades?.Count ?? 0); j++)
         {
-            IDictionary<string, object> trade = ((IDictionary<string, object>)parsedTrades[j]);
-            string? tradeId = this.safeString(trade, "id");
-            if (((tradeId != null)) && (this.safeBool(storedIds, tradeId, false) == true))
+            string? tradeId = this.safeString(parsedTrades[j], "id");
+            if ((tradeId != null))
             {
-                continue;
+                string seenKey = (tradeIdPrefix + tradeId);
+                if ((this.safeBool(this.options, seenKey, false) == true))
+                {
+                    continue;
+                }
+                this.options[seenKey] = true;
             }
-            stored.append(trade);
+            stored.append(parsedTrades[j]);
             appended = (appended + 1);
         }
         if (appended > 0)
