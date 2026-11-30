@@ -3463,17 +3463,6 @@ export class BaseExchange {
         return defaultValue;
     }
 
-    storeByKey (dict: Dict, key: NullableIndexType, value: any) {
-        /**
-         * @ignore
-         * @method
-         * @description store value under key if key is defined (no-op on undefined)
-         */
-        if (key !== undefined) {
-            dict[key] = value;
-        }
-    }
-
     handleDeltas (bookside: any, deltas: any[]) {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, this.safeValue (deltas, i));
@@ -6236,7 +6225,7 @@ export class BaseExchange {
                 }
                 for (let i = 0; i < symbols.length; i++) {
                     const symbol = symbols[i];
-                    markets[symbol] = this.deepExtend (markets[symbol], response[symbol]);
+                    markets[symbol] = this.deepExtend (markets[symbol], response[symbol], {});
                 }
                 this.options['limitsLoaded'] = this.milliseconds ();
             }
