@@ -63,7 +63,8 @@ export BINANCE_APIKEY=your_api_key
 export BINANCE_SECRET=your_secret
 ```
 
-If you prefer specified variable name, `CCXT_` prefixed format also works, e.g. `CCXT_BINANCE_APIKEY`
+`CCXT_`-prefixed names (e.g. `CCXT_BINANCE_APIKEY`) are also read and take precedence over the unprefixed ones. The unprefixed name is used only when the `CCXT_` variable is unset or empty.
+
 ### Config files
 
 Inside `$CACHE/ccxt-cli/config.json` you can add an object with the `exchangeId` as the key and apikeys/options inside.
