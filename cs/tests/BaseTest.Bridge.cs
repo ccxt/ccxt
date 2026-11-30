@@ -178,6 +178,25 @@ public partial class BaseTest
     public static string add(string a, object b) => (string)add((object)a, b);
     public static Int64 add(Int64 a, Int64 b) => a + b;
     public static double add(double a, double b) => a + b;
+    private static bool IsInteger(object value)
+    {
+        if (value == null)
+        {
+            return false;
+        }
+        Type type = value.GetType();
+        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte) || type == typeof(sbyte) || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort))
+        {
+            return true;
+        }
+        if (type == typeof(float) || type == typeof(double) || type == typeof(decimal))
+        {
+            decimal decimalValue = Convert.ToDecimal(value);
+            return decimalValue == Math.Floor(decimalValue);
+        }
+        return false;
+    }
+
     public static object multiply(object a, object b)
     {
         a = normalizeIntIfNeeded(a);
@@ -185,7 +204,7 @@ public partial class BaseTest
         if (a == null || b == null) { return null; }
         if (a is Int64 && b is Int64) { return (Int64)a * (Int64)b; }
         var res = System.Convert.ToDouble(a) * System.Convert.ToDouble(b);
-        return Exchange.IsInteger(res) ? (object)System.Convert.ToInt64(res) : res;
+        return IsInteger(res) ? (object)System.Convert.ToInt64(res) : res;
     }
     public static Int64 multiply(Int64 a, Int64 b) => a * b;
     public static Int64? multiply(Int64? a, Int64? b) => a * b;
@@ -242,7 +261,7 @@ public partial class BaseTest
             // {
             //     return false;
             // }
-            if (Exchange.IsInteger(a) && Exchange.IsInteger(b))
+            if (IsInteger(a) && IsInteger(b))
             {
                 return Convert.ToInt64(a) == Convert.ToInt64(b);
             }

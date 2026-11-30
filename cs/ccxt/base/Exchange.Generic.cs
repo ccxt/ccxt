@@ -404,7 +404,8 @@ public partial class BaseExchange
         if (b == null)
             b = 0;
         var sum = Convert.ToDouble(a) + Convert.ToDouble(b);
-        if (IsInteger(sum))
+        decimal decimalSum = Convert.ToDecimal(sum);
+        if (decimalSum == Math.Floor(decimalSum))
         {
             return Convert.ToInt64(sum);
         }

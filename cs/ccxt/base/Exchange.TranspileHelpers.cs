@@ -79,33 +79,6 @@ public partial class BaseExchange
         }
     }
 
-    public static bool IsInteger(object value)
-    {
-        if (value == null)
-        {
-            return false;
-        }
-
-        Type type = value.GetType();
-
-        // Check for integral types
-        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte) || type == typeof(sbyte) || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort))
-        {
-            return true;
-        }
-
-        // Check for floating-point types and verify if they can be converted to an integer without losing precision
-        if (type == typeof(float) || type == typeof(double) || type == typeof(decimal))
-        {
-            decimal decimalValue = Convert.ToDecimal(value);
-            return decimalValue == Math.Floor(decimalValue);
-        }
-
-        // Add any additional type checks if necessary
-
-        return false;
-    }
-
     // generic getValue to replace elementAccesses
     public object getValue(object a, object b) => GetValue(a, b);
     // typed twin of GetValue(object, object) for a receiver the C# printer proved is a
