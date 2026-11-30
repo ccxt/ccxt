@@ -333,6 +333,6 @@ export default class lbank extends Exchange {
     parsePublicDepositWithdrawFees(response: Dict[], codes?: Strings): DepositWithdrawFees;
     parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    convertSecretToPem(secret: any): string;
+    convertSecretToPem(secret: string): string;
     handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

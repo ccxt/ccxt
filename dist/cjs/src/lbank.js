@@ -3081,19 +3081,16 @@ class lbank extends lbank$1["default"] {
             let sign = '';
             if (signatureMethod === 'RSA') {
                 const cacheSecretAsPem = this.safeBool(this.options, 'cacheSecretAsPem', true);
+                const cachedPem = this.safeString(this.options, 'pem');
                 let pem = undefined;
-                if (cacheSecretAsPem) {
-                    const cachedPem = this.safeString(this.options, 'pem');
-                    if (cachedPem === undefined) {
-                        pem = this.convertSecretToPem(this.encode(this.secret));
-                        this.options['pem'] = pem;
-                    }
-                    else {
-                        pem = cachedPem;
-                    }
+                if (cacheSecretAsPem && (cachedPem !== undefined)) {
+                    pem = cachedPem;
                 }
                 else {
-                    pem = this.convertSecretToPem(this.encode(this.secret));
+                    pem = this.convertSecretToPem(this.secret);
+                    if (cacheSecretAsPem) {
+                        this.options['pem'] = pem;
+                    }
                 }
                 sign = rsa.rsa(uppercaseHash, pem, sha2_js.sha256);
             }
@@ -3119,7 +3116,7 @@ class lbank extends lbank$1["default"] {
         for (let i = 0; i <= fullLines; i++) {
             const start = i * 64;
             const end = this.sum(start, 64);
-            pem += this.secret.slice(start, end) + "\n"; // eslint-disable-line
+            pem += secret.slice(start, end) + "\n"; // eslint-disable-line
         }
         return pem + '-----END PRIVATE KEY-----';
     }

@@ -443220,17 +443220,15 @@ class lbank extends _abstract_lbank_js__rspack_import_0/* ["default"] */.A {
             let sign = '';
             if (signatureMethod === 'RSA') {
                 const cacheSecretAsPem = this.safeBool(this.options, 'cacheSecretAsPem', true);
+                const cachedPem = this.safeString(this.options, 'pem');
                 let pem = undefined;
-                if (cacheSecretAsPem) {
-                    const cachedPem = this.safeString(this.options, 'pem');
-                    if (cachedPem === undefined) {
-                        pem = this.convertSecretToPem(this.encode(this.secret));
-                        this.options['pem'] = pem;
-                    } else {
-                        pem = cachedPem;
-                    }
+                if (cacheSecretAsPem && cachedPem !== undefined) {
+                    pem = cachedPem;
                 } else {
-                    pem = this.convertSecretToPem(this.encode(this.secret));
+                    pem = this.convertSecretToPem(this.secret);
+                    if (cacheSecretAsPem) {
+                        this.options['pem'] = pem;
+                    }
                 }
                 sign = (0,_base_functions_rsa_js__rspack_import_5/* .rsa */.n)(uppercaseHash, pem, _noble_hashes_sha2_js__rspack_import_6/* .sha256 */.sc);
             } else if (signatureMethod === 'HmacSHA256') {
@@ -443265,7 +443263,7 @@ class lbank extends _abstract_lbank_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i <= fullLines; i++){
             const start = i * 64;
             const end = this.sum(start, 64);
-            pem += this.secret.slice(start, end) + "\n"; // eslint-disable-line
+            pem += secret.slice(start, end) + "\n"; // eslint-disable-line
         }
         return pem + '-----END PRIVATE KEY-----';
     }
