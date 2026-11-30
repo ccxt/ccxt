@@ -3407,10 +3407,15 @@ export default class cryptocom extends Exchange {
     paramsToString (object: any, level: number): string {
         const maxLevel = 3;
         const depth: int = this.parseToInt (level);
-        if ((depth >= maxLevel) || (typeof object === 'string')) {
-            return object.toString ();
-        }
         let returnString: string = '';
+        if (typeof object === 'string') {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return returnString;
+        }
+        if (depth >= maxLevel) {
+            returnString += this.json (object);
+            return returnString;
+        }
         let paramsKeys: Strings = undefined;
         if (Array.isArray (object)) {
             paramsKeys = object;
@@ -3427,7 +3432,12 @@ export default class cryptocom extends Exchange {
                 returnString += 'null';
             } else if (Array.isArray (value)) {
                 for (let j = 0; j < value.length; j++) {
-                    returnString += this.paramsToString (value[j], depth + 1);
+                    const itemString: string = this.safeString (value, j, '');
+                    if (itemString !== '') {
+                        returnString += itemString;
+                    } else {
+                        returnString += this.paramsToString (value[j], depth + 1);
+                    }
                 }
             } else if (typeof value === 'string') {
                 const valueString: string = this.safeString (object, key, '');

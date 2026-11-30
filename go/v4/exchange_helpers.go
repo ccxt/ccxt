@@ -1786,7 +1786,9 @@ func RecoveredError(r any) error {
 	if s, ok := r.(string); ok && IsError(s) {
 		return CreateReturnError(s)
 	}
-	return NewError("Exception", r, string(debug.Stack()))
+	recovered := NewError("Exception", r)
+	recovered.Stack = string(debug.Stack())
+	return recovered
 }
 
 // ReturnPanicError is deferred by async cores: a panic becomes {Err}, "break" sends nothing.

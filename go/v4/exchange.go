@@ -681,25 +681,21 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("[ccxtError]::[%s]::[%s]", e.Type, e.Message)
 }
 
-func NewError(errType string, message ...any) error {
+func NewError(errType string, message ...any) *Error {
 	msg := ""
-	stack := ""
 	if len(message) > 0 {
 		msg = ToString(message[0])
 		// ReturnPanicError appends "\nStack trace:\n<goroutine dump>" to the recovered
 		// message (and the old Error() format appended "]\nStack:") — strip any such tail
-		// out of Message; the dump still reaches the Stack field via the second vararg
+		// out of Message; RecoveredError sets the Stack field itself
 		msgParts := strings.Split(msg, "]\nStack:")
 		msg = msgParts[0]
 		msgParts = strings.Split(msg, "]\nStack trace:")
 		msg = msgParts[0]
 		msgParts = strings.Split(msg, "\nStack trace:")
 		msg = msgParts[0]
-		if len(message) > 1 {
-			stack = ToString(message[1])
-		}
 	}
-	return &Error{Type: ErrorType(errType), Message: msg, Stack: stack}
+	return &Error{Type: ErrorType(errType), Message: msg}
 }
 
 func Exception(v ...any) error {
