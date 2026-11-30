@@ -6790,11 +6790,20 @@ export class BaseExchange {
         ];
     }
 
-    getListFromObjectValues (objects: any, key: IndexType): string[] {
-        const newArray = this.toArray (objects);
+    getListFromObjectValues (objects: any, key: string): string[] {
+        const newArray: Dict[] = this.toArray (objects);
         const results: string[] = [];
         for (let i = 0; i < newArray.length; i++) {
             results.push (newArray[i][key]);
+        }
+        return results;
+    }
+
+    getListFromArrayIndex (rows: List, index: int): string[] {
+        const newArray = this.toArray (rows);
+        const results: string[] = [];
+        for (let i = 0; i < newArray.length; i++) {
+            results.push (this.safeString (newArray[i], index));
         }
         return results;
     }
@@ -6819,7 +6828,7 @@ export class BaseExchange {
         return this.getListFromObjectValues (filteredMarkets, 'symbol');
     }
 
-    filterByArray (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined, indexed = true): any {
+    filterByArray (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined, indexed = true): any {
         const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
         if ((values === undefined) || (values === null) || (values === false) || (values === '')) {
@@ -6843,7 +6852,7 @@ export class BaseExchange {
         return results;
     }
 
-    filterOutByArray (objects: any, key: IndexType, values: any = undefined, indexed = true): any {
+    filterOutByArray (objects: any, key: string, values: any = undefined, indexed = true): any {
         const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
         if ((values === undefined) || (values === null) || (values === false) || (values === '')) {
@@ -8804,7 +8813,7 @@ export class BaseExchange {
         }
     }
 
-    filterByArrayPositions (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined): Position[] {
+    filterByArrayPositions (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined): Position[] {
         /**
          * @ignore
          * @method
@@ -8813,7 +8822,7 @@ export class BaseExchange {
         return this.toArray (this.filterByArray (objects, key, values, false)) as Position[];
     }
 
-    filterByArrayTickers (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined): Dictionary<Ticker> {
+    filterByArrayTickers (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined): Dictionary<Ticker> {
         /**
          * @ignore
          * @method
@@ -8822,7 +8831,7 @@ export class BaseExchange {
         return this.indexBy (this.filterByArray (objects, key, values, false), key) as Dictionary<Ticker>;
     }
 
-    filterByArrayADLRanks (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined, indexed = true): ADL[] {
+    filterByArrayADLRanks (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined, indexed = true): ADL[] {
         /**
          * @ignore
          * @method

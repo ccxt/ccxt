@@ -3853,7 +3853,7 @@ class NewTranspiler {
     // `this.toArray(p)` where p is a call declared to return List<object>/IList<object> (base methods below, or toArray itself): toArray hands any IList<object> back as the same refer...
     csharpListResultToArray (content: string): string {
         const masked = this.maskCsharpLiterals (content);
-        const re = /\bthis\.toArray\(this\.(toArray|sortBy|sortBy2|safeList|getListFromObjectValues|parseOrderBookBidAsk|arrayConcat|sortCursorPaginatedResult)\(/g;
+        const re = /\bthis\.toArray\(this\.(toArray|sortBy|sortBy2|safeList|getListFromObjectValues|getListFromArrayIndex|parseOrderBookBidAsk|arrayConcat|sortCursorPaginatedResult)\(/g;
         let out = '';
         let cursor = 0;
         let match: RegExpExecArray | null;

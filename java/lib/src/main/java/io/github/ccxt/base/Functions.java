@@ -187,17 +187,18 @@ public final class Functions {
     // -------------------------------------------------
     // toArray
     // -------------------------------------------------
-    public static List<Object> toArray(Object a) {
+    @SuppressWarnings("unchecked")
+    public static <T> List<T> toArray(Object a) {
         if (a == null) return new ArrayList<>();
 
         // WS caches mutate from the message-executor thread. Take the snapshot
         // under the cache's own monitor so the copy can't observe a remove(0)
         // mid-flight (would surface as nulls / off-by-one IOOBE downstream).
         if (a instanceof io.github.ccxt.ws.ArrayCache cache) {
-            return cache.snapshot();
+            return (List<T>) cache.snapshot();
         }
         if (a instanceof List<?> l) {
-            return new ArrayList<>((List<Object>) l);
+            return new ArrayList<>((List<T>) l);
         }
         // Non-map scalars (Boolean/Number/String) must not cast to Map — callers
         // may pass failed safeList results or other non-collections after strict-null
@@ -217,7 +218,7 @@ public final class Functions {
             for (String key : b.keySet()) {
                 out.add(b.get(key));
             }
-            return out;
+            return (List<T>) out;
         }
     }
 

@@ -1230,7 +1230,7 @@ public class BaseExchange {
         return io.github.ccxt.base.Functions.omitN(a, keys);
     }
 
-    public java.util.List<Object> toArray(Object a) {
+    public <T> java.util.List<T> toArray(Object a) {
         return io.github.ccxt.base.Functions.toArray(a);
     }
 

@@ -200,7 +200,7 @@ export const JAVA_LIST_RETURN_METHODS = new Set ([
     'filterBySymbolSinceLimit', 'filterByCurrencySinceLimit',
     'parseTrades', 'parseTradesHelper', 'parseOrders', 'parseOHLCVs',
     'parseTransactions', 'parseLedger',
-    'filterBySymbolsSinceLimit', 'marketCodes', 'getListFromObjectValues', 'parseAccounts',
+    'filterBySymbolsSinceLimit', 'marketCodes', 'getListFromObjectValues', 'getListFromArrayIndex', 'parseAccounts',
     'parseBorrowInterests', 'parseMarginModifications', 'parseConversions', 'parseIncomes',
     'parseLiquidations', 'parseFundingRateHistories', 'parseLongShortRatioHistory', 'parseOpenInterestsHistory',
     'arraySlice',
@@ -5727,6 +5727,12 @@ export const JAVA_STRING_PARAM_POSITIONS = {
     'withdrawRequest': [0], 'withdrawWs': [0], 'handleMarginModeAndParams': [0], 'signEvmTransaction': [1], 'createSubAccount': [0], 'isLeveragedCurrency': [0], 'padHexToEven': [0], 'rlpEncodeBytes': [0],
     'mergeBalanceAccount': [1],
     'addKeyInArrayItems': [1],
+    'getListFromObjectValues': [1],
+    'filterByArray': [1],
+    'filterOutByArray': [1],
+    'filterByArrayPositions': [1],
+    'filterByArrayTickers': [1],
+    'filterByArrayADLRanks': [1],
 };
 // Fixed OrderType/OrderSide parameters of the base Exchange / PredictionExchange declarations: the ast printer declares them `String` (JAVA_NATIVE_PARAMETER_TYPES), like the posit...
 let _javaOrderStringPositions;
@@ -19275,11 +19281,48 @@ function h26j01RowListOf (printer, node) {
     const d = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
     return h26j01RowListType (printer, d) !== undefined ? d : undefined;
 }
+const h66ToArrayDictDecisions = new WeakMap ();
+function h66ToArrayDictRowListType (printer, declaration) {
+    if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name)
+        || declaration.type === undefined || (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) === 0
+        || typeof printer.javaPrimitiveCounterIndex !== 'function' || typeof printer.javaJsonBoxType !== 'function') {
+        return undefined;
+    }
+    if (!h66ToArrayDictDecisions.has (declaration)) {
+        let ok = false;
+        try {
+            const init = unwrapParens (declaration.initializer);
+            const checker = printer.getChecker ();
+            const type = checker.getTypeAtLocation (declaration.type);
+            const element = checker.isArrayType (type) ? checker.getTypeArguments (type)?.[0] : undefined;
+            const scope = enclosingFunction (declaration);
+            if (init !== undefined && isThisCall (init) && init.expression.name.text === 'toArray' && init.arguments.length === 1
+                && element !== undefined && printer.javaJsonBoxType (element) && scope !== undefined) {
+                const symbol = checker.getSymbolAtLocation (declaration.name);
+                const returnIsObject = ts.isMethodDeclaration (scope) && String (printer.printFunctionType (scope) ?? '').trim () === 'Object';
+                let nestedReads = 0;
+                ok = symbol !== undefined;
+                for (const n of identifierIndex (scope).get (declaration.name.text) ?? []) {
+                    if (!ok) { break; }
+                    if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
+                    const isObjReturn = returnIsObject && ts.isReturnStatement (n.parent) && n.parent.expression === n;
+                    ok = enclosingFunction (n) === scope && (isObjReturn || h26j01UseOk (printer, n));
+                    if (ts.isElementAccessExpression (n.parent) && n.parent.expression === n && ts.isElementAccessExpression (n.parent.parent) && n.parent.parent.expression === n.parent) {
+                        nestedReads++;
+                    }
+                }
+                ok = ok && nestedReads > 0;
+            }
+        } catch (e) { ok = false; }
+        h66ToArrayDictDecisions.set (declaration, ok);
+    }
+    return h66ToArrayDictDecisions.get (declaration) ? H26J01_ROW_TYPE : undefined;
+}
 export function installJavaH26j01MapRowLists (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printArrayPushCall !== 'function' || printer._javaH26j01MapRowListsPatched) { return; }
     printer._javaH26j01MapRowListsPatched = true;
-    publishJavaDeclaredLocalTypes (printer, (declaration) => h26j01RowListType (printer, declaration));
+    publishJavaDeclaredLocalTypes (printer, (declaration) => h26j01RowListType (printer, declaration) ?? h66ToArrayDictRowListType (printer, declaration));
     const upstream = printer.printVariableDeclarationList.bind (printer);
     printer.printVariableDeclarationList = function (node, identation) {
         const printed = upstream (node, identation);
@@ -19288,6 +19331,7 @@ export function installJavaH26j01MapRowLists (transpiler) {
         const iden = printer.getIden (identation);
         const name = printer.printNode (declaration.name, 0);
         if (h26j01RowListType (printer, declaration) !== undefined) { return `${iden}${H26J01_ROW_TYPE} ${name} = new java.util.ArrayList<java.util.Map<String, Object>>()`; }
+        if (h66ToArrayDictRowListType (printer, declaration) !== undefined) { return `${iden}${H26J01_ROW_TYPE} ${name} = ${printer.printNode (declaration.initializer, 0).trim ()}`; }
         // `const x = xs[i]` over such a list: the guarded `xs.get(i)` is statically the Map element
         const read = unwrapParens (declaration.initializer);
         if (read === undefined || !ts.isElementAccessExpression (read) || h26j01RowListOf (printer, read.expression) === undefined) { return printed; }

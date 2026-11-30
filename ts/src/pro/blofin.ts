@@ -830,7 +830,7 @@ export default class blofin extends blofinRest {
         const [ callerMethodNameOption, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         const isOHLCV = (channelName === 'candle');
-        const symbolsRaw = isOHLCV ? this.getListFromObjectValues (symbolsArray, 0) : symbolsArray;
+        const symbolsRaw = isOHLCV ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
         const symbols = this.marketSymbols (symbolsRaw, undefined, true, true);
         let firstMarket: Market = undefined;
         const firstSymbol = this.safeString (symbols, 0);
@@ -894,7 +894,7 @@ export default class blofin extends blofinRest {
         const isOHLCV = (channelName === 'candle');
         let symbols: string[] = [];
         if (isOHLCV) {
-            symbols = this.marketSymbols (this.getListFromObjectValues (symbolsArray, 0), undefined, false, true);
+            symbols = this.marketSymbols (this.getListFromArrayIndex (symbolsArray, 0), undefined, false, true);
         } else {
             symbols = this.marketSymbols (symbolsArray, undefined, false, true);
         }

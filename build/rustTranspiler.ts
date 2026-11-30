@@ -6724,10 +6724,12 @@ function singleCopySymbolListArgs(content: string): string {
     return lines.join('\n');
 }
 // Base collection helpers whose rows argument takes `impl Rows` (exchange_stubs.rs, and the generated getListFromObjectValues below): a `Value` / list / dict local is lent as `&x`...
-const RUST_ROWS_LENT_FNS = ['index_by', 'index_by_safe', 'group_by', 'sort_by', 'sort_by_t', 'array_slice', 'get_list_from_object_values', 'filter_by_array', 'filter_by_array_list', 'filter_by_array_dict'];
+const RUST_ROWS_LENT_FNS = ['index_by', 'index_by_safe', 'group_by', 'sort_by', 'sort_by_t', 'array_slice', 'get_list_from_object_values', 'get_list_from_array_index', 'filter_by_array', 'filter_by_array_list', 'filter_by_array_dict'];
 function lendCollectionRows(content: string): string {
-    content = content.replace(/fn get_list_from_object_values\(&self, mut objects: Value, (mut key: Value\) -> (?:Value|crate::value::List) \{\n\s*let mut newArray: crate::value::List = self\.to_array_t\()objects\);/,
+    content = content.replace(/fn get_list_from_object_values\(&self, mut objects: Value, ((?:mut )?key: (?:Value|&str|String)\) -> (?:Value|crate::value::List) \{\n\s*let (?:mut )?newArray: crate::value::List = self\.to_array_t\()objects\);/,
         (_m, mid) => `fn get_list_from_object_values(&self, objects: impl Rows, ${mid}Rows::rows(objects));`);
+    content = content.replace(/fn get_list_from_array_index\(&self, mut rows: Value, ((?:mut )?index: (?:Value|i64)\) -> (?:Value|crate::value::List) \{\n\s*let (?:mut )?newArray: crate::value::List = self\.to_array_t\()rows\);/,
+        (_m, mid) => `fn get_list_from_array_index(&self, rows: impl Rows, ${mid}Rows::rows(rows));`);
     const site = new RegExp(String.raw`\bself\.(?:parent\.)?(?:${RUST_ROWS_LENT_FNS.join('|')})\(([A-Za-z_]\w*)\.clone\(\)(?=,)`, 'g');
     return content.replace(site, (m, x, off) => {
         if (x === 'self') return m;

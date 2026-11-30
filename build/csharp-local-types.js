@@ -667,7 +667,7 @@ export const CSHARP_COLLECTION_RETURN_METHODS = {
     'checkProxySettings': 'List<object>', 'checkWsProxySettings': 'List<object>', 'convertTradingViewToOHLCV': 'List<object>', 'customHandleMarginModeAndParams': 'List<object>',
     'customParseBidAsk': 'List<object>', 'eventsList': 'List<object>', 'expandGroupRows': 'List<object>', 'extractTypeFromDelta': 'List<object>',
     'fetchOrderRequest': 'List<object>', 'filterTransfersByType': 'List<object>', 'findMessageHashes': 'List<object>', 'getActiveSymbols': 'List<object>',
-    'getBybitType': 'List<object>', 'getDedicatedNetworkId': 'List<object>', 'getInstType': 'List<object>', 'getListFromObjectValues': 'List<object>',
+    'getBybitType': 'List<object>', 'getDedicatedNetworkId': 'List<object>', 'getInstType': 'List<object>', 'getListFromObjectValues': 'List<object>', 'getListFromArrayIndex': 'List<object>',
     'getMarginMode': 'List<object>', 'getMessageHashesForTickersUnsubscription': 'List<object>', 'getOrderChannelAndMessageHash': 'List<object>', 'getV5LinearChannelAndMessageHash': 'List<object>',
     // the generated-BaseMethods tuple handlers: every return path is an array literal (handleMarginModeAndParams's single return is the now-list-typed handleOptionAndParams), so namin...
     'handleMarginModeAndParams': 'List<object>', 'handleMarketTypeAndParams': 'List<object>', 'handleOptionAndParams': 'List<object>',

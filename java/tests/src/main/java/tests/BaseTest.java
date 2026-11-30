@@ -129,7 +129,7 @@ public class BaseTest {
     }
 
     public static Object getValue(Object a, Object b) {
-        return Helpers.GetValue(a, b);
+        return TestHelpers.GetValue(a, b);
     }
 
     public static boolean inOp(Object a, Object b) {
