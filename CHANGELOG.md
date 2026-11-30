@@ -1,3 +1,55 @@
+<a id="v4.5.95"></a>
+# [v4.5.95](https://github.com/ccxt/ccxt/releases/tag/v4.5.95) - 2026-11-30
+
+## What's Changed
+* feat(blofin): add fetchMarketLeverageTiers by [@AresArtemius](https://github.com/AresArtemius) in [#31323](https://github.com/ccxt/ccxt/pull/31323)
+* feat(apex): add fetchFundingRate and fetchFundingRates by [@anishgurjar](https://github.com/anishgurjar) in [#31316](https://github.com/ccxt/ccxt/pull/31316)
+* fix(toobit): correct the spot triggerPrice and symbolRequired features by [@rayBastard](https://github.com/rayBastard) in [#31324](https://github.com/ccxt/ccxt/pull/31324)
+* feat(blofin): add editOrder by [@AresArtemius](https://github.com/AresArtemius) in [#31306](https://github.com/ccxt/ccxt/pull/31306)
+* chore(deps): bump rustls from 0.23.45 to 0.23.46 in /examples/rust/comparison-ccxt-binance-rs by [@dependabot](https://github.com/dependabot)[bot] in [#31329](https://github.com/ccxt/ccxt/pull/31329)
+* fix(c#): randomBytes fix  by [@ttodua](https://github.com/ttodua) in [#31333](https://github.com/ccxt/ccxt/pull/31333)
+* fix(interactivebrokers): string list transpilation by [@ttodua](https://github.com/ttodua) in [#31330](https://github.com/ccxt/ccxt/pull/31330)
+* fix(hyperliquid): parse the scheduledCancel order status as canceled by [@artofbitcoin](https://github.com/artofbitcoin) in [#31346](https://github.com/ccxt/ccxt/pull/31346)
+* fix(mercado): fetchMyTrades fee read fee_rate as the fee cost by [@Amadeus-22](https://github.com/Amadeus-22) in [#31340](https://github.com/ccxt/ccxt/pull/31340)
+* bitfinex error mapping by [@ndubel](https://github.com/ndubel) in [#31337](https://github.com/ccxt/ccxt/pull/31337)
+* chore(deps): bump undici and ccxt in /mcp by [@dependabot](https://github.com/dependabot)[bot] in [#31328](https://github.com/ccxt/ccxt/pull/31328)
+* chore(java): windows build support by [@ttodua](https://github.com/ttodua) in [#31305](https://github.com/ccxt/ccxt/pull/31305)
+* fix(go): request override by [@ttodua](https://github.com/ttodua) in [#31338](https://github.com/ccxt/ccxt/pull/31338)
+* fix(php): take string lengths with the strlen idiom by [@AresArtemius](https://github.com/AresArtemius) in [#31335](https://github.com/ccxt/ccxt/pull/31335)
+* chore: decert mexc by [@carlosmiei](https://github.com/carlosmiei) in [#31347](https://github.com/ccxt/ccxt/pull/31347)
+* feat(blofin): edit trigger and tpsl orders by [@AresArtemius](https://github.com/AresArtemius) in [#31334](https://github.com/ccxt/ccxt/pull/31334)
+* chore(deps): bump zod from 3.25.76 to 4.6.7 in /mcp by [@dependabot](https://github.com/dependabot)[bot] in [#31327](https://github.com/ccxt/ccxt/pull/31327)
+* fix: java cli .json read by [@ttodua](https://github.com/ttodua) in [#31348](https://github.com/ccxt/ccxt/pull/31348)
+* chore: add bithumb banner by [@carlosmiei](https://github.com/carlosmiei) in [#31372](https://github.com/ccxt/ccxt/pull/31372)
+* chore: update bithumb banner by [@carlosmiei](https://github.com/carlosmiei) in [#31373](https://github.com/ccxt/ccxt/pull/31373)
+* chore: rearrange banners by [@carlosmiei](https://github.com/carlosmiei) in [#31374](https://github.com/ccxt/ccxt/pull/31374)
+* chore: Pop up bithumb by [@carlosmiei](https://github.com/carlosmiei) in [#31376](https://github.com/ccxt/ccxt/pull/31376)
+* feat(bullish): add unWatch methods by [@yzh-pelle](https://github.com/yzh-pelle) in [#31375](https://github.com/ccxt/ccxt/pull/31375)
+* fix(java): use request routing by [@ttodua](https://github.com/ttodua) in [#31353](https://github.com/ccxt/ccxt/pull/31353)
+* feat(hyperliquid): add trailing stop orders by [@carlosmiei](https://github.com/carlosmiei) in [#31377](https://github.com/ccxt/ccxt/pull/31377)
+* feat(hyperliquid): add priorityFees support by [@carlosmiei](https://github.com/carlosmiei) in [#31379](https://github.com/ccxt/ccxt/pull/31379)
+* feat(hyperliquid): add fetchLeverage/fetchLeverageTiers/fetchAccounts by [@carlosmiei](https://github.com/carlosmiei) in [#31380](https://github.com/ccxt/ccxt/pull/31380)
+* bitvavo error mapping by [@ndubel](https://github.com/ndubel) in [#31383](https://github.com/ccxt/ccxt/pull/31383)
+* fix(hyperliquid): send the unified PO time in force as Alo by [@artofbitcoin](https://github.com/artofbitcoin) in [#31392](https://github.com/ccxt/ccxt/pull/31392)
+* feat(docs): send docs.ccxt.com web and product analytics to PostHog by [@pcriadoperez](https://github.com/pcriadoperez) in [#31389](https://github.com/ccxt/ccxt/pull/31389)
+* fix(build): preserve C# unsubscribe acknowledgements by [@Grivn](https://github.com/Grivn) in [#30976](https://github.com/ccxt/ccxt/pull/30976)
+* feat(docs): add mcp privacy and terms by [@carlosmiei](https://github.com/carlosmiei) in [#31420](https://github.com/ccxt/ccxt/pull/31420)
+* chore(deps): bump undici and ccxt in /docs/playground by [@dependabot](https://github.com/dependabot)[bot] in [#31419](https://github.com/ccxt/ccxt/pull/31419)
+* fix(lighter): dedupe watchTrades cache by trade id  by [@carlosmiei](https://github.com/carlosmiei) in [#31421](https://github.com/ccxt/ccxt/pull/31421)
+* fix(cs): clamp negative timeout in BaseExchange.delay by [@carlotestor](https://github.com/carlotestor) in [#31343](https://github.com/ccxt/ccxt/pull/31343)
+* fix(whitebit): skip replayed trades in watchTrades by [@carlotestor](https://github.com/carlotestor) in [#31397](https://github.com/ccxt/ccxt/pull/31397)
+* fix(backpack): fetchOpenInterest returns base amount as openInterestValue by [@takinanton](https://github.com/takinanton) in [#31404](https://github.com/ccxt/ccxt/pull/31404)
+
+## New Contributors
+* [@artofbitcoin](https://github.com/artofbitcoin) made their first contribution in [#31346](https://github.com/ccxt/ccxt/pull/31346)
+* [@Amadeus-22](https://github.com/Amadeus-22) made their first contribution in [#31340](https://github.com/ccxt/ccxt/pull/31340)
+* [@takinanton](https://github.com/takinanton) made their first contribution in [#31404](https://github.com/ccxt/ccxt/pull/31404)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95
+
+[Changes][v4.5.95]
+
+
 <a id="v4.5.94"></a>
 # [v4.5.94](https://github.com/ccxt/ccxt/releases/tag/v4.5.94) - 2026-11-23
 
@@ -14876,6 +14928,7 @@
 [Changes][4.3.22]
 
 
+[v4.5.95]: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95
 [v4.5.94]: https://github.com/ccxt/ccxt/compare/v4.5.93...v4.5.94
 [v4.5.93]: https://github.com/ccxt/ccxt/compare/v4.5.92...v4.5.93
 [v4.5.92]: https://github.com/ccxt/ccxt/compare/v4.5.91...v4.5.92
