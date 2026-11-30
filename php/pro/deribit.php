@@ -989,7 +989,7 @@ class deribit extends \ccxt\async\deribit {
         $rawSubscriptions = array();
         $messageHashes = array();
         $isOHLCV = ($channelName === 'chart.trades');
-        $symbols = $isOHLCV ? $this->get_list_from_object_values($symbolsArray, 0) : $symbolsArray;
+        $symbols = $isOHLCV ? $this->get_list_from_array_index($symbolsArray, 0) : $symbolsArray;
         $marketSymbols = $this->market_symbols($symbols, null, false);
         if ($symbolsArray === null) {
             throw new ArgumentsRequired($this->id . ' watchMultipleWrapper() symbolsArray is required');

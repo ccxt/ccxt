@@ -3550,21 +3550,14 @@ class cryptocom extends Exchange {
             $returnString .= $this->json($object);
             return $returnString;
         }
-        $paramsKeys = null;
-        if ((gettype($object) === 'array' && array_keys($object) === array_keys(array_keys($object)))) {
-            $paramsKeys = $object;
-        } else {
-            $objectDict = $this->extend(array(), $object);
-            $objectKeys = is_array($objectDict) ? array_keys($objectDict) : array();
-            $paramsKeys = $this->sort($objectKeys);
-        }
-        for ($i = 0; $i < count(($paramsKeys)); $i++) {
+        $objectDict = $this->extend(array(), $object);
+        $objectKeys = is_array($objectDict) ? array_keys($objectDict) : array();
+        $paramsKeys = $this->sort($objectKeys);
+        for ($i = 0; $i < count($paramsKeys); $i++) {
             $key = $this->safe_string($paramsKeys, $i, '');
             $returnString .= $key;
-            $value = $object[$key];
-            if ($value === 'null') {
-                $returnString .= 'null';
-            } elseif ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
+            $value = $objectDict[$key];
+            if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
                 for ($j = 0; $j < count($value); $j++) {
                     $itemString = $this->safe_string($value, $j, '');
                     if ($itemString !== '') {
@@ -3573,11 +3566,20 @@ class cryptocom extends Exchange {
                         $returnString .= $this->params_to_string($value[$j], $depth + 1);
                     }
                 }
-            } elseif (gettype($value) === 'string') {
-                $valueString = $this->safe_string($object, $key, '');
-                $returnString .= $valueString;
             } else {
-                $returnString .= $this->json($value);
+                $valueString = $this->safe_string($objectDict, $key);
+                if ($valueString !== null) {
+                    if ($valueString === 'null') {
+                        $returnString .= 'null';
+                    } else {
+                        $returnString .= $valueString;
+                    }
+                } else {
+                    $jsonValue = $this->json($value);
+                    if ($jsonValue !== '""') {
+                        $returnString .= $jsonValue;
+                    }
+                }
             }
         }
         return $returnString;

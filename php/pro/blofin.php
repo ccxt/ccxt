@@ -909,7 +909,7 @@ class blofin extends \ccxt\async\blofin {
         list($callerMethodNameOption, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', $callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         $isOHLCV = ($channelName === 'candle');
-        $symbolsRaw = $isOHLCV ? $this->get_list_from_object_values($symbolsArray, 0) : $symbolsArray;
+        $symbolsRaw = $isOHLCV ? $this->get_list_from_array_index($symbolsArray, 0) : $symbolsArray;
         $symbols = $this->market_symbols($symbolsRaw, null, true, true);
         $firstMarket = null;
         $firstSymbol = $this->safe_string($symbols, 0);
@@ -977,7 +977,7 @@ class blofin extends \ccxt\async\blofin {
         $isOHLCV = ($channelName === 'candle');
         $symbols = array();
         if ($isOHLCV) {
-            $symbols = $this->market_symbols($this->get_list_from_object_values($symbolsArray, 0), null, false, true);
+            $symbols = $this->market_symbols($this->get_list_from_array_index($symbolsArray, 0), null, false, true);
         } else {
             $symbols = $this->market_symbols($symbolsArray, null, false, true);
         }

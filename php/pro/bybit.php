@@ -812,7 +812,7 @@ class bybit extends \ccxt\async\bybit {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->get_list_from_object_values($symbolsAndTimeframes, 0);
+        $symbols = $this->get_list_from_array_index($symbolsAndTimeframes, 0);
         $marketSymbols = $this->market_symbols($symbols, null, false, true, true);
         $firstSymbol = $marketSymbols[0];
         $url = Async\await($this->get_url_by_market_type($firstSymbol, false, 'watchOHLCVForSymbols', $params));
@@ -855,7 +855,7 @@ class bybit extends \ccxt\async\bybit {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->get_list_from_object_values($symbolsAndTimeframes, 0);
+        $symbols = $this->get_list_from_array_index($symbolsAndTimeframes, 0);
         $marketSymbols = $this->market_symbols($symbols, null, false, true, true);
         $firstSymbol = $marketSymbols[0];
         $url = Async\await($this->get_url_by_market_type($firstSymbol, false, 'watchOHLCVForSymbols', $params));

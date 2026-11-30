@@ -1852,7 +1852,7 @@ class binance extends \ccxt\async\binance {
             return $this->create_ohlcv_object($stockSymbol, $stockTimeframe, $stockFiltered);
         }
         list($klineType, $paramsChannel) = $this->handle_param_string_2($paramsStock, 'channel', 'name', 'kline');
-        $symbols = $this->get_list_from_object_values($symbolsAndTimeframes, 0);
+        $symbols = $this->get_list_from_array_index($symbolsAndTimeframes, 0);
         $marketSymbols = $this->market_symbols($symbols, null, false, false, true);
         $firstMarket = $this->market($marketSymbols[0]);
         $type = $this->safe_string($firstMarket, 'type', '');
@@ -1938,7 +1938,7 @@ class binance extends \ccxt\async\binance {
             Async\await($this->load_markets());
         }
         list($klineType, $paramsChannel) = $this->handle_param_string_2($params, 'channel', 'name', 'kline');
-        $symbols = $this->get_list_from_object_values($symbolsAndTimeframes, 0);
+        $symbols = $this->get_list_from_array_index($symbolsAndTimeframes, 0);
         $marketSymbols = $this->market_symbols($symbols, null, false, false, true);
         $firstMarket = $this->market($marketSymbols[0]);
         $type = $this->safe_string($firstMarket, 'type', '');

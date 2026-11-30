@@ -7043,11 +7043,20 @@ class BaseExchange {
         );
     }
 
-    public function get_list_from_object_values(mixed $objects, int|string $key) {
+    public function get_list_from_object_values(mixed $objects, string $key) {
         $newArray = $this->to_array($objects);
         $results = array();
         for ($i = 0; $i < count($newArray); $i++) {
             $results[] = $newArray[$i][$key];
+        }
+        return $results;
+    }
+
+    public function get_list_from_array_index(array $rows, int $index) {
+        $newArray = $this->to_array($rows);
+        $results = array();
+        for ($i = 0; $i < count($newArray); $i++) {
+            $results[] = $this->safe_string($newArray[$i], $index, '');
         }
         return $results;
     }
@@ -7072,7 +7081,7 @@ class BaseExchange {
         return $this->get_list_from_object_values($filteredMarkets, 'symbol');
     }
 
-    public function filter_by_array(mixed $objects, int|string $key, mixed $values = null, $indexed = true) {
+    public function filter_by_array(mixed $objects, string $key, mixed $values = null, $indexed = true) {
         $objectsValue = $this->to_array($objects);
         // return all of them if no values were passed
         if (($values === null) || ($values === null) || ($values === false) || ($values === '')) {
@@ -7096,7 +7105,7 @@ class BaseExchange {
         return $results;
     }
 
-    public function filter_out_by_array(mixed $objects, int|string $key, mixed $values = null, $indexed = true) {
+    public function filter_out_by_array(mixed $objects, string $key, mixed $values = null, $indexed = true) {
         $objectsValue = $this->to_array($objects);
         // return all of them if no values were passed
         if (($values === null) || ($values === null) || ($values === false) || ($values === '')) {
@@ -8991,7 +9000,7 @@ class BaseExchange {
         }
     }
 
-    public function filter_by_array_positions(mixed $objects, int|string $key, mixed $values = null) {
+    public function filter_by_array_positions(mixed $objects, string $key, mixed $values = null) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a list of positions
@@ -8999,7 +9008,7 @@ class BaseExchange {
         return $this->to_array($this->filter_by_array($objects, $key, $values, false));
     }
 
-    public function filter_by_array_tickers(mixed $objects, int|string $key, mixed $values = null) {
+    public function filter_by_array_tickers(mixed $objects, string $key, mixed $values = null) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a dictionary of tickers
@@ -9007,7 +9016,7 @@ class BaseExchange {
         return $this->index_by($this->filter_by_array($objects, $key, $values, false), $key);
     }
 
-    public function filter_by_array_adl_ranks(mixed $objects, int|string $key, mixed $values = null, $indexed = true) {
+    public function filter_by_array_adl_ranks(mixed $objects, string $key, mixed $values = null, $indexed = true) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a list of ADL Ranks
