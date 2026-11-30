@@ -587546,7 +587546,6 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         let messageHash = undefined;
         let channel = undefined;
-        let trades = undefined;
         let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -587590,7 +587589,7 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
         const subscriptionParams = {
             'isV5': isV5Linear
         };
-        trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
         if (trades === undefined) {
             throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' watchMyTrades() trades is required');
         }
@@ -596352,9 +596351,7 @@ class krakenfutures extends _krakenfutures_js__rspack_import_0/* ["default"] */.
                 client.resolve(orders, messageHash + ':' + symbol);
             } else {
                 const trade = this.parseWsTrade(order);
-                if (previousOrder['trades'] === undefined) {
-                    previousOrder['trades'] = [];
-                }
+                previousOrder['trades'] = this.safeList(previousOrder, 'trades', []);
                 previousOrder['trades'].push(trade);
                 previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                 let totalCost = '0';
@@ -596376,13 +596373,11 @@ class krakenfutures extends _krakenfutures_js__rspack_import_0/* ["default"] */.
                 const prevAmountString = this.safeString(previousOrder, 'amount');
                 const remaining = _base_Precise_js__rspack_import_2/* .Precise.stringSub */.Y.stringSub(prevAmountString, totalFilled);
                 previousOrder['remaining'] = remaining;
-                if (previousOrder['fee'] === undefined) {
-                    previousOrder['fee'] = {
-                        'rate': undefined,
-                        'cost': '0',
-                        'currency': this.numberToString(this.safeString(trade['fee'], 'currency'))
-                    };
-                }
+                previousOrder['fee'] = this.safeDict(previousOrder, 'fee', {
+                    'rate': undefined,
+                    'cost': '0',
+                    'currency': this.numberToString(this.safeString(trade['fee'], 'currency'))
+                });
                 const previousFee = this.safeDict(previousOrder, 'fee', {});
                 if (this.safeString(previousFee, 'cost') !== undefined && this.safeNumber(trade['fee'], 'cost') !== undefined) {
                     const stringOrderCost = this.numberToString(previousFee['cost']);
@@ -605459,7 +605454,7 @@ class mexc extends _mexc_js__rspack_import_0/* ["default"] */.A {
         for(let j = 0; j < trades.length; j++){
             let parsedTrade;
             if (this.safeBool(market, 'spot', false)) {
-                parsedTrade = this.parseWsTrade(trades[j], market);
+                parsedTrade = this.parseWsTrade(this.safeDict(trades, j), market);
             } else {
                 parsedTrade = this.parseTrade(this.safeDict(trades, j, {}), market);
             }
@@ -609351,7 +609346,7 @@ class nado extends _nado_js__rspack_import_0/* ["default"] */.A {
         const stream = {
             'type': streamType
         };
-        if (market !== undefined) {
+        if (this.safeString(market, 'id') !== undefined) {
             stream['product_id'] = this.parseToInt(this.safeString(market, 'id'));
         }
         const request = {
@@ -622955,9 +622950,7 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                         marketIds.push(marketId);
                         continue;
                     }
-                    if (previousOrder['trades'] === undefined) {
-                        previousOrder['trades'] = [];
-                    }
+                    previousOrder['trades'] = this.safeList(previousOrder, 'trades', []);
                     previousOrder['trades'].push(trade);
                     previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                     let totalCost = '0';
@@ -622986,13 +622979,11 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                             previousOrder['remaining'] = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringSub */.Y.stringSub(previousOrderAmount, previousOrderFilled));
                         }
                     }
-                    if (previousOrder['fee'] === undefined) {
-                        previousOrder['fee'] = {
-                            'rate': undefined,
-                            'cost': 0,
-                            'currency': this.safeString(trade['fee'], 'currency')
-                        };
-                    }
+                    previousOrder['fee'] = this.safeDict(previousOrder, 'fee', {
+                        'rate': undefined,
+                        'cost': 0,
+                        'currency': this.safeString(trade['fee'], 'currency')
+                    });
                     if (this.safeString(previousOrder['fee'], 'cost') !== undefined && this.safeNumber(trade['fee'], 'cost') !== undefined) {
                         const stringOrderCost = this.safeString(previousOrder['fee'], 'cost');
                         const stringTradeCost = this.numberToString(this.safeNumber(trade['fee'], 'cost'));
@@ -626076,8 +626067,9 @@ class upbit extends _upbit_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         let symbolsNormalized = this.symbols;
-        if (symbols !== undefined) {
-            symbolsNormalized = this.marketSymbols(symbols);
+        const requestedSymbols = this.marketSymbols(symbols);
+        if (requestedSymbols !== undefined) {
+            symbolsNormalized = requestedSymbols;
         }
         const marketIds = this.marketIds(symbolsNormalized);
         const url = this.implodeParams(this.safeString(this.urls['api'], 'ws'), {

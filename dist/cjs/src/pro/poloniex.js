@@ -1021,9 +1021,7 @@ class poloniex extends poloniex$1["default"] {
                         marketIds.push(marketId);
                         continue;
                     }
-                    if (previousOrder['trades'] === undefined) {
-                        previousOrder['trades'] = [];
-                    }
+                    previousOrder['trades'] = this.safeList(previousOrder, 'trades', []);
                     previousOrder['trades'].push(trade);
                     previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                     let totalCost = '0';
@@ -1052,13 +1050,11 @@ class poloniex extends poloniex$1["default"] {
                             previousOrder['remaining'] = this.parseNumber(Precise["default"].stringSub(previousOrderAmount, previousOrderFilled));
                         }
                     }
-                    if (previousOrder['fee'] === undefined) {
-                        previousOrder['fee'] = {
-                            'rate': undefined,
-                            'cost': 0,
-                            'currency': this.safeString(trade['fee'], 'currency'),
-                        };
-                    }
+                    previousOrder['fee'] = this.safeDict(previousOrder, 'fee', {
+                        'rate': undefined,
+                        'cost': 0,
+                        'currency': this.safeString(trade['fee'], 'currency'),
+                    });
                     if ((this.safeString(previousOrder['fee'], 'cost') !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
                         const stringOrderCost = this.safeString(previousOrder['fee'], 'cost');
                         const stringTradeCost = this.numberToString(this.safeNumber(trade['fee'], 'cost'));

@@ -991,7 +991,7 @@ class nado extends nado$1["default"] {
         const stream = {
             'type': streamType,
         };
-        if (market !== undefined) {
+        if (this.safeString(market, 'id') !== undefined) {
             stream['product_id'] = this.parseToInt(this.safeString(market, 'id'));
         }
         const request = {

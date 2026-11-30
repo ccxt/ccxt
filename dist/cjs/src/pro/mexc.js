@@ -1108,7 +1108,7 @@ class mexc extends mexc$1["default"] {
         for (let j = 0; j < trades.length; j++) {
             let parsedTrade;
             if (this.safeBool(market, 'spot', false)) {
-                parsedTrade = this.parseWsTrade(trades[j], market);
+                parsedTrade = this.parseWsTrade(this.safeDict(trades, j), market);
             }
             else {
                 parsedTrade = this.parseTrade(this.safeDict(trades, j, {}), market);

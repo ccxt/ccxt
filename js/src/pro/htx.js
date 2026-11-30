@@ -885,7 +885,6 @@ export default class htx extends htxRest {
         let market = undefined;
         let messageHash = undefined;
         let channel = undefined;
-        let trades = undefined;
         let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -929,7 +928,7 @@ export default class htx extends htxRest {
         const subscriptionParams = {
             'isV5': isV5Linear,
         };
-        trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
         if (trades === undefined) {
             throw new ArgumentsRequired(this.id + ' watchMyTrades() trades is required');
         }

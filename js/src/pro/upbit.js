@@ -42,8 +42,9 @@ export default class upbit extends upbitRest {
             await this.loadMarkets();
         }
         let symbolsNormalized = this.symbols;
-        if (symbols !== undefined) {
-            symbolsNormalized = this.marketSymbols(symbols);
+        const requestedSymbols = this.marketSymbols(symbols);
+        if (requestedSymbols !== undefined) {
+            symbolsNormalized = requestedSymbols;
         }
         const marketIds = this.marketIds(symbolsNormalized);
         const url = this.implodeParams(this.safeString(this.urls['api'], 'ws'), {

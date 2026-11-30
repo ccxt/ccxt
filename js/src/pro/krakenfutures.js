@@ -782,9 +782,7 @@ export default class krakenfutures extends krakenfuturesRest {
             }
             else {
                 const trade = this.parseWsTrade(order);
-                if (previousOrder['trades'] === undefined) {
-                    previousOrder['trades'] = [];
-                }
+                previousOrder['trades'] = this.safeList(previousOrder, 'trades', []);
                 previousOrder['trades'].push(trade);
                 previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                 let totalCost = '0';
@@ -806,13 +804,11 @@ export default class krakenfutures extends krakenfuturesRest {
                 const prevAmountString = this.safeString(previousOrder, 'amount');
                 const remaining = Precise.stringSub(prevAmountString, totalFilled);
                 previousOrder['remaining'] = remaining;
-                if (previousOrder['fee'] === undefined) {
-                    previousOrder['fee'] = {
-                        'rate': undefined,
-                        'cost': '0',
-                        'currency': this.numberToString(this.safeString(trade['fee'], 'currency')),
-                    };
-                }
+                previousOrder['fee'] = this.safeDict(previousOrder, 'fee', {
+                    'rate': undefined,
+                    'cost': '0',
+                    'currency': this.numberToString(this.safeString(trade['fee'], 'currency')),
+                });
                 const previousFee = this.safeDict(previousOrder, 'fee', {});
                 if ((this.safeString(previousFee, 'cost') !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
                     const stringOrderCost = this.numberToString(previousFee['cost']);

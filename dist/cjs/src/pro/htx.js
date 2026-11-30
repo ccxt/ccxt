@@ -884,7 +884,6 @@ class htx extends htx$1["default"] {
         let market = undefined;
         let messageHash = undefined;
         let channel = undefined;
-        let trades = undefined;
         let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -928,7 +927,7 @@ class htx extends htx$1["default"] {
         const subscriptionParams = {
             'isV5': isV5Linear,
         };
-        trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
         if (trades === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' watchMyTrades() trades is required');
         }
