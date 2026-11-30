@@ -2921,16 +2921,14 @@ class lbank(Exchange, ImplicitAPI):
             sign = ''
             if signatureMethod == 'RSA':
                 cacheSecretAsPem = self.safe_bool(self.options, 'cacheSecretAsPem', True)
+                cachedPem = self.safe_string(self.options, 'pem')
                 pem = None
-                if cacheSecretAsPem:
-                    cachedPem = self.safe_string(self.options, 'pem')
-                    if cachedPem is None:
-                        pem = self.convert_secret_to_pem(self.encode(self.secret))
-                        self.options['pem'] = pem
-                    else:
-                        pem = cachedPem
+                if cacheSecretAsPem and (cachedPem is not None):
+                    pem = cachedPem
                 else:
-                    pem = self.convert_secret_to_pem(self.encode(self.secret))
+                    pem = self.convert_secret_to_pem(self.secret)
+                    if cacheSecretAsPem:
+                        self.options['pem'] = pem
                 sign = self.rsa(uppercaseHash, pem, 'sha256')
             elif signatureMethod == 'HmacSHA256':
                 sign = self.hmac(self.encode(uppercaseHash), self.encode(self.secret), hashlib.sha256)
@@ -2945,14 +2943,14 @@ class lbank(Exchange, ImplicitAPI):
             return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def convert_secret_to_pem(self, secret: object) -> str:
+    def convert_secret_to_pem(self, secret: str) -> str:
         secretLength = len(secret) - 0
         fullLines = self.parse_to_int(secretLength / 64)
         pem = "-----BEGIN PRIVATE KEY-----\n"  # eslint-disable-line
         for i in range(0, fullLines + 1):
             start = i * 64
             end = self.sum(start, 64)
-            pem += self.secret[start:end] + "\n"  # eslint-disable-line
+            pem += secret[start:end] + "\n"  # eslint-disable-line
         return pem + '-----END PRIVATE KEY-----'
 
     def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
