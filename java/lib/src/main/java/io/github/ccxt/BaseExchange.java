@@ -522,6 +522,22 @@ public class BaseExchange {
         CompletableFuture<?> call(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params);
     }
 
+    /** Cursor-paged methods passed by reference; S is the symbol slot's type (a String or a symbol list). */
+    @FunctionalInterface
+    public interface CursorEndpoint<S> {
+        CompletableFuture<?> call(S symbol, Long since, Long limit, Map<String, Object> params);
+    }
+
+    @FunctionalInterface
+    public interface CursorTimeframeEndpoint<S> {
+        CompletableFuture<?> call(S symbol, String timeframe, Long since, Long limit, Map<String, Object> params);
+    }
+
+    @FunctionalInterface
+    public interface CursorSymbolEndpoint<S> {
+        CompletableFuture<?> call(S symbol, Map<String, Object> params);
+    }
+
     public ProxyCallback httpsProxyCallback = null;
     public ProxyCallback https_proxy_callback = null;
     public ProxyCallback proxyUrlCallback = null;
@@ -12079,12 +12095,12 @@ public Map<String, Object> describe()
 
     // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
     // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    public CompletableFuture<Object> fetchPaginatedCallCursor(Object method, Object symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest)
+    public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallCursorCore(method, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest));
+        return BaseExchange.supplyAsync(() -> this.fetchPaginatedCallCursorCore(method, methodEndpoint, methodTimeframeEndpoint, methodSymbolEndpoint, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest));
     }
 
-    private Object fetchPaginatedCallCursorCore(Object method, Object symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest)
+    private <S> Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, Long since, Long limit, Map<String, Object> parameters, String cursorReceived, String cursorSent, Long cursorIncrement, Long maxEntriesPerRequest)
     {
 
         Long maxCalls = 10L;
@@ -12122,7 +12138,7 @@ public Map<String, Object> describe()
                     response = (this.fetchAccounts(paramsOmitted)).join();
                 } else if (java.util.Objects.equals(method, "getLeverageTiersPaginated") || java.util.Objects.equals(method, "fetchPositions"))
                 {
-                    response = ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, paramsOmitted })).join();
+                    response = (methodSymbolEndpoint.call(symbol, paramsOmitted)).join();
                 } else if (java.util.Objects.equals(method, "fetchOpenInterestHistory"))
                 {
                     if (!(symbol instanceof String))
@@ -12133,10 +12149,10 @@ public Map<String, Object> describe()
                     {
                         throw new ArgumentsRequired((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;
                     }
-                    response = ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted })).join();
+                    response = (methodTimeframeEndpoint.call(symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted)).join();
                 } else
                 {
-                    response = ((CompletableFuture<Object>)Helpers.callDynamically(this, method, new Object[] { symbol, since, maxEntriesPerRequestOption, paramsOmitted })).join();
+                    response = (methodEndpoint.call(symbol, since, maxEntriesPerRequestOption, paramsOmitted)).join();
                 }
                 errors = 0;
                 if (java.util.Objects.equals(response, null))

@@ -78,6 +78,13 @@ export default class toobit extends toobitRest {
     }
 
     override handleListMessage (client: Client, message: List) {
+        for (let i = 0; i < message.length; i++) {
+            // a non-object element reads as {}, which carries no event name and is ignored
+            this.handleListItem (client, this.safeDict (message, i, {}));
+        }
+    }
+
+    handleListItem (client: Client, item: Dict): void {
         // private streams
         const methods: Dict = {
             'trade': this.handleTrades,
@@ -92,13 +99,10 @@ export default class toobit extends toobitRest {
             'ticketInfo': this.handleMyTrade,
             'outboundContractPositionInfo': this.handlePositions,
         };
-        for (let i = 0; i < message.length; i++) {
-            const item = message[i];
-            const event = this.safeString (item, 'e');
-            const method = this.safeValue (methods, event);
-            if (method !== undefined) {
-                method.call (this, client, item);
-            }
+        const event = this.safeString (item, 'e');
+        const method = this.safeValue (methods, event);
+        if (method !== undefined) {
+            method.call (this, client, item);
         }
     }
 

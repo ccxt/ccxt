@@ -17851,6 +17851,7 @@ export function installJavaTypedBaseFields (transpiler) {
         const printed = upstreamCoreParams (node);
         const kind = javaPagedEndpointParam (node?.parameters?.[0]);
         if (kind === undefined || !printed.startsWith ('Object method, ')) { return printed; }
+        if (kind === 'cursor') { return printed.startsWith ('Object method, Object symbol, ') ? `Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, ${printed.slice (30)}` : printed; }
         return `Object method, PagedEndpoint methodEndpoint, ${kind === 'timeframe' ? 'TimeframeEndpoint methodTimeframeEndpoint, ' : ''}${printed.slice (15)}`;
     };
     const upstreamStash = printer.javaStashAsyncCore.bind (printer);
@@ -17869,7 +17870,7 @@ export function installJavaTypedBaseFields (transpiler) {
         let extra;
         if (arg.kind === ts.SyntaxKind.StringLiteral && /^[A-Za-z_]\w*$/.test (arg.text)) {
             const reference = `this::${arg.text}`;
-            extra = kind === 'paged' ? [ reference ] : (javaPagedTargetTakesTimeframe (call, arg.text) ? [ 'null', reference ] : [ reference, 'null' ]);
+            extra = kind === 'cursor' ? javaCursorEndpointArguments (call, arg.text, reference) : (kind === 'paged' ? [ reference ] : (javaPagedTargetTakesTimeframe (call, arg.text) ? [ 'null', reference ] : [ reference, 'null' ]));
         } else if (arg.kind === ts.SyntaxKind.Identifier && javaPagedEndpointParam (printer.javaDeclarationOfIdentifier (arg)) === kind) {
             extra = JAVA_PAGED_ENDPOINT_FORWARD[kind];
         }
@@ -17883,14 +17884,51 @@ export function installJavaTypedBaseFields (transpiler) {
         const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
         const count = node?.arguments?.length;
         const kind = key?.kind === ts.SyntaxKind.Identifier && !node.arguments.some ((a) => ts.isSpreadElement (a)) ? javaPagedEndpointParam (printer.javaDeclarationOfIdentifier (key)) : undefined;
-        if (kind !== undefined && (count === 4 || (count === 5 && kind === 'timeframe'))) {
-            return `${count === 4 ? 'methodEndpoint' : 'methodTimeframeEndpoint'}.call(${node.arguments.map ((a) => printer.printNode (a, identation).trimStart ()).join (', ')})`;
+        if (kind !== undefined && (count === 4 || (count === 5 && kind !== 'paged') || (count === 2 && kind === 'cursor'))) {
+            return `${count === 4 ? 'methodEndpoint' : (count === 5 ? 'methodTimeframeEndpoint' : 'methodSymbolEndpoint')}.call(${node.arguments.map ((a) => printer.printNode (a, identation).trimStart ()).join (', ')})`;
         }
         return upstreamPagedDynamic (node, identation);
     };
+    // fetchPaginatedCallCursor is generic in its symbol slot (a String or a symbol list, handed to the endpoint as is)
+    if (typeof printer.printMethodDeclaration !== 'function' || typeof printer.printCallExpression !== 'function') return;
+    const upstreamCursorDeclaration = printer.printMethodDeclaration.bind (printer);
+    printer.printMethodDeclaration = function (node, identation) {
+        const printed = upstreamCursorDeclaration (node, identation);
+        if (javaPagedEndpointParam (node?.parameters?.[0]) !== 'cursor') { return printed; }
+        return printed.replace ('public CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ', 'public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ')
+            .replace ('public java.util.concurrent.CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ', 'public <S> java.util.concurrent.CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ')
+            .replace ('private Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> ', 'private <S> Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> ');
+    };
+    // a null symbol next to a method reference leaves S without a bound: name it
+    const upstreamCursorCall = printer.printCallExpression.bind (printer);
+    printer.printCallExpression = function (node, identation) {
+        const printed = upstreamCursorCall (node, identation);
+        const callee = node?.expression;
+        if (typeof printed !== 'string' || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression.kind !== ts.SyntaxKind.ThisKeyword || callee.name.text !== 'fetchPaginatedCallCursor') { return printed; }
+        const name = node.arguments?.[0];
+        const symbol = node.arguments?.[1];
+        if (name?.kind !== ts.SyntaxKind.StringLiteral || symbol === undefined || !(symbol.kind === ts.SyntaxKind.NullKeyword || (symbol.kind === ts.SyntaxKind.Identifier && symbol.text === 'undefined'))) { return printed; }
+        const target = javaCursorTarget (node, name.text);
+        if (target === undefined || !printed.includes (`this::${name.text}, `)) { return printed; }
+        const annotation = target.parameters[0]?.type?.getText () ?? '';
+        return printed.replace (/^(\s*)this\.fetchPaginatedCallCursor\(/, `$1this.<${/^(Strings|string\[\])/.test (annotation) ? 'java.util.List<String>' : 'String'}>fetchPaginatedCallCursor(`);
+    };
 }
-const JAVA_PAGED_ENDPOINT_METHODS = new Map ([ [ 'fetchPaginatedCallDynamic', 'paged' ], [ 'fetchPaginatedCallIncremental', 'paged' ], [ 'fetchPaginatedCallDeterministic', 'timeframe' ], [ 'safeDeterministicCall', 'timeframe' ] ]);
-const JAVA_PAGED_ENDPOINT_FORWARD = { 'paged': [ 'methodEndpoint' ], 'timeframe': [ 'methodEndpoint', 'methodTimeframeEndpoint' ] };
+// the method a cursor-paged call names, when the calling class declares it
+function javaCursorTarget (call, name) {
+    let owner = call;
+    while (owner !== undefined && owner.kind !== ts.SyntaxKind.ClassDeclaration) { owner = owner.parent; }
+    return (owner?.members ?? []).find ((m) => m.kind === ts.SyntaxKind.MethodDeclaration && m.name?.text === name && m.body !== undefined);
+}
+// [ paged, timeframe, symbol ] endpoint arguments: the slot fetchPaginatedCallCursor reads for that name holds the reference when the target has that slot's parameters
+function javaCursorEndpointArguments (call, name, reference) {
+    const slot = (name === 'getLeverageTiersPaginated' || name === 'fetchPositions') ? 2 : (name === 'fetchOpenInterestHistory' ? 1 : 0);
+    const parameters = javaCursorTarget (call, name)?.parameters;
+    const fits = name !== 'fetchAccounts' && parameters !== undefined && parameters.length === [ 4, 5, 2 ][slot] && (slot !== 1 || parameters[1]?.name?.text === 'timeframe');
+    return [ 0, 1, 2 ].map ((i) => (fits && i === slot ? reference : 'null'));
+}
+const JAVA_PAGED_ENDPOINT_METHODS = new Map ([ [ 'fetchPaginatedCallDynamic', 'paged' ], [ 'fetchPaginatedCallIncremental', 'paged' ], [ 'fetchPaginatedCallDeterministic', 'timeframe' ], [ 'safeDeterministicCall', 'timeframe' ], [ 'fetchPaginatedCallCursor', 'cursor' ] ]);
+const JAVA_PAGED_ENDPOINT_FORWARD = { 'paged': [ 'methodEndpoint' ], 'timeframe': [ 'methodEndpoint', 'methodTimeframeEndpoint' ], 'cursor': [ 'methodEndpoint', 'methodTimeframeEndpoint', 'methodSymbolEndpoint' ] };
 // 'paged' / 'timeframe' for the `method` name parameter of a paged helper (the base declaration, or a venue override of safeDeterministicCall)
 function javaPagedEndpointParam (node) {
     const method = node?.parent;
