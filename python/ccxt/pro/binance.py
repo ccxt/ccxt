@@ -1625,7 +1625,7 @@ class binance(ccxt.async_support.binance):
             stockFiltered = self.filter_by_since_limit(stockCandles, since, stockLimit, 0, True)
             return self.create_ohlcv_object(stockSymbol, stockTimeframe, stockFiltered)
         klineType, paramsChannel = self.handle_param_string_2(paramsStock, 'channel', 'name', 'kline')
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, False, True)
         firstMarket = self.market(marketSymbols[0])
         type = self.safe_string(firstMarket, 'type', '')
@@ -1699,7 +1699,7 @@ class binance(ccxt.async_support.binance):
         if self.markets is None:
             await self.load_markets()
         klineType, paramsChannel = self.handle_param_string_2(params, 'channel', 'name', 'kline')
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, False, True)
         firstMarket = self.market(marketSymbols[0])
         type = self.safe_string(firstMarket, 'type', '')

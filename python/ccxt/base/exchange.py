@@ -6020,11 +6020,18 @@ class BaseExchange(object):
             self.omit(params, self.extract_params(path)),
         ]
 
-    def get_list_from_object_values(self, objects: object, key: IndexType):
+    def get_list_from_object_values(self, objects: object, key: str):
         newArray = self.to_array(objects)
         results = []
         for i in range(0, len(newArray)):
             results.append(newArray[i][key])
+        return results
+
+    def get_list_from_array_index(self, rows: list, index: int):
+        newArray = self.to_array(rows)
+        results = []
+        for i in range(0, len(newArray)):
+            results.append(self.safe_string(newArray[i], index, ''))
         return results
 
     def get_symbols_for_market_type(self, marketType: Str = None, subType: Str = None, symbolWithActiveStatus: bool = True, symbolWithUnknownStatus: bool = True):
@@ -6042,7 +6049,7 @@ class BaseExchange(object):
         filteredMarkets = self.filter_by_array(filteredMarkets, 'active', activeStatuses, False)
         return self.get_list_from_object_values(filteredMarkets, 'symbol')
 
-    def filter_by_array(self, objects: dict | list[object] | None, key: IndexType, values: object = None, indexed=True):
+    def filter_by_array(self, objects: dict | list[object] | None, key: str, values: object = None, indexed=True):
         objectsValue = self.to_array(objects)
         # return all of them if no values were passed
         if (values is None) or (values is None) or (values is False) or (values == ''):
@@ -6060,7 +6067,7 @@ class BaseExchange(object):
             return self.index_by(results, key)
         return results
 
-    def filter_out_by_array(self, objects: object, key: IndexType, values: object = None, indexed=True):
+    def filter_out_by_array(self, objects: object, key: str, values: object = None, indexed=True):
         objectsValue = self.to_array(objects)
         # return all of them if no values were passed
         if (values is None) or (values is None) or (values is False) or (values == ''):
@@ -7589,21 +7596,21 @@ class BaseExchange(object):
         else:
             raise NotSupported(self.id + ' fetchTransactions () is not supported yet')
 
-    def filter_by_array_positions(self, objects: dict | list[object] | None, key: IndexType, values: object = None):
+    def filter_by_array_positions(self, objects: dict | list[object] | None, key: str, values: object = None):
         """
  @ignore
         Typed wrapper for filterByArray that returns a list of positions
         """
         return self.to_array(self.filter_by_array(objects, key, values, False))
 
-    def filter_by_array_tickers(self, objects: dict | list[object] | None, key: IndexType, values: object = None):
+    def filter_by_array_tickers(self, objects: dict | list[object] | None, key: str, values: object = None):
         """
  @ignore
         Typed wrapper for filterByArray that returns a dictionary of tickers
         """
         return self.index_by(self.filter_by_array(objects, key, values, False), key)
 
-    def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: IndexType, values: object = None, indexed=True):
+    def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: str, values: object = None, indexed=True):
         """
  @ignore
         Typed wrapper for filterByArray that returns a list of ADL Ranks

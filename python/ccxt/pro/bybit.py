@@ -717,7 +717,7 @@ class bybit(ccxt.async_support.bybit):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, True, True)
         firstSymbol = marketSymbols[0]
         url = await self.get_url_by_market_type(firstSymbol, False, 'watchOHLCVForSymbols', params)
@@ -752,7 +752,7 @@ class bybit(ccxt.async_support.bybit):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, True, True)
         firstSymbol = marketSymbols[0]
         url = await self.get_url_by_market_type(firstSymbol, False, 'watchOHLCVForSymbols', params)

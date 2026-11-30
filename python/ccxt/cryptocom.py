@@ -3215,31 +3215,31 @@ class cryptocom(Exchange, ImplicitAPI):
         if depth >= maxLevel:
             returnString += self.json(object)
             return returnString
-        paramsKeys = None
-        if isinstance(object, list):
-            paramsKeys = object
-        else:
-            objectDict = self.extend({}, object)
-            objectKeys = list(objectDict.keys())
-            paramsKeys = self.sort(objectKeys)
-        for i in range(0, len((paramsKeys))):
+        objectDict = self.extend({}, object)
+        objectKeys = list(objectDict.keys())
+        paramsKeys = self.sort(objectKeys)
+        for i in range(0, len(paramsKeys)):
             key = self.safe_string(paramsKeys, i, '')
             returnString += key
-            value = object[key]
-            if value == 'None':
-                returnString += 'None'
-            elif isinstance(value, list):
+            value = objectDict[key]
+            if isinstance(value, list):
                 for j in range(0, len(value)):
                     itemString = self.safe_string(value, j, '')
                     if itemString != '':
                         returnString += itemString
                     else:
                         returnString += self.params_to_string(value[j], depth + 1)
-            elif isinstance(value, str):
-                valueString = self.safe_string(object, key, '')
-                returnString += valueString
             else:
-                returnString += self.json(value)
+                valueString = self.safe_string(objectDict, key)
+                if valueString is not None:
+                    if valueString == 'None':
+                        returnString += 'None'
+                    else:
+                        returnString += valueString
+                else:
+                    jsonValue = self.json(value)
+                    if jsonValue != '""':
+                        returnString += jsonValue
         return returnString
 
     def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:

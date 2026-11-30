@@ -747,7 +747,7 @@ class blofin(ccxt.async_support.blofin):
         callerMethodNameOption, paramsCallerMethodName = self.handle_param_string(params, 'callerMethodName', callerMethodName)
         # if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         isOHLCV = (channelName == 'candle')
-        symbolsRaw = self.get_list_from_object_values(symbolsArray, 0) if isOHLCV else symbolsArray
+        symbolsRaw = self.get_list_from_array_index(symbolsArray, 0) if isOHLCV else symbolsArray
         symbols = self.market_symbols(symbolsRaw, None, True, True)
         firstMarket = None
         firstSymbol = self.safe_string(symbols, 0)
@@ -801,7 +801,7 @@ class blofin(ccxt.async_support.blofin):
         isOHLCV = (channelName == 'candle')
         symbols = []
         if isOHLCV:
-            symbols = self.market_symbols(self.get_list_from_object_values(symbolsArray, 0), None, False, True)
+            symbols = self.market_symbols(self.get_list_from_array_index(symbolsArray, 0), None, False, True)
         else:
             symbols = self.market_symbols(symbolsArray, None, False, True)
         firstMarket = self.market(self.safe_string(symbols, 0))
