@@ -421,8 +421,7 @@ export default class whitebit extends whitebitRest {
         const tradeIdPrefix = 'tradeId:' + symbol + ':';
         let appended = 0;
         for (let j = 0; j < parsedTrades.length; j++) {
-            const trade = parsedTrades[j];
-            const tradeId = this.safeString (trade, 'id');
+            const tradeId = this.safeString (parsedTrades[j], 'id');
             if (tradeId !== undefined) {
                 const seenKey = tradeIdPrefix + tradeId;
                 if (this.safeBool (this.options, seenKey, false)) {
@@ -430,7 +429,7 @@ export default class whitebit extends whitebitRest {
                 }
                 this.options[seenKey] = true;
             }
-            stored.append (trade);
+            stored.append (parsedTrades[j]);
             appended = appended + 1;
         }
         if (appended > 0) {
