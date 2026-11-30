@@ -255747,7 +255747,6 @@ class bithumb extends _abstract_bithumb_js__rspack_import_0/* ["default"] */.A {
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchOHLCV', 'generation', 2);
         const market = this.market(symbol);
         const request = {};
-        let response = undefined;
         let data = [];
         if (generation === 2) {
             const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
@@ -255786,37 +255785,36 @@ class bithumb extends _abstract_bithumb_js__rspack_import_0/* ["default"] */.A {
                 request['to'] = this.ymdhms(toKst, ' ');
             }
             if (timeframe === '1d') {
-                response = await this.publicGetV1CandlesDays(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesDays(this.extend(request, requestParams));
             } else if (timeframe === '1w') {
-                response = await this.publicGetV1CandlesWeeks(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesWeeks(this.extend(request, requestParams));
             } else if (timeframe === '1M') {
-                response = await this.publicGetV1CandlesMonths(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesMonths(this.extend(request, requestParams));
             } else {
                 const timeframeInteger = this.safeInteger(this.timeframes, timeframe);
                 if (timeframeInteger === undefined) {
                     throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe);
                 }
                 request['unit'] = timeframeInteger;
-                response = await this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams));
             }
-            //
-            //     [
-            //         {
-            //             "market": "BTC-USDC",
-            //             "candle_date_time_utc": "2026-07-02T08:59:00",
-            //             "candle_date_time_kst": "2026-07-02T17:59:00",
-            //             "opening_price": 0.0000165,
-            //             "high_price": 0.0000165,
-            //             "low_price": 0.0000165,
-            //             "trade_price": 0.0000165,
-            //             "timestamp": 1782982784329,
-            //             "candle_acc_trade_price": 0.001155,
-            //             "candle_acc_trade_volume": 70,
-            //             "unit": 1
-            //         },
-            //     ]
-            //
-            data = response;
+        //
+        //     [
+        //         {
+        //             "market": "BTC-USDC",
+        //             "candle_date_time_utc": "2026-07-02T08:59:00",
+        //             "candle_date_time_kst": "2026-07-02T17:59:00",
+        //             "opening_price": 0.0000165,
+        //             "high_price": 0.0000165,
+        //             "low_price": 0.0000165,
+        //             "trade_price": 0.0000165,
+        //             "timestamp": 1782982784329,
+        //             "candle_acc_trade_price": 0.001155,
+        //             "candle_acc_trade_volume": 70,
+        //             "unit": 1
+        //         },
+        //     ]
+        //
         } else {
             const legacyTimeframes = {
                 '1m': '1m',
@@ -255834,7 +255832,7 @@ class bithumb extends _abstract_bithumb_js__rspack_import_0/* ["default"] */.A {
             request['interval'] = this.safeString(legacyTimeframes, timeframe, timeframe);
             request['baseId'] = market['baseId'];
             request['quoteId'] = market['quoteId'];
-            response = await this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration));
+            const response = await this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status": "0000",
