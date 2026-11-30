@@ -1265,7 +1265,6 @@ class bithumb(Exchange, ImplicitAPI):
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'fetchOHLCV', 'generation', 2)
         market = self.market(symbol)
         request = {}
-        response = None
         data = []
         if generation == 2:
             paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
@@ -1294,17 +1293,17 @@ class bithumb(Exchange, ImplicitAPI):
                 toKst = to + 32400000
                 request['to'] = self.ymdhms(toKst, ' ')
             if timeframe == '1d':
-                response = await self.publicGetV1CandlesDays(self.extend(request, requestParams))
+                data = await self.publicGetV1CandlesDays(self.extend(request, requestParams))
             elif timeframe == '1w':
-                response = await self.publicGetV1CandlesWeeks(self.extend(request, requestParams))
+                data = await self.publicGetV1CandlesWeeks(self.extend(request, requestParams))
             elif timeframe == '1M':
-                response = await self.publicGetV1CandlesMonths(self.extend(request, requestParams))
+                data = await self.publicGetV1CandlesMonths(self.extend(request, requestParams))
             else:
                 timeframeInteger = self.safe_integer(self.timeframes, timeframe)
                 if timeframeInteger is None:
                     raise BadRequest(self.id + ' fetchOHLCV() unsupported timeframe ' + timeframe)
                 request['unit'] = timeframeInteger
-                response = await self.publicGetV1CandlesMinutesUnit(self.extend(request, requestParams))
+                data = await self.publicGetV1CandlesMinutesUnit(self.extend(request, requestParams))
             #
             #     [
             #         {
@@ -1322,7 +1321,6 @@ class bithumb(Exchange, ImplicitAPI):
             #         },
             #     ]
             #
-            data = response
         else:
             legacyTimeframes = {
                 '1m': '1m',
