@@ -244,7 +244,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      */
     async ibkrUnsubscribe (client: Client, subHashes: string[], request: Str, subscription: Dict = {}): Promise<any> {
         for (let i = 0; i < subHashes.length; i++) {
-            const subHash = subHashes[i];
+            const subHash: string = this.safeString (subHashes, i, '');
             this.cleanUnsubscription (client, subHash, 'unsubscribe::' + subHash);
         }
         this.cleanCache (subscription);
