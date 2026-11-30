@@ -489,12 +489,33 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit
         }
         List<Object> data = this.safeList(parameters, 1, new ArrayList<Object>(Arrays.asList()));
         List<Object> parsedTrades = this.parseTrades(data, market, (Long) null, (Long) null, new HashMap<String, Object>() {{}});
+        // every re-subscribe replays the recent trades of the markets already subscribed
+        Map<String, Object> storedIds = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < (switch ((Object)(stored)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; }); i++)
+        {
+            String storedId = this.safeString(Helpers.GetValue(stored, i), "id");
+            if (!java.util.Objects.equals(storedId, null))
+            {
+                storedIds.put(storedId, true);
+            }
+        }
+        long appended = 0;
         for (var j = 0; j < parsedTrades.size(); j++)
         {
-            stored.append((parsedTrades == null || j < 0 || j >= parsedTrades.size() ? null : parsedTrades.get(j)));
+            Object trade = (parsedTrades == null || j < 0 || j >= parsedTrades.size() ? null : parsedTrades.get(j));
+            String tradeId = this.safeString(trade, "id");
+            if ((!java.util.Objects.equals(tradeId, null)) && Boolean.TRUE.equals(this.safeBool(storedIds, tradeId, false)))
+            {
+                continue;
+            }
+            stored.append(trade);
+            appended = (appended + 1L);
         }
-        String messageHash = ("trades:" + symbol);
-        client.resolve(stored, messageHash);
+        if ((appended > 0))
+        {
+            String messageHash = ("trades:" + symbol);
+            client.resolve(stored, messageHash);
+        }
     }
 
     /**
