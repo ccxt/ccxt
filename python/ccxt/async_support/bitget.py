@@ -5440,10 +5440,10 @@ class bitget(Exchange, ImplicitAPI):
                 'cost': self.parse_number(Precise.string_neg(feeCostString)),
                 'currency': marketResolved['settle'],
             }
-        feeDetail = self.safe_value(order, 'feeDetail')
         category = self.safe_string(order, 'category')
         uta = (category is not None)
         if uta:
+            feeDetail = self.safe_value(order, 'feeDetail')
             feeResult = self.safe_dict(feeDetail, 0, {})
             utaFee = self.safe_string(feeResult, 'fee')
             fee = {
@@ -5451,8 +5451,9 @@ class bitget(Exchange, ImplicitAPI):
                 'currency': marketResolved['settle'],
             }
         else:
-            if feeDetail is not None:
-                parsedFeeDetail = json.loads(feeDetail)
+            feeDetailStr = self.safe_string(order, 'feeDetail')
+            if feeDetailStr is not None:
+                parsedFeeDetail = json.loads(feeDetailStr)
                 feeValues = list(parsedFeeDetail.values())
                 feeObject = None
                 for i in range(0, len(feeValues)):
