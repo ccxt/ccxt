@@ -612,10 +612,10 @@ impl crate::exchange::DerivedExchange for Bitget {
                 m
             }));
         }
-        let feeDetail: Value = self.safe_value_k(&order, "feeDetail", &[]);
         let category: Option<String> = self.safe_string_k_opt(&order, "category", &[]);
         let uta: bool = category.is_some();
         if uta {
+            let feeDetail: Value = self.safe_value_k(&order, "feeDetail", &[]);
             let feeResult: crate::value::Dict = self.safe_dict_t(&feeDetail, Value::Int(0));
             let utaFee: Option<String> = self.safe_string_k_opt(&feeResult, "fee", &[]);
             fee = Some(crate::value::Dict::new({
@@ -625,8 +625,9 @@ impl crate::exchange::DerivedExchange for Bitget {
                 m
             }));
         }  else {
-            if (feeDetail != Value::Null) {
-                let parsedFeeDetail: Value = json_parse(&feeDetail);
+            let feeDetailStr: Option<String> = self.safe_string_k_opt(&order, "feeDetail", &[]);
+            if (feeDetailStr.is_some()) {
+                let parsedFeeDetail: Value = json_parse(&feeDetailStr.map(Value::from).unwrap_or(Value::Null));
                 let feeValues: Vec<Value> = Value::Array(parsedFeeDetail.as_map().map(|__m| __m.values().cloned().collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
                 let mut feeObject: Value = Value::Null;
                 {
