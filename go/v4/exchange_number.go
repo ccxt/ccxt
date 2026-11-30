@@ -331,7 +331,7 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrec
 				return strconv.FormatFloat(floatVal, 'f', -1, 64)
 			}
 
-			return this._decimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode)
+			return this._decimalToPrecision(parsedX, ROUND, float64(newNumPrecisionDigits), DECIMAL_PLACES, paddingMode)
 		}
 		missing := math.Mod(parsedX, numPrecisionDigits)
 		missingRes := this._decimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING)
@@ -360,7 +360,7 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrec
 				parsedX = parsedX - missing
 			}
 		}
-		return this._decimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode)
+		return this._decimalToPrecision(parsedX, ROUND, float64(newNumPrecisionDigits), DECIMAL_PLACES, paddingMode)
 	}
 
 	// Convert to a string (if needed), skip leading minus sign (if any)
