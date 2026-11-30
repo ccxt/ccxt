@@ -3089,17 +3089,15 @@ class lbank extends Exchange {
             $sign = '';
             if ($signatureMethod === 'RSA') {
                 $cacheSecretAsPem = $this->safe_bool($this->options, 'cacheSecretAsPem', true);
+                $cachedPem = $this->safe_string($this->options, 'pem');
                 $pem = null;
-                if ($cacheSecretAsPem) {
-                    $cachedPem = $this->safe_string($this->options, 'pem');
-                    if ($cachedPem === null) {
-                        $pem = $this->convert_secret_to_pem($this->encode($this->secret));
-                        $this->options['pem'] = $pem;
-                    } else {
-                        $pem = $cachedPem;
-                    }
+                if ($cacheSecretAsPem && ($cachedPem !== null)) {
+                    $pem = $cachedPem;
                 } else {
-                    $pem = $this->convert_secret_to_pem($this->encode($this->secret));
+                    $pem = $this->convert_secret_to_pem($this->secret);
+                    if ($cacheSecretAsPem) {
+                        $this->options['pem'] = $pem;
+                    }
                 }
                 $sign = $this->rsa($uppercaseHash, $pem, 'sha256');
             } elseif ($signatureMethod === 'HmacSHA256') {
@@ -3118,14 +3116,14 @@ class lbank extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function convert_secret_to_pem(mixed $secret): string {
+    public function convert_secret_to_pem(string $secret): string {
         $secretLength = strlen($secret) - 0;
         $fullLines = $this->parse_to_int($secretLength / 64);
         $pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for ($i = 0; $i <= $fullLines; $i++) {
             $start = $i * 64;
             $end = $this->sum($start, 64);
-            $pem .= mb_substr($this->secret, $start, $end - $start) . "\n"; // eslint-disable-line
+            $pem .= mb_substr($secret, $start, $end - $start) . "\n"; // eslint-disable-line
         }
         return $pem . '-----END PRIVATE KEY-----';
     }
