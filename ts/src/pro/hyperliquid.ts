@@ -3,7 +3,7 @@
 import hyperliquidRest from '../hyperliquid.js';
 import { NotSupported, ExchangeError, ArgumentsRequired, RequestTimeout } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
-import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type OrderRequest, Bool, Balances, Position, Liquidation, type NullableDict } from '../base/types.js';
+import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type OrderRequest, Bool, Balances, Position, Liquidation, type NullableDict, type int } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -20,6 +20,7 @@ export default class hyperliquid extends hyperliquidRest {
                 'createOrdersWs': true,
                 'editOrderWs': true,
                 'watchBalance': true,
+                'watchBidsAsks': true,
                 'watchMyLiquidations': true,
                 'watchMyLiquidationsForSymbols': true,
                 'watchMyTrades': true,
@@ -32,6 +33,7 @@ export default class hyperliquid extends hyperliquidRest {
                 'watchTradesForSymbols': false,
                 'watchPosition': false,
                 'unWatchBalance': true,
+                'unWatchBidsAsks': true,
                 'watchPositions': true,
                 'unWatchPositions': true,
                 'unWatchOrderBook': true,
@@ -247,7 +249,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'subscribe',
             'subscription': {
                 'type': 'l2Book',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
             },
         };
         const message = this.extend (request, params);
@@ -281,7 +283,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'l2Book',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
             },
         };
         const message = this.extend (request, params);
@@ -338,6 +340,136 @@ export default class hyperliquid extends hyperliquidRest {
 
     /**
      * @method
+     * @name hyperliquid#watchBidsAsks
+     * @description watches the best bid & ask of a market
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+     * @param {string[]} symbols a list with a single unified symbol, the stream is per market so the method must be called once for each symbol to watch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    override async watchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (this.singleBidAskSymbol ('watchBidsAsks', symbols));
+        const symbol: string = this.safeString (market, 'symbol', '');
+        const messageHash = 'bidask:' + symbol;
+        const url = this.urls['api']['ws']['public'];
+        const request: Dict = {
+            'method': 'subscribe',
+            'subscription': {
+                'type': 'bbo',
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
+            },
+        };
+        const message = this.extend (request, params);
+        await this.waitForPendingUnsubscribe (url, messageHash);
+        const ticker = await this.watch (url, messageHash, message, messageHash);
+        if (this.newUpdates) {
+            const result: Dict = {};
+            result[symbol] = ticker;
+            return result;
+        }
+        return this.filterByArray (this.bidsasks, 'symbol', [ symbol ]);
+    }
+
+    /**
+     * @method
+     * @name hyperliquid#unWatchBidsAsks
+     * @description unWatches the best bid & ask of a market
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+     * @param {string[]} symbols a list with a single unified symbol, the stream is per market so the method must be called once for each symbol to unwatch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} the exchange response
+     */
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (this.singleBidAskSymbol ('unWatchBidsAsks', symbols));
+        const symbol: string = this.safeString (market, 'symbol', '');
+        const subMessageHash = 'bidask:' + symbol;
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const url = this.urls['api']['ws']['public'];
+        const nonce = this.incrementingNonce ();
+        const id = this.numberToString (nonce);
+        const request: Dict = {
+            'id': id,
+            'method': 'unsubscribe',
+            'subscription': {
+                'type': 'bbo',
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
+            },
+        };
+        const message = this.extend (request, params);
+        return await this.watch (url, messageHash, message, messageHash);
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name hyperliquid#singleBidAskSymbol
+     * @description the bbo stream is subscribed per market, returns the only symbol of the list or throws
+     * @param {string} methodName the name of the calling method
+     * @param {string[]} symbols a list with a single unified symbol
+     * @returns {string} the symbol
+     */
+    singleBidAskSymbol (methodName: string, symbols: Strings = undefined): string {
+        let symbolsLength = 0;
+        if (symbols !== undefined) {
+            symbolsLength = symbols.length;
+        }
+        if (symbolsLength !== 1) {
+            throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a symbols argument with a single symbol, the stream is per market, call the method once for each symbol');
+        }
+        return this.safeString (symbols, 0, '');
+    }
+
+    handleBidAsk (client: Client, message: Dict) {
+        //
+        //     {
+        //         "channel": "bbo",
+        //         "data": {
+        //             "coin": "BTC",
+        //             "time": 1795692679488,
+        //             "bbo": [
+        //                 { "px": "60612.0", "sz": "12.46853", "n": 39 },
+        //                 { "px": "60613.0", "sz": "1.43894", "n": 8 }
+        //             ]
+        //         }
+        //     }
+        //
+        const entry = this.safeDict (message, 'data', {});
+        const ticker = this.parseWsBidAsk (entry);
+        const symbol = this.safeString (ticker, 'symbol', '');
+        this.bidsasks[symbol] = ticker;
+        const messageHash = 'bidask:' + symbol;
+        client.resolve (ticker, messageHash);
+    }
+
+    parseWsBidAsk (ticker: Dict, market: Market = undefined): Ticker {
+        const coin = this.safeString (ticker, 'coin');
+        const marketId = this.coinToMarketId (coin);
+        const marketResolved: Market = this.safeMarket (marketId, market);
+        const timestamp = this.safeInteger (ticker, 'time');
+        // either side is null when the book has no orders on it
+        const levels = this.safeList (ticker, 'bbo', []);
+        const bid = this.safeDict (levels, 0, {});
+        const ask = this.safeDict (levels, 1, {});
+        return this.safeTicker ({
+            'symbol': this.safeString (marketResolved, 'symbol'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'bid': this.safeString (bid, 'px'),
+            'bidVolume': this.safeString (bid, 'sz'),
+            'ask': this.safeString (ask, 'px'),
+            'askVolume': this.safeString (ask, 'sz'),
+            'info': ticker,
+        }, marketResolved);
+    }
+
+    /**
+     * @method
      * @name hyperliquid#watchTicker
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -364,7 +496,7 @@ export default class hyperliquid extends hyperliquidRest {
                 // always 'activeAssetCtx', the server routes spot coins to the spot channel,
                 // see https://github.com/ccxt/ccxt/issues/27475
                 'type': 'activeAssetCtx',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
             },
         };
         await this.waitForPendingUnsubscribe (url, messageHash);
@@ -393,7 +525,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'activeAssetCtx',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
             },
         };
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
@@ -530,8 +662,8 @@ export default class hyperliquid extends hyperliquidRest {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    override watchMyLiquidations (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
-        return this.watchMyLiquidationsForSymbols ([ symbol ], since, limit, params);
+    override async watchMyLiquidations (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
+        return await this.watchMyLiquidationsForSymbols ([ symbol ], since, limit, params);
     }
 
     /**
@@ -825,7 +957,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'subscribe',
             'subscription': {
                 'type': 'trades',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
             },
         };
         const message = this.extend (request, params);
@@ -860,7 +992,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'trades',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
             },
         };
         const message = this.extend (request, params);
@@ -996,7 +1128,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'subscribe',
             'subscription': {
                 'type': 'candle',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
                 'interval': timeframe,
             },
         };
@@ -1032,7 +1164,7 @@ export default class hyperliquid extends hyperliquidRest {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'candle',
-                'coin': (this.safeBool (market, 'swap', false)) ? (market as Dict)['baseName'] : market['id'],
+                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
                 'interval': timeframe,
             },
         };
@@ -1384,7 +1516,7 @@ export default class hyperliquid extends hyperliquidRest {
         await this.waitForPendingUnsubscribe (url, topic);
         const client = this.client (url);
         this.setPositionsCache (client, symbolsNormalized);
-        const cache: ArrayCacheBySymbolBySide = this.positions;
+        const cache = this.positions;
         const newPositions = await this.watch (url, messageHash, message, topic);
         if (this.newUpdates) {
             return newPositions;
@@ -1403,7 +1535,7 @@ export default class hyperliquid extends hyperliquidRest {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
-        const cache: ArrayCacheBySymbolBySide = this.positions;
+        const cache = this.positions;
         const data = this.safeDict (message, 'data', {});
         const clearinghouseState = this.safeDict (data, 'clearinghouseState', {});
         const newPositions: Position[] = [];
@@ -1760,6 +1892,24 @@ export default class hyperliquid extends hyperliquidRest {
         }
     }
 
+    handleBidAskUnsubscription (client: Client, subscription: Dict) {
+        //
+        //        "subscription":{
+        //           "type":"bbo",
+        //           "coin":"BTC"
+        //        }
+        //
+        const coin = this.safeString (subscription, 'coin');
+        const marketId = this.coinToMarketId (coin);
+        const symbol = this.safeSymbol (marketId);
+        const subMessageHash = 'bidask:' + symbol;
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        this.cleanUnsubscription (client, subMessageHash, messageHash);
+        if (symbol in this.bidsasks) {
+            delete this.bidsasks[symbol];
+        }
+    }
+
     handleTickerUnsubscription (client: Client, subscription: Dict) {
         //
         const coin = this.safeString (subscription, 'coin');
@@ -1890,6 +2040,8 @@ export default class hyperliquid extends hyperliquidRest {
         const type = this.safeString (subscription, 'type');
         if (type === 'l2Book') {
             this.handleOrderBookUnsubscription (client, subscription);
+        } else if (type === 'bbo') {
+            this.handleBidAskUnsubscription (client, subscription);
         } else if (type === 'trades') {
             this.handleTradesUnsubscription (client, subscription);
         } else if (type === 'candle') {
@@ -1932,6 +2084,7 @@ export default class hyperliquid extends hyperliquidRest {
             'pong': this.handlePong,
             'trades': this.handleTrades,
             'l2Book': this.handleOrderBook,
+            'bbo': this.handleBidAsk,
             'candle': this.handleOHLCV,
             'orderUpdates': this.handleOrder,
             'userFills': this.handleMyTrades,
@@ -1975,7 +2128,7 @@ export default class hyperliquid extends hyperliquidRest {
         return message;
     }
 
-    requestId (): number {
+    requestId (): int {
         const requestId = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
         this.options['requestId'] = requestId;
         return requestId;
