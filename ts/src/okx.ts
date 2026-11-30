@@ -7425,7 +7425,7 @@ export default class okx extends Exchange {
         } else {
             selectedAccount = accounts[0];
         }
-        const mainAccount = selectedAccount['info'];
+        const mainAccount: Dict = this.extend ({}, this.safeDict (selectedAccount, 'info'));
         const posMode = this.safeString (mainAccount, 'posMode'); // long_short_mode, net_mode
         const isHedged = posMode === 'long_short_mode';
         return {
@@ -8631,7 +8631,7 @@ export default class okx extends Exchange {
         const depositWithdrawFees: Dict = {};
         const codesValue: Strings = this.marketCodes (codes);
         for (let i = 0; i < response.length; i++) {
-            const feeInfo = (response as List)[i];
+            const feeInfo: Dict = this.extend ({}, this.safeDict (response, i));
             const currencyId = this.safeString (feeInfo, 'ccy');
             const code = this.safeCurrencyCode (currencyId);
             if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {
