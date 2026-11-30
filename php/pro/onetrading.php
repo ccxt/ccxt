@@ -1164,7 +1164,9 @@ class onetrading extends \ccxt\async\onetrading {
         }
         $marketTimeframes = $this->safe_dict($subscription, $marketId, array());
         $marketTimeframes[$timeframe] = true;
-        $subscription[$marketId] = $marketTimeframes;
+        $added = array();
+        $added[$marketId] = $marketTimeframes;
+        $subscription = $this->extend($subscription, $added);
         $properties = array();
         $subscribed = $this->extend(array(), $subscription);
         $marketIds = is_array($subscribed) ? array_keys($subscribed) : array();
@@ -1429,10 +1431,12 @@ class onetrading extends \ccxt\async\onetrading {
                 $subscription = array();
             }
         }
+        $added = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
-            $subscription[$marketId] = true;
+            $added[$marketId] = true;
         }
+        $subscription = $this->extend($subscription, $added);
         $request['type'] = $type;
         $subscribed = $this->extend(array(), $subscription);
         $instrumentCodes = is_array($subscribed) ? array_keys($subscribed) : array();

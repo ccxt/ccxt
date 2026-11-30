@@ -253,7 +253,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          * @return {boolean} true
          */
         for ($i = 0; $i < count($subHashes); $i++) {
-            $subHash = $subHashes[$i];
+            $subHash = $this->safe_string($subHashes, $i, '');
             $this->clean_unsubscription($client, $subHash, 'unsubscribe::' . $subHash);
         }
         $this->clean_cache($subscription);
@@ -937,7 +937,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 'ask' => $this->safe_string($entry, 'ask'),
             );
         }
-        $subscription['ladder'] = $ladder;
+        $subscription = $this->extend($subscription, array( 'ladder' => $ladder ));
         // the order book is rebuilt from all the rows of the ladder
         $bids = array();
         $asks = array();
@@ -986,7 +986,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             if ($skipFirstItem && $isTopOfBookOnly) {
                 $now = $this->milliseconds();
                 $firstFilled = $this->safe_integer($subscription, 'firstFilled', $now);
-                $subscription['firstFilled'] = $firstFilled;
+                $subscription = $this->extend($subscription, array( 'firstFilled' => $firstFilled ));
                 $client->subscriptions[$messageHash] = $subscription;
                 $skipTimeout = $this->safe_integer($options, 'skipFirstItemTimeout', 10000);
                 if (($now - $firstFilled) < $skipTimeout) {
@@ -994,7 +994,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
                 }
             }
         }
-        $subscription['emitted'] = true;
+        $subscription = $this->extend($subscription, array( 'emitted' => true ));
         $client->subscriptions[$messageHash] = $subscription;
         $timestamp = $this->milliseconds();
         $snapshot = $this->parse_order_book(array( 'bids' => $bids, 'asks' => $asks ), $symbol, $timestamp);
@@ -1154,8 +1154,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             }
         }
         if ($subscription !== null) {
-            $subscription['rawOrders'] = $rawOrders;
-            $client->subscriptions['sor'] = $subscription;
+            $client->subscriptions['sor'] = $this->extend($subscription, array( 'rawOrders' => $rawOrders ));
         }
         $client->resolve($orders, 'orders');
         $keys = is_array($symbols) ? array_keys($symbols) : array();

@@ -184,10 +184,13 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
+                $sortable = array();
                 for ($i = 0; $i < count($result); $i++) {
-                    $result[$i][$sortKey] = $this->safe_number($result[$i], $sortKey, 0);
+                    $sortPatch = array();
+                    $sortPatch[$sortKey] = $this->safe_number($result[$i], $sortKey, 0);
+                    $sortable[] = $this->extend($this->safe_dict($result, $i, array()), $sortPatch);
                 }
-                $result = $this->sort_by($result, $sortKey, true, 0);
+                $result = $this->sort_by($sortable, $sortKey, true, 0);
             }
         }
         $limit = $this->safe_integer($params, 'limit');
@@ -623,7 +626,8 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        $marketKeys = is_array($stored) ? array_keys($stored) : array();
+        $storedCopy = $this->extend(array(), $stored);
+        $marketKeys = is_array($storedCopy) ? array_keys($storedCopy) : array();
         for ($i = 0; $i < count($marketKeys); $i++) {
             $key = $marketKeys[$i];
             $stored[$key] = $this->omit($this->safe_dict($stored, $key, array()), 'symbol');

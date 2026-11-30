@@ -1628,9 +1628,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $topic = 'clearinghouseState';
         $messageHash = $topic . '::positions';
         $hasSymbols = ($symbols !== null) && !$this->is_empty($symbols);
-        $symbolsNormalized = $symbols;
-        if ($hasSymbols) {
-            $symbolsNormalized = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($hasSymbols && ($symbolsNormalized !== null)) {
             $joinParts = array();
             for ($si = 0; $si < count($symbolsNormalized); $si++) {
                 $symbolEntry = $this->safe_string($symbolsNormalized, $si, '');

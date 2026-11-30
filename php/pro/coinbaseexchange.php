@@ -78,14 +78,15 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
             Async\await($this->load_markets());
         }
         $market = null;
-        $messageHash = $messageHashStart;
+        $messageHashEnd = '';
         $productIds = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
-            $messageHash .= ':' . $marketId;
+            $messageHashEnd = ':' . $marketId;
             $productIds[] = $marketId;
         }
+        $messageHash = $messageHashStart . $messageHashEnd;
         $url = $this->safe_string($this->urls['api'], 'ws');
         if ($url === null) {
             throw new ExchangeError($this->id . ' urls.api.ws is not set');

@@ -1313,37 +1313,37 @@ class limitless extends Exchange {
         $rawBids = $this->safe_list($response, 'bids', array());
         $rawAsks = $this->safe_list($response, 'asks', array());
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        $bidsSource = $rawAsks;
-        if ($isYes) {
-            $bidsSource = $rawBids;
-        }
-        $asksSource = $rawBids;
-        if ($isYes) {
-            $asksSource = $rawAsks;
-        }
         $bids = array();
         $asks = array();
-        for ($bi = 0; $bi < count($bidsSource); $bi++) {
-            $priceStr = $this->safe_string($this->safe_dict($bidsSource, $bi), 'price');
+        for ($bi = 0; $bi < count($rawBids); $bi++) {
+            $priceStr = $this->safe_string($this->safe_dict($rawBids, $bi), 'price');
             if (!$isYes && ($priceStr !== null)) {
                 $priceStr = Precise::string_sub('1', $priceStr);
             }
-            $sizeStr = $this->safe_string($this->safe_dict($bidsSource, $bi), 'size');
+            $sizeStr = $this->safe_string($this->safe_dict($rawBids, $bi), 'size');
             if ($sizeStr !== null) {
                 $sizeStr = Precise::string_div($sizeStr, $scaleStr);
             }
-            $bids[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            if ($isYes) {
+                $bids[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            } else {
+                $asks[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            }
         }
-        for ($ai = 0; $ai < count($asksSource); $ai++) {
-            $priceStr = $this->safe_string($this->safe_dict($asksSource, $ai), 'price');
+        for ($ai = 0; $ai < count($rawAsks); $ai++) {
+            $priceStr = $this->safe_string($this->safe_dict($rawAsks, $ai), 'price');
             if (!$isYes && ($priceStr !== null)) {
                 $priceStr = Precise::string_sub('1', $priceStr);
             }
-            $sizeStr = $this->safe_string($this->safe_dict($asksSource, $ai), 'size');
+            $sizeStr = $this->safe_string($this->safe_dict($rawAsks, $ai), 'size');
             if ($sizeStr !== null) {
                 $sizeStr = Precise::string_div($sizeStr, $scaleStr);
             }
-            $asks[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            if ($isYes) {
+                $asks[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            } else {
+                $bids[] = array( $this->parse_number($priceStr), $this->parse_number($sizeStr) );
+            }
         }
         $orderbook = array(
             'outcome' => $this->safe_outcome_symbol($outcome, $outcomeObj),

@@ -595,8 +595,10 @@ class polymarket extends Exchange {
         $firstPageRequest = array( 'offset' => 0 );
         $firstPageRequest = $this->extend($firstPageRequest, $baseRequest);
         $firstPageResponse = Async\await($this->gammaPublicGetEvents($firstPageRequest));
-        $firstPageIsArray = (gettype($firstPageResponse) === 'array' && array_keys($firstPageResponse) === array_keys(array_keys($firstPageResponse)));
-        $firstPage = ($firstPageIsArray) ? $firstPageResponse : array();
+        $firstPage = array();
+        if ((gettype($firstPageResponse) === 'array' && array_keys($firstPageResponse) === array_keys(array_keys($firstPageResponse)))) {
+            $firstPage = $firstPageResponse;
+        }
         $firstPageLength = count($firstPage);
         $allRawEvents = array();
         for ($fi = 0; $fi < $firstPageLength; $fi++) {

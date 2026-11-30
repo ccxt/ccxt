@@ -999,16 +999,6 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $defaultValue;
     }
 
-    public function store_by_key(array $dict, int|string|null $key, mixed $value) {
-        /**
-         * @ignore
-         * store $value under $key if $key is defined (no-op on null)
-         */
-        if ($key !== null) {
-            $dict[$key] = $value;
-        }
-    }
-
     public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $this->safe_value($deltas, $i));
@@ -2319,7 +2309,8 @@ class BaseExchange extends \ccxt\BaseExchange {
         $this->ids = is_array($marketsSortedById) ? array_keys($marketsSortedById) : array();
         $numCurrencies = 0;
         if ($currencies !== null) {
-            $keys = is_array($currencies) ? array_keys($currencies) : array();
+            $currenciesDict = $this->extend(array(), $currencies);
+            $keys = is_array($currenciesDict) ? array_keys($currenciesDict) : array();
             $numCurrencies = count($keys);
         }
         if ($numCurrencies > 0) {
@@ -2412,7 +2403,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         // check marketHelperProps
         $sourceExchangeHelpers = $this->safe_list($sourceExchange->options, 'marketHelperProps', array());
         for ($i = 0; $i < count($sourceExchangeHelpers); $i++) {
-            $helper = $sourceExchangeHelpers[$i];
+            $helper = $this->safe_string($sourceExchangeHelpers, $i, '');
             if ($sourceExchange->options[$helper] !== null) {
                 $this->options[$helper] = $sourceExchange->options[$helper];
             }
@@ -2778,7 +2769,8 @@ class BaseExchange extends \ccxt\BaseExchange {
                 $results[] = $order;
             }
         } else {
-            return $this->parse_orders($this->add_key_in_array_items($orders, 'id'), $market, $since, $limit, $params);
+            $noExtraKeys = array();
+            return $this->parse_orders($this->add_key_in_array_items($this->extend($orders, $noExtraKeys), 'id'), $market, $since, $limit, $params);
         }
         $results = $this->sort_by($results, 'timestamp');
         $symbol = $this->safe_string($market, 'symbol');
@@ -2982,9 +2974,10 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $arr[$length - 1];
     }
 
-    public function add_key_in_array_items(mixed $obj, mixed $keyName) {
+    public function add_key_in_array_items(array $obj, mixed $keyName) {
         $result = array();
-        $keys = is_array($obj) ? array_keys($obj) : array();
+        $objDict = $this->extend(array(), $obj);
+        $keys = is_array($objDict) ? array_keys($objDict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $item = $obj[$key];
@@ -3773,7 +3766,7 @@ class BaseExchange extends \ccxt\BaseExchange {
                 }
                 for ($i = 0; $i < count($symbols); $i++) {
                     $symbol = $symbols[$i];
-                    $markets[$symbol] = $this->deep_extend($markets[$symbol], $response[$symbol]);
+                    $markets[$symbol] = $this->deep_extend($markets[$symbol], $response[$symbol], array());
                 }
                 $this->options['limitsLoaded'] = $this->milliseconds();
             }
@@ -5038,7 +5031,8 @@ class BaseExchange extends \ccxt\BaseExchange {
 
     public function find_broadly_matched_key(array $broad, ?string $errorString) {
         // a helper for matching error strings exactly vs broadly
-        $keys = is_array($broad) ? array_keys($broad) : array();
+        $broadDict = $this->extend(array(), $broad);
+        $keys = is_array($broadDict) ? array_keys($broadDict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if ($errorString !== null) { // #issues/12698
@@ -6269,7 +6263,8 @@ class BaseExchange extends \ccxt\BaseExchange {
          * @param {array} $currency A $currency structure, the response from $this->currency()
          * @return {array} A deposit withdraw $fee structure
          */
-        $networkKeys = is_array($fee['networks']) ? array_keys($fee['networks']) : array();
+        $feeNetworks = $this->extend(array(), $fee['networks']);
+        $networkKeys = is_array($feeNetworks) ? array_keys($feeNetworks) : array();
         $numNetworks = count($networkKeys);
         $currencyCode = $this->safe_string($currency, 'code');
         for ($i = 0; $i < $numNetworks; $i++) {
@@ -6449,8 +6444,8 @@ class BaseExchange extends \ccxt\BaseExchange {
                     }
                 } else {
                     // do it forwards, starting from the since
-                    $response = Async\await($this->$method($symbol, $paginationTimestamp, $maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest));
-                    $responseLength = count($response);
+                    $forwardResponse = Async\await($this->$method($symbol, $paginationTimestamp, $maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest));
+                    $responseLength = count($forwardResponse);
                     if ($this->verbose) {
                         $forwardMessage = 'Dynamic pagination call ' . ($i . (string) 1) . ' method ' . $method . ' response length ' . (string) $responseLength;
                         if ($paginationTimestamp !== null) {
@@ -6463,8 +6458,8 @@ class BaseExchange extends \ccxt\BaseExchange {
                         break;
                     }
                     $errors = 0;
-                    $result = $this->array_concat($result, $response);
-                    $last = $this->safe_dict($response, $responseLength - 1);
+                    $result = $this->array_concat($result, $forwardResponse);
+                    $last = $this->safe_dict($forwardResponse, $responseLength - 1);
                     $lastTimestamp = $this->safe_integer($last, 'timestamp', 0);
                     if ($lastTimestamp === null) {
                         $shouldBreak = true;

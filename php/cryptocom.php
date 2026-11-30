@@ -3424,8 +3424,11 @@ class cryptocom extends Exchange {
                 for ($j = 0; $j < count($value); $j++) {
                     $returnString .= $this->params_to_string($value[$j], $depth + 1);
                 }
+            } elseif (gettype($value) === 'string') {
+                $valueString = $this->safe_string($object, $key, '');
+                $returnString .= $valueString;
             } else {
-                $returnString .= (string) $value;
+                $returnString .= $this->json($value);
             }
         }
         return $returnString;

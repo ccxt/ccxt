@@ -1282,14 +1282,17 @@ class blockchaincom extends Exchange {
         $url = $apiUrl . $requestPath;
         $query = $this->omit($params, $this->extract_params($path));
         $isPrivate = ($apiName === 'private');
+        $isPrivatePost = $isPrivate && ($method !== 'GET');
         $privateHeaders = array(
             'X-API-Token' => $this->secret,
         );
+        if ($isPrivatePost) {
+            $privateHeaders['Content-Type'] = 'application/json';
+        }
         $requestHeaders = null;
         if ($isPrivate) {
             $requestHeaders = $privateHeaders;
         }
-        $isPrivatePost = $isPrivate && ($method !== 'GET');
         $requestBody = null;
         if ($isPrivatePost) {
             $requestBody = $this->json($query);
@@ -1304,8 +1307,6 @@ class blockchaincom extends Exchange {
                 if (count($query) > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
-            } else {
-                $privateHeaders['Content-Type'] = 'application/json';
             }
         }
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );

@@ -653,14 +653,14 @@ class bybit extends \ccxt\async\bybit {
         if (($updateType !== 'snapshot') && ($updateType !== 'delta')) {
             return;
         }
-        $symbol = null;
+        $symbol = '';
         $tickerInput = $data;
         if ($updateType === 'delta') {
             $topicParts = explode('.', $topic);
             $topicLength = count($topicParts);
             $marketId = $this->safe_string($topicParts, $topicLength - 1);
             $market = $this->safe_market($marketId, null, null, $type);
-            $symbol = $this->safe_string($market, 'symbol');
+            $symbol = $this->safe_string($market, 'symbol', '');
             // update the info in place
             $ticker = $this->safe_dict($this->tickers, $symbol, array());
             $rawTicker = $this->safe_dict($ticker, 'info', array());
@@ -668,9 +668,9 @@ class bybit extends \ccxt\async\bybit {
         }
         $parsed = $this->parse_ticker($this->extend(array(), $tickerInput));
         if ($updateType === 'snapshot') {
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $this->safe_string($parsed, 'symbol', '');
         }
-        if ($symbol === null) {
+        if ($symbol === '') {
             return;
         }
         $timestamp = $this->safe_integer($message, 'ts');

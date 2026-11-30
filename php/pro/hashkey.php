@@ -502,7 +502,7 @@ class hashkey extends \ccxt\async\hashkey {
         $timestamp = $this->safe_integer($order, 'O');
         $rawSide = $this->safe_string_lower($order, 'S');
         $side = $this->parseOrderSideValue($rawSide);
-        $rawType = $this->parseOrderType($this->safe_string($order, 'o'));
+        $rawType = $this->safe_string($order, 'o');
         $rawTimeInForce = $this->safe_string($order, 'f');
         $timeInForce = $this->parseOrderTimeInForceValue($rawType, $rawTimeInForce);
         $type = $this->parseOrderType($rawType);

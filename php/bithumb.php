@@ -676,19 +676,6 @@ class bithumb extends Exchange {
                 $account['free'] = $this->safe_string($balances, 'available_' . $lowerCurrencyId);
                 $result[$code] = $account;
             }
-        } else {
-            for ($i = 0; $i < count($response); $i++) {
-                $entry = $this->safe_dict($response, $i);
-                $account = $this->account();
-                $currencyId = $this->safe_string($entry, 'currency');
-                $code = $this->safe_currency_code($currencyId);
-                if ($code === null) {
-                    continue;
-                }
-                $account['free'] = $this->safe_string($entry, 'balance');
-                $account['used'] = $this->safe_string($entry, 'locked');
-                $result[$code] = $account;
-            }
         }
         return $this->safe_balance($result);
     }
@@ -708,9 +695,8 @@ class bithumb extends Exchange {
             $this->load_markets();
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'fetchBalance', 'generation', 2);
-        $response = null;
         if ($generation === 2) {
-            $response = $this->privateGetV1Accounts($paramsGeneration);
+            $accounts = $this->privateGetV1Accounts($paramsGeneration);
             //
             //     [
             //         {
@@ -723,22 +709,35 @@ class bithumb extends Exchange {
             //         },
             //     ]
             //
-        } else {
-            $request = array(
-                'currency' => 'ALL',
-            );
-            $response = $this->privatePostInfoBalance($this->extend($request, $paramsGeneration));
-            //
-            //     {
-            //         "status": "0000",
-            //         "data": {
-            //             "total_krw": "51026.000000",
-            //             "in_use_krw": "0.00000000",
-            //             "available_krw": "51026.00000000",
-            //         }
-            //     }
-            //
+            $result = array( 'info' => $accounts );
+            for ($i = 0; $i < count($accounts); $i++) {
+                $entry = $this->safe_dict($accounts, $i);
+                $account = $this->account();
+                $currencyId = $this->safe_string($entry, 'currency');
+                $code = $this->safe_currency_code($currencyId);
+                if ($code === null) {
+                    continue;
+                }
+                $account['free'] = $this->safe_string($entry, 'balance');
+                $account['used'] = $this->safe_string($entry, 'locked');
+                $result[$code] = $account;
+            }
+            return $this->safe_balance($result);
         }
+        $request = array(
+            'currency' => 'ALL',
+        );
+        $response = $this->privatePostInfoBalance($this->extend($request, $paramsGeneration));
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
         return $this->parse_balance_list($response);
     }
 

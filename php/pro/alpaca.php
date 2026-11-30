@@ -672,7 +672,8 @@ class alpaca extends \ccxt\async\alpaca {
                 'key' => $this->apiKey,
                 'secret' => $this->secret,
             );
-            if ($url === $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading')) {
+            $tradingUrl = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading');
+            if ($url === $tradingUrl) {
                 // this auth request is being deprecated in test environment
                 $request = array(
                     'action' => 'authenticate',

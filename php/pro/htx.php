@@ -180,7 +180,7 @@ class htx extends \ccxt\async\htx {
         }
         $messageHash = $this->implode_params($topic, array( 'marketId' => $market['id'] ));
         $isLinearMarket = ($market['linear'] === true);
-        $url = $this->get_url_by_market_type($market['type'], $isLinearMarket);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket);
         return Async\await($this->subscribe_public($url, $symbolValue, $messageHash, null, $params));
     }
 
@@ -292,7 +292,7 @@ class htx extends \ccxt\async\htx {
         $marketId = $this->safe_string($market, 'id', '');
         $messageHash = 'market.' . $marketId . '.trade.detail';
         $isLinearMarket = ($market['linear'] === true);
-        $url = $this->get_url_by_market_type($market['type'], $isLinearMarket);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket);
         $trades = Async\await($this->subscribe_public($url, $symbolValue, $messageHash, null, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -401,7 +401,7 @@ class htx extends \ccxt\async\htx {
         $marketId = $this->safe_string($market, 'id', '');
         $messageHash = 'market.' . $marketId . '.kline.' . $interval;
         $isLinearMarket = ($market['linear'] === true);
-        $url = $this->get_url_by_market_type($market['type'], $isLinearMarket);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket);
         $ohlcv = Async\await($this->subscribe_public($url, $symbolValue, $messageHash, null, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -526,7 +526,7 @@ class htx extends \ccxt\async\htx {
             $messageHash = 'market.' . $marketId . '.depth.size_' . (string) $limitResolved . '.high_freq';
         }
         $isLinearMarket = ($market['linear'] === true);
-        $url = $this->get_url_by_market_type($market['type'], $isLinearMarket, false, true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket, false, true);
         $method = array($this, 'handle_order_book_subscription');
         $paramsExtended = $params;
         if (!$this->safe_bool($market, 'spot', false)) {
@@ -682,7 +682,7 @@ class htx extends \ccxt\async\htx {
         $attempts = $this->safe_integer($subscription, 'numAttempts', 0);
         $market = $this->market($symbol);
         $isLinearMarket = ($market['linear'] === true);
-        $url = $this->get_url_by_market_type($market['type'], $isLinearMarket, false, true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket, false, true);
         $requestId = $this->request_id();
         $request = array(
             'req' => $messageHash,
@@ -944,12 +944,12 @@ class htx extends \ccxt\async\htx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $type = null;
+        $type = $this->safe_string($params, 'type', $this->safe_string($this->options, 'defaultType', 'spot'));
         $market = null;
         $messageHash = null;
         $channel = null;
         $trades = null;
-        $subType = null;
+        $subType = $this->safe_string($params, 'subType', $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear'));
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $type = $this->safe_string($market, 'type');
@@ -958,11 +958,6 @@ class htx extends \ccxt\async\htx {
             } else {
                 $subType = 'inverse';
             }
-        } else {
-            $type = $this->safe_string($this->options, 'defaultType', 'spot');
-            $type = $this->safe_string($params, 'type', $type);
-            $subType = $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear');
-            $subType = $this->safe_string($params, 'subType', $subType);
         }
         $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
         $paramsRequest = ($symbol !== null) ? $params : $this->omit($params, array( 'type', 'subType' ));
@@ -1097,8 +1092,8 @@ class htx extends \ccxt\async\htx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $type = null;
-        $subType = null;
+        $type = $this->safe_string($params, 'type', $this->safe_string($this->options, 'defaultType', 'spot'));
+        $subType = $this->safe_string($params, 'subType', $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear'));
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -1108,11 +1103,6 @@ class htx extends \ccxt\async\htx {
             } else {
                 $subType = 'inverse';
             }
-        } else {
-            $type = $this->safe_string($this->options, 'defaultType', 'spot');
-            $type = $this->safe_string($params, 'type', $type);
-            $subType = $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear');
-            $subType = $this->safe_string($params, 'subType', $subType);
         }
         $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
         $paramsRequest = ($symbol !== null) ? $params : $this->omit($params, array( 'type', 'subType' ));
@@ -1713,9 +1703,10 @@ class htx extends \ccxt\async\htx {
             $market = $this->get_market_from_symbols($symbols);
             $messageHash = '::' . implode(',', $symbols);
         }
-        $type = null;
-        $subType = null;
-        $paramsSubType = array();
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchPositions', $market, $params);
+        list($subTypeOption, $paramsSubType) = $this->handle_option_string_and_params($paramsMarketType, 'watchPositions', 'subType');
+        $type = $marketType;
+        $subType = $subTypeOption;
         if ($hasMarket) {
             $type = $this->safe_string($market, 'type');
             if ($this->safe_bool($market, 'linear', false)) {
@@ -1723,13 +1714,14 @@ class htx extends \ccxt\async\htx {
             } else {
                 $subType = 'inverse';
             }
-        } else {
-            list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchPositions', $market, $params);
-            $type = ($marketType === 'spot') ? 'future' : $marketType;
-            list($subType, $paramsSubType) = $this->handle_option_string_and_params($paramsMarketType, 'watchPositions', 'subType', $subType);
+        } elseif ($type === 'spot') {
+            $type = 'future';
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $paramsPositions = $hasMarket ? $params : $paramsSubType;
+        $paramsPositions = $this->extend(array(), $params);
+        if (!$hasMarket) {
+            $paramsPositions = $paramsSubType;
+        }
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('watchPositions', $paramsPositions, 'cross');
         $paramsRequest = $paramsMarginMode;
         $linear = ($subType === 'linear');
@@ -2965,7 +2957,7 @@ class htx extends \ccxt\async\htx {
         ), $marketResolved);
     }
 
-    public function get_url_by_market_type(mixed $type, $isLinear = true, $isPrivate = false, $isFeed = false, $isV5 = false): ?string {
+    public function get_url_by_market_type(?string $type, $isLinear = true, $isPrivate = false, $isFeed = false, $isV5 = false): ?string {
         $api = $this->safe_string($this->options, 'api', 'api');
         $hostname = array( 'hostname' => $this->hostname );
         $apiUrls = $this->safe_dict($this->urls, 'api', array());
@@ -3044,7 +3036,7 @@ class htx extends \ccxt\async\htx {
             throw new ArgumentsRequired($this->id . ' unsubscribePublic() market is required');
         }
         $isLinearMarket = ($market['linear'] === true);
-        $url = $this->get_url_by_market_type($market['type'], $isLinearMarket, false, $isFeed);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket, false, $isFeed);
         $subscription = array(
             'unsubscribe' => true,
             'id' => (string) $requestId,

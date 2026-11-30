@@ -4385,7 +4385,13 @@ class aster extends Exchange {
             $key = $keys[$i];
             $value = $values[$key];
             $isObj = (gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value))) || $this->is_dictionary($value);
-            $valueJsonified = $isObj ? $this->json($value) : (string) $value;
+            $isBool = $this->safe_bool($values, $key) !== null;
+            $valueJsonified = '';
+            if ($isObj || $isBool) {
+                $valueJsonified = $this->json($value);
+            } else {
+                $valueJsonified = $this->safe_string($values, $key, '');
+            }
             $encoded = $this->encode_uri_component($valueJsonified);
             $encodedString .= $key . '=' . $encoded . '&';
         }

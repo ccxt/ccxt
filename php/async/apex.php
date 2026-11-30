@@ -1481,7 +1481,8 @@ class apex extends Exchange {
                     $markets = $this->markets_by_id[$newMarketId];
                     $numMarkets = count($markets);
                     for ($i = 0; $i < $numMarkets; $i++) {
-                        if (($i === 0) && ($this->safe_string($markets[$i], 'id2') === $marketId)) {
+                        $secondId = $this->safe_string($markets[$i], 'id2');
+                        if (($i === 0) && ($marketId === $secondId)) {
                             $marketResolved = $markets[$i];
                         }
                     }

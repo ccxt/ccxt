@@ -4316,7 +4316,8 @@ class kucoin extends Exchange {
         $marketPrecision = $this->safe_dict($market, 'precision', array());
         $result = $this->decimal_to_precision($amount, TRUNCATE, $marketInfo['quoteIncrement'], $this->precisionMode, $this->paddingMode);
         if ($result === '0') {
-            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $this->number_to_string($marketPrecision['amount']));
+            $minPrecision = $this->safe_string($marketPrecision, 'amount', '');
+            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $minPrecision);
         }
         return $result;
     }

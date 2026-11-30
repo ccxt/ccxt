@@ -990,11 +990,11 @@ class deribit extends \ccxt\async\deribit {
         $messageHashes = array();
         $isOHLCV = ($channelName === 'chart.trades');
         $symbols = $isOHLCV ? $this->get_list_from_object_values($symbolsArray, 0) : $symbolsArray;
-        $this->market_symbols($symbols, null, false);
+        $marketSymbols = $this->market_symbols($symbols, null, false);
         if ($symbolsArray === null) {
             throw new ArgumentsRequired($this->id . ' watchMultipleWrapper() symbolsArray is required');
         }
-        for ($i = 0; $i < count($symbolsArray); $i++) {
+        for ($i = 0; $i < count($marketSymbols); $i++) {
             if ($symbolsArray === null) {
                 throw new ArgumentsRequired($this->id . ' watchMultipleWrapper() symbolsArray is required');
             }

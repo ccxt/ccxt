@@ -391,9 +391,10 @@ class paradex extends \ccxt\async\paradex {
         return null;
     }
 
-    public function expire_pending_unsubscribe(Client $client, string $unsubHash, string $requestId) {
+    public function expire_pending_unsubscribe(Client $client, string $unsubHash, ?string $requestId) {
         $unsubscription = $this->safe_dict($client->subscriptions, $unsubHash, array());
-        if ($this->safe_string($unsubscription, 'id') === $requestId) {
+        $pendingId = $this->safe_string($unsubscription, 'id');
+        if ($requestId === $pendingId) {
             $error = new RequestTimeout($this->id . ' ' . $unsubHash . ' was not acknowledged');
             $client->reject($error, $unsubHash);
             // the subscriptions are forgotten, so that the next watch subscribes them again

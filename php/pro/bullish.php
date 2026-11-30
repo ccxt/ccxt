@@ -1000,9 +1000,8 @@ class bullish extends \ccxt\async\bullish {
         $subscribeHash = 'positions';
         $messageHash = $subscribeHash;
         $hasSymbols = ($symbols !== null) && !$this->is_empty($symbols);
-        $symbolsNormalized = $symbols;
-        if ($hasSymbols) {
-            $symbolsNormalized = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($hasSymbols && ($symbolsNormalized !== null)) {
             $messageHash .= '::' . implode(',', $symbolsNormalized);
         }
         $request = array(

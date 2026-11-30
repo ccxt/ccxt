@@ -250,7 +250,8 @@ class btcbox extends Exchange {
         list($response1, $response2) = Async\await(Promise\all(array( $promise1, $promise2 )));
         //
         $result2Data = $this->safe_dict($response2, 'data', array());
-        $marketIds = is_array($response1) ? array_keys($response1) : array();
+        $tickersById = $this->extend(array(), $response1);
+        $marketIds = is_array($tickersById) ? array_keys($tickersById) : array();
         $markets = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
@@ -259,7 +260,7 @@ class btcbox extends Exchange {
             $quote = $this->safe_string($symbolParts, 1, '');
             $quoteId = strtolower($quote);
             $id = strtolower($baseCurr);
-            $res = $this->safe_dict($response1, $marketId, array());
+            $res = $this->safe_dict($tickersById, $marketId, array());
             $symbol = $baseCurr . '/' . $quote;
             $fee = ($id === 'BTC') ? $this->parse_number('0.0005') : $this->parse_number('0.0010');
             $details = $this->safe_dict($result2Data, $id, array());

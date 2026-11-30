@@ -7084,6 +7084,7 @@ class okx extends Exchange {
         $privateHeaders = null;
         $hasJsonBody = false;
         $jsonBody = '';
+        $batchBody = '';
         // const type = this.getPathAuthenticationType (path);
         if ($apiName === 'public') {
             if (!$this->is_empty($query)) {
@@ -7095,6 +7096,7 @@ class okx extends Exchange {
             if ($method === 'POST' && ($path === 'trade/batch-orders' || $path === 'trade/order-algo' || $path === 'trade/order')) {
                 $brokerId = $this->safe_string($this->options, 'brokerId', '6b9ad766b55dBCDE');
                 if ((gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params)))) {
+                    $taggedOrders = array();
                     for ($i = 0; $i < count($params); $i++) {
                         $entry = $params[$i];
                         $clientOrderId = $this->safe_string($entry, 'clOrdId');
@@ -7102,9 +7104,12 @@ class okx extends Exchange {
                             $taggedEntry = $this->extend(array(), $entry);
                             $taggedEntry['clOrdId'] = $brokerId . $this->uuid16();
                             $taggedEntry['tag'] = $brokerId;
-                            $params[$i] = $taggedEntry;
+                            $taggedOrders[] = $taggedEntry;
+                        } else {
+                            $taggedOrders[] = $entry;
                         }
                     }
+                    $batchBody = $this->json($taggedOrders);
                 } else {
                     $clientOrderId = $this->safe_string($params, 'clOrdId');
                     if ($clientOrderId === null) {
@@ -7116,6 +7121,9 @@ class okx extends Exchange {
             $hasJsonBody = ($method !== 'GET') && ($isArray || (!$this->is_empty($query)));
             if ($hasJsonBody) {
                 $jsonBody = $this->json($query);
+                if ($batchBody !== '') {
+                    $jsonBody = $batchBody;
+                }
             }
             $timestamp = $this->iso8601($this->nonce());
             if ($timestamp === null) {

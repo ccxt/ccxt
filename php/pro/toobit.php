@@ -86,6 +86,13 @@ class toobit extends \ccxt\async\toobit {
     }
 
     public function handle_list_message(Client $client, array $message) {
+        for ($i = 0; $i < count($message); $i++) {
+            // a non-object element reads as {}, which carries no event name and is ignored
+            $this->handle_list_item($client, $this->safe_dict($message, $i, array()));
+        }
+    }
+
+    public function handle_list_item(Client $client, array $item): void {
         // private streams
         $methods = array(
             'trade' => array($this, 'handle_trades'),
@@ -100,13 +107,10 @@ class toobit extends \ccxt\async\toobit {
             'ticketInfo' => array($this, 'handle_my_trade'),
             'outboundContractPositionInfo' => array($this, 'handle_positions'),
         );
-        for ($i = 0; $i < count($message); $i++) {
-            $item = $message[$i];
-            $event = $this->safe_string($item, 'e');
-            $method = $this->safe_value($methods, $event);
-            if ($method !== null) {
-                $method($client, $item);
-            }
+        $event = $this->safe_string($item, 'e');
+        $method = $this->safe_value($methods, $event);
+        if ($method !== null) {
+            $method($client, $item);
         }
     }
 

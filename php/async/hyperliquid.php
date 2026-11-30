@@ -1821,7 +1821,8 @@ class hyperliquid extends Exchange {
         // with grouping positionTpsl and size 0, so only reject a positive amount that
         // became zero after rounding, never an explicitly requested zero
         if (Precise::string_eq($result, '0') && Precise::string_gt($this->number_to_string($amount), '0')) {
-            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $this->number_to_string($this->safe_number($market['precision'], 'amount')));
+            $minPrecision = $this->safe_string($market['precision'], 'amount', '');
+            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $minPrecision);
         }
         return $result;
     }

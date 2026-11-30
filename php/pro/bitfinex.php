@@ -263,15 +263,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         //   ]
         //
         $data = $this->safe_list($message, 1, array());
-        $ohlcvs = array();
         $first = $this->safe_list($data, 0);
-        if ($first !== null) {
-            // snapshot
-            $ohlcvs = $data;
-        } else {
-            // update
-            $ohlcvs = array( $data );
-        }
         $channel = $this->safe_string($subscription, 'channel', '');
         $key = $this->safe_string($subscription, 'key', '');
         $keyParts = explode(':', $key);
@@ -288,10 +280,16 @@ class bitfinex extends \ccxt\async\bitfinex {
             $stored = new ArrayCacheByTimestamp($limit);
             $this->ohlcvs[$symbol][$timeframe] = $stored;
         }
-        $ohlcvsLength = count($ohlcvs);
-        for ($i = 0; $i < $ohlcvsLength; $i++) {
-            $parsed = $this->parse_ohlcv($this->safe_list($ohlcvs, $ohlcvsLength - $i - 1), $market);
-            $stored->append($parsed);
+        if ($first !== null) {
+            // snapshot
+            $dataLength = count($data);
+            for ($i = 0; $i < $dataLength; $i++) {
+                $parsed = $this->parse_ohlcv($this->safe_list($data, $dataLength - $i - 1), $market);
+                $stored->append($parsed);
+            }
+        } else {
+            // update
+            $stored->append($this->parse_ohlcv($data, $market));
         }
         $client->resolve($stored, $messageHash);
     }
@@ -954,15 +952,16 @@ class bitfinex extends \ccxt\async\bitfinex {
         //   ]
         //
         $updateType = $this->safe_string($message, 1);
-        $data = array();
-        if ($updateType === 'ws') {
-            $data = $this->safe_list($message, 2);
-        } else {
-            $data = array( $this->safe_list($message, 2) );
-        }
+        $payload = $this->safe_list($message, 2, array());
+        $isSnapshot = ($updateType === 'ws');
+        $snapshotLength = count($payload);
+        $balancesLength = $isSnapshot ? $snapshotLength : 1;
         $updatedTypes = array();
-        for ($i = 0; $i < count($data); $i++) {
-            $rawBalance = $data[$i];
+        for ($i = 0; $i < $balancesLength; $i++) {
+            $rawBalance = $this->safe_list($message, 2, array());
+            if ($isSnapshot) {
+                $rawBalance = $this->safe_list($payload, $i, array());
+            }
             $currencyId = $this->safe_string($rawBalance, 1);
             $code = $this->safe_currency_code($currencyId);
             $balance = $this->parse_ws_balance($rawBalance);

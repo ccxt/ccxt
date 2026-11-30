@@ -2956,7 +2956,8 @@ class polymarket extends Exchange {
         $significant = $this->decimal_to_precision($price, ROUND, 5, SIGNIFICANT_DIGITS);
         $result = $this->decimal_to_precision($significant, ROUND, $precision['price'], TICK_SIZE);
         if ($result === '0') {
-            throw new InvalidOrder($this->id . ' price of ' . $market['symbol'] . ' must be greater than minimum price precision of ' . $this->number_to_string($precision['price']));
+            $minPrecision = $this->safe_string($precision, 'price', '');
+            throw new InvalidOrder($this->id . ' price of ' . $market['symbol'] . ' must be greater than minimum price precision of ' . $minPrecision);
         }
         return $result;
     }
@@ -2971,7 +2972,8 @@ class polymarket extends Exchange {
         $significant = $this->decimal_to_precision($amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         $result = $this->decimal_to_precision($significant, TRUNCATE, $precision['amount'], TICK_SIZE);
         if ($result === '0') {
-            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $this->number_to_string($precision['amount']));
+            $minPrecision = $this->safe_string($precision, 'amount', '');
+            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $minPrecision);
         }
         return $result;
     }

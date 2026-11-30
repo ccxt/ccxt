@@ -198,7 +198,9 @@ class backpack extends \ccxt\async\backpack {
                     unset($this->tickers[$symbol]);
                 }
             } else {
-                $subscriptions[$messageHash] = array( 'symbol' => $symbol, 'bidAsk' => $bidAsk );
+                $added = array();
+                $added[$messageHash] = array( 'symbol' => $symbol, 'bidAsk' => $bidAsk );
+                $subscriptions = $this->extend($subscriptions, $added);
                 $messageHashes[] = $messageHash;
             }
             $client->subscriptions[$subscriptionKey] = $subscriptions;
