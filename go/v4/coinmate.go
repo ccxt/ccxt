@@ -1945,7 +1945,7 @@ func (this *Coinmate) HandleErrors(code int64, reason string, url string, method
 	var errorMessage *string = this.SafeString(response, "errorMessage")
 	if errorMessage != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorMessage, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessage, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}

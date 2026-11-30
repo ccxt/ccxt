@@ -4939,7 +4939,7 @@ func (this *Krakenfutures) HandleErrors(code int64, reason string, url string, m
 		return nil
 	}
 	var feedback string = this.Id + " " + body
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 	if code == 400 {
 		panic(BadRequest(feedback))

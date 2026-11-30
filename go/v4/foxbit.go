@@ -2901,7 +2901,7 @@ func (this *Foxbit) HandleErrors(code int64, reason string, url string, method s
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		detailsStringStr := detailsString
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &detailsStringStr, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

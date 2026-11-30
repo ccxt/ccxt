@@ -3066,7 +3066,7 @@ func (this *Apex) HandleErrors(code int64, reason string, url string, method str
 		var message *string = this.SafeString2(response, "key", "msg")
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		var status string = strconv.FormatInt(code, 10)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], status, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, &status, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

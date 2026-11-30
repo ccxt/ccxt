@@ -10567,9 +10567,9 @@ func (this *Htx) HandleErrors(code int64, reason string, url string, method stri
 			var codeError *string = this.SafeString2(response, "err-code", "err_code")
 			var feedback string = this.Id + " " + body
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 			var message *string = this.SafeString2(response, "err-msg", "err_msg")
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 			panic(ExchangeError(feedback))
 		}
 	}
@@ -10578,7 +10578,7 @@ func (this *Htx) HandleErrors(code int64, reason string, url string, method stri
 		// {code: '1003', message: 'invalid signature'}
 		var feedback string = this.Id + " " + body
 		var codeError *string = responseCode
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 	}
 	var data map[string]any = SafeMapTyped(response, "data")
 	var errorsList []any = SafeListTyped(data, "errors")
@@ -10590,8 +10590,8 @@ func (this *Htx) HandleErrors(code int64, reason string, url string, method stri
 		var errcode *string = this.SafeString(first, "err_code")
 		var errmessage *string = this.SafeString(first, "err_msg")
 		var feedBack string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errcode, feedBack)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errmessage, feedBack)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errcode, feedBack)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errmessage, feedBack)
 	}
 	return nil
 }

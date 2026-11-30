@@ -1366,7 +1366,7 @@ func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 	if status != nil && *status == "FAILED" {
 		var reason *string = this.SafeString(first, "reason", "FAILED")
 		var feedback string = this.Id + " createOrder() rejected: " + *reason
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], reason, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, reason, feedback)
 		panic(ccxt.InvalidOrder(feedback))
 	}
 	// with waitForOutcome the venue reports the matching result inline:
@@ -3928,7 +3928,7 @@ func (this *Sxbet) HandleErrors(code int64, reason string, url string, method st
 		return nil
 	}
 	var feedback string = this.Id + " " + body
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], messageString, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, messageString, feedback)
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)
 	// a 400 is a client-side bad request (bad params, invalid order), not a transport outage —
 	// throw ccxt.BadRequest instead of letting the base map the bare 400 to a retryable network-unavailable error

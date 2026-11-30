@@ -6596,7 +6596,7 @@ func (this *Interactivebrokers) HandleErrors(code int64, reason string, url stri
 	if errorMessage != nil {
 		var feedback string = this.Id + " " + body
 		var statusCode *string = this.SafeString(response, "statusCode")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], statusCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, statusCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}

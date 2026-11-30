@@ -23,13 +23,13 @@ func HelperTestInitThrottler() {
 	Assert(exchange.InArray(ccxt.GetValue(tokenBucket, "capacity"), []any{1, 1}))
 	var cost any = exchange.ParseToNumeric(exchange.SafeString2(tokenBucket, "cost", "defaultCost")) // python sync, todo fix
 	Assert(exchange.InArray(cost, []any{1, 1}))
-	Assert(!(ccxt.InOp(tokenBucket, "maxCapacity")) || EvalTruthy(exchange.InArray(ccxt.GetValue(tokenBucket, "maxCapacity"), []any{1000, 1000})))
+	Assert(!(InOp(tokenBucket, "maxCapacity")) || EvalTruthy(exchange.InArray(ccxt.GetValue(tokenBucket, "maxCapacity"), []any{1000, 1000})))
 }
 func HelperTestSandboxState(exchange *ccxt.Exchange, optionalArgs ...any) {
 	var expectEnabled bool = ccxt.GetArgBool(optionalArgs, 0, true)
 	_ = expectEnabled
 	Assert(!ccxt.IsEqual(exchange.Urls, nil))
-	Assert(ccxt.InOp(exchange.Urls, "test"))
+	Assert(InOp(exchange.Urls, "test"))
 	var isSandboxModeEnabled any = ExchangeProp(exchange, "isSandboxModeEnabled")
 	if expectEnabled == true {
 		Assert((isSandboxModeEnabled == true))

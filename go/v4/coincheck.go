@@ -1472,7 +1472,7 @@ func (this *Coincheck) HandleErrors(code int64, reason string, url string, metho
 	if !(success != nil && *success) {
 		var error *string = this.SafeString(response, "error")
 		var feedback string = this.Id + " " + this.Json(response)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 		panic(ExchangeError(feedback))
 	}

@@ -3760,7 +3760,7 @@ func (this *Okx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 			if ((errorCode != nil) && (errorCode == nil || *errorCode != "")) && (errorCode == nil || *errorCode != "0") {
 				var feedback string = this.Id + " " + this.Json(message)
 				if errorCode == nil || *errorCode != "1" {
-					this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+					this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 				}
 				var messageString *string = this.SafeString(message, "msg")
 				if messageString != nil {
@@ -3771,7 +3771,7 @@ func (this *Okx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 						var d, _ = data[i].(map[string]any)
 						errorCode = this.SafeString(d, "sCode")
 						if errorCode != nil {
-							this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+							this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 						}
 						messageString = this.SafeString(d, "sMsg")
 						if messageString != nil {

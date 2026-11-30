@@ -1925,7 +1925,7 @@ func (this *Bingx) HandleErrorMessage(client ccxt.ClientInterface, message map[s
 			// try block:
 			if code != nil {
 				var feedback string = this.Id + " " + this.Json(message)
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], code, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
 			}
 			return nil
 		}(this)

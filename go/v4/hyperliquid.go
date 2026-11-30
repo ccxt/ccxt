@@ -8821,7 +8821,7 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 	var feedback string = this.Id + " " + body
 	var nonEmptyMessage bool = ((message != nil) && (message == nil || *message != ""))
 	if nonEmptyMessage {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 	}
 	if nonEmptyMessage {

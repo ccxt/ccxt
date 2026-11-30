@@ -1770,7 +1770,7 @@ func (this *Woofipro) HandleErrorMessage(client ccxt.ClientInterface, message ma
 			// try block:
 			if errorMessage != nil {
 				var feedback string = this.Id + " " + this.Json(message)
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorMessage, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessage, feedback)
 			}
 			return false
 		}(this)

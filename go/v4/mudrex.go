@@ -306,8 +306,8 @@ func (this *Mudrex) HandleErrors(code int64, reason string, url string, method s
 		}
 		var text *string = this.SafeString(first, "text", this.Json(response))
 		var errCode *string = this.SafeString(first, "code")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], text, this.Id+" "+*text)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errCode, this.Id+" "+*text)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, text, this.Id+" "+*text)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errCode, this.Id+" "+*text)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], text, this.Id+" "+*text)
 		var msg string = this.Id + " " + *text
 		var low string = strings.ToLower(*text)

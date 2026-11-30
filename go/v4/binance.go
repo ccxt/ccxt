@@ -17629,7 +17629,7 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": headersResolved,
 	}
 }
-func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) any {
+func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) map[string]any {
 	// the only callers pass handleErrors' url, which is a non-nullable string everywhere
 	var marketType any = nil
 	var hostname string = "binance.com"
@@ -17649,7 +17649,10 @@ func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) any {
 	}
 	if marketType != nil {
 		var exceptionsForMarketType map[string]any = SafeMapTyped(this.Exceptions, marketType)
-		return this.SafeDict(exceptionsForMarketType, exactOrBroad, map[string]any{})
+		if res, ok := exceptionsForMarketType[exactOrBroad].(map[string]any); ok {
+			return res
+		}
+		return map[string]any{}
 	}
 	return map[string]any{}
 }
@@ -17736,7 +17739,7 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 	var message *string = this.SafeString(responseParsed, "msg")
 	if message != nil {
 		this.ThrowExactlyMatchedException(this.GetExceptionsByUrl(url, "exact"), message, this.Id+" "+*message)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, this.Id+" "+*message)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, this.Id+" "+*message)
 		this.ThrowBroadlyMatchedException(this.GetExceptionsByUrl(url, "broad"), message, this.Id+" "+*message)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, this.Id+" "+*message)
 	}
@@ -17759,7 +17762,7 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 			panic(MarginModeAlreadySet(feedback))
 		}
 		this.ThrowExactlyMatchedException(this.GetExceptionsByUrl(url, "exact"), error, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		panic(ExchangeError(feedback))
 	}
 	if !(success != nil && *success) {
@@ -17773,7 +17776,7 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 			var errorCode *string = this.SafeString(element, "code")
 			if errorCode != nil {
 				this.ThrowExactlyMatchedException(this.GetExceptionsByUrl(url, "exact"), errorCode, this.Id+" "+body)
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, this.Id+" "+body)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, this.Id+" "+body)
 			}
 		}
 	}

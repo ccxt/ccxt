@@ -4647,7 +4647,7 @@ func (this *Grvt) HandleErrors(code int64, reason string, url string, method str
 		var errorCode *string = this.SafeString(response, "code")
 		if errorCode != nil {
 			var feedback string = this.Id + " " + body
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 			panic(ExchangeError(feedback))
 		} else {
 			var message *string = this.SafeString(response, "message")

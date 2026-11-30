@@ -3118,8 +3118,8 @@ func (this *Bigone) HandleErrors(code int64, reason string, url string, method s
 	var message *string = this.SafeString(response, "message")
 	if (codeError == nil || *codeError != "0") && (codeError != nil) {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}

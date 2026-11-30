@@ -3960,7 +3960,7 @@ func (this *Polymarket) HandleErrors(code int64, reason string, url string, meth
 	var errorMessage *string = this.SafeString2(response, "error", "errorMsg")
 	if errorMessage != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorMessage, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessage, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 	}
 	return nil

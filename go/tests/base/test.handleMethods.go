@@ -29,7 +29,7 @@ func HelperTestHandleMarketTypeAndParams() {
 	//
 	marketType1, params1 := exchange.HandleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault")
 	Assert(func() bool { _, ok := initialParams["defaultType"]; return ok }())
-	Assert(!(ccxt.InOp(params1, "defaultType")))
+	Assert(!(InOp(params1, "defaultType")))
 	Assert((marketType1 != nil && *marketType1 == "valueFromParam"))
 	//
 	// case #2, should prevail: market.type
@@ -88,7 +88,7 @@ func HelperTestHandleTypedOptions() {
 	var fromParams *string = ccxt.SafeStringPtr(ccxt.GetValue(fromParamsparams4Variable, 0))
 	params4 := ccxt.GetValue(fromParamsparams4Variable, 1)
 	Assert((fromParams != nil && *fromParams == "p"))
-	Assert(!(ccxt.InOp(params4, "absentKey")))
+	Assert(!(InOp(params4, "absentKey")))
 	// "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
 	boolStringparams5Variable := ccxt.TupleSlice(exchange.HandleOptionBoolAndParams(map[string]any{}, "fetchX", "boolString", true))
 	boolString := ccxt.GetValue(boolStringparams5Variable, 0)
@@ -100,7 +100,7 @@ func HelperTestHandleTypedOptions() {
 	boolNumber := ccxt.GetValue(boolNumberparams6Variable, 0)
 	params6 := ccxt.GetValue(boolNumberparams6Variable, 1)
 	Assert(boolNumber == true)
-	Assert(!(ccxt.InOp(params6, "boolNumber")))
+	Assert(!(InOp(params6, "boolNumber")))
 	var caught bool = false
 
 	{

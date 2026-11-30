@@ -1518,7 +1518,7 @@ func (this *Btcturk) HandleErrors(code int64, reason string, url string, method 
 	if message != nil {
 		feedback = this.Id + " " + *message
 	}
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 	if (errorCode != "0") && (errorCode != "SUCCESS") {
 		panic(ExchangeError(feedback))
 	}

@@ -12014,7 +12014,7 @@ func (this *Gate) HandleErrors(code int64, reason string, url string, method str
 	var label *string = this.SafeString(response, "label")
 	if label != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], label, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, label, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

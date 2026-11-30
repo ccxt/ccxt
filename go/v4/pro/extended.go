@@ -1203,7 +1203,7 @@ func (this *Extended) HandleErrorMessage(client ccxt.ClientInterface, message ma
 	}
 	var feedback string = this.Id + " " + this.Json(message)
 	var errorCode *string = this.SafeString(error, "code")
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	var errorMessage *string = this.SafeString(error, "message")
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 	panic(ccxt.ExchangeError(feedback))

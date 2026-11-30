@@ -3498,7 +3498,7 @@ func (this *Dydx) HandleErrors(code int64, reason string, url string, method str
 		var errorCodeNum int64 = this.ParseToInt(errorCode)
 		if errorCodeNum > 0 {
 			var feedback string = this.Id + " " + this.Json(response)
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 			panic(ExchangeError(feedback))
 		}

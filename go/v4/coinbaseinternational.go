@@ -4534,7 +4534,7 @@ func (this *Coinbaseinternational) HandleErrors(code int64, reason string, url s
 	var errorCode *string = this.SafeString(error, "code")
 	var errorMessage *string = this.SafeString(error, "message")
 	var feedback string = this.Id + " " + body
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 	panic(ExchangeError(feedback))
 }

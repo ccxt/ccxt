@@ -4347,7 +4347,7 @@ func (this *Nado) HandleErrors(code int64, reason string, url string, method str
 	var error *string = this.SafeString(response, "error")
 	if (status != nil && *status == "failure") || (errorCode != nil) || (error != nil) {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
 		panic(ExchangeError(feedback))
 	}

@@ -134,9 +134,9 @@ func TestClone() {
 		"absent":  nil,
 	}
 	var undefClone any = exchange.Clone(withUndef)
-	assert(ccxt.InOp(undefClone, "present"), "clone D: present key must exist in clone")
+	assert(InOp(undefClone, "present"), "clone D: present key must exist in clone")
 	assert((ccxt.GetValue(undefClone, "present") == "yes"), "clone D: present value preserved")
-	assert(ccxt.InOp(undefClone, "absent"), "clone D: undefined key must still exist in clone")
+	assert(InOp(undefClone, "absent"), "clone D: undefined key must still exist in clone")
 	assert((ccxt.GetValue(undefClone, "absent") == nil), "clone D: undefined value preserved")
 	// mutate clone – original untouched
 	ccxt.AddElementToObject(undefClone, "present", "no")
@@ -157,7 +157,7 @@ func TestClone() {
 	// second independent clone from the still-pristine original
 	var clone2 any = exchange.Clone(masterOrig)
 	assert(ccxt.IsEqual(ccxt.GetValue(clone2, "a"), 1), "clone E: clone2 starts from pristine original")
-	assert(!(ccxt.InOp(clone2, "d")), "clone E: clone2 must not inherit clone1 extra key")
+	assert(!(InOp(clone2, "d")), "clone E: clone2 must not inherit clone1 extra key")
 	// mutate clone2 differently
 	ccxt.AddElementToObject(clone2, "b", 200)
 	assert(ccxt.IsEqual(ccxt.GetValue(clone1, "b"), 2), "clone E: clone1.b unaffected by clone2 mutation")

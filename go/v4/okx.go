@@ -13194,10 +13194,10 @@ func (this *Okx) HandleErrors(code int64, reason string, url string, method stri
 			var error, _ = data[i].(map[string]any)
 			var errorCode *string = this.SafeString(error, "sCode")
 			var message *string = this.SafeString(error, "sMsg")
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		}
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

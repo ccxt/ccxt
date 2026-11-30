@@ -2907,8 +2907,8 @@ func (this *Gemini) HandleErrors(code int64, reason string, url string, method s
 			feedbackValue := this.Id + " " + *message
 			feedback = &feedbackValue
 		}
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], reasonInner, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, reasonInner, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}

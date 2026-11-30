@@ -1477,7 +1477,7 @@ func (this *Bitfinex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	if error != nil && *error == "error" {
 		var message *string = this.SafeString(response, 2, "")
 		// same message as in v1
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, this.Id+" "+*message)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, this.Id+" "+*message)
 		panic(ExchangeError(this.Id + " " + *message))
 	}
 
@@ -4012,7 +4012,7 @@ func (this *Bitfinex) withdrawBody(ch chan AsyncResult[Transaction], code string
 		var feedback *string = SafeStringPtr(Add(this.Id+" ", response))
 		var message *string = this.SafeString(response, 2, "")
 		// same message as in v1
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}
@@ -4241,7 +4241,7 @@ func (this *Bitfinex) HandleErrors(code int64, reason string, url string, method
 		if _, isArr := response.([]any); !isArr {
 			var message *string = this.SafeString2(response, "message", "error")
 			var feedback string = this.Id + " " + body
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 			panic(ExchangeError(this.Id + " " + body))
 		}
@@ -4255,8 +4255,8 @@ func (this *Bitfinex) HandleErrors(code int64, reason string, url string, method
 		var errorText *string = this.SafeString(response, 2, "")
 		var feedback string = this.Id + " " + *errorText
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorText, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorText, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorText, feedback)
 		panic(ExchangeError(this.Id + " " + *errorText + " (#" + *errorCode + ")"))
 	}
 	if response == nil {

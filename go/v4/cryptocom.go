@@ -5015,7 +5015,7 @@ func (this *Cryptocom) HandleErrors(code int64, reason string, url string, metho
 	var errorCode *string = this.SafeString(response, "code")
 	if errorCode == nil || *errorCode != "0" {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		panic(ExchangeError(this.Id + " " + body))
 	}
 	return nil

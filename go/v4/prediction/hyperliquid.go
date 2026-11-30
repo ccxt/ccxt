@@ -2967,7 +2967,7 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 	if status == "err" {
 		var message *string = this.SafeString(response, "response", body)
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ccxt.ExchangeError(feedback))
 	}
@@ -2979,7 +2979,7 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 		var message *string = this.SafeString(statuses[i], "error")
 		if message != nil {
 			var feedback string = this.Id + " " + body
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 			panic(ccxt.ExchangeError(feedback))
 		}

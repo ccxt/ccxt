@@ -2826,7 +2826,7 @@ func (this *Hollaex) HandleErrors(code int64, reason string, url string, method 
 		var message *string = this.SafeString(response, "message")
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		var status string = strconv.FormatInt(code, 10)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], status, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, &status, feedback)
 	}
 	return nil
 }

@@ -1488,7 +1488,7 @@ func (this *Bit2c) HandleErrors(code int64, reason string, url string, method st
 	}
 	if error != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
 		panic(ExchangeError(feedback))
 	}

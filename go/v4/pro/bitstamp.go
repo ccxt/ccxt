@@ -1230,7 +1230,7 @@ func (this *Bitstamp) HandleErrorMessage(client ccxt.ClientInterface, message ma
 		var feedback string = this.Id + " " + this.Json(message)
 		var data, _ = message["data"].(map[string]any)
 		var code *string = this.SafeString(data, "code")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], code, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
 	}
 	return true
 }

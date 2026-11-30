@@ -1608,7 +1608,7 @@ func (this *Derive) HandleErrorMessage(client ccxt.ClientInterface, message map[
 			// try block:
 			if errorCode != nil {
 				var feedback string = this.Id + " " + this.Json(message)
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}
 			return false

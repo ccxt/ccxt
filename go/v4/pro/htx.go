@@ -3014,7 +3014,6 @@ func (this *Htx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 	//     }
 	//
 	var status *string = this.SafeString(message, "status")
-	var wsExceptions map[string]any = ccxt.SafeMapTyped(this.Exceptions, "ws")
 	if status != nil && *status == "error" {
 		var id *string = this.SafeString(message, "id")
 		if id == nil {
@@ -3057,7 +3056,7 @@ func (this *Htx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 						}
 					}()
 					// try block:
-					this.ThrowExactlyMatchedException(this.SafeDict(wsExceptions, "exact", map[string]any{}), errorCode, this.Json(message))
+					this.ThrowExactlyMatchedException(this.ExceptionsWsExact, errorCode, this.Json(message))
 					panic(ccxt.ExchangeError(this.Json(message)))
 
 				}(this)
@@ -3095,7 +3094,7 @@ func (this *Htx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 					}
 				}()
 				// try block:
-				this.ThrowExactlyMatchedException(wsExceptions["exact"], code, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsWsExact, code, feedback)
 				panic(ccxt.ExchangeError(feedback))
 
 			}(this)
@@ -3430,7 +3429,7 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"currency": feeCurrency,
 		}
 	}
-	var literal287731 map[string]any = map[string]any{
+	var literal287631 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -3446,9 +3445,9 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"fee":          fee,
 	}
 	if typeVar != nil {
-		literal287731["type"] = *typeVar
+		literal287631["type"] = *typeVar
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal287731, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal287631, marketResolved))
 }
 func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 	var isLinear bool = ccxt.GetArgBool(optionalArgs, 0, true)

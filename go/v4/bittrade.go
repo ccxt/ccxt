@@ -3175,9 +3175,9 @@ func (this *Bittrade) HandleErrors(code int64, reason string, url string, method
 			var codeError *string = this.SafeString(response, "err-code")
 			var feedback string = this.Id + " " + body
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 			var message *string = this.SafeString(response, "err-msg")
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 			panic(ExchangeError(feedback))
 		}
 	}

@@ -5606,7 +5606,7 @@ func (this *Poloniex) HandleErrors(code int64, reason string, url string, method
 		var message *string = this.SafeString2(response, "message", "msg")
 		var feedback string = this.Id + " " + body
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], responseCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, responseCode, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

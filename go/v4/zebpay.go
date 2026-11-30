@@ -2889,8 +2889,8 @@ func (this *Zebpay) HandleErrors(code int64, reason string, url string, method s
 	var message *string = this.SafeString2(response, "msg", "statusDescription", "")
 	var feedback string = this.Id + " " + *message
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	return nil
 }
 

@@ -5987,7 +5987,7 @@ func (this *Paradex) HandleErrors(code int64, reason string, url string, method 
 		}
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 	}
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	panic(ExchangeError(feedback))
 }
 

@@ -1662,7 +1662,7 @@ func (this *Bitbank) HandleErrors(code int64, reason string, url string, method 
 		}
 		var codeError *string = this.SafeString(data, "code")
 		var message *string = this.SafeString(errorMessages, codeError, "Error")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, message)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, message)
 		panic(ExchangeError(this.Id + " " + this.Json(response)))
 	}
 	return nil

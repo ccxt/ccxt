@@ -2227,7 +2227,7 @@ func (this *Coinbaseinternational) HandleErrorMessage(client ccxt.ClientInterfac
 				}
 			}()
 			// try block:
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 			panic(ccxt.ExchangeError(feedback))
 

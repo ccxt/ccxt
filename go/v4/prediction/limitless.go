@@ -4174,7 +4174,7 @@ func (this *Limitless) HandleErrors(code int64, reason string, url string, metho
 	// the API returns either a string message or an array of field-validation errors
 	var message *string = this.SafeString(response, "message")
 	if message != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 	}
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 	// a 400 is a client-side bad request (bad params, or a business rule like "market not

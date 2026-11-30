@@ -2847,7 +2847,7 @@ func (this *Weex) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 					}
 				}()
 				// try block:
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], msg, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, msg, feedback)
 				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], msg, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}(this)

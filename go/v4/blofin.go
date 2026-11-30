@@ -5337,8 +5337,8 @@ func (this *Blofin) HandleErrors(code int64, reason string, url string, method s
 	var message *string = this.SafeString(response, "msg")
 	var feedback string = this.Id + " " + body
 	if (codeError != nil) && (codeError == nil || *codeError != "0") {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}
@@ -5358,8 +5358,8 @@ func (this *Blofin) HandleErrors(code int64, reason string, url string, method s
 	var insideMsg *string = this.SafeString(first, "msg")
 	var insideCode *string = this.SafeString(first, "code")
 	if (insideCode != nil) && (insideCode == nil || *insideCode != "0") {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], insideCode, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], insideMsg, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, insideCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, insideMsg, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], insideMsg, feedback)
 	}
 	return nil

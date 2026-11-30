@@ -3317,8 +3317,8 @@ func (this *Upbit) HandleErrors(code int64, reason string, url string, method st
 		var message *string = this.SafeString(error, "message")
 		var name *string = this.SafeString(error, "name")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], name, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, name, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], name, feedback)
 		panic(ExchangeError(feedback))

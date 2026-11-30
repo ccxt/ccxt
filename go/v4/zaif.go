@@ -1221,7 +1221,7 @@ func (this *Zaif) HandleErrors(code int64, reason string, url string, method str
 	var feedback string = this.Id + " " + body
 	var error *string = this.SafeString(response, "error")
 	if error != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
 		panic(ExchangeError(feedback))
 	}

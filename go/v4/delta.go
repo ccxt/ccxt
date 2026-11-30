@@ -5331,7 +5331,7 @@ func (this *Delta) HandleErrors(code int64, reason string, url string, method st
 	var errorCode *string = this.SafeString(error, "code")
 	if errorCode != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorCode, feedback)
 		panic(ExchangeError(feedback))
 	}

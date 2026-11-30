@@ -3089,10 +3089,10 @@ func (this *Alpaca) HandleErrors(code int64, reason string, url string, method s
 	var feedback string = this.Id + " " + body
 	var errorCode *string = this.SafeString(response, "code")
 	// code is an int: it is never undefined, the guard was dead
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	var message *string = this.SafeString(response, "message")
 	if message != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		var codeAsString string = strconv.FormatInt(code, 10)
 		var statusCode int64 = this.ParseToInt(code)

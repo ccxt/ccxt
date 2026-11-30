@@ -4459,9 +4459,9 @@ func (this *Deepcoin) HandleErrors(code int64, reason string, url string, method
 		sCode = retCode
 	}
 	if (code != 200) || (messageCode == nil || *messageCode != "0") || ((sCode != nil) && (sCode == nil || *sCode != "0")) {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], messageCode, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], sCode, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], msg, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, messageCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, sCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, msg, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], msg, feedback)
 		panic(ExchangeError(feedback))
 	} else {

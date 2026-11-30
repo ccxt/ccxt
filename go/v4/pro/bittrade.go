@@ -851,7 +851,7 @@ func (this *Bittrade) HandleErrorMessage(client ccxt.ClientInterface, message ma
 					}()
 					// try block:
 					this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
-					this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+					this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 					panic(ccxt.ExchangeError(feedback))
 
 				}(this)

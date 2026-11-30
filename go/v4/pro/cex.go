@@ -2044,7 +2044,7 @@ func (this *Cex) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 				feedbackValue := this.Id + " " + event + " " + *error
 				feedback = &feedbackValue
 			}
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
 			panic(ccxt.ExchangeError(feedback))
 		}(this)

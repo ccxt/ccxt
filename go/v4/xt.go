@@ -7961,7 +7961,7 @@ func (this *Xt) HandleErrors(code int64, reason string, url string, method strin
 		var errorCode *string = this.SafeString(error, "code", spotErrorCode)
 		var spotMessage *string = this.SafeString(response, "msgInfo")
 		var message *string = this.SafeString(error, "msg", spotMessage)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}

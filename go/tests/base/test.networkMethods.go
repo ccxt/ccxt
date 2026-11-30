@@ -110,9 +110,9 @@ func HelperTestNetworkAliases() {
 	for i := 0; i < len(keys); i++ {
 		Assert(ccxt.IsEqual(exchange.SafeString(exchange.NetworkAliases, keys[i]), aliases[keys[i]]))
 		// unified codes are never aliases themselves
-		Assert(!(ccxt.InOp(exchange.NetworkAliases, aliases[keys[i]])))
+		Assert(!(InOp(exchange.NetworkAliases, aliases[keys[i]])))
 	}
-	Assert(!(ccxt.InOp(exchange.NetworkAliases, "BTC")))
+	Assert(!(InOp(exchange.NetworkAliases, "BTC")))
 	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("ETH"), "ERC20"))
 }
 func TestNetworkMethods() {

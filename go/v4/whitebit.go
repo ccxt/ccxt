@@ -6187,7 +6187,7 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 					errorInfo = this.SafeString(errorMessageArray, 0, body)
 				}
 			}
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorInfo, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorInfo, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 			panic(ExchangeError(feedback))
 		}
@@ -6203,14 +6203,18 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 				}
 			}
 			var errKeysLength int = len(errKeys)
-			var errorInfo any = body
+			var errorInfo *string = nil
 			if errKeysLength > 0 {
 				var errorKey *string = this.SafeString(errKeys, 0, "")
 				var errorMessageArray []any = SafeListTyped(errMsg, errorKey)
 				errorInfo = this.SafeString(errorMessageArray, 0, body)
 			}
 			var feedback string = this.Id + " " + body
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorInfo, feedback)
+			if errorInfo != nil {
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorInfo, feedback)
+			} else {
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, &body, feedback)
+			}
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 			panic(ExchangeError(feedback))
 		}

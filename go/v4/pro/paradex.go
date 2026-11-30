@@ -3750,7 +3750,7 @@ func (this *Paradex) HandleErrorMessage(client ccxt.ClientInterface, message map
 			var feedback string = this.Id + " " + this.Json(error)
 			var errorCode *string = this.SafeString(error, "code")
 			if errorCode != nil {
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 			}
 			var messageString *string = this.SafeString(error, "message")
 			if messageString != nil {

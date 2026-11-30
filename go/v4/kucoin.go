@@ -16265,8 +16265,8 @@ func (this *Kucoin) HandleErrors(code int64, reason string, url string, method s
 	//
 	var errorCode *string = this.SafeString(response, "code")
 	var feedback string = this.Id + " " + body
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], this.SafeString2(response, "msg", "data", ""), feedback)
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, this.SafeString2(response, "msg", "data", ""), feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 	if (errorCode == nil || *errorCode != "200000") && (errorCode == nil || *errorCode != "200") {
 		panic(ExchangeError(feedback))

@@ -1597,7 +1597,7 @@ func (this *Cryptomus) HandleErrors(code int64, reason string, url string, metho
 	var message *string = this.SafeString(response, "message")
 	if codeError != nil {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	} else if message != nil {
@@ -1605,7 +1605,7 @@ func (this *Cryptomus) HandleErrors(code int64, reason string, url string, metho
 		//      {"message":"Minimum amount 15 USDT","state":1}
 		//
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}

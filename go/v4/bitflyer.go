@@ -1855,7 +1855,7 @@ func (this *Bitflyer) HandleErrors(code int64, reason string, url string, method
 	var errorMessage *string = this.SafeString(response, "error_message")
 	var statusCode *string = this.SafeString(response, "status")
 	if errorMessage != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], statusCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, statusCode, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

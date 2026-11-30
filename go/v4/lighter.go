@@ -5239,7 +5239,7 @@ func (this *Lighter) HandleErrors(code int64, reason string, url string, method 
 	if (codeError != nil) && (codeError == nil || *codeError != "0") && (codeError == nil || *codeError != "200") {
 		var feedback string = this.Id + " " + body
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

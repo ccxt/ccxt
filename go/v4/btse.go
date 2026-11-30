@@ -4956,7 +4956,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		var spotErrorCode *string = this.SafeString(response, "code")
 		var spotMessage *string = this.SafeString(response, "msg")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], spotErrorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, spotErrorCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], spotMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
@@ -4964,7 +4964,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 	if errorCode != nil {
 		var message *string = this.SafeString(response, "message")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ExchangeError(feedback))
 	}
@@ -4985,7 +4985,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 	if (legacyErrorText != nil) && (legacyEnumCode != nil) {
 		var legacyMessage *string = this.SafeString(response, "message")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], legacyEnumCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, legacyEnumCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], legacyMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
@@ -5005,7 +5005,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 				rowMessage = this.SafeString(embedded, "default_msg", rowMessage)
 			}
 			var feedback string = this.Id + " " + body
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], status, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, status, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], rowMessage, feedback)
 		}
 	}

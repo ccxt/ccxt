@@ -5962,12 +5962,12 @@ func (this *BaseExchange) HandleOption(methodName any, optionName any, optionalA
 	var res []any = TupleSlice(this.HandleOptionAndParams(map[string]any{}, methodName, optionName, defaultValue))
 	return this.SafeValue(res, 0)
 }
-func (this *BaseExchange) ThrowExactlyMatchedException(exact any, string any, message any) {
-	if IsEqual(string, nil) {
+func (this *BaseExchange) ThrowExactlyMatchedException(exact map[string]any, string *string, message any) {
+	if string == nil {
 		return
 	}
-	if InOp(exact, string) {
-		ThrowDynamicException(GetValue(exact, string), message)
+	if _, ok := exact[*string]; ok {
+		ThrowDynamicException(exact[*string], message)
 	}
 }
 func (this *BaseExchange) ThrowBroadlyMatchedException(broad any, string *string, message any) {

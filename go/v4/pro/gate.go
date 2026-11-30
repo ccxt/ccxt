@@ -2968,8 +2968,8 @@ func (this *Gate) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 					}
 				}()
 				// try block:
-				this.ThrowExactlyMatchedException(this.ExceptionsWs["exact"], code, this.Json(message))
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], code, this.Json(errs))
+				this.ThrowExactlyMatchedException(this.ExceptionsWsExact, code, this.Json(message))
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, this.Json(errs))
 				var errorMessage *string = this.SafeString(error, "message", this.SafeString(errs, "message"))
 				this.ThrowBroadlyMatchedException(this.ExceptionsWs["broad"], errorMessage, this.Json(message))
 				panic(ccxt.ExchangeError(this.Json(message)))

@@ -2259,7 +2259,7 @@ func (this *Woo) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 			// try block:
 			if errorMessage != nil {
 				var feedback string = this.Id + " " + this.Json(message)
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorMessage, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessage, feedback)
 			}
 			return false
 		}(this)

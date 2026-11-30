@@ -2088,7 +2088,7 @@ func (this *Cryptocom) HandleErrorMessage(client ccxt.ClientInterface, message m
 			// try block:
 			if ((errorCode != nil) && (errorCode == nil || *errorCode != "")) && (errorCode == nil || *errorCode != "0") {
 				var feedback string = this.Id + " " + this.Json(message)
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 				var messageString *string = this.SafeString(message, "message")
 				if messageString != nil {
 					this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)

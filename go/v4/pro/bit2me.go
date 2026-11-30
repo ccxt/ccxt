@@ -1158,7 +1158,7 @@ func (this *Bit2me) HandleErrorMessage(client ccxt.ClientInterface, message map[
 				}
 			}()
 			// try block:
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], code, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 			exception = ccxt.ExchangeError(feedback)
 			return nil

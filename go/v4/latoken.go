@@ -2750,12 +2750,12 @@ func (this *Latoken) HandleErrors(code int64, reason string, url string, method 
 	var message *string = this.SafeString(response, "message")
 	var feedback string = this.Id + " " + body
 	if message != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 	}
 	var error *string = this.SafeString(response, "error")
 	if error != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
 		panic(ExchangeError(feedback))
 	}

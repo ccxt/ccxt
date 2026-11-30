@@ -16794,13 +16794,13 @@ func (this *Bitget) HandleErrors(code int64, reason string, url string, method s
 	var feedback string = this.Id + " " + body
 	var nonEmptyMessage bool = ((message != nil) && (message == nil || *message != "") && (message == nil || *message != "success"))
 	if nonEmptyMessage {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 	}
 	var errorCode *string = this.SafeString2(response, "code", "err_code")
 	var nonZeroErrorCode bool = (errorCode != nil) && (errorCode == nil || *errorCode != "00000")
 	if nonZeroErrorCode {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	}
 	if nonZeroErrorCode || nonEmptyMessage {
 		panic(ExchangeError(feedback))

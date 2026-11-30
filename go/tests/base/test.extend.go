@@ -90,8 +90,8 @@ func TestExtend() {
 	assert(ccxt.IsEqual(ccxt.GetValue(extended2["b"], 0), 5), "step2: b[0]")
 	assert(ccxt.IsEqual(ccxt.GetValue(extended2["b"], 1), 6), "step2: b[1]")
 	assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended2["c"], 0), "test1"), 3), "step2: c[0].test1")
-	assert(!(ccxt.InOp(ccxt.GetValue(extended2["c"], 0), "test2")), "step2: c[0] should not have test2")
-	assert(!(ccxt.InOp(ccxt.GetValue(extended2["c"], 0), "test3")), "step2: c[0] should not have test3")
+	assert(!(InOp(ccxt.GetValue(extended2["c"], 0), "test2")), "step2: c[0] should not have test2")
+	assert(!(InOp(ccxt.GetValue(extended2["c"], 0), "test3")), "step2: c[0] should not have test3")
 	assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended2["c"], 0), "test4"), 4), "step2: c[0].test4")
 	assert(ccxt.IsEqual(extended2["d"], "step3"), "step2: d")
 	assert(ccxt.IsEqual(extended2["e"], "back_to_string"), "step2: e")
@@ -157,13 +157,13 @@ func TbfeCheckExtended(extended any, hasSub any) {
 	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended, "b"), 0), 3))
 	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended, "b"), 1), 4))
 	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test1"), 2))
-	Assert(!(ccxt.InOp(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test2")))
+	Assert(!(InOp(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test2")))
 	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test3"), 3))
 	Assert(ccxt.GetValue(extended, "d") == "not_undefined")
 	Assert(ccxt.GetValue(extended, "e") == nil)
 	Assert(ccxt.GetValue(extended, "other1") == "x")
 	Assert(ccxt.GetValue(extended, "other2") == "y")
 	if EvalTruthy(hasSub) {
-		Assert(ccxt.InOp(extended, "sub"))
+		Assert(InOp(extended, "sub"))
 	}
 }

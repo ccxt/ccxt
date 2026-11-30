@@ -3333,7 +3333,7 @@ func (this *Predictfun) HandleErrors(code int64, reason string, url string, meth
 		this.Options["jwtTokenExpiresAt"] = 0
 	}
 	var error *string = this.SafeString(response, "error")
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 	// a 400 is a rejected request or a business rule, not a transport outage - the base would
 	// otherwise map the bare status onto a retryable network error
 	if code == 400 {

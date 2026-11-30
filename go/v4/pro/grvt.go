@@ -1336,8 +1336,8 @@ func (this *Grvt) HandleErrorMessage(client ccxt.ClientInterface, response map[s
 		var body string = this.Json(response)
 		var feedback string = this.Id + " " + body
 		var message *string = this.SafeString(error, "message")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
 		panic(ccxt.ExchangeError(this.Id + " " + body))
 	}

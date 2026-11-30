@@ -4492,7 +4492,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		var errorTitle *string = this.SafeString(errorResponse, "error")
 		var errorMessage *string = this.SafeString(errorResponse, "message")
 		if errorResponse != nil {
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorTitle, errorMessage)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorTitle, errorMessage)
 			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorTitle, errorMessage)
 			panic(ExchangeError(errorMessage))
 		}
@@ -7515,14 +7515,14 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 	var errorCode *string = this.SafeString(response, "error")
 	if errorCode != nil {
 		var errorMessage *string = this.SafeString2(response, "error_description", "error")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
 	var errorResponse map[string]any = SafeMapTyped(response, "error_response")
 	if errorResponse != nil {
 		var errorMessageInner *string = this.SafeString2(errorResponse, "preview_failure_reason", "preview_failure_reason")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorMessageInner, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessageInner, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessageInner, feedback)
 		panic(ExchangeError(feedback))
 	}
@@ -7533,7 +7533,7 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 			errorCode = this.SafeString(errors[0], "id")
 			var errorMessage *string = this.SafeString(errors[0], "message")
 			if errorCode != nil {
-				this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
 				panic(ExchangeError(feedback))
 			}

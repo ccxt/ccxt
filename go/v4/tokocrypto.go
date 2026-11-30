@@ -3472,7 +3472,7 @@ func (this *Tokocrypto) HandleErrors(code int64, reason string, url string, meth
 	}
 	var message *string = this.SafeString(responseParsed, "msg")
 	if message != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, this.Id+" "+*message)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, this.Id+" "+*message)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, this.Id+" "+*message)
 	}
 	// checks against error codes
@@ -3493,7 +3493,7 @@ func (this *Tokocrypto) HandleErrors(code int64, reason string, url string, meth
 		if message != nil && *message == "No need to change margin type." {
 			panic(MarginModeAlreadySet(feedback))
 		}
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		panic(ExchangeError(feedback))
 	}
 	if !(success != nil && *success) {

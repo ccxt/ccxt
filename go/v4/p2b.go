@@ -1797,7 +1797,7 @@ func (this *P2b) HandleErrors(code int64, reason string, url string, method stri
 	if !(success != nil && *success) {
 		var errorCode *string = this.SafeString(response, "errorCode")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		var codeAsString string = strconv.FormatInt(code, 10)
 		var statusCode int64 = this.ParseToInt(code)
 		if _, ok := this.HttpExceptions[codeAsString]; (statusCode < 400) || !ok {

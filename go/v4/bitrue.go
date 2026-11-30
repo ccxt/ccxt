@@ -4222,7 +4222,7 @@ func (this *Bitrue) HandleErrors(code int64, reason string, url string, method s
 	}
 	var message *string = this.SafeString(errorResponse, "msg")
 	if message != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, this.Id+" "+*message)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, this.Id+" "+*message)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, this.Id+" "+*message)
 	}
 	// checks against error codes
@@ -4240,7 +4240,7 @@ func (this *Bitrue) HandleErrors(code int64, reason string, url string, method s
 			panic(DDoSProtection(this.Id + " temporary banned: " + body))
 		}
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
 		panic(ExchangeError(feedback))
 	}
 	if !(success != nil && *success) {

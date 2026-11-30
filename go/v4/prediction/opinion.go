@@ -3235,7 +3235,8 @@ func (this *Opinion) HandleErrors(code int64, reason string, url string, method 
 	if (errno != nil) && (errno == nil || *errno != 0) {
 		var errmsg *string = this.SafeString(response, "errmsg", "")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], this.NumberToString(errno), feedback)
+		var errnoStr string = *this.NumberToString(errno)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, &errnoStr, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errmsg, feedback)
 		panic(ccxt.ExchangeError(feedback))
 	}

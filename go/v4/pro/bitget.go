@@ -3559,7 +3559,7 @@ func (this *Bitget) HandleErrorMessage(client ccxt.ClientInterface, message map[
 			if event != nil && *event == "error" {
 				var code *string = this.SafeString(message, "code")
 				var feedback string = this.Id + " " + this.Json(message)
-				this.ThrowExactlyMatchedException(this.ExceptionsWs["exact"], code, feedback)
+				this.ThrowExactlyMatchedException(this.ExceptionsWsExact, code, feedback)
 				var msg *string = this.SafeString(message, "msg", "")
 				this.ThrowBroadlyMatchedException(this.ExceptionsWs["broad"], msg, feedback)
 				panic(ccxt.ExchangeError(feedback))

@@ -5233,9 +5233,9 @@ func (this *Pacifica) HandleErrors(code int64, reason string, url string, method
 	var nonEmptyMessage bool = ((message != nil) && (message == nil || *message != ""))
 	if error || nonEmptyMessage {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorId, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorId, feedback)
 		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback) // documented message prefixes are more specific than the http-status echo
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		var statusCode int64 = this.ParseToInt(code)
 		var codeAsString string = strconv.FormatInt(code, 10)
 		if _, ok := this.HttpExceptions[codeAsString]; (statusCode < 400) || !ok {
