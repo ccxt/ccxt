@@ -805,13 +805,15 @@ export default class bitvavo extends bitvavoRest {
             return;
         }
         if (this.safeInteger (orderbook, 'nonce') === undefined) {
-            const subscription = this.safeDict (client.subscriptions, messageHash, {});
+            let subscription = this.safeDict (client.subscriptions, messageHash, {});
             // multi-symbol watches share one subscription object, so the
             // snapshot-in-flight flag must be tracked per market
             const flagKey = 'watchingOrderBookSnapshot@' + this.safeString (message, 'market', '');
             const watchingOrderBookSnapshot = this.safeBool (subscription, flagKey);
             if (watchingOrderBookSnapshot === undefined) {
-                subscription[flagKey] = true;
+                const flagged: Dict = {};
+                flagged[flagKey] = true;
+                subscription = this.extend (subscription, flagged);
                 client.subscriptions[messageHash] = subscription;
                 const options = this.safeDict (this.options, 'watchOrderBookSnapshot', {});
                 const delay = this.safeInteger (options, 'delay', this.rateLimit);

@@ -3498,18 +3498,16 @@ export default class deribit extends Exchange {
     }
 
     addPaginationCursorToResult (cursor: Str, data: List): List {
-        if (cursor !== undefined) {
-            const dataLength = data.length;
-            if (dataLength > 0) {
-                const first = this.safeDict (data, 0, {});
-                const last = this.safeDict (data, dataLength - 1, {});
-                first['continuation'] = cursor;
-                last['continuation'] = cursor;
-                data[0] = first;
-                data[dataLength - 1] = last;
+        const dataLength = data.length;
+        const withCursor: List = [];
+        for (let i = 0; i < dataLength; i++) {
+            if ((cursor !== undefined) && ((i === 0) || (i === dataLength - 1))) {
+                withCursor.push (this.extend (this.safeDict (data, i, {}), { 'continuation': cursor }));
+            } else {
+                withCursor.push (this.safeDict (data, i, {}));
             }
         }
-        return data;
+        return withCursor;
     }
 
     /**
