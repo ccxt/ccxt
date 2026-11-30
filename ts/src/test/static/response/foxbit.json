@@ -2154,6 +2154,66 @@
                         "internal": null
                     }
                 ]
+            },
+            {
+                "description": "Deposit charged back",
+                "method": "fetchDeposits",
+                "input": [
+                    "BRL",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "DTESTCHARGEBACK1",
+                            "state": "CHARGEDBACK",
+                            "currency_symbol": "brl",
+                            "amount": "150.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-05T14:20:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "DTESTCHARGEBACK1",
+                            "state": "CHARGEDBACK",
+                            "currency_symbol": "brl",
+                            "amount": "150.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-05T14:20:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        },
+                        "id": "DTESTCHARGEBACK1",
+                        "txid": null,
+                        "timestamp": 1791210000000,
+                        "datetime": "2026-10-05T14:20:00.000Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 150,
+                        "currency": "BRL",
+                        "status": "failed",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0,
+                            "currency": "BRL",
+                            "rate": 0
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
             }
         ],
         "fetchWithdrawals": [
@@ -2242,7 +2302,75 @@
                       }
                   }
                 ]
-              }
+              },
+            {
+                "description": "Crypto withdrawal awaiting the travel rule declaration",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "BTC",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTTRAVELRULE1",
+                            "state": "AWAITING_TRAVEL_RULE",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.01",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-06T09:30:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTTRAVELRULE1",
+                            "state": "AWAITING_TRAVEL_RULE",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.01",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-06T09:30:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTTRAVELRULE1",
+                        "txid": null,
+                        "timestamp": 1791279000000,
+                        "datetime": "2026-10-06T09:30:00.000Z",
+                        "network": null,
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.01,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.0101010101010101
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            }
         ],
         "fetchLedger": [
             {

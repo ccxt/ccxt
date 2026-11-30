@@ -1911,13 +1911,18 @@ export default class foxbit extends Exchange {
             'SUBMITTING': 'pending',
             'SUBMITTED': 'pending',
             'REJECTED': 'failed',
+            'AWAITING_TRAVEL_RULE': 'pending',
+            'AWAITING_TRAVEL_RULE_REVIEW': 'pending',
             // DEPOSIT-SPECIFIC
             'CANCELLED': 'canceled',
             'ACCEPTED': 'ok',
             'WARNING': 'pending',
             'UNBLOCKED': 'pending',
             'BLOCKED': 'pending',
+            'MANUAL_CHARGEBACK_INITIATED': 'pending',
+            'CHARGEDBACK': 'failed',
             // WITHDRAWAL-SPECIFIC
+            'AWAITING_CONFIRMATION': 'pending',
             'PROCESSING': 'pending',
             'CANCELED': 'canceled',
             'FAILED': 'failed',
