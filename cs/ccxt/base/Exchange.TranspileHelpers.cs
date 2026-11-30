@@ -507,43 +507,6 @@ public partial class BaseExchange
         return (value == null) ? 0 : Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    public static bool InOp(object obj, object key)
-    {
-        if (obj == null || key == null)
-        {
-            return false;
-        }
-        if (obj is (IList<object>))
-        {
-            return ((IList<object>)obj).Contains(key);
-        }
-        else if (obj is (IList<string>))
-        {
-            return ((IList<string>)obj).Contains((string)key);
-        }
-        else if (obj is (List<Int64>))
-        {
-            return ((List<Int64>)obj).Contains((Int64)key);
-        }
-        else if (obj is (IDictionary<string, object>))
-        {
-            if (key is (string))
-                return ((IDictionary<string, object>)obj).ContainsKey((string)key);
-            else
-                return false;
-        }
-        else if (obj is System.Collections.IDictionary || (obj.GetType().IsGenericType && obj.GetType().GetGenericTypeDefinition() == typeof(Dictionary<,>))) // is the second cond needed?
-        {
-            // check if this is a dictionary regardless of the value type
-            IDictionary<string, object> dict = ConvertToDictionaryOfStringObject(obj);
-            return dict.ContainsKey((string)key);
-        }
-        else
-        {
-            return false;
-        }
-    }
-
     // reverses the typed-core boundary: hands a typed candle list back to the untyped object
     // pipeline (pagination, arrayConcat, filterBySinceLimit) as plain 6-element rows
     public static object FromOHLCVList(object candles)

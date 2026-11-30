@@ -91,10 +91,37 @@ public partial class BaseTest
     public static object toComparable(object a) => testMainClass.detypeForComparison(a);
     public static dict toDict(object a) => (dict)testMainClass.detypeForComparison(a);
 
-    public static bool inOp(object a, object b) => Exchange.InOp(a, b);
-    // typed twin mirroring Exchange.TranspileHelpers.cs (S58): Dictionary<string, object> + string
-    // takes InOp's IDictionary branch (a Dictionary is not an IList), ContainsKey behind null guards
-    public static bool inOp(Dictionary<string, object> a, string b) => Exchange.InOp(a, b);
+    public static bool inOp(object obj, object key)
+    {
+        if (obj == null || key == null)
+        {
+            return false;
+        }
+        if (obj is IList<object> list)
+        {
+            return list.Contains(key);
+        }
+        if (obj is IList<string> strList)
+        {
+            return strList.Contains((string)key);
+        }
+        if (obj is List<Int64> intList)
+        {
+            return intList.Contains((Int64)key);
+        }
+        if (obj is IDictionary<string, object> dict)
+        {
+            return key is string strKey && dict.ContainsKey(strKey);
+        }
+        if (obj is System.Collections.IDictionary || (obj.GetType().IsGenericType && obj.GetType().GetGenericTypeDefinition() == typeof(Dictionary<,>)))
+        {
+            IDictionary<string, object> converted = Exchange.ConvertToDictionaryOfStringObject(obj);
+            return converted.ContainsKey((string)key);
+        }
+        return false;
+    }
+
+    public static bool inOp(Dictionary<string, object> a, string b) => a != null && b != null && a.ContainsKey(b);
     public static int getArrayLength(object a) => Exchange.getArrayLength(a);
     // typed twins mirroring Exchange.TranspileHelpers.cs (S58): a generated test operand that is
     // statically List<object>/IList<object> must resolve to the library's own list branch
