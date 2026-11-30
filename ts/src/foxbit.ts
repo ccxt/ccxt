@@ -1484,21 +1484,6 @@ export default class foxbit extends Exchange {
      */
     override async fetchStatus (params: Dict = {}): Promise<Status> {
         const response = await this.statusPublicGetStatus (params);
-        //
-        //     {
-        //         "data": {
-        //             "id": 14,
-        //             "createdAt": "2023-05-17T18:37:05.934Z",
-        //             "updatedAt": "2026-10-31T18:46:16.100Z",
-        //             "publishedAt": "2026-10-31T18:46:16.124Z",
-        //             "locale": "pt-BR",
-        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
-        //             "alert": null,
-        //             "status": "NORMAL"
-        //         },
-        //         "meta": {}
-        //     }
-        //
         const data = this.safeDict (response, 'data', {});
         const attributes = this.safeDict (data, 'attributes', data);
         const statusRaw = this.safeString (attributes, 'status');
