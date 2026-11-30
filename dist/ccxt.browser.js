@@ -176452,8 +176452,8 @@ class backpack extends _abstract_backpack_js__rspack_import_0/* ["default"] */.A
         const openInterest = this.safeNumber(interest, 'openInterest');
         return this.safeOpenInterest({
             'symbol': this.safeString(market, 'symbol'),
-            'openInterestAmount': undefined,
-            'openInterestValue': openInterest,
+            'openInterestAmount': openInterest,
+            'openInterestValue': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'info': interest
@@ -601610,7 +601610,9 @@ class lighter extends _lighter_js__rspack_import_0/* ["default"] */.A {
         let stored = this.safeValue(this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new _base_ws_Cache_js__rspack_import_2/* .ArrayCache */.I3(limit);
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            stored = new _base_ws_Cache_js__rspack_import_2/* .ArrayCacheBySymbolById */.Pt(limit);
             this.trades[symbol] = stored;
         }
         const dataLength = data.length;
@@ -601642,7 +601644,11 @@ class lighter extends _lighter_js__rspack_import_0/* ["default"] */.A {
         };
         const messageHash = this.getMessageHash('trade', this.safeString(market, 'symbol'));
         const trades = await this.subscribePublic(messageHash, this.extend(request, params));
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit(this.safeString(market, 'symbol'), limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     /**
      * @method
@@ -627917,11 +627923,28 @@ class whitebit extends _whitebit_js__rspack_import_0/* ["default"] */.A {
         }
         const data = this.safeList(params, 1, []);
         const parsedTrades = this.parseTrades(data, market);
-        for(let j = 0; j < parsedTrades.length; j++){
-            stored.append(parsedTrades[j]);
+        // every re-subscribe replays the recent trades of the markets already subscribed
+        const storedIds = {};
+        for(let i = 0; i < stored.length; i++){
+            const storedId = this.safeString(stored[i], 'id');
+            if (storedId !== undefined) {
+                storedIds[storedId] = true;
+            }
         }
-        const messageHash = 'trades:' + symbol;
-        client.resolve(stored, messageHash);
+        let appended = 0;
+        for(let j = 0; j < parsedTrades.length; j++){
+            const trade = parsedTrades[j];
+            const tradeId = this.safeString(trade, 'id');
+            if (tradeId !== undefined && this.safeBool(storedIds, tradeId, false)) {
+                continue;
+            }
+            stored.append(trade);
+            appended = appended + 1;
+        }
+        if (appended > 0) {
+            const messageHash = 'trades:' + symbol;
+            client.resolve(stored, messageHash);
+        }
     }
     /**
      * @method
