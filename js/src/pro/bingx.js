@@ -1548,16 +1548,17 @@ export default class bingx extends bingxRest {
         // Ping
         //
         try {
-            if (message === 'Ping') {
-                await client.send('Pong');
-            }
-            else {
+            if ('ping' in message) {
                 const ping = this.safeString(message, 'ping');
                 const time = this.safeString(message, 'time');
                 await client.send({
                     'pong': ping,
                     'time': time,
                 });
+            }
+            else {
+                // the swap text frame "Ping" carries no payload
+                await client.send('Pong');
             }
         }
         catch (e) {
@@ -1844,7 +1845,7 @@ export default class bingx extends bingxRest {
     // plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
     handleTextMessage(client, message) {
         if (message === 'Ping') {
-            this.spawn(this.pong, client, message);
+            this.spawn(this.pong, client, {});
         }
     }
     handleMessage(client, message) {

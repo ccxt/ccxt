@@ -4395,11 +4395,8 @@ export default class bybit extends Exchange {
             throw new ArgumentsRequired(this.id + ' createOrder requires a price argument for limit orders');
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        let amountValue = undefined;
-        if (Precise.stringGt(this.numberToString(amount), '0')) {
-            amountValue = amount;
-        }
-        const amountString = (amountValue !== undefined) ? this.getAmount(symbolValue, amountValue) : undefined;
+        const amountIsPositive = Precise.stringGt(this.numberToString(amount), '0');
+        const amountString = amountIsPositive ? this.getAmount(symbolValue, amount) : undefined;
         const priceString = (price !== undefined) ? this.getPrice(symbolValue, this.numberToString(price)) : undefined;
         if (endpointIsTradingStop) {
             if (hasStopLoss || hasTakeProfit || isTriggerOrder || (this.safeBool(market, 'spot', false))) {
@@ -4535,7 +4532,10 @@ export default class bybit extends Exchange {
                     throw new InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                 }
                 else {
-                    const quoteAmount = Precise.stringMul(this.numberToString(amountValue), priceString);
+                    let quoteAmount = undefined;
+                    if (amountIsPositive) {
+                        quoteAmount = Precise.stringMul(this.numberToString(amount), priceString);
+                    }
                     let costRequest = quoteAmount;
                     if (cost !== undefined) {
                         costRequest = cost;
@@ -7579,7 +7579,11 @@ export default class bybit extends Exchange {
         const id = this.safeString(result, 'symbol');
         const safeMarketObj = this.safeMarket(id, market, undefined, 'contract');
         const data = this.addPaginationCursorToResult(response);
-        return this.parseOpenInterest(data[0], safeMarketObj);
+        const dataLength = data.length;
+        if (dataLength > 0) {
+            return this.parseOpenInterest(data[0], safeMarketObj);
+        }
+        return this.parseOpenInterest(undefined, safeMarketObj);
     }
     /**
      * @method

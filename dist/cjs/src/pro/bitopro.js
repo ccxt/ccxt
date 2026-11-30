@@ -78,13 +78,14 @@ class bitopro extends bitopro$1["default"] {
         const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'ORDER_BOOK' + ':' + symbolValue;
         const marketIdValue = this.safeString(market, 'id', '');
-        let endPart = undefined;
-        if (limit === undefined) {
-            endPart = marketIdValue;
+        let limitSuffix = '';
+        if (limit !== undefined) {
+            const limitString = this.numberToString(limit);
+            if (limitString !== undefined) {
+                limitSuffix = ':' + limitString;
+            }
         }
-        else {
-            endPart = marketIdValue + ':' + this.numberToString(limit);
-        }
+        const endPart = marketIdValue + limitSuffix;
         const orderbook = await this.watchPublic('order-books', messageHash, endPart);
         return orderbook.limit();
     }
@@ -144,7 +145,8 @@ class bitopro extends bitopro$1["default"] {
         const market = this.market(symbol);
         const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'TRADE' + ':' + symbolValue;
-        const trades = await this.watchPublic('trades', messageHash, market['id']);
+        const marketIdValue = this.safeString(market, 'id', '');
+        const trades = await this.watchPublic('trades', messageHash, marketIdValue);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit(symbolValue, limit);
@@ -370,7 +372,8 @@ class bitopro extends bitopro$1["default"] {
         const market = this.market(symbol);
         const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'TICKER' + ':' + symbolValue;
-        return await this.watchPublic('tickers', messageHash, market['id']);
+        const marketIdValue = this.safeString(market, 'id', '');
+        return await this.watchPublic('tickers', messageHash, marketIdValue);
     }
     handleTicker(client, message) {
         //

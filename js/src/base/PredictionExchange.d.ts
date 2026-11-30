@@ -18,7 +18,7 @@ export default class PredictionExchange extends BaseExchange {
     requireEventQuery(params?: Dict): undefined;
     applyEventFetchParams(events: any[], params?: Dict, queries?: Strings): any[];
     filterEventsByStatus(events: any[], status?: Str): any[];
-    filterEventsBySearchIn(events: any[], queries: Strings, searchIn?: Str): any[];
+    filterEventsBySearchIn(events: any[], queries?: Strings, searchIn?: Str): any[];
     normalizeTagKey(tag: string): string;
     filterEventsByTags(events: any[], tags?: Strings): any[];
     fetchEvents(params?: fetchEventsParams): Promise<PredictionEvent[]>;

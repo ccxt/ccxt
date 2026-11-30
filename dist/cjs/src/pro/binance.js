@@ -3436,14 +3436,14 @@ class binance extends binance$1["default"] {
         //
         //
         const messageHash = this.safeString(message, 'id');
-        if (Array.isArray(message['result'])) {
+        const result = this.safeDict(message, 'result');
+        if (result === undefined) {
             // account.balance
             const rawBalance = this.safeList(message, 'result', []);
             client.resolve(this.parseBalanceList(rawBalance), messageHash);
             return;
         }
         // account.status
-        const result = this.safeDict(message, 'result', {});
         const assets = this.safeList(result, 'assets', []);
         client.resolve(this.parseBalanceList(assets), messageHash);
     }

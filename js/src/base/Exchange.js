@@ -7002,17 +7002,20 @@ export class BaseExchange {
             return result;
         }
         const fields = ['free', 'used', 'total', 'debt'];
+        const merged = {};
         for (let i = 0; i < fields.length; i++) {
             const field = fields[i];
             const current = this.safeString(result[code], field);
             const incoming = this.safeString(account, field);
             if (current === undefined) {
-                result[code][field] = incoming;
+                merged[field] = incoming;
             }
             else if (incoming !== undefined) {
-                result[code][field] = Precise.stringAdd(current, incoming);
+                merged[field] = Precise.stringAdd(current, incoming);
             }
         }
+        const mergedAccount = this.extend(result[code], merged);
+        result[code] = mergedAccount;
         return result;
     }
     commonCurrencyCode(code) {
@@ -7884,14 +7887,15 @@ export class BaseExchange {
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        const feeNetworks = this.extend({}, fee['networks']);
+        const feeDict = this.extend({}, fee);
+        const feeNetworks = this.extend({}, feeDict['networks']);
         const networkKeys = Object.keys(feeNetworks);
         const numNetworks = networkKeys.length;
         const currencyCode = this.safeString(currency, 'code');
         for (let i = 0; i < numNetworks; i++) {
             const network = networkKeys[i];
             if ((numNetworks === 1) || (network === currencyCode)) {
-                const networkFee = this.safeDict(fee['networks'], networkKeys[i], {});
+                const networkFee = this.safeDict(feeNetworks, network, {});
                 fee['withdraw'] = networkFee['withdraw'];
                 fee['deposit'] = networkFee['deposit'];
             }

@@ -993,16 +993,20 @@ export default class deribit extends Exchange {
                     symbol = base + '/' + quote;
                 }
                 else if (!isComboMarket) {
-                    symbol = base + '/' + quote + ':' + settle;
+                    let symbolSuffix = '';
                     if (option || future) {
-                        symbol = symbol + ('-' + this.yymmdd(expiry, ''));
+                        symbolSuffix = '-' + this.yymmdd(expiry, '');
                         if (option) {
                             strike = this.safeNumber(market, 'strike');
                             optionType = this.safeString(market, 'option_type');
                             const letter = (optionType === 'call') ? 'C' : 'P';
-                            symbol = symbol + '-' + this.numberToString(strike) + '-' + letter;
+                            const strikeString = this.numberToString(strike);
+                            if (strikeString !== undefined) {
+                                symbolSuffix = symbolSuffix + '-' + strikeString + '-' + letter;
+                            }
                         }
                     }
+                    symbol = base + '/' + quote + ':' + settle + symbolSuffix;
                     inverse = (quote !== settle);
                     linear = (settle === quote);
                 }
@@ -3474,18 +3478,17 @@ export default class deribit extends Exchange {
         return this.parseLiquidations(settlementsWithCursor, market, since, limit);
     }
     addPaginationCursorToResult(cursor, data) {
-        if (cursor !== undefined) {
-            const dataLength = data.length;
-            if (dataLength > 0) {
-                const first = this.safeDict(data, 0, {});
-                const last = this.safeDict(data, dataLength - 1, {});
-                first['continuation'] = cursor;
-                last['continuation'] = cursor;
-                data[0] = first;
-                data[dataLength - 1] = last;
+        const dataLength = data.length;
+        const withCursor = [];
+        for (let i = 0; i < dataLength; i++) {
+            if ((cursor !== undefined) && ((i === 0) || (i === dataLength - 1))) {
+                withCursor.push(this.extend(this.safeDict(data, i, {}), { 'continuation': cursor }));
+            }
+            else {
+                withCursor.push(this.safeDict(data, i, {}));
             }
         }
-        return data;
+        return withCursor;
     }
     /**
      * @method

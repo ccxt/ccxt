@@ -1755,13 +1755,11 @@ class bitget extends bitget$1["default"] {
             instType = 'UTA';
             channel = 'order';
         }
-        let subscriptionHashInst = subscriptionHash + ':';
-        if (instType !== undefined) {
-            subscriptionHashInst = subscriptionHashInst + instType;
-        }
         const args = {
             'instType': instType,
         };
+        const instTypeValue = this.safeString(args, 'instType', '');
+        const subscriptionHashInst = subscriptionHash + ':' + instTypeValue;
         let topicOrChannel = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -2257,10 +2255,11 @@ class bitget extends bitget$1["default"] {
         if (uta) {
             instType = 'UTA';
         }
-        const subscriptionHash = 'fill:' + instType;
         const args = {
             'instType': instType,
         };
+        const instTypeValue = this.safeString(args, 'instType', '');
+        const subscriptionHash = 'fill:' + instTypeValue;
         let topicOrChannel = 'channel';
         if (uta) {
             topicOrChannel = 'topic';

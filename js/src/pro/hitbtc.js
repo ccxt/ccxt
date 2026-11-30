@@ -449,8 +449,11 @@ export default class hitbtc extends hitbtcRest {
             },
         };
         const newTickers = await this.subscribePublic(name, 'tickers', symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        const isBatch = name.indexOf('batch') >= 0;
+        const resolvedPerSymbol = !isBatch && (symbolsNormalized !== undefined);
         if (this.newUpdates) {
-            if (!Array.isArray(newTickers)) {
+            if (resolvedPerSymbol) {
                 const tickers = {};
                 const newTickersSymbol = this.safeString(newTickers, 'symbol');
                 if (newTickersSymbol !== undefined) {
@@ -600,8 +603,10 @@ export default class hitbtc extends hitbtcRest {
             },
         };
         const newTickers = await this.subscribePublic(name, 'bidask', symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        const isBatch = name.indexOf('batch') >= 0;
         if (this.newUpdates) {
-            if (!Array.isArray(newTickers)) {
+            if (!isBatch) {
                 const tickers = {};
                 const newTickersSymbol = this.safeString(newTickers, 'symbol');
                 if (newTickersSymbol !== undefined) {

@@ -680,7 +680,8 @@ class poloniex extends poloniex$1["default"] {
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        const reserved = ['info', 'timestamp', 'datetime', 'free', 'used', 'total'];
+        const hadInfo = ('info' in this.balance);
+        const reserved = ['timestamp', 'datetime', 'free', 'used', 'total'];
         const keys = Object.keys(response);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -691,8 +692,7 @@ class poloniex extends poloniex$1["default"] {
                 this.balance[key] = response[key];
             }
         }
-        if (!('info' in this.balance)) {
-            this.balance['info'] = response['info'];
+        if (!hadInfo) {
             const snapshotTimestamp = this.safeInteger(response, 'timestamp');
             if (snapshotTimestamp !== undefined) {
                 this.balance['timestamp'] = snapshotTimestamp;

@@ -2661,39 +2661,39 @@ class poloniex extends poloniex$1["default"] {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        // for swap
-        if (!Array.isArray(response)) {
-            const ts = this.safeInteger(response, 'uTime');
-            result['timestamp'] = ts;
-            result['datetime'] = this.iso8601(ts);
-            const details = this.safeList(response, 'details', []);
-            for (let i = 0; i < details.length; i++) {
-                const balance = this.safeDict(details, i);
-                const currencyId = this.safeString(balance, 'ccy');
-                const code = this.safeCurrencyCode(currencyId);
-                const account = this.account();
-                account['total'] = this.safeString(balance, 'avail');
-                account['used'] = this.safeString(balance, 'im');
-                if (code !== undefined) {
-                    result[code] = account;
+        // for spot
+        if (Array.isArray(response)) {
+            for (let i = 0; i < response.length; i++) {
+                const account = this.safeDict(response, i, {});
+                const balances = this.safeList(account, 'balances', []);
+                for (let j = 0; j < balances.length; j++) {
+                    const balance = this.safeDict(balances, j);
+                    const currencyId = this.safeString(balance, 'currency');
+                    const code = this.safeCurrencyCode(currencyId);
+                    const newAccount = this.account();
+                    newAccount['free'] = this.safeString(balance, 'available');
+                    newAccount['used'] = this.safeString(balance, 'hold');
+                    if (code !== undefined) {
+                        result[code] = newAccount;
+                    }
                 }
             }
             return this.safeBalance(result);
         }
-        // for spot
-        for (let i = 0; i < response.length; i++) {
-            const account = this.safeDict(response, i, {});
-            const balances = this.safeList(account, 'balances', []);
-            for (let j = 0; j < balances.length; j++) {
-                const balance = this.safeDict(balances, j);
-                const currencyId = this.safeString(balance, 'currency');
-                const code = this.safeCurrencyCode(currencyId);
-                const newAccount = this.account();
-                newAccount['free'] = this.safeString(balance, 'available');
-                newAccount['used'] = this.safeString(balance, 'hold');
-                if (code !== undefined) {
-                    result[code] = newAccount;
-                }
+        // for swap
+        const ts = this.safeInteger(response, 'uTime');
+        result['timestamp'] = ts;
+        result['datetime'] = this.iso8601(ts);
+        const details = this.safeList(response, 'details', []);
+        for (let i = 0; i < details.length; i++) {
+            const balance = this.safeDict(details, i);
+            const currencyId = this.safeString(balance, 'ccy');
+            const code = this.safeCurrencyCode(currencyId);
+            const account = this.account();
+            account['total'] = this.safeString(balance, 'avail');
+            account['used'] = this.safeString(balance, 'im');
+            if (code !== undefined) {
+                result[code] = account;
             }
         }
         return this.safeBalance(result);

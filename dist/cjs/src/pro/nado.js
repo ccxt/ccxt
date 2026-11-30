@@ -1736,12 +1736,11 @@ class nado extends nado$1["default"] {
         const subscriptions = Object.keys(client.subscriptions);
         for (let i = 0; i < subscriptions.length; i++) {
             const unsubscribeHash = subscriptions[i];
-            const subscription = this.safeDict(client.subscriptions, unsubscribeHash);
-            const subscriptionId = this.safeString(subscription, 'id');
+            const subscriptionId = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), 'id');
             if (subscriptionId !== id) {
                 continue;
             }
-            const messageHash = this.safeString(subscription, 'messageHash');
+            const messageHash = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), 'messageHash');
             if (messageHash !== undefined) {
                 this.cleanUnsubscription(client, messageHash, unsubscribeHash);
                 this.handleUnsubscriptionCache(messageHash);

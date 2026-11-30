@@ -122,7 +122,8 @@ class krakenfutures extends krakenfutures$1["default"] {
             'feed': name,
         };
         const marketIds = [];
-        let messageHash = name;
+        const feed = this.safeString(subscribe, 'feed', '');
+        let messageHashSuffix = '';
         const symbolsValue = symbols;
         for (let i = 0; i < symbolsValue.length; i++) {
             const symbol = symbolsValue[i];
@@ -131,8 +132,10 @@ class krakenfutures extends krakenfutures$1["default"] {
         const length = symbolsValue.length;
         if (length === 1) {
             const market = this.market(symbolsValue[0]);
-            messageHash += ':' + market['symbol'];
+            const marketSymbol = this.safeString(market, 'symbol', '');
+            messageHashSuffix = ':' + marketSymbol;
         }
+        const messageHash = feed + messageHashSuffix;
         subscribe['product_ids'] = marketIds;
         const request = this.extend(subscribe, params);
         return await this.watch(url, messageHash, request, messageHash);
@@ -810,7 +813,7 @@ class krakenfutures extends krakenfutures$1["default"] {
                     };
                 }
                 const previousFee = this.safeDict(previousOrder, 'fee', {});
-                if ((previousFee['cost'] !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
+                if ((this.safeString(previousFee, 'cost') !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
                     const stringOrderCost = this.numberToString(previousFee['cost']);
                     const stringTradeCost = this.numberToString(this.safeNumber(trade['fee'], 'cost'));
                     previousFee['cost'] = Precise["default"].stringAdd(stringOrderCost, stringTradeCost);
@@ -848,10 +851,10 @@ class krakenfutures extends krakenfutures$1["default"] {
                         const info = this.extend(this.safeDict(currentOrder, 'info', {}), {
                             'reason': reason,
                         });
-                        orders[i] = this.extend(currentOrder, {
+                        orders.append(this.extend(currentOrder, {
                             'status': status,
                             'info': info,
-                        });
+                        }));
                         client.resolve(orders, messageHash);
                         client.resolve(orders, messageHash + ':' + this.safeString(currentOrder, 'symbol', ''));
                         break;

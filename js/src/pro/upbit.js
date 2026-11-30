@@ -392,7 +392,8 @@ export default class upbit extends upbitRest {
         const channelsByKey = this.extend({}, subscriptions);
         const channelKeys = Object.keys(channelsByKey);
         for (let i = 0; i < channelKeys.length; i++) {
-            message.push(subscriptions[channelKeys[i]]);
+            const storedKey = channelKeys[i];
+            message.push(subscriptions[storedKey]);
         }
         return await this.watch(url, messageHashResolved, message, messageHashResolved);
     }

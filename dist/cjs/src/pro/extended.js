@@ -722,7 +722,11 @@ class extended extends extended$1["default"] {
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
             return;
         }
-        subscription['nonce'] = nonce;
+        if (this.safeString(subscription, 'symbol') !== undefined) {
+            const nonceUpdate = {};
+            nonceUpdate['nonce'] = nonce;
+            client.subscriptions[messageHash] = this.extend(subscription, nonceUpdate);
+        }
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             stored.append(trade);
@@ -823,7 +827,11 @@ class extended extends extended$1["default"] {
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
             return;
         }
-        subscription['nonce'] = nonce;
+        if (messageHash !== undefined) {
+            const candleNonceUpdate = {};
+            candleNonceUpdate['nonce'] = nonce;
+            client.subscriptions[messageHash] = this.extend(subscription, candleNonceUpdate);
+        }
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseOHLCV(data[i]);

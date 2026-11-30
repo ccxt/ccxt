@@ -3,7 +3,7 @@ import type { Int, OrderBook, Trade, Ticker, Balances, Market, Str, Dict } from 
 import Client from '../base/ws/Client.js';
 export default class bitopro extends bitoproRest {
     describe(): Dict;
-    watchPublic(path: string, messageHash: string, marketId: Str): Promise<any>;
+    watchPublic(path: string, messageHash: string, marketId: string): Promise<any>;
     /**
      * @method
      * @name bitopro#watchOrderBook

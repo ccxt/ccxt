@@ -736,7 +736,7 @@ export declare class BaseExchange {
     parsedFeeAndFees(container: any): (any[] | Dictionary<any>)[];
     parseFeeNumeric(fee: any): Dict;
     findNearestCeiling(arr: number[], providedValue: number): number;
-    addKeyInArrayItems(obj: Dict, keyName: any): Dict[];
+    addKeyInArrayItems(obj: Dict, keyName: string): Dict[];
     invertFlatStringDictionary(dict: Dict): Dict;
     stringToBase16(str: any): string;
     reduceFeesByCurrency(fees: any): Dict[];

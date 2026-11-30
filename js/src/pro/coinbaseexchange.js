@@ -718,17 +718,19 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
                         const order = this.parseWsOrder(info);
                         const keys = Object.keys(order);
                         // update the reference
+                        const orderUpdates = {};
                         for (let i = 0; i < keys.length; i++) {
                             const key = keys[i];
                             if (order[key] !== undefined) {
-                                previousOrder[key] = order[key];
+                                orderUpdates[key] = order[key];
                             }
                         }
                         // update the newUpdates count
                         if (this.orders === undefined) {
                             return;
                         }
-                        orders.append(previousOrder);
+                        const updatedOrder = this.extend(previousOrder, orderUpdates);
+                        orders.append(updatedOrder);
                         client.resolve(orders, messageHash);
                     }
                 }

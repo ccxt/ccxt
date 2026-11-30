@@ -3396,10 +3396,15 @@ class cryptocom extends cryptocom$1["default"] {
     paramsToString(object, level) {
         const maxLevel = 3;
         const depth = this.parseToInt(level);
-        if ((depth >= maxLevel) || (typeof object === 'string')) {
-            return object.toString();
-        }
         let returnString = '';
+        if (typeof object === 'string') {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return returnString;
+        }
+        if (depth >= maxLevel) {
+            returnString += this.json(object);
+            return returnString;
+        }
         let paramsKeys = undefined;
         if (Array.isArray(object)) {
             paramsKeys = object;
@@ -3418,7 +3423,13 @@ class cryptocom extends cryptocom$1["default"] {
             }
             else if (Array.isArray(value)) {
                 for (let j = 0; j < value.length; j++) {
-                    returnString += this.paramsToString(value[j], depth + 1);
+                    const itemString = this.safeString(value, j, '');
+                    if (itemString !== '') {
+                        returnString += itemString;
+                    }
+                    else {
+                        returnString += this.paramsToString(value[j], depth + 1);
+                    }
                 }
             }
             else if (typeof value === 'string') {

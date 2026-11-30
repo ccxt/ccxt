@@ -177,7 +177,7 @@ export default class bingx extends bingxRest {
     handleErrorMessage(client: Client, message: Dict): boolean;
     keepAliveListenKey(params?: Dict): Promise<void>;
     authenticate(params?: Dict): Promise<void>;
-    pong(client: Client, message: any): Promise<void>;
+    pong(client: Client, message: Dict): Promise<void>;
     handleOrder(client: Client, message: Dict): void;
     handleMyTrades(client: Client, message: Dict): void;
     handleBalance(client: Client, message: Dict): void;

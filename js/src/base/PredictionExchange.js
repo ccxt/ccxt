@@ -220,7 +220,7 @@ export default class PredictionExchange extends BaseExchange {
         }
         return result;
     }
-    filterEventsBySearchIn(events, queries, searchIn = undefined) {
+    filterEventsBySearchIn(events, queries = undefined, searchIn = undefined) {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         let queriesLength = 0;

@@ -1253,9 +1253,10 @@ class dydx extends dydx$1["default"] {
             const signature = this.signOnboardingAction();
             credentials = this.retrieveDydxCredentials(this.hashMessage(this.base16ToBinary(this.safeString(signature, 'r', '') + this.safeString(signature, 's', ''))));
         }
+        const derived = this.extend({}, credentials);
         credentials = {
-            'privateKey': this.binaryToBase16(credentials['privateKey']),
-            'publicKey': this.binaryToBase16(credentials['publicKey']),
+            'privateKey': this.binaryToBase16(derived['privateKey']),
+            'publicKey': this.binaryToBase16(derived['publicKey']),
         };
         this.options['dydxCredentials'] = credentials;
         return this.safeDict(this.options, 'dydxCredentials', {});

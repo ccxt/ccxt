@@ -731,25 +731,13 @@ class polymarket extends polymarket$1["default"] {
             const parsedOutcomes = this.parseJson(this.safeString(market, 'outcomes', '[]'));
             const parsedTokenIds = this.parseJson(this.safeString(market, 'clobTokenIds', '[]'));
             const parsedPrices = this.parseJson(this.safeString(market, 'outcomePrices', '[]'));
-            let parsedOutcomesLength = undefined;
             if (parsedOutcomes !== undefined) {
-                parsedOutcomesLength = parsedOutcomes.length;
-            }
-            let parsedTokenIdsLength = undefined;
-            if (parsedTokenIds !== undefined) {
-                parsedTokenIdsLength = parsedTokenIds.length;
-            }
-            let parsedPricesLength = undefined;
-            if (parsedPrices !== undefined) {
-                parsedPricesLength = parsedPrices.length;
-            }
-            if ((parsedOutcomes !== undefined) && (parsedOutcomesLength !== undefined)) {
                 outcomeLabels = parsedOutcomes;
             }
-            if ((parsedTokenIds !== undefined) && (parsedTokenIdsLength !== undefined)) {
+            if (parsedTokenIds !== undefined) {
                 clobTokenIds = parsedTokenIds;
             }
-            if ((parsedPrices !== undefined) && (parsedPricesLength !== undefined)) {
+            if (parsedPrices !== undefined) {
                 outcomePrices = parsedPrices;
             }
             const outcomeLabelsLength = outcomeLabels.length;
@@ -2459,8 +2447,11 @@ class polymarket extends polymarket$1["default"] {
                 lookup['slug'] = requestedSlug;
             }
             const response = await this.gammaPublicGetEvents(lookup);
-            const responseIsArray = Array.isArray(response);
-            rawEvents = (responseIsArray) ? response : [];
+            let lookupPage = [];
+            if (Array.isArray(response)) {
+                lookupPage = response;
+            }
+            rawEvents = this.arrayConcat(rawEvents, lookupPage);
         }
         else if (queriesLength > 0) {
             rawEvents = await this.fetchRawEventsBySearch(queries, rest);
@@ -3196,26 +3187,22 @@ class polymarket extends polymarket$1["default"] {
             }
         }
         const url = this.urls['api']['ws'];
-        const orderbook = await this.watch(url, messageHash, subscribeMsg, subscribeHash);
-        const bids = this.safeList(orderbook, 'bids', []);
-        const asks = this.safeList(orderbook, 'asks', []);
+        await this.watch(url, messageHash, subscribeMsg, subscribeHash);
+        // the watch resolves with the book cached under this outcome
+        const orderbook = this.orderbooks[outcomeValue];
+        const bids = orderbook['bids'];
+        const asks = orderbook['asks'];
         let bestBid = undefined;
         let bestBidVolume = undefined;
-        let bidsLength = 0;
-        if (bids !== undefined) {
-            bidsLength = bids.length;
-        }
-        if ((bids !== undefined) && (bidsLength > 0)) {
+        const bidsLength = bids.length;
+        if (bidsLength > 0) {
             bestBid = this.safeNumber(bids[0], 0);
             bestBidVolume = this.safeNumber(bids[0], 1);
         }
         let bestAsk = undefined;
         let bestAskVolume = undefined;
-        let asksLength = 0;
-        if (asks !== undefined) {
-            asksLength = asks.length;
-        }
-        if ((asks !== undefined) && (asksLength > 0)) {
+        const asksLength = asks.length;
+        if (asksLength > 0) {
             bestAsk = this.safeNumber(asks[0], 0);
             bestAskVolume = this.safeNumber(asks[0], 1);
         }
