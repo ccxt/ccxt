@@ -7552,8 +7552,12 @@ export default class bybit extends Exchange {
         const result = this.safeDict (response, 'result', {});
         const id = this.safeString (result, 'symbol');
         const safeMarketObj = this.safeMarket (id, market, undefined, 'contract');
-        const data = this.addPaginationCursorToResult (response);
-        return this.parseOpenInterest (data[0], safeMarketObj);
+        const data: Dict[] = this.addPaginationCursorToResult (response);
+        const dataLength = data.length;
+        if (dataLength > 0) {
+            return this.parseOpenInterest (data[0], safeMarketObj);
+        }
+        return this.parseOpenInterest (undefined, safeMarketObj);
     }
 
     /**
