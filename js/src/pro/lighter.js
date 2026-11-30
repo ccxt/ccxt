@@ -604,14 +604,15 @@ export default class lighter extends lighterRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const symbolValue = this.safeString(market, 'symbol', '');
         const request = {
             'channel': 'trade/' + this.safeString(market, 'id', ''),
         };
-        const messageHash = this.getMessageHash('trade', this.safeString(market, 'symbol'));
+        const messageHash = this.getMessageHash('trade', symbolValue);
         const trades = await this.subscribePublic(messageHash, this.extend(request, params));
         let limitResolved = limit;
         if (this.newUpdates) {
-            limitResolved = trades.getLimit(this.safeString(market, 'symbol'), limit);
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
