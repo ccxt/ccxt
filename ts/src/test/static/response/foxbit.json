@@ -2,6 +2,82 @@
     "exchange": "foxbit",
     "options": {},
     "methods": {
+        "fetchStatus": [
+            {
+                "description": "status in the current payload, on data",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "id": 14,
+                        "createdAt": "2023-05-17T18:37:05.934Z",
+                        "updatedAt": "2026-10-31T18:46:16.100Z",
+                        "publishedAt": "2026-10-31T18:46:16.124Z",
+                        "locale": "pt-BR",
+                        "documentId": "cmzs3dj03nnturhys0xfch9w",
+                        "alert": null,
+                        "status": "NORMAL"
+                    },
+                    "meta": {}
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": 1793472376100,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "id": 14,
+                            "createdAt": "2023-05-17T18:37:05.934Z",
+                            "updatedAt": "2026-10-31T18:46:16.100Z",
+                            "publishedAt": "2026-10-31T18:46:16.124Z",
+                            "locale": "pt-BR",
+                            "documentId": "cmzs3dj03nnturhys0xfch9w",
+                            "alert": null,
+                            "status": "NORMAL"
+                        },
+                        "meta": {}
+                    }
+                }
+            },
+            {
+                "description": "status in the previous payload, on data.attributes",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "id": 1,
+                        "attributes": {
+                            "status": "UNDER_MAINTENANCE",
+                            "createdAt": "2023-05-17T18:37:05.934Z",
+                            "updatedAt": "2024-04-17T02:33:50.945Z",
+                            "publishedAt": "2023-05-17T18:37:07.653Z",
+                            "locale": "pt-BR"
+                        }
+                    },
+                    "meta": {}
+                },
+                "parsedResponse": {
+                    "status": "maintenance",
+                    "updated": 1713321230945,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "id": 1,
+                            "attributes": {
+                                "status": "UNDER_MAINTENANCE",
+                                "createdAt": "2023-05-17T18:37:05.934Z",
+                                "updatedAt": "2024-04-17T02:33:50.945Z",
+                                "publishedAt": "2023-05-17T18:37:07.653Z",
+                                "locale": "pt-BR"
+                            }
+                        },
+                        "meta": {}
+                    }
+                }
+            }
+        ],
         "fetchCurrencies": [
             {
                 "description": "default",
