@@ -1646,27 +1646,22 @@ export default class htx extends htxRest {
             market = this.getMarketFromSymbols (symbols);
             messageHash = '::' + symbols.join (',');
         }
-        let type: Str = this.safeString (market, 'type');
-        let subType: Str = this.safeString (market, 'subType');
-        let paramsSubType: Dict = {};
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchPositions', market, params);
+        const [ subTypeOption, paramsSubType ] = this.handleOptionStringAndParams (paramsMarketType, 'watchPositions', 'subType');
+        let type: Str = marketType;
+        let subType: Str = subTypeOption;
         if (hasMarket) {
+            type = this.safeString (market, 'type');
             if (this.safeBool (market, 'linear', false)) {
                 subType = 'linear';
             } else {
                 subType = 'inverse';
             }
-        } else {
-            const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchPositions', market, params);
-            if (marketType === 'spot') {
-                type = 'future';
-            } else {
-                type = marketType;
-            }
-            [ subType, paramsSubType ] = this.handleOptionStringAndParams (paramsMarketType, 'watchPositions', 'subType', undefined);
+        } else if (type === 'spot') {
+            type = 'future';
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const paramsPositions: Dict = hasMarket ? params : paramsSubType;
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('watchPositions', paramsPositions, 'cross');
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('watchPositions', hasMarket ? params : paramsSubType, 'cross');
         let paramsRequest: Dict = paramsMarginMode;
         const linear = (subType === 'linear');
         const swap = (type === 'swap');
