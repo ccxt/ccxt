@@ -172,7 +172,19 @@ func EvalTruthy(val interface{}) bool {
 }
 
 func IsInteger(value interface{}) bool {
-	return ccxt.IsInteger(value)
+	value = DerefScalar(value)
+	switch v := value.(type) {
+	case int, int8, int16, int32, int64:
+		return true
+	case uint, uint8, uint16, uint32, uint64:
+		return true
+	case float32:
+		return float64(v) == math.Trunc(float64(v))
+	case float64:
+		return v == math.Trunc(v)
+	default:
+		return false
+	}
 }
 
 func GetValue(collection interface{}, key interface{}) interface{} {
@@ -198,7 +210,7 @@ func Multiply(a, b interface{}) interface{} {
 		return aValConverted.Uint() * bVal.Uint()
 	case reflect.Float32, reflect.Float64:
 		res := ToFloat64(a) * ToFloat64(b)
-		if ccxt.IsInteger(res) {
+		if IsInteger(res) {
 			return int64(res)
 		}
 		return res
@@ -228,7 +240,7 @@ func Divide(a, b interface{}) interface{} {
 			return nil
 		}
 		res := aFloat / bFloat
-		if ccxt.IsInteger(res) {
+		if IsInteger(res) {
 			return int64(res)
 		}
 		return res
@@ -244,7 +256,7 @@ func Subtract(a, b interface{}) interface{} {
 		return nil
 	}
 	res := ToFloat64(a) - ToFloat64(b)
-	if ccxt.IsInteger(res) {
+	if IsInteger(res) {
 		return int64(res)
 	}
 	return res

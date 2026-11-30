@@ -34,7 +34,7 @@ func Add(a any, b any) any {
 
 		res := aFloat + bFloat
 
-		if IsInteger(res) {
+		if res == math.Trunc(res) {
 			return int64(res)
 		}
 		return res
@@ -50,7 +50,7 @@ func Add(a any, b any) any {
 
 		res := aFloat + bFloat
 
-		if IsInteger(res) {
+		if res == math.Trunc(res) {
 			return int64(res)
 		}
 		return res
@@ -64,7 +64,7 @@ func Add(a any, b any) any {
 			return nil
 		}
 		res := aType + bType
-		if IsInteger(res) {
+		if res == math.Trunc(res) {
 			return int64(res)
 		}
 		return res
@@ -75,29 +75,6 @@ func Add(a any, b any) any {
 	}
 
 	return nil
-}
-
-func IsInteger(value any) bool {
-	value = derefScalar(value)
-	switch v := value.(type) {
-	case int, int8, int16, int32, int64:
-		return true
-	case uint, uint8, uint16, uint32, uint64:
-		return true
-	case float32, float64:
-		// Check if the float has no fractional part
-		return v == math.Trunc(derefScalar(v).(float64))
-	default:
-		// // Handle other numeric types, including when value is a pointer to an int type
-		// val := reflect.ValueOf(value)
-		// if val.Kind() == reflect.Ptr {
-		// 	elem := val.Elem()
-		// 	if elem.IsValid() && elem.Kind() >= reflect.Int && elem.Kind() <= reflect.Float64 {
-		// 		return float64(elem.Float()) == math.Trunc(elem.Float())
-		// 	}
-		// }
-		return false
-	}
 }
 
 // GetValue returns a plain value: the container may store typed pointers emitted
