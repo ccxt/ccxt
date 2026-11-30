@@ -2196,6 +2196,66 @@
                         "internal": null
                     }
                 ]
+            },
+            {
+                "description": "Deposit with a chargeback in progress",
+                "method": "fetchDeposits",
+                "input": [
+                    "BRL",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "DTESTCHARGEBACK2",
+                            "state": "MANUAL_CHARGEBACK_INITIATED",
+                            "currency_symbol": "brl",
+                            "amount": "80.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-08T13:10:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "DTESTCHARGEBACK2",
+                            "state": "MANUAL_CHARGEBACK_INITIATED",
+                            "currency_symbol": "brl",
+                            "amount": "80.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-08T13:10:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        },
+                        "id": "DTESTCHARGEBACK2",
+                        "txid": null,
+                        "timestamp": 1791465000000,
+                        "datetime": "2026-10-08T13:10:00.000Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 80,
+                        "currency": "BRL",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0,
+                            "currency": "BRL",
+                            "rate": 0
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
             }
         ],
         "fetchWithdrawals": [
@@ -2417,6 +2477,125 @@
                             "cost": 0.25,
                             "currency": "XRP",
                             "rate": 0.0101010101010101
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Crypto withdrawals awaiting the travel rule review and the confirmation",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "BTC"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTCONFIRM0001",
+                            "state": "AWAITING_CONFIRMATION",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.02",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-09T08:15:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        {
+                            "sn": "WTESTTRREVIEW001",
+                            "state": "AWAITING_TRAVEL_RULE_REVIEW",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.03",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-08T21:40:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTTRREVIEW001",
+                            "state": "AWAITING_TRAVEL_RULE_REVIEW",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.03",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-08T21:40:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTTRREVIEW001",
+                        "txid": null,
+                        "timestamp": 1791495600000,
+                        "datetime": "2026-10-08T21:40:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.03,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.00334448160535117
+                        },
+                        "comment": null,
+                        "internal": null
+                    },
+                    {
+                        "info": {
+                            "sn": "WTESTCONFIRM0001",
+                            "state": "AWAITING_CONFIRMATION",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.02",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-09T08:15:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTCONFIRM0001",
+                        "txid": null,
+                        "timestamp": 1791533700000,
+                        "datetime": "2026-10-09T08:15:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.02,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.005025125628140703
                         },
                         "comment": null,
                         "internal": null
