@@ -4402,7 +4402,7 @@ class NewTranspiler {
             // hand-written in Exchange.Options.cs: each credential is read from its own declared member
             baseMethods = this.stripCSharpMethod (baseMethods, 'checkRequiredCredentials').body;
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
-            const file = fileHeader + this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')) + "\n";
+            const file = fileHeader + rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true) + "\n";
             fs.writeFileSync (csharpExchangeBase, csharpTupleReturns (file, csharpExchangeBase));
             log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
             if (exchangeClassMatch) {
@@ -4607,7 +4607,7 @@ class NewTranspiler {
         content = this.retypeIdentifierCopies (content);
         content = this.dropIdentityStringCasts (content);
         // the copies retyped above are declarations the native helper pass could not see yet
-        content = csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction));
+        content = rewriteCSharpDynamicEndpoints (csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction)), false);
         if (ws || this.isPrediction) { content = nativeWsCacheCalls (content); }
         this.currentVenue = '';
         content = this.createGeneratedHeader().join('\n') + '\n' + content;
@@ -5472,6 +5472,69 @@ function csharpLiteralApiDispatch (content: string, api: Map<string, string> | u
     });
     // the name local is dead once the call is direct (CS0219 under TreatWarningsAsErrors)
     return dropped.reduce ((text, decl) => text.replace (new RegExp ('\\n[ \\t]*' + decl.replace (/[?.]/g, '\\$&')), ''), out);
+}
+// Replace reflective callDynamically in fetchWebEndpoint / fetchPaginatedCall* / safeDeterministicCall with typed method-group delegates.
+function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): string {
+    if (isBase) {
+        content = content
+            .replace ('public async virtual Task<object> fetchWebEndpoint(string method, object endpointMethod, ', 'public async virtual Task<object> fetchWebEndpoint<T>(string method, WebApiEndpoint<T> endpointMethod, ')
+            .replace ('response = await ((Task<object>)callDynamically(this, endpointMethod, new object[] { new Dictionary<string, object>() {} }));', 'response = await endpointMethod(new Dictionary<string, object>() {});')
+            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallDynamic(object method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(object method, PagedEndpoint<T> methodEndpoint, ')
+            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'object response = FromTyped(await methodEndpoint((string)symbol, null, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));')
+            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'object response = FromTyped(await methodEndpoint((string)symbol, paginationTimestamp, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));')
+            .replace ('public async virtual Task<object> safeDeterministicCall(object method, ', 'public async virtual Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
+            .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, timeframe, since, limit, paramsMaxRetries }));', 'return FromTyped(await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries));')
+            .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, limit, paramsMaxRetries }));', 'return FromTyped(await methodEndpoint(symbol, since, limit, paramsMaxRetries));')
+            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallDeterministic(object method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
+            .replace ('tasks.Add(this.safeDeterministicCall(method,', 'tasks.Add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint,')
+            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallCursor(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallCursorCore<T>(\n        string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,\n        AccountsEndpoint<T>? acctEp, ')
+            .replace (
+                /if \(\(method == "fetchAccounts"\)\)[\s\S]*?response = await \(\(Task<object>\)callDynamically\(this, method, new object\[\] \{ symbol, since, maxEntriesPerRequestOption, paramsOmitted \}\)\);\n                \}/,
+                [
+                    'if (acctEp != null)',
+                    '                {',
+                    '                    response = FromTyped(await acctEp(paramsOmitted));',
+                    '                } else if (symEp != null)',
+                    '                {',
+                    '                    response = FromTyped(await symEp((IList<object>)symbol, paramsOmitted));',
+                    '                } else if (symObjEp != null)',
+                    '                {',
+                    '                    response = await symObjEp((string)symbol, paramsOmitted);',
+                    '                } else if (tfEp != null)',
+                    '                {',
+                    '                    if ((method == "fetchOpenInterestHistory"))',
+                    '                    {',
+                    '                        if (!(symbol is string))',
+                    '                        {',
+                    '                            throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a symbol argument")) ;',
+                    '                        }',
+                    '                        if ((timeframe == null))',
+                    '                        {',
+                    '                            throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;',
+                    '                        }',
+                    '                        response = FromTyped(await tfEp((string)symbol, timeframe, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                    } else',
+                    '                    {',
+                    '                        response = FromTyped(await tfEp(null, (string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                    }',
+                    '                } else if (symPagedEp != null)',
+                    '                {',
+                    '                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                } else',
+                    '                {',
+                    '                    response = FromTyped(await pagedEp((string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                }',
+                ].join ('\n')
+            )
+            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallIncremental(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(string method, PagedEndpoint<T> methodEndpoint, ')
+            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'object response = FromTyped(await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));');
+        return content;
+    }
+    content = content.replace ('public async override Task<object> safeDeterministicCall(object method, ', 'public async override Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ');
+    content = content.replace (/this\.fetchWebEndpoint\("(\w+)",\s*"(\w+)"/g, 'this.fetchWebEndpoint("$1", this.$2');
+    content = content.replace (/this\.fetchPaginatedCall(Dynamic|Incremental|Deterministic)\("(\w+)",/g, (_, kind, m) => 'this.fetchPaginatedCall' + kind + '("' + m + '", this.' + m[0].toUpperCase () + m.slice (1) + ',');
+    content = content.replace (/this\.fetchPaginatedCallCursor\("(\w+)",/g, (_, m) => (m === 'fetchPositionsHistory' ? 'this.fetchPaginatedCallCursorSymbols("fetchPositionsHistory", this.FetchPositionsHistory,' : 'this.fetchPaginatedCallCursor("' + m + '", this.' + (m === 'getLeverageTiersPaginated' ? m : m[0].toUpperCase () + m.slice (1)) + ','));
+    return content;
 }
 // ws caches Exchange.Options.cs declares with a typed row (`IDictionary<string, IDictionary<string, object>>`): the guarded row read already is that row type, so its `(IDictionary...
 var csharpTypedRowFieldNames: string[] | undefined;

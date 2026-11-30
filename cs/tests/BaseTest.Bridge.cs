@@ -311,7 +311,17 @@ public partial class BaseTest
             return null;
         }
     }
-    public static object callDynamically(object obj, object methodName, object[] args = null) => Exchange.callDynamically(obj, methodName, args);
+    public static object callDynamically(object obj, object methodName, object[] args = null)
+    {
+        args ??= new object[] { };
+        if (args.Length == 0)
+        {
+            args = new object[] { null };
+        }
+        var mi = Exchange.ResolveMethod(obj.GetType(), (string)methodName);
+        var res = mi.Invoke(obj, Exchange.coerceArgs(mi, args));
+        return Exchange.AsTaskOfObject(res) ?? res;
+    }
 
     public bool equals(object a, object b)
     {

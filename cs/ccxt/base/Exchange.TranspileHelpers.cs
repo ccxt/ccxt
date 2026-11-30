@@ -507,22 +507,6 @@ public partial class BaseExchange
         return (value == null) ? 0 : Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    public static object callDynamically(object obj, object methodName, object[] args = null)
-    {
-        args ??= new object[] { };
-        if (args.Length == 0)
-        {
-            args = new object[] { null };
-        }
-        var mi = ResolveMethod(obj.GetType(), (string)methodName);
-        var res = mi.Invoke(obj, coerceArgs(mi, args));
-        // The transpiled callers cast this result to Task<object> (the cast is
-        // emitted by ast-transpiler), which an implicit API method's narrowed
-        // Task<Dictionary<string, object>> would fail. Normalize here so the
-        // reflective path stays shape-agnostic, exactly like PromiseAll.
-        return AsTaskOfObject(res) ?? res;
-    }
-
     public static bool InOp(object obj, object key)
     {
         if (obj == null || key == null)

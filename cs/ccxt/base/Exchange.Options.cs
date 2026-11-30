@@ -501,4 +501,36 @@ public partial class BaseExchange
         this.returnResponseHeaders = (bool)SafeValue(extendedProperties, "returnResponseHeaders", false);
         this.fetchHistoryCacheSize = (int)(SafeInteger(extendedProperties, "fetchHistoryCacheSize") ?? 0.0);
     }
+
+    public delegate Task<T> WebApiEndpoint<T>(object parameters);
+    public delegate Task<List<T>> PagedEndpoint<T>(string symbol, Int64? since, Int64? limit, IDictionary<string, object> parameters);
+    public delegate Task<List<T>> TimeframeEndpoint<T>(string symbol, string timeframe, Int64? since, Int64? limit, IDictionary<string, object> parameters);
+    public delegate Task<List<T>> SymbolsEndpoint<T>(IList<object> symbols, IDictionary<string, object> parameters);
+    public delegate Task<List<T>> SymbolsPagedEndpoint<T>(IList<object> symbols, Int64? since, Int64? limit, IDictionary<string, object> parameters);
+    public delegate Task<object> SymbolObjectEndpoint(string? symbol, IDictionary<string, object>? parameters);
+    public delegate Task<List<T>> AccountsEndpoint<T>(IDictionary<string, object> parameters);
+
+    public virtual Task<IList<object>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, null, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallDeterministic<T>(object method, TimeframeEndpoint<T> methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallDeterministicCore(method, null, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallCursor<T>(string method, PagedEndpoint<T> pagedEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, pagedEp, null, null, null, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallCursor<T>(string method, TimeframeEndpoint<T> tfEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, tfEp, null, null, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallCursor<T>(string method, SymbolsEndpoint<T> symEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, null, symEp, null, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallCursorSymbols<T>(string method, SymbolsPagedEndpoint<T> symPagedEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, null, null, symPagedEp, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallCursor(string method, SymbolObjectEndpoint symObjEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore<object>(method, null, null, null, null, symObjEp, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<IList<object>> fetchPaginatedCallCursor<T>(string method, AccountsEndpoint<T> acctEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, null, null, null, null, acctEp, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
 }
