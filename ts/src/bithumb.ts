@@ -683,19 +683,6 @@ export default class bithumb extends Exchange {
                 account['free'] = this.safeString (balances, 'available_' + lowerCurrencyId);
                 result[code] = account;
             }
-        } else {
-            for (let i = 0; i < response.length; i++) {
-                const entry = this.safeDict (response, i);
-                const account = this.account ();
-                const currencyId = this.safeString (entry, 'currency');
-                const code = this.safeCurrencyCode (currencyId);
-                if (code === undefined) {
-                    continue;
-                }
-                account['free'] = this.safeString (entry, 'balance');
-                account['used'] = this.safeString (entry, 'locked');
-                result[code] = account;
-            }
         }
         return this.safeBalance (result);
     }
@@ -715,9 +702,8 @@ export default class bithumb extends Exchange {
             await this.loadMarkets ();
         }
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'fetchBalance', 'generation', 2);
-        let response: any = undefined;
         if (generation === 2) {
-            response = await this.privateGetV1Accounts (paramsGeneration);
+            const accounts = await this.privateGetV1Accounts (paramsGeneration);
             //
             //     [
             //         {
@@ -730,22 +716,35 @@ export default class bithumb extends Exchange {
             //         },
             //     ]
             //
-        } else {
-            const request: Dict = {
-                'currency': 'ALL',
-            };
-            response = await this.privatePostInfoBalance (this.extend (request, paramsGeneration));
-            //
-            //     {
-            //         "status": "0000",
-            //         "data": {
-            //             "total_krw": "51026.000000",
-            //             "in_use_krw": "0.00000000",
-            //             "available_krw": "51026.00000000",
-            //         }
-            //     }
-            //
+            const result: Dict = { 'info': accounts };
+            for (let i = 0; i < accounts.length; i++) {
+                const entry = this.safeDict (accounts, i);
+                const account = this.account ();
+                const currencyId = this.safeString (entry, 'currency');
+                const code = this.safeCurrencyCode (currencyId);
+                if (code === undefined) {
+                    continue;
+                }
+                account['free'] = this.safeString (entry, 'balance');
+                account['used'] = this.safeString (entry, 'locked');
+                result[code] = account;
+            }
+            return this.safeBalance (result);
         }
+        const request: Dict = {
+            'currency': 'ALL',
+        };
+        const response = await this.privatePostInfoBalance (this.extend (request, paramsGeneration));
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
         return this.parseBalanceList (response);
     }
 

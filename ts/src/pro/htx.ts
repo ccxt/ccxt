@@ -167,7 +167,7 @@ export default class htx extends htxRest {
         }
         const messageHash = this.implodeParams (topic, { 'marketId': market['id'] });
         const isLinearMarket: boolean = (market['linear'] === true);
-        const url = this.getUrlByMarketType (market['type'], isLinearMarket);
+        const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
         return await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
     }
 
@@ -271,7 +271,7 @@ export default class htx extends htxRest {
         const marketId: Str = this.safeString (market, 'id', '');
         const messageHash = 'market.' + marketId + '.trade.detail';
         const isLinearMarket: boolean = (market['linear'] === true);
-        const url = this.getUrlByMarketType (market['type'], isLinearMarket);
+        const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
         const trades: ArrayCache = await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -372,7 +372,7 @@ export default class htx extends htxRest {
         const marketId: Str = this.safeString (market, 'id', '');
         const messageHash = 'market.' + marketId + '.kline.' + interval;
         const isLinearMarket: boolean = (market['linear'] === true);
-        const url = this.getUrlByMarketType (market['type'], isLinearMarket);
+        const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
         const ohlcv: ArrayCacheByTimestamp = await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -489,7 +489,7 @@ export default class htx extends htxRest {
             messageHash = 'market.' + marketId + '.depth.size_' + limitResolved.toString () + '.high_freq';
         }
         const isLinearMarket: boolean = (market['linear'] === true);
-        const url = this.getUrlByMarketType (market['type'], isLinearMarket, false, true);
+        const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket, false, true);
         let method: any = this.handleOrderBookSubscription;
         let paramsExtended: Dict = params;
         if (!this.safeBool (market, 'spot', false)) {
@@ -637,7 +637,7 @@ export default class htx extends htxRest {
         const attempts = this.safeInteger (subscription, 'numAttempts', 0);
         const market = this.market (symbol);
         const isLinearMarket: boolean = (market['linear'] === true);
-        const url = this.getUrlByMarketType (market['type'], isLinearMarket, false, true);
+        const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket, false, true);
         const requestId: int = this.requestId ();
         const request: Dict = {
             'req': messageHash,
@@ -895,12 +895,12 @@ export default class htx extends htxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let type: Str = undefined;
+        let type: Str = this.safeString (params, 'type', this.safeString (this.options, 'defaultType', 'spot'));
         let market: Market = undefined;
         let messageHash: Str = undefined;
         let channel: Str = undefined;
         let trades: any = undefined;
-        let subType: Str = undefined;
+        let subType: Str = this.safeString (params, 'subType', this.safeString2 (this.options, 'subType', 'defaultSubType', 'linear'));
         if (symbol !== undefined) {
             market = this.market (symbol);
             type = this.safeString (market, 'type');
@@ -909,11 +909,6 @@ export default class htx extends htxRest {
             } else {
                 subType = 'inverse';
             }
-        } else {
-            type = this.safeString (this.options, 'defaultType', 'spot');
-            type = this.safeString (params, 'type', type);
-            subType = this.safeString2 (this.options, 'subType', 'defaultSubType', 'linear');
-            subType = this.safeString (params, 'subType', subType);
         }
         const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
         let paramsRequest: Dict = (symbol !== undefined) ? params : this.omit (params, [ 'type', 'subType' ]);
@@ -1044,8 +1039,8 @@ export default class htx extends htxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let type: Str = undefined;
-        let subType: Str = undefined;
+        let type: Str = this.safeString (params, 'type', this.safeString (this.options, 'defaultType', 'spot'));
+        let subType: Str = this.safeString (params, 'subType', this.safeString2 (this.options, 'subType', 'defaultSubType', 'linear'));
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -1055,11 +1050,6 @@ export default class htx extends htxRest {
             } else {
                 subType = 'inverse';
             }
-        } else {
-            type = this.safeString (this.options, 'defaultType', 'spot');
-            type = this.safeString (params, 'type', type);
-            subType = this.safeString2 (this.options, 'subType', 'defaultSubType', 'linear');
-            subType = this.safeString (params, 'subType', subType);
         }
         const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
         let paramsRequest: Dict = (symbol !== undefined) ? params : this.omit (params, [ 'type', 'subType' ]);
@@ -1656,9 +1646,10 @@ export default class htx extends htxRest {
             market = this.getMarketFromSymbols (symbols);
             messageHash = '::' + symbols.join (',');
         }
-        let type: Str = undefined;
-        let subType: Str = undefined;
-        let paramsSubType: Dict = {};
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchPositions', market, params);
+        const [ subTypeOption, paramsSubType ] = this.handleOptionStringAndParams (paramsMarketType, 'watchPositions', 'subType');
+        let type: Str = marketType;
+        let subType: Str = subTypeOption;
         if (hasMarket) {
             type = this.safeString (market, 'type');
             if (this.safeBool (market, 'linear', false)) {
@@ -1666,10 +1657,8 @@ export default class htx extends htxRest {
             } else {
                 subType = 'inverse';
             }
-        } else {
-            const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchPositions', market, params);
-            type = (marketType === 'spot') ? 'future' : marketType;
-            [ subType, paramsSubType ] = this.handleOptionStringAndParams (paramsMarketType, 'watchPositions', 'subType', subType);
+        } else if (type === 'spot') {
+            type = 'future';
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const paramsPositions: Dict = hasMarket ? params : paramsSubType;
@@ -2900,7 +2889,7 @@ export default class htx extends htxRest {
         }, marketResolved);
     }
 
-    getUrlByMarketType (type: any, isLinear = true, isPrivate = false, isFeed = false, isV5 = false): Str {
+    getUrlByMarketType (type: Str, isLinear = true, isPrivate = false, isFeed = false, isV5 = false): Str {
         const api = this.safeString (this.options, 'api', 'api');
         const hostname: Dict = { 'hostname': this.hostname };
         const apiUrls: Dict = this.safeDict (this.urls, 'api', {});
@@ -2971,7 +2960,7 @@ export default class htx extends htxRest {
             throw new ArgumentsRequired (this.id + ' unsubscribePublic() market is required');
         }
         const isLinearMarket: boolean = (market['linear'] === true);
-        const url = this.getUrlByMarketType (market['type'], isLinearMarket, false, isFeed);
+        const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket, false, isFeed);
         const subscription: Dict = {
             'unsubscribe': true,
             'id': requestId.toString (),

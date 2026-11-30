@@ -8894,8 +8894,8 @@ export class BaseExchange {
                     }
                 } else {
                     // do it forwards, starting from the since
-                    const response = await this[method] (symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
-                    const responseLength: number = response.length;
+                    const forwardResponse = await this[method] (symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                    const responseLength: number = forwardResponse.length;
                     if (this.verbose) {
                         let forwardMessage: string = 'Dynamic pagination call ' + (i + 1).toString () + ' method ' + method + ' response length ' + responseLength.toString ();
                         if (paginationTimestamp !== undefined) {
@@ -8908,8 +8908,8 @@ export class BaseExchange {
                         break;
                     }
                     errors = 0;
-                    result = this.arrayConcat (result, response);
-                    const last = this.safeDict (response, responseLength - 1);
+                    result = this.arrayConcat (result, forwardResponse);
+                    const last = this.safeDict (forwardResponse, responseLength - 1);
                     const lastTimestamp = this.safeInteger (last, 'timestamp', 0);
                     if (lastTimestamp === undefined) {
                         shouldBreak = true;

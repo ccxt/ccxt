@@ -1420,7 +1420,8 @@ export default class apex extends Exchange {
                     const markets: MarketInterface[] = this.markets_by_id[newMarketId];
                     const numMarkets = markets.length;
                     for (let i = 0; i < numMarkets; i++) {
-                        if ((i === 0) && (this.safeString (markets[i], 'id2') === marketId)) {
+                        const secondId = this.safeString (markets[i], 'id2');
+                        if ((i === 0) && (marketId === secondId)) {
                             marketResolved = markets[i];
                         }
                     }
