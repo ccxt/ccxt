@@ -367,7 +367,8 @@ export default class paradex extends paradexRest {
     }
     async expirePendingUnsubscribe(client, unsubHash, requestId) {
         const unsubscription = this.safeDict(client.subscriptions, unsubHash, {});
-        if (this.safeString(unsubscription, 'id') === requestId) {
+        const pendingId = this.safeString(unsubscription, 'id');
+        if (requestId === pendingId) {
             const error = new RequestTimeout(this.id + ' ' + unsubHash + ' was not acknowledged');
             client.reject(error, unsubHash);
             // the subscriptions are forgotten, so that the next watch subscribes them again

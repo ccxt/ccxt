@@ -582,8 +582,10 @@ class polymarket extends polymarket$1["default"] {
         let firstPageRequest = { 'offset': 0 };
         firstPageRequest = this.extend(firstPageRequest, baseRequest);
         const firstPageResponse = await this.gammaPublicGetEvents(firstPageRequest);
-        const firstPageIsArray = Array.isArray(firstPageResponse);
-        const firstPage = (firstPageIsArray) ? firstPageResponse : [];
+        let firstPage = [];
+        if (Array.isArray(firstPageResponse)) {
+            firstPage = firstPageResponse;
+        }
         const firstPageLength = firstPage.length;
         const allRawEvents = [];
         for (let fi = 0; fi < firstPageLength; fi++) {

@@ -2726,7 +2726,8 @@ class polymarket extends polymarket$1["default"] {
         const significant = this.decimalToPrecision(price, number.ROUND, 5, number.SIGNIFICANT_DIGITS);
         const result = this.decimalToPrecision(significant, number.ROUND, precision['price'], number.TICK_SIZE);
         if (result === '0') {
-            throw new errors.InvalidOrder(this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + this.numberToString(precision['price']));
+            const minPrecision = this.safeString(precision, 'price', '');
+            throw new errors.InvalidOrder(this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + minPrecision);
         }
         return result;
     }
@@ -2740,7 +2741,8 @@ class polymarket extends polymarket$1["default"] {
         const significant = this.decimalToPrecision(amount, number.TRUNCATE, 5, number.SIGNIFICANT_DIGITS);
         const result = this.decimalToPrecision(significant, number.TRUNCATE, precision['amount'], number.TICK_SIZE);
         if (result === '0') {
-            throw new errors.InvalidOrder(this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + this.numberToString(precision['amount']));
+            const minPrecision = this.safeString(precision, 'amount', '');
+            throw new errors.InvalidOrder(this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision);
         }
         return result;
     }

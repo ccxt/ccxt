@@ -916,9 +916,8 @@ class bullish extends bullish$1["default"] {
         const subscribeHash = 'positions';
         let messageHash = subscribeHash;
         const hasSymbols = (symbols !== undefined) && !this.isEmpty(symbols);
-        let symbolsNormalized = symbols;
-        if (hasSymbols) {
-            symbolsNormalized = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
+        if (hasSymbols && (symbolsNormalized !== undefined)) {
             messageHash += '::' + symbolsNormalized.join(',');
         }
         const request = {

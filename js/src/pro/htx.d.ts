@@ -188,7 +188,7 @@ export default class htx extends htxRest {
     handleMessage(client: Client, message: Dict): void;
     handleMyTrade(client: Client, message: Dict, extendParams?: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
-    getUrlByMarketType(type: any, isLinear?: boolean, isPrivate?: boolean, isFeed?: boolean, isV5?: boolean): Str;
+    getUrlByMarketType(type: Str, isLinear?: boolean, isPrivate?: boolean, isFeed?: boolean, isV5?: boolean): Str;
     subscribePublic(url: Str, symbol: Str, messageHash: Str, method?: any, params?: Dict): Promise<any>;
     unsubscribePublic(market: Market, subMessageHash: string, topic: string, params?: Dict): Promise<any>;
     subscribePrivate(channel: Str, messageHash: Str, type: Str, subtype: Str, params?: Dict, subscriptionParams?: Dict): Promise<any>;

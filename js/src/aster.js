@@ -4400,7 +4400,14 @@ export default class aster extends Exchange {
             const key = keys[i];
             const value = values[key];
             const isObj = Array.isArray(value) || this.isDictionary(value);
-            const valueJsonified = isObj ? this.json(value) : value.toString();
+            const isBool = this.safeBool(values, key) !== undefined;
+            let valueJsonified = '';
+            if (isObj || isBool) {
+                valueJsonified = this.json(value);
+            }
+            else {
+                valueJsonified = this.safeString(values, key, '');
+            }
             const encoded = this.encodeURIComponent(valueJsonified);
             encodedString += key + '=' + encoded + '&';
         }

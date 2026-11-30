@@ -248,7 +248,8 @@ export default class btcbox extends Exchange {
         const [response1, response2] = await Promise.all([promise1, promise2]);
         //
         const result2Data = this.safeDict(response2, 'data', {});
-        const marketIds = Object.keys(response1);
+        const tickersById = this.extend({}, response1);
+        const marketIds = Object.keys(tickersById);
         const markets = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
@@ -257,7 +258,7 @@ export default class btcbox extends Exchange {
             const quote = this.safeString(symbolParts, 1, '');
             const quoteId = quote.toLowerCase();
             const id = baseCurr.toLowerCase();
-            const res = this.safeDict(response1, marketId, {});
+            const res = this.safeDict(tickersById, marketId, {});
             const symbol = baseCurr + '/' + quote;
             const fee = (id === 'BTC') ? this.parseNumber('0.0005') : this.parseNumber('0.0010');
             const details = this.safeDict(result2Data, id, {});

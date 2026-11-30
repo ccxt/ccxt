@@ -606,14 +606,14 @@ export default class bybit extends bybitRest {
         if ((updateType !== 'snapshot') && (updateType !== 'delta')) {
             return;
         }
-        let symbol = undefined;
+        let symbol = '';
         let tickerInput = data;
         if (updateType === 'delta') {
             const topicParts = topic.split('.');
             const topicLength = topicParts.length;
             const marketId = this.safeString(topicParts, topicLength - 1);
             const market = this.safeMarket(marketId, undefined, undefined, type);
-            symbol = this.safeString(market, 'symbol');
+            symbol = this.safeString(market, 'symbol', '');
             // update the info in place
             const ticker = this.safeDict(this.tickers, symbol, {});
             const rawTicker = this.safeDict(ticker, 'info', {});
@@ -621,9 +621,9 @@ export default class bybit extends bybitRest {
         }
         const parsed = this.parseTicker(this.extend({}, tickerInput));
         if (updateType === 'snapshot') {
-            symbol = this.safeString(parsed, 'symbol');
+            symbol = this.safeString(parsed, 'symbol', '');
         }
-        if (symbol === undefined) {
+        if (symbol === '') {
             return;
         }
         const timestamp = this.safeInteger(message, 'ts');

@@ -74,6 +74,12 @@ class toobit extends toobit$1["default"] {
         };
     }
     handleListMessage(client, message) {
+        for (let i = 0; i < message.length; i++) {
+            // a non-object element reads as {}, which carries no event name and is ignored
+            this.handleListItem(client, this.safeDict(message, i, {}));
+        }
+    }
+    handleListItem(client, item) {
         // private streams
         const methods = {
             'trade': this.handleTrades,
@@ -88,13 +94,10 @@ class toobit extends toobit$1["default"] {
             'ticketInfo': this.handleMyTrade,
             'outboundContractPositionInfo': this.handlePositions,
         };
-        for (let i = 0; i < message.length; i++) {
-            const item = message[i];
-            const event = this.safeString(item, 'e');
-            const method = this.safeValue(methods, event);
-            if (method !== undefined) {
-                method.call(this, client, item);
-            }
+        const event = this.safeString(item, 'e');
+        const method = this.safeValue(methods, event);
+        if (method !== undefined) {
+            method.call(this, client, item);
         }
     }
     handleMessage(client, message) {

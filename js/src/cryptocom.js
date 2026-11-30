@@ -3422,8 +3422,12 @@ export default class cryptocom extends Exchange {
                     returnString += this.paramsToString(value[j], depth + 1);
                 }
             }
+            else if (typeof value === 'string') {
+                const valueString = this.safeString(object, key, '');
+                returnString += valueString;
+            }
             else {
-                returnString += value.toString();
+                returnString += this.json(value);
             }
         }
         return returnString;

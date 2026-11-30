@@ -680,20 +680,6 @@ class bithumb extends bithumb$1["default"] {
                 result[code] = account;
             }
         }
-        else {
-            for (let i = 0; i < response.length; i++) {
-                const entry = this.safeDict(response, i);
-                const account = this.account();
-                const currencyId = this.safeString(entry, 'currency');
-                const code = this.safeCurrencyCode(currencyId);
-                if (code === undefined) {
-                    continue;
-                }
-                account['free'] = this.safeString(entry, 'balance');
-                account['used'] = this.safeString(entry, 'locked');
-                result[code] = account;
-            }
-        }
         return this.safeBalance(result);
     }
     /**
@@ -711,9 +697,8 @@ class bithumb extends bithumb$1["default"] {
             await this.loadMarkets();
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'fetchBalance', 'generation', 2);
-        let response = undefined;
         if (generation === 2) {
-            response = await this.privateGetV1Accounts(paramsGeneration);
+            const accounts = await this.privateGetV1Accounts(paramsGeneration);
             //
             //     [
             //         {
@@ -726,23 +711,35 @@ class bithumb extends bithumb$1["default"] {
             //         },
             //     ]
             //
+            const result = { 'info': accounts };
+            for (let i = 0; i < accounts.length; i++) {
+                const entry = this.safeDict(accounts, i);
+                const account = this.account();
+                const currencyId = this.safeString(entry, 'currency');
+                const code = this.safeCurrencyCode(currencyId);
+                if (code === undefined) {
+                    continue;
+                }
+                account['free'] = this.safeString(entry, 'balance');
+                account['used'] = this.safeString(entry, 'locked');
+                result[code] = account;
+            }
+            return this.safeBalance(result);
         }
-        else {
-            const request = {
-                'currency': 'ALL',
-            };
-            response = await this.privatePostInfoBalance(this.extend(request, paramsGeneration));
-            //
-            //     {
-            //         "status": "0000",
-            //         "data": {
-            //             "total_krw": "51026.000000",
-            //             "in_use_krw": "0.00000000",
-            //             "available_krw": "51026.00000000",
-            //         }
-            //     }
-            //
-        }
+        const request = {
+            'currency': 'ALL',
+        };
+        const response = await this.privatePostInfoBalance(this.extend(request, paramsGeneration));
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
         return this.parseBalanceList(response);
     }
     /**

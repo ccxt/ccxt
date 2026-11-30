@@ -4229,7 +4229,8 @@ class kucoin extends kucoin$1["default"] {
         const marketPrecision = this.safeDict(market, 'precision', {});
         const result = this.decimalToPrecision(amount, number.TRUNCATE, marketInfo['quoteIncrement'], this.precisionMode, this.paddingMode);
         if (result === '0') {
-            throw new errors.InvalidOrder(this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + this.numberToString(marketPrecision['amount']));
+            const minPrecision = this.safeString(marketPrecision, 'amount', '');
+            throw new errors.InvalidOrder(this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision);
         }
         return result;
     }

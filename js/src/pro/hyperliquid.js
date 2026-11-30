@@ -1491,9 +1491,8 @@ export default class hyperliquid extends hyperliquidRest {
         const topic = 'clearinghouseState';
         let messageHash = topic + '::positions';
         const hasSymbols = (symbols !== undefined) && !this.isEmpty(symbols);
-        let symbolsNormalized = symbols;
-        if (hasSymbols) {
-            symbolsNormalized = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
+        if (hasSymbols && (symbolsNormalized !== undefined)) {
             const joinParts = [];
             for (let si = 0; si < symbolsNormalized.length; si++) {
                 const symbolEntry = this.safeString(symbolsNormalized, si, '');

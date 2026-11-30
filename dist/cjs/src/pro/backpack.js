@@ -191,7 +191,9 @@ class backpack extends backpack$1["default"] {
                 }
             }
             else {
-                subscriptions[messageHash] = { 'symbol': symbol, 'bidAsk': bidAsk };
+                const added = {};
+                added[messageHash] = { 'symbol': symbol, 'bidAsk': bidAsk };
+                subscriptions = this.extend(subscriptions, added);
                 messageHashes.push(messageHash);
             }
             client.subscriptions[subscriptionKey] = subscriptions;

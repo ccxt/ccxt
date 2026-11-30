@@ -589,7 +589,6 @@ export declare class BaseExchange {
     safeStringList(dictionaryOrList: any, keys: NullableIndexType[]): Strings;
     safeList(dictionaryOrList: any, key: NullableIndexType, defaultValue: any[]): any[];
     safeList(dictionaryOrList: any, key: NullableIndexType, defaultValue?: any[]): any[] | undefined;
-    storeByKey(dict: Dict, key: NullableIndexType, value: any): void;
     handleDeltas(bookside: any, deltas: any[]): void;
     handleDelta(bookside: any, delta: any): void;
     handleBookDeltas(orderbook: WsOrderBook, deltas: any[]): void;
@@ -737,7 +736,7 @@ export declare class BaseExchange {
     parsedFeeAndFees(container: any): (any[] | Dictionary<any>)[];
     parseFeeNumeric(fee: any): Dict;
     findNearestCeiling(arr: number[], providedValue: number): number;
-    addKeyInArrayItems(obj: any, keyName: any): Dict[];
+    addKeyInArrayItems(obj: Dict, keyName: any): Dict[];
     invertFlatStringDictionary(dict: Dict): Dict;
     stringToBase16(str: any): string;
     reduceFeesByCurrency(fees: any): Dict[];

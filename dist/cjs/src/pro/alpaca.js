@@ -622,7 +622,8 @@ class alpaca extends alpaca$1["default"] {
                 'key': this.apiKey,
                 'secret': this.secret,
             };
-            if (url === this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading')) {
+            const tradingUrl = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+            if (url === tradingUrl) {
                 // this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',

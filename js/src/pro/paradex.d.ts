@@ -115,7 +115,7 @@ export default class paradex extends paradexRest {
      * @returns {undefined}
      */
     waitForPendingUnsubscribe(url: string, subscribeHashes: string[]): Promise<any>;
-    expirePendingUnsubscribe(client: Client, unsubHash: string, requestId: string): Promise<void>;
+    expirePendingUnsubscribe(client: Client, unsubHash: string, requestId: Str): Promise<void>;
     authenticate(params?: Dict): Promise<any>;
     handleAuthenticationMessage(client: Client, message: Dict): void;
     handleRequestReply(client: Client, message: Dict): void;

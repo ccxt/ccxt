@@ -3421,8 +3421,12 @@ class cryptocom extends cryptocom$1["default"] {
                     returnString += this.paramsToString(value[j], depth + 1);
                 }
             }
+            else if (typeof value === 'string') {
+                const valueString = this.safeString(object, key, '');
+                returnString += valueString;
+            }
             else {
-                returnString += value.toString();
+                returnString += this.json(value);
             }
         }
         return returnString;

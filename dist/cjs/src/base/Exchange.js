@@ -2920,16 +2920,6 @@ class BaseExchange {
         }
         return defaultValue;
     }
-    storeByKey(dict, key, value) {
-        /**
-         * @ignore
-         * @method
-         * @description store value under key if key is defined (no-op on undefined)
-         */
-        if (key !== undefined) {
-            dict[key] = value;
-        }
-    }
     handleDeltas(bookside, deltas) {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta(bookside, this.safeValue(deltas, i));
@@ -4136,7 +4126,8 @@ class BaseExchange {
         this.ids = Object.keys(marketsSortedById);
         let numCurrencies = 0;
         if (currencies !== undefined) {
-            const keys = Object.keys(currencies);
+            const currenciesDict = this.extend({}, currencies);
+            const keys = Object.keys(currenciesDict);
             numCurrencies = keys.length;
         }
         if (numCurrencies > 0) {
@@ -4230,7 +4221,7 @@ class BaseExchange {
         // check marketHelperProps
         const sourceExchangeHelpers = this.safeList(sourceExchange.options, 'marketHelperProps', []);
         for (let i = 0; i < sourceExchangeHelpers.length; i++) {
-            const helper = sourceExchangeHelpers[i];
+            const helper = this.safeString(sourceExchangeHelpers, i, '');
             if (sourceExchange.options[helper] !== undefined) {
                 this.options[helper] = sourceExchange.options[helper];
             }
@@ -4603,7 +4594,8 @@ class BaseExchange {
             }
         }
         else {
-            return this.parseOrders(this.addKeyInArrayItems(orders, 'id'), market, since, limit, params);
+            const noExtraKeys = {};
+            return this.parseOrders(this.addKeyInArrayItems(this.extend(orders, noExtraKeys), 'id'), market, since, limit, params);
         }
         results = this.sortBy(results, 'timestamp');
         const symbol = this.safeString(market, 'symbol');
@@ -4805,7 +4797,8 @@ class BaseExchange {
     }
     addKeyInArrayItems(obj, keyName) {
         const result = [];
-        const keys = Object.keys(obj);
+        const objDict = this.extend({}, obj);
+        const keys = Object.keys(objDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const item = obj[key];
@@ -5563,7 +5556,7 @@ class BaseExchange {
                 }
                 for (let i = 0; i < symbols.length; i++) {
                     const symbol = symbols[i];
-                    markets[symbol] = this.deepExtend(markets[symbol], response[symbol]);
+                    markets[symbol] = this.deepExtend(markets[symbol], response[symbol], {});
                 }
                 this.options['limitsLoaded'] = this.milliseconds();
             }
@@ -6763,7 +6756,8 @@ class BaseExchange {
     }
     findBroadlyMatchedKey(broad, errorString) {
         // a helper for matching error strings exactly vs broadly
-        const keys = Object.keys(broad);
+        const broadDict = this.extend({}, broad);
+        const keys = Object.keys(broadDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (errorString !== undefined) { // #issues/12698
@@ -7899,7 +7893,8 @@ class BaseExchange {
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        const networkKeys = Object.keys(fee['networks']);
+        const feeNetworks = this.extend({}, fee['networks']);
+        const networkKeys = Object.keys(feeNetworks);
         const numNetworks = networkKeys.length;
         const currencyCode = this.safeString(currency, 'code');
         for (let i = 0; i < numNetworks; i++) {
@@ -8068,8 +8063,8 @@ class BaseExchange {
                 }
                 else {
                     // do it forwards, starting from the since
-                    const response = await this[method](symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
-                    const responseLength = response.length;
+                    const forwardResponse = await this[method](symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                    const responseLength = forwardResponse.length;
                     if (this.verbose) {
                         let forwardMessage = 'Dynamic pagination call ' + (i + 1).toString() + ' method ' + method + ' response length ' + responseLength.toString();
                         if (paginationTimestamp !== undefined) {
@@ -8082,8 +8077,8 @@ class BaseExchange {
                         break;
                     }
                     errors$1 = 0;
-                    result = this.arrayConcat(result, response);
-                    const last = this.safeDict(response, responseLength - 1);
+                    result = this.arrayConcat(result, forwardResponse);
+                    const last = this.safeDict(forwardResponse, responseLength - 1);
                     const lastTimestamp = this.safeInteger(last, 'timestamp', 0);
                     if (lastTimestamp === undefined) {
                         shouldBreak = true;

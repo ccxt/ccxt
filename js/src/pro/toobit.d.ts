@@ -7,6 +7,7 @@ export default class toobit extends toobitRest {
         ping: number;
     };
     handleListMessage(client: Client, message: List): void;
+    handleListItem(client: Client, item: Dict): void;
     handleMessage(client: Client, message: Dict): void;
     handleIncomingPong(client: Client, pongTimestamp: Int): void;
     /**

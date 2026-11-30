@@ -6919,6 +6919,7 @@ export default class okx extends Exchange {
         let privateHeaders = undefined;
         let hasJsonBody = false;
         let jsonBody = '';
+        let batchBody = '';
         // const type = this.getPathAuthenticationType (path);
         if (apiName === 'public') {
             if (!this.isEmpty(query)) {
@@ -6931,6 +6932,7 @@ export default class okx extends Exchange {
             if (method === 'POST' && (path === 'trade/batch-orders' || path === 'trade/order-algo' || path === 'trade/order')) {
                 const brokerId = this.safeString(this.options, 'brokerId', '6b9ad766b55dBCDE');
                 if (Array.isArray(params)) {
+                    const taggedOrders = [];
                     for (let i = 0; i < params.length; i++) {
                         const entry = params[i];
                         const clientOrderId = this.safeString(entry, 'clOrdId');
@@ -6938,9 +6940,13 @@ export default class okx extends Exchange {
                             const taggedEntry = this.extend({}, entry);
                             taggedEntry['clOrdId'] = brokerId + this.uuid16();
                             taggedEntry['tag'] = brokerId;
-                            params[i] = taggedEntry;
+                            taggedOrders.push(taggedEntry);
+                        }
+                        else {
+                            taggedOrders.push(entry);
                         }
                     }
+                    batchBody = this.json(taggedOrders);
                 }
                 else {
                     const clientOrderId = this.safeString(params, 'clOrdId');
@@ -6953,6 +6959,9 @@ export default class okx extends Exchange {
             hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
             if (hasJsonBody) {
                 jsonBody = this.json(query);
+                if (batchBody !== '') {
+                    jsonBody = batchBody;
+                }
             }
             const timestamp = this.iso8601(this.nonce());
             if (timestamp === undefined) {

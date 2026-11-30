@@ -244,7 +244,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      */
     async ibkrUnsubscribe(client, subHashes, request, subscription = {}) {
         for (let i = 0; i < subHashes.length; i++) {
-            const subHash = subHashes[i];
+            const subHash = this.safeString(subHashes, i, '');
             this.cleanUnsubscription(client, subHash, 'unsubscribe::' + subHash);
         }
         this.cleanCache(subscription);
@@ -851,7 +851,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const market = this.safeMarket(marketId);
         const symbol = market['symbol'];
         const messageHash = 'orderbook::' + symbol;
-        const subscription = this.safeDict(client.subscriptions, messageHash);
+        let subscription = this.safeDict(client.subscriptions, messageHash);
         if (subscription === undefined) {
             return; // unsubscribed
         }
@@ -877,7 +877,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 'ask': this.safeString(entry, 'ask'),
             };
         }
-        subscription['ladder'] = ladder;
+        subscription = this.extend(subscription, { 'ladder': ladder });
         // the order book is rebuilt from all the rows of the ladder
         const bids = [];
         const asks = [];
@@ -926,7 +926,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             if (skipFirstItem && isTopOfBookOnly) {
                 const now = this.milliseconds();
                 const firstFilled = this.safeInteger(subscription, 'firstFilled', now);
-                subscription['firstFilled'] = firstFilled;
+                subscription = this.extend(subscription, { 'firstFilled': firstFilled });
                 client.subscriptions[messageHash] = subscription;
                 const skipTimeout = this.safeInteger(options, 'skipFirstItemTimeout', 10000);
                 if ((now - firstFilled) < skipTimeout) {
@@ -934,7 +934,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 }
             }
         }
-        subscription['emitted'] = true;
+        subscription = this.extend(subscription, { 'emitted': true });
         client.subscriptions[messageHash] = subscription;
         const timestamp = this.milliseconds();
         const snapshot = this.parseOrderBook({ 'bids': bids, 'asks': asks }, symbol, timestamp);
@@ -1081,8 +1081,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             }
         }
         if (subscription !== undefined) {
-            subscription['rawOrders'] = rawOrders;
-            client.subscriptions['sor'] = subscription;
+            client.subscriptions['sor'] = this.extend(subscription, { 'rawOrders': rawOrders });
         }
         client.resolve(orders, 'orders');
         const keys = Object.keys(symbols);

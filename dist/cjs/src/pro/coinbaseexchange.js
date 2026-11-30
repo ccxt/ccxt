@@ -65,14 +65,15 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
             await this.loadMarkets();
         }
         let market = undefined;
-        let messageHash = messageHashStart;
+        let messageHashEnd = '';
         const productIds = [];
         if (symbol !== undefined) {
             market = this.market(symbol);
             const marketId = this.safeString(market, 'id', '');
-            messageHash += ':' + marketId;
+            messageHashEnd = ':' + marketId;
             productIds.push(marketId);
         }
+        const messageHash = messageHashStart + messageHashEnd;
         let url = this.safeString(this.urls['api'], 'ws');
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' urls.api.ws is not set');

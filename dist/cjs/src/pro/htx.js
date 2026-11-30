@@ -163,7 +163,7 @@ class htx extends htx$1["default"] {
         }
         const messageHash = this.implodeParams(topic, { 'marketId': market['id'] });
         const isLinearMarket = (market['linear'] === true);
-        const url = this.getUrlByMarketType(market['type'], isLinearMarket);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket);
         return await this.subscribePublic(url, symbolValue, messageHash, undefined, params);
     }
     /**
@@ -264,7 +264,7 @@ class htx extends htx$1["default"] {
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.trade.detail';
         const isLinearMarket = (market['linear'] === true);
-        const url = this.getUrlByMarketType(market['type'], isLinearMarket);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket);
         const trades = await this.subscribePublic(url, symbolValue, messageHash, undefined, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -362,7 +362,7 @@ class htx extends htx$1["default"] {
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.kline.' + interval;
         const isLinearMarket = (market['linear'] === true);
-        const url = this.getUrlByMarketType(market['type'], isLinearMarket);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket);
         const ohlcv = await this.subscribePublic(url, symbolValue, messageHash, undefined, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -477,7 +477,7 @@ class htx extends htx$1["default"] {
             messageHash = 'market.' + marketId + '.depth.size_' + limitResolved.toString() + '.high_freq';
         }
         const isLinearMarket = (market['linear'] === true);
-        const url = this.getUrlByMarketType(market['type'], isLinearMarket, false, true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket, false, true);
         let method = this.handleOrderBookSubscription;
         let paramsExtended = params;
         if (!this.safeBool(market, 'spot', false)) {
@@ -626,7 +626,7 @@ class htx extends htx$1["default"] {
         const attempts = this.safeInteger(subscription, 'numAttempts', 0);
         const market = this.market(symbol);
         const isLinearMarket = (market['linear'] === true);
-        const url = this.getUrlByMarketType(market['type'], isLinearMarket, false, true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket, false, true);
         const requestId = this.requestId();
         const request = {
             'req': messageHash,
@@ -880,12 +880,12 @@ class htx extends htx$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let type = undefined;
+        let type = this.safeString(params, 'type', this.safeString(this.options, 'defaultType', 'spot'));
         let market = undefined;
         let messageHash = undefined;
         let channel = undefined;
         let trades = undefined;
-        let subType = undefined;
+        let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         if (symbol !== undefined) {
             market = this.market(symbol);
             type = this.safeString(market, 'type');
@@ -895,12 +895,6 @@ class htx extends htx$1["default"] {
             else {
                 subType = 'inverse';
             }
-        }
-        else {
-            type = this.safeString(this.options, 'defaultType', 'spot');
-            type = this.safeString(params, 'type', type);
-            subType = this.safeString2(this.options, 'subType', 'defaultSubType', 'linear');
-            subType = this.safeString(params, 'subType', subType);
         }
         const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
         let paramsRequest = (symbol !== undefined) ? params : this.omit(params, ['type', 'subType']);
@@ -1036,8 +1030,8 @@ class htx extends htx$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let type = undefined;
-        let subType = undefined;
+        let type = this.safeString(params, 'type', this.safeString(this.options, 'defaultType', 'spot'));
+        let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -1048,12 +1042,6 @@ class htx extends htx$1["default"] {
             else {
                 subType = 'inverse';
             }
-        }
-        else {
-            type = this.safeString(this.options, 'defaultType', 'spot');
-            type = this.safeString(params, 'type', type);
-            subType = this.safeString2(this.options, 'subType', 'defaultSubType', 'linear');
-            subType = this.safeString(params, 'subType', subType);
         }
         const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
         let paramsRequest = (symbol !== undefined) ? params : this.omit(params, ['type', 'subType']);
@@ -1651,9 +1639,10 @@ class htx extends htx$1["default"] {
             market = this.getMarketFromSymbols(symbols);
             messageHash = '::' + symbols.join(',');
         }
-        let type = undefined;
-        let subType = undefined;
-        let paramsSubType = {};
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchPositions', market, params);
+        const [subTypeOption, paramsSubType] = this.handleOptionStringAndParams(paramsMarketType, 'watchPositions', 'subType');
+        let type = marketType;
+        let subType = subTypeOption;
         if (hasMarket) {
             type = this.safeString(market, 'type');
             if (this.safeBool(market, 'linear', false)) {
@@ -1663,13 +1652,14 @@ class htx extends htx$1["default"] {
                 subType = 'inverse';
             }
         }
-        else {
-            const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchPositions', market, params);
-            type = (marketType === 'spot') ? 'future' : marketType;
-            [subType, paramsSubType] = this.handleOptionStringAndParams(paramsMarketType, 'watchPositions', 'subType', subType);
+        else if (type === 'spot') {
+            type = 'future';
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const paramsPositions = hasMarket ? params : paramsSubType;
+        let paramsPositions = this.extend({}, params);
+        if (!hasMarket) {
+            paramsPositions = paramsSubType;
+        }
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('watchPositions', paramsPositions, 'cross');
         let paramsRequest = paramsMarginMode;
         const linear = (subType === 'linear');
@@ -2978,7 +2968,7 @@ class htx extends htx$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' unsubscribePublic() market is required');
         }
         const isLinearMarket = (market['linear'] === true);
-        const url = this.getUrlByMarketType(market['type'], isLinearMarket, false, isFeed);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket, false, isFeed);
         const subscription = {
             'unsubscribe': true,
             'id': requestId.toString(),

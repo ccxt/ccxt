@@ -81,17 +81,16 @@ class polymarket extends polymarket$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw request frame to send
      */
-    sendSubscription(action, channels, messageHashes, subMessageHashes, context = {}, params = {}, checkHashes = undefined) {
+    sendSubscription(action, channels, messageHashes, subMessageHashes, context = {}, params = {}, checkHashes = []) {
         const url = this.safeString(this.urls['api'], 'ws');
         const client = this.client(url);
         // the base watch only sends the request when one of the hashes is not
         // subscribed yet, so a pending entry is registered under the same
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
-        const hashesToCheck = (checkHashes === undefined) ? messageHashes : checkHashes;
         let willSend = false;
-        for (let i = 0; i < hashesToCheck.length; i++) {
-            const hashToCheck = this.safeString(hashesToCheck, i, '');
+        for (let i = 0; i < checkHashes.length; i++) {
+            const hashToCheck = this.safeString(checkHashes, i, '');
             if (!(hashToCheck in client.subscriptions)) {
                 willSend = true;
             }
@@ -130,7 +129,7 @@ class polymarket extends polymarket$1["default"] {
         const market = this.market(symbol);
         const symbolResolved = this.safeString(market, 'symbol', '');
         const messageHash = 'orderbook:' + symbolResolved;
-        const request = this.sendSubscription('sub', ['book::' + this.safeString(market, 'id', '')], [messageHash], [messageHash], {}, params);
+        const request = this.sendSubscription('sub', ['book::' + this.safeString(market, 'id', '')], [messageHash], [messageHash], {}, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         const orderbook = await this.watch(url, messageHash, request, messageHash);
         return orderbook.limit();
@@ -155,7 +154,7 @@ class polymarket extends polymarket$1["default"] {
             'topic': 'orderbook',
             'symbol': symbolResolved,
         };
-        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params);
+        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -206,7 +205,7 @@ class polymarket extends polymarket$1["default"] {
         const market = this.market(symbol);
         const symbolResolved = this.safeString(market, 'symbol', '');
         const messageHash = 'ticker:' + symbolResolved;
-        const request = this.sendSubscription('sub', ['tickers::' + this.safeString(market, 'id', '')], [messageHash], [messageHash], {}, params);
+        const request = this.sendSubscription('sub', ['tickers::' + this.safeString(market, 'id', '')], [messageHash], [messageHash], {}, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -230,7 +229,7 @@ class polymarket extends polymarket$1["default"] {
             'topic': 'ticker',
             'symbol': symbolResolved,
         };
-        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params);
+        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -260,7 +259,7 @@ class polymarket extends polymarket$1["default"] {
                 channels.push('tickers::' + this.safeString(market, 'id', ''));
             }
         }
-        const request = this.sendSubscription('sub', channels, messageHashes, messageHashes, {}, params);
+        const request = this.sendSubscription('sub', channels, messageHashes, messageHashes, {}, params, messageHashes);
         const newTicker = await this.watchMultiple(url, messageHashes, request, messageHashes);
         if (this.newUpdates) {
             const result = {};
@@ -327,7 +326,7 @@ class polymarket extends polymarket$1["default"] {
             messageHashes.push('bidask:' + this.safeString(market, 'symbol', ''));
             channels.push('bbo::' + this.safeString(market, 'id', ''));
         }
-        const request = this.sendSubscription('sub', channels, messageHashes, messageHashes, {}, params);
+        const request = this.sendSubscription('sub', channels, messageHashes, messageHashes, {}, params, messageHashes);
         const ticker = await this.watchMultiple(url, messageHashes, request, messageHashes);
         if (this.newUpdates) {
             const result = {};
@@ -386,7 +385,7 @@ class polymarket extends polymarket$1["default"] {
         const market = this.market(symbol);
         const symbolResolved = this.safeString(market, 'symbol', '');
         const messageHash = 'trade:' + symbolResolved;
-        const request = this.sendSubscription('sub', ['trades::' + this.safeString(market, 'id', '')], [messageHash], [messageHash], {}, params);
+        const request = this.sendSubscription('sub', ['trades::' + this.safeString(market, 'id', '')], [messageHash], [messageHash], {}, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         const trades = await this.watch(url, messageHash, request, messageHash);
         let limitResolved = limit;
@@ -415,7 +414,7 @@ class polymarket extends polymarket$1["default"] {
             'topic': 'trades',
             'symbol': symbolResolved,
         };
-        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params);
+        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         return await this.watch(url, messageHash, request, messageHash);
     }
@@ -531,7 +530,7 @@ class polymarket extends polymarket$1["default"] {
         }
         const messageHash = 'candles:' + timeframe + ':' + symbolResolved;
         const channel = 'klines::' + this.safeString(market, 'id', '') + '::' + interval;
-        const request = this.sendSubscription('sub', [channel], [messageHash], [messageHash], {}, params);
+        const request = this.sendSubscription('sub', [channel], [messageHash], [messageHash], {}, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         const ohlcv = await this.watch(url, messageHash, request, messageHash);
         let limitResolved = limit;
@@ -564,7 +563,7 @@ class polymarket extends polymarket$1["default"] {
             'symbol': symbolResolved,
             'timeframe': timeframe,
         };
-        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params);
+        const request = this.sendSubscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash]);
         const url = this.safeString(this.urls['api'], 'ws');
         return await this.watch(url, messageHash, request, messageHash);
     }

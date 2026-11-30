@@ -453,7 +453,7 @@ export default class hashkey extends hashkeyRest {
         const timestamp = this.safeInteger(order, 'O');
         const rawSide = this.safeStringLower(order, 'S');
         const side = this.parseOrderSideValue(rawSide);
-        const rawType = this.parseOrderType(this.safeString(order, 'o'));
+        const rawType = this.safeString(order, 'o');
         const rawTimeInForce = this.safeString(order, 'f');
         const timeInForce = this.parseOrderTimeInForceValue(rawType, rawTimeInForce);
         let type = this.parseOrderType(rawType);
