@@ -1074,30 +1074,15 @@ public class Polymarket extends PolymarketApi
             Object parsedOutcomes = this.parseJson(this.safeString(market, "outcomes", "[]"));
             Object parsedTokenIds = this.parseJson(this.safeString(market, "clobTokenIds", "[]"));
             Object parsedPrices = this.parseJson(this.safeString(market, "outcomePrices", "[]"));
-            Object parsedOutcomesLength = null;
             if (!java.util.Objects.equals(parsedOutcomes, null))
-            {
-                parsedOutcomesLength = ((List<?>)(List<Object>)(parsedOutcomes)).size();
-            }
-            Object parsedTokenIdsLength = null;
-            if (!java.util.Objects.equals(parsedTokenIds, null))
-            {
-                parsedTokenIdsLength = ((List<?>)(List<Object>)(parsedTokenIds)).size();
-            }
-            Object parsedPricesLength = null;
-            if (!java.util.Objects.equals(parsedPrices, null))
-            {
-                parsedPricesLength = ((List<?>)(List<Object>)(parsedPrices)).size();
-            }
-            if ((!java.util.Objects.equals(parsedOutcomes, null)) && (!java.util.Objects.equals(parsedOutcomesLength, null)))
             {
                 outcomeLabels = (List<Object>)(parsedOutcomes);
             }
-            if ((!java.util.Objects.equals(parsedTokenIds, null)) && (!java.util.Objects.equals(parsedTokenIdsLength, null)))
+            if (!java.util.Objects.equals(parsedTokenIds, null))
             {
                 clobTokenIds = (List<Object>)(parsedTokenIds);
             }
-            if ((!java.util.Objects.equals(parsedPrices, null)) && (!java.util.Objects.equals(parsedPricesLength, null)))
+            if (!java.util.Objects.equals(parsedPrices, null))
             {
                 outcomePrices = parsedPrices;
             }
@@ -3269,8 +3254,12 @@ public class Polymarket extends PolymarketApi
                 lookup.put("slug", requestedSlug);
             }
             List<Object> response = (this.gammaPublicGetEvents(lookup)).join();
-            Boolean responseIsArray = (response instanceof List);
-            rawEvents = ((Boolean.TRUE.equals(responseIsArray))) ? response : new ArrayList<Object>(Arrays.asList());
+            List<Object> lookupPage = new ArrayList<Object>(Arrays.asList());
+            if ((response instanceof List))
+            {
+                lookupPage = response;
+            }
+            rawEvents = this.arrayConcat(rawEvents, lookupPage);
         } else if ((queriesLength != null && queriesLength > 0))
         {
             rawEvents = (this.fetchRawEventsBySearch(queries, rest)).join();
@@ -4198,29 +4187,23 @@ public class Polymarket extends PolymarketApi
             }
         }
         String url = (String) ((Map<String, Object>)this.urls.get("api")).get("ws");
-        io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, subscribeMsg, subscribeHash, null)).join();
-        List<Object> bids = this.safeList(orderbook, "bids", new ArrayList<Object>(Arrays.asList()));
-        List<Object> asks = this.safeList(orderbook, "asks", new ArrayList<Object>(Arrays.asList()));
+        (this.watch(url, messageHash, subscribeMsg, subscribeHash, null)).join();
+        // the watch resolves with the book cached under this outcome
+        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(outcomeValue);
+        io.github.ccxt.ws.OrderBookSide bids = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("bids"));
+        io.github.ccxt.ws.OrderBookSide asks = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("asks"));
         Double bestBid = null;
         Double bestBidVolume = null;
-        Integer bidsLength = 0;
-        if (!java.util.Objects.equals(bids, null))
-        {
-            bidsLength = bids.size();
-        }
-        if ((!java.util.Objects.equals(bids, null)) && ((bidsLength != null && bidsLength > 0)))
+        Integer bidsLength = bids.size();
+        if ((bidsLength != null && bidsLength > 0))
         {
             bestBid = this.safeNumber((bids == null || 0 >= ((List<?>)bids).size() ? null : ((List<?>)bids).get(0)), 0, null);
             bestBidVolume = this.safeNumber((bids == null || 0 >= ((List<?>)bids).size() ? null : ((List<?>)bids).get(0)), 1, null);
         }
         Double bestAsk = null;
         Double bestAskVolume = null;
-        Integer asksLength = 0;
-        if (!java.util.Objects.equals(asks, null))
-        {
-            asksLength = asks.size();
-        }
-        if ((!java.util.Objects.equals(asks, null)) && ((asksLength != null && asksLength > 0)))
+        Integer asksLength = asks.size();
+        if ((asksLength != null && asksLength > 0))
         {
             bestAsk = this.safeNumber((asks == null || 0 >= ((List<?>)asks).size() ? null : ((List<?>)asks).get(0)), 0, null);
             bestAskVolume = this.safeNumber((asks == null || 0 >= ((List<?>)asks).size() ? null : ((List<?>)asks).get(0)), 1, null);

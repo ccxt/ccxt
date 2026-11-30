@@ -1529,7 +1529,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             future.getFuture().join();
-            subscription = this.safeDict(client.subscriptions, authenticated, null);
+            return this.safeString(this.safeDict(client.subscriptions, authenticated, null), "token");
         }
         return this.safeString(subscription, "token");
 

@@ -345,7 +345,11 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
-            ((Map<Object, Object>) (Map<?, ?>) result).put(newTicker.get("symbol"), newTicker);
+            String newTickerSymbol = this.safeString(newTicker, "symbol");
+            if (!java.util.Objects.equals(newTickerSymbol, null))
+            {
+                result.put(newTickerSymbol, newTicker);
+            }
             return result;
         }
         return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
@@ -425,7 +429,11 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         if (this.newUpdates)
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
-            ((Map<Object, Object>) (Map<?, ?>) result).put(ticker.get("symbol"), ticker);
+            String tickerSymbol = this.safeString(ticker, "symbol");
+            if (!java.util.Objects.equals(tickerSymbol, null))
+            {
+                result.put(tickerSymbol, ticker);
+            }
             return result;
         }
         return this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true);

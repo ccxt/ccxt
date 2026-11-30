@@ -5692,12 +5692,8 @@ public class Bybit extends BybitApi
             throw new ArgumentsRequired((this.id + " createOrder requires a price argument for limit orders")) ;
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        Double amountValue = null;
-        if (Precise.stringGt(this.numberToString(amount), "0"))
-        {
-            amountValue = amount;
-        }
-        String amountString = (((!java.util.Objects.equals(amountValue, null)))) ? this.getAmount(symbolValue, amountValue) : null;
+        Boolean amountIsPositive = Precise.stringGt(this.numberToString(amount), "0");
+        String amountString = ((Boolean.TRUE.equals(amountIsPositive))) ? this.getAmount(symbolValue, amount) : null;
         String priceString = (((!java.util.Objects.equals(price, null)))) ? this.getPrice(symbolValue, this.numberToString(price)) : null;
         if (Boolean.TRUE.equals(endpointIsTradingStop))
         {
@@ -5860,7 +5856,11 @@ public class Bybit extends BybitApi
                     throw new InvalidOrder((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument")) ;
                 } else
                 {
-                    String quoteAmount = Precise.stringMul(this.numberToString(amountValue), priceString);
+                    String quoteAmount = null;
+                    if (Boolean.TRUE.equals(amountIsPositive))
+                    {
+                        quoteAmount = Precise.stringMul(this.numberToString(amount), priceString);
+                    }
                     String costRequest = quoteAmount;
                     if (!java.util.Objects.equals(cost, null))
                     {
@@ -9451,7 +9451,12 @@ public class Bybit extends BybitApi
         String id = this.safeString(result, "symbol");
         Map<String, Object> safeMarketObj = this.safeMarket(id, market, null, "contract");
         List<Object> data = this.addPaginationCursorToResult(response);
-        return this.parseOpenInterest((data == null || 0 >= ((List<?>)data).size() ? null : ((List<?>)data).get(0)), safeMarketObj);
+        Integer dataLength = data.size();
+        if ((dataLength != null && dataLength > 0))
+        {
+            return this.parseOpenInterest((data == null || 0 >= ((List<?>)data).size() ? null : ((List<?>)data).get(0)), safeMarketObj);
+        }
+        return this.parseOpenInterest(null, safeMarketObj);
 
     }
 

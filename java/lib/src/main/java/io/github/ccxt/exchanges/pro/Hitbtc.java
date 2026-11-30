@@ -558,9 +558,12 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
             }} );
         }};
         Object newTickers = (this.subscribePublic(name, "tickers", symbolsNormalized, this.deepExtend(request, paramsOmitted))).join();
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        Boolean isBatch = ((String)name).indexOf("batch") >= 0;
+        Boolean resolvedPerSymbol = !Boolean.TRUE.equals(isBatch) && (!java.util.Objects.equals(symbolsNormalized, null));
         if (this.newUpdates)
         {
-            if (!(newTickers instanceof List))
+            if (Boolean.TRUE.equals(resolvedPerSymbol))
             {
                 Map<String, Object> tickers = new HashMap<String, Object>() {{}};
                 String newTickersSymbol = this.safeString(newTickers, "symbol");
@@ -729,9 +732,11 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
             }} );
         }};
         Object newTickers = (this.subscribePublic(name, "bidask", symbolsNormalized, this.deepExtend(request, paramsOmitted))).join();
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        Boolean isBatch = ((String)name).indexOf("batch") >= 0;
         if (this.newUpdates)
         {
-            if (!(newTickers instanceof List))
+            if (!Boolean.TRUE.equals(isBatch))
             {
                 Map<String, Object> tickers = new HashMap<String, Object>() {{}};
                 String newTickersSymbol = this.safeString(newTickers, "symbol");

@@ -175,7 +175,8 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
             put( "feed", name );
         }};
         List<Object> marketIds = new ArrayList<Object>(Arrays.asList());
-        String messageHash = name;
+        String feed = this.safeString(subscribe, "feed", "");
+        String messageHashSuffix = "";
         Object symbolsValue = symbols;
         for (var i = 0; i < ((List<?>)symbolsValue).size(); i++)
         {
@@ -186,8 +187,10 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
         if (java.util.Objects.equals(length, 1))
         {
             Map<String, Object> market = this.market((symbolsValue == null || 0 >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(0)));
-            messageHash = (messageHash + (":" + market.get("symbol")));
+            String marketSymbol = this.safeString(market, "symbol", "");
+            messageHashSuffix = (":" + marketSymbol);
         }
+        String messageHash = (feed + messageHashSuffix);
         subscribe.put("product_ids", marketIds);
         Map<String, Object> request = this.extend(subscribe, parameters);
         return (this.watch(url, messageHash, request, messageHash, null)).join();
@@ -1022,7 +1025,7 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
 }});
                 }
                 Map<String, Object> previousFee = this.safeDict(previousOrder, "fee", new HashMap<String, Object>() {{}});
-                if ((!java.util.Objects.equals(previousFee.get("cost"), null)) && (!java.util.Objects.equals(this.safeNumber(trade.get("fee"), "cost", null), null)))
+                if ((!java.util.Objects.equals(this.safeString(previousFee, "cost"), null)) && (!java.util.Objects.equals(this.safeNumber(trade.get("fee"), "cost", null), null)))
                 {
                     String stringOrderCost = this.numberToString(previousFee.get("cost"));
                     String stringTradeCost = this.numberToString(this.safeNumber(trade.get("fee"), "cost", null));
@@ -1069,7 +1072,7 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
                         HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
                         mapLiteral3.put("status", status);
                         mapLiteral3.put("info", info);
-                        orders.set(i, this.extend(currentOrder, mapLiteral3));
+                        ((io.github.ccxt.ws.ArrayCache) orders).append(this.extend(currentOrder, mapLiteral3));
                         client.resolve(orders, messageHash);
                         client.resolve(orders, ((messageHash + ":") + this.safeString(currentOrder, "symbol", "")));
                         break;

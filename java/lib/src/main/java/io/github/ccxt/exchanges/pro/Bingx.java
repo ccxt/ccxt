@@ -1899,20 +1899,17 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
 
     }
 
-    public CompletableFuture<Void> pong(Client client, Object message)
+    public CompletableFuture<Void> pong(Client client, Map<String, Object> message)
     {
         return BaseExchange.supplyAsync(() -> this.pongCore(client, message));
     }
 
-    private Void pongCore(Client client, Object message)
+    private Void pongCore(Client client, Map<String, Object> message)
     {
 
         try
         {
-            if (java.util.Objects.equals(message, "Ping"))
-            {
-                (client.send("Pong")).join();
-            } else
+            if (message.containsKey("ping"))
             {
                 String ping = this.safeString(message, "ping");
                 String time = this.safeString(message, "time");
@@ -1920,6 +1917,10 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
                     put( "pong", ping );
                     put( "time", time );
                 }})).join();
+            } else
+            {
+                // the swap text frame "Ping" carries no payload
+                (client.send("Pong")).join();
             }
         } catch(Exception e)
         {
@@ -2232,7 +2233,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
     {
         if (java.util.Objects.equals(message, "Ping"))
         {
-            this.pong(client, message);
+            this.pong(client, new HashMap<String, Object>() {{}});
         }
     }
 

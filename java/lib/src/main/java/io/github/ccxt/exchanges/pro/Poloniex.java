@@ -933,7 +933,8 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        List<String> reserved = new ArrayList<String>(Arrays.asList("info", "timestamp", "datetime", "free", "used", "total"));
+        Boolean hadInfo = (((Map<?, ?>)this.balance).containsKey("info"));
+        List<String> reserved = new ArrayList<String>(Arrays.asList("timestamp", "datetime", "free", "used", "total"));
         List<String> keys = new ArrayList<String>(((Map<String, Object>)response).keySet());
         for (var i = 0; i < keys.size(); i++)
         {
@@ -947,9 +948,8 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
                 this.balance.put(key, (response == null || key == null ? null : response.get(key)));
             }
         }
-        if (!(((Map<?, ?>)this.balance).containsKey("info")))
+        if (!Boolean.TRUE.equals(hadInfo))
         {
-            Helpers.addElementToObject(this.balance, "info", ((Map<String, Object>)response).get("info"));
             Long snapshotTimestamp = this.safeInteger(response, "timestamp");
             if (!java.util.Objects.equals(snapshotTimestamp, null))
             {

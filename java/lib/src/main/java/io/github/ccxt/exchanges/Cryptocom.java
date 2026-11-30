@@ -4206,11 +4206,17 @@ public class Cryptocom extends CryptocomApi
     {
         Integer maxLevel = 3;
         Long depth = this.parseToInt(level);
-        if (((maxLevel == null || (depth != null && depth >= maxLevel))) || ((obj instanceof String)))
-        {
-            return String.valueOf(obj);
-        }
         String returnString = "";
+        if ((obj instanceof String))
+        {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return returnString;
+        }
+        if ((maxLevel == null || (depth != null && depth >= maxLevel)))
+        {
+            returnString = (returnString + this.json(obj));
+            return returnString;
+        }
         Object paramsKeys = null;
         if ((obj instanceof List))
         {
@@ -4233,7 +4239,14 @@ public class Cryptocom extends CryptocomApi
             {
                 for (var j = 0; j < ((List<?>)value).size(); j++)
                 {
-                    returnString = (returnString + this.paramsToString((value == null || j < 0 || j >= ((List<?>)value).size() ? null : ((List<?>)value).get(j)), (depth + 1L)));
+                    String itemString = this.safeString(value, j, "");
+                    if (!java.util.Objects.equals(itemString, ""))
+                    {
+                        returnString = (returnString + itemString);
+                    } else
+                    {
+                        returnString = (returnString + this.paramsToString((value == null || j < 0 || j >= ((List<?>)value).size() ? null : ((List<?>)value).get(j)), (depth + 1L)));
+                    }
                 }
             } else if ((value instanceof String))
             {

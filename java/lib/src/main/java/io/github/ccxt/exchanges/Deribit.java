@@ -1374,18 +1374,23 @@ public class Deribit extends DeribitApi
                     symbol = ((base + "/") + quote);
                 } else if (!Boolean.TRUE.equals(isComboMarket))
                 {
-                    symbol = ((((base + "/") + quote) + ":") + settle);
+                    String symbolSuffix = "";
                     if (Boolean.TRUE.equals(option) || Boolean.TRUE.equals(future))
                     {
-                        symbol = (symbol + (("-" + this.yymmdd(expiry, ""))));
+                        symbolSuffix = ("-" + this.yymmdd(expiry, ""));
                         if (Boolean.TRUE.equals(option))
                         {
                             strike = this.safeNumber(market, "strike", null);
                             optionType = this.safeString(market, "option_type");
                             String letter = (((java.util.Objects.equals(optionType, "call")))) ? "C" : "P";
-                            symbol = ((((symbol + "-") + this.numberToString(strike)) + "-") + letter);
+                            String strikeString = this.numberToString(strike);
+                            if (!java.util.Objects.equals(strikeString, null))
+                            {
+                                symbolSuffix = ((((symbolSuffix + "-") + strikeString) + "-") + letter);
+                            }
                         }
                     }
+                    symbol = (((((base + "/") + quote) + ":") + settle) + symbolSuffix);
                     inverse = (!java.util.Objects.equals(quote, settle));
                     linear = (java.util.Objects.equals(settle, quote));
                 }
@@ -1396,7 +1401,7 @@ public class Deribit extends DeribitApi
                 }
                 if (!java.util.Objects.equals(symbol, null))
                 {
-                    parsedMarkets.put((String)symbol, true);
+                    parsedMarkets.put(symbol, true);
                 }
                 Double minTradeAmount = this.safeNumber(market, "min_trade_amount", null);
                 Double tickSize = this.safeNumber(market, "tick_size", null);
@@ -4280,20 +4285,21 @@ public class Deribit extends DeribitApi
 
     public List<Object> addPaginationCursorToResult(String cursor, List<Object> data)
     {
-        if (!java.util.Objects.equals(cursor, null))
+        Integer dataLength = data.size();
+        List<Object> withCursor = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; (dataLength != null && i < dataLength); i++)
         {
-            Integer dataLength = data.size();
-            if ((dataLength != null && dataLength > 0))
+            if ((!java.util.Objects.equals(cursor, null)) && (((i == 0)) || ((i == (((long) dataLength) - 1L)))))
             {
-                Map<String, Object> first = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
-                Map<String, Object> last = this.safeDict(data, (((long) dataLength) - 1L), new HashMap<String, Object>() {{}});
-                first.put("continuation", cursor);
-                last.put("continuation", cursor);
-                data.set(0, first);
-                data.set((int) (long) ((((long) dataLength) - 1L)), last);
+                HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+                mapLiteral6.put("continuation", cursor);
+                withCursor.add(this.extend(this.safeDict(data, i, new HashMap<String, Object>() {{}}), mapLiteral6));
+            } else
+            {
+                withCursor.add(this.safeDict(data, i, new HashMap<String, Object>() {{}}));
             }
         }
-        return data;
+        return withCursor;
     }
 
     /**
@@ -4829,14 +4835,14 @@ public class Deribit extends DeribitApi
         {
             openInterestValue = openInterest;
         }
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("symbol", this.safeSymbol(marketId, marketResolved, null, null));
-        mapLiteral6.put("openInterestAmount", openInterestAmount);
-        mapLiteral6.put("openInterestValue", openInterestValue);
-        mapLiteral6.put("timestamp", timestamp);
-        mapLiteral6.put("datetime", this.iso8601(timestamp));
-        mapLiteral6.put("info", interest);
-        return this.safeOpenInterest(mapLiteral6, marketResolved);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("symbol", this.safeSymbol(marketId, marketResolved, null, null));
+        mapLiteral7.put("openInterestAmount", openInterestAmount);
+        mapLiteral7.put("openInterestValue", openInterestValue);
+        mapLiteral7.put("timestamp", timestamp);
+        mapLiteral7.put("datetime", this.iso8601(timestamp));
+        mapLiteral7.put("info", interest);
+        return this.safeOpenInterest(mapLiteral7, marketResolved);
     }
 
     public Long nonce()

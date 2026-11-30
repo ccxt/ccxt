@@ -7662,7 +7662,7 @@ public Map<String, Object> describe()
         return (arr == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= arr.size() ? null : arr.get(((int) (((long) length) - 1L))));
     }
 
-    public Object addKeyInArrayItems(Map<String, Object> obj, Object keyName)
+    public Object addKeyInArrayItems(Map<String, Object> obj, String keyName)
     {
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> objDict = this.extend(new HashMap<String, Object>() {{}}, obj);
@@ -7676,7 +7676,7 @@ public Map<String, Object> describe()
                 continue;
             }
             Map<String, Object> itemWithKey = this.extend(new HashMap<String, Object>() {{}}, item);
-            ((Map<Object, Object>) (Map<?, ?>) itemWithKey).put(keyName, key);
+            itemWithKey.put((String)keyName, key);
             result.add(itemWithKey);
         }
         return result;
@@ -10530,7 +10530,7 @@ public Map<String, Object> describe()
      * @param {object} account a balance account with string free/used/total/debt
      * @returns {object} result — callers MUST reassign the return value to their own result: PHP arrays are passed by value, so the mutation is not visible through the argument
      */
-    public Object mergeBalanceAccount(Map<String, Object> result, Object code, Map<String, Object> account)
+    public Object mergeBalanceAccount(Map<String, Object> result, String code, Map<String, Object> account)
     {
         if (!(result.containsKey(code)))
         {
@@ -10538,6 +10538,7 @@ public Map<String, Object> describe()
             return result;
         }
         List<String> fields = new ArrayList<String>(Arrays.asList("free", "used", "total", "debt"));
+        Map<String, Object> merged = new HashMap<String, Object>() {{}};
         for (var i = 0; i < fields.size(); i++)
         {
             String field = (String) (fields == null || i < 0 || i >= fields.size() ? null : fields.get(i));
@@ -10545,12 +10546,14 @@ public Map<String, Object> describe()
             String incoming = this.safeString(account, field);
             if (java.util.Objects.equals(current, null))
             {
-                Helpers.addElementToObject((result == null || code == null ? null : result.get(code)), field, incoming);
+                merged.put(field, incoming);
             } else if (!java.util.Objects.equals(incoming, null))
             {
-                Helpers.addElementToObject((result == null || code == null ? null : result.get(code)), field, Precise.stringAdd(current, incoming));
+                merged.put(field, Precise.stringAdd(current, incoming));
             }
         }
+        Map<String, Object> mergedAccount = this.extend((result == null || code == null ? null : result.get(code)), merged);
+        result.put((String)code, mergedAccount);
         return result;
     }
 
@@ -11669,7 +11672,8 @@ public Map<String, Object> describe()
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        Map<String, Object> feeNetworks = this.extend(new HashMap<String, Object>() {{}}, fee.get("networks"));
+        Map<String, Object> feeDict = this.extend(new HashMap<String, Object>() {{}}, fee);
+        Map<String, Object> feeNetworks = this.extend(new HashMap<String, Object>() {{}}, feeDict.get("networks"));
         List<String> networkKeys = new ArrayList<String>(feeNetworks.keySet());
         Integer numNetworks = networkKeys.size();
         String currencyCode = this.safeString(currency, "code");
@@ -11678,7 +11682,7 @@ public Map<String, Object> describe()
             String network = (networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i));
             if ((java.util.Objects.equals(numNetworks, 1)) || (java.util.Objects.equals(network, currencyCode)))
             {
-                Map<String, Object> networkFee = this.safeDict(fee.get("networks"), (networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i)), new HashMap<String, Object>() {{}});
+                Map<String, Object> networkFee = this.safeDict(feeNetworks, network, new HashMap<String, Object>() {{}});
                 fee.put("withdraw", networkFee.get("withdraw"));
                 fee.put("deposit", networkFee.get("deposit"));
             }

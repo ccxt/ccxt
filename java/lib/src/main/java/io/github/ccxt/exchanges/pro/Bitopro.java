@@ -119,14 +119,16 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         String symbolValue = this.safeString(market, "symbol", "");
         String messageHash = (("ORDER_BOOK" + ":") + symbolValue);
         String marketIdValue = this.safeString(market, "id", "");
-        String endPart = null;
-        if (java.util.Objects.equals(limit, null))
+        String limitSuffix = "";
+        if (!java.util.Objects.equals(limit, null))
         {
-            endPart = marketIdValue;
-        } else
-        {
-            endPart = ((marketIdValue + ":") + this.numberToString(limit));
+            String limitString = this.numberToString(limit);
+            if (!java.util.Objects.equals(limitString, null))
+            {
+                limitSuffix = (":" + limitString);
+            }
         }
+        String endPart = (marketIdValue + limitSuffix);
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublic("order-books", messageHash, endPart)).join();
         return orderbook.limit();
 
@@ -200,7 +202,8 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         Map<String, Object> market = this.market(symbol);
         String symbolValue = this.safeString(market, "symbol", "");
         String messageHash = (("TRADE" + ":") + symbolValue);
-        List<Object> trades = (List<Object>) (this.watchPublic("trades", messageHash, (String) (market.get("id")))).join();
+        String marketIdValue = this.safeString(market, "id", "");
+        List<Object> trades = (List<Object>) (this.watchPublic("trades", messageHash, marketIdValue)).join();
         Long limitResolved = limit;
         if (this.newUpdates)
         {
@@ -470,7 +473,8 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         Map<String, Object> market = this.market(symbol);
         String symbolValue = this.safeString(market, "symbol", "");
         String messageHash = (("TICKER" + ":") + symbolValue);
-        return (this.watchPublic("tickers", messageHash, (String) (market.get("id")))).join();
+        String marketIdValue = this.safeString(market, "id", "");
+        return (this.watchPublic("tickers", messageHash, marketIdValue)).join();
 
     }
 

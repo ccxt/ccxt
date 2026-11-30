@@ -514,7 +514,8 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         List<String> channelKeys = new ArrayList<String>(channelsByKey.keySet());
         for (var i = 0; i < channelKeys.size(); i++)
         {
-            message.add((subscriptions == null || (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i)) == null ? null : subscriptions.get((channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i)))));
+            String storedKey = (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i));
+            message.add((subscriptions == null || storedKey == null ? null : subscriptions.get(storedKey)));
         }
         return (this.watch(url, messageHashResolved, message, messageHashResolved, null)).join();
 

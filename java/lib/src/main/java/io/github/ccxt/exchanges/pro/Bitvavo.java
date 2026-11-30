@@ -999,7 +999,9 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
             Boolean watchingOrderBookSnapshot = this.safeBool(subscription, flagKey, null);
             if (java.util.Objects.equals(watchingOrderBookSnapshot, null))
             {
-                subscription.put(flagKey, true);
+                Map<String, Object> flagged = new HashMap<String, Object>() {{}};
+                flagged.put(flagKey, true);
+                subscription = this.extend(subscription, flagged);
                 client.subscriptions.put(messageHash, subscription);
                 Map<String, Object> options = this.safeDict(this.options, "watchOrderBookSnapshot", new HashMap<String, Object>() {{}});
                 Long delay = this.safeInteger(options, "delay", this.rateLimit);

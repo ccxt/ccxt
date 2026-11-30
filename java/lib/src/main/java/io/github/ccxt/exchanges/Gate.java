@@ -4633,7 +4633,7 @@ public class Gate extends GateApi
         }
         for (var i = 0; i < ((List<?>)data).size(); i++)
         {
-            Object entry = Helpers.GetValue(data, i);
+            Map<String, Object> entry = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(data, i, null));
             if (Boolean.TRUE.equals(isolated))
             {
                 Map<String, Object> base = this.safeDict(entry, "base", new HashMap<String, Object>() {{}});
@@ -4645,7 +4645,7 @@ public class Gate extends GateApi
             } else
             {
                 String code = this.safeCurrencyCode(this.safeString(entry, "currency"), null);
-                result.put((String)code, this.parseBalanceHelper((Map<String, Object>) (entry)));
+                result.put((String)code, this.parseBalanceHelper(entry));
             }
         }
         return this.safeBalance(result);

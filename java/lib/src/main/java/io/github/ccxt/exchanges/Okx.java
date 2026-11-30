@@ -9177,7 +9177,7 @@ public class Okx extends OkxApi
         {
             selectedAccount = (accounts == null || 0 >= ((List<?>)accounts).size() ? null : ((List<?>)accounts).get(0));
         }
-        Object mainAccount = ((Map<String, Object>)selectedAccount).get("info");
+        Map<String, Object> mainAccount = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(selectedAccount, "info", null));
         String posMode = this.safeString(mainAccount, "posMode"); // long_short_mode, net_mode
         Boolean isHedged = java.util.Objects.equals(posMode, "long_short_mode");
         return new HashMap<String, Object>() {{
@@ -10602,7 +10602,7 @@ public class Okx extends OkxApi
         List<Object> codesValue = this.marketCodes(codes);
         for (var i = 0; i < (switch ((Object)(response)) { case null -> 0; case List<?> j39v9 -> j39v9.size(); case String j39v10 -> j39v10.length(); case Object j39v11 -> j39v11.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v11) : 0; }); i++)
         {
-            Object feeInfo = Helpers.GetValue(response, i);
+            Map<String, Object> feeInfo = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(response, i, null));
             String currencyId = this.safeString(feeInfo, "ccy");
             String code = this.safeCurrencyCode(currencyId, null);
             if ((!java.util.Objects.equals(code, null)) && ((java.util.Objects.equals(codesValue, null)) || (this.inArray(code, codesValue))))

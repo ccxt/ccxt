@@ -836,7 +836,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             if (((timestamp == null || timestamp < 100000000000L)))
             {
                 timestamp = (timestamp * 1000L); // seconds
-                parsed.set(0, timestamp);
+                parsed = new ArrayList<Object>(Arrays.asList(timestamp, this.safeNumber(parsed, 1, null), this.safeNumber(parsed, 2, null), this.safeNumber(parsed, 3, null), this.safeNumber(parsed, 4, null), this.safeNumber(parsed, 5, null)));
             }
             bars.add(parsed);
             if (java.util.Objects.equals(lastHistoryTimestamp, null))

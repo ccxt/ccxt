@@ -901,12 +901,13 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
                         Map<String, Object> order = (Map<String, Object>) this.parseWsOrder(info, null);
                         List<String> keys = new ArrayList<String>(order.keySet());
                         // update the reference
+                        Map<String, Object> orderUpdates = new HashMap<String, Object>() {{}};
                         for (var i = 0; i < keys.size(); i++)
                         {
                             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
                             if (!java.util.Objects.equals((order == null || key == null ? null : order.get(key)), null))
                             {
-                                previousOrder.put(key, (order == null || key == null ? null : order.get(key)));
+                                orderUpdates.put(key, (order == null || key == null ? null : order.get(key)));
                             }
                         }
                         // update the newUpdates count
@@ -914,7 +915,8 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
                         {
                             return;
                         }
-                        orders.append(previousOrder);
+                        Map<String, Object> updatedOrder = this.extend(previousOrder, orderUpdates);
+                        orders.append(updatedOrder);
                         client.resolve(orders, messageHash);
                     }
                 }

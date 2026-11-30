@@ -2127,13 +2127,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             instType = "UTA";
             channel = "order";
         }
-        String subscriptionHashInst = (subscriptionHash + ":");
-        if (!java.util.Objects.equals(instType, null))
-        {
-            subscriptionHashInst = (subscriptionHashInst + instType);
-        }
         Map<String, Object> args = new HashMap<String, Object>();
         args.put("instType", instType);
+        String instTypeValue = this.safeString(args, "instType", "");
+        String subscriptionHashInst = ((subscriptionHash + ":") + instTypeValue);
         String topicOrChannel = "channel";
         if (Boolean.TRUE.equals(uta))
         {
@@ -2682,9 +2679,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         {
             instType = "UTA";
         }
-        String subscriptionHash = ("fill:" + instType);
         Map<String, Object> args = new HashMap<String, Object>();
         args.put("instType", instType);
+        String instTypeValue = this.safeString(args, "instType", "");
+        String subscriptionHash = ("fill:" + instTypeValue);
         String topicOrChannel = "channel";
         if (Boolean.TRUE.equals(uta))
         {

@@ -2277,13 +2277,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         for (var i = 0; i < subscriptions.size(); i++)
         {
             String unsubscribeHash = (subscriptions == null || i < 0 || i >= subscriptions.size() ? null : subscriptions.get(i));
-            Map<String, Object> subscription = this.safeDict(client.subscriptions, unsubscribeHash, null);
-            String subscriptionId = this.safeString(subscription, "id");
+            String subscriptionId = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash, null), "id");
             if (!java.util.Objects.equals(subscriptionId, id))
             {
                 continue;
             }
-            String messageHash = this.safeString(subscription, "messageHash");
+            String messageHash = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash, null), "messageHash");
             if (!java.util.Objects.equals(messageHash, null))
             {
                 this.cleanUnsubscription(client, messageHash, unsubscribeHash, false);

@@ -3217,45 +3217,45 @@ public class Poloniex extends PoloniexApi
             put( "timestamp", null );
             put( "datetime", null );
         }};
-        // for swap
-        if (!(response instanceof List))
+        // for spot
+        if ((response instanceof List))
         {
-            Long ts = this.safeInteger(response, "uTime");
-            result.put("timestamp", ts);
-            result.put("datetime", this.iso8601(ts));
-            List<Object> details = this.safeList(response, "details", new ArrayList<Object>(Arrays.asList()));
-            for (var i = 0; i < details.size(); i++)
+            for (var i = 0; i < ((List<?>)response).size(); i++)
             {
-                Map<String, Object> balance = this.safeDict(details, i, null);
-                String currencyId = this.safeString(balance, "ccy");
-                String code = this.safeCurrencyCode(currencyId, null);
-                Map<String, Object> account = this.account();
-                account.put("total", this.safeString(balance, "avail"));
-                account.put("used", this.safeString(balance, "im"));
-                if (!java.util.Objects.equals(code, null))
+                Map<String, Object> account = this.safeDict(response, i, new HashMap<String, Object>() {{}});
+                List<Object> balances = this.safeList(account, "balances", new ArrayList<Object>(Arrays.asList()));
+                for (var j = 0; j < balances.size(); j++)
                 {
-                    result.put(code, account);
+                    Map<String, Object> balance = this.safeDict(balances, j, null);
+                    String currencyId = this.safeString(balance, "currency");
+                    String code = this.safeCurrencyCode(currencyId, null);
+                    Map<String, Object> newAccount = this.account();
+                    newAccount.put("free", this.safeString(balance, "available"));
+                    newAccount.put("used", this.safeString(balance, "hold"));
+                    if (!java.util.Objects.equals(code, null))
+                    {
+                        result.put(code, newAccount);
+                    }
                 }
             }
             return this.safeBalance(result);
         }
-        // for spot
-        for (var i = 0; i < ((List<?>)response).size(); i++)
+        // for swap
+        Long ts = this.safeInteger(response, "uTime");
+        result.put("timestamp", ts);
+        result.put("datetime", this.iso8601(ts));
+        List<Object> details = this.safeList(response, "details", new ArrayList<Object>(Arrays.asList()));
+        for (var i = 0; i < details.size(); i++)
         {
-            Map<String, Object> account = this.safeDict(response, i, new HashMap<String, Object>() {{}});
-            List<Object> balances = this.safeList(account, "balances", new ArrayList<Object>(Arrays.asList()));
-            for (var j = 0; j < balances.size(); j++)
+            Map<String, Object> balance = this.safeDict(details, i, null);
+            String currencyId = this.safeString(balance, "ccy");
+            String code = this.safeCurrencyCode(currencyId, null);
+            Map<String, Object> account = this.account();
+            account.put("total", this.safeString(balance, "avail"));
+            account.put("used", this.safeString(balance, "im"));
+            if (!java.util.Objects.equals(code, null))
             {
-                Map<String, Object> balance = this.safeDict(balances, j, null);
-                String currencyId = this.safeString(balance, "currency");
-                String code = this.safeCurrencyCode(currencyId, null);
-                Map<String, Object> newAccount = this.account();
-                newAccount.put("free", this.safeString(balance, "available"));
-                newAccount.put("used", this.safeString(balance, "hold"));
-                if (!java.util.Objects.equals(code, null))
-                {
-                    result.put(code, newAccount);
-                }
+                result.put(code, account);
             }
         }
         return this.safeBalance(result);

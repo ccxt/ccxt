@@ -4221,7 +4221,8 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         //
         //
         String messageHash = this.safeString(message, "id");
-        if ((message.get("result") instanceof List))
+        Map<String, Object> result = this.safeDict(message, "result", null);
+        if (java.util.Objects.equals(result, null))
         {
             // account.balance
             List<Object> rawBalance = this.safeList(message, "result", new ArrayList<Object>(Arrays.asList()));
@@ -4229,7 +4230,6 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             return;
         }
         // account.status
-        Map<String, Object> result = this.safeDict(message, "result", new HashMap<String, Object>() {{}});
         List<Object> assets = this.safeList(result, "assets", new ArrayList<Object>(Arrays.asList()));
         client.resolve(this.parseBalanceList(assets, null, null, false, null), messageHash);
     }

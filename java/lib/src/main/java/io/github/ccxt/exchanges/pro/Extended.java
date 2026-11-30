@@ -902,7 +902,12 @@ public class Extended extends io.github.ccxt.exchanges.Extended
         {
             return;
         }
-        subscription.put("nonce", nonce);
+        if (!java.util.Objects.equals(this.safeString(subscription, "symbol"), null))
+        {
+            Map<String, Object> nonceUpdate = new HashMap<String, Object>() {{}};
+            nonceUpdate.put("nonce", nonce);
+            client.subscriptions.put(messageHash, this.extend(subscription, nonceUpdate));
+        }
         for (var i = 0; i < data.size(); i++)
         {
             Map<String, Object> trade = (Map<String, Object>) this.parseTrade(this.safeDict(data, i, new HashMap<String, Object>() {{}}), market);
@@ -1025,7 +1030,12 @@ public class Extended extends io.github.ccxt.exchanges.Extended
         {
             return;
         }
-        subscription.put("nonce", nonce);
+        if (!java.util.Objects.equals(messageHash, null))
+        {
+            Map<String, Object> candleNonceUpdate = new HashMap<String, Object>() {{}};
+            candleNonceUpdate.put("nonce", nonce);
+            client.subscriptions.put(messageHash, this.extend(subscription, candleNonceUpdate));
+        }
         List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
         for (var i = 0; i < data.size(); i++)
         {
