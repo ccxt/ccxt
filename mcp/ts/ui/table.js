@@ -24,7 +24,7 @@
 //                            poll is in flight) and retry () will be called, optional
 //                 connected  function (): the host handshake is done, optional
 //
-//   grid (options) -> { build, update, clear, built, place, restore, setActive, active, sort }
+//   grid (options) -> { build, update, refresh, clear, built, place, restore, setActive, active, sort }
 //                 the table itself: column headers that sort (a row without the value always
 //                 last; third press restores the original order), one tab stop with arrow /
 //                 Home / End movement between rows, the active (pointed at or focused) row,
@@ -41,6 +41,9 @@
 //                 caption    function () -> the sentence that opens the table's caption
 //                 beforeRows function (rows), optional: called before the rows are filled
 //                 onActive   function (index, row), optional: the active row changed
+//                 visible    function (ordered) -> the rows to draw, optional: a page of the
+//                            sorted rows (refresh () draws again after it changes)
+//                 onSort     function (), optional: a column header changed the order
 //                            (index -1 and no row: none is active)
 (function () {
     'use strict';
@@ -236,6 +239,9 @@
             if (sort.key) {
                 ordered.sort (compare);
             }
+            if (options.visible) {
+                ordered = options.visible (ordered);
+            }
             if (options.beforeRows) {
                 options.beforeRows (rows);
             }
@@ -265,6 +271,9 @@
             } else {
                 // third press: back to the order the server sent
                 sort = { key: null, direction: 1 };
+            }
+            if (options.onSort) {
+                options.onSort ();
             }
             fillBody ();
         }
@@ -384,6 +393,12 @@
         return {
             build: build,
             update: update,
+            // the same table, drawn again: the rows or the page of them changed
+            refresh: function () {
+                if (parts) {
+                    fillBody ();
+                }
+            },
             // the board was emptied: the next build () starts a new table (the sort order stays)
             clear: function () { parts = null; },
             built: function () { return !!parts; },

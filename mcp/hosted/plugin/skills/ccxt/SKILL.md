@@ -18,7 +18,8 @@ The CCXT connector reads **public** market data from a curated set of major exch
 - When the user wants to **see** something, prefer the views:
   - `show_chart` for a price chart (candles + volume);
   - `show_orderbook` for the order book, depth or liquidity;
-  - `show_tickers` for a price board of several symbols on one exchange.
+  - `show_tickers` for a price board of several symbols on one exchange;
+  - `show_table` for a sortable table of recent trades, funding rates or open interest (`data`: `trades`, `funding_rates`, `funding_rate_history`, `open_interest`, `open_interest_history`). Funding and open interest need perpetual symbols such as `BTC/USDT:USDT`.
 - Views render only in hosts that support MCP Apps (for example Claude and ChatGPT on the web, desktop and mobile). Terminal hosts show the text summary instead. The result's `meta.ui` says what happened:
   - `displayed`: the user sees the view, so comment on it rather than repeating every number;
   - `attached`: a view was sent but the host did not say whether it renders views, so also state the key figures;

@@ -15,10 +15,11 @@ import { FakeExchange, fakeCcxtModule, fakePoolsDeps, makeConfig } from './fake-
 export const UI_MIME = 'text/html;profile=mcp-app';
 export const UI_EXTENSION = 'io.modelcontextprotocol/ui';
 export const UI_CAPABILITIES = { 'extensions': { [UI_EXTENSION]: { 'mimeTypes': [ UI_MIME ] } } };
-export const UI_TOOLS: Record<string, 'chart' | 'orderbook' | 'tickers'> = {
+export const UI_TOOLS: Record<string, 'chart' | 'orderbook' | 'tickers' | 'table'> = {
     'show_chart': 'chart',
     'show_orderbook': 'orderbook',
     'show_tickers': 'tickers',
+    'show_table': 'table',
 };
 // the current (content-hashed) URI each tool must advertise
 export const uiUri = (tool: string): string => defaultViewCatalog ()[UI_TOOLS[tool]].uri;
@@ -131,6 +132,7 @@ export const DATASET_KEYS: Record<string, string[]> = {
     'show_chart': [ 'candles', 'timeframes' ],
     'show_orderbook': [ 'bids', 'asks' ],
     'show_tickers': [ 'tickers' ],
+    'show_table': [ 'columns', 'rows' ],
 };
 
 export function hasDataset (tool: string, structured: any): boolean {

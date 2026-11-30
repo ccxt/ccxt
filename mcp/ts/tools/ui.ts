@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ServerContext } from '../types.js';
 import { ok, TICKER_FIELDS } from '../format.js';
-import { run, clampLimit, limitParam, limitClamped, limitClampedNotice, sinceGapNotice, timeframeMs, parseSince, marketTypeMismatchNotice, fetchTickerList, normalizeBookSide, badTimeframe, joinNotices, missingTickersNotice, exchangeParam, predictionParam, paramsParam, sinceParam, symbolParam, marketTypeParam, MAX_CODE_LENGTH, MAX_SYMBOLS } from './common.js';
+import { ToolError } from '../errors.js';
+import { run, hasOwn, tradesSinceTolerance, clampLimit, limitParam, limitClamped, limitClampedNotice, sinceGapNotice, timeframeMs, parseSince, marketTypeMismatchNotice, fetchTickerList, normalizeBookSide, badTimeframe, joinNotices, missingTickersNotice, exchangeParam, predictionParam, paramsParam, sinceParam, symbolParam, marketTypeParam, MAX_CODE_LENGTH, MAX_SYMBOLS } from './common.js';
 import { UI_STATUSES, uiToolMeta, uiNotice, decideUiStatus, uiSupport, requestClientCapabilities, attachesView, registerUiResources, type UiPayload, type ViewName } from '../ui.js';
 import { currentRequestScope } from '../request-scope.js';
 import { registerLiveTool } from './live.js';
@@ -262,11 +263,214 @@ export const TICKERS_OUTPUT = z.object ({
     'tickers': z.array (tickerRowSchema).optional (),
 });
 
+// ---- tables -----------------------------------------------------------------------------------
+// show_table: list-shaped public data without a view of its own, one entry per dataset. The
+// dataset is an enum, never a method name, so the tool can reach only the reads listed here.
+
+export const TABLE_DEFAULT_LIMIT = 50;
+export const TABLE_MAX_LIMIT = 200;
+export const TABLE_MAX_SYMBOLS = 20;
+export const TABLE_SERIES_SUMMARY_ROWS = 10;
+export const TABLE_DATA = [ 'trades', 'funding_rates', 'funding_rate_history', 'open_interest', 'open_interest_history' ] as const;
+export type TableData = typeof TABLE_DATA[number];
+export const TABLE_COLUMN_KINDS = [ 'time', 'text', 'side', 'price', 'number', 'rate' ] as const;
+
+export interface TableColumn {
+    key: string;
+    label: string;
+    kind: typeof TABLE_COLUMN_KINDS[number];
+}
+
+interface TableRequest {
+    symbols: string[];
+    timeframe: string;
+    since: number | undefined;
+    limit: number;
+    params: Record<string, any>;
+}
+
+interface TableDataset {
+    title: string;
+    series: boolean; // one symbol over time (since and limit apply), newest row first
+    usesTimeframe?: boolean;
+    fallbackTool?: string;
+    columns: TableColumn[];
+    summaryKeys: string[];
+    fetch: (exchange: any, request: TableRequest) => Promise<any[]>;
+}
+
+function requireMethod (exchange: any, methods: string[], what: string): string {
+    const method = methods.find ((name) => exchange.has?.[name]);
+    if (method === undefined) {
+        throw new ToolError ('NOT_SUPPORTED', exchange.id + ' does not provide ' + what, { 'hint': 'describe_exchange lists what an exchange supports; perpetual symbols use the ":SETTLE" form, e.g. "BTC/USDT:USDT"' });
+    }
+    return method;
+}
+
+// one record per requested symbol, from the bulk method when the exchange has one
+async function perSymbol (exchange: any, request: TableRequest, bulk: string, single: string, what: string): Promise<any[]> {
+    const method = requireMethod (exchange, (request.symbols.length > 1) ? [ bulk, single ] : [ single, bulk ], what);
+    const records: any[] = [];
+    if (method === bulk) {
+        const result = await exchange[bulk] (request.symbols, request.params);
+        for (const symbol of request.symbols) {
+            if (hasOwn (result, symbol) && result[symbol] !== null && typeof result[symbol] === 'object') {
+                records.push ({ ...result[symbol], symbol });
+            }
+        }
+        return records;
+    }
+    for (const symbol of request.symbols) {
+        const record = await exchange[single] (symbol, request.params);
+        if (record !== null && typeof record === 'object') {
+            records.push ({ ...record, symbol });
+        }
+    }
+    return records;
+}
+
+const TIME_COLUMN: TableColumn = { 'key': 'timestamp', 'label': 'Time', 'kind': 'time' };
+const SYMBOL_COLUMN: TableColumn = { 'key': 'symbol', 'label': 'Symbol', 'kind': 'text' };
+const FUNDING_RATE_COLUMN: TableColumn = { 'key': 'fundingRate', 'label': 'Funding rate', 'kind': 'rate' };
+const OPEN_INTEREST_COLUMNS: TableColumn[] = [
+    { 'key': 'openInterestAmount', 'label': 'Open interest', 'kind': 'number' },
+    { 'key': 'openInterestValue', 'label': 'Value', 'kind': 'number' },
+];
+
+export const TABLE_DATASETS: Readonly<Record<TableData, TableDataset>> = Object.freeze ({
+    'trades': {
+        'title': 'Recent trades',
+        'series': true,
+        'fallbackTool': 'get_trades',
+        'columns': [ TIME_COLUMN, { 'key': 'side', 'label': 'Side', 'kind': 'side' }, { 'key': 'price', 'label': 'Price', 'kind': 'price' }, { 'key': 'amount', 'label': 'Amount', 'kind': 'number' }, { 'key': 'cost', 'label': 'Cost', 'kind': 'number' } ],
+        'summaryKeys': [ 'timestamp', 'side', 'price', 'amount' ],
+        'fetch': (exchange, request) => exchange.fetchTrades (request.symbols[0], request.since, request.limit, request.params),
+    },
+    'funding_rates': {
+        'title': 'Funding rates',
+        'series': false,
+        'columns': [
+            SYMBOL_COLUMN,
+            FUNDING_RATE_COLUMN,
+            { 'key': 'fundingTimestamp', 'label': 'Funding time', 'kind': 'time' },
+            { 'key': 'nextFundingRate', 'label': 'Next rate', 'kind': 'rate' },
+            { 'key': 'nextFundingTimestamp', 'label': 'Next funding', 'kind': 'time' },
+            { 'key': 'markPrice', 'label': 'Mark price', 'kind': 'price' },
+            { 'key': 'indexPrice', 'label': 'Index price', 'kind': 'price' },
+            { 'key': 'interval', 'label': 'Interval', 'kind': 'text' },
+        ],
+        'summaryKeys': [ 'symbol', 'fundingRate', 'fundingTimestamp', 'markPrice' ],
+        'fetch': (exchange, request) => perSymbol (exchange, request, 'fetchFundingRates', 'fetchFundingRate', 'funding rates'),
+    },
+    'funding_rate_history': {
+        'title': 'Funding rate history',
+        'series': true,
+        'columns': [ TIME_COLUMN, FUNDING_RATE_COLUMN ],
+        'summaryKeys': [ 'timestamp', 'fundingRate' ],
+        'fetch': (exchange, request) => exchange[requireMethod (exchange, [ 'fetchFundingRateHistory' ], 'funding rate history')] (request.symbols[0], request.since, request.limit, request.params),
+    },
+    'open_interest': {
+        'title': 'Open interest',
+        'series': false,
+        'columns': [ SYMBOL_COLUMN, ...OPEN_INTEREST_COLUMNS, TIME_COLUMN ],
+        'summaryKeys': [ 'symbol', 'openInterestAmount', 'openInterestValue' ],
+        'fetch': (exchange, request) => perSymbol (exchange, request, 'fetchOpenInterests', 'fetchOpenInterest', 'open interest'),
+    },
+    'open_interest_history': {
+        'title': 'Open interest history',
+        'series': true,
+        'usesTimeframe': true,
+        'columns': [ TIME_COLUMN, ...OPEN_INTEREST_COLUMNS ],
+        'summaryKeys': [ 'timestamp', 'openInterestAmount', 'openInterestValue' ],
+        'fetch': (exchange, request) => exchange[requireMethod (exchange, [ 'fetchOpenInterestHistory' ], 'open interest history')] (request.symbols[0], request.timeframe, request.since, request.limit, request.params),
+    },
+});
+
+const TABLE_NUMBER_DIGITS = 10;
+const TABLE_TEXT_LENGTH = 64;
+
+// a time column reads its timestamp, or the ISO8601 twin ccxt reports beside it
+function timeCell (record: any, key: string): number | null {
+    if (finite (record[key])) {
+        return record[key];
+    }
+    const parsed = Date.parse (String (record[key.replace (/timestamp$/i, (word) => ((word === 'timestamp') ? 'datetime' : 'Datetime'))] ?? ''));
+    return finite (parsed) ? parsed : null;
+}
+
+function tableCell (record: any, column: TableColumn): number | string | null {
+    if (column.kind === 'time') {
+        return timeCell (record, column.key);
+    }
+    const value = record[column.key];
+    if (column.kind === 'text' || column.kind === 'side') {
+        return (typeof value === 'string' && value.length > 0) ? value.slice (0, TABLE_TEXT_LENGTH) : null;
+    }
+    return finite (value) ? Number (value.toPrecision (TABLE_NUMBER_DIGITS)) : null;
+}
+
+export interface BuiltTable {
+    columns: TableColumn[];
+    rows: (number | string | null)[][];
+}
+
+// Exchange data is not trusted to have its type (see numberOrNull): every cell is typed by
+// its column. A column no row has a value for is left out, and a series is newest first.
+export function buildTable (dataset: TableDataset, records: any[], limit: number): BuiltTable {
+    const usable = (records ?? []).filter ((record) => record !== null && typeof record === 'object');
+    let rows = usable.map ((record) => dataset.columns.map ((column) => tableCell (record, column)));
+    if (dataset.series) {
+        const time = dataset.columns.findIndex ((column) => column.key === 'timestamp');
+        rows.sort ((a, b) => Number (b[time] ?? -Infinity) - Number (a[time] ?? -Infinity));
+        rows = rows.slice (0, limit);
+    }
+    const kept = dataset.columns.map ((_column, index) => index).filter ((index) => rows.some ((row) => row[index] !== null));
+    return { 'columns': kept.map ((index) => dataset.columns[index]), 'rows': rows.map ((row) => kept.map ((index) => row[index])) };
+}
+
+export function summarizeTable (exchange: any, dataset: TableDataset, table: BuiltTable): Record<string, any> {
+    const keys = table.columns.map ((column) => column.key);
+    const head = dataset.series ? table.rows.slice (0, TABLE_SERIES_SUMMARY_ROWS) : table.rows;
+    const rows = head.map ((row) => compactMeta (Object.fromEntries (dataset.summaryKeys.filter ((key) => keys.includes (key)).map ((key) => {
+        const value = row[keys.indexOf (key)];
+        const isTime = table.columns[keys.indexOf (key)].kind === 'time';
+        return [ isTime ? key.replace (/timestamp$/i, (word) => ((word === 'timestamp') ? 'datetime' : 'Datetime')) : key, (isTime && finite (value)) ? iso (exchange, value) : (value ?? undefined) ];
+    }))));
+    const times = dataset.series ? table.rows.map ((row) => row[keys.indexOf ('timestamp')]).filter (finite) : [];
+    return compactMeta ({
+        'count': table.rows.length,
+        'from': times.length ? iso (exchange, Math.min (...times)) : undefined,
+        'to': times.length ? iso (exchange, Math.max (...times)) : undefined,
+        rows,
+    });
+}
+
+const tableValue = z.union ([ z.number (), z.string (), z.null () ]);
+
+export const TABLE_OUTPUT = z.object ({
+    'view': z.literal ('table'),
+    ...viewBase,
+    'data': z.enum (TABLE_DATA),
+    'title': z.string (),
+    'symbols': z.array (z.string ()),
+    'missing': z.array (z.string ()).optional (),
+    'timeframe': z.string ().optional (),
+    'limit': z.number ().int ().optional (),
+    'summary': z.object ({
+        'count': z.number ().int (),
+        'from': z.string ().optional (),
+        'to': z.string ().optional (),
+        'rows': z.array (z.record (z.string (), z.union ([ z.number (), z.string () ]))),
+    }),
+    'columns': z.array (z.object ({ 'key': z.string (), 'label': z.string (), 'kind': z.enum (TABLE_COLUMN_KINDS) })).optional (),
+    'rows': z.array (z.array (tableValue)).optional (),
+});
+
 // ---- registration -----------------------------------------------------------------------------
 
 interface Render {
     view: ViewName;
-    fallbackTool: string; // the get_* tool that returns the full dataset
+    fallbackTool: string | undefined; // the get_* tool that returns the full dataset, when one does
     summary: any; // the model's data: envelope.data and structuredContent.summary
     meta: Record<string, any>; // envelope.meta (ui and notice are added here)
     notices: (string | undefined)[];
@@ -477,6 +681,69 @@ export function registerUiTools (server: McpServer, ctx: ServerContext): void {
                 'contracts': hasContracts ? contracts : undefined,
             },
             'dataset': { tickers },
+        });
+    }));
+
+    server.registerTool ('show_table', {
+        'title': 'Show data table',
+        'description': 'Render a sortable table of market data that has no view of its own, when the user asks to see or list it: recent trades, funding-rate history or open-interest history of one symbol, or current funding rates or open interest of up to ' + TABLE_MAX_SYMBOLS + ' symbols. Returns a compact summary with the most recent rows.',
+        'inputSchema': z.object ({
+            'exchange': exchangeParam,
+            'data': z.enum (TABLE_DATA).describe ('what to list'),
+            'symbols': z.array (symbolParam ('unified symbol')).min (1).max (TABLE_MAX_SYMBOLS).describe ('unified symbols (search_markets); exactly one for trades and the history tables; funding and open interest need perpetuals, e.g. "BTC/USDT:USDT"'),
+            'timeframe': z.string ().min (1).max (MAX_CODE_LENGTH).optional ().describe ('open_interest_history interval, default "1h"'),
+            'since': sinceParam,
+            'limit': limitParam ('rows of trades or history (default ' + TABLE_DEFAULT_LIMIT + ', max ' + TABLE_MAX_LIMIT + ')'),
+            'marketType': marketTypeParam,
+            'prediction': predictionParam,
+            'params': paramsParam,
+        }),
+        'outputSchema': TABLE_OUTPUT,
+        'annotations': READ_ONLY,
+        '_meta': viewToolMeta (ctx, 'table'),
+    }, async ({ exchange: exchangeId, data, symbols, timeframe, since, limit, marketType, prediction, params }) => run ({ 'tool': 'show_table', 'exchange': exchangeId }, async () => {
+        const dataset = TABLE_DATASETS[data];
+        const requested = [ ...new Set (symbols) ];
+        if (dataset.series && requested.length !== 1) {
+            return { 'ok': false, 'error': { 'code': 'BAD_REQUEST', 'message': data + ' lists one symbol at a time', 'retryable': false, 'hint': 'pass exactly one symbol in "symbols"; funding_rates and open_interest compare several' } };
+        }
+        const frame = timeframe ?? '1h';
+        if (dataset.usesTimeframe && timeframeMs (frame) === undefined) {
+            return { 'ok': false, 'error': { 'code': 'BAD_TIMEFRAME', 'message': frame + ' is not a timeframe', 'retryable': false, 'hint': 'e.g. "5m", "1h", "4h", "1d"' } };
+        }
+        const exchange = await ctx.pools.getPublic (exchangeId, marketType, prediction ?? false);
+        const rowLimit = clampLimit (limit, TABLE_DEFAULT_LIMIT, TABLE_MAX_LIMIT);
+        const clamped = dataset.series ? limitClamped (limit, rowLimit) : undefined;
+        const sinceMs = dataset.series ? parseSince (exchange, since) : undefined;
+        const records = await dataset.fetch (exchange, { 'symbols': requested, 'timeframe': frame, 'since': sinceMs, 'limit': rowLimit, 'params': params ?? {} });
+        const table = buildTable (dataset, records, rowLimit);
+        const timestamps = (dataset.series && table.columns[0]?.key === 'timestamp') ? table.rows.map ((row) => row[0]) : [];
+        const returned = new Set (dataset.series ? requested : table.rows.map ((row) => row[0]));
+        const missing = requested.filter ((symbol) => !returned.has (symbol));
+        const shownTimeframe = dataset.usesTimeframe ? frame : undefined;
+        return respond ({
+            'view': 'table',
+            'fallbackTool': dataset.fallbackTool,
+            'summary': summarizeTable (exchange, dataset, table),
+            'meta': { 'exchange': exchange.id, data, 'symbols': requested, 'timeframe': shownTimeframe, 'missing': missing.length ? missing : undefined, 'limitClamped': clamped },
+            'notices': [
+                limitClampedNotice (clamped),
+                (table.rows.length === 0) ? 'the exchange returned no rows for this request' : undefined,
+                missing.length ? 'no data was returned for: ' + missing.join (', ') : undefined,
+                sinceGapNotice (exchange.id, sinceMs, timestamps, tradesSinceTolerance (timestamps), 'row'),
+                marketTypeMismatchNotice (exchange, requested, marketType),
+            ],
+            'base': {
+                'exchange': String (exchange.id),
+                'exchangeName': String (exchange.name ?? exchange.id),
+                data,
+                'title': dataset.title,
+                'symbols': requested,
+                'missing': missing.length ? missing : undefined,
+                'timeframe': shownTimeframe,
+                'limit': dataset.series ? rowLimit : undefined,
+            },
+            'dataset': { 'columns': table.columns, 'rows': table.rows },
         });
     }));
 

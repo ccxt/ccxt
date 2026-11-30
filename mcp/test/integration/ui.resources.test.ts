@@ -5,13 +5,13 @@ import { buildViewCatalog, readUiAsset, viewUri, VIEW_SOURCES } from '../../ts/u
 import { connect, UI_META_KEYS, UI_MIME, UI_TOOLS, uiUri } from '../helpers/ui-client.js';
 
 // MCP Apps UI (io.modelcontextprotocol/ui), over a real client <-> server pair (see
-// test/helpers/ui-client.ts). What the server advertises: the three show_* tools and their
+// test/helpers/ui-client.ts). What the server advertises: the show_* tools and their
 // versioned ui:// resources, each one a self-contained document.
 
-const VERSIONED_URI = /^ui:\/\/ccxt\/(chart|orderbook|tickers)\.[0-9a-f]{12}\.html$/;
+const VERSIONED_URI = /^ui:\/\/ccxt\/(chart|orderbook|tickers|table)\.[0-9a-f]{12}\.html$/;
 
 for (const era of [ 'legacy', 'modern' ] as const) {
-    test ('tools/list (' + era + '): the three show_* tools — and only they — advertise a ui:// resource', async () => {
+    test ('tools/list (' + era + '): the show_* tools — and only they — advertise a ui:// resource', async () => {
         const client = await connect ({ era });
         const { tools } = await client.listTools ();
         const byName = new Map (tools.map ((tool: any) => [ tool.name, tool ]));
@@ -70,7 +70,7 @@ for (const era of [ 'legacy', 'modern' ] as const) {
 // ---------------------------------------------------------------------------------------
 // (b) resources
 
-test ('resources/list: three versioned ui:// resources with the MCP Apps mime type', async () => {
+test ('resources/list: one versioned ui:// resource per view, with the MCP Apps mime type', async () => {
     const client = await connect ();
     assert.ok (client.getServerCapabilities ()?.resources !== undefined, 'server must advertise the resources capability');
     const { resources } = await client.listResources ();
@@ -84,7 +84,7 @@ test ('resources/list: three versioned ui:// resources with the MCP Apps mime ty
         assert.ok (typeof resource.description === 'string' && resource.description.length > 0);
         assert.equal (resource._meta?.ui?.prefersBorder, true, resource.uri + ' list entry _meta.ui.prefersBorder');
     }
-    assert.equal (new Set (ui.map ((resource: any) => resource.name)).size, 3);
+    assert.equal (new Set (ui.map ((resource: any) => resource.name)).size, Object.keys (UI_TOOLS).length);
     await client.close ();
 });
 
@@ -99,7 +99,7 @@ test ('versioned URIs: changing a view changes its URI, and the old URI is no lo
     assert.equal (edited.tickers.uri, current.tickers.uri, 'an unchanged view keeps its URI');
     // a change to a shared fragment changes every view that inlines it
     const bridgeEdited = buildViewCatalog ((file) => readUiAsset (file) + ((file === 'bridge.js') ? '\n' : ''));
-    for (const view of Object.keys (VIEW_SOURCES) as ('chart' | 'orderbook' | 'tickers')[]) {
+    for (const view of Object.keys (VIEW_SOURCES) as (keyof typeof VIEW_SOURCES)[]) {
         assert.notEqual (bridgeEdited[view].uri, current[view].uri, view + ' inlines bridge.js');
     }
     const client = await connect ({ 'views': edited });

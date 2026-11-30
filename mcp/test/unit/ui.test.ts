@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { cleanCandles, summarizeCandles, summarizeBook, amountUnitOf, tickerRow, CHART_OUTPUT, ORDERBOOK_OUTPUT, TICKERS_OUTPUT } from '../../ts/tools/ui.js';
+import { cleanCandles, summarizeCandles, summarizeBook, amountUnitOf, tickerRow, CHART_OUTPUT, ORDERBOOK_OUTPUT, TICKERS_OUTPUT, TABLE_OUTPUT, TABLE_DATASETS, buildTable, summarizeTable } from '../../ts/tools/ui.js';
 import { joinNotices, missingTickersNotice } from '../../ts/tools/common.js';
 import { VIEW_SOURCES, UI_MIME_TYPE, UI_EXTENSION_ID, UI_STATUSES, renderView, readUiAsset, viewUri, buildViewCatalog, defaultViewCatalog, uiToolMeta, isUiPayload, toUiContent, uiNotice, uiModeFromEnv, parseUiMode, parseUiWhenUnknown, uiSupport, decideUiStatus, attachesView, requestClientCapabilities, type UiMode, type UiSupport, type UiWhenUnknown } from '../../ts/ui.js';
 import { CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/server';
 import { registerSecret, clearSecrets } from '../../ts/redact.js';
 // @ts-ignore - a plain .mjs module shared with the preview script
-import { chartPayload, bookPayload, tickersPayload } from '../../scripts/preview-payloads.mjs';
+import { chartPayload, bookPayload, tickersPayload, tablePayload } from '../../scripts/preview-payloads.mjs';
 
 const uiDir = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', '..', 'ts', 'ui');
 // summarizeCandles only needs iso8601 from the exchange
@@ -264,11 +264,11 @@ test ('missingTickersNotice names the symbols, and is silent when none is missin
 // ---------------------------------------------------------------------------------------
 // ui.ts — views and versioned URIs
 
-test ('VIEW_SOURCES: three views with distinct names and an existing template each', () => {
-    assert.deepEqual (Object.keys (VIEW_SOURCES).sort (), [ 'chart', 'orderbook', 'tickers' ]);
+test ('VIEW_SOURCES: four views with distinct names and an existing template each', () => {
+    assert.deepEqual (Object.keys (VIEW_SOURCES).sort (), [ 'chart', 'orderbook', 'table', 'tickers' ]);
     const views = Object.values (VIEW_SOURCES);
-    assert.equal (new Set (views.map ((view) => view.name)).size, 3);
-    assert.equal (new Set (views.map ((view) => view.slug)).size, 3);
+    assert.equal (new Set (views.map ((view) => view.name)).size, 4);
+    assert.equal (new Set (views.map ((view) => view.slug)).size, 4);
     for (const view of views) {
         assert.ok (fs.existsSync (path.join (uiDir, view.file)), view.file + ' must exist in ts/ui');
     }
@@ -291,10 +291,10 @@ test ('defaultViewCatalog: rendered once, each URI hashes its own document', () 
         assert.equal (view.uri, viewUri (view.slug, view.html), key);
         assert.equal (view.html, renderView (view.file), key);
     }
-    assert.equal (new Set (Object.values (catalog).map ((view) => view.uri)).size, 3);
+    assert.equal (new Set (Object.values (catalog).map ((view) => view.uri)).size, 4);
     // building again from the same files gives the same URIs (hosts cache by URI across restarts)
     const again = buildViewCatalog ();
-    for (const key of Object.keys (catalog) as ('chart' | 'orderbook' | 'tickers')[]) {
+    for (const key of Object.keys (catalog) as (keyof typeof VIEW_SOURCES)[]) {
         assert.equal (again[key].uri, catalog[key].uri, key);
     }
 });
@@ -504,6 +504,23 @@ test ('tickerRow: every numeric field is a number or null, absent fields stay ab
     assert.deepEqual (tickerRow ({ 'last': 1 }, 'ETH/USDT'), { 'symbol': 'ETH/USDT', 'last': 1 });
 });
 
+test ('buildTable: cells are typed by their column, empty columns go, a series is newest first', () => {
+    const trades = buildTable (TABLE_DATASETS.trades, [
+        { 'timestamp': 1700000000000, 'side': 'buy', 'price': 100.123456789012, 'amount': '2' as any, 'cost': NaN },
+        { 'datetime': '2023-11-14T22:13:21.000Z', 'side': 7 as any, 'price': 101, 'amount': 1 },
+        null,
+        { 'timestamp': 1700000002000, 'side': 'sell', 'price': 102, 'amount': 3 },
+    ], 2);
+    assert.deepEqual (trades.columns.map ((column) => column.key), [ 'timestamp', 'side', 'price', 'amount' ]);
+    assert.deepEqual (trades.rows, [ [ 1700000002000, 'sell', 102, 3 ], [ 1700000001000, null, 101, 1 ] ]);
+    const rates = buildTable (TABLE_DATASETS.funding_rates, [ { 'symbol': 'B/U:U', 'fundingRate': 0.0001, 'fundingDatetime': '2023-11-15T00:00:00.000Z' }, { 'symbol': 'A/U:U', 'fundingRate': -0.0002 } ], 50);
+    assert.deepEqual (rates.columns.map ((column) => column.key), [ 'symbol', 'fundingRate', 'fundingTimestamp' ]);
+    assert.deepEqual (rates.rows, [ [ 'B/U:U', 0.0001, 1700006400000 ], [ 'A/U:U', -0.0002, null ] ], 'request order is kept');
+    assert.deepEqual (summarizeTable ({}, TABLE_DATASETS.funding_rates, rates), { 'count': 2, 'rows': [ { 'symbol': 'B/U:U', 'fundingRate': 0.0001, 'fundingDatetime': '2023-11-15T00:00:00.000Z' }, { 'symbol': 'A/U:U', 'fundingRate': -0.0002 } ] });
+    assert.deepEqual (summarizeTable ({}, TABLE_DATASETS.trades, trades), { 'count': 2, 'from': '2023-11-14T22:13:21.000Z', 'to': '2023-11-14T22:13:22.000Z', 'rows': [ { 'datetime': '2023-11-14T22:13:22.000Z', 'side': 'sell', 'price': 102, 'amount': 3 }, { 'datetime': '2023-11-14T22:13:21.000Z', 'price': 101, 'amount': 1 } ] });
+    assert.deepEqual (buildTable (TABLE_DATASETS.open_interest, [], 50), { 'columns': [], 'rows': [] });
+});
+
 // the preview and DOM-test payloads are what the views are developed against: they must be
 // exactly what the tools may return
 test ('preview payloads satisfy the tools\' outputSchema', () => {
@@ -511,6 +528,7 @@ test ('preview payloads satisfy the tools\' outputSchema', () => {
         [ 'chart', CHART_OUTPUT, chartPayload () ],
         [ 'orderbook', ORDERBOOK_OUTPUT, bookPayload () ],
         [ 'tickers', TICKERS_OUTPUT, tickersPayload () ],
+        [ 'table', TABLE_OUTPUT, tablePayload () ],
     ];
     for (const [ name, schema, payload ] of cases) {
         const parsed = schema.safeParse (payload);

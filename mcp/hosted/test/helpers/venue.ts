@@ -145,7 +145,15 @@ export function createVenue (ids: string[] = [ 'alpha', 'beta' ], extraSymbols =
             }
 
             async fetchFundingRate (symbol: string): Promise<any> {
-                return upstream (this, 'fetchFundingRate', [ symbol ], () => ({ symbol }));
+                return upstream (this, 'fetchFundingRate', [ symbol ], () => ({ symbol, 'fundingRate': 0.0001, 'fundingTimestamp': 1700006400000 }));
+            }
+
+            async fetchFundingRateHistory (symbol: string, since?: number, limit = 50): Promise<any> {
+                return upstream (this, 'fetchFundingRateHistory', [ symbol, since, limit ], () => [ { symbol, 'fundingRate': 0.0001, 'timestamp': 1700000000000 }, { symbol, 'fundingRate': -0.0002, 'timestamp': 1700028800000 } ]);
+            }
+
+            async fetchOpenInterestHistory (symbol: string, timeframe = '1h', since?: number, limit = 50): Promise<any> {
+                return upstream (this, 'fetchOpenInterestHistory', [ symbol, timeframe, since, limit ], () => [ { symbol, 'openInterestAmount': 10, 'openInterestValue': 1000, 'timestamp': 1700000000000 } ]);
             }
         };
     }

@@ -24,6 +24,14 @@ class LongDigitsExchange extends FakeExchange {
         return { symbol, 'timestamp': T0, 'datetime': new Date (T0).toISOString (), 'bids': side (-1), 'asks': side (1) };
     }
 
+    async fetchTrades (symbol: string, _since: any, limit: number): Promise<any> {
+        return Array.from ({ 'length': limit }, (_, i) => ({ 'id': 'trade-' + i, symbol, 'side': (i % 2) ? 'sell' : 'buy', 'price': 123456.12345678 + i, 'amount': 1234.56789012 + i / 3, 'cost': 152415765.27968 + i / 7, 'timestamp': T0 + i * 1000, 'datetime': new Date (T0 + i * 1000).toISOString (), 'info': { 'raw': 'x'.repeat (500) } }));
+    }
+
+    async fetchFundingRates (symbols: string[]): Promise<any> {
+        return Object.fromEntries (symbols.map ((symbol) => [ symbol, { symbol, 'fundingRate': 0.000123456789, 'fundingTimestamp': T0, 'nextFundingRate': -0.000123456789, 'nextFundingTimestamp': T0 + 28800000, 'markPrice': 123456.12345678, 'indexPrice': 123455.87654321, 'interval': '8h', 'info': { 'raw': 'x'.repeat (500) } } ]));
+    }
+
     async fetchTicker (symbol: string): Promise<any> {
         const value = 123456.123456789;
         return { symbol, 'timestamp': T0, 'datetime': new Date (T0).toISOString (), 'last': value, 'bid': value, 'ask': value, 'high': value, 'low': value, 'open': value, 'close': value, 'previousClose': value, 'change': value, 'percentage': -12.3456789, 'average': value, 'baseVolume': 1234567890.12345, 'quoteVolume': 123456789012.345, 'vwap': value, 'info': { 'raw': 'x'.repeat (1000) } };
@@ -34,6 +42,8 @@ const AT_CAPS: [ string, any ][] = [
     [ 'show_chart', { 'exchange': 'fakex', 'symbol': 'BTC/USDT', 'limit': 500 } ],
     [ 'show_orderbook', { 'exchange': 'fakex', 'symbol': 'BTC/USDT', 'limit': 100 } ],
     [ 'show_tickers', { 'exchange': 'fakex', 'symbols': Array.from ({ 'length': 50 }, (_, i) => 'SYMBOL' + i + '/USDT:USDT') } ],
+    [ 'show_table', { 'exchange': 'fakex', 'data': 'trades', 'symbols': [ 'BTC/USDT' ], 'limit': 200 } ],
+    [ 'show_table', { 'exchange': 'fakex', 'data': 'funding_rates', 'symbols': Array.from ({ 'length': 20 }, (_, i) => 'SYMBOL' + i + '/USDT:USDT') } ],
 ];
 
 test ('view payloads stay under ' + LIMIT_BYTES + ' characters at every tool\'s caps', async (t) => {

@@ -1,6 +1,6 @@
 // The canned payloads of the view preview (scripts/preview-ui.mjs), in a module of their own so
 // the DOM tests (test/unit/dom.*.test.ts) render the very same data: what show_chart /
-// show_orderbook / show_tickers (ts/tools/ui.ts) put in structuredContent when a view is
+// show_orderbook / show_tickers / show_table (ts/tools/ui.ts) put in structuredContent when a view is
 // displayed. test/unit/ui.test.ts validates every one against the tools' outputSchema, so
 // they cannot drift from the real shapes. Every amount here is made up.
 
@@ -130,5 +130,30 @@ export function tickersPayload () {
         'symbols': rows.map ((row) => row[0]),
         'summary': tickers.map (({ symbol, last, percentage, quoteVolume }) => plain ({ symbol, last, percentage, quoteVolume })),
         tickers,
+    };
+}
+
+// funding-rate history as show_table sends it: columns, then one array per row, newest first
+export function tablePayload () {
+    const end = Date.UTC (2026, 10, 23, 8, 0, 0);
+    const rates = [ 0.0001, 0.000059, -0.000021, 0.000083, 0.0001, 0, 0.000127, -0.000064, 0.000045, 0.0001, 0.000031, 0.000072 ];
+    const rows = rates.map ((rate, index) => [ end - index * 28800000, rate ]);
+    return {
+        'view': 'table',
+        'ui': 'displayed',
+        'exchange': 'binance',
+        'exchangeName': 'Binance',
+        'data': 'funding_rate_history',
+        'title': 'Funding rate history',
+        'symbols': [ 'BTC/USDT:USDT' ],
+        'limit': 50,
+        'summary': {
+            'count': rows.length,
+            'from': new Date (rows[rows.length - 1][0]).toISOString (),
+            'to': new Date (rows[0][0]).toISOString (),
+            'rows': rows.slice (0, 10).map (([ timestamp, fundingRate ]) => ({ 'datetime': new Date (timestamp).toISOString (), fundingRate })),
+        },
+        'columns': [ { 'key': 'timestamp', 'label': 'Time', 'kind': 'time' }, { 'key': 'fundingRate', 'label': 'Funding rate', 'kind': 'rate' } ],
+        rows,
     };
 }

@@ -53,11 +53,16 @@ const TRADES_TTL_MS = 2000;
 export const ORDERBOOK_TTL_MS = 1000;
 const OHLCV_MIN_TTL_MS = 2000;
 const OHLCV_MAX_TTL_MS = 60000;
+// show_table's reads: funding and open interest move slowly, and their history slower still
+const FUNDING_TTL_MS = 10000;
+const OPEN_INTEREST_TTL_MS = 5000;
+const HISTORY_TTL_MS = 60000;
+const TIMEFRAME_SHAPE = /^[0-9]{1,4}[smhdwMy]$/;
 
 // a method name that would make a request: anything else on the instance (markets, has,
 // timeframes, market (), parse8601 (), precision helpers) is local and passes through
 const NETWORK_METHOD = /^(fetch|load|watch|create|cancel|edit|set|withdraw|transfer|close|un[A-Z]|request$|sign$)/;
-const GUARDED_METHODS = new Set ([ 'fetchTicker', 'fetchTickers', 'fetchOrderBook', 'fetchOHLCV', 'fetchTrades', 'loadMarkets' ]);
+const GUARDED_METHODS = new Set ([ 'fetchTicker', 'fetchTickers', 'fetchOrderBook', 'fetchOHLCV', 'fetchTrades', 'fetchFundingRate', 'fetchFundingRates', 'fetchFundingRateHistory', 'fetchOpenInterest', 'fetchOpenInterests', 'fetchOpenInterestHistory', 'loadMarkets' ]);
 
 // ccxt's market () also resolves expired option symbols it has no market for; none of
 // those spellings can be a prototype member name
@@ -371,6 +376,14 @@ export class HostedExchanges {
                 'hint': 'resolve symbols with search_markets',
             });
         };
+        // a bulk read always names its symbols here: without them it would fetch every market
+        const symbolsOk = (symbols: unknown): string[] => {
+            if (!Array.isArray (symbols) || symbols.length === 0) {
+                throw new ToolError ('BAD_REQUEST', 'at least one symbol is required', { 'retryable': false, 'hint': 'resolve symbols with search_markets' });
+            }
+            symbols.forEach (symbolOk);
+            return [ ...new Set (symbols as string[]) ].sort ();
+        };
         const timeframeOk = (timeframe: unknown) => {
             const timeframes = instance.timeframes;
             if (timeframes !== undefined && timeframes !== null && !hasOwn (timeframes, String (timeframe))) {
@@ -405,6 +418,29 @@ export class HostedExchanges {
             'fetchTrades': async (symbol: string, since?: number, limit?: number, params = {}) => {
                 symbolOk (symbol);
                 return call ('fetchTrades', [ symbol, since, limit, params ], TRADES_TTL_MS);
+            },
+            'fetchFundingRate': async (symbol: string, params = {}) => {
+                symbolOk (symbol);
+                return call ('fetchFundingRate', [ symbol, params ], FUNDING_TTL_MS);
+            },
+            'fetchFundingRates': async (symbols: string[], params = {}) => call ('fetchFundingRates', [ symbolsOk (symbols), params ], FUNDING_TTL_MS),
+            'fetchFundingRateHistory': async (symbol: string, since?: number, limit?: number, params = {}) => {
+                symbolOk (symbol);
+                return call ('fetchFundingRateHistory', [ symbol, since, limit, params ], HISTORY_TTL_MS);
+            },
+            'fetchOpenInterest': async (symbol: string, params = {}) => {
+                symbolOk (symbol);
+                return call ('fetchOpenInterest', [ symbol, params ], OPEN_INTEREST_TTL_MS);
+            },
+            'fetchOpenInterests': async (symbols: string[], params = {}) => call ('fetchOpenInterests', [ symbolsOk (symbols), params ], OPEN_INTEREST_TTL_MS),
+            // its timeframes are the venue's open-interest periods, not the candle ones, so
+            // only the shape is checked here
+            'fetchOpenInterestHistory': async (symbol: string, timeframe = '1h', since?: number, limit?: number, params = {}) => {
+                symbolOk (symbol);
+                if (!TIMEFRAME_SHAPE.test (String (timeframe))) {
+                    throw new ToolError ('BAD_TIMEFRAME', String (timeframe).slice (0, 16) + ' is not a timeframe', { 'retryable': false, 'hint': 'e.g. "5m", "1h", "4h", "1d"' });
+                }
+                return call ('fetchOpenInterestHistory', [ symbol, timeframe, since, limit, params ], HISTORY_TTL_MS);
             },
             // markets are the server's business: a "reload" from a tool is answered from memory
             'loadMarkets': async () => instance.markets,

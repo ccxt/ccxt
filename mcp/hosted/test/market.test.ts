@@ -21,6 +21,7 @@ test ('market: a zero or negative limit is a validation error, not one level per
             [ 'get_trades', { ...BTC, 'limit': 0 } ],
             [ 'show_chart', { ...BTC, 'limit': -1 } ],
             [ 'show_orderbook', { ...BTC, 'limit': -5 } ],
+            [ 'show_table', { 'exchange': 'alpha', 'data': 'trades', 'symbols': [ 'BTC/USDT' ], 'limit': 0 } ],
             [ 'search_markets', { 'exchange': 'alpha', 'limit': -1 } ],
         ] as Array<[ string, any ]>) {
             const { result } = await callTool (harness.url, tool, args);
@@ -42,6 +43,7 @@ test ('market: a limit over the max is reported in meta.limitClamped on every cl
             [ 'get_trades', { ...BTC, 'limit': 1000 }, 1000, 200 ],
             [ 'show_chart', { ...BTC, 'limit': 1000 }, 1000, 500 ],
             [ 'show_orderbook', { ...BTC, 'limit': 500 }, 500, 100 ],
+            [ 'show_table', { 'exchange': 'alpha', 'data': 'trades', 'symbols': [ 'BTC/USDT' ], 'limit': 1000 }, 1000, 200 ],
             [ 'search_markets', { 'exchange': 'alpha', 'limit': 500 }, 500, 100 ],
         ] as Array<[ string, any, number, number ]>) {
             const { envelope } = await callTool (harness.url, tool, args);
@@ -74,6 +76,40 @@ test ('market: get_trades says so when the venue returned trades from well after
         assert.match (envelope.meta.notice, /earliest trade returned is at 2023-11-14T22:13:20\.000Z, .* after the requested since \(2023-11-13T00:00:00\.000Z\): alpha did not return data from since/);
         const honoured = await callTool (harness.url, 'get_trades', { ...BTC, 'since': T0 - 1000 });
         assert.ok (honoured.envelope.meta.notice === null || !/since/.test (honoured.envelope.meta.notice));
+    } finally {
+        await harness.close ();
+    }
+});
+
+test ('market: show_table serves its fixed datasets through the guard, cached, and nothing else', async () => {
+    const harness = await startHarness (GENEROUS);
+    try {
+        const perp = { 'exchange': 'alpha', 'symbols': [ 'BTC/USDT:USDT' ] };
+        const history = await callTool (harness.url, 'show_table', { ...perp, 'data': 'funding_rate_history' });
+        assert.equal (history.envelope.ok, true);
+        assert.equal (history.envelope.data.count, 2);
+        const view = history.result.structuredContent;
+        assert.equal (view.view, 'table');
+        assert.deepEqual (view.columns.map ((column: any) => column.key), [ 'timestamp', 'fundingRate' ]);
+        assert.deepEqual (view.rows, [ [ T0 + 28800000, -0.0002 ], [ T0, 0.0001 ] ]);
+        await callTool (harness.url, 'show_table', { ...perp, 'data': 'funding_rate_history' });
+        assert.equal (harness.venue.upstreamCalls ('fetchFundingRateHistory'), 1, 'an identical call is answered from the cache');
+        for (const data of [ 'trades', 'funding_rates', 'open_interest_history' ]) {
+            const { envelope } = await callTool (harness.url, 'show_table', { ...perp, data });
+            assert.equal (envelope.ok, true, data);
+            assert.ok (envelope.data.count > 0, data);
+        }
+        const before = harness.venue.upstreamCalls ();
+        const unknown = await callTool (harness.url, 'show_table', { 'exchange': 'alpha', 'data': 'funding_rate_history', 'symbols': [ 'constructor' ] });
+        assert.equal (unknown.envelope.error.code, 'BAD_SYMBOL');
+        const frame = await callTool (harness.url, 'show_table', { ...perp, 'data': 'open_interest_history', 'timeframe': '1h/../x' });
+        assert.equal (frame.envelope.error.code, 'BAD_TIMEFRAME');
+        for (const args of [ { ...perp, 'data': 'fetchBalance' }, { ...perp, 'data': 'trades', 'params': { 'x': 1 } }, { ...perp, 'data': 'trades', 'prediction': true } ]) {
+            const { result } = await callTool (harness.url, 'show_table', args);
+            assert.equal (result.isError, true, JSON.stringify (args));
+            assert.match (result.content[0].text, /Input validation error/, JSON.stringify (args));
+        }
+        assert.equal (harness.venue.upstreamCalls (), before, 'nothing reached the exchange');
     } finally {
         await harness.close ();
     }

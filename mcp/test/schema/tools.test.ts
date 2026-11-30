@@ -13,7 +13,7 @@ const MARKET_TOOLS = [
     'call_read_method', 'call_implicit_get', 'get_safety_status',
     'watch_subscribe', 'watch_read', 'watch_unsubscribe', 'watch_list', 'fetch_route',
     // the MCP Apps render tools: public market data, so they sit in the market tier
-    'show_chart', 'show_orderbook', 'show_tickers',
+    'show_chart', 'show_orderbook', 'show_tickers', 'show_table',
     // and the views' app-only refresh tool
     'live_update',
 ];
@@ -62,10 +62,10 @@ const PREVIOUS_RELEASE_TOOLS = [
     'set_margin_mode', 'transfer', 'watch_list', 'watch_read', 'watch_subscribe', 'watch_unsubscribe', 'withdraw',
 ];
 
-test ('stdio tool list: the previous release\'s tools plus exactly the three views and their refresh tool', async () => {
+test ('stdio tool list: the previous release\'s tools plus exactly the four views and their refresh tool', async () => {
     const { names } = await listToolNames ({});
     assert.equal (PREVIOUS_RELEASE_TOOLS.length, 34);
-    assert.deepEqual (names, [ ...PREVIOUS_RELEASE_TOOLS, 'live_update', 'show_chart', 'show_orderbook', 'show_tickers' ].sort ());
+    assert.deepEqual (names, [ ...PREVIOUS_RELEASE_TOOLS, 'live_update', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers' ].sort ());
 });
 
 test ('default: every tool tier is listed even with no accounts (disabled tiers error at call time)', async () => {

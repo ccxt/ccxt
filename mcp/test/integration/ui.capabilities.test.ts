@@ -18,6 +18,7 @@ const CALLS: [ string, any ][] = [
     [ 'show_chart', { 'exchange': 'fakex', 'symbol': 'BTC/USDT', 'limit': 5 } ],
     [ 'show_orderbook', { 'exchange': 'fakex', 'symbol': 'BTC/USDT', 'limit': 5 } ],
     [ 'show_tickers', { 'exchange': 'fakex', 'symbols': [ 'BTC/USDT' ] } ],
+    [ 'show_table', { 'exchange': 'fakex', 'data': 'trades', 'symbols': [ 'BTC/USDT' ], 'limit': 5 } ],
 ];
 
 type Transport = 'stdio-legacy' | 'stdio-modern' | 'http-legacy' | 'http-modern';

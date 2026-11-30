@@ -16,7 +16,7 @@ import { redact } from './redact.js';
 export const UI_EXTENSION_ID = 'io.modelcontextprotocol/ui';
 export const UI_MIME_TYPE = 'text/html;profile=mcp-app';
 
-export type ViewName = 'chart' | 'orderbook' | 'tickers';
+export type ViewName = 'chart' | 'orderbook' | 'tickers' | 'table';
 
 export interface ViewSource {
     name: string; // resource name in resources/list
@@ -47,6 +47,13 @@ export const VIEW_SOURCES: Readonly<Record<ViewName, ViewSource>> = Object.freez
         'file': 'tickers.html',
         'title': 'CCXT price board',
         'description': 'Sortable 24h price board rendered by show_tickers',
+    },
+    'table': {
+        'name': 'ccxt-table',
+        'slug': 'table',
+        'file': 'table.html',
+        'title': 'CCXT data table',
+        'description': 'Sortable table of trades, funding rates or open interest rendered by show_table',
     },
 });
 
@@ -259,8 +266,8 @@ export function attachesView (status: UiStatus): boolean {
 
 // the trailing notice of a show_* result: what happened to the view and what the model
 // should do about it. The stdio hints name the local switch; a hosted caller cannot use it
-export function uiNotice (status: UiStatus, fallbackTool: string, hosted: boolean): string {
-    const fallback = fallbackTool + ' returns the full dataset';
+export function uiNotice (status: UiStatus, fallbackTool: string | undefined, hosted: boolean): string {
+    const fallback = (fallbackTool === undefined) ? 'the summary holds the most recent rows' : fallbackTool + ' returns the full dataset';
     if (status === 'displayed') {
         return 'an interactive view of this data is displayed to the user — do not repeat the full dataset in text; comment on the summary instead';
     }

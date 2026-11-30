@@ -20,6 +20,8 @@ import { paramsParam, paramsParamNoPointer } from './common.js';
 // - get_safety_status (it also reports this profile) and ONE escape hatch, call_read_method,
 //   so no read becomes impossible: get_trades, get_my_trades, funding, ledger, events, ...
 // An explicit list can add any other tool: "core,describe_method".
+// show_table (the generic table view) is not core either: its definition and output schema
+// would take core past the budget, and call_read_method already reaches the same reads.
 // live_update (the views' app-only refresh tool) is not core: its definition alone would push
 // core past the budget below. Under "core" the views stay static (they detect the missing
 // tool); "core,live_update" turns live views on.

@@ -25,7 +25,7 @@ const option = (name) => {
     return (index === -1) ? undefined : args[index + 1];
 };
 
-const EXPECTED = [ 'describe_exchange', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders', 'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_tickers' ];
+const EXPECTED = [ 'describe_exchange', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders', 'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers' ];
 const UI = { 'extensions': { 'io.modelcontextprotocol/ui': { 'mimeTypes': [ 'text/html;profile=mcp-app' ] } } };
 
 function freePort () {

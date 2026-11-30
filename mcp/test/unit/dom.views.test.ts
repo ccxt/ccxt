@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOM_SKIP, firstColumn, openViewWith, press, rowsOf, visibleText } from '../helpers/dom.js';
+import { DOM_SKIP, firstColumn, headerButton, openViewWith, press, rowsOf, visibleText } from '../helpers/dom.js';
 import type { Host } from '../helpers/dom.js';
 // @ts-ignore — plain .mjs shared with the preview script, no type declarations
-import { bookPayload, chartPayload, tickersPayload } from '../../scripts/preview-payloads.mjs';
+import { bookPayload, chartPayload, tablePayload, tickersPayload } from '../../scripts/preview-payloads.mjs';
 
 // Every view EXECUTED with the preview's canned payloads (and with hostile ones), through the
 // same fake host as the bridge tests. No layout here: what is asserted is the text and the
@@ -87,6 +87,117 @@ for (const [ view, label, args, payload, expectedRows ] of TABLE_VIEWS) {
         }
     });
 }
+
+test ('view table: renders the columns it is sent, formats each kind and sorts by every column', { 'skip': DOM_SKIP }, async () => {
+    const payload = tablePayload ();
+    const host = await openViewWith ('table', { 'exchange': 'binance', 'data': 'funding_rate_history', 'symbols': payload.symbols }, payload);
+    try {
+        const document = host.document;
+        assert.equal (document.getElementById ('status').textContent, '');
+        assert.equal (document.getElementById ('heading').textContent, 'Funding rate history');
+        assert.equal (document.getElementById ('venue').textContent, 'Binance · BTC/USDT:USDT · 12 rows');
+        assert.equal (document.getElementById ('refresh').hidden, false);
+        assert.deepEqual ([ ...document.querySelectorAll ('thead button') ].map ((button: any) => button.textContent.trim ()), [ 'Time', 'Funding rate' ]);
+        assert.equal (rowsOf (document).length, 12);
+        assert.match (document.querySelector ('caption').textContent, /^Funding rate history on Binance\. Column headers sort the table/);
+        const rates = rowsOf (document).map ((row: any) => row.cells[1].textContent);
+        assert.deepEqual (rates.slice (0, 6), [ '+0.0100%', '+0.0059%', '−0.0021%', '+0.0083%', '+0.0100%', '0.0000%' ]);
+        assert.equal (rowsOf (document)[2].cells[1].querySelector ('.delta.down') !== null, true);
+        assertClean (host, 'table');
+        await sortEveryColumn (host, 'table');
+    } finally {
+        await host.close ();
+    }
+});
+
+test ('view table: text, side, price and number columns, missing cells, hostile text and an empty result', { 'skip': DOM_SKIP }, async () => {
+    const base = { 'view': 'table', 'ui': 'displayed', 'exchange': 'binance', 'exchangeName': 'Binance', 'data': 'trades', 'title': 'Recent trades', 'symbols': [ 'BTC/USDT' ], 'summary': { 'count': 0, 'rows': [] } };
+    const columns = [ { 'key': 'symbol', 'label': 'Symbol', 'kind': 'text' }, { 'key': 'side', 'label': 'Side', 'kind': 'side' }, { 'key': 'price', 'label': 'Price', 'kind': 'price' }, { 'key': 'amount', 'label': 'Amount', 'kind': 'number' }, { 'key': 'extra', 'label': 'Extra', 'kind': 'unknown-kind' } ];
+    const rows = [ [ 'BTC/USDT', 'buy', 94250.12, 0.4885, 1 ], [ HOSTILE, 'sell', null, 12345678.9, 2 ], [ 'ETH/USDT', 7, 'x', undefined, 3 ], 'not a row' ];
+    const host = await openViewWith ('table', {}, { ...base, columns, rows });
+    try {
+        const document = host.document;
+        assert.deepEqual ([ ...document.querySelectorAll ('thead button') ].map ((button: any) => button.textContent.trim ()), [ 'Symbol', 'Side', 'Price', 'Amount' ], 'a column of an unknown kind is not drawn');
+        const cells = rowsOf (document).map ((row: any) => [ ...row.cells ].map ((cell: any) => cell.textContent));
+        assert.deepEqual (cells, [ [ 'BTC/USDT', 'Buy', '94,250.12', '0.4885' ], [ HOSTILE, 'Sell', '–', '12.35M' ], [ 'ETH/USDT', '–', '–', '–' ], [ '–', '–', '–', '–' ] ]);
+        assert.ok (document.querySelector ('.side.up') !== null && document.querySelector ('.side.down') !== null);
+        assert.equal (rowsOf (document)[0].cells[0].tagName, 'TH', 'a leading text column is the row header');
+        assertInert (host, 'table');
+        assertClean (host, 'table');
+        await sortEveryColumn (host, 'table kinds');
+    } finally {
+        await host.close ();
+    }
+    const empty = await openViewWith ('table', {}, { ...base, 'columns': [], 'rows': [] });
+    try {
+        assert.equal (rowsOf (empty.document).length, 0);
+        assert.match (empty.document.getElementById ('board').textContent, /No rows were returned/);
+        assert.equal (empty.document.getElementById ('search').hidden, true);
+        assert.equal (empty.document.getElementById ('pager').hidden, true);
+        assert.equal (empty.document.getElementById ('frame').className, 'frame plain');
+        assertClean (empty, 'empty table');
+    } finally {
+        await empty.close ();
+    }
+});
+
+test ('view table: 25 rows a page, a search over what the cells show, and the CCXT mark behind the rows', { 'skip': DOM_SKIP }, async () => {
+    const start = Date.UTC (2026, 10, 23, 12, 0, 0);
+    const rows = Array.from ({ 'length': 60 }, (_, index) => [ start - index * 1000, (index % 3 === 0) ? 'sell' : 'buy', 100 + index, 0.5 ]);
+    const payload = { 'view': 'table', 'ui': 'displayed', 'exchange': 'binance', 'exchangeName': 'Binance', 'data': 'trades', 'title': 'Recent trades', 'symbols': [ 'BTC/USDT' ], 'summary': { 'count': 60, 'rows': [] },
+        'columns': [ { 'key': 'timestamp', 'label': 'Time', 'kind': 'time' }, { 'key': 'side', 'label': 'Side', 'kind': 'side' }, { 'key': 'price', 'label': 'Price', 'kind': 'price' }, { 'key': 'amount', 'label': 'Amount', 'kind': 'number' } ], rows };
+    const host = await openViewWith ('table', {}, payload);
+    try {
+        const document = host.document;
+        const byId = (id: string) => document.getElementById (id);
+        const prices = () => rowsOf (document).map ((row: any) => row.cells[2].textContent);
+        const type = (text: string) => {
+            byId ('search').value = text;
+            byId ('search').dispatchEvent (new host.window.Event ('input', { 'bubbles': true }));
+        };
+        assert.equal (document.querySelectorAll ('#mark path').length, 8, 'the CCXT mark is drawn');
+        assert.equal (byId ('mark').getAttribute ('aria-hidden'), 'true');
+        assert.equal (byId ('frame').className, 'frame');
+        assert.equal (byId ('search').hidden, false);
+        assert.equal (byId ('pager').hidden, false);
+        assert.equal (rowsOf (document).length, 25);
+        assert.equal (byId ('range').textContent, '1–25 of 60');
+        assert.equal (byId ('previous').disabled, true);
+        assert.equal (prices ()[0], '100.00');
+        byId ('next').click ();
+        assert.equal (byId ('range').textContent, '26–50 of 60');
+        assert.equal (prices ()[0], '125.00');
+        byId ('next').click ();
+        assert.equal (rowsOf (document).length, 10);
+        assert.equal (byId ('range').textContent, '51–60 of 60');
+        assert.equal (byId ('next').disabled, true);
+        byId ('previous').click ();
+        assert.equal (byId ('range').textContent, '26–50 of 60');
+        // sorting orders every row, not the page, and goes back to the first page
+        headerButton (document, 'Price').click ();
+        assert.equal (byId ('range').textContent, '1–25 of 60');
+        assert.equal (prices ()[0], '159.00');
+        assert.equal (rowsOf (document).filter ((row: any) => row.tabIndex === 0).length, 1);
+        type ('sell');
+        assert.equal (byId ('venue').textContent, 'Binance · BTC/USDT · 20 of 60 rows');
+        assert.equal (rowsOf (document).length, 20);
+        assert.ok (rowsOf (document).every ((row: any) => row.cells[1].textContent === 'Sell'));
+        assert.equal (byId ('pager').hidden, true, 'one page needs no pager');
+        type ('  SELL 157 ');
+        assert.deepEqual (prices (), [ '157.00' ]);
+        type ('no such row');
+        assert.equal (rowsOf (document).length, 0);
+        assert.equal (byId ('pager').hidden, false);
+        assert.equal (byId ('range').textContent, 'No rows match the search.');
+        assert.equal (byId ('next').hidden, true);
+        type ('');
+        assert.equal (byId ('venue').textContent, 'Binance · BTC/USDT · 60 rows');
+        assert.equal (byId ('range').textContent, '1–25 of 60');
+        assertClean (host, 'paged table');
+    } finally {
+        await host.close ();
+    }
+});
 
 test ('view tickers: a single market is a hero figure with stats, not a table', { 'skip': DOM_SKIP }, async () => {
     const payload = tickersPayload ();
@@ -229,7 +340,7 @@ test ('view orderbook: Refresh calls show_orderbook through the host with the or
 // "attached" is the hosted server's answer when it could not tell whether the host renders
 // views: the dataset is there, so the view draws it exactly like a "displayed" one
 test ('views: an "attached" payload is drawn like a "displayed" one; a summary-only first result says why', { 'skip': DOM_SKIP }, async () => {
-    for (const [ view, payload ] of [ [ 'chart', chartPayload () ], [ 'orderbook', bookPayload () ], [ 'tickers', tickersPayload () ] ] as [ string, any ][]) {
+    for (const [ view, payload ] of [ [ 'chart', chartPayload () ], [ 'orderbook', bookPayload () ], [ 'tickers', tickersPayload () ], [ 'table', tablePayload () ] ] as [ string, any ][]) {
         const attached = await openViewWith (view, {}, { ...payload, 'ui': 'attached' });
         try {
             assert.doesNotMatch (attached.document.getElementById ('status').textContent, /Could not load/, view);
@@ -290,6 +401,7 @@ const ALL_VIEWS: [ string, Record<string, any> ][] = [
     [ 'tickers', tickersPayload () ],
     [ 'chart', chartPayload () ],
     [ 'orderbook', bookPayload () ],
+    [ 'table', tablePayload () ],
 ];
 
 for (const [ view, payload ] of ALL_VIEWS) {

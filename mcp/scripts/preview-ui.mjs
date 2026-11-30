@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STEP, makeCandles, round, chartPayload, bookPayload, tickersPayload } from './preview-payloads.mjs';
+import { STEP, makeCandles, round, chartPayload, bookPayload, tickersPayload, tablePayload } from './preview-payloads.mjs';
 
 const here = path.dirname (fileURLToPath (import.meta.url));
 const uiDir = path.resolve (here, '..', 'ts', 'ui');
@@ -27,6 +27,7 @@ const views = [
     { 'id': 'chart', 'file': 'chart.html', 'tool': 'show_chart', 'args': { 'exchange': 'binance', 'symbol': 'BTC/USDT', 'timeframe': '1h', 'limit': 200 }, 'payload': chartPayload () },
     { 'id': 'orderbook', 'file': 'orderbook.html', 'tool': 'show_orderbook', 'args': { 'exchange': 'binance', 'symbol': 'BTC/USDT', 'limit': 50 }, 'payload': bookPayload () },
     { 'id': 'tickers', 'file': 'tickers.html', 'tool': 'show_tickers', 'args': { 'exchange': 'binance', 'symbols': tickersPayload ().symbols }, 'payload': tickersPayload () },
+    { 'id': 'table', 'file': 'table.html', 'tool': 'show_table', 'args': { 'exchange': 'binance', 'data': 'funding_rate_history', 'symbols': [ 'BTC/USDT:USDT' ] }, 'payload': tablePayload () },
 ].filter ((view) => fs.existsSync (path.join (uiDir, view.file))).map ((view) => ({ ...view, 'html': renderView (view.file) }));
 
 // "</script" inside the embedded JSON would end the host page's script block early

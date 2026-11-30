@@ -14,7 +14,7 @@ It shares its tools with the local stdio server in `mcp/` (npm `ccxt-mcp`). It a
 | Group | Tools |
 |---|---|
 | Market data | `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades` |
-| Views | `show_chart`, `show_orderbook`, `show_tickers` (MCP Apps views, versioned `ui://ccxt/<view>.<hash>.html`), and `live_update`, the app-only tool a view on screen polls to stay live (hidden from the model where the host supports it) |
+| Views | `show_chart`, `show_orderbook`, `show_tickers`, `show_table` (MCP Apps views, versioned `ui://ccxt/<view>.<hash>.html`), and `live_update`, the app-only tool a view on screen polls to stay live (hidden from the model where the host supports it) |
 | Account (stubs) | `get_balance`, `get_orders`, `get_positions`, `get_my_trades`. They return `ACCOUNT_REQUIRED` and never call an exchange. |
 
 - **The list is pinned** by `test/profile.test.ts`, against the table in `DESIGN.md`. A tool added to the local server never appears here unless that list changes.
