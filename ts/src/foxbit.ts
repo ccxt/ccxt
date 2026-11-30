@@ -1490,7 +1490,7 @@ export default class foxbit extends Exchange {
         const deposits = await this.fetchDeposits (code, since, limit, params);
         const allTransactions = this.arrayConcat (withdrawals, deposits);
         const result = this.sortBy (allTransactions, 'timestamp');
-        return result;
+        return this.filterBySinceLimit (result, since, limit, 'timestamp', true) as Transaction[];
     }
 
     /**

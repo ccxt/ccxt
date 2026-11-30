@@ -1996,45 +1996,6 @@
                 "parsedResponse": [
                     {
                         "info": {
-                            "sn": "WTESTBTCDONE0001",
-                            "state": "DONE",
-                            "rejection_reason": null,
-                            "currency_symbol": "btc",
-                            "amount": "0.5",
-                            "fee": "0.0001",
-                            "created_at": "2024-12-10T11:00:00.000Z",
-                            "details_crypto": {
-                                "transaction_id": "0000000000000000000000000000000000000000000000000000000000000003",
-                                "destination_address": "bc1q00000000000000000000000000000000000000",
-                                "network_code": "bitcoin"
-                            }
-                        },
-                        "id": "WTESTBTCDONE0001",
-                        "txid": "0000000000000000000000000000000000000000000000000000000000000003",
-                        "timestamp": 1733828400000,
-                        "datetime": "2024-12-10T11:00:00.000Z",
-                        "network": "BTC",
-                        "address": "bc1q00000000000000000000000000000000000000",
-                        "addressTo": "bc1q00000000000000000000000000000000000000",
-                        "addressFrom": null,
-                        "tag": null,
-                        "tagTo": null,
-                        "tagFrom": null,
-                        "type": "withdrawal",
-                        "amount": 0.5,
-                        "currency": "BTC",
-                        "status": "ok",
-                        "updated": null,
-                        "fee": {
-                            "cost": 0.0001,
-                            "currency": "BTC",
-                            "rate": 0.0002000400080016
-                        },
-                        "comment": null,
-                        "internal": null
-                    },
-                    {
-                        "info": {
                             "sn": "DJD5TMJGK12345",
                             "state": "ACCEPTED",
                             "currency_symbol": "btc",
