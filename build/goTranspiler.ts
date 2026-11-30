@@ -9473,7 +9473,8 @@ const GO_PROVEN_LIST_METHODS = ('ParseOrders ParseTrades ParseTradesHelper Parse
     + 'FilterByOutcomeSinceLimit ParseFundingRateHistories ParseIncomes ParseFundingHistories ParsePredictionTrades ParsePredictionPositions '
     + 'ParseDepositAddresses ParseDepositMethodIds ParsePortfolioDetails ParseOrderBookBidAsk ReduceFeesByCurrency EventsList '
     + 'ParseOrderBookBidsAsks ParseBorrowInterests ParseMarginModifications'
-    + ' ParseWsTrades').split (' ');
+    + ' ParseWsTrades'
+    + ' GetListFromArrayIndex').split (' ');
 function goProvenListMethods (): string[] { return GO_PROVEN_LIST_METHODS; }
 
 const GO_PROVEN_MAP_COLLECTION = ('ParseBalance ParseTickers ParseCurrencies FilterByArrayTickers ParseFundingRate ParseFundingRates '

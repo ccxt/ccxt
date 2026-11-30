@@ -11230,6 +11230,8 @@ CORE_LIST_ARGS['parsePositions'] = Object.assign ({}, CORE_LIST_ARGS['parsePosit
 CORE_LIST_ARGS['parseTransactions'] = Object.assign ({}, CORE_LIST_ARGS['parseTransactions'] ?? {}, { 0: 'IList<object>' });
 // base parseWsTrades: every caller passes a list (toobit List<object>, hitbtc via safeList); hitbtc override only
 CORE_LIST_ARGS['parseWsTrades'] = Object.assign ({}, CORE_LIST_ARGS['parseWsTrades'] ?? {}, { 0: 'IList<object>' });
+// base getListFromArrayIndex: every caller passes a list (ws symbols/timeframes pairs); no override
+CORE_LIST_ARGS['getListFromArrayIndex'] = Object.assign ({}, CORE_LIST_ARGS['getListFromArrayIndex'] ?? {}, { 0: 'IList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }

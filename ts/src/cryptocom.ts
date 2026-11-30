@@ -3422,10 +3422,8 @@ export default class cryptocom extends Exchange {
         for (let i = 0; i < paramsKeys.length; i++) {
             const key: string = this.safeString (paramsKeys, i, '');
             returnString += key;
-            const value = objectDict[key];
-            if (value === 'undefined') {
-                returnString += 'null';
-            } else if (Array.isArray (value)) {
+            const value = this.safeValue (objectDict, key);
+            if (Array.isArray (value)) {
                 for (let j = 0; j < value.length; j++) {
                     const itemString: string = this.safeString (value, j, '');
                     if (itemString !== '') {
@@ -3436,7 +3434,11 @@ export default class cryptocom extends Exchange {
                 }
             } else if (typeof value === 'string') {
                 const valueString: string = this.safeString (objectDict, key, '');
-                returnString += valueString;
+                if (valueString === 'undefined') {
+                    returnString += 'null';
+                } else {
+                    returnString += valueString;
+                }
             } else {
                 returnString += this.json (value);
             }

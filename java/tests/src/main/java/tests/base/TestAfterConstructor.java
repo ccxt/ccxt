@@ -26,14 +26,14 @@ public class TestAfterConstructor extends BaseTest
             Assert("GO_SKIP_START");
             Object rateLimit = exchange.getProperty(exchange, "rateLimit");
             Assert(TestHelpers.isEqual(rateLimit, 10.8));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(tokenBucket, "delay"), 0.001));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(tokenBucket, "refillRate"), TestHelpers.divide(1, rateLimit)));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "delay"), 0.001));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "refillRate"), TestHelpers.divide(1, rateLimit)));
             Assert("GO_SKIP_END");
             // fix decimal/integer issues across langs
-            Assert(exchange.inArray(Helpers.GetValue(tokenBucket, "capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
+            Assert(exchange.inArray(TestHelpers.GetValue(tokenBucket, "capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
             Object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
-            Assert(!TestHelpers.isTrue((TestHelpers.inOp(tokenBucket, "maxCapacity"))) || TestHelpers.isTrue(exchange.inArray(Helpers.GetValue(tokenBucket, "maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000)))));
+            Assert(!TestHelpers.isTrue((TestHelpers.inOp(tokenBucket, "maxCapacity"))) || TestHelpers.isTrue(exchange.inArray(TestHelpers.GetValue(tokenBucket, "maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000)))));
         }
         public void helperTestSandboxState(Exchange exchange, Object... optionalArgs)
         {
@@ -45,13 +45,13 @@ public class TestAfterConstructor extends BaseTest
             if (TestHelpers.isTrue(shouldBeEnabled))
             {
                 Assert(isSandboxModeEnabled);
-                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.org"));
-                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
+                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "api"), "public"), "https://example.org"));
+                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
             } else
             {
                 Assert(!TestHelpers.isTrue(isSandboxModeEnabled));
-                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.com"));
-                Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "test"), "public"), "https://example.org"));
+                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "api"), "public"), "https://example.com"));
+                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "test"), "public"), "https://example.org"));
             }
             Assert("GO_SKIP_END");
         }
@@ -82,7 +82,7 @@ public class TestAfterConstructor extends BaseTest
             //
             // CASE B: when sandbox is enabled
             //
-            Helpers.addElementToObject(Helpers.GetValue(opts, "options"), "sandbox", true);
+            Helpers.addElementToObject(TestHelpers.GetValue(opts, "options"), "sandbox", true);
             var exchange4 = new Exchange(opts);
             helperTestSandboxState(exchange4, true);
             exchange4.setSandboxMode(false);
@@ -107,7 +107,7 @@ public class TestAfterConstructor extends BaseTest
                     put( "BTC/USD", sampleMarket );
                 }} );
             }});
-            Assert(!TestHelpers.isEqual(Helpers.GetValue(exchange2.markets, "BTC/USD"), null));
+            Assert(!TestHelpers.isEqual(TestHelpers.GetValue(exchange2.markets, "BTC/USD"), null));
         }
         public void testAfterConstructor()
         {

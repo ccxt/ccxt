@@ -147,6 +147,16 @@ public class Helpers {
         return false;
     }
 
+    private static int toInt(Object o) {
+        if (o instanceof Integer) return (Integer) o;
+        if (o instanceof Long) return ((Long) o).intValue();
+        if (o instanceof Double) return ((Double) o).intValue();
+        if (o instanceof Float) return ((Float) o).intValue();
+        if (o instanceof BigDecimal) return ((BigDecimal) o).intValue();
+        if (o instanceof String) return Integer.parseInt((String) o);
+        return Integer.parseInt(String.valueOf(o));
+    }
+
     @SuppressWarnings("unchecked")
     public static void addElementToObject(Object target, Object... args) {
         if (target instanceof Map<?, ?> map) {

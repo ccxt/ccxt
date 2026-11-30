@@ -6803,7 +6803,7 @@ export class BaseExchange {
         const newArray = this.toArray (rows);
         const results: string[] = [];
         for (let i = 0; i < newArray.length; i++) {
-            results.push (this.safeString (newArray[i], index));
+            results.push (this.safeString (newArray[i], index, ''));
         }
         return results;
     }

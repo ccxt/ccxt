@@ -65,16 +65,16 @@ public class TestExtend extends BaseTest
         }
         public void tbfeCheckExtended(Object extended, Object hasSub)
         {
-            Assert(TestHelpers.isEqual(Helpers.GetValue(extended, "a"), 2));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(extended, "b"), 0), 3));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(extended, "b"), 1), 4));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(extended, "c"), 0), "test1"), 2));
-            Assert(!TestHelpers.isTrue((TestHelpers.inOp(Helpers.GetValue(Helpers.GetValue(extended, "c"), 0), "test2"))));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(extended, "c"), 0), "test3"), 3));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(extended, "d"), "not_undefined"));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(extended, "e"), null));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(extended, "other1"), "x"));
-            Assert(TestHelpers.isEqual(Helpers.GetValue(extended, "other2"), "y"));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "a"), 2));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(extended, "b"), 0), 3));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(extended, "b"), 1), 4));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(TestHelpers.GetValue(extended, "c"), 0), "test1"), 2));
+            Assert(!TestHelpers.isTrue((TestHelpers.inOp(TestHelpers.GetValue(TestHelpers.GetValue(extended, "c"), 0), "test2"))));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(TestHelpers.GetValue(extended, "c"), 0), "test3"), 3));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "d"), "not_undefined"));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "e"), null));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "other1"), "x"));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "other2"), "y"));
             if (TestHelpers.isTrue(hasSub))
             {
                 Assert(TestHelpers.inOp(extended, "sub"));
