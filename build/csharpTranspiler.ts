@@ -7253,7 +7253,7 @@ export function csharpWsAndIndexGetValue (content: string): string {
         }
         // `ex.options` of a declared exchange (ConcurrentDictionary): TryGetValue reads it atomically
         const opt = /^([A-Za-z_]\w*)\.options$/.exec (r);
-        if ((opt !== null) && (bindingType (opt[1]) === 'BaseExchange') && [ 'string', 'object' ].includes (bindingType (keyMask) ?? '')) {
+        if ((opt !== null) && (bindingType (opt[1]) === 'BaseExchange') && [ 'string', 'string?', 'object' ].includes (bindingType (keyMask) ?? '')) {
             const v = opt[1] + 'Option' + i + '_' + at;
             return `(${r} != null && ${k} != null && ${r}.TryGetValue((string)${k}, out var ${v}) ? ${v} : null)`;
         }
@@ -7306,6 +7306,7 @@ function wsAndIndexGetValueSelfTest (): string[] {
         [ 'array cache int index', '        ccxt.pro.ArrayCache stored = this.orders;\n        for (int i = 0; i < (stored?.Count ?? 0); i++)\n        {\n            object a = getValue(stored, i);\n        }', '(stored != null && i < stored.Count ? stored[i] : null)' ],
         [ 'guarded keys element key', '        List<object> ks = new List<object>(d.Keys);\n        for (int i = 0; i < ks.Count; i++)\n        {\n            object a = getValue(d, (ks != null && i < ks.Count ? ks[i] : null));\n        }', '(d != null && (ks != null && i < ks.Count ? ks[i] : null) != null && d.TryGetValue((string)(ks != null && i < ks.Count ? ks[i] : null), out var dValue8_23) ? dValue8_23 : null)' ],
         [ 'exchange options object key', '        object h = xs[0];\n        object a = getValue(ex.options, h);', '(ex.options != null && h != null && ex.options.TryGetValue((string)h, out var exOption' ],
+        [ 'exchange options string? key', '        string? h = this.safeString(xs, 0);\n        object a = getValue(ex.options, h);', '(ex.options != null && h != null && ex.options.TryGetValue((string)h, out var exOption' ],
         [ 'guarded literal read key', '        object a = getValue(d, (d != null && d.ContainsKey("id") ? d["id"] : null));', 'd.TryGetValue((string)(d != null && d.ContainsKey("id") ? d["id"] : null), out var dValue' ],
         [ 'keys element key', '        List<object> ks = new List<object>(d.Keys);\n        for (int i = 0; i < ks.Count; i++)\n        {\n            object a = getValue(d, ks[i]);\n        }', '(d != null && ks[i] != null && d.ContainsKey((string)ks[i]) ? d[(string)ks[i]] : null)' ],
     ];

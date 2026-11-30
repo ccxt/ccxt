@@ -4868,7 +4868,7 @@ export class BaseExchange {
         // check marketHelperProps
         const sourceExchangeHelpers = this.safeList (sourceExchange.options, 'marketHelperProps', []);
         for (let i = 0; i < sourceExchangeHelpers.length; i++) {
-            const helper = sourceExchangeHelpers[i];
+            const helper: string = this.safeString (sourceExchangeHelpers, i, '');
             if (sourceExchange.options[helper] !== undefined) {
                 this.options[helper] = sourceExchange.options[helper];
             }
