@@ -9882,7 +9882,7 @@ function awaitedCoreBoxType (csharp, declaration) {
         }
         if (node.kind === ts.SyntaxKind.ReturnStatement) {
             found = true;
-            let value = (node.expression === undefined) ? 'null' : csharpTypeOfValue (csharp, node.expression, context);
+            let value = (node.expression === undefined) ? 'null' : (csharpTypeOfValue (csharp, node.expression, context) ?? filterByArrayBoxType (node.expression));
             if (value === undefined && AWAITED_CORE_ARM_WIDENING.has (declaration.name?.text) && node.expression?.kind === ts.SyntaxKind.Identifier) {
                 // the params slot of a handle*AndParams destructuring prints IDictionary (element1ParamsBinding)
                 value = element1ParamsBinding (csharp, resolveReference (csharp, node.expression)) ? CSHARP_ELEMENT_1_TYPE : undefined;
