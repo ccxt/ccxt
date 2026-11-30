@@ -349,7 +349,7 @@ public class TestMain extends BaseTest
             if (Boolean.TRUE.equals(isLoadMarkets))
             {
                 dump(this.addPadding("[INFO] TESTING", 25), name, methodName);
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{true, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{true, new HashMap<String, Object>() {{}}})).join();
                 dump(this.addPadding("[INFO] TESTING DONE", 25), name, methodName);
             }
             if (!java.util.Objects.equals(skipMessage, null) && !java.util.Objects.equals(skipMessage, ""))
@@ -1606,7 +1606,7 @@ public class TestMain extends BaseTest
                 return false;  // this test is only for binance exchange for now
             }
             exchange.returnResponseHeaders = true;
-            Object ticker = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/USDT", new HashMap<String, Object>() {{}}})).join();
+            Object ticker = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/USDT", new HashMap<String, Object>() {{}}})).join();
             Object info = ((Map<String, Object>)ticker).get("info");
             Object headers = Helpers.GetValue(info, "responseHeaders");
             List<Object> headersKeys = TestHelpers.objectKeys(headers);
@@ -3282,12 +3282,12 @@ public class TestMain extends BaseTest
 
             BaseExchange exchange = this.initOfflineExchange("bit2me", false);
             String id = "CCXT";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
             Assert(java.util.Objects.equals(((Map<String, Object>)exchange.options).get("brokerId"), id), "bit2me - brokerId not in options");
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -3296,7 +3296,7 @@ public class TestMain extends BaseTest
             Assert(((String)clientOrderId).startsWith((id + "-")), ((TestHelpers.add("bit2me - clientOrderId: ", clientOrderId) + " does not start with the broker id ") + id));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{
                     put( "clientOrderId", "my-order" );
                 }}})).join();
             } catch(Exception e)
@@ -3326,7 +3326,7 @@ public class TestMain extends BaseTest
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 spotOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3336,7 +3336,7 @@ public class TestMain extends BaseTest
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3344,7 +3344,7 @@ public class TestMain extends BaseTest
             Object swapInverseOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapInverseOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3362,7 +3362,7 @@ public class TestMain extends BaseTest
             Object swapNoSubTypeRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapNoSubTypeRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3375,7 +3375,7 @@ public class TestMain extends BaseTest
             Object swapLinearRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapLinearRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3388,7 +3388,7 @@ public class TestMain extends BaseTest
             Object swapInverseRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapInverseRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3405,7 +3405,7 @@ public class TestMain extends BaseTest
             Object swapAlgoOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", (Double) (0.002), 102000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", (Double) (0.002), 102000.0, new HashMap<String, Object>() {{
                     put( "triggerPrice", 101000 );
                 }}})).join();
             } catch(Exception e)
@@ -3419,7 +3419,7 @@ public class TestMain extends BaseTest
             Object inverseAlgoOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "triggerPrice", 21000 );
                 }}})).join();
             } catch(Exception e)
@@ -3444,7 +3444,7 @@ public class TestMain extends BaseTest
         put( "side", "buy" );
         put( "amount", 1 );
     }}));
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrders", new Object[]{orders, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrders", new Object[]{orders, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 createOrdersRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3470,7 +3470,7 @@ public class TestMain extends BaseTest
             put( "triggerPrice", 21000 );
         }} );
     }}));
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrders", new Object[]{linearConditionalOrders, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrders", new Object[]{linearConditionalOrders, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 linearConditionalBatchNotSupported = (TestHelpers.isInstance(e, NotSupported.class));
@@ -3491,7 +3491,7 @@ public class TestMain extends BaseTest
             put( "triggerPrice", 21000 );
         }} );
     }}));
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrders", new Object[]{inverseConditionalOrders, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrders", new Object[]{inverseConditionalOrders, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 inverseConditionalBatchNotSupported = (TestHelpers.isInstance(e, NotSupported.class));
@@ -3507,7 +3507,7 @@ public class TestMain extends BaseTest
             Object linearFutureOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDT:USDT-261225", "limit", "buy", 1.0, 2000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDT:USDT-261225", "limit", "buy", 1.0, 2000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 linearFutureOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3517,7 +3517,7 @@ public class TestMain extends BaseTest
             Object inverseFutureOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USD:ETH-261225", "limit", "buy", 1.0, 2000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USD:ETH-261225", "limit", "buy", 1.0, 2000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 inverseFutureOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -3528,7 +3528,7 @@ public class TestMain extends BaseTest
             Object optionOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDT:USDT-231229-800-C", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDT:USDT-231229-800-C", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 optionOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
@@ -4014,7 +4014,7 @@ public class TestMain extends BaseTest
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 spotOrderRequest = jsonParse(exchange.last_request_body);
@@ -4027,7 +4027,7 @@ public class TestMain extends BaseTest
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapOrderRequest = jsonParse(exchange.last_request_body);
@@ -4052,11 +4052,11 @@ public class TestMain extends BaseTest
 
             BaseExchange exchange = this.initOfflineExchange("cryptocom", false);
             String id = "CCXT";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4083,7 +4083,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(((Map<String, Object>)exchange.options).get("brokerId"), id), "id not in options");
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4110,7 +4110,7 @@ public class TestMain extends BaseTest
             try
             {
                 // default path: generation 2, the versioned (jwt-signed) endpoints
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/KRW", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/KRW", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4121,7 +4121,7 @@ public class TestMain extends BaseTest
             try
             {
                 // legacy path: generation 1, the hmac-signed endpoints
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/KRW", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/KRW", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "generation", 1 );
                 }}})).join();
             } catch(Exception e)
@@ -4133,7 +4133,7 @@ public class TestMain extends BaseTest
             try
             {
                 // public endpoints carry the partner header as well
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/KRW", new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/KRW", new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4172,7 +4172,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4184,7 +4184,7 @@ public class TestMain extends BaseTest
             request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "builderFeeRate", "0.0002" );
                 }}})).join();
             } catch(Exception e)
@@ -4199,7 +4199,7 @@ public class TestMain extends BaseTest
             request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4208,7 +4208,7 @@ public class TestMain extends BaseTest
             request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "builderId", "999" );
                     put( "builderFeeRate", "0.0003" );
                 }}})).join();
@@ -4245,7 +4245,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (TestHelpers.add("kucoin - key: ", futureKey) + " not in options."));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4255,7 +4255,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for spot orders."));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "uta", true );
                 }}})).join();
             } catch(Exception e)
@@ -4266,7 +4266,7 @@ public class TestMain extends BaseTest
             id = "ccxtfutures";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4274,7 +4274,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for swap orders."));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "uta", true );
                 }}})).join();
             } catch(Exception e)
@@ -4306,7 +4306,7 @@ public class TestMain extends BaseTest
             try
             {
                 ((Map<String, Object>)exchange.options).put("uta", false);
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4315,7 +4315,7 @@ public class TestMain extends BaseTest
             try
             {
                 ((Map<String, Object>)exchange.options).put("uta", true);
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4341,7 +4341,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(((Map<String, Object>)exchange.options).get("broker"), id), (("bitget - id: " + id) + " not in options"));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4365,10 +4365,10 @@ public class TestMain extends BaseTest
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "CCXT";
             Assert(java.util.Objects.equals(((Map<String, Object>)exchange.options).get("broker"), id), (("mexc - id: " + id) + " not in options"));
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4394,7 +4394,7 @@ public class TestMain extends BaseTest
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 spotOrderRequest = jsonParse(exchange.last_request_body);
@@ -4406,7 +4406,7 @@ public class TestMain extends BaseTest
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapOrderRequest = jsonParse(exchange.last_request_body);
@@ -4414,7 +4414,7 @@ public class TestMain extends BaseTest
             Object swapInverseOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapInverseOrderRequest = jsonParse(exchange.last_request_body);
@@ -4443,7 +4443,7 @@ public class TestMain extends BaseTest
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 spotOrderRequest = jsonParse(exchange.last_request_body);
@@ -4455,7 +4455,7 @@ public class TestMain extends BaseTest
             Object stopOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "stopPrice", 30000 );
                 }}})).join();
             } catch(Exception e)
@@ -4484,7 +4484,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(((Map<String, Object>)exchange.options).get("broker"), id), (("bingx - id: " + id) + " not in options"));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4510,7 +4510,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4537,7 +4537,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"LTC/USDT:USDT", "market", "buy", 1.0, (Double) null, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"LTC/USDT:USDT", "market", "buy", 1.0, (Double) null, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4565,7 +4565,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"SOL/USDC:USDC", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"SOL/USDC:USDC", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4600,7 +4600,7 @@ public class TestMain extends BaseTest
             Object clientOrderId = null;
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // buy/sell are GET endpoints, so the label is in the query string, not a JSON body
@@ -4632,7 +4632,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4660,11 +4660,11 @@ public class TestMain extends BaseTest
             BaseExchange exchange = this.initOfflineExchange("woofipro", false);
             exchange.secret = "secretsecretsecretsecretsecretsecretsecrets";
             String id = "CCXT";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4690,7 +4690,7 @@ public class TestMain extends BaseTest
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 spotOrderRequest = jsonParse(exchange.last_request_body);
@@ -4700,7 +4700,7 @@ public class TestMain extends BaseTest
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 swapOrderRequest = jsonParse(exchange.last_request_body);
@@ -4756,10 +4756,10 @@ public class TestMain extends BaseTest
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "CCXT";
             Assert(java.util.Objects.equals(((Map<String, Object>)exchange.options).get("broker"), id), (("paradex - id: " + id) + " not in options"));
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
@@ -4784,7 +4784,7 @@ public class TestMain extends BaseTest
             String id = "10000700011";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4809,7 +4809,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "sell", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "sell", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4847,7 +4847,7 @@ public class TestMain extends BaseTest
                 }};
                 exchange.walletAddress = "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749";
                 exchange.privateKey = "0x7b77bb7b20e92bbb85f2a22b330b896959229a5790e35f2f290922de3fb22ad5";
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"LBTC/USDC", "limit", "sell", (Double) (0.01), 3000.0, parameters})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"LBTC/USDC", "limit", "sell", (Double) (0.01), 3000.0, parameters})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4874,11 +4874,11 @@ public class TestMain extends BaseTest
             BaseExchange exchange = this.initOfflineExchange("modetrade", false);
             exchange.secret = "secretsecretsecretsecretsecretsecretsecrets";
             String id = "CCXTMODE";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4906,7 +4906,7 @@ public class TestMain extends BaseTest
             String id = "1400";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDC", "limit", "buy", 1.0, 5000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDC", "limit", "buy", 1.0, 5000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4932,7 +4932,7 @@ public class TestMain extends BaseTest
             String id = "177321641268789";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
@@ -4959,7 +4959,7 @@ public class TestMain extends BaseTest
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4968,7 +4968,7 @@ public class TestMain extends BaseTest
             Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((TestHelpers.add("weex - newClientOrderId: ", clientOrderId) + " for spot order does not start with id: ") + id));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 request = jsonParse(exchange.last_request_body);
@@ -4990,7 +4990,7 @@ public class TestMain extends BaseTest
             String id = "ccxt";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/BRL", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
+                ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/BRL", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers

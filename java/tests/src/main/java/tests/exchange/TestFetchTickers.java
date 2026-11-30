@@ -46,7 +46,7 @@ public class TestFetchTickers extends BaseTest {
             Object argSymbols = argSymbols3;
         Object argParams = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
         String method = "fetchTickers";
-        Object response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTickers", new Object[]{TestHelpers.toStringListArg(argSymbols), TestHelpers.toMapArg(argParams)})).join();
+        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{TestHelpers.toStringListArg(argSymbols), TestHelpers.toMapArg(argParams)})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
         List<Object> values = TestHelpers.objectValues(response);
         Object checkedSymbol = null;
@@ -68,7 +68,7 @@ public class TestFetchTickers extends BaseTest {
                 String tickerSymbol = (String) ((Map<String, Object>)ticker).get("symbol");
                 if ((!java.util.Objects.equals(tickerSymbol, null)) && TestHelpers.isTrue(TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
                 {
-                    ohlcv = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchOHLCV", new Object[]{tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}}})).join();
+                    ohlcv = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOHLCV", new Object[]{tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}}})).join();
                 }
                 TestSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
             }

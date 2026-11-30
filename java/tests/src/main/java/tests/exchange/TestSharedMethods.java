@@ -520,7 +520,7 @@ public class TestSharedMethods extends BaseTest {
         if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchOrderBook"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchOrderBook"), false)))
         {
             usedMethod = "fetchOrderBook";
-            Object orderbook = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchOrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            Object orderbook = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
             Object bids = exchange.safeList(orderbook, "bids", null);
             Object asks = exchange.safeList(orderbook, "asks", null);
             Object bestBidArray = exchange.safeList(bids, 0, null);
@@ -530,20 +530,20 @@ public class TestSharedMethods extends BaseTest {
         } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBidsAsks"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBidsAsks"), false)))
         {
             usedMethod = "fetchBidsAsks";
-            Object tickers = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchBidsAsks", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+            Object tickers = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchBidsAsks", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
             Object ticker = exchange.safeDict(tickers, symbol, null);
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
         } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTicker"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTicker"), false)))
         {
             usedMethod = "fetchTicker";
-            Object ticker = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTicker", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
+            Object ticker = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTicker", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
         } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTickers"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchTickers"), false)))
         {
             usedMethod = "fetchTickers";
-            Object tickers = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTickers", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+            Object tickers = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
             Object ticker = exchange.safeDict(tickers, symbol, null);
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
@@ -570,7 +570,7 @@ public class TestSharedMethods extends BaseTest {
             String singularFetchName = (String) Helpers.GetValue(methods_singular, i);
             if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, singularFetchName), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, singularFetchName), false)))
             {
-                Object currentOrder = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, singularFetchName, new Object[] { originalId, symbol })).join();
+                Object currentOrder = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, singularFetchName, new Object[] { originalId, symbol })).join();
                 // if there is an id inside the order, it means the order was fetched successfully
                 if (java.util.Objects.equals(Helpers.GetValue(currentOrder, "id"), originalId))
                 {
@@ -589,7 +589,7 @@ public class TestSharedMethods extends BaseTest {
                 String pluralFetchName = (String) Helpers.GetValue(methods_plural, i);
                 if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, pluralFetchName), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, pluralFetchName), false)))
                 {
-                    Object orders = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, pluralFetchName, new Object[] { symbol, sinceTime })).join();
+                    Object orders = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, pluralFetchName, new Object[] { symbol, sinceTime })).join();
                     Boolean found = false;
                     for (var j = 0; j < TestHelpers.getArrayLength(orders); j++)
                     {

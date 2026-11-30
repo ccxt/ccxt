@@ -50,7 +50,7 @@ public class TestWatchTickers extends BaseTest {
             Object startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchTickers", new Object[]{TestHelpers.toStringListArg(argSymbols), new HashMap<String, Object>() {{}}})).join();
+                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchTickers", new Object[]{TestHelpers.toStringListArg(argSymbols), new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
@@ -97,7 +97,7 @@ public class TestWatchTickers extends BaseTest {
                         String tickerSymbol = (String) ((Map<String, Object>)ticker).get("symbol");
                         if ((!java.util.Objects.equals(tickerSymbol, null)) && TestHelpers.isTrue(TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
                         {
-                            ohlcv = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchOHLCV", new Object[]{tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}}})).join();
+                            ohlcv = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOHLCV", new Object[]{tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}}})).join();
                         }
                         TestSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
                     }

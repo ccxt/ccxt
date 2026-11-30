@@ -44,7 +44,7 @@ public class TestWatchOHLCV extends BaseTest {
             Object startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchOHLCV", new Object[]{symbol, TestHelpers.toStringArg(chosenTimeframeKey), TestHelpers.toLongOrNull(since), Long.valueOf(limit), new HashMap<String, Object>() {{}}})).join();
+                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchOHLCV", new Object[]{symbol, TestHelpers.toStringArg(chosenTimeframeKey), TestHelpers.toLongOrNull(since), Long.valueOf(limit), new HashMap<String, Object>() {{}}})).join();
                 if (java.util.Objects.equals(response, null))
                 {
                     throw new RuntimeException((String)(exchange.id + " watch returned undefined response")) ;

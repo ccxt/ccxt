@@ -38,7 +38,7 @@ public class TestWatchTradesForSymbols extends BaseTest {
             Boolean success = true;
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchTradesForSymbols", new Object[]{symbols, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchTradesForSymbols", new Object[]{symbols, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))

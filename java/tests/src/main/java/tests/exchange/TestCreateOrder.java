@@ -49,7 +49,7 @@ public class TestCreateOrder extends BaseTest {
         Boolean isSwapFuture = (java.util.Objects.equals(Helpers.GetValue(market, "swap"), true)) || (java.util.Objects.equals(Helpers.GetValue(market, "future"), true));
         Boolean hasFetchBalance = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBalance"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "fetchBalance"), false));
         Assert(hasFetchBalance, (logPrefix + " does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test..."));
-        Object balance = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchBalance", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Object balance = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchBalance", new Object[]{new HashMap<String, Object>() {{}}})).join();
         Object initialBaseBalance = Helpers.GetValue(Helpers.GetValue(balance, Helpers.GetValue(market, "base")), "free");
         Object initialQuoteBalance = Helpers.GetValue(Helpers.GetValue(balance, Helpers.GetValue(market, "quote")), "free");
         Assert(!java.util.Objects.equals(initialQuoteBalance, null), (TestHelpers.add((logPrefix + " - testing account not have balance of"), Helpers.GetValue(market, "quote")) + " in fetchBalance() which is required to test"));
@@ -228,11 +228,11 @@ public class TestCreateOrder extends BaseTest {
         if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrder"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrder"), false)) && (!java.util.Objects.equals(orderId, null)))
         {
             usedMethod = "cancelOrder";
-            cancelResult = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "cancelOrder", new Object[]{orderId, symbol, new HashMap<String, Object>() {{}}})).join();
+            cancelResult = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "cancelOrder", new Object[]{orderId, symbol, new HashMap<String, Object>() {{}}})).join();
         } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelAllOrders"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelAllOrders"), false)))
         {
             usedMethod = "cancelAllOrders";
-            cancelResult = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "cancelAllOrders", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
+            cancelResult = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "cancelAllOrders", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
         } else if ((!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrders"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "cancelOrders"), false)))
         {
             throw new RuntimeException((String)(logPrefix + " cancelOrders method is not unified yet, coming soon...")) ;
@@ -256,7 +256,7 @@ public class TestCreateOrder extends BaseTest {
         Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
         Object skippedProperties = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
         tcoDebug(exchange, symbol, (String) (TestHelpers.add((TestHelpers.add((TestHelpers.add((((("Executing createOrder " + orderType) + " ") + side) + " "), amount) + " "), price) + " "), exchange.json(parameters))));
-        Object order = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{symbol, orderType, side, (Double) (amount), (Double) (price), TestHelpers.toMapArg(parameters)})).join();
+        Object order = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{symbol, orderType, side, (Double) (amount), (Double) (price), TestHelpers.toMapArg(parameters)})).join();
         try
         {
             TestOrder.testOrder(exchange, skippedProperties, "createOrder", order, symbol, System.currentTimeMillis());

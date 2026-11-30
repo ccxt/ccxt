@@ -43,7 +43,7 @@ public class TestFetchOHLCV extends BaseTest {
             for (var j = 0; j < limitsArray.size(); j++)
             {
                 Object limit = (limitsArray == null || j < 0 || j >= limitsArray.size() ? null : limitsArray.get(j));
-                Object ohlcvs = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchOHLCV", new Object[]{symbol, TestHelpers.toStringArg(chosenTimeframeKey), TestHelpers.toLongOrNull(sinceCurrent), TestHelpers.toLongOrNull(limit), new HashMap<String, Object>() {{}}})).join();
+                Object ohlcvs = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOHLCV", new Object[]{symbol, TestHelpers.toStringArg(chosenTimeframeKey), TestHelpers.toLongOrNull(sinceCurrent), TestHelpers.toLongOrNull(limit), new HashMap<String, Object>() {{}}})).join();
                 // we can't expect array to have values, because requested period might have zero bars for valid reason
                 // TestSharedMethods.AssertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
                 helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, (String) (chosenTimeframeKey), sinceCurrent, limit);

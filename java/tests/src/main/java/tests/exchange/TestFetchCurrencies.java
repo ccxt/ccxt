@@ -24,7 +24,7 @@ public class TestFetchCurrencies extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchCurrencies";
-        Object currencies = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchCurrencies", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Object currencies = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchCurrencies", new Object[]{new HashMap<String, Object>() {{}}})).join();
         // todo: try to invent something to avoid undefined undefined, i.e. maybe move into private and force it to have a value
         long numInactiveCurrencies = 0;
         Object maxInactiveCurrenciesPercentage = exchange.safeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50); // no more than X% currencies should be inactive

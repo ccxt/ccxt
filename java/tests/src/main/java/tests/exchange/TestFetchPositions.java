@@ -1,6 +1,7 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
+import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -24,7 +25,7 @@ public class TestFetchPositions extends BaseTest {
         String method = "fetchPositions";
         Object now = exchange.milliseconds();
         // without symbol
-        Object positions = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchPositions", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
+        Object positions = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchPositions", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, positions, symbol);
         for (var i = 0; i < ((List<?>)positions).size(); i++)
         {
@@ -32,7 +33,7 @@ public class TestFetchPositions extends BaseTest {
         }
         // TestSharedMethods.AssertTimestampOrder (exchange, method, undefined, positions); // currently order of positions does not make sense
         // with symbol
-        Object positionsForSymbol = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchPositions", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+        Object positionsForSymbol = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchPositions", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
         Assert((positionsForSymbol instanceof List), ((((exchange.id + " ") + method) + " must return an array, returned ") + exchange.json(positionsForSymbol)));
         Integer positionsForSymbolLength = ((List<?>)positionsForSymbol).size();
         Assert((positionsForSymbolLength == null || positionsForSymbolLength <= 4), ((((exchange.id + " ") + method) + " positions length for particular symbol should be less than 4, returned ") + exchange.json(positionsForSymbol)));

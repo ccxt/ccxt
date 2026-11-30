@@ -45,7 +45,7 @@ public class TestWatchLiquidations extends BaseTest {
         {
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, method, new Object[] { symbol })).join();
+                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, method, new Object[] { symbol })).join();
                 now = System.currentTimeMillis();
                 Boolean isArray = (response instanceof List);
                 Assert(isArray, "response must be an array");

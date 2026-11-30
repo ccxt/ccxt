@@ -32,7 +32,7 @@ public class TestWatchTicker extends BaseTest {
             Object startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchTicker", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
+                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchTicker", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))

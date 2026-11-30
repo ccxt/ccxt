@@ -1,6 +1,7 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
+import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -21,7 +22,7 @@ public class TestFetchLedgerEntry extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchLedgerEntry";
-        Object items = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLedger", new Object[]{code, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object items = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLedger", new Object[]{code, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         Integer length = ((List<?>)items).size();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, items, code);
         if ((length != null && length > 0))
@@ -30,7 +31,7 @@ public class TestFetchLedgerEntry extends BaseTest {
             Object id = firstItem.get("id");
             if (!java.util.Objects.equals(id, null))
             {
-                Object item = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLedgerEntry", new Object[]{id, (String) null, new HashMap<String, Object>() {{}}})).join();
+                Object item = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLedgerEntry", new Object[]{id, (String) null, new HashMap<String, Object>() {{}}})).join();
                 Object now = exchange.milliseconds();
                 TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, item, code, now);
             }

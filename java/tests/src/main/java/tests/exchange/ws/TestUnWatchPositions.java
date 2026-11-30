@@ -24,7 +24,7 @@ public class TestUnWatchPositions extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         (exchange.sleep(3000)).join();
-        ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "market", "buy", (Double) (0.001), (Double) null, new HashMap<String, Object>() {{}}})).join();
+        ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "market", "buy", (Double) (0.001), (Double) null, new HashMap<String, Object>() {{}}})).join();
             return null;
         });
 
@@ -41,11 +41,11 @@ public class TestUnWatchPositions extends BaseTest {
         try
         {
             // First call uses snapshot
-            positionsSubscription = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            positionsSubscription = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             // trigger a position update
             exchange.spawn(() -> { try { this.createOrderAfterDelay( exchange).join(); } catch(Exception _e) { throw new RuntimeException(_e); } });
             // Second call uses subscription
-            positionsSubscription = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            positionsSubscription = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         } catch(Exception e)
         {
             if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
@@ -86,9 +86,9 @@ public class TestUnWatchPositions extends BaseTest {
         Object resubscribeResponse = null;
         try
         {
-            resubscribeResponse = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            resubscribeResponse = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             exchange.spawn(() -> { try { this.createOrderAfterDelay( exchange).join(); } catch(Exception _e) { throw new RuntimeException(_e); } });
-            resubscribeResponse = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            resubscribeResponse = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         } catch(Exception e)
         {
             if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))

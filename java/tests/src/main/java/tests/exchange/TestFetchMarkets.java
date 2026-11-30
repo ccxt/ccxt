@@ -22,7 +22,7 @@ public class TestFetchMarkets extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchMarkets";
-        Object markets = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchMarkets", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Object markets = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchMarkets", new Object[]{new HashMap<String, Object>() {{}}})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, markets);
         List<Object> marketValues = TestHelpers.objectValues(markets);
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, marketValues);

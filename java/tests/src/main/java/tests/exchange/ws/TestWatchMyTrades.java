@@ -32,7 +32,7 @@ public class TestWatchMyTrades extends BaseTest {
             Object response = new ArrayList<Object>(Arrays.asList());
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchMyTrades", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchMyTrades", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
                 if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))

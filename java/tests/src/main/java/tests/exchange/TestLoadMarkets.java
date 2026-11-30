@@ -24,7 +24,7 @@ public class TestLoadMarkets extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "loadMarkets";
-        Object markets = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+        Object markets = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
         Assert(exchange.isDictionary(exchange.markets), ".markets is not a dict");
         Assert((exchange.symbols instanceof List), ".symbols is not an array");
         Integer symbolsLength = ((List<?>)exchange.symbols).size();

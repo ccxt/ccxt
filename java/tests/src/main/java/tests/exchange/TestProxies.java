@@ -45,7 +45,7 @@ public class TestProxies extends BaseTest {
         String encodedColon = "%3A";
         String encodedSlash = "%2F";
         String ipCheckUrl = (((("https" + encodedColon) + encodedSlash) + encodedSlash) + "api.ipify.org");
-        Object response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
+        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
         Assert(java.util.Objects.equals(response, proxyServerIp), (((TestHelpers.add((((exchange.id + " ") + method) + " test failed. Returned response is "), response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         TestSharedMethods.setProxyOptions(exchange, skippedProperties, (String) (proxyUrl), (String) (httpProxy), (String) (httpsProxy), (String) (socksProxy));
@@ -67,7 +67,7 @@ public class TestProxies extends BaseTest {
         var socksProxy = ((List<Object>) proxyUrlhttpProxyhttpsProxysocksProxyVariable).get(3);
         exchange.httpProxy = (("http://" + proxyServerIp) + ":8911");
         String ipCheckUrl = "https://api.ipify.org/";
-        Object response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
+        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
         Assert(java.util.Objects.equals(response, proxyServerIp), (((TestHelpers.add((((exchange.id + " ") + method) + " test failed. Returned response is "), response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         TestSharedMethods.setProxyOptions(exchange, skippedProperties, (String) (proxyUrl), (String) (httpProxy), (String) (httpsProxy), (String) (socksProxy));
@@ -101,7 +101,7 @@ public class TestProxies extends BaseTest {
                     Boolean exceptionCaught = false;
                     try
                     {
-                        ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetch", new Object[]{"http://example.com"})).join(); // url does not matter, it will not be called
+                        ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetch", new Object[]{"http://example.com"})).join(); // url does not matter, it will not be called
                     } catch(Exception e)
                     {
                         exceptionCaught = true;

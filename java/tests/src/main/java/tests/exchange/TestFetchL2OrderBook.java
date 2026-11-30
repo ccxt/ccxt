@@ -1,6 +1,7 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
+import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -19,7 +20,7 @@ public class TestFetchL2OrderBook extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchL2OrderBook";
-        Object orderBook = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchL2OrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object orderBook = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchL2OrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
         TestOrderBook.testOrderBook(exchange, skippedProperties, method, orderBook, symbol);
         return true;
         });

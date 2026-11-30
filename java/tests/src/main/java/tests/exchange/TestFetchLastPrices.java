@@ -28,10 +28,10 @@ public class TestFetchLastPrices extends BaseTest {
         Object checkedSymbol = null;
         try
         {
-            response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLastPrices", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
+            response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLastPrices", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
         } catch(Exception e)
         {
-            response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLastPrices", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+            response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLastPrices", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
             checkedSymbol = symbol;
         }
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, checkedSymbol);
