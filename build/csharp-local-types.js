@@ -451,6 +451,14 @@ export const CORE_STRING_ARGS = {
     'cancelOrderRequest': [ 1 ],
     // lbank: both callers pass the `string secret` property and the body only measures it
     'convertSecretToPem': [ 0 ],
+    'addKeyInArrayItems': [ 1 ],
+    'getListFromObjectValues': [ 1 ],
+    'filterByArray': [ 1 ],
+    'filterOutByArray': [ 1 ],
+    'filterByArrayPositions': [ 1 ],
+    'filterByArrayTickers': [ 1 ],
+    'filterByArrayADLRanks': [ 1 ],
+    'parseLeverageTiers': [ 2 ],
     // fetchRestOrderBookSafe omitted: TS declares `symbol: any`, so the wrapper and the
     // hand-written WsBridge caller both pass `object` and cannot be narrowed here
 };
@@ -1421,6 +1429,7 @@ export const CSHARP_LOCAL_AWAIT_RETURN_TYPES = {
     'fetchSecurities': 'List<object>',
     'completeRawTopics': 'List<object>',
     'fetchRawTopicsByQueries': 'List<object>',
+    'subscribeWsTickers': 'Dictionary<string, object>',
 };
 // ===== h29-C03: options-cache cores retyped IDictionary (csharpTranspiler VENUE_TYPED_CORES, sole declarations)
 CSHARP_LOCAL_AWAIT_RETURN_TYPES['fetchDydxAccount'] = 'IDictionary<string, object>';
@@ -7861,7 +7870,7 @@ function arrayGuardedListLocalHasNativeUse (csharp, declaration, argumentUse = f
                 && (parent.name?.text === 'length' || (parent.name?.text === 'push' && parent.parent?.kind === ts.SyntaxKind.CallExpression && parent.parent.expression === parent))) {
             return true;
         }
-        if (argumentUse && declaration.type === undefined && arrayGuardedListArgumentOfListParameter (csharp, n)) { return true; }
+        if (argumentUse && (declaration.type === undefined || declaration.type.getText?. () === 'List') && arrayGuardedListArgumentOfListParameter (csharp, n)) { return true; }
     }
     return false;
 }
@@ -7874,7 +7883,7 @@ function arrayGuardedListArgumentOfListParameter (csharp, use) {
     try { declarations = (csharp.getChecker ().getSymbolAtLocation (call.expression.name)?.declarations ?? []).map ((handle) => handle.resolve ()); } catch (e) { return false; }
     return position >= 0 && declarations.length > 0 && declarations.every ((declaration) => declaration.kind === ts.SyntaxKind.MethodDeclaration
         && declaration.parameters[position] !== undefined && declaration.parameters[position].dotDotDotToken === undefined
-        && [ 'any[]', 'List' ].includes (declaration.parameters[position].type?.getText?.()));
+        && [ 'any[]', 'List', 'NullableList' ].includes (declaration.parameters[position].type?.getText?.()));
 }
 function arrayGuardedListWriteType (csharp, declaration, node) {
     if (declaration.initializer?.kind !== ts.SyntaxKind.ArrayLiteralExpression || declaration.parent?.declarations?.length !== 1
@@ -9841,6 +9850,7 @@ export const CSHARP_AWAITED_CORE_RETURNS = {
     'fetchSecurities': 'List<object>',
     'completeRawTopics': 'List<object>',
     'fetchRawTopicsByQueries': 'List<object>',
+    'subscribeWsTickers': 'Dictionary<string, object>',
 };
 // cores whose Dictionary and IDictionary return arms join to the interface (collectionArmWidening)
 const awaitedCoreProofs = new WeakMap ();
@@ -11232,6 +11242,8 @@ CORE_LIST_ARGS['parseTransactions'] = Object.assign ({}, CORE_LIST_ARGS['parseTr
 CORE_LIST_ARGS['parseWsTrades'] = Object.assign ({}, CORE_LIST_ARGS['parseWsTrades'] ?? {}, { 0: 'IList<object>' });
 // base getListFromArrayIndex: every caller passes a list (ws symbols/timeframes pairs); no override
 CORE_LIST_ARGS['getListFromArrayIndex'] = Object.assign ({}, CORE_LIST_ARGS['getListFromArrayIndex'] ?? {}, { 0: 'IList<object>' });
+// base parseOHLCVs: every caller passes a list (btcturk override only)
+CORE_LIST_ARGS['parseOHLCVs'] = Object.assign ({}, CORE_LIST_ARGS['parseOHLCVs'] ?? {}, { 0: 'IList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }

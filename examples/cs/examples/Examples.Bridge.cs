@@ -20,7 +20,6 @@ partial class Examples
     public string decimalToPrecision(object a, object b, object c = null, object d = null, object e = null) => Exchange.DecimalToPrecision(a, b, c, d, e);
     public virtual string numberToString(object number) => Exchange.NumberToString(number);
     public static Task<List<object>> promiseAll(object a) => ccxt.Exchange.PromiseAll(a);
-    public static object getValue(object a, object b) => Exchange.GetValue(a, b);
 
     public static bool inOp(object a, object b) => Exchange.InOp(a, b);
     // typed twin mirroring Exchange.TranspileHelpers.cs (S58): Dictionary<string, object> + string

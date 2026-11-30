@@ -1192,7 +1192,7 @@ const CORE_DICT_ARGS: Record<string, number[]> = {
 const CORE_IDICT_ARGS: Record<string, number[]> = {
     'getOrderAmount': [ 0 ], 'internalFetchTransfers': [ 1 ], 'mergeBalanceAccount': [ 0 ], 'parseCancelOrders': [ 0 ], 'parseFundingRateWs': [ 0 ], 'parseLedgerEntry': [ 0 ], 'parseOutcomeMarket': [ 0 ],
     'parsePosition': [ 0 ], 'parsePredictionOpenInterest': [ 0 ], 'parseTransaction': [ 0 ], 'parseTransfer': [ 1 ], 'parseTransfers': [ 1 ], 'parseWsFundingRate': [ 0 ], 'parseWsUtaOrder': [ 0 ],
-    'parseWsUtaPosition': [ 0 ], 'parseWsUtaTicker': [ 0 ], 'parseWsUtaTrade': [ 0 ], 'removeKeysFromDict': [ 0 ], 'invertFlatStringDictionary': [ 0 ],
+    'parseWsUtaPosition': [ 0 ], 'parseWsUtaTicker': [ 0 ], 'parseWsUtaTrade': [ 0 ], 'removeKeysFromDict': [ 0 ], 'invertFlatStringDictionary': [ 0 ], 'addKeyInArrayItems': [ 0 ],
 };
 // collection helpers whose every return site yields a list or null (a return-site census); the declaration is retyped and typeCollectionReturns() normalizes `return <own param>;` ...
 const COLLECTION_RETURN_METHODS: string[] = [

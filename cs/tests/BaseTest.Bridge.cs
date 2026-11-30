@@ -84,7 +84,46 @@ public partial class BaseTest
     public string decimalToPrecision(object a, object b, object c = null, object d = null, object e = null) => Exchange.DecimalToPrecision(a, b, c, d, e);
     public virtual string numberToString(object number) => Exchange.NumberToString(number);
     public static Task<List<object>> promiseAll(object a) => ccxt.Exchange.PromiseAll(a);
-    public static object getValue(object a, object b) => Exchange.GetValue((a is ValueType || (a is System.Collections.IList && !(a is IList<object>))) ? toComparable(a) : a, b);
+    public static object getValue(object a, object b) => testGetValue((a is ValueType || (a is System.Collections.IList && !(a is IList<object>))) ? toComparable(a) : a, b);
+
+    private static object testGetValue(object value2, object key)
+    {
+        if (value2 == null || key == null)
+        {
+            return null;
+        }
+        if (value2 is string str)
+        {
+            return (str[Convert.ToInt32(key)]).ToString();
+        }
+        object value = (value2.GetType().IsArray && !(value2 is IList<object>)) ? new List<object>((object[])value2) : value2;
+        if (value is IDictionary<string, object> dictValue)
+        {
+            return dictValue.ContainsKey((string)key) ? dictValue[(string)key] : null;
+        }
+        if (value2 is System.Collections.IDictionary)
+        {
+            IDictionary<string, object> dict = Exchange.ConvertToDictionaryOfStringObject(value2);
+            var strKey = key.ToString();
+            return dict.ContainsKey(strKey) ? dict[strKey] : null;
+        }
+        if (value is IList<object> list)
+        {
+            int parsed = Convert.ToInt32(key);
+            return (parsed >= 0 && parsed < list.Count) ? list[parsed] : null;
+        }
+        if (value is System.Collections.IList genericList && !(value is System.Collections.IDictionary) && !(value is string))
+        {
+            int parsed = Convert.ToInt32(key);
+            return (parsed >= 0 && parsed < genericList.Count) ? genericList[parsed] : null;
+        }
+        if (key is string propKey)
+        {
+            var prop = value.GetType().GetProperty(propKey);
+            return prop?.GetValue(value2, null);
+        }
+        return null;
+    }
 
     // struct-aware compare seam (test harness only): a unified struct (Ticker, Order, ...) or a
     // collection of them becomes the plain dict/list the fixtures hold; anything else passes through
