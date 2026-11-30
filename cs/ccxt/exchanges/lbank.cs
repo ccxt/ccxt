@@ -3421,21 +3421,18 @@ public partial class lbank : Exchange
             if (signatureMethod == "RSA")
             {
                 bool? cacheSecretAsPem = this.safeBool(this.options, "cacheSecretAsPem", true);
+                string? cachedPem = this.safeString(this.options, "pem");
                 string? pem = null;
-                if ((cacheSecretAsPem == true))
+                if ((cacheSecretAsPem == true) && ((cachedPem != null)))
                 {
-                    string? cachedPem = this.safeString(this.options, "pem");
-                    if ((cachedPem == null))
-                    {
-                        pem = this.convertSecretToPem(this.secret);
-                        this.options["pem"] = pem;
-                    } else
-                    {
-                        pem = cachedPem;
-                    }
+                    pem = cachedPem;
                 } else
                 {
                     pem = this.convertSecretToPem(this.secret);
+                    if ((cacheSecretAsPem == true))
+                    {
+                        this.options["pem"] = pem;
+                    }
                 }
                 sign = rsa(uppercaseHash, pem, sha256);
             } else if (signatureMethod == "HmacSHA256")
@@ -3467,14 +3464,14 @@ public partial class lbank : Exchange
 
     public virtual string? convertSecretToPem(string secret)
     {
-        int secretLength = ((secret?.Length ?? 0) - 0);
+        int secretLength = (secret.Length - 0);
         Int64? fullLines = this.parseToInt(((double)secretLength / 64));
         string pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for (int i = 0; i <= fullLines.GetValueOrDefault(); i++)
         {
             Int64 start = (i * 64L);
             Int64 end = this.sum(start, 64);
-            pem = pem + (((this.secret == null) ? null : this.secret[(int)(start < 0 ? this.secret.Length + start : start)..Math.Min((int)(end < 0 ? this.secret.Length + end : end), this.secret.Length)]) + "\n"); // eslint-disable-line
+            pem = pem + (((secret == null) ? null : secret[(int)(start < 0 ? secret.Length + start : start)..Math.Min((int)(end < 0 ? secret.Length + end : end), secret.Length)]) + "\n"); // eslint-disable-line
         }
         return (pem + "-----END PRIVATE KEY-----");
     }
