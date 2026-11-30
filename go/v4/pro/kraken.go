@@ -1775,7 +1775,9 @@ func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		subscription = this.SafeDict(client.SubscriptionsSnapshot(), authenticated)
+
+		ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(this.SafeDict(client.SubscriptionsSnapshot(), authenticated), "token")}
+		return nil
 	}
 
 	ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(subscription, "token")}

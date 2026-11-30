@@ -1094,17 +1094,19 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 						}
 					}
 					// update the reference
+					var orderUpdates map[string]any = map[string]any{}
 					for i := 0; i < len(keys); i++ {
 						var key string = keys[i]
-						if !ccxt.IsEqual(order[key], nil) {
-							ccxt.AddElementToObject(previousOrder, key, order[key])
+						if order[key] != nil {
+							orderUpdates[key] = order[key]
 						}
 					}
 					// update the newUpdates count
 					if this.Orders == nil {
 						return
 					}
-					orders.Append(previousOrder)
+					var updatedOrder map[string]any = this.Extend(previousOrder, orderUpdates)
+					orders.Append(updatedOrder)
 					client.Resolve(orders, messageHash)
 				}
 			}

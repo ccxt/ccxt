@@ -10054,7 +10054,7 @@ func (this *Okx) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], op
 	} else {
 		selectedAccount = GetValue(accounts, 0)
 	}
-	var mainAccount any = GetValue(selectedAccount, "info")
+	var mainAccount map[string]any = this.Extend(map[string]any{}, this.SafeDict(selectedAccount, "info"))
 	var posMode *string = this.SafeString(mainAccount, "posMode") // long_short_mode, net_mode
 	var isHedged bool = (posMode != nil && *posMode == "long_short_mode")
 
@@ -11755,7 +11755,7 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 	var depositWithdrawFees map[string]any = map[string]any{}
 	var codesValue []any = this.MarketCodes(codes)
 	for i := 0; i < GetArrayLength(response); i++ {
-		var feeInfo any = GetValue(response, i)
+		var feeInfo map[string]any = this.Extend(map[string]any{}, this.SafeDict(response, i))
 		var currencyId *string = this.SafeString(feeInfo, "ccy")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		if (code != nil) && ((codesValue == nil) || (this.InArray(code, codesValue))) {

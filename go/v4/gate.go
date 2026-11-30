@@ -4557,7 +4557,7 @@ func (this *Gate) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
 	return nil
 }
-func (this *Gate) ParseBalanceHelper(entry any) map[string]any {
+func (this *Gate) ParseBalanceHelper(entry map[string]any) map[string]any {
 	var account map[string]any = this.Account()
 	account["used"] = this.SafeString2(entry, "freeze", "locked")
 	account["free"] = this.SafeString(entry, "available")
@@ -4905,7 +4905,7 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 		data = flatBalances
 	}
 	for i := 0; i < GetArrayLength(data); i++ {
-		var entry any = GetValue(data, i)
+		var entry map[string]any = this.Extend(map[string]any{}, this.SafeDict(data, i))
 		if isolated {
 			var base map[string]any = this.SafeDictMap(entry, "base", map[string]any{})
 			var quote map[string]any = this.SafeDictMap(entry, "quote", map[string]any{})

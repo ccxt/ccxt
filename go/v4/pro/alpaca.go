@@ -751,7 +751,7 @@ func (this *Alpaca) HandleMyTrade(client ccxt.ClientInterface, message map[strin
 		myTrades = ccxt.NewArrayCacheBySymbolById(limit)
 	}
 	var trade any = this.ParseMyTrade(rawOrder)
-	if ccxt.IsEqual(trade, nil) {
+	if trade == nil {
 		return
 	}
 	myTrades.Append(trade)

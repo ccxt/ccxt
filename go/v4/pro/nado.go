@@ -531,7 +531,7 @@ func (this *Nado) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 		panic(r1.Err)
 	}
 	result, _ := r1.Value.([]any)
-	var stored any = ccxt.GetValue(result, 2)
+	var stored any = result[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(stored).GetLimit(market["symbol"], limit)
@@ -594,10 +594,10 @@ func (this *Nado) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	resultSymbolresultTimeframestoredVariable := r1.Value
-	resultSymbol := ccxt.GetValue(resultSymbolresultTimeframestoredVariable, 0)
-	resultTimeframe := ccxt.GetValue(resultSymbolresultTimeframestoredVariable, 1)
-	stored := ccxt.GetValue(resultSymbolresultTimeframestoredVariable, 2)
+	resultSymbolresultTimeframestoredVariable, _ := r1.Value.([]any)
+	resultSymbol := resultSymbolresultTimeframestoredVariable[0]
+	resultTimeframe := resultSymbolresultTimeframestoredVariable[1]
+	stored := resultSymbolresultTimeframestoredVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(stored).GetLimit(resultSymbol, limit)
@@ -2826,12 +2826,11 @@ func (this *Nado) HandleUnsubscription(client ccxt.ClientInterface, message map[
 	var subscriptions []string = client.SubscriptionKeys()
 	for i := 0; i < len(subscriptions); i++ {
 		var unsubscribeHash string = subscriptions[i]
-		var subscription map[string]any = client.SubscriptionDict(unsubscribeHash)
-		var subscriptionId *string = this.SafeString(subscription, "id")
+		var subscriptionId *string = this.SafeString(this.SafeDict(client.SubscriptionsSnapshot(), unsubscribeHash), "id")
 		if subscriptionId != id && (subscriptionId == nil || id == nil || *subscriptionId != *id) {
 			continue
 		}
-		var messageHash *string = this.SafeString(subscription, "messageHash")
+		var messageHash *string = this.SafeString(this.SafeDict(client.SubscriptionsSnapshot(), unsubscribeHash), "messageHash")
 		if messageHash != nil {
 			this.CleanUnsubscription(ccxt.AsClient(client), messageHash, unsubscribeHash)
 			this.HandleUnsubscriptionCache(*messageHash)

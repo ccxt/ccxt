@@ -1206,7 +1206,9 @@ func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 	// the object keeps its identity and deltas that arrived while the
 	// snapshot was in flight are not overwritten; the free/used/total
 	// aggregates are rebuilt from the merged currencies by safeBalance
-	var reserved []string = []string{"info", "timestamp", "datetime", "free", "used", "total"}
+	_, has1 := this.Balance["info"]
+	var hadInfo bool = has1
+	var reserved []string = []string{"timestamp", "datetime", "free", "used", "total"}
 	var keys []string = nil
 	if response != nil {
 		keys = make([]string, 0, len(response))
@@ -1223,8 +1225,7 @@ func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 			this.Balance[key] = ccxt.GetValue(response, key)
 		}
 	}
-	if _, ok := this.Balance["info"]; !ok {
-		this.Balance["info"] = ccxt.GetValue(response, "info")
+	if !hadInfo {
 		var snapshotTimestamp *int64 = this.SafeInteger(response, "timestamp")
 		if snapshotTimestamp != nil {
 			if snapshotTimestamp != nil {

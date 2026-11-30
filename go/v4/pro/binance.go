@@ -4705,14 +4705,14 @@ func (this *Binance) HandleBalanceWs(client ccxt.ClientInterface, message map[st
 	//
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	if ccxt.IsArray(message["result"]) {
+	var result, _ = message["result"].(map[string]any)
+	if result == nil {
 		// account.balance
 		var rawBalance []any = this.SafeListSlice(message, "result", []any{})
 		client.Resolve(this.ParseBalanceList(rawBalance), messageHash)
 		return
 	}
 	// account.status
-	var result, _ = message["result"].(map[string]any)
 	var assets []any = this.SafeListSlice(result, "assets", []any{})
 	client.Resolve(this.ParseBalanceList(assets), messageHash)
 }

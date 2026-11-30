@@ -1211,10 +1211,10 @@ func (this *Deribit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	symboltimeframecandlesVariable := r.Value
-	symbol := ccxt.GetValue(symboltimeframecandlesVariable, 0)
-	timeframe := ccxt.GetValue(symboltimeframecandlesVariable, 1)
-	candles := ccxt.GetValue(symboltimeframecandlesVariable, 2)
+	symboltimeframecandlesVariable, _ := r.Value.([]any)
+	symbol := symboltimeframecandlesVariable[0]
+	timeframe := symboltimeframecandlesVariable[1]
+	candles := symboltimeframecandlesVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(candles).GetLimit(symbol, limit)

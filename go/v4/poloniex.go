@@ -3517,39 +3517,39 @@ func (this *Poloniex) ParseBalanceList(response any) map[string]any {
 		"timestamp": nil,
 		"datetime":  nil,
 	}
-	// for swap
-	if _, isArr := response.([]any); !isArr {
-		var ts *int64 = this.SafeInteger(response, "uTime")
-		result["timestamp"] = ts
-		result["datetime"] = this.Iso8601(ts)
-		var details []any = SafeListTyped(response, "details")
-		for i := 0; i < len(details); i++ {
-			var balance, _ = details[i].(map[string]any)
-			var currencyId *string = this.SafeString(balance, "ccy")
-			var code *string = this.SafeCurrencyCode(currencyId)
-			var account map[string]any = this.Account()
-			account["total"] = this.SafeString(balance, "avail")
-			account["used"] = this.SafeString(balance, "im")
-			if code != nil {
-				result[*code] = account
+	// for spot
+	if responseList, isArr := response.([]any); isArr {
+		for i := 0; i < len(responseList); i++ {
+			var account map[string]any = SafeMapTyped(response, i)
+			var balances []any = SafeListTyped(account, "balances")
+			for j := 0; j < len(balances); j++ {
+				var balance, _ = balances[j].(map[string]any)
+				var currencyId *string = this.SafeString(balance, "currency")
+				var code *string = this.SafeCurrencyCode(currencyId)
+				var newAccount map[string]any = this.Account()
+				newAccount["free"] = this.SafeString(balance, "available")
+				newAccount["used"] = this.SafeString(balance, "hold")
+				if code != nil {
+					result[*code] = newAccount
+				}
 			}
 		}
 		return this.SafeBalance(result).(map[string]any)
 	}
-	// for spot
-	for i := 0; i < GetArrayLength(response); i++ {
-		var account map[string]any = SafeMapTyped(response, i)
-		var balances []any = SafeListTyped(account, "balances")
-		for j := 0; j < len(balances); j++ {
-			var balance, _ = balances[j].(map[string]any)
-			var currencyId *string = this.SafeString(balance, "currency")
-			var code *string = this.SafeCurrencyCode(currencyId)
-			var newAccount map[string]any = this.Account()
-			newAccount["free"] = this.SafeString(balance, "available")
-			newAccount["used"] = this.SafeString(balance, "hold")
-			if code != nil {
-				result[*code] = newAccount
-			}
+	// for swap
+	var ts *int64 = this.SafeInteger(response, "uTime")
+	result["timestamp"] = ts
+	result["datetime"] = this.Iso8601(ts)
+	var details []any = SafeListTyped(response, "details")
+	for i := 0; i < len(details); i++ {
+		var balance, _ = details[i].(map[string]any)
+		var currencyId *string = this.SafeString(balance, "ccy")
+		var code *string = this.SafeCurrencyCode(currencyId)
+		var account map[string]any = this.Account()
+		account["total"] = this.SafeString(balance, "avail")
+		account["used"] = this.SafeString(balance, "im")
+		if code != nil {
+			result[*code] = account
 		}
 	}
 	return this.SafeBalance(result).(map[string]any)

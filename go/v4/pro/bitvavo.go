@@ -1178,7 +1178,9 @@ func (this *Bitvavo) HandleOrderBook(client ccxt.ClientInterface, message map[st
 		var flagKey string = "watchingOrderBookSnapshot@" + *this.SafeString(message, "market", "")
 		var watchingOrderBookSnapshot *bool = this.SafeBool(subscription, flagKey)
 		if watchingOrderBookSnapshot == nil {
-			subscription[flagKey] = true
+			var flagged map[string]any = map[string]any{}
+			flagged[flagKey] = true
+			subscription = this.Extend(subscription, flagged)
 			client.SubscriptionSet(messageHash, subscription)
 			var options, _ = this.Options["watchOrderBookSnapshot"].(map[string]any)
 			var delay *int64 = this.SafeInteger(options, "delay", this.RateLimit)

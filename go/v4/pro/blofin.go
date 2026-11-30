@@ -1090,8 +1090,8 @@ func (this *Blofin) watchOrdersForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Or
 		} else {
 			// updated orders move to the end of the shared cache, so the newest entries across all
 			// symbols are exactly this read's updates; take them before filtering by symbol
-			var newCount any = ccxt.ToGetsLimit(orders).GetLimit(nil, nil)
-			if ccxt.IsEqual(newCount, 0) {
+			var newCount *int64 = ccxt.ToGetsLimit(orders).GetLimit(nil, nil)
+			if newCount != nil && *newCount == 0 {
 				// another watcher already took the count, and a limit of 0 would return the whole cache
 				newest = []any{}
 			} else {

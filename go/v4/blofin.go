@@ -3110,7 +3110,7 @@ func (this *Blofin) NetworkCodeToChainId(networkCode string, optionalArgs ...any
 	}
 	return unifiedCode
 }
-func (this *Blofin) ChainIdToNetworkCode(chainId *string) any {
+func (this *Blofin) ChainIdToNetworkCode(chainId *string) *string {
 	// live history rows and the currencies registry carry display-name
 	// chain ids like Tron with a parenthesized TRC20 suffix (verified
 	// live 2026-09-15), while the doc examples still show short forms -
@@ -3227,11 +3227,11 @@ func (this *Blofin) ParseCurrency(chains any) map[string]any {
 	for i := 0; i < chainsLength; i++ {
 		var chain map[string]any = SafeMapTyped(chains, i)
 		var networkId *string = this.SafeString(chain, "chain")
-		var networkCode any = this.ChainIdToNetworkCode(networkId)
+		var networkCode *string = this.ChainIdToNetworkCode(networkId)
 		if networkCode == nil {
 			continue
 		}
-		AddElementToObject(networks, networkCode, map[string]any{
+		networks[*networkCode] = map[string]any{
 			"id":        networkId,
 			"network":   networkCode,
 			"active":    nil,
@@ -3250,7 +3250,7 @@ func (this *Blofin) ParseCurrency(chains any) map[string]any {
 				},
 			},
 			"info": chain,
-		})
+		}
 	}
 	return this.SafeCurrencyStructure(map[string]any{
 		"info":      chains,
@@ -3437,11 +3437,11 @@ func (this *Blofin) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 	var networkFees map[string]any = map[string]any{}
 	for i := 0; i < chainsLength; i++ {
 		var chain map[string]any = SafeMapTyped(fee, i)
-		var networkCode any = this.ChainIdToNetworkCode(this.SafeString(chain, "chain"))
+		var networkCode *string = this.ChainIdToNetworkCode(this.SafeString(chain, "chain"))
 		if networkCode == nil {
 			continue
 		}
-		AddElementToObject(networkFees, networkCode, map[string]any{
+		networkFees[*networkCode] = map[string]any{
 			"withdraw": map[string]any{
 				"fee":        this.SafeNumber(chain, "withdrawFee"),
 				"percentage": false,
@@ -3450,7 +3450,7 @@ func (this *Blofin) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 				"fee":        nil,
 				"percentage": nil,
 			},
-		})
+		}
 	}
 	result["networks"] = networkFees
 	if chainsLength == 1 {
@@ -3863,7 +3863,7 @@ func (this *Blofin) ParseTransaction(transaction map[string]any, optionalArgs ..
 	// amount is NET of the fee: a 30 USDT withdrawal-apply lands as
 	// amount 29 + fee 1
 	var networkId *string = this.SafeString(transaction, "chain")
-	var networkCode any = this.ChainIdToNetworkCode(networkId)
+	var networkCode *string = this.ChainIdToNetworkCode(networkId)
 	var txid *string = this.SafeString(transaction, "txId")
 	var timestamp *int64 = this.SafeInteger(transaction, "ts")
 	var feeCurrencyId *string = this.SafeString(transaction, "feeCurrency")

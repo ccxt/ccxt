@@ -3104,7 +3104,7 @@ func (this *Htx) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker 
 	var ask *string = nil
 	var askVolume *string = nil
 	if _, ok := ticker["bid"]; ok {
-		if IsArray(ticker["bid"]) {
+		if _, isArr := ticker["bid"].([]any); isArr {
 			bid = this.SafeString(ticker["bid"], 0)
 			bidVolume = this.SafeString(ticker["bid"], 1)
 		} else {
@@ -3113,7 +3113,7 @@ func (this *Htx) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker 
 		}
 	}
 	if _, ok := ticker["ask"]; ok {
-		if IsArray(ticker["ask"]) {
+		if _, isArr := ticker["ask"].([]any); isArr {
 			ask = this.SafeString(ticker["ask"], 0)
 			askVolume = this.SafeString(ticker["ask"], 1)
 		} else {

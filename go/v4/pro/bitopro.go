@@ -54,19 +54,19 @@ func (this *Bitopro) Describe() map[string]any {
 		},
 	})
 }
-func (this *Bitopro) WatchPublicAsync(path string, messageHash string, marketId any) <-chan ccxt.AsyncResult[any] {
+func (this *Bitopro) WatchPublicAsync(path string, messageHash string, marketId string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchPublicBody(ch, path, messageHash, marketId)
 	return ch
 }
-func (this *Bitopro) watchPublicBody(ch chan ccxt.AsyncResult[any], path string, messageHash string, marketId any) any {
+func (this *Bitopro) watchPublicBody(ch chan ccxt.AsyncResult[any], path string, messageHash string, marketId string) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var wsUrl *string = this.SafeString(this.Urls["ws"], "public")
 	if wsUrl == nil {
 		panic(ccxt.ExchangeError(this.Id + " watchPublic() has no public websocket url"))
 	}
-	var url *string = ccxt.SafeStringPtr(ccxt.Add(*wsUrl+"/"+path+"/", marketId))
+	var url string = *wsUrl + "/" + path + "/" + marketId
 
 	r := <-this.Watch(url, messageHash, nil, messageHash)
 	if r.Err != nil {
@@ -110,20 +110,21 @@ func (this *Bitopro) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(&symbol)
-	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
+	var symbolValue string = market.Symbol
 	var messageHash string = "ORDER_BOOK" + ":" + symbolValue
-	var marketIdValue *string = this.SafeString(market, "id", "")
-	var endPart any = nil
-	if limit == nil {
-		endPart = marketIdValue
-	} else {
-		if endPartPiece := this.NumberToString(limit); endPartPiece != nil {
-			endPart = *marketIdValue + ":" + *endPartPiece
-		} else {
-			endPart = nil
+	var marketIdValue string = ""
+	if market.Id != nil {
+		marketIdValue = *market.Id
+	}
+	var limitSuffix string = ""
+	if limit != nil {
+		var limitString *string = this.NumberToString(limit)
+		if limitString != nil {
+			limitSuffix = ":" + *limitString
 		}
 	}
+	var endPart string = marketIdValue + limitSuffix
 
 	r1 := <-this.WatchPublicAsync("order-books", messageHash, endPart)
 	if r1.Err != nil {
@@ -205,11 +206,15 @@ func (this *Bitopro) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(&symbol)
-	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
+	var symbolValue string = market.Symbol
 	var messageHash string = "TRADE" + ":" + symbolValue
+	var marketIdValue string = ""
+	if market.Id != nil {
+		marketIdValue = *market.Id
+	}
 
-	r1 := <-this.WatchPublicAsync("trades", messageHash, market["id"])
+	r1 := <-this.WatchPublicAsync("trades", messageHash, marketIdValue)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -448,7 +453,7 @@ func (this *Bitopro) ParseWsTrade(trade any, optionalArgs ...any) map[string]any
 			takerOrMaker = &takerOrMakerStr2
 		}
 	}
-	var literal34731 map[string]any = map[string]any{
+	var literal35031 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"order":        orderId,
@@ -464,9 +469,9 @@ func (this *Bitopro) ParseWsTrade(trade any, optionalArgs ...any) map[string]any
 		"fee":          fee,
 	}
 	if takerOrMaker != nil {
-		literal34731["takerOrMaker"] = *takerOrMaker
+		literal35031["takerOrMaker"] = *takerOrMaker
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal34731, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal35031, marketResolved))
 }
 
 /**
@@ -495,11 +500,15 @@ func (this *Bitopro) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(&symbol)
-	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
+	var symbolValue string = market.Symbol
 	var messageHash string = "TICKER" + ":" + symbolValue
+	var marketIdValue string = ""
+	if market.Id != nil {
+		marketIdValue = *market.Id
+	}
 
-	r1 := <-this.WatchPublicAsync("tickers", messageHash, market["id"])
+	r1 := <-this.WatchPublicAsync("tickers", messageHash, marketIdValue)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}

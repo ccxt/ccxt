@@ -1650,9 +1650,10 @@ func (this *Dydx) RetrieveCredentials() any {
 		var signature any = this.SignOnboardingAction()
 		credentials = this.RetrieveDydxCredentials(this.HashMessage(this.Base16ToBinary(*this.SafeString(signature, "r", "") + *this.SafeString(signature, "s", ""))))
 	}
+	var derived map[string]any = this.Extend(map[string]any{}, credentials)
 	credentials = map[string]any{
-		"privateKey": this.BinaryToBase16(GetValue(credentials, "privateKey")),
-		"publicKey":  this.BinaryToBase16(GetValue(credentials, "publicKey")),
+		"privateKey": this.BinaryToBase16(derived["privateKey"]),
+		"publicKey":  this.BinaryToBase16(derived["publicKey"]),
 	}
 	this.Options["dydxCredentials"] = credentials
 	return this.SafeDict(this.Options, "dydxCredentials", map[string]any{})

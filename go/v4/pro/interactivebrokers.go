@@ -1047,14 +1047,14 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	var bars []any = []any{}
 	var lastHistoryTimestamp *int64 = nil
 	for i := 0; i < len(data); i++ {
-		var parsed any = ccxt.OHLCVToList(this.ParseOHLCV(data[i], market))
+		var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(data[i], market))
 		if this.SafeInteger(parsed, 0) == nil {
 			continue
 		}
 		var timestamp int64 = *this.SafeInteger(parsed, 0, 0)
 		if timestamp < 100000000000 {
 			timestamp = timestamp * 1000 // seconds
-			ccxt.AddElementToObject(parsed, 0, timestamp)
+			parsed = []any{timestamp, this.SafeNumber(parsed, 1), this.SafeNumber(parsed, 2), this.SafeNumber(parsed, 3), this.SafeNumber(parsed, 4), this.SafeNumber(parsed, 5)}
 		}
 		bars = append(bars, parsed)
 		if lastHistoryTimestamp == nil {

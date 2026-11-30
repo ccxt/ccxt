@@ -2608,7 +2608,7 @@ func (this *BaseExchange) SetMarketsFromExchange(sourceExchange *BaseExchange) a
 		panic(ArgumentsRequired(this.Id + " shareMarkets() can only share markets with exchanges of the same type (got " + sourceExchange.Id + ")"))
 	}
 	// Validate that source exchange has loaded markets
-	if (IsEqual(sourceExchange.Markets, nil)) || (IsEqual(sourceExchange.Markets, nil)) {
+	if sourceExchange.Markets == nil {
 		panic(ExchangeError("setMarketsFromExchange() source exchange must have loaded markets first. Can call by using loadMarkets function"))
 	}
 	// Set all market-related data
@@ -3261,7 +3261,7 @@ func (this *BaseExchange) FindNearestCeiling(arr []int64, providedValue int64) a
 	}
 	return nil
 }
-func (this *BaseExchange) AddKeyInArrayItems(obj any, keyName any) any {
+func (this *BaseExchange) AddKeyInArrayItems(obj any, keyName string) any {
 	var result []any = []any{}
 	var objDict map[string]any = this.Extend(map[string]any{}, obj)
 	var keys []string = nil
@@ -3278,7 +3278,7 @@ func (this *BaseExchange) AddKeyInArrayItems(obj any, keyName any) any {
 			continue
 		}
 		var itemWithKey map[string]any = this.Extend(map[string]any{}, item)
-		AddElementToObject(itemWithKey, keyName, key)
+		itemWithKey[keyName] = key
 		result = append(result, itemWithKey)
 	}
 	return result
@@ -3994,10 +3994,10 @@ func (this *BaseExchange) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	}
 	return OHLCVFromList([]any{this.SafeInteger(ohlcv, "timestamp"), this.SafeNumber(ohlcv, "open"), this.SafeNumber(ohlcv, "high"), this.SafeNumber(ohlcv, "low"), this.SafeNumber(ohlcv, "close"), this.SafeNumber(ohlcv, "volume")})
 }
-func (this *BaseExchange) SafeNetwork(network any) any {
+func (this *BaseExchange) SafeNetwork(network map[string]any) any {
 	var withdrawEnabled *bool = this.SafeBool(network, "withdraw")
 	var depositEnabled *bool = this.SafeBool(network, "deposit")
-	var limits map[string]any = SafeMapTyped(network, "limits")
+	var limits, _ = network["limits"].(map[string]any)
 	var withdraw, _ = limits["withdraw"].(map[string]any)
 	var deposit, _ = limits["deposit"].(map[string]any)
 	var isEnabled *bool = withdrawEnabled
@@ -4005,7 +4005,7 @@ func (this *BaseExchange) SafeNetwork(network any) any {
 		isEnabled = depositEnabled
 	}
 	return map[string]any{
-		"info":      GetValue(network, "info"),
+		"info":      network["info"],
 		"id":        this.SafeString(network, "id"),
 		"name":      this.SafeString(network, "name"),
 		"network":   this.SafeString(network, "network"),
@@ -5486,7 +5486,7 @@ func (this *BaseExchange) SafeCurrency(optionalArgs ...any) map[string]any {
 	}
 	if (currencyId != nil) && (this.Currencies_by_id != nil) {
 		if _, ok := this.Currencies_by_id[*currencyId]; ok {
-			if !IsEqual(this.Currencies_by_id[*currencyId], nil) {
+			if this.Currencies_by_id[*currencyId] != nil {
 				return CurrencyTyped(this.Currencies_by_id[*currencyId])
 			}
 		}
@@ -5548,11 +5548,9 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 				var baseId *string = this.SafeString(parts, 0)
 				var quoteId *string = this.SafeString(parts, 1)
 
-				var base any = this.DerivedExchange.SafeCurrencyCode(baseId)
-				PanicOnError(base)
+				var base *string = this.DerivedExchange.SafeCurrencyCode(baseId)
 
-				var quote any = this.DerivedExchange.SafeCurrencyCode(quoteId)
-				PanicOnError(quote)
+				var quote *string = this.DerivedExchange.SafeCurrencyCode(quoteId)
 				result["baseId"] = baseId
 				result["quoteId"] = quoteId
 				if base != nil {
@@ -5562,7 +5560,7 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 					result["quote"] = quote
 				}
 				if (base != nil) && (quote != nil) {
-					result["symbol"] = Add(Add(base, "/"), quote)
+					result["symbol"] = *base + "/" + *quote
 				}
 			}
 			return MarketTyped(result)
@@ -6697,28 +6695,19 @@ func (this *BaseExchange) MergeBalanceAccount(result map[string]any, code string
 		return result
 	}
 	var fields []string = []string{"free", "used", "total", "debt"}
+	var merged map[string]any = map[string]any{}
 	for i := 0; i < len(fields); i++ {
 		var field string = fields[i]
 		var current *string = this.SafeString(result[code], field)
 		var incoming *string = this.SafeString(account, field)
 		if current == nil {
-			if row, ok := result[code].(map[string]any); ok && (row != nil) {
-				if incoming != nil {
-					row[field] = *incoming
-				} else {
-					row[field] = nil
-				}
-			}
+			merged[field] = incoming
 		} else if incoming != nil {
-			if row, ok := result[code].(map[string]any); ok && (row != nil) {
-				if ptrValue := Precise.StringAdd(current, incoming); ptrValue != nil {
-					row[field] = *ptrValue
-				} else {
-					row[field] = nil
-				}
-			}
+			merged[field] = Precise.StringAdd(current, incoming)
 		}
 	}
+	var mergedAccount map[string]any = this.Extend(result[code], merged)
+	result[code] = mergedAccount
 	return result
 }
 func (this *BaseExchange) CommonCurrencyCode(code *string) *string {
@@ -7169,11 +7158,11 @@ func (this *BaseExchange) ParseTickersList(tickers any, optionalArgs ...any) map
 	var results []any = []any{}
 	var tickersArray []any = this.ToArray(tickers)
 	for i := 0; i < len(tickersArray); i++ {
-		tickersArrayDict812658, _ := tickersArray[i].(map[string]any)
-		if tickersArrayDict812658 == nil {
-			tickersArrayDict812658 = map[string]any{}
+		tickersArrayDict812958, _ := tickersArray[i].(map[string]any)
+		if tickersArrayDict812958 == nil {
+			tickersArrayDict812958 = map[string]any{}
 		}
-		var ticker map[string]any = this.Extend(TickerToMap(this.DerivedExchange.ParseTicker(tickersArrayDict812658)), params)
+		var ticker map[string]any = this.Extend(TickerToMap(this.DerivedExchange.ParseTicker(tickersArrayDict812958)), params)
 		results = append(results, ticker)
 	}
 	return this.FilterByArrayTickers(results, "symbol", this.MarketSymbols(symbols))
@@ -7215,11 +7204,11 @@ func (this *BaseExchange) ParseDepositAddresses(addresses []any, optionalArgs ..
 	_ = params
 	var result []any = []any{}
 	for i := 0; i < len(addresses); i++ {
-		addressesDict814967, _ := addresses[i].(map[string]any)
-		if addressesDict814967 == nil {
-			addressesDict814967 = map[string]any{}
+		addressesDict815267, _ := addresses[i].(map[string]any)
+		if addressesDict815267 == nil {
+			addressesDict815267 = map[string]any{}
 		}
-		var address map[string]any = this.Extend(DepositAddressToMap(this.DerivedExchange.ParseDepositAddress(addressesDict814967)), params)
+		var address map[string]any = this.Extend(DepositAddressToMap(this.DerivedExchange.ParseDepositAddress(addressesDict815267)), params)
 		result = append(result, address)
 	}
 	if codes != nil {
@@ -7308,11 +7297,11 @@ func (this *BaseExchange) ParseFundingRates(response []any, optionalArgs ...any)
 	var fundingRates map[string]any = map[string]any{}
 	for i := 0; i < len(response); i++ {
 
-		responseDict821650, _ := response[i].(map[string]any)
-		if responseDict821650 == nil {
-			responseDict821650 = map[string]any{}
+		responseDict821950, _ := response[i].(map[string]any)
+		if responseDict821950 == nil {
+			responseDict821950 = map[string]any{}
 		}
-		var parsed map[string]any = FundingRateToMap(this.DerivedExchange.ParseFundingRate(responseDict821650))
+		var parsed map[string]any = FundingRateToMap(this.DerivedExchange.ParseFundingRate(responseDict821950))
 		var symbol *string = this.SafeString(parsed, "symbol")
 		if symbol != nil {
 			fundingRates[*symbol] = parsed
@@ -7922,7 +7911,8 @@ func (this *BaseExchange) AssignDefaultDepositWithdrawFees(fee any, optionalArgs
 	 */
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var feeNetworks map[string]any = this.Extend(map[string]any{}, GetValue(fee, "networks"))
+	var feeDict map[string]any = this.Extend(map[string]any{}, fee)
+	var feeNetworks map[string]any = this.Extend(map[string]any{}, feeDict["networks"])
 	var networkKeys []string = nil
 	if feeNetworks != nil {
 		networkKeys = make([]string, 0, len(feeNetworks))
@@ -7935,9 +7925,7 @@ func (this *BaseExchange) AssignDefaultDepositWithdrawFees(fee any, optionalArgs
 	for i := 0; i < numNetworks; i++ {
 		var network string = networkKeys[i]
 		if (numNetworks == 1) || (currencyCode != nil && *currencyCode == network) {
-			var networkFeeSrc, _ = GetValue(fee, "networks").(map[string]any)
-			var networkFee map[string]any
-			networkFee, _ = networkFeeSrc[networkKeys[i]].(map[string]any)
+			var networkFee, _ = feeNetworks[network].(map[string]any)
 			AddElementToObject(fee, "withdraw", networkFee["withdraw"])
 			AddElementToObject(fee, "deposit", networkFee["deposit"])
 		}
@@ -8850,11 +8838,11 @@ func (this *BaseExchange) ParseAllGreeksList(greeks any, optionalArgs ...any) ma
 	var results []any = []any{}
 	var greeksArray []any = this.ToArray(greeks)
 	for i := 0; i < len(greeksArray); i++ {
-		greeksArrayDict925157, _ := greeksArray[i].(map[string]any)
-		if greeksArrayDict925157 == nil {
-			greeksArrayDict925157 = map[string]any{}
+		greeksArrayDict925557, _ := greeksArray[i].(map[string]any)
+		if greeksArrayDict925557 == nil {
+			greeksArrayDict925557 = map[string]any{}
 		}
-		results = append(results, this.Extend(GreeksToMap(this.DerivedExchange.ParseGreeks(greeksArrayDict925157)), params))
+		results = append(results, this.Extend(GreeksToMap(this.DerivedExchange.ParseGreeks(greeksArrayDict925557)), params))
 	}
 	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols), false), "symbol")
 }
@@ -8876,11 +8864,11 @@ func (this *BaseExchange) ParseAllGreeksDict(greeks any, optionalArgs ...any) ma
 		var marketId string = marketIds[i]
 
 		var market map[string]any = this.DerivedExchange.SafeMarket(marketId)
-		greeksDictDict926357, _ := greeksDict[marketId].(map[string]any)
-		if greeksDictDict926357 == nil {
-			greeksDictDict926357 = map[string]any{}
+		greeksDictDict926757, _ := greeksDict[marketId].(map[string]any)
+		if greeksDictDict926757 == nil {
+			greeksDictDict926757 = map[string]any{}
 		}
-		results = append(results, this.Extend(GreeksToMap(this.DerivedExchange.ParseGreeks(greeksDictDict926357, market)), params))
+		results = append(results, this.Extend(GreeksToMap(this.DerivedExchange.ParseGreeks(greeksDictDict926757, market)), params))
 	}
 	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols), false), "symbol")
 }
@@ -8914,11 +8902,11 @@ func (this *BaseExchange) ParseOptionChain(response []any, optionalArgs ...any) 
 
 		var market map[string]any = this.DerivedExchange.SafeMarket(marketId, nil, nil, "option")
 		var optionSymbol string = *this.SafeString(market, "symbol", "")
-		responseDict928063, _ := response[i].(map[string]any)
-		if responseDict928063 == nil {
-			responseDict928063 = map[string]any{}
+		responseDict928463, _ := response[i].(map[string]any)
+		if responseDict928463 == nil {
+			responseDict928463 = map[string]any{}
 		}
-		optionStructures[optionSymbol] = OptionToMap(this.DerivedExchange.ParseOption(responseDict928063, currency, market))
+		optionStructures[optionSymbol] = OptionToMap(this.DerivedExchange.ParseOption(responseDict928463, currency, market))
 	}
 	return optionStructures
 }
@@ -8948,11 +8936,11 @@ func (this *BaseExchange) ParseMarginModes(response []any, optionalArgs ...any) 
 		var market map[string]any = this.DerivedExchange.SafeMarket(marketId, nil, nil, marketTypeResolved)
 		if (symbols == nil) || this.InArray(market["symbol"], symbols) {
 			var marginModeSymbol string = *this.SafeString(market, "symbol", "")
-			responseDict929479, _ := response[i].(map[string]any)
-			if responseDict929479 == nil {
-				responseDict929479 = map[string]any{}
+			responseDict929879, _ := response[i].(map[string]any)
+			if responseDict929879 == nil {
+				responseDict929879 = map[string]any{}
 			}
-			marginModeStructures[marginModeSymbol] = MarginModeToMap(this.DerivedExchange.ParseMarginMode(responseDict929479, market))
+			marginModeStructures[marginModeSymbol] = MarginModeToMap(this.DerivedExchange.ParseMarginMode(responseDict929879, market))
 		}
 	}
 	return marginModeStructures
@@ -9221,11 +9209,11 @@ func (this *BaseExchange) ParseMarginModifications(response []any, optionalArgs 
 
 		var market map[string]any = this.DerivedExchange.SafeMarket(marketId, nil, nil, marketType)
 		if (symbols == nil) || this.InArray(market["symbol"], symbols) {
-			responseDict947372, _ := response[i].(map[string]any)
-			if responseDict947372 == nil {
-				responseDict947372 = map[string]any{}
+			responseDict947772, _ := response[i].(map[string]any)
+			if responseDict947772 == nil {
+				responseDict947772 = map[string]any{}
 			}
-			marginModifications = append(marginModifications, this.DerivedExchange.ParseMarginModification(responseDict947372, market))
+			marginModifications = append(marginModifications, this.DerivedExchange.ParseMarginModification(responseDict947772, market))
 		}
 	}
 	return marginModifications
@@ -11718,12 +11706,12 @@ func (this *Exchange) cancelOrdersWithClientOrderIdsBody(ch chan AsyncResult[[]O
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes1065015Recv, _ := OrdersToList(r.Value), r.Value != nil
-	var retRes1065015 []any = retRes1065015Recv
-	if retRes1065015 == nil {
+	retRes1065415Recv, _ := OrdersToList(r.Value), r.Value != nil
+	var retRes1065415 []any = retRes1065415Recv
+	if retRes1065415 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes1065015)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes1065415)}
 	}
 	return nil
 }

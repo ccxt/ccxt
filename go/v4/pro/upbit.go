@@ -590,7 +590,8 @@ func (this *Upbit) watchPrivateBody(ch chan ccxt.AsyncResult[any], symbol *strin
 		}
 	}
 	for i := 0; i < len(channelKeys); i++ {
-		message = append(message, subscriptions[channelKeys[i]])
+		var storedKey string = channelKeys[i]
+		message = append(message, subscriptions[storedKey])
 	}
 
 	r1 := <-this.Watch(url, messageHashResolved, message, messageHashResolved)
@@ -855,7 +856,7 @@ func (this *Upbit) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"cost":     feeCost,
 		}
 	}
-	var literal59431 map[string]any = map[string]any{
+	var literal59531 map[string]any = map[string]any{
 		"id":           this.SafeString(trade, "trade_uuid"),
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -871,9 +872,9 @@ func (this *Upbit) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"info":         trade,
 	}
 	if cost != nil {
-		literal59431["cost"] = *cost
+		literal59531["cost"] = *cost
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal59431, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal59531, marketResolved))
 }
 func (this *Upbit) HandleMyOrder(client ccxt.ClientInterface, message map[string]any) {
 	// see: parseWsOrder

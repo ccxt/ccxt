@@ -190,7 +190,8 @@ func (this *Krakenfutures) subscribePublicBody(ch chan ccxt.AsyncResult[map[stri
 		"feed":  name,
 	}
 	var marketIds []any = []any{}
-	var messageHash any = name
+	var feed string = *this.SafeString(subscribe, "feed", "")
+	var messageHashSuffix string = ""
 	var symbolsValue []string = symbols
 	for i := 0; i < len(symbolsValue); i++ {
 		var symbol string = symbolsValue[i]
@@ -199,8 +200,10 @@ func (this *Krakenfutures) subscribePublicBody(ch chan ccxt.AsyncResult[map[stri
 	var length int = len(symbolsValue)
 	if length == 1 {
 		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbolsValue[0]))
-		messageHash = ccxt.Add(messageHash, ":"+market.Symbol)
+		var marketSymbol string = market.Symbol
+		messageHashSuffix = ":" + marketSymbol
 	}
+	var messageHash string = feed + messageHashSuffix
 	subscribe["product_ids"] = marketIds
 	var request map[string]any = this.Extend(subscribe, params)
 
@@ -665,7 +668,7 @@ func (this *Krakenfutures) ParseWsPosition(position any, optionalArgs ...any) ma
 		sideStr2 := "short"
 		side = &sideStr2
 	}
-	var literal40634 map[string]any = map[string]any{
+	var literal40934 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      this.SafeSymbol(marketId),
@@ -691,9 +694,9 @@ func (this *Krakenfutures) ParseWsPosition(position any, optionalArgs ...any) ma
 		"marginRatio":                 nil,
 	}
 	if side != nil {
-		literal40634["side"] = *side
+		literal40934["side"] = *side
 	}
-	return ccxt.PositionToMap(this.SafePosition(literal40634))
+	return ccxt.PositionToMap(this.SafePosition(literal40934))
 }
 
 /**
@@ -1150,8 +1153,8 @@ func (this *Krakenfutures) HandleOrder(client ccxt.ClientInterface, message map[
 					previousOrder["trades"] = []any{}
 				}
 			}
-			if retRes80116, ok := previousOrder["trades"].([]any); ok {
-				previousOrder["trades"] = append(retRes80116, trade)
+			if retRes80416, ok := previousOrder["trades"].([]any); ok {
+				previousOrder["trades"] = append(retRes80416, trade)
 			}
 			if previousOrder != nil {
 				if ptrValue := this.SafeInteger(trade, "timestamp"); ptrValue != nil {
@@ -1215,7 +1218,7 @@ func (this *Krakenfutures) HandleOrder(client ccxt.ClientInterface, message map[
 				}
 			}
 			var previousFee map[string]any = this.SafeDictMap(previousOrder, "fee", map[string]any{})
-			if (!ccxt.IsEqual(previousFee["cost"], nil)) && (this.SafeNumber(trade["fee"], "cost") != nil) {
+			if (this.SafeString(previousFee, "cost") != nil) && (this.SafeNumber(trade["fee"], "cost") != nil) {
 				var stringOrderCost *string = this.NumberToString(previousFee["cost"])
 				var stringTradeCost *string = this.NumberToString(this.SafeNumber(trade["fee"], "cost"))
 				if ptrValue := ccxt.Precise.StringAdd(stringOrderCost, stringTradeCost); ptrValue != nil {
@@ -1258,7 +1261,7 @@ func (this *Krakenfutures) HandleOrder(client ccxt.ClientInterface, message map[
 					var info map[string]any = this.Extend(this.SafeDict(currentOrder, "info", map[string]any{}), map[string]any{
 						"reason": reason,
 					})
-					ccxt.AddElementToObject(orders, i, this.Extend(currentOrder, map[string]any{
+					orders.Append(this.Extend(currentOrder, map[string]any{
 						"status": status,
 						"info":   info,
 					}))
@@ -1458,9 +1461,9 @@ func (this *Krakenfutures) ParseWsOrder(order any, optionalArgs ...any) map[stri
 	var marketId *string = this.SafeString(unparsedOrder, "instrument")
 	var timestamp *string = this.SafeString(unparsedOrder, "time")
 	var direction *int64 = this.SafeInteger(unparsedOrder, "direction")
-	var ternaryStr105920 string = "sell"
+	var ternaryStr106220 string = "sell"
 	if direction != nil && *direction == 0 {
-		ternaryStr105920 = "buy"
+		ternaryStr106220 = "buy"
 	}
 	return ccxt.OrderToMap(this.SafeOrder(map[string]any{
 		"info":               order,
@@ -1473,7 +1476,7 @@ func (this *Krakenfutures) ParseWsOrder(order any, optionalArgs ...any) map[stri
 		"type":               this.SafeString(unparsedOrder, "type"),
 		"timeInForce":        nil,
 		"postOnly":           nil,
-		"side":               ternaryStr105920,
+		"side":               ternaryStr106220,
 		"price":              this.SafeString(unparsedOrder, "limit_price"),
 		"stopPrice":          this.SafeString(unparsedOrder, "stop_price"),
 		"triggerPrice":       this.SafeString(unparsedOrder, "stop_price"),
@@ -2141,9 +2144,9 @@ func (this *Krakenfutures) ParseWsMyTrade(trade map[string]any, optionalArgs ...
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var isBuy *bool = this.SafeBool(trade, "buy", false)
 	var feeCurrencyId *string = this.SafeString(trade, "fee_currency")
-	var ternaryStr166620 string = "sell"
+	var ternaryStr166920 string = "sell"
 	if isBuy != nil && *isBuy {
-		ternaryStr166620 = "buy"
+		ternaryStr166920 = "buy"
 	}
 	return ccxt.TradeToMap(this.SafeTrade(map[string]any{
 		"info":         trade,
@@ -2153,7 +2156,7 @@ func (this *Krakenfutures) ParseWsMyTrade(trade map[string]any, optionalArgs ...
 		"symbol":       this.SafeString(marketResolved, "symbol"),
 		"order":        this.SafeString(trade, "order_id"),
 		"type":         this.SafeString(trade, "type"),
-		"side":         ternaryStr166620,
+		"side":         ternaryStr166920,
 		"takerOrMaker": this.SafeString(trade, "fill_type"),
 		"price":        this.SafeString(trade, "price"),
 		"amount":       this.SafeString(trade, "qty"),

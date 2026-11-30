@@ -2206,13 +2206,11 @@ func (this *Bitget) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		instType = "UTA"
 		channel = "order"
 	}
-	var subscriptionHashInst any = subscriptionHash + ":"
-	if instType != nil {
-		subscriptionHashInst = ccxt.Add(subscriptionHashInst, instType)
-	}
 	var args map[string]any = map[string]any{
 		"instType": instType,
 	}
+	var instTypeValue string = *this.SafeString(args, "instType", "")
+	var subscriptionHashInst string = subscriptionHash + ":" + instTypeValue
 	var topicOrChannel string = "channel"
 	if uta {
 		topicOrChannel = "topic"
@@ -2658,7 +2656,7 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		}
 	}
 	remaining = ccxt.Precise.StringSub(totalAmount, totalFilled)
-	var literal220631 map[string]any = map[string]any{
+	var literal220431 map[string]any = map[string]any{
 		"info":               order,
 		"symbol":             symbol,
 		"id":                 this.SafeString(order, "orderId"),
@@ -2682,18 +2680,18 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		"trades":             nil,
 	}
 	if totalAmount != nil {
-		literal220631["amount"] = *totalAmount
+		literal220431["amount"] = *totalAmount
 	}
 	if cost != nil {
-		literal220631["cost"] = *cost
+		literal220431["cost"] = *cost
 	}
 	if filledAmount != nil {
-		literal220631["filled"] = *filledAmount
+		literal220431["filled"] = *filledAmount
 	}
 	if remaining != nil {
-		literal220631["remaining"] = *remaining
+		literal220431["remaining"] = *remaining
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal220631, marketResolved))
+	return ccxt.OrderToMap(this.SafeOrder(literal220431, marketResolved))
 }
 func (this *Bitget) ParseWsOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -2768,10 +2766,11 @@ func (this *Bitget) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 	if uta {
 		instType = "UTA"
 	}
-	var subscriptionHash *string = ccxt.SafeStringPtr(ccxt.Add("fill:", instType))
 	var args map[string]any = map[string]any{
 		"instType": instType,
 	}
+	var instTypeValue string = *this.SafeString(args, "instType", "")
+	var subscriptionHash string = "fill:" + instTypeValue
 	var topicOrChannel string = "channel"
 	if uta {
 		topicOrChannel = "topic"
@@ -3474,12 +3473,12 @@ func (this *Bitget) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	ch <- ccxt.AsyncResult[*string]{Value: resolved}
 	return nil
 }
-func (this *Bitget) WatchPrivateAsync(uta any, messageHash string, subscriptionHash any, args map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Bitget) WatchPrivateAsync(uta any, messageHash string, subscriptionHash string, args map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchPrivateBody(ch, uta, messageHash, subscriptionHash, args, optionalArgs...)
 	return ch
 }
-func (this *Bitget) watchPrivateBody(ch chan ccxt.AsyncResult[any], uta any, messageHash string, subscriptionHash any, args map[string]any, optionalArgs ...any) any {
+func (this *Bitget) watchPrivateBody(ch chan ccxt.AsyncResult[any], uta any, messageHash string, subscriptionHash string, args map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})

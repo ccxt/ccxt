@@ -3559,7 +3559,7 @@ func (this *Kraken) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 						// catch block:
 						if (this.GetLast_http_response() != nil) && (this.GetLast_http_response() == nil || *this.GetLast_http_response() != "") {
 							if strings.Index(*this.GetLast_http_response(), "EOrder:Unknown order") >= 0 {
-								panic(OrderNotFound(Add(this.Id+" cancelOrder() error ", this.GetLast_http_response())))
+								panic(OrderNotFound(this.Id + " cancelOrder() error " + *this.GetLast_http_response()))
 							}
 						}
 						panic(e)

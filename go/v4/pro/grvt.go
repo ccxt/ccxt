@@ -607,10 +607,10 @@ func (this *Grvt) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	symboltimeframestoredVariable := r1.Value
-	symbol := ccxt.GetValue(symboltimeframestoredVariable, 0)
-	timeframe := ccxt.GetValue(symboltimeframestoredVariable, 1)
-	stored := ccxt.GetValue(symboltimeframestoredVariable, 2)
+	symboltimeframestoredVariable, _ := r1.Value.([]any)
+	symbol := symboltimeframestoredVariable[0]
+	timeframe := symboltimeframestoredVariable[1]
+	stored := symboltimeframestoredVariable[2]
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(stored).GetLimit(symbol, limit)

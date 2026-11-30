@@ -1386,13 +1386,9 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			if isSpot {
 				symbol = *base + "/" + *quote
 			} else if !isComboMarket {
-				if settle != nil {
-					symbol = *base + "/" + *quote + ":" + *settle
-				} else {
-					symbol = nil
-				}
+				var symbolSuffix string = ""
 				if option || future {
-					symbol = Add(symbol, ("-" + this.Yymmdd(expiry, "")))
+					symbolSuffix = "-" + this.Yymmdd(expiry, "")
 					if option {
 						strike = this.SafeNumber(market, "strike")
 						optionType = this.SafeString(market, "option_type")
@@ -1402,8 +1398,16 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 						} else {
 							letter = "P"
 						}
-						symbol = Add(Add(Add(Add(symbol, "-"), this.NumberToString(strike)), "-"), letter)
+						var strikeString *string = this.NumberToString(strike)
+						if strikeString != nil {
+							symbolSuffix = symbolSuffix + "-" + *strikeString + "-" + letter
+						}
 					}
+				}
+				if settle != nil {
+					symbol = *base + "/" + *quote + ":" + *settle + symbolSuffix
+				} else {
+					symbol = nil
 				}
 				inverse = (quote != settle && (quote == nil || settle == nil || *quote != *settle))
 				linear = (settle == quote || (settle != nil && quote != nil && *settle == *quote))
@@ -1417,7 +1421,7 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			}
 			var minTradeAmount *float64 = this.SafeNumber(market, "min_trade_amount")
 			var tickSize *float64 = this.SafeNumber(market, "tick_size")
-			var literal101929 map[string]any = map[string]any{
+			var literal102329 map[string]any = map[string]any{
 				"id":             id,
 				"symbol":         symbol,
 				"base":           base,
@@ -1469,9 +1473,9 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 				"info":    market,
 			}
 			if optionType != nil {
-				literal101929["optionType"] = *optionType
+				literal102329["optionType"] = *optionType
 			}
-			result = append(result, literal101929)
+			result = append(result, literal102329)
 		}
 	}
 
@@ -1997,11 +2001,11 @@ func (this *Deribit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	result, _ = response["result"].([]any)
 	var tickers map[string]any = map[string]any{}
 	for i := 0; i < len(result); i++ {
-		resultDict147145, _ := result[i].(map[string]any)
-		if resultDict147145 == nil {
-			resultDict147145 = map[string]any{}
+		resultDict147545, _ := result[i].(map[string]any)
+		if resultDict147545 == nil {
+			resultDict147545 = map[string]any{}
 		}
-		var ticker map[string]any = TickerToMap(this.ParseTicker(resultDict147145))
+		var ticker map[string]any = TickerToMap(this.ParseTicker(resultDict147545))
 		var symbol *string = this.SafeString(ticker, "symbol")
 		if symbol != nil {
 			tickers[*symbol] = ticker
@@ -2056,11 +2060,11 @@ func (this *Deribit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes150019 []any = r1.Value
-		if retRes150019 == nil {
+		var retRes150419 []any = r1.Value
+		if retRes150419 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes150019)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes150419)}
 		}
 		return nil
 	}
@@ -4312,7 +4316,7 @@ func (this *Deribit) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 	var account *string = this.SafeString(transfer, "other_side")
 	var direction *string = this.SafeString(transfer, "direction")
 	var currencyId *string = this.SafeString(transfer, "currency")
-	var literal314715 map[string]any = map[string]any{
+	var literal315115 map[string]any = map[string]any{
 		"info":      transfer,
 		"id":        this.SafeString(transfer, "id"),
 		"status":    this.ParseTransferStatus(status),
@@ -4322,16 +4326,16 @@ func (this *Deribit) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 		"datetime":  this.Iso8601(timestamp),
 	}
 	if direction == nil || *direction != "payment" {
-		literal314715["fromAccount"] = account
+		literal315115["fromAccount"] = account
 	} else {
-		literal314715["fromAccount"] = nil
+		literal315115["fromAccount"] = nil
 	}
 	if direction != nil && *direction == "payment" {
-		literal314715["toAccount"] = account
+		literal315115["toAccount"] = account
 	} else {
-		literal314715["toAccount"] = nil
+		literal315115["toAccount"] = nil
 	}
-	return TransferEntryFromMap(literal314715)
+	return TransferEntryFromMap(literal315115)
 }
 func (this *Deribit) ParseTransferStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4594,11 +4598,11 @@ func (this *Deribit) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes333019 []any = r1.Value
-		if retRes333019 == nil {
+		var retRes333419 []any = r1.Value
+		if retRes333419 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes333019)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes333419)}
 		}
 		return nil
 	}
@@ -4769,11 +4773,11 @@ func (this *Deribit) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], s
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes345119 []any = r1.Value
-		if retRes345119 == nil {
+		var retRes345519 []any = r1.Value
+		if retRes345519 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes345119)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes345519)}
 		}
 		return nil
 	}
@@ -4834,32 +4838,18 @@ func (this *Deribit) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], s
 	return nil
 }
 func (this *Deribit) AddPaginationCursorToResult(cursor *string, data []any) []any {
-	if cursor != nil {
-		var dataLength int = len(data)
-		if dataLength > 0 {
-			var first map[string]any
-			if 0 < len(data) {
-				first, _ = data[0].(map[string]any)
-			}
-			if first == nil {
-				first = map[string]any{}
-			}
-			var last map[string]any = this.SafeDictMap(data, dataLength-1, map[string]any{})
-			if cursor != nil {
-				first["continuation"] = *cursor
-			} else {
-				first["continuation"] = nil
-			}
-			if cursor != nil {
-				last["continuation"] = *cursor
-			} else {
-				last["continuation"] = nil
-			}
-			data[0] = first
-			data[dataLength-1] = last
+	var dataLength int = len(data)
+	var withCursor []any = []any{}
+	for i := 0; i < dataLength; i++ {
+		if (cursor != nil) && ((i == 0) || (i == dataLength-1)) {
+			withCursor = append(withCursor, this.Extend(this.SafeDict(data, i, map[string]any{}), map[string]any{
+				"continuation": cursor,
+			}))
+		} else {
+			withCursor = append(withCursor, this.SafeDict(data, i, map[string]any{}))
 		}
 	}
-	return data
+	return withCursor
 }
 
 /**

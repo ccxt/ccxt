@@ -2087,12 +2087,12 @@ func (this *Bingx) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalA
 	}
 	return nil
 }
-func (this *Bingx) PongAsync(client ccxt.ClientInterface, message any) <-chan ccxt.AsyncResult[bool] {
+func (this *Bingx) PongAsync(client ccxt.ClientInterface, message map[string]any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.pongBody(ch, client, message)
 	return ch
 }
-func (this *Bingx) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, message any) any {
+func (this *Bingx) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, message map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 
@@ -2112,20 +2112,21 @@ func (this *Bingx) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientIn
 				}
 			}()
 			// try block:
-			if ccxt.IsEqual(message, "Ping") {
+			if _, ok := message["ping"]; ok {
+				var ping *string = this.SafeString(message, "ping")
+				var time *string = this.SafeString(message, "time")
 
-				r := <-client.SendAsync("Pong")
+				r := <-client.SendAsync(map[string]any{
+					"pong": ping,
+					"time": time,
+				})
 				if r.Err != nil {
 					panic(r.Err)
 				}
 			} else {
-				var ping *string = this.SafeString(message, "ping")
-				var time *string = this.SafeString(message, "time")
+				// the swap text frame "Ping" carries no payload
 
-				r1 := <-client.SendAsync(map[string]any{
-					"pong": ping,
-					"time": time,
-				})
+				r1 := <-client.SendAsync("Pong")
 				if r1.Err != nil {
 					panic(r1.Err)
 				}
@@ -2430,7 +2431,7 @@ func (this *Bingx) HandleBalance(client ccxt.ClientInterface, message map[string
 // plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
 func (this *Bingx) HandleTextMessage(client ccxt.ClientInterface, message string) {
 	if message == "Ping" {
-		this.Spawn(this.PongAsync, client, message)
+		this.Spawn(this.PongAsync, client, map[string]any{})
 	}
 }
 func (this *Bingx) HandleMessage(client ccxt.ClientInterface, message map[string]any) {

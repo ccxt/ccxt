@@ -244,7 +244,7 @@ func (this *Hyperliquid) ParseOutcomeDescription(description *string) map[string
  * @param {int} outcomeId integer outcome id
  * @returns {string} the outcome
  */
-func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId int64) string {
+func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side int64, outcomeId int64) string {
 	var underlying *string = this.SafeString(desc, "underlying", "OUTCOME"+strconv.FormatInt(outcomeId, 10))
 	var targetPrice string = *this.SafeString(desc, "targetPrice", "")
 	var expiry string = *this.SafeString(desc, "expiry", "")
@@ -255,7 +255,7 @@ func (this *Hyperliquid) BuildOutcomeSymbol(desc any, side any, outcomeId int64)
 		expiryDate = expiryParts[0]
 	}
 	var label string = "NO"
-	if ccxt.IsEqual(side, 0) {
+	if side == 0 {
 		label = "YES"
 	}
 	var base string = strings.ToUpper(*underlying)

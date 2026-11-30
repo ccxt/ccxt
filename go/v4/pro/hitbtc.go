@@ -630,8 +630,11 @@ func (this *Hitbtc) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		panic(r1.Err)
 	}
 	newTickers := r1.Value
+	// a per-symbol hash resolves one ticker, the batch hash resolves the list
+	var isBatch bool = (strings.Index(name, "batch") >= 0)
+	var resolvedPerSymbol bool = !isBatch && (symbolsNormalized != nil)
 	if this.NewUpdates {
-		if !ccxt.IsArray(newTickers) {
+		if resolvedPerSymbol {
 			var tickers map[string]any = map[string]any{}
 			var newTickersSymbol *string = this.SafeString(newTickers, "symbol")
 			if newTickersSymbol != nil {
@@ -699,11 +702,11 @@ func (this *Hitbtc) HandleTicker(client ccxt.ClientInterface, message map[string
 		var marketId string = marketIds[i]
 		var market map[string]any = this.SafeMarket(marketId)
 		var symbol *string = this.SafeSymbol(marketId, market)
-		dataDict52047, _ := data[marketId].(map[string]any)
-		if dataDict52047 == nil {
-			dataDict52047 = map[string]any{}
+		dataDict52347, _ := data[marketId].(map[string]any)
+		if dataDict52347 == nil {
+			dataDict52347 = map[string]any{}
 		}
-		var ticker map[string]any = this.ParseWsTicker(dataDict52047, market)
+		var ticker map[string]any = this.ParseWsTicker(dataDict52347, market)
 		if symbol != nil {
 			this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
 		}
@@ -822,8 +825,10 @@ func (this *Hitbtc) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		panic(r1.Err)
 	}
 	newTickers := r1.Value
+	// a per-symbol hash resolves one ticker, the batch hash resolves the list
+	var isBatch bool = (strings.Index(name, "batch") >= 0)
 	if this.NewUpdates {
-		if !ccxt.IsArray(newTickers) {
+		if !isBatch {
 			var tickers map[string]any = map[string]any{}
 			var newTickersSymbol *string = this.SafeString(newTickers, "symbol")
 			if newTickersSymbol != nil {
@@ -867,11 +872,11 @@ func (this *Hitbtc) HandleBidAsk(client ccxt.ClientInterface, message map[string
 		var marketId string = marketIds[i]
 		var market map[string]any = this.SafeMarket(marketId)
 		var symbol *string = this.SafeSymbol(marketId, market)
-		dataDict65047, _ := data[marketId].(map[string]any)
-		if dataDict65047 == nil {
-			dataDict65047 = map[string]any{}
+		dataDict65547, _ := data[marketId].(map[string]any)
+		if dataDict65547 == nil {
+			dataDict65547 = map[string]any{}
 		}
-		var ticker map[string]any = this.ParseWsBidAsk(dataDict65047, market)
+		var ticker map[string]any = this.ParseWsBidAsk(dataDict65547, market)
 		if symbol != nil {
 			this.Bidsasks[*symbol] = ccxt.TickerFromMap(ticker)
 		}
@@ -889,7 +894,7 @@ func (this *Hitbtc) ParseWsBidAsk(ticker map[string]any, optionalArgs ...any) ma
 	if market != nil {
 		bidAskSymbol = this.SafeString(market, "symbol")
 	}
-	var literal66532 map[string]any = map[string]any{
+	var literal67032 map[string]any = map[string]any{
 		"symbol":    nil,
 		"timestamp": timestamp,
 		"datetime":  this.Iso8601(timestamp),
@@ -900,9 +905,9 @@ func (this *Hitbtc) ParseWsBidAsk(ticker map[string]any, optionalArgs ...any) ma
 		"info":      ticker,
 	}
 	if bidAskSymbol != nil {
-		literal66532["symbol"] = *bidAskSymbol
+		literal67032["symbol"] = *bidAskSymbol
 	}
-	return ccxt.TickerToMap(this.SafeTicker(literal66532, market))
+	return ccxt.TickerToMap(this.SafeTicker(literal67032, market))
 }
 
 /**

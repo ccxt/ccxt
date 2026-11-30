@@ -1069,25 +1069,13 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 		var parsedOutcomes any = this.ParseJson(this.SafeString(market, "outcomes", "[]"))
 		var parsedTokenIds any = this.ParseJson(this.SafeString(market, "clobTokenIds", "[]"))
 		var parsedPrices any = this.ParseJson(this.SafeString(market, "outcomePrices", "[]"))
-		var parsedOutcomesLength any = nil
 		if parsedOutcomes != nil {
-			parsedOutcomesLength = ccxt.GetArrayLength(parsedOutcomes)
-		}
-		var parsedTokenIdsLength any = nil
-		if parsedTokenIds != nil {
-			parsedTokenIdsLength = ccxt.GetArrayLength(parsedTokenIds)
-		}
-		var parsedPricesLength any = nil
-		if parsedPrices != nil {
-			parsedPricesLength = ccxt.GetArrayLength(parsedPrices)
-		}
-		if (parsedOutcomes != nil) && (parsedOutcomesLength != nil) {
 			outcomeLabels = parsedOutcomes
 		}
-		if (parsedTokenIds != nil) && (parsedTokenIdsLength != nil) {
+		if parsedTokenIds != nil {
 			clobTokenIds = parsedTokenIds
 		}
-		if (parsedPrices != nil) && (parsedPricesLength != nil) {
+		if parsedPrices != nil {
 			outcomePrices = parsedPrices
 		}
 		var outcomeLabelsLength int = ccxt.GetArrayLength(outcomeLabels)
@@ -1159,7 +1147,7 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 		}
 		// effectively-final copy for the market object literal below (reassigned in the loop)
 		var marketResolvedOutcome *string = resolvedOutcome
-		var literal81525 map[string]any = map[string]any{
+		var literal80225 map[string]any = map[string]any{
 			"id":              conditionId,
 			"market":          marketSymbol,
 			"marketType":      marketType,
@@ -1220,11 +1208,11 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 			"created":  nil,
 		}
 		if (endDate != nil) && (endDate == nil || *endDate != "") {
-			literal81525["expiry"] = this.Parse8601(endDate)
+			literal80225["expiry"] = this.Parse8601(endDate)
 		} else {
-			literal81525["expiry"] = nil
+			literal80225["expiry"] = nil
 		}
-		result = append(result, literal81525)
+		result = append(result, literal80225)
 	}
 	return result
 }
@@ -2033,12 +2021,12 @@ func (this *Polymarket) fetchStatusBody(ch chan ccxt.AsyncResult[ccxt.Status], o
 	//     OK
 	//
 	var ok bool = (response == "OK") || (response == "ok")
-	var ternaryStr142822 string = "maintenance"
+	var ternaryStr141522 string = "maintenance"
 	if ok {
-		ternaryStr142822 = "ok"
+		ternaryStr141522 = "ok"
 	}
 	ch <- ccxt.AsyncResult[ccxt.Status]{Value: ccxt.StatusFromMap(map[string]any{
-		"status":  ternaryStr142822,
+		"status":  ternaryStr141522,
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
@@ -2429,7 +2417,7 @@ func (this *Polymarket) ParsePredictionTrade(trade map[string]any, optionalArgs 
 			"rate":     this.ParseNumber(ccxt.Precise.StringDiv(feeRateBps, "10000")),
 		}
 	}
-	var literal165841 map[string]any = map[string]any{
+	var literal164541 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -2448,12 +2436,12 @@ func (this *Polymarket) ParsePredictionTrade(trade map[string]any, optionalArgs 
 		"fee":          fee,
 	}
 	if side != nil {
-		literal165841["side"] = *side
+		literal164541["side"] = *side
 	}
 	if takerOrMaker != nil {
-		literal165841["takerOrMaker"] = *takerOrMaker
+		literal164541["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafePredictionTrade(literal165841, mkt)
+	return this.SafePredictionTrade(literal164541, mkt)
 }
 
 /**
@@ -3026,14 +3014,14 @@ func (this *Polymarket) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 			result = append(result, parsedItem)
 		}
 	} else {
-		var responseDict205552 map[string]any
+		var responseDict204252 map[string]any
 		if len(response) > 0 {
-			responseDict205552, _ = response[0].(map[string]any)
+			responseDict204252, _ = response[0].(map[string]any)
 		}
-		if responseDict205552 == nil {
-			responseDict205552 = map[string]any{}
+		if responseDict204252 == nil {
+			responseDict204252 = map[string]any{}
 		}
-		result = append(result, this.ParsePredictionOrder(responseDict205552))
+		result = append(result, this.ParsePredictionOrder(responseDict204252))
 	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(result)}
@@ -3654,7 +3642,7 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		panic(ccxt.ExchangeError(this.Id + " fetchEvents() missing queries"))
 	}
 	var queriesLength int = len(queries)
-	var rawEvents any = []any{}
+	var rawEvents []any = []any{}
 	if (requestedEventId != nil) || (requestedSlug != nil) {
 		// direct lookup by event id or slug via the events endpoint (returns a list)
 		var lookup map[string]any = map[string]any{}
@@ -3664,20 +3652,30 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			lookup["slug"] = requestedSlug
 		}
 
-		r := <-this.GammaPublicGetEvents(lookup)
+		responseRecv := <-this.GammaPublicGetEvents(lookup)
+		if responseRecv.Err != nil {
+			panic(responseRecv.Err)
+		}
+		var response []any = responseRecv.Value
+		var lookupPage []any = []any{}
+		if response != nil {
+			lookupPage = response
+		}
+		rawEvents = this.ArrayConcat(rawEvents, lookupPage)
+	} else if queriesLength > 0 {
+
+		r := <-this.FetchRawEventsBySearchAsync(queries, rest)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		response := r.Raw
-		_, responseIsArray := response.([]any)
-		if responseIsArray {
-			rawEvents = response
+		if r.Value == nil {
+			rawEvents = nil
 		} else {
-			rawEvents = []any{}
+			rawEvents = ccxt.MapSliceToList(r.Value)
 		}
-	} else if queriesLength > 0 {
+	} else {
 
-		r1 := <-this.FetchRawEventsBySearchAsync(queries, rest)
+		r1 := <-this.FetchRawEventsListAsync(rest)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3685,17 +3683,6 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			rawEvents = nil
 		} else {
 			rawEvents = ccxt.MapSliceToList(r1.Value)
-		}
-	} else {
-
-		r2 := <-this.FetchRawEventsListAsync(rest)
-		if r2.Err != nil {
-			panic(r2.Err)
-		}
-		if r2.Value == nil {
-			rawEvents = nil
-		} else {
-			rawEvents = ccxt.MapSliceToList(r2.Value)
 		}
 	}
 	// Parse and merge into class-level caches
@@ -3706,8 +3693,8 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		this.Markets = map[string]any{}
 	}
 	var result []any = []any{}
-	for rei := 0; rei < ccxt.GetArrayLength(rawEvents); rei++ {
-		var rawEvent any = ccxt.GetValue(rawEvents, rei)
+	for rei := 0; rei < len(rawEvents); rei++ {
+		var rawEvent any = rawEvents[rei]
 		var eventForParsing any = rawEvent
 		var ccxtMarkets []any = this.ParseEventToMarkets(eventForParsing)
 		var ccxtMarketsLength int = len(ccxtMarkets)
@@ -3718,22 +3705,22 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			var detailedEvent map[string]any = nil
 			if eventId != nil {
 
-				r3 := <-this.GammaPublicGetEventsId(map[string]any{
+				r2 := <-this.GammaPublicGetEventsId(map[string]any{
 					"id": eventId,
+				})
+				if r2.Err != nil {
+					panic(r2.Err)
+				}
+				detailedEvent = r2.Value
+			} else if rawEventSlug != nil {
+
+				r3 := <-this.GammaPublicGetEventsSlugSlug(map[string]any{
+					"slug": rawEventSlug,
 				})
 				if r3.Err != nil {
 					panic(r3.Err)
 				}
 				detailedEvent = r3.Value
-			} else if rawEventSlug != nil {
-
-				r4 := <-this.GammaPublicGetEventsSlugSlug(map[string]any{
-					"slug": rawEventSlug,
-				})
-				if r4.Err != nil {
-					panic(r4.Err)
-				}
-				detailedEvent = r4.Value
 			}
 			if detailedEvent != nil {
 				eventForParsing = this.SafeDict(detailedEvent, "event", detailedEvent)
@@ -3907,7 +3894,7 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 			parsedTags = append(parsedTags, *tagLabel)
 		}
 	}
-	var literal266828 map[string]any = map[string]any{
+	var literal265828 map[string]any = map[string]any{
 		"id":                    this.SafeString(rawEvent, "id"),
 		"slug":                  slug,
 		"title":                 this.SafeString(rawEvent, "title"),
@@ -3928,11 +3915,11 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 		"info":                  rawEvent,
 	}
 	if (slug != nil) && (slug == nil || *slug != "") {
-		literal266828["event"] = this.ShortenSlug(slug)
+		literal265828["event"] = this.ShortenSlug(slug)
 	} else {
-		literal266828["event"] = nil
+		literal265828["event"] = nil
 	}
-	return this.Extend(literal266828)
+	return this.Extend(literal265828)
 }
 
 /**
@@ -4119,16 +4106,16 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			})
 		}
 	}
-	var literal285715 map[string]any = map[string]any{
+	var literal284715 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersValue,
 	}
 	if bodyValue != nil {
-		literal285715["body"] = *bodyValue
+		literal284715["body"] = *bodyValue
 	}
-	return literal285715
+	return literal284715
 }
 func (this *Polymarket) HashMessage(message any) string {
 	return "0x" + this.HashString(message, ccxt.Keccak, "hex")
@@ -4429,11 +4416,11 @@ func (this *Polymarket) HandleMessage(client ccxt.ClientInterface, message map[s
 func (this *Polymarket) HandleListMessage(client ccxt.ClientInterface, message []any) {
 	for i := 0; i < len(message); i++ {
 		// a non-object element reads as {}, which carries no event_type and is ignored
-		messageDict304245, _ := message[i].(map[string]any)
-		if messageDict304245 == nil {
-			messageDict304245 = map[string]any{}
+		messageDict303245, _ := message[i].(map[string]any)
+		if messageDict303245 == nil {
+			messageDict303245 = map[string]any{}
 		}
-		this.HandleMessageEvent(client, messageDict304245)
+		this.HandleMessageEvent(client, messageDict303245)
 	}
 }
 func (this *Polymarket) HandleMessageEvent(client ccxt.ClientInterface, event map[string]any) {
@@ -4714,28 +4701,23 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	orderbook := r1.Value
-	var bids any = this.SafeList(orderbook, "bids", []any{})
-	var asks any = this.SafeList(orderbook, "asks", []any{})
+	// the watch resolves with the book cached under this outcome
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcomeValue]
+	var bids ccxt.IOrderBookSide = orderbook.GetBids()
+	var asks ccxt.IOrderBookSide = orderbook.GetAsks()
 	var bestBid *float64 = nil
 	var bestBidVolume *float64 = nil
-	var bidsLength int = 0
-	if bids != nil {
-		bidsLength = ccxt.GetArrayLength(bids)
-	}
-	if (bids != nil) && (bidsLength > 0) {
-		bestBid = this.SafeNumber(ccxt.GetValue(bids, 0), 0)
-		bestBidVolume = this.SafeNumber(ccxt.GetValue(bids, 0), 1)
+	var bidsLength int = ccxt.IOrderBookSide.Len(bids)
+	if bidsLength > 0 {
+		bestBid = this.SafeNumber(bids.GetData()[0], 0)
+		bestBidVolume = this.SafeNumber(bids.GetData()[0], 1)
 	}
 	var bestAsk *float64 = nil
 	var bestAskVolume *float64 = nil
-	var asksLength int = 0
-	if asks != nil {
-		asksLength = ccxt.GetArrayLength(asks)
-	}
-	if (asks != nil) && (asksLength > 0) {
-		bestAsk = this.SafeNumber(ccxt.GetValue(asks, 0), 0)
-		bestAskVolume = this.SafeNumber(ccxt.GetValue(asks, 0), 1)
+	var asksLength int = ccxt.IOrderBookSide.Len(asks)
+	if asksLength > 0 {
+		bestAsk = this.SafeNumber(asks.GetData()[0], 0)
+		bestAskVolume = this.SafeNumber(asks.GetData()[0], 1)
 	}
 	var mid *float64 = nil
 	if (bestBid != nil) && (bestAsk != nil) {

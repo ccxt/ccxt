@@ -4656,10 +4656,15 @@ func (this *Cryptocom) Nonce() int64 {
 func (this *Cryptocom) ParamsToString(object any, level int64) string {
 	var maxLevel int = 3
 	var depth int64 = this.ParseToInt(level)
-	if _, isStr := object.(string); (depth >= int64(maxLevel)) || isStr {
-		return ToString(object)
-	}
 	var returnString string = ""
+	if _, isStr := object.(string); isStr {
+		// only an empty string item reaches here, the caller's loop appends the others
+		return returnString
+	}
+	if depth >= int64(maxLevel) {
+		returnString += this.Json(object)
+		return returnString
+	}
 	var paramsKeys any = nil
 	if IsArray(object) {
 		paramsKeys = object
@@ -4682,7 +4687,12 @@ func (this *Cryptocom) ParamsToString(object any, level int64) string {
 			returnString += "null"
 		} else if IsArray(value) {
 			for j := 0; j < GetArrayLength(value); j++ {
-				returnString += this.ParamsToString(GetValue(value, j), depth+1)
+				var itemString string = *this.SafeString(value, j, "")
+				if itemString != "" {
+					returnString += itemString
+				} else {
+					returnString += this.ParamsToString(GetValue(value, j), depth+1)
+				}
 			}
 		} else if _, isStr := value.(string); isStr {
 			var valueString string = *this.SafeString(object, key, "")
@@ -5000,16 +5010,16 @@ func (this *Cryptocom) Sign(path string, optionalArgs ...any) map[string]any {
 			"Content-Type": "application/json",
 		}
 	}
-	var literal366315 map[string]any = map[string]any{
+	var literal367315 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal366315["body"] = *requestBody
+		literal367315["body"] = *requestBody
 	}
-	return literal366315
+	return literal367315
 }
 func (this *Cryptocom) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	var errorCode *string = this.SafeString(response, "code")

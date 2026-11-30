@@ -133,7 +133,7 @@ func (this *PredictionExchange) ApplyEventFetchParams(events []any, optionalArgs
 	// serve them later without another request
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	queries := GetArg(optionalArgs, 1, nil)
+	var queries []string = GetArgStringSlice(optionalArgs, 1, nil)
 	_ = queries
 	this.SetEvents(events)
 	var result []any = events
@@ -157,7 +157,7 @@ func (this *PredictionExchange) ApplyEventFetchParams(events []any, optionalArgs
 	// and not a string (strlen()); guard undefined since the default is undefined
 	var queriesLength int = 0
 	if queries != nil {
-		queriesLength = GetArrayLength(queries)
+		queriesLength = len(queries)
 	}
 	if queriesLength > 0 {
 		result = this.FilterEventsBySearchIn(result, queries, this.SafeString(params, "searchIn"))
@@ -218,14 +218,16 @@ func (this *PredictionExchange) FilterEventsByStatus(events []any, optionalArgs 
 	}
 	return result
 }
-func (this *PredictionExchange) FilterEventsBySearchIn(events []any, queries any, optionalArgs ...any) []any {
+func (this *PredictionExchange) FilterEventsBySearchIn(events []any, optionalArgs ...any) []any {
 	// keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
 	// own-line length read so the regex transpiler uses count() (array) not strlen() (string)
-	var searchIn *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var queries []string = GetArgStringSlice(optionalArgs, 0, nil)
+	_ = queries
+	var searchIn *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = searchIn
 	var queriesLength int = 0
 	if queries != nil {
-		queriesLength = GetArrayLength(queries)
+		queriesLength = len(queries)
 	}
 	if (searchIn == nil) || (queriesLength == 0) {
 		return events
@@ -239,7 +241,7 @@ func (this *PredictionExchange) FilterEventsBySearchIn(events []any, queries any
 		var description string = *this.SafeStringLower(event, "description", "")
 		var matched bool = false
 		for qi := 0; qi < queriesLength; qi++ {
-			var q string = strings.ToLower(*this.SafeString(queries, qi, ""))
+			var q string = strings.ToLower(queries[qi])
 			if checkTitle && (strings.Index(title, q) >= 0) {
 				matched = true
 				break

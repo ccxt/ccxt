@@ -1226,7 +1226,7 @@ func (this *Mexc) HandleBooksideDelta(bookside any, bidasks []any) {
 	//
 	for i := 0; i < len(bidasks); i++ {
 		var bidask any = bidasks[i]
-		if ccxt.IsArray(bidask) {
+		if _, isArr := bidask.([]any); isArr {
 			bookside.(ccxt.IOrderBookSide).StoreArray(bidask)
 		} else {
 			var price *float64 = this.SafeFloat2(bidask, "p", "price")

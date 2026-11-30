@@ -1031,10 +1031,10 @@ func (this *Extended) HandleTrades(client ccxt.ClientInterface, message map[stri
 	if (previousNonce != nil) && (nonce != nil) && (*nonce <= *previousNonce) {
 		return
 	}
-	if nonce != nil {
-		subscription["nonce"] = *nonce
-	} else {
-		subscription["nonce"] = nil
+	if this.SafeString(subscription, "symbol") != nil {
+		var nonceUpdate map[string]any = map[string]any{}
+		nonceUpdate["nonce"] = nonce
+		client.SubscriptionSet(messageHash, this.Extend(subscription, nonceUpdate))
 	}
 	for i := 0; i < len(data); i++ {
 		var trade map[string]any = ccxt.TradeToMap(this.ParseTrade(this.SafeDict(data, i, map[string]any{}), market))
@@ -1173,7 +1173,11 @@ func (this *Extended) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	if (previousNonce != nil) && (nonce != nil) && (*nonce <= *previousNonce) {
 		return
 	}
-	ccxt.AddElementToObject(subscription, "nonce", nonce)
+	if messageHash != nil {
+		var candleNonceUpdate map[string]any = map[string]any{}
+		candleNonceUpdate["nonce"] = nonce
+		client.SubscriptionSet(messageHash, this.Extend(subscription, candleNonceUpdate))
+	}
 	var data, _ = message["data"].([]any)
 	for i := 0; i < len(data); i++ {
 		var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(data[i]))

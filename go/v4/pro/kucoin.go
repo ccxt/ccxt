@@ -4344,7 +4344,7 @@ func (this *Kucoin) HandlePosition(client ccxt.ClientInterface, message map[stri
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		if ccxt.IsEqual(newPosition[key], nil) {
+		if newPosition[key] == nil {
 			delete(newPosition, key)
 		}
 	}
@@ -4403,7 +4403,7 @@ func (this *Kucoin) HandleUtaPosition(client ccxt.ClientInterface, message map[s
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		if ccxt.IsEqual(newPosition[key], nil) {
+		if newPosition[key] == nil {
 			delete(newPosition, key)
 		}
 	}

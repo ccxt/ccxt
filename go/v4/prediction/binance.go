@@ -1246,7 +1246,7 @@ func (this *Binance) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	for i := 0; i < len(balances); i++ {
 		var balance, _ = balances[i].(map[string]any)
 		var accountType *string = this.SafeString(balance, "accountType")
-		if ccxt.IsEqual(accountType, typeVar) {
+		if accountType == typeVar || (accountType != nil && typeVar != nil && *accountType == *typeVar) {
 			var free *string = this.SafeString(balance, "availableBalanceDisplay")
 			var account map[string]any = this.Account()
 			account["free"] = free

@@ -2929,15 +2929,16 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[any], 
 			"exchange":   exchange,
 			"assetClass": "STK",
 		}
+
 		r := <-this.MarketsEndpointCallAsync(this.Extend(stockRequest, params), "webapiGetV1ApiTrsrvAllConids", []any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var stocks any = r.Value
+		stocks, _ := r.Value.([]any)
 		//
 		//     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
 		//
-		for k := 0; k < GetArrayLength(stocks); k++ {
+		for k := 0; k < len(stocks); k++ {
 			var stock any = GetValue(stocks, k)
 			var stockConid *string = this.SafeString(stock, "conid")
 			if stockConid != nil {
