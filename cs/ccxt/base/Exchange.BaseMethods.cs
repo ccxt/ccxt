@@ -4700,6 +4700,17 @@ public partial class BaseExchange
         return results;
     }
 
+    public virtual List<object> getListFromArrayIndex(IList<object> rows, object index)
+    {
+        IList<object> newArray = rows;
+        List<object> results = new List<object>() {};
+        for (int i = 0; i < (newArray?.Count ?? 0); i++)
+        {
+            results.Add(this.safeString(newArray[i], index, ""));
+        }
+        return results;
+    }
+
     public virtual object getSymbolsForMarketType(object marketType = null, object subType = null, bool? symbolWithActiveStatus = null, bool? symbolWithUnknownStatus = null)
     {
         symbolWithActiveStatus ??= true;
@@ -7046,9 +7057,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen408837))
+        if ((isArray && response is System.Collections.IList hxLen409145))
         {
-            int responseLength = hxLen408837.Count;
+            int responseLength = hxLen409145.Count;
             numEntries = responseLength;
         } else
         {
@@ -7064,9 +7075,9 @@ public partial class BaseExchange
         {
             object dictionary = null;
             string? currencyId = null;
-            if ((isArray && response is System.Collections.IList hxLen409331))
+            if ((isArray && response is System.Collections.IList hxLen409639))
             {
-                dictionary = (i < hxLen409331.Count ? hxLen409331[i] : null);
+                dictionary = (i < hxLen409639.Count ? hxLen409639[i] : null);
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);

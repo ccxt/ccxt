@@ -810,7 +810,7 @@ public partial class bybit : ccxt.bybit
         {
             await this.loadMarkets();
         }
-        List<object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         string? firstSymbol = ((string)(marketSymbols != null && 0 < marketSymbols.Count ? marketSymbols[0] : null));
         string? url = await this.getUrlByMarketType(firstSymbol, false, "watchOHLCVForSymbols", parameters);
@@ -857,7 +857,7 @@ public partial class bybit : ccxt.bybit
         {
             await this.loadMarkets();
         }
-        List<object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         string? firstSymbol = ((string)(marketSymbols != null && 0 < marketSymbols.Count ? marketSymbols[0] : null));
         string? url = await this.getUrlByMarketType(firstSymbol, false, "watchOHLCVForSymbols", parameters);
@@ -2023,7 +2023,7 @@ public partial class bybit : ccxt.bybit
         //         ]
         //     }
         //
-        if ((((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr88621 && ((hxArr88621 is IList<object>) || (hxArr88621 is not null && hxArr88621.GetType().IsGenericType && hxArr88621.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr88617 && ((hxArr88617 is IList<object>) || (hxArr88617 is not null && hxArr88617.GetType().IsGenericType && hxArr88617.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             List<object> rawLiquidations = this.safeList(message, "data", new List<object>() {});
             for (int i = 0; i < rawLiquidations.Count; i++)

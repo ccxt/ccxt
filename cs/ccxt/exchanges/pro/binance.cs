@@ -1990,7 +1990,7 @@ public partial class binance : ccxt.binance
         IList<object> klineTypeparamsChannelVariable = (IList<object>)this.handleParamString2(paramsStock, "channel", "name", "kline");
         string? klineType = (string)klineTypeparamsChannelVariable[0];
         IDictionary<string, object> paramsChannel = ((IDictionary<string, object>)klineTypeparamsChannelVariable[1]);
-        List<object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false, false, true);
         Dictionary<string, object> firstMarket = this.market((marketSymbols != null && 0 < marketSymbols.Count ? marketSymbols[0] : null));
         string? type = this.safeString(firstMarket, "type", "");
@@ -2089,7 +2089,7 @@ public partial class binance : ccxt.binance
         IList<object> klineTypeparamsChannelVariable = (IList<object>)this.handleParamString2(parameters, "channel", "name", "kline");
         string? klineType = (string)klineTypeparamsChannelVariable[0];
         IDictionary<string, object> paramsChannel = ((IDictionary<string, object>)klineTypeparamsChannelVariable[1]);
-        List<object> symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        List<object> symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false, false, true);
         Dictionary<string, object> firstMarket = this.market((marketSymbols != null && 0 < marketSymbols.Count ? marketSymbols[0] : null));
         string? type = this.safeString(firstMarket, "type", "");

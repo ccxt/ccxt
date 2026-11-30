@@ -945,7 +945,7 @@ public partial class blofin : ccxt.blofin
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)callerMethodNameOptionparamsCallerMethodNameVariable[1]);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         bool isOHLCV = ((channelName is "candle"));
-        IList<object> symbolsRaw = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
+        IList<object> symbolsRaw = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
         IList<object> symbols = this.marketSymbols(symbolsRaw, null, true, true);
         IDictionary<string, object> firstMarket = null;
         string? firstSymbol = this.safeString(symbols, 0);
@@ -1031,7 +1031,7 @@ public partial class blofin : ccxt.blofin
         IList<object> symbols = new List<object>() {};
         if (isOHLCV)
         {
-            symbols = this.marketSymbols(this.getListFromObjectValues(symbolsArray, 0), null, false, true);
+            symbols = this.marketSymbols(this.getListFromArrayIndex(symbolsArray, 0), null, false, true);
         } else
         {
             symbols = this.marketSymbols(symbolsArray, null, false, true);

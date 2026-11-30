@@ -3988,27 +3988,17 @@ public partial class cryptocom : Exchange
             returnString = returnString + this.json(obj);
             return returnString;
         }
-        object paramsKeys = null;
-        if (((obj is IList<object>) || (obj is not null && obj.GetType().IsGenericType && obj.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            paramsKeys = obj;
-        } else
-        {
-            Dictionary<string, object> objectDict = this.extend(new Dictionary<string, object>() {}, obj);
-            List<object> objectKeys = new List<object>(objectDict.Keys);
-            paramsKeys = this.sort(objectKeys);
-        }
-        for (int i = 0; i < getArrayLength(paramsKeys); i++)
+        Dictionary<string, object> objectDict = this.extend(new Dictionary<string, object>() {}, obj);
+        List<object> objectKeys = new List<object>(objectDict.Keys);
+        List<string> paramsKeys = this.sort(objectKeys);
+        for (int i = 0; i < (paramsKeys?.Count ?? 0); i++)
         {
             string? key = this.safeString(paramsKeys, i, "");
             returnString = returnString + key;
-            object value = getValue(obj, key);
-            if ((value is "undefined"))
+            object value = (objectDict != null && key != null && objectDict.ContainsKey(key) ? objectDict[key] : null);
+            if ((value is System.Collections.IList hxList165711 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                returnString = returnString + "null";
-            } else if ((value is System.Collections.IList hxList165970 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
-            {
-                for (int j = 0; j < hxList165970.Count; j++)
+                for (int j = 0; j < hxList165711.Count; j++)
                 {
                     string? itemString = this.safeString(value, j, "");
                     if (itemString != "")
@@ -4016,16 +4006,29 @@ public partial class cryptocom : Exchange
                         returnString = returnString + itemString;
                     } else
                     {
-                        returnString = returnString + this.paramsToString((j < hxList165970.Count ? hxList165970[j] : null), (depth + 1));
+                        returnString = returnString + this.paramsToString((j < hxList165711.Count ? hxList165711[j] : null), (depth + 1));
                     }
                 }
-            } else if ((value is string))
-            {
-                string? valueString = this.safeString(obj, key, "");
-                returnString = returnString + valueString;
             } else
             {
-                returnString = returnString + this.json(value);
+                string? valueString = this.safeString(objectDict, key);
+                if ((valueString != null))
+                {
+                    if (valueString == "undefined")
+                    {
+                        returnString = returnString + "null";
+                    } else
+                    {
+                        returnString = returnString + valueString;
+                    }
+                } else
+                {
+                    string jsonValue = this.json(value);
+                    if (jsonValue != "\"\"")
+                    {
+                        returnString = returnString + jsonValue;
+                    }
+                }
             }
         }
         return returnString;
