@@ -3,6 +3,258 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "fetchPositions": [
+            {
+                "description": "demo open spot stock position",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": {
+                    "accountCurrency": "USD",
+                    "timestamp": "2026-11-30T18:52:38.0492087Z",
+                    "instruments": [
+                        {
+                            "instrumentId": 1001,
+                            "symbol": "AAPL",
+                            "positions": [
+                                {
+                                    "redeemEligibility": "",
+                                    "positionId": 3651894194,
+                                    "symbol": "AAPL",
+                                    "instrumentId": 1001,
+                                    "assetCurrency": "USD",
+                                    "settlementType": "real",
+                                    "direction": "long",
+                                    "leverage": 1,
+                                    "isSettled": true,
+                                    "openTime": "2026-11-30T18:52:30.767",
+                                    "openRate": 355.1,
+                                    "openConversionRate": 1,
+                                    "totalFeesAcctCcy": 1,
+                                    "totalTaxesAcctCcy": 0,
+                                    "units": 0.028129,
+                                    "contracts": 0.028129,
+                                    "marginAcctCcy": 9.99,
+                                    "margin": 9.99,
+                                    "addedFundsAcctCcy": 0.01,
+                                    "addedFunds": 0.01,
+                                    "overnightFeesAndDividends": 0,
+                                    "repayLoanEligibility": false,
+                                    "currentRate": 355.4,
+                                    "currentConversionRate": 1,
+                                    "rateTimestamp": "2026-11-30T18:52:37.3332391",
+                                    "currentExposure": 10,
+                                    "currentExposureAcctCcy": 10,
+                                    "acctCcyReturn": 0.01,
+                                    "acctCcyRoePercent": 0.11,
+                                    "liquidationValueAcctCcy": 10,
+                                    "liquidationValue": 10,
+                                    "pnl": 0.01,
+                                    "pnlPercent": 0.09,
+                                    "fxValueImpact": 0,
+                                    "roePercent": 0.08
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "redeemEligibility": "",
+                            "positionId": 3651894194,
+                            "symbol": "AAPL",
+                            "instrumentId": 1001,
+                            "assetCurrency": "USD",
+                            "settlementType": "real",
+                            "direction": "long",
+                            "leverage": 1,
+                            "isSettled": true,
+                            "openTime": "2026-11-30T18:52:30.767",
+                            "openRate": 355.1,
+                            "openConversionRate": 1,
+                            "totalFeesAcctCcy": 1,
+                            "totalTaxesAcctCcy": 0,
+                            "units": 0.028129,
+                            "contracts": 0.028129,
+                            "marginAcctCcy": 9.99,
+                            "margin": 9.99,
+                            "addedFundsAcctCcy": 0.01,
+                            "addedFunds": 0.01,
+                            "overnightFeesAndDividends": 0,
+                            "repayLoanEligibility": false,
+                            "currentRate": 355.4,
+                            "currentConversionRate": 1,
+                            "rateTimestamp": "2026-11-30T18:52:37.3332391",
+                            "currentExposure": 10,
+                            "currentExposureAcctCcy": 10,
+                            "acctCcyReturn": 0.01,
+                            "acctCcyRoePercent": 0.11,
+                            "liquidationValueAcctCcy": 10,
+                            "liquidationValue": 10,
+                            "pnl": 0.01,
+                            "pnlPercent": 0.09,
+                            "fxValueImpact": 0,
+                            "roePercent": 0.08
+                        },
+                        "id": "3651894194",
+                        "symbol": "AAPL/USD",
+                        "timestamp": 1796064750767,
+                        "datetime": "2026-11-30T18:52:30.767Z",
+                        "lastUpdateTimestamp": 1796064757333,
+                        "initialMargin": 9.99,
+                        "initialMarginPercentage": 1,
+                        "maintenanceMargin": null,
+                        "maintenanceMarginPercentage": null,
+                        "entryPrice": 355.1,
+                        "notional": 10,
+                        "leverage": 1,
+                        "unrealizedPnl": 0.01,
+                        "realizedPnl": null,
+                        "contracts": 0.028129,
+                        "contractSize": 1,
+                        "marginRatio": null,
+                        "liquidationPrice": null,
+                        "markPrice": 355.4,
+                        "lastPrice": null,
+                        "collateral": 9.99,
+                        "marginMode": "isolated",
+                        "side": "long",
+                        "percentage": 0.09,
+                        "hedged": true,
+                        "stopLossPrice": null,
+                        "takeProfitPrice": null,
+                        "positionMargin": 9.99
+                    }
+                ]
+            }
+        ],
+        "fetchPositionsForSymbol": [
+            {
+                "description": "demo open positions of one market",
+                "method": "fetchPositionsForSymbol",
+                "input": [
+                    "AAPL/USD"
+                ],
+                "httpResponse": {
+                    "accountCurrency": "USD",
+                    "timestamp": "2026-11-30T18:52:39.2191727Z",
+                    "instruments": [
+                        {
+                            "instrumentId": 1001,
+                            "symbol": "AAPL",
+                            "positions": [
+                                {
+                                    "redeemEligibility": "",
+                                    "positionId": 3651894194,
+                                    "symbol": "AAPL",
+                                    "instrumentId": 1001,
+                                    "assetCurrency": "USD",
+                                    "settlementType": "real",
+                                    "direction": "long",
+                                    "leverage": 1,
+                                    "isSettled": true,
+                                    "openTime": "2026-11-30T18:52:30.767",
+                                    "openRate": 355.1,
+                                    "openConversionRate": 1,
+                                    "totalFeesAcctCcy": 1,
+                                    "totalTaxesAcctCcy": 0,
+                                    "units": 0.028129,
+                                    "contracts": 0.028129,
+                                    "marginAcctCcy": 9.99,
+                                    "margin": 9.99,
+                                    "addedFundsAcctCcy": 0.01,
+                                    "addedFunds": 0.01,
+                                    "overnightFeesAndDividends": 0,
+                                    "repayLoanEligibility": false,
+                                    "currentRate": 355.4,
+                                    "currentConversionRate": 1,
+                                    "rateTimestamp": "2026-11-30T18:52:38.434779",
+                                    "currentExposure": 10,
+                                    "currentExposureAcctCcy": 10,
+                                    "acctCcyReturn": 0.01,
+                                    "acctCcyRoePercent": 0.11,
+                                    "liquidationValueAcctCcy": 10,
+                                    "liquidationValue": 10,
+                                    "pnl": 0.01,
+                                    "pnlPercent": 0.09,
+                                    "fxValueImpact": 0,
+                                    "roePercent": 0.08
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "redeemEligibility": "",
+                            "positionId": 3651894194,
+                            "symbol": "AAPL",
+                            "instrumentId": 1001,
+                            "assetCurrency": "USD",
+                            "settlementType": "real",
+                            "direction": "long",
+                            "leverage": 1,
+                            "isSettled": true,
+                            "openTime": "2026-11-30T18:52:30.767",
+                            "openRate": 355.1,
+                            "openConversionRate": 1,
+                            "totalFeesAcctCcy": 1,
+                            "totalTaxesAcctCcy": 0,
+                            "units": 0.028129,
+                            "contracts": 0.028129,
+                            "marginAcctCcy": 9.99,
+                            "margin": 9.99,
+                            "addedFundsAcctCcy": 0.01,
+                            "addedFunds": 0.01,
+                            "overnightFeesAndDividends": 0,
+                            "repayLoanEligibility": false,
+                            "currentRate": 355.4,
+                            "currentConversionRate": 1,
+                            "rateTimestamp": "2026-11-30T18:52:38.434779",
+                            "currentExposure": 10,
+                            "currentExposureAcctCcy": 10,
+                            "acctCcyReturn": 0.01,
+                            "acctCcyRoePercent": 0.11,
+                            "liquidationValueAcctCcy": 10,
+                            "liquidationValue": 10,
+                            "pnl": 0.01,
+                            "pnlPercent": 0.09,
+                            "fxValueImpact": 0,
+                            "roePercent": 0.08
+                        },
+                        "id": "3651894194",
+                        "symbol": "AAPL/USD",
+                        "timestamp": 1796064750767,
+                        "datetime": "2026-11-30T18:52:30.767Z",
+                        "lastUpdateTimestamp": 1796064758434,
+                        "initialMargin": 9.99,
+                        "initialMarginPercentage": 1,
+                        "maintenanceMargin": null,
+                        "maintenanceMarginPercentage": null,
+                        "entryPrice": 355.1,
+                        "notional": 10,
+                        "leverage": 1,
+                        "unrealizedPnl": 0.01,
+                        "realizedPnl": null,
+                        "contracts": 0.028129,
+                        "contractSize": 1,
+                        "marginRatio": null,
+                        "liquidationPrice": null,
+                        "markPrice": 355.4,
+                        "lastPrice": null,
+                        "collateral": 9.99,
+                        "marginMode": "isolated",
+                        "side": "long",
+                        "percentage": 0.09,
+                        "hedged": true,
+                        "stopLossPrice": null,
+                        "takeProfitPrice": null,
+                        "positionMargin": 9.99
+                    }
+                ]
+            }
+        ],
         "fetchOpenOrders": [
             {
                 "description": "demo open order waiting for market",
@@ -2774,6 +3026,65 @@
             }
         ],
         "fetchBalance": [
+            {
+                "description": "default",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "cid": 32932628,
+                    "timestamp": "2026-11-30T18:45:31.5775493Z",
+                    "accountCurrency": "USD",
+                    "tradingFundingType": "cash",
+                    "accountTotals": {
+                        "accountAvailableCash": 215.48,
+                        "accountAvailableMargin": 215.48,
+                        "cryptoAvailableMargin": 215.48,
+                        "accountFrozenCash": 0,
+                        "accountCurrentPnl": 0,
+                        "accountTotalValue": 215.48,
+                        "accountTotalUsedMargin": 0,
+                        "accountBalance": 215.48
+                    },
+                    "instrumentAggregates": [],
+                    "mirrors": []
+                },
+                "parsedResponse": {
+                    "info": {
+                        "cid": 32932628,
+                        "timestamp": "2026-11-30T18:45:31.5775493Z",
+                        "accountCurrency": "USD",
+                        "tradingFundingType": "cash",
+                        "accountTotals": {
+                            "accountAvailableCash": 215.48,
+                            "accountAvailableMargin": 215.48,
+                            "cryptoAvailableMargin": 215.48,
+                            "accountFrozenCash": 0,
+                            "accountCurrentPnl": 0,
+                            "accountTotalValue": 215.48,
+                            "accountTotalUsedMargin": 0,
+                            "accountBalance": 215.48
+                        },
+                        "instrumentAggregates": [],
+                        "mirrors": []
+                    },
+                    "timestamp": 1796064331577,
+                    "datetime": "2026-11-30T18:45:31.577Z",
+                    "USD": {
+                        "free": 215.48,
+                        "used": 0,
+                        "total": 215.48
+                    },
+                    "free": {
+                        "USD": 215.48
+                    },
+                    "used": {
+                        "USD": 0
+                    },
+                    "total": {
+                        "USD": 215.48
+                    }
+                }
+            },
             {
                 "description": "real account balance",
                 "method": "fetchBalance",
