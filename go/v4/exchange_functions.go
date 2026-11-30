@@ -3,6 +3,7 @@ package ccxt
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
 	"sort"
@@ -278,8 +279,14 @@ func (this *BaseExchange) Aggregate(bidasks any) []any {
 
 	for _, pair := range bidasks.([][]any) {
 		if len(pair) >= 2 {
-			price := ToFloat64(pair[0])
-			volume := ToFloat64(pair[1])
+			price := math.NaN()
+			if f, err := ToSafeFloat(derefScalar(pair[0])); err == nil {
+				price = f
+			}
+			volume := math.NaN()
+			if f, err := ToSafeFloat(derefScalar(pair[1])); err == nil {
+				volume = f
+			}
 			result[price] += volume
 		}
 	}

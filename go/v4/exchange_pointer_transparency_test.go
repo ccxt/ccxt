@@ -144,7 +144,6 @@ func unaryShims() []unaryShim {
 		{"ObjectKeys", func(v any) any { return ObjectKeys(v) }},
 		{"IsInteger", func(v any) any { return IsInteger(v) }},
 		{"GetArrayLength", func(v any) any { return GetArrayLength(v) }},
-		{"ToFloat64", func(v any) any { return ToFloat64(v) }},
 		{"IsArray", func(v any) any { return IsArray(v) }},
 		{"ToString", func(v any) any { return ToString(v) }},
 		// exchange_precise.go

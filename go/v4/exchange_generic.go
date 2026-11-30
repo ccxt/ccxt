@@ -321,20 +321,15 @@ func (this *BaseExchange) InArray(elem any, list any) bool {
 		listElem := derefScalar(listValue.Index(i).Interface())
 
 		// Handle number comparison
-		switch e := elem.(type) {
-		case int, int8, int16, int32, int64, float32, float64:
-			switch l := listElem.(type) {
-			case int, int8, int16, int32, int64, float32, float64:
-				// Convert both to float64 for comparison
-				if ToFloat64(e) == ToFloat64(l) {
-					return true
-				}
-			}
-		default:
-			// For non-numeric values, use DeepEqual
-			if reflect.DeepEqual(listElem, elem) {
+		if eFloat, eOk := numericSortValue(elem); eOk {
+			if lFloat, lOk := numericSortValue(listElem); lOk && eFloat == lFloat {
 				return true
 			}
+			continue
+		}
+		// For non-numeric values, use DeepEqual
+		if reflect.DeepEqual(listElem, elem) {
+			return true
 		}
 	}
 

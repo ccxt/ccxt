@@ -237,19 +237,46 @@ func (this *BaseExchange) DecimalToPrecision(value any, roundingMode int64, numP
 	if len(args) > 1 {
 		paddingMode = args[1]
 	}
-	return this._decimalToPrecision(value, roundingMode, numPrecisionDigits, countingMode, paddingMode)
+	digits := math.NaN()
+	switch v := derefScalar(numPrecisionDigits).(type) {
+	case int:
+		digits = float64(v)
+	case int64:
+		digits = float64(v)
+	case float64:
+		digits = v
+	case string:
+		if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+			digits = parsed
+		}
+	}
+	return this._decimalToPrecision(value, roundingMode, digits, countingMode, paddingMode)
 }
 
-func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrecisionDigits2 any, countMode int, paddingMode int) string {
-	numPrecisionDigits := ToFloat64(numPrecisionDigits2)
-
+func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrecisionDigits float64, countMode int, paddingMode int) string {
 	if countMode == TICK_SIZE && numPrecisionDigits < 0 {
 		// return "", errors.New("TICK_SIZE can't be used with negative or zero numPrecisionDigits")
 		panic("TICK_SIZE can't be used with negative or zero numPrecisionDigits")
 	}
 
+	var parsedX float64
+	if numPrecisionDigits < 0 || countMode == TICK_SIZE {
+		parsedX = math.NaN()
+		switch v := derefScalar(x).(type) {
+		case int:
+			parsedX = float64(v)
+		case int64:
+			parsedX = float64(v)
+		case float64:
+			parsedX = v
+		case string:
+			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+				parsedX = parsed
+			}
+		}
+	}
+
 	if numPrecisionDigits < 0 {
-		parsedX := ToFloat64(x)
 		toNearest := math.Pow(10, math.Abs(numPrecisionDigits))
 		if roundingMode == ROUND {
 			res := this._decimalToPrecision(parsedX/toNearest, roundingMode, 0, countMode, paddingMode)
@@ -281,7 +308,6 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrec
 
 	// Handle tick size
 	if countMode == TICK_SIZE {
-		parsedX := ToFloat64(x)
 		precisionDigitsString := this._decimalToPrecision(numPrecisionDigits, ROUND, 22, DECIMAL_PLACES, NO_PADDING)
 		newNumPrecisionDigits := this.PrecisionFromString(precisionDigitsString)
 		if roundingMode == TRUNCATE {

@@ -26,8 +26,11 @@ func Add(a any, b any) any {
 		if bType, ok := b.(int); ok {
 			return aType + bType // Add as integers
 		}
-		aFloat := ToFloat64(a)
-		bFloat := ToFloat64(b)
+		aFloat := float64(aType)
+		bFloat := math.NaN()
+		if f, err := ToSafeFloat(b); err == nil {
+			bFloat = f
+		}
 
 		res := aFloat + bFloat
 
@@ -39,8 +42,11 @@ func Add(a any, b any) any {
 		if bType, ok := b.(int64); ok {
 			return aType + bType // Add as integers
 		}
-		aFloat := ToFloat64(a)
-		bFloat := ToFloat64(b)
+		aFloat := float64(aType)
+		bFloat := math.NaN()
+		if f, err := ToSafeFloat(b); err == nil {
+			bFloat = f
+		}
 
 		res := aFloat + bFloat
 
@@ -50,7 +56,10 @@ func Add(a any, b any) any {
 		return res
 
 	case float64:
-		bType := ToFloat64(b)
+		bType := math.NaN()
+		if f, err := ToSafeFloat(b); err == nil {
+			bType = f
+		}
 		if bType == math.NaN() {
 			return nil
 		}
@@ -540,26 +549,6 @@ func IsEqual(a, b any) bool {
 	// }
 }
 
-func ToFloat64(v any) float64 {
-	v = derefScalar(v)
-	var result float64 = math.NaN()
-	val := reflect.ValueOf(v)
-	switch val.Kind() {
-	case reflect.Int, reflect.Int64:
-		result = float64(val.Int())
-	case reflect.Float64:
-		result = val.Float()
-	case reflect.String:
-		result, err := strconv.ParseFloat(val.String(), 64)
-		if err == nil {
-			return result
-		}
-		// result could be changed
-		result = math.NaN()
-	}
-	return result
-}
-
 // without reflection
 func AddElementToObject(arrayOrDict any, stringOrInt any, value any) {
 	stringOrInt = derefScalar(stringOrInt)
@@ -901,10 +890,15 @@ func ToString(v any) string {
 		return fmt.Sprintf("%d", v)
 	case uint, uint8, uint16, uint32, uint64:
 		return fmt.Sprintf("%d", v)
-	case float32, float64:
-		convertedValue := ToFloat64(v)
+	case float32:
+		convertedValue := float64(v)
 		if convertedValue == math.Trunc(convertedValue) {
 			return fmt.Sprintf("%d", int(convertedValue))
+		}
+		return fmt.Sprintf("%f", v)
+	case float64:
+		if v == math.Trunc(v) {
+			return fmt.Sprintf("%d", int(v))
 		}
 		return fmt.Sprintf("%f", v)
 	case bool:
@@ -1632,10 +1626,10 @@ func mathMin(a, b any) any {
 		return nil
 	}
 
-	af := ToFloat64(a)
-	bf := ToFloat64(b)
+	af, errA := ToSafeFloat(a)
+	bf, errB := ToSafeFloat(b)
 
-	if af == math.NaN() || bf == math.NaN() {
+	if errA != nil || errB != nil || math.IsNaN(af) || math.IsNaN(bf) {
 		return nil
 	}
 
@@ -1860,7 +1854,11 @@ func CallInternalMethod(methods map[string]any, itf any, name2 string, args ...a
 				in = append(in, reflect.ValueOf(Int64Arg(arg)).Convert(paramType))
 			} else if paramType.Kind() == reflect.Float64 && k < len(args) && args[k] != nil {
 				// a required float parameter: an int literal or a numeric string arrives boxed
-				in = append(in, reflect.ValueOf(ToFloat64(args[k])).Convert(paramType))
+				f := math.NaN()
+				if parsed, err := ToSafeFloat(derefScalar(args[k])); err == nil {
+					f = parsed
+				}
+				in = append(in, reflect.ValueOf(f).Convert(paramType))
 			} else if paramType.Kind() == reflect.Float64 {
 				// a required number parameter: a missing or nil argument panics
 				var arg any = nil
@@ -2110,8 +2108,14 @@ func HandleDelta(bookside any, delta any) any {
 	}
 
 	// Extract price and size from delta
-	price := ToFloat64(deltaSlice[0])
-	size := ToFloat64(deltaSlice[1])
+	price := math.NaN()
+	if f, err := ToSafeFloat(derefScalar(deltaSlice[0])); err == nil {
+		price = f
+	}
+	size := math.NaN()
+	if f, err := ToSafeFloat(derefScalar(deltaSlice[1])); err == nil {
+		size = f
+	}
 
 	// Create a new entry [price, size]
 	entry := []any{price, size}

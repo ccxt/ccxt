@@ -1588,7 +1588,7 @@ function goChan3ConsumerEdits (content: string, masked: string, table: Map<strin
             const before = masked.substring (ls, at);
             const after = masked.substring (end, le);
             // a struct channel read already boxed or converted by goChan3StructPass (replay): idempotent
-            if (/(?:^|[^\w.])(?:ccxt\.)?(?:Struct(?:Box|ResultMap|Absent)|\w+From(?:Map|List)|ToString|ToFloat64|ParseInt)\($/.test (before)) { continue; }
+            if (/(?:^|[^\w.])(?:ccxt\.)?(?:Struct(?:Box|ResultMap|Absent)|\w+From(?:Map|List)|ToString|ParseInt)\($/.test (before)) { continue; }
             // a list-of-struct read already boxed / a same-T []T send, emitted by goChan3StructListPass (replay)
             if (goChan3ListBoxed (before) || goChan3ListSendBefore (before)) { continue; }
             // a typed map-of-struct wrapper read (`Tickers{Tickers: r.Value}`) emitted by goChan3StructPass (replay)
@@ -1608,10 +1608,6 @@ function goChan3ConsumerEdits (content: string, masked: string, table: Map<strin
                 if ((type === '*string') && (assert[1] === 'string')) {
                     if (goChan3StringResultDeref (edits, before, after.substring (assert[0].length), ls, end + assert[0].length, name)) { continue; }
                     edits.push ({ 'start': at, 'end': end + assert[0].length, 'text': q + 'ToString(' + name + '.Value)' });
-                    continue;
-                }
-                if (((type === '*int64') || (type === '*float64')) && (assert[1] === 'float64')) {
-                    edits.push ({ 'start': at, 'end': end + assert[0].length, 'text': q + 'ToFloat64(' + name + '.Value)' });
                     continue;
                 }
                 if ((type === '*int64') && (assert[1] === 'int64')) {
@@ -5819,7 +5815,7 @@ const GO_POINTER_TRANSPARENT_SHIMS = new Set ([
     'IsEqual', 'EvalTruthy', 'Add', 'Subtract', 'Multiply', 'Divide', 'Mod', 'Negate', 'OpNeg', 'UnaryPlus', 'IsGreaterThan', 'IsLessThan',
     'IsGreaterThanOrEqual', 'IsLessThanOrEqual', 'GetValue', 'GetArrayLength', 'GetLength', 'GetIndexOf', 'InOp', 'Contains', 'IsNil', 'GetValue',
     'ToString', 'ToLower', 'ToUpper', 'Trim', 'StartsWith', 'EndsWith', 'Replace', 'Split', 'Join', 'Slice', 'JsonParse', 'JsonStringify', 'ParseInt',
-    'ParseFloat', 'ToFloat64', 'MathFloor', 'MathCeil', 'MathRound', 'MathAbs', 'mathMin', 'mathMax', 'mathFloor', 'mathCeil', 'mathRound', 'mathAbs',
+    'ParseFloat', 'MathFloor', 'MathCeil', 'MathRound', 'MathAbs', 'mathMin', 'mathMax', 'mathFloor', 'mathCeil', 'mathRound', 'mathAbs',
     'IsArray', 'IsString', 'IsInt', 'IsBool', 'IsNumber', 'IsObject', 'IsDictionary', 'ObjectKeys', 'ObjectValues', 'derefScalar', 'DerefScalar',
 ]);
 
@@ -13678,7 +13674,7 @@ function goTypedShapeHelpersSelfTest (ok: SelfTestOk): void {
 // Helpers that derefScalar their first argument before any use: GetValue's own deref is redundant,
 // and a Go map read answers nil for a missing key / nil map exactly like getValue.
 function goDerefAtEntryFuncs (): string[] {
-    return ('Add Subtract Multiply Divide Mod IsEqual IsGreaterThan IsLessThan IsGreaterThanOrEqual IsLessThanOrEqual EvalTruthy IsString IsArray IsBool IsNumber IsInteger IsDictionary IsNil InOp GetIndexOf StartsWith EndsWith Contains IndexOf Split Join Replace Slice Trim ToString ToLower ToUpper ParseInt ParseFloat ToFloat64 MathFloor MathCeil MathRound MathAbs GetArrayLength GetLength ObjectKeys ObjectValues JsonStringify ListTyped MapTyped SafeStringPtr SafeBoolPtr GetValue MarketTyped CurrencyTyped').split (' ');
+    return ('Add Subtract Multiply Divide Mod IsEqual IsGreaterThan IsLessThan IsGreaterThanOrEqual IsLessThanOrEqual EvalTruthy IsString IsArray IsBool IsNumber IsInteger IsDictionary IsNil InOp GetIndexOf StartsWith EndsWith Contains IndexOf Split Join Replace Slice Trim ToString ToLower ToUpper ParseInt ParseFloat MathFloor MathCeil MathRound MathAbs GetArrayLength GetLength ObjectKeys ObjectValues JsonStringify ListTyped MapTyped SafeStringPtr SafeBoolPtr GetValue MarketTyped CurrencyTyped').split (' ');
 }
 function goDerefAtEntryMethods (): string[] {
     return [ ...'SafeString SafeStringLower SafeStringUpper SafeInteger SafeFloat SafeNumber SafeBool SafeTimestamp SafeValue SafeIntegerProduct'.split (' ').flatMap ((m) => [ m, m + '2' ]), 'NumberToString', 'ParseNumber', 'Sum' ];
@@ -15688,7 +15684,7 @@ function gvListDerefSlots (): Map<string, number[]> {
     for (const f of [ 'Add', 'Subtract', 'Multiply', 'Divide', 'Mod', 'IsEqual', 'IsGreaterThan', 'IsLessThan', 'IsGreaterThanOrEqual', 'IsLessThanOrEqual', 'InOp', 'GetIndexOf', 'StartsWith', 'EndsWith', 'Split', 'Join', 'GetValue' ]) {
         m.set (f, [ 0, 1 ]);
     }
-    for (const f of [ 'EvalTruthy', 'IsString', 'IsArray', 'IsBool', 'IsNumber', 'IsInteger', 'IsDictionary', 'Replace', 'Slice', 'Trim', 'ToString', 'ToLower', 'ToUpper', 'ParseInt', 'ParseFloat', 'ToFloat64', 'MathFloor', 'MathCeil', 'MathRound', 'MathAbs', 'GetArrayLength', 'GetLength', 'ObjectKeys', 'ObjectValues', 'JsonStringify', 'ListTyped', 'MapTyped', 'SafeStringPtr', 'SafeBoolPtr' ]) {
+    for (const f of [ 'EvalTruthy', 'IsString', 'IsArray', 'IsBool', 'IsNumber', 'IsInteger', 'IsDictionary', 'Replace', 'Slice', 'Trim', 'ToString', 'ToLower', 'ToUpper', 'ParseInt', 'ParseFloat', 'MathFloor', 'MathCeil', 'MathRound', 'MathAbs', 'GetArrayLength', 'GetLength', 'ObjectKeys', 'ObjectValues', 'JsonStringify', 'ListTyped', 'MapTyped', 'SafeStringPtr', 'SafeBoolPtr' ]) {
         m.set (f, [ 0 ]);
     }
     m.set ('AddElementToObject', [ 1, 2 ]);
@@ -15873,7 +15869,7 @@ function goParseFloatLocalKind (fn: string, name: string): 'string' | '*string' 
 function goParseFloatSafePtrLocal (maskedLines: string[], declLine: number, dst: string): boolean {
     const esc = goAccessEscape (dst);
     const wordRe = new RegExp ('\\b' + esc + '\\b', 'g');
-    const shimRe = new RegExp ('(?<![\\w.])(?:ccxt\\.)?(?:ParseInt|ToFloat64)\\(' + esc + '\\)', 'g');
+    const shimRe = new RegExp ('(?<![\\w.])(?:ccxt\\.)?ParseInt\\(' + esc + '\\)', 'g');
     let uses = 0;
     for (let k = 1; k < maskedLines.length; k++) {
         if (k === declLine) { continue; }

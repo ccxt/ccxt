@@ -197,7 +197,7 @@ func Multiply(a, b interface{}) interface{} {
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		return aValConverted.Uint() * bVal.Uint()
 	case reflect.Float32, reflect.Float64:
-		res := ccxt.ToFloat64(a) * ccxt.ToFloat64(b)
+		res := ToFloat64(a) * ToFloat64(b)
 		if ccxt.IsInteger(res) {
 			return int64(res)
 		}
@@ -243,7 +243,7 @@ func Subtract(a, b interface{}) interface{} {
 	if a == nil || b == nil {
 		return nil
 	}
-	res := ccxt.ToFloat64(a) - ccxt.ToFloat64(b)
+	res := ToFloat64(a) - ToFloat64(b)
 	if ccxt.IsInteger(res) {
 		return int64(res)
 	}
@@ -377,7 +377,22 @@ func DerefScalar(v any) any {
 }
 
 func ToFloat64(v interface{}) float64 {
-	return ccxt.ToFloat64(v)
+	v = DerefScalar(v)
+	var result float64 = math.NaN()
+	val := reflect.ValueOf(v)
+	switch val.Kind() {
+	case reflect.Int, reflect.Int64:
+		result = float64(val.Int())
+	case reflect.Float64:
+		result = val.Float()
+	case reflect.String:
+		result, err := strconv.ParseFloat(val.String(), 64)
+		if err == nil {
+			return result
+		}
+		result = math.NaN()
+	}
+	return result
 }
 
 func AppendToArray(slicePtr *interface{}, element interface{}) {
@@ -780,7 +795,7 @@ func ParseInt(number interface{}) int64 {
 }
 
 func mathAbs(a interface{}) interface{} {
-	return math.Abs(ccxt.ToFloat64(a))
+	return math.Abs(ToFloat64(a))
 }
 
 func ParseJSON(input interface{}) interface{} {

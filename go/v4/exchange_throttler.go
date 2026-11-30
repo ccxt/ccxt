@@ -1,6 +1,8 @@
 package ccxt
 
 import (
+	"math"
+	"strconv"
 	"time"
 )
 
@@ -34,7 +36,19 @@ func newThrottlerNumbers(config map[string]any) throttlerNumbers {
 	keys := []string{"tokens", "cost", "delay", "refillRate", "capacity", "windowSize", "maxWeight"}
 	values := make([]float64, len(keys))
 	for i := 0; i < len(keys); i++ {
-		values[i] = ToFloat64(config[keys[i]])
+		values[i] = math.NaN()
+		switch v := derefScalar(config[keys[i]]).(type) {
+		case float64:
+			values[i] = v
+		case int:
+			values[i] = float64(v)
+		case int64:
+			values[i] = float64(v)
+		case string:
+			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+				values[i] = parsed
+			}
+		}
 	}
 	return throttlerNumbers{values[0], values[1], values[2], values[3], values[4], values[5], values[6]}
 }
@@ -69,7 +83,22 @@ func NewThrottler(config map[string]any) *Throttler {
 func (t *Throttler) Throttle(cost2 any) <-chan bool {
 	cost := t.num.cost
 	if cost2 != nil {
-		cost = ToFloat64(cost2)
+		switch v := derefScalar(cost2).(type) {
+		case float64:
+			cost = v
+		case int:
+			cost = float64(v)
+		case int64:
+			cost = float64(v)
+		case string:
+			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+				cost = parsed
+			} else {
+				cost = math.NaN()
+			}
+		default:
+			cost = math.NaN()
+		}
 	}
 	task := make(chan bool)
 

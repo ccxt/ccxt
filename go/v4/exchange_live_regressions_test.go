@@ -12,9 +12,9 @@ import (
 // kind the generated test can pass must report a round quotient
 func TestIsRoundNumberOfTimestampQuotient(t *testing.T) {
 	ex := &BaseExchange{}
-	diffs := []any{int64(60000), float64(60000), int64(120000), int64(1794676500000) - int64(1794676440000), float64(1794676500000) - float64(1794676440000)}
+	diffs := []float64{float64(int64(60000)), float64(60000), float64(int64(120000)), float64(int64(1794676500000) - int64(1794676440000)), float64(1794676500000) - float64(1794676440000)}
 	for _, diff := range diffs {
-		if !ex.IsRoundNumber(ToFloat64(diff) / 60000) {
+		if !ex.IsRoundNumber(diff / 60000) {
 			t.Errorf("IsRoundNumber(%T %v / 60000) = false", diff, diff)
 		}
 	}
