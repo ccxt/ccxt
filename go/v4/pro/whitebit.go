@@ -555,11 +555,25 @@ func (this *Whitebit) HandleTrades(client ccxt.ClientInterface, message map[stri
 		data = []any{}
 	}
 	var parsedTrades []any = this.ParseTrades(data, market)
+	// every re-subscribe replays the recent trades of the markets already subscribed
+	var tradeIdPrefix string = "tradeId:" + symbol + ":"
+	var appended int = 0
 	for j := 0; j < len(parsedTrades); j++ {
+		var tradeId *string = this.SafeString(parsedTrades[j], "id")
+		if tradeId != nil {
+			var seenKey string = tradeIdPrefix + *tradeId
+			if *this.SafeBool(this.Options, seenKey, false) {
+				continue
+			}
+			this.Options[seenKey] = true
+		}
 		stored.Append(parsedTrades[j])
+		appended = appended + 1
 	}
-	var messageHash string = "trades:" + symbol
-	client.Resolve(stored, messageHash)
+	if appended > 0 {
+		var messageHash string = "trades:" + symbol
+		client.Resolve(stored, messageHash)
+	}
 }
 
 /**
@@ -718,7 +732,7 @@ func (this *Whitebit) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 		takerOrMakerStr2 := "taker"
 		takerOrMaker = &takerOrMakerStr2
 	}
-	var literal54231 map[string]any = map[string]any{
+	var literal55631 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -734,12 +748,12 @@ func (this *Whitebit) ParseWsTrade(trade any, optionalArgs ...any) map[string]an
 		"fee":          fee,
 	}
 	if side != nil {
-		literal54231["side"] = *side
+		literal55631["side"] = *side
 	}
 	if takerOrMaker != nil {
-		literal54231["takerOrMaker"] = *takerOrMaker
+		literal55631["takerOrMaker"] = *takerOrMaker
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal54231, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal55631, marketResolved))
 }
 
 /**
@@ -922,7 +936,7 @@ func (this *Whitebit) ParseWsOrder(order any, optionalArgs ...any) map[string]an
 			unifiedStatus = "canceled"
 		}
 	}
-	var literal70131 map[string]any = map[string]any{
+	var literal71531 map[string]any = map[string]any{
 		"info":               order,
 		"symbol":             symbol,
 		"id":                 id,
@@ -947,9 +961,9 @@ func (this *Whitebit) ParseWsOrder(order any, optionalArgs ...any) map[string]an
 		"trades":             nil,
 	}
 	if amount != nil {
-		literal70131["amount"] = *amount
+		literal71531["amount"] = *amount
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal70131, marketResolved))
+	return ccxt.OrderToMap(this.SafeOrder(literal71531, marketResolved))
 }
 func (this *Whitebit) ParseWsOrderType(status *string) *string {
 	var statuses map[string]any = map[string]any{

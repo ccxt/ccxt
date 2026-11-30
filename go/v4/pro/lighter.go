@@ -897,7 +897,9 @@ func (this *Lighter) HandleTrades(client ccxt.ClientInterface, message map[strin
 	var stored ccxt.WsArrayCache = this.Trades[symbol]
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-		stored = ccxt.NewArrayCache(limit)
+		// keyed by trade id so a trade resent by the exchange (e.g. in the
+		// subscribed/trade snapshot after a resubscribe) is not stored twice
+		stored = ccxt.NewArrayCacheBySymbolById(limit)
 		this.Trades[symbol] = stored
 	}
 	var dataLength int = len(data)
@@ -943,18 +945,23 @@ func (this *Lighter) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	var symbolValue string = *this.SafeString(market, "symbol", "")
 	var request map[string]any = map[string]any{
 		"channel": "trade/" + *this.SafeString(market, "id", ""),
 	}
-	var messageHash string = this.GetMessageHash("trade", this.SafeString(market, "symbol"))
+	var messageHash string = this.GetMessageHash("trade", symbolValue)
 
 	r1 := <-this.SubscribePublicAsync(messageHash, this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1.Value)
+	var limitResolved *int64 = limit
+	if this.NewUpdates {
+		limitResolved = ccxt.ToGetsLimit(trades).GetLimit(symbolValue, limit)
+	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
 	return nil
 }
 
@@ -1099,7 +1106,7 @@ func (this *Lighter) ParseWsOrderTrade(trade any, optionalArgs ...any) map[strin
 			"rate":     feeRate,
 		}
 	}
-	var literal72631 map[string]any = map[string]any{
+	var literal73331 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           tradeId,
 		"order":        nil,
@@ -1115,9 +1122,9 @@ func (this *Lighter) ParseWsOrderTrade(trade any, optionalArgs ...any) map[strin
 		"fee":          fee,
 	}
 	if order != nil {
-		literal72631["order"] = *order
+		literal73331["order"] = *order
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal72631, market))
+	return ccxt.TradeToMap(this.SafeTrade(literal73331, market))
 }
 func (this *Lighter) HandleMyTrades(client ccxt.ClientInterface, message map[string]any) bool {
 	//
@@ -1416,14 +1423,14 @@ func (this *Lighter) HandleLiquidation(client ccxt.ClientInterface, message map[
 	var dataLength int = len(data)
 	for i := 0; i < dataLength; i++ {
 		var iReversed int64 = this.ParseToInt((dataLength - 1) - i)
-		var dataDict98157 map[string]any
+		var dataDict98857 map[string]any
 		if iReversed >= 0 && iReversed < int64(len(data)) {
-			dataDict98157, _ = data[iReversed].(map[string]any)
+			dataDict98857, _ = data[iReversed].(map[string]any)
 		}
-		if dataDict98157 == nil {
-			dataDict98157 = map[string]any{}
+		if dataDict98857 == nil {
+			dataDict98857 = map[string]any{}
 		}
-		var liquidation any = this.ParseWsLiquidation(dataDict98157, market)
+		var liquidation any = this.ParseWsLiquidation(dataDict98857, market)
 		stored.(ccxt.Appender).Append(liquidation)
 	}
 	var messageHash string = this.GetMessageHash("liquidations", symbol)
@@ -2026,11 +2033,11 @@ func (this *Lighter) HandleOrders(client ccxt.ClientInterface, message map[strin
 		var market map[string]any = this.SafeMarket(marketId)
 		var orders []any = ccxt.SafeListTyped(data, marketId)
 		for j := 0; j < len(orders); j++ {
-			ordersDict136147, _ := orders[j].(map[string]any)
-			if ordersDict136147 == nil {
-				ordersDict136147 = map[string]any{}
+			ordersDict136847, _ := orders[j].(map[string]any)
+			if ordersDict136847 == nil {
+				ordersDict136847 = map[string]any{}
 			}
-			var order map[string]any = ccxt.OrderToMap(this.ParseOrder(ordersDict136147, market))
+			var order map[string]any = ccxt.OrderToMap(this.ParseOrder(ordersDict136847, market))
 			stored.Append(order)
 			var symbol *string = this.SafeString(order, "symbol")
 			if symbol != nil {
