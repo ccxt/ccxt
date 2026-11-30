@@ -1294,18 +1294,23 @@ public partial class deribit : Exchange
                     symbol = ((bs + "/") + quote);
                 } else if (!isComboMarket)
                 {
-                    symbol = ((((bs + "/") + quote) + ":") + settle);
+                    string symbolSuffix = "";
                     if (option || future)
                     {
-                        symbol = (symbol == null ? null : symbol + (string)(object)((("-" + this.yymmdd(expiry, "")))));
+                        symbolSuffix = ("-" + this.yymmdd(expiry, ""));
                         if (option)
                         {
                             strike = this.safeNumber(market, "strike");
                             optionType = this.safeString(market, "option_type");
                             string letter = (optionType == "call") ? "C" : "P";
-                            symbol = (symbol == null ? null : symbol + "-" + this.numberToString(strike) + "-" + letter);
+                            string? strikeString = this.numberToString(strike);
+                            if ((strikeString != null))
+                            {
+                                symbolSuffix = ((((symbolSuffix + "-") + strikeString) + "-") + letter);
+                            }
                         }
                     }
+                    symbol = (((((bs + "/") + quote) + ":") + settle) + symbolSuffix);
                     inverse = ((quote != settle));
                     linear = ((settle == quote));
                 }
@@ -3995,26 +4000,27 @@ public partial class deribit : Exchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         string? cursor = this.safeString(result, "continuation");
         List<object> settlements = this.safeList(result, "settlements", new List<object>() {});
-        IList<object> settlementsWithCursor = this.addPaginationCursorToResult(cursor, settlements);
+        List<object> settlementsWithCursor = this.addPaginationCursorToResult(cursor, settlements);
         return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(settlementsWithCursor, market, since, limit));
     }
 
-    public virtual IList<object> addPaginationCursorToResult(string? cursor, IList<object> data)
+    public virtual List<object> addPaginationCursorToResult(string? cursor, IList<object> data)
     {
-        if ((cursor != null))
+        int dataLength = data?.Count ?? 0;
+        List<object> withCursor = new List<object>() {};
+        for (int i = 0; i < dataLength; i++)
         {
-            int dataLength = data?.Count ?? 0;
-            if (dataLength > 0)
+            if (((cursor != null)) && (((i == 0)) || ((i == (dataLength - 1)))))
             {
-                IDictionary<string, object> first = this.safeDict(data, 0, new Dictionary<string, object>() {});
-                IDictionary<string, object> last = this.safeDict(data, (dataLength - 1), new Dictionary<string, object>() {});
-                first["continuation"] = cursor;
-                last["continuation"] = cursor;
-                ((List<object>)data)[Convert.ToInt32(0)] = first;
-                ((List<object>)data)[Convert.ToInt32((dataLength - 1))] = last;
+                withCursor.Add(this.extend(this.safeDict(data, i, new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+                    { "continuation", cursor },
+                }));
+            } else
+            {
+                withCursor.Add(this.safeDict(data, i, new Dictionary<string, object>() {}));
             }
         }
-        return data;
+        return withCursor;
     }
 
     /**

@@ -787,7 +787,8 @@ public partial class poloniex : ccxt.poloniex
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        List<object> reserved = new List<object>() {"info", "timestamp", "datetime", "free", "used", "total"};
+        bool hadInfo = ((this.balance != null && this.balance.ContainsKey("info")));
+        List<object> reserved = new List<object>() {"timestamp", "datetime", "free", "used", "total"};
         List<object> keys = new List<object>(response.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
@@ -801,9 +802,8 @@ public partial class poloniex : ccxt.poloniex
                 this.balance[(string)key] = (response != null && key != null && response.ContainsKey(key) ? response[key] : null);
             }
         }
-        if (!((this.balance != null && this.balance.ContainsKey("info"))))
+        if (!hadInfo)
         {
-            this.balance["info"] = (response != null && response.ContainsKey("info") ? response["info"] : null);
             Int64? snapshotTimestamp = this.safeInteger(response, "timestamp");
             if ((snapshotTimestamp != null))
             {

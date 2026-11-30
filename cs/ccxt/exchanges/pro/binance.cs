@@ -3956,7 +3956,8 @@ public partial class binance : ccxt.binance
         //
         //
         string? messageHash = this.safeString(message, "id");
-        if ((((message != null && message.ContainsKey("result") ? message["result"] : null)) is var hxArr190536 && ((hxArr190536 is IList<object>) || (hxArr190536 is not null && hxArr190536.GetType().IsGenericType && hxArr190536.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        IDictionary<string, object> result = this.safeDict(message, "result");
+        if ((result == null))
         {
             // account.balance
             List<object> rawBalance = this.safeList(message, "result", new List<object>() {});
@@ -3964,7 +3965,6 @@ public partial class binance : ccxt.binance
             return;
         }
         // account.status
-        IDictionary<string, object> result = this.safeDict(message, "result", new Dictionary<string, object>() {});
         List<object> assets = this.safeList(result, "assets", new List<object>() {});
         client.resolve(this.parseBalanceList(assets), messageHash);
     }

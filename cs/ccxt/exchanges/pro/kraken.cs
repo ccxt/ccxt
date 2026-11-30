@@ -1398,7 +1398,7 @@ public partial class kraken : ccxt.kraken
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             await future;
-            subscription = this.safeDict(client.subscriptions, authenticated);
+            return this.safeString(this.safeDict(client.subscriptions, authenticated), "token");
         }
         return this.safeString(subscription, "token");
     }

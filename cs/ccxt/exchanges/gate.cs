@@ -4124,7 +4124,7 @@ public partial class gate : Exchange
         return ccxt.BaseExchange.ToTickers(this.parseTickers(response, symbolsNormalized));
     }
 
-    public virtual Dictionary<string, object> parseBalanceHelper(object entry)
+    public virtual Dictionary<string, object> parseBalanceHelper(IDictionary<string, object> entry)
     {
         Dictionary<string, object> account = this.account();
         account["used"] = this.safeString2(entry, "freeze", "locked");
@@ -4438,7 +4438,7 @@ public partial class gate : Exchange
         }
         for (int i = 0; i < getArrayLength(data); i++)
         {
-            object entry = getValue(data, i);
+            Dictionary<string, object> entry = this.extend(new Dictionary<string, object>() {}, this.safeDict(data, i));
             if (isolated)
             {
                 IDictionary<string, object> bs = this.safeDict(entry, "base", new Dictionary<string, object>() {});
@@ -8300,13 +8300,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen338770))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen338800))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < hxLen338770.Count; i++)
+        for (int i = 0; i < hxLen338800.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");

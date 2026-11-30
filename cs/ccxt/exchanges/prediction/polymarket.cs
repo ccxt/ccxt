@@ -1027,30 +1027,15 @@ public partial class polymarket : PredictionExchange
             object parsedOutcomes = JsonHelper.Deserialize(this.safeString(market, "outcomes", "[]"));
             object parsedTokenIds = JsonHelper.Deserialize(this.safeString(market, "clobTokenIds", "[]"));
             object parsedPrices = JsonHelper.Deserialize(this.safeString(market, "outcomePrices", "[]"));
-            int? parsedOutcomesLength = null;
             if ((parsedOutcomes != null))
-            {
-                parsedOutcomesLength = (((IList<object>)(parsedOutcomes))?.Count ?? 0);
-            }
-            int? parsedTokenIdsLength = null;
-            if ((parsedTokenIds != null))
-            {
-                parsedTokenIdsLength = (((IList<object>)(parsedTokenIds))?.Count ?? 0);
-            }
-            int? parsedPricesLength = null;
-            if ((parsedPrices != null))
-            {
-                parsedPricesLength = (((IList<object>)(parsedPrices))?.Count ?? 0);
-            }
-            if (((parsedOutcomes != null)) && ((parsedOutcomesLength != null)))
             {
                 outcomeLabels = (IList<object>)(parsedOutcomes);
             }
-            if (((parsedTokenIds != null)) && ((parsedTokenIdsLength != null)))
+            if ((parsedTokenIds != null))
             {
                 clobTokenIds = (IList<object>)(parsedTokenIds);
             }
-            if (((parsedPrices != null)) && ((parsedPricesLength != null)))
+            if ((parsedPrices != null))
             {
                 outcomePrices = parsedPrices;
             }
@@ -3059,8 +3044,12 @@ public partial class polymarket : PredictionExchange
                 lookup["slug"] = requestedSlug;
             }
             List<object> response = await this.gammaPublicGetEvents(lookup);
-            bool responseIsArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-            rawEvents = responseIsArray ? response : new List<object>() {};
+            List<object> lookupPage = new List<object>() {};
+            if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            {
+                lookupPage = response;
+            }
+            rawEvents = this.arrayConcat(rawEvents, lookupPage);
         } else if (queriesLength > 0)
         {
             rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsBySearch(queries, rest));
@@ -3376,7 +3365,7 @@ public partial class polymarket : PredictionExchange
             List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr152342 && ((hxArr152342 is IList<object>) || (hxArr152342 is not null && hxArr152342.GetType().IsGenericType && hxArr152342.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr151677 && ((hxArr151677 is IList<object>) || (hxArr151677 is not null && hxArr151677.GetType().IsGenericType && hxArr151677.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }
@@ -3940,29 +3929,23 @@ public partial class polymarket : PredictionExchange
             }
         }
         object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
-        object orderbook = await this.watch(url, messageHash, subscribeMsg, subscribeHash);
-        List<object> bids = this.safeList(orderbook, "bids", new List<object>() {});
-        List<object> asks = this.safeList(orderbook, "asks", new List<object>() {});
+        await this.watch(url, messageHash, subscribeMsg, subscribeHash);
+        // the watch resolves with the book cached under this outcome
+        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, outcomeValue);
+        ccxt.pro.IBids bids = orderbook?.bids;
+        ccxt.pro.IAsks asks = orderbook?.asks;
         double? bestBid = null;
         double? bestBidVolume = null;
-        int bidsLength = 0;
-        if ((bids != null))
-        {
-            bidsLength = bids.Count;
-        }
-        if (((bids != null)) && (bidsLength > 0))
+        int bidsLength = (bids?.Count ?? 0);
+        if (bidsLength > 0)
         {
             bestBid = this.safeNumber((bids != null && 0 < bids.Count ? bids[0] : null), 0);
             bestBidVolume = this.safeNumber((bids != null && 0 < bids.Count ? bids[0] : null), 1);
         }
         double? bestAsk = null;
         double? bestAskVolume = null;
-        int asksLength = 0;
-        if ((asks != null))
-        {
-            asksLength = asks.Count;
-        }
-        if (((asks != null)) && (asksLength > 0))
+        int asksLength = (asks?.Count ?? 0);
+        if (asksLength > 0)
         {
             bestAsk = this.safeNumber((asks != null && 0 < asks.Count ? asks[0] : null), 0);
             bestAskVolume = this.safeNumber((asks != null && 0 < asks.Count ? asks[0] : null), 1);

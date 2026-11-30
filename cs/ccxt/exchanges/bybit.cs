@@ -5503,12 +5503,8 @@ public partial class bybit : Exchange
             throw new ArgumentsRequired ((this.id + " createOrder requires a price argument for limit orders")) ;
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        object amountValue = null;
-        if (Precise.stringGt(this.numberToString(amount), "0"))
-        {
-            amountValue = amount;
-        }
-        string? amountString = (!(amountValue == null)) ? this.getAmount(symbolValue, amountValue) : null;
+        bool amountIsPositive = Precise.stringGt(this.numberToString(amount), "0");
+        string? amountString = amountIsPositive ? this.getAmount(symbolValue, amount) : null;
         string? priceString = ((price != null)) ? this.getPrice(symbolValue, this.numberToString(price)) : null;
         if (endpointIsTradingStop)
         {
@@ -5671,7 +5667,11 @@ public partial class bybit : Exchange
                     throw new InvalidOrder ((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument")) ;
                 } else
                 {
-                    string? quoteAmount = Precise.stringMul(this.numberToString(amountValue), priceString);
+                    string? quoteAmount = null;
+                    if (amountIsPositive)
+                    {
+                        quoteAmount = Precise.stringMul(this.numberToString(amount), priceString);
+                    }
                     string? costRequest = quoteAmount;
                     if ((cost != null))
                     {
@@ -9070,7 +9070,12 @@ public partial class bybit : Exchange
         string? id = this.safeString(result, "symbol");
         Dictionary<string, object> safeMarketObj = this.safeMarket(id, market, null, "contract");
         List<object> data = this.addPaginationCursorToResult(response);
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest((data != null && 0 < data.Count ? data[0] : null), safeMarketObj));
+        int dataLength = (data?.Count ?? 0);
+        if (dataLength > 0)
+        {
+            return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest((data != null && 0 < data.Count ? data[0] : null), safeMarketObj));
+        }
+        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(null, safeMarketObj));
     }
 
     /**

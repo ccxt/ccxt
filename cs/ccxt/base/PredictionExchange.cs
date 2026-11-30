@@ -244,7 +244,7 @@ public partial class PredictionExchange : BaseExchange
         return result;
     }
 
-    public virtual IList<object> filterEventsBySearchIn(IList<object> events, IList<object> queries, string? searchIn = null)
+    public virtual IList<object> filterEventsBySearchIn(IList<object> events, IList<object> queries = null, string? searchIn = null)
     {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)

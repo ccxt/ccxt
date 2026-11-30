@@ -481,9 +481,12 @@ public partial class hitbtc : ccxt.hitbtc
             } },
         };
         object newTickers = await this.subscribePublic<object>(name, "tickers", symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        bool isBatch = (name?.IndexOf("batch", StringComparison.Ordinal) ?? -1) >= 0;
+        bool resolvedPerSymbol = !isBatch && ((symbolsNormalized != null));
         if (this.newUpdates)
         {
-            if (!((newTickers is IList<object>) || (newTickers is not null && newTickers.GetType().IsGenericType && newTickers.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if (resolvedPerSymbol)
             {
                 Dictionary<string, object> tickers = new Dictionary<string, object>() {};
                 string? newTickersSymbol = this.safeString(newTickers, "symbol");
@@ -646,9 +649,11 @@ public partial class hitbtc : ccxt.hitbtc
             } },
         };
         object newTickers = await this.subscribePublic<object>(name, "bidask", symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        bool isBatch = (name?.IndexOf("batch", StringComparison.Ordinal) ?? -1) >= 0;
         if (this.newUpdates)
         {
-            if (!((newTickers is IList<object>) || (newTickers is not null && newTickers.GetType().IsGenericType && newTickers.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if (!isBatch)
             {
                 Dictionary<string, object> tickers = new Dictionary<string, object>() {};
                 string? newTickersSymbol = this.safeString(newTickers, "symbol");

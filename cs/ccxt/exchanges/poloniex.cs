@@ -3046,45 +3046,45 @@ public partial class poloniex : Exchange
             { "timestamp", null },
             { "datetime", null },
         };
-        // for swap
-        if (!(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen126989))
+        // for spot
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen126989))
         {
-            Int64? ts = this.safeInteger(response, "uTime");
-            result["timestamp"] = ts;
-            result["datetime"] = this.iso8601(ts);
-            List<object> details = this.safeList(response, "details", new List<object>() {});
-            for (int i = 0; i < details.Count; i++)
+            for (int i = 0; i < hxLen126989.Count; i++)
             {
-                IDictionary<string, object> balance = this.safeDict(details, i);
-                string? currencyId = this.safeString(balance, "ccy");
-                string? code = this.safeCurrencyCode(currencyId);
-                Dictionary<string, object> account = this.account();
-                account["total"] = this.safeString(balance, "avail");
-                account["used"] = this.safeString(balance, "im");
-                if ((code != null))
+                IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
+                List<object> balances = this.safeList(account, "balances", new List<object>() {});
+                for (int j = 0; j < balances.Count; j++)
                 {
-                    result[(string)code] = account;
+                    IDictionary<string, object> balance = this.safeDict(balances, j);
+                    string? currencyId = this.safeString(balance, "currency");
+                    string? code = this.safeCurrencyCode(currencyId);
+                    Dictionary<string, object> newAccount = this.account();
+                    newAccount["free"] = this.safeString(balance, "available");
+                    newAccount["used"] = this.safeString(balance, "hold");
+                    if ((code != null))
+                    {
+                        result[(string)code] = newAccount;
+                    }
                 }
             }
             return this.safeBalance(result);
         }
-        // for spot
-        for (int i = 0; i < hxLen126989.Count; i++)
+        // for swap
+        Int64? ts = this.safeInteger(response, "uTime");
+        result["timestamp"] = ts;
+        result["datetime"] = this.iso8601(ts);
+        List<object> details = this.safeList(response, "details", new List<object>() {});
+        for (int i = 0; i < details.Count; i++)
         {
-            IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
-            List<object> balances = this.safeList(account, "balances", new List<object>() {});
-            for (int j = 0; j < balances.Count; j++)
+            IDictionary<string, object> balance = this.safeDict(details, i);
+            string? currencyId = this.safeString(balance, "ccy");
+            string? code = this.safeCurrencyCode(currencyId);
+            Dictionary<string, object> account = this.account();
+            account["total"] = this.safeString(balance, "avail");
+            account["used"] = this.safeString(balance, "im");
+            if ((code != null))
             {
-                IDictionary<string, object> balance = this.safeDict(balances, j);
-                string? currencyId = this.safeString(balance, "currency");
-                string? code = this.safeCurrencyCode(currencyId);
-                Dictionary<string, object> newAccount = this.account();
-                newAccount["free"] = this.safeString(balance, "available");
-                newAccount["used"] = this.safeString(balance, "hold");
-                if ((code != null))
-                {
-                    result[(string)code] = newAccount;
-                }
+                result[(string)code] = account;
             }
         }
         return this.safeBalance(result);

@@ -1762,14 +1762,11 @@ public partial class bingx : ccxt.bingx
         }
     }
 
-    public async virtual Task pong(WebSocketClient client, object message)
+    public async virtual Task pong(WebSocketClient client, Dictionary<string, object> message)
     {
         try
         {
-            if ((message is "Ping"))
-            {
-                await client.send("Pong");
-            } else
+            if (message.ContainsKey("ping"))
             {
                 string? ping = this.safeString(message, "ping");
                 string? time = this.safeString(message, "time");
@@ -1777,6 +1774,10 @@ public partial class bingx : ccxt.bingx
                     { "pong", ping },
                     { "time", time },
                 });
+            } else
+            {
+                // the swap text frame "Ping" carries no payload
+                await client.send("Pong");
             }
         } catch(Exception e)
         {
@@ -2087,7 +2088,7 @@ public partial class bingx : ccxt.bingx
     {
         if ((message == "Ping"))
         {
-            this.spawn(this.pong, new object[] { client, message});
+            this.spawn(this.pong, new object[] { client, new Dictionary<string, object>() {}});
         }
     }
 

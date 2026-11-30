@@ -879,7 +879,9 @@ public partial class bitvavo : ccxt.bitvavo
             bool? watchingOrderBookSnapshot = this.safeBool(subscription, flagKey);
             if ((watchingOrderBookSnapshot == null))
             {
-                subscription[(string)flagKey] = true;
+                Dictionary<string, object> flagged = new Dictionary<string, object>() {};
+                flagged[(string)flagKey] = true;
+                subscription = this.extend(subscription, flagged);
                 ((IDictionary<string,object>)client.subscriptions)[messageHash] = subscription;
                 IDictionary<string, object> options = this.safeDict(this.options, "watchOrderBookSnapshot", new Dictionary<string, object>() {});
                 Int64? delay = this.safeInteger(options, "delay", this.rateLimit);

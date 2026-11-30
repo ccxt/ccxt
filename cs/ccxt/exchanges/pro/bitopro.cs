@@ -84,14 +84,16 @@ public partial class bitopro : ccxt.bitopro
         string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = (("ORDER_BOOK" + ":") + symbolValue);
         string marketIdValue = this.safeString(market, "id", "");
-        string? endPart = null;
-        if ((limit == null))
+        string limitSuffix = "";
+        if ((limit != null))
         {
-            endPart = marketIdValue;
-        } else
-        {
-            endPart = ((marketIdValue + ":") + this.numberToString(limit));
+            string? limitString = this.numberToString(limit);
+            if ((limitString != null))
+            {
+                limitSuffix = (":" + limitString);
+            }
         }
+        string endPart = (marketIdValue + limitSuffix);
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic("order-books", messageHash, endPart));
         return (orderbook as IOrderBook).limit().Copy();
     }
@@ -159,7 +161,8 @@ public partial class bitopro : ccxt.bitopro
         Dictionary<string, object> market = this.market(symbol);
         string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = (("TRADE" + ":") + symbolValue);
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic("trades", messageHash, (market.ContainsKey("id") ? market["id"] : null)));
+        string? marketIdValue = this.safeString(market, "id", "");
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic("trades", messageHash, marketIdValue));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -415,7 +418,8 @@ public partial class bitopro : ccxt.bitopro
         Dictionary<string, object> market = this.market(symbol);
         string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = (("TICKER" + ":") + symbolValue);
-        return ccxt.BaseExchange.ToTicker(await this.watchPublic("tickers", messageHash, (market.ContainsKey("id") ? market["id"] : null)));
+        string? marketIdValue = this.safeString(market, "id", "");
+        return ccxt.BaseExchange.ToTicker(await this.watchPublic("tickers", messageHash, marketIdValue));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)

@@ -735,7 +735,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             if (((timestamp == null || timestamp < 100000000000)))
             {
                 timestamp = (timestamp * 1000); // seconds
-                ((List<object>)parsed)[Convert.ToInt32(0)] = timestamp;
+                parsed = new List<object>() {timestamp, this.safeNumber(parsed, 1), this.safeNumber(parsed, 2), this.safeNumber(parsed, 3), this.safeNumber(parsed, 4), this.safeNumber(parsed, 5)};
             }
             bars.Add(parsed);
             if ((lastHistoryTimestamp == null))

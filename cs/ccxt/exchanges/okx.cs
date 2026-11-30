@@ -8799,7 +8799,7 @@ public partial class okx : Exchange
         {
             selectedAccount = (accounts != null && 0 < accounts.Count ? accounts[0] : null);
         }
-        object mainAccount = getValue(selectedAccount, "info");
+        Dictionary<string, object> mainAccount = this.extend(new Dictionary<string, object>() {}, this.safeDict(selectedAccount, "info"));
         string? posMode = this.safeString(mainAccount, "posMode"); // long_short_mode, net_mode
         bool isHedged = posMode == "long_short_mode";
         return ccxt.BaseExchange.ToPositionModeInfo(new Dictionary<string, object>() {             { "info", mainAccount },             { "hedged", isHedged },         });
@@ -10126,7 +10126,7 @@ public partial class okx : Exchange
         IList<object> codesValue = this.marketCodes(codes);
         for (int i = 0; i < getArrayLength(response); i++)
         {
-            object feeInfo = getValue(response, i);
+            Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
             string? currencyId = this.safeString(feeInfo, "ccy");
             string? code = this.safeCurrencyCode(currencyId);
             if (((code != null)) && (((codesValue == null)) || (this.inArray(code, codesValue))))

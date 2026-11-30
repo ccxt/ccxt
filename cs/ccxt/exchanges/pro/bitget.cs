@@ -2009,14 +2009,11 @@ public partial class bitget : ccxt.bitget
             instType = "UTA";
             channel = "order";
         }
-        string subscriptionHashInst = (subscriptionHash + ":");
-        if ((instType != null))
-        {
-            subscriptionHashInst = (subscriptionHashInst + instType);
-        }
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
+        string? instTypeValue = this.safeString(args, "instType", "");
+        string subscriptionHashInst = ((subscriptionHash + ":") + instTypeValue);
         string topicOrChannel = "channel";
         if ((uta == true))
         {
@@ -2557,10 +2554,11 @@ public partial class bitget : ccxt.bitget
         {
             instType = "UTA";
         }
-        string subscriptionHash = ("fill:" + instType);
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
+        string? instTypeValue = this.safeString(args, "instType", "");
+        string subscriptionHash = ("fill:" + instTypeValue);
         string topicOrChannel = "channel";
         if ((uta == true))
         {

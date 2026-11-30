@@ -3939,9 +3939,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen284948))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen284951))
         {
-            for (int i = 0; i < hxLen284948.Count; i++)
+            for (int i = 0; i < hxLen284951.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -5967,6 +5967,7 @@ public partial class BaseExchange
             return ((Dictionary<string, object>)((object)(result)));
         }
         List<object> fields = new List<object>() {"free", "used", "total", "debt"};
+        Dictionary<string, object> merged = new Dictionary<string, object>() {};
         for (int i = 0; i < (fields?.Count ?? 0); i++)
         {
             string? field = ((string)fields[i]);
@@ -5974,12 +5975,14 @@ public partial class BaseExchange
             string? incoming = this.safeString(account, field);
             if ((current == null))
             {
-                ((IDictionary<string,object>)(result != null && result.ContainsKey(code) ? result[code] : null))[(string)field] = incoming;
+                merged[(string)field] = incoming;
             } else if ((incoming != null))
             {
-                ((IDictionary<string,object>)(result != null && result.ContainsKey(code) ? result[code] : null))[(string)field] = Precise.stringAdd(current, incoming);
+                merged[(string)field] = Precise.stringAdd(current, incoming);
             }
         }
+        Dictionary<string, object> mergedAccount = this.extend((result != null && result.ContainsKey(code) ? result[code] : null), merged);
+        result[(string)code] = mergedAccount;
         return ((Dictionary<string, object>)((object)(result)));
     }
 
@@ -7043,9 +7046,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen408703))
+        if ((isArray && response is System.Collections.IList hxLen408837))
         {
-            int responseLength = hxLen408703.Count;
+            int responseLength = hxLen408837.Count;
             numEntries = responseLength;
         } else
         {
@@ -7061,9 +7064,9 @@ public partial class BaseExchange
         {
             object dictionary = null;
             string? currencyId = null;
-            if ((isArray && response is System.Collections.IList hxLen409197))
+            if ((isArray && response is System.Collections.IList hxLen409331))
             {
-                dictionary = (i < hxLen409197.Count ? hxLen409197[i] : null);
+                dictionary = (i < hxLen409331.Count ? hxLen409331[i] : null);
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);
@@ -7114,7 +7117,8 @@ public partial class BaseExchange
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        Dictionary<string, object> feeNetworks = this.extend(new Dictionary<string, object>() {}, getValue(fee, "networks"));
+        Dictionary<string, object> feeDict = this.extend(new Dictionary<string, object>() {}, fee);
+        Dictionary<string, object> feeNetworks = this.extend(new Dictionary<string, object>() {}, (feeDict != null && feeDict.ContainsKey("networks") ? feeDict["networks"] : null));
         List<object> networkKeys = new List<object>(feeNetworks.Keys);
         int numNetworks = networkKeys.Count;
         string? currencyCode = this.safeString(currency, "code");
@@ -7123,7 +7127,7 @@ public partial class BaseExchange
             string? network = ((string)(networkKeys != null && i < networkKeys.Count ? networkKeys[i] : null));
             if (((numNetworks == 1)) || ((network == currencyCode)))
             {
-                IDictionary<string, object> networkFee = this.safeDict(getValue(fee, "networks"), (networkKeys != null && i < networkKeys.Count ? networkKeys[i] : null), new Dictionary<string, object>() {});
+                IDictionary<string, object> networkFee = this.safeDict(feeNetworks, network, new Dictionary<string, object>() {});
                 ((IDictionary<string,object>)fee)["withdraw"] = (networkFee != null && networkFee.ContainsKey("withdraw") ? networkFee["withdraw"] : null);
                 ((IDictionary<string,object>)fee)["deposit"] = (networkFee != null && networkFee.ContainsKey("deposit") ? networkFee["deposit"] : null);
             }

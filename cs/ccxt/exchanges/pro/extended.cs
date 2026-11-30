@@ -813,7 +813,12 @@ public partial class extended : ccxt.extended
         {
             return;
         }
-        subscription["nonce"] = nonce;
+        if ((this.safeString(subscription, "symbol") != null))
+        {
+            Dictionary<string, object> nonceUpdate = new Dictionary<string, object>() {};
+            nonceUpdate["nonce"] = nonce;
+            ((IDictionary<string,object>)client.subscriptions)[messageHash] = this.extend(subscription, nonceUpdate);
+        }
         for (int i = 0; i < data.Count; i++)
         {
             ccxt.Trade trade = this.parseTrade(this.safeDict(data, i, new Dictionary<string, object>() {}), market);
@@ -932,7 +937,12 @@ public partial class extended : ccxt.extended
         {
             return;
         }
-        subscription["nonce"] = nonce;
+        if ((messageHash != null))
+        {
+            Dictionary<string, object> candleNonceUpdate = new Dictionary<string, object>() {};
+            candleNonceUpdate["nonce"] = nonce;
+            ((IDictionary<string,object>)client.subscriptions)[(string)messageHash] = this.extend(subscription, candleNonceUpdate);
+        }
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < data.Count; i++)
         {

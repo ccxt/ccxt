@@ -1451,9 +1451,10 @@ public partial class dydx : Exchange
             Dictionary<string, object> signature = this.signOnboardingAction();
             credentials = this.retrieveDydxCredentials(this.hashMessage(this.base16ToBinary((this.safeString(signature, "r", "") + this.safeString(signature, "s", "")))));
         }
+        Dictionary<string, object> derived = this.extend(new Dictionary<string, object>() {}, credentials);
         credentials = new Dictionary<string, object>() {
-            { "privateKey", this.binaryToBase16((credentials != null && credentials.ContainsKey("privateKey") ? credentials["privateKey"] : null)) },
-            { "publicKey", this.binaryToBase16((credentials != null && credentials.ContainsKey("publicKey") ? credentials["publicKey"] : null)) },
+            { "privateKey", this.binaryToBase16((derived != null && derived.ContainsKey("privateKey") ? derived["privateKey"] : null)) },
+            { "publicKey", this.binaryToBase16((derived != null && derived.ContainsKey("publicKey") ? derived["publicKey"] : null)) },
         };
         this.options["dydxCredentials"] = credentials;
         return this.safeDict(this.options, "dydxCredentials", new Dictionary<string, object>() {});

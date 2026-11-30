@@ -131,7 +131,8 @@ public partial class krakenfutures : ccxt.krakenfutures
             { "feed", name },
         };
         List<object> marketIds = new List<object>() {};
-        string messageHash = name;
+        string feed = this.safeString(subscribe, "feed", "");
+        string messageHashSuffix = "";
         IList<object> symbolsValue = symbols;
         for (int i = 0; i < (symbolsValue?.Count ?? 0); i++)
         {
@@ -142,8 +143,10 @@ public partial class krakenfutures : ccxt.krakenfutures
         if ((length == 1))
         {
             Dictionary<string, object> market = this.market((symbolsValue != null && 0 < symbolsValue.Count ? symbolsValue[0] : null));
-            messageHash = messageHash + (":" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+            string? marketSymbol = this.safeString(market, "symbol", "");
+            messageHashSuffix = (":" + marketSymbol);
         }
+        string messageHash = (feed + messageHashSuffix);
         subscribe["product_ids"] = marketIds;
         Dictionary<string, object> request = this.extend(subscribe, parameters);
         return await this.watch(url, messageHash, request, messageHash);
@@ -911,7 +914,7 @@ public partial class krakenfutures : ccxt.krakenfutures
                     };
                 }
                 IDictionary<string, object> previousFee = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {});
-                if ((!((previousFee != null && previousFee.ContainsKey("cost") ? previousFee["cost"] : null) == null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
+                if (((this.safeString(previousFee, "cost") != null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
                 {
                     string? stringOrderCost = this.numberToString((previousFee != null && previousFee.ContainsKey("cost") ? previousFee["cost"] : null));
                     string? stringTradeCost = this.numberToString(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost"));
@@ -955,10 +958,10 @@ public partial class krakenfutures : ccxt.krakenfutures
                         Dictionary<string, object> info = this.extend(this.safeDict(currentOrder, "info", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
                             { "reason", reason },
                         });
-                        ((IList<object>)orders)[Convert.ToInt32(i)] = this.extend(currentOrder, new Dictionary<string, object>() {
+                        orders.append(this.extend(currentOrder, new Dictionary<string, object>() {
                             { "status", status },
                             { "info", info },
-                        });
+                        }));
                         client.resolve(orders, messageHash);
                         client.resolve(orders, ((messageHash + ":") + this.safeString(currentOrder, "symbol", "")));
                         break;

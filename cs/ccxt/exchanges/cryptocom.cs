@@ -3977,11 +3977,17 @@ public partial class cryptocom : Exchange
     {
         int maxLevel = 3;
         Int64? depth = this.parseToInt(level);
-        if ((depth >= maxLevel) || ((obj is string)))
-        {
-            return obj.ToString();
-        }
         string returnString = "";
+        if ((obj is string))
+        {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return returnString;
+        }
+        if (depth >= maxLevel)
+        {
+            returnString = returnString + this.json(obj);
+            return returnString;
+        }
         object paramsKeys = null;
         if (((obj is IList<object>) || (obj is not null && obj.GetType().IsGenericType && obj.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
@@ -4000,11 +4006,18 @@ public partial class cryptocom : Exchange
             if ((value is "undefined"))
             {
                 returnString = returnString + "null";
-            } else if ((value is System.Collections.IList hxList165785 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            } else if ((value is System.Collections.IList hxList165970 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                for (int j = 0; j < hxList165785.Count; j++)
+                for (int j = 0; j < hxList165970.Count; j++)
                 {
-                    returnString = returnString + this.paramsToString(hxList165785[j], (depth + 1));
+                    string? itemString = this.safeString(value, j, "");
+                    if (itemString != "")
+                    {
+                        returnString = returnString + itemString;
+                    } else
+                    {
+                        returnString = returnString + this.paramsToString((j < hxList165970.Count ? hxList165970[j] : null), (depth + 1));
+                    }
                 }
             } else if ((value is string))
             {

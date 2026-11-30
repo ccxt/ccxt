@@ -2033,13 +2033,12 @@ public partial class nado : ccxt.nado
         for (int i = 0; i < subscriptions.Count; i++)
         {
             string? unsubscribeHash = ((string)subscriptions[i]);
-            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, unsubscribeHash);
-            string? subscriptionId = this.safeString(subscription, "id");
+            string? subscriptionId = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), "id");
             if ((subscriptionId != id))
             {
                 continue;
             }
-            string? messageHash = this.safeString(subscription, "messageHash");
+            string? messageHash = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), "messageHash");
             if ((messageHash != null))
             {
                 this.cleanUnsubscription(client, messageHash, unsubscribeHash);

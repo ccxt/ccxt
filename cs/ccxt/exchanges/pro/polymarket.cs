@@ -292,7 +292,11 @@ public partial class polymarket : ccxt.polymarket
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
-            result[(string)(newTicker != null && newTicker.ContainsKey("symbol") ? newTicker["symbol"] : null)] = newTicker;
+            string? newTickerSymbol = this.safeString(newTicker, "symbol");
+            if ((newTickerSymbol != null))
+            {
+                result[(string)newTickerSymbol] = newTicker;
+            }
             return ccxt.BaseExchange.ToTickers(result);
         }
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
@@ -366,7 +370,11 @@ public partial class polymarket : ccxt.polymarket
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
-            result[(string)(ticker != null && ticker.ContainsKey("symbol") ? ticker["symbol"] : null)] = ticker;
+            string? tickerSymbol = this.safeString(ticker, "symbol");
+            if ((tickerSymbol != null))
+            {
+                result[(string)tickerSymbol] = ticker;
+            }
             return ccxt.BaseExchange.ToTickers(result);
         }
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized));
@@ -1160,7 +1168,7 @@ public partial class polymarket : ccxt.polymarket
         //     { "id": 99, "ts": 1788546831854, "data": { "status": "ok", "ts": 1788546831854, "sq": 35879934302 } }
         //
         string? id = this.safeString(message, "id");
-        if (!(((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr48569 && ((hxArr48569 is IList<object>) || (hxArr48569 is not null && hxArr48569.GetType().IsGenericType && hxArr48569.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if (!(((message != null && message.ContainsKey("data") ? message["data"] : null)) is var hxArr48836 && ((hxArr48836 is IList<object>) || (hxArr48836 is not null && hxArr48836.GetType().IsGenericType && hxArr48836.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
             // post replies carry a data object - the auth op is matched back

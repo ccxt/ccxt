@@ -445,7 +445,8 @@ public partial class upbit : ccxt.upbit
         List<object> channelKeys = new List<object>(channelsByKey.Keys);
         for (int i = 0; i < channelKeys.Count; i++)
         {
-            message.Add((subscriptions != null && channelKeys[i] != null && subscriptions.ContainsKey((string)channelKeys[i]) ? subscriptions[(string)channelKeys[i]] : null));
+            string? storedKey = ((string)channelKeys[i]);
+            message.Add((storedKey != null && subscriptions.ContainsKey(storedKey) ? subscriptions[storedKey] : null));
         }
         return await this.watch(url, messageHashResolved, message, messageHashResolved);
     }

@@ -809,12 +809,13 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                         Dictionary<string, object> order = ccxt.BaseExchange.FromOrder(this.parseWsOrder(info));
                         List<object> keys = new List<object>(order.Keys);
                         // update the reference
+                        Dictionary<string, object> orderUpdates = new Dictionary<string, object>() {};
                         for (int i = 0; i < keys.Count; i++)
                         {
                             string? key = ((string)keys[i]);
                             if (!((order != null && key != null && order.ContainsKey(key) ? order[key] : null) == null))
                             {
-                                previousOrder[(string)key] = (order != null && key != null && order.ContainsKey(key) ? order[key] : null);
+                                orderUpdates[(string)key] = (order != null && key != null && order.ContainsKey(key) ? order[key] : null);
                             }
                         }
                         // update the newUpdates count
@@ -822,7 +823,8 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                         {
                             return;
                         }
-                        orders.append(previousOrder);
+                        Dictionary<string, object> updatedOrder = this.extend(previousOrder, orderUpdates);
+                        orders.append(updatedOrder);
                         client.resolve(orders, messageHash);
                     }
                 }
