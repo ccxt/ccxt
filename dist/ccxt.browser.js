@@ -247493,10 +247493,10 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
                 'currency': marketResolved['settle']
             };
         }
-        const feeDetail = this.safeValue(order, 'feeDetail');
         const category = this.safeString(order, 'category');
         const uta = category !== undefined;
         if (uta) {
+            const feeDetail = this.safeValue(order, 'feeDetail');
             const feeResult = this.safeDict(feeDetail, 0, {});
             const utaFee = this.safeString(feeResult, 'fee');
             fee = {
@@ -247504,8 +247504,9 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
                 'currency': marketResolved['settle']
             };
         } else {
-            if (feeDetail !== undefined) {
-                const parsedFeeDetail = JSON.parse(feeDetail);
+            const feeDetailStr = this.safeString(order, 'feeDetail');
+            if (feeDetailStr !== undefined) {
+                const parsedFeeDetail = JSON.parse(feeDetailStr);
                 const feeValues = Object.values(parsedFeeDetail);
                 let feeObject = undefined;
                 for(let i = 0; i < feeValues.length; i++){
