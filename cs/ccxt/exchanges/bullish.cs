@@ -1146,7 +1146,7 @@ public partial class bullish : Exchange
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchTrades", since, paramsPaginate);
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchTrades", symbol, since, limit, paramsPagination, maxLimit));
+            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPagination, maxLimit));
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1219,7 +1219,7 @@ public partial class bullish : Exchange
             if ((paginate == true))
             {
                 Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchMyTrades", since, paramsPaginate);
-                return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPagination, 100));
+                return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPagination, 100));
             }
             Dictionary<string, object> paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate);
             if ((limit != null))
@@ -1506,7 +1506,7 @@ public partial class bullish : Exchange
         }, marketResolved);
     }
 
-    public async override Task<object> safeDeterministicCall(object method, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
+    public async override Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         (Int64?, object) maxRetriesparamsMaxRetriesVariable = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", 3);
@@ -1588,7 +1588,7 @@ public partial class bullish : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
@@ -1674,7 +1674,7 @@ public partial class bullish : Exchange
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchFundingRateHistory", since, paramsPaginate);
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", symbol, since, limit, paramsPagination, maxLimit));
+            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPagination, maxLimit));
         }
         Dictionary<string, object> market = this.market(symbol);
         if (!(this.safeBool(market, "swap", false) == true))
@@ -1747,7 +1747,7 @@ public partial class bullish : Exchange
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchOrders", since, parameters);
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOrders", symbol, since, limit, paramsPagination, 100));
+            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPagination, 100));
         }
         IDictionary<string, object> market = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -3041,7 +3041,7 @@ public partial class bullish : Exchange
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchTransfers", since, paramsPaginate);
-            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallDynamic("fetchTransfers", code, since, limit, paramsPagination, maxLimit));
+            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPagination, maxLimit));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tradingAccountId", tradingAccountId },

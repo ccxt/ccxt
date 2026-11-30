@@ -3436,7 +3436,7 @@ public partial class BaseExchange
         return result;
     }
 
-    public async virtual Task<object> fetchWebEndpoint(string method, object endpointMethod, object returnAsJson, string? startRegex = null, string? endRegex = null)
+    public async virtual Task<object> fetchWebEndpoint<T>(string method, WebApiEndpoint<T> endpointMethod, object returnAsJson, string? startRegex = null, string? endRegex = null)
     {
         object options = this.safeValue(this.options, method, new Dictionary<string, object>() {});
         bool? muteOnFailure = this.safeBool(options, "webApiMuteFailure", true);
@@ -3454,7 +3454,7 @@ public partial class BaseExchange
             {
                 try
                 {
-                    response = await ((Task<object>)callDynamically(this, endpointMethod, new object[] { new Dictionary<string, object>() {} }));
+                    response = await endpointMethod(new Dictionary<string, object>() {});
                     shouldBreak = true;
                     break;
                 } catch(Exception e)
@@ -7274,7 +7274,7 @@ public partial class BaseExchange
         return new List<object>() {maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest};
     }
 
-    public async virtual Task<IList<object>> fetchPaginatedCallDynamic(object method, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, object maxEntriesPerRequest = null, bool? removeRepeated = null)
+    public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, object maxEntriesPerRequest = null, bool? removeRepeated = null)
     {
         parameters ??= new Dictionary<string, object>();
         removeRepeated ??= true;
@@ -7318,7 +7318,7 @@ public partial class BaseExchange
                     {
                         paramsMaxEntriesPerRequest["until"] = (paginationTimestamp - 1);
                     }
-                    object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));
+                    object response = FromTyped(await methodEndpoint((string)symbol, null, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));
                     int responseLength = getArrayLength(response);
                     if (this.verbose)
                     {
@@ -7351,7 +7351,7 @@ public partial class BaseExchange
                 } else
                 {
                     // do it forwards, starting from the since
-                    object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));
+                    object response = FromTyped(await methodEndpoint((string)symbol, paginationTimestamp, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));
                     int responseLength = getArrayLength(response);
                     if (this.verbose)
                     {
@@ -7407,7 +7407,7 @@ public partial class BaseExchange
         return this.filterBySinceLimit(sortedRes, since, limit, key);
     }
 
-    public async virtual Task<object> safeDeterministicCall(object method, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int maxRetries = 3;
@@ -7421,10 +7421,10 @@ public partial class BaseExchange
             {
                 if (((timeframe != null) && (timeframe != "")) && !(method is "fetchFundingRateHistory"))
                 {
-                    return await ((Task<object>)callDynamically(this, method, new object[] { symbol, timeframe, since, limit, paramsMaxRetries }));
+                    return FromTyped(await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries));
                 } else
                 {
-                    return await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, limit, paramsMaxRetries }));
+                    return FromTyped(await methodEndpoint(symbol, since, limit, paramsMaxRetries));
                 }
             } catch(Exception e)
             {
@@ -7442,7 +7442,7 @@ public partial class BaseExchange
         return new List<object>() {};
     }
 
-    public async virtual Task<IList<object>> fetchPaginatedCallDeterministic(object method, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+    public async virtual Task<IList<object>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
     {
         parameters ??= new Dictionary<string, object>();
         int maxCalls = 10;
@@ -7503,7 +7503,7 @@ public partial class BaseExchange
             {
                 break;
             }
-            tasks.Add(this.safeDeterministicCall(method,((string)symbol), currentSince,ccxt.BaseExchange.ToInt64Arg(maxEntriesPerRequestValue),timeframe, paramsOmitted));
+            tasks.Add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint,((string)symbol), currentSince,ccxt.BaseExchange.ToInt64Arg(maxEntriesPerRequestValue),timeframe, paramsOmitted));
             // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
             currentSince = (this.sum(currentSince, step) - 1);
         }
@@ -7520,7 +7520,9 @@ public partial class BaseExchange
 
     // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
     // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    public async virtual Task<IList<object>> fetchPaginatedCallCursor(string method, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+    public async virtual Task<IList<object>> fetchPaginatedCallCursorCore<T>(
+        string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,
+        AccountsEndpoint<T>? acctEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
     {
         parameters ??= new Dictionary<string, object>();
         int maxCalls = 10;
@@ -7553,26 +7555,38 @@ public partial class BaseExchange
                     paramsOmitted[(string)cursorSent] = cursorValue;
                 }
                 object response = null;
-                if ((method == "fetchAccounts"))
+                if (acctEp != null)
                 {
-                    response = ccxt.BaseExchange.FromAccountList(await this.FetchAccounts(paramsOmitted));
-                } else if ((method == "getLeverageTiersPaginated") || (method == "fetchPositions"))
+                    response = FromTyped(await acctEp(paramsOmitted));
+                } else if (symEp != null)
                 {
-                    response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, paramsOmitted }));
-                } else if ((method == "fetchOpenInterestHistory"))
+                    response = FromTyped(await symEp((IList<object>)symbol, paramsOmitted));
+                } else if (symObjEp != null)
                 {
-                    if (!(symbol is string))
+                    response = await symObjEp((string)symbol, paramsOmitted);
+                } else if (tfEp != null)
+                {
+                    if ((method == "fetchOpenInterestHistory"))
                     {
-                        throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a symbol argument")) ;
-                    }
-                    if ((timeframe == null))
+                        if (!(symbol is string))
+                        {
+                            throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a symbol argument")) ;
+                        }
+                        if ((timeframe == null))
+                        {
+                            throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;
+                        }
+                        response = FromTyped(await tfEp((string)symbol, timeframe, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
+                    } else
                     {
-                        throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;
+                        response = FromTyped(await tfEp(null, (string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
                     }
-                    response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted }));
+                } else if (symPagedEp != null)
+                {
+                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
                 } else
                 {
-                    response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, maxEntriesPerRequestOption, paramsOmitted }));
+                    response = FromTyped(await pagedEp((string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
                 }
                 errors = 0;
                 if ((response == null))
@@ -7642,7 +7656,7 @@ public partial class BaseExchange
         return this.filterBySinceLimit(sorted, since, limit, key);
     }
 
-    public async virtual Task<IList<object>> fetchPaginatedCallIncremental(string method, string? symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? pageKey = null, object maxEntriesPerRequest = null)
+    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(string method, PagedEndpoint<T> methodEndpoint, string? symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? pageKey = null, object maxEntriesPerRequest = null)
     {
         parameters ??= new Dictionary<string, object>();
         int maxCalls = 10;
@@ -7665,7 +7679,7 @@ public partial class BaseExchange
             try
             {
                 paramsMaxEntriesPerRequest[(string)pageKey] = (i + 1L);
-                object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));
+                object response = FromTyped(await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest));
                 errors = 0;
                 int responseLength = getArrayLength(response);
                 if (this.verbose)

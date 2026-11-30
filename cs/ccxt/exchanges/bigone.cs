@@ -518,7 +518,7 @@ public partial class bigone : Exchange
     {
         // we use undocumented link (possible, less informative alternative is : https://big.one/api/uc/v3/assets/accounts)
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchCurrencies", "webExchangeGetV3Assets", true);
+        object data = await this.fetchWebEndpoint("fetchCurrencies", this.webExchangeGetV3Assets, true);
         if ((data == null))
         {
             return new Dictionary<string, object>() {};

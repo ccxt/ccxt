@@ -3001,7 +3001,7 @@ public partial class lighter : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallCursor("fetchTransfers", code, since, limit, paramsPaginate, "cursor", "cursor", null, 50));
+            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallCursor("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50));
         }
         var accountIndexparamsAccountIndexVariable = await this.handleAccountIndex(paramsPaginate, "fetchTransfers", "accountIndex", "account_index");
         var accountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[0];
@@ -3117,7 +3117,7 @@ public partial class lighter : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchDeposits", code, since, limit, paramsPaginate, "cursor", "cursor", null, 50));
+            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50));
         }
         (string?, IDictionary<string, object>) addressparamsAddressVariable = this.handleOptionStringAndParams2(paramsPaginate, "fetchDeposits", "address", "l1_address");
         string? address = addressparamsAddressVariable.Item1;
@@ -3193,7 +3193,7 @@ public partial class lighter : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchWithdrawals", code, since, limit, paramsPaginate, "cursor", "cursor", null, 50));
+            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50));
         }
         var accountIndexparamsAccountIndexVariable = await this.handleAccountIndex(paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index");
         var accountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[0];
@@ -3452,7 +3452,7 @@ public partial class lighter : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50));
+            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50));
         }
         var accountIndexparamsAccountIndexVariable = await this.handleAccountIndex(paramsPaginate, "fetchMyTrades", "accountIndex", "account_index");
         var accountIndex = ((IList<object>) accountIndexparamsAccountIndexVariable)[0];

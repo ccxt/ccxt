@@ -663,7 +663,7 @@ public partial class gemini : Exchange
     public async virtual Task<ccxt.Currencies> FetchCurrenciesFromWeb(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchCurrencies", "webExchangeGet", true, "=\"currencyData\">", "</script>");
+        object data = await this.fetchWebEndpoint("fetchCurrencies", this.webExchangeGet, true, "=\"currencyData\">", "</script>");
         if ((data == null))
         {
             return ccxt.BaseExchange.ToCurrencies(new Dictionary<string, object>() {});
@@ -786,7 +786,7 @@ public partial class gemini : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsFromWeb(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchMarkets", "webGetRestApi", false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>");
+        object data = await this.fetchWebEndpoint("fetchMarkets", this.webGetRestApi, false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>");
         string error = (this.id + " fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.");
         if (!(data is string))
         {

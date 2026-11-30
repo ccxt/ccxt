@@ -1474,7 +1474,7 @@ public partial class bithumb : Exchange
             IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
             if ((paginate == true))
             {
-                return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, 200));
+                return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 200));
             }
             Int64? until = this.safeInteger(paramsGeneration, "until");
             Dictionary<string, object> requestParams = this.omit(paramsGeneration, new List<object>() {"until", "paginate"});

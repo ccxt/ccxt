@@ -260,7 +260,7 @@ public partial class btcbox : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Task<Dictionary<string, object>> promise1 = this.publicGetTickers();
-        Task<object> promise2 = this.fetchWebEndpoint("fetchMarkets", "webApiGetAjaxCoinCoinInfo", true);
+        Task<object> promise2 = this.fetchWebEndpoint("fetchMarkets", this.webApiGetAjaxCoinCoinInfo, true);
         await Task.WhenAll(promise1, promise2);
         var response1 = await promise1;
         var response2 = await promise2;
