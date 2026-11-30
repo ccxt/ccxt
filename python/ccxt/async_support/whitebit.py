@@ -4123,13 +4123,16 @@ class whitebit(Exchange, ImplicitAPI):
                 errMsg = self.safe_dict(response, 'message', {})
                 errKeys = list(errMsg.keys())
                 errKeysLength = len(errKeys)
-                errorInfo = body
+                errorInfo = None
                 if errKeysLength > 0:
                     errorKey = self.safe_string(errKeys, 0, '')
                     errorMessageArray = self.safe_list(errMsg, errorKey, [])
                     errorInfo = self.safe_string(errorMessageArray, 0, body)
                 feedback = self.id + ' ' + body
-                self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
+                if errorInfo is not None:
+                    self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
+                else:
+                    self.throw_exactly_matched_exception(self.exceptions['exact'], body, feedback)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
                 raise ExchangeError(feedback)
         return None

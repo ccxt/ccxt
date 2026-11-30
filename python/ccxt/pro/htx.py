@@ -2313,7 +2313,6 @@ class htx(ccxt.async_support.htx):
         #     }
         #
         status = self.safe_string(message, 'status')
-        wsExceptions = self.safe_dict(self.exceptions, 'ws', {})
         if status == 'error':
             id = self.safe_string(message, 'id')
             if id is None:
@@ -2323,7 +2322,7 @@ class htx(ccxt.async_support.htx):
             if subscription is not None:
                 errorCode = self.safe_string(message, 'err-code')
                 try:
-                    self.throw_exactly_matched_exception(self.safe_dict(wsExceptions, 'exact', {}), errorCode, self.json(message))
+                    self.throw_exactly_matched_exception(self.exceptions['ws']['exact'], errorCode, self.json(message))
                     raise ExchangeError(self.json(message))
                 except Exception as e:
                     messageHash = self.safe_string(subscription, 'messageHash')
@@ -2343,7 +2342,7 @@ class htx(ccxt.async_support.htx):
         if code is not None and ((code != '200') and (code != '0')):
             feedback = self.id + ' ' + self.json(message)
             try:
-                self.throw_exactly_matched_exception(wsExceptions['exact'], code, feedback)
+                self.throw_exactly_matched_exception(self.exceptions['ws']['exact'], code, feedback)
                 raise ExchangeError(feedback)
             except Exception as e:
                 if isinstance(e, AuthenticationError):

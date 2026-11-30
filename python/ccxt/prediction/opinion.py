@@ -1981,7 +1981,8 @@ class opinion(PredictionExchange, ImplicitAPI):
         if (errno is not None) and (errno != 0):
             errmsg = self.safe_string(response, 'errmsg', '')
             feedback = self.id + ' ' + body
-            self.throw_exactly_matched_exception(self.exceptions['exact'], self.number_to_string(errno), feedback)
+            errnoStr = self.number_to_string(errno)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], errnoStr, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], errmsg, feedback)
             raise ExchangeError(feedback)
         return None
