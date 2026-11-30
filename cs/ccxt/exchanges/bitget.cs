@@ -7562,11 +7562,11 @@ public partial class bitget : Exchange
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("settle") ? marketResolved["settle"] : null) },
             };
         }
-        object feeDetail = this.safeValue(order, "feeDetail");
         string? category = this.safeString(order, "category");
         bool uta = ((category != null));
         if (uta)
         {
+            object feeDetail = this.safeValue(order, "feeDetail");
             IDictionary<string, object> feeResult = this.safeDict(feeDetail, 0, new Dictionary<string, object>() {});
             string? utaFee = this.safeString(feeResult, "fee");
             fee = new Dictionary<string, object>() {
@@ -7575,9 +7575,10 @@ public partial class bitget : Exchange
             };
         } else
         {
-            if ((feeDetail != null))
+            string? feeDetailStr = this.safeString(order, "feeDetail");
+            if ((feeDetailStr != null))
             {
-                Dictionary<string, object> parsedFeeDetail = ((Dictionary<string, object>)parseJson(feeDetail));
+                Dictionary<string, object> parsedFeeDetail = ((Dictionary<string, object>)JsonHelper.Deserialize(feeDetailStr));
                 List<object> feeValues = new List<object>(parsedFeeDetail.Values);
                 object feeObject = null;
                 for (int i = 0; i < feeValues.Count; i++)
