@@ -4665,27 +4665,20 @@ func (this *Cryptocom) ParamsToString(object any, level int64) string {
 		returnString += this.Json(object)
 		return returnString
 	}
-	var paramsKeys any = nil
-	if IsArray(object) {
-		paramsKeys = object
-	} else {
-		var objectDict map[string]any = this.Extend(map[string]any{}, object)
-		var objectKeys []string = nil
-		if objectDict != nil {
-			objectKeys = make([]string, 0, len(objectDict))
-			for objectKey := range objectDict {
-				objectKeys = append(objectKeys, objectKey)
-			}
+	var objectDict map[string]any = this.Extend(map[string]any{}, object)
+	var objectKeys []string = nil
+	if objectDict != nil {
+		objectKeys = make([]string, 0, len(objectDict))
+		for objectKey := range objectDict {
+			objectKeys = append(objectKeys, objectKey)
 		}
-		paramsKeys = this.Sort(objectKeys)
 	}
-	for i := 0; i < GetArrayLength(paramsKeys); i++ {
+	var paramsKeys []any = this.Sort(objectKeys)
+	for i := 0; i < len(paramsKeys); i++ {
 		var key string = *this.SafeString(paramsKeys, i, "")
 		returnString += key
-		var value any = GetValue(object, key)
-		if value == "undefined" {
-			returnString += "null"
-		} else if IsArray(value) {
+		var value any = objectDict[key]
+		if IsArray(value) {
 			for j := 0; j < GetArrayLength(value); j++ {
 				var itemString string = *this.SafeString(value, j, "")
 				if itemString != "" {
@@ -4694,11 +4687,20 @@ func (this *Cryptocom) ParamsToString(object any, level int64) string {
 					returnString += this.ParamsToString(GetValue(value, j), depth+1)
 				}
 			}
-		} else if _, isStr := value.(string); isStr {
-			var valueString string = *this.SafeString(object, key, "")
-			returnString += valueString
 		} else {
-			returnString += this.Json(value)
+			var valueString *string = this.SafeString(objectDict, key)
+			if valueString != nil {
+				if valueString != nil && *valueString == "undefined" {
+					returnString += "null"
+				} else {
+					returnString += *valueString
+				}
+			} else {
+				var jsonValue string = this.Json(value)
+				if jsonValue != "\"\"" {
+					returnString += jsonValue
+				}
+			}
 		}
 	}
 	return returnString
@@ -5010,16 +5012,16 @@ func (this *Cryptocom) Sign(path string, optionalArgs ...any) map[string]any {
 			"Content-Type": "application/json",
 		}
 	}
-	var literal367315 map[string]any = map[string]any{
+	var literal367515 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal367315["body"] = *requestBody
+		literal367515["body"] = *requestBody
 	}
-	return literal367315
+	return literal367515
 }
 func (this *Cryptocom) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	var errorCode *string = this.SafeString(response, "code")

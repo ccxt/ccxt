@@ -1341,7 +1341,7 @@ func (this *Blofin) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], isPu
 	var isOHLCV bool = (channelName == "candle")
 	var symbolsRaw any
 	if isOHLCV {
-		symbolsRaw = this.GetListFromObjectValues(symbolsArray, 0)
+		symbolsRaw = this.GetListFromArrayIndex(symbolsArray, 0)
 	} else {
 		symbolsRaw = symbolsArray
 	}
@@ -1437,7 +1437,7 @@ func (this *Blofin) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[any]
 	var isOHLCV bool = (channelName == "candle")
 	var symbols []string = []string{}
 	if isOHLCV {
-		symbols = this.MarketSymbols(this.GetListFromObjectValues(symbolsArray, 0), nil, false, true)
+		symbols = this.MarketSymbols(this.GetListFromArrayIndex(symbolsArray, 0), nil, false, true)
 	} else {
 		symbols = this.MarketSymbols(symbolsArray, nil, false, true)
 	}

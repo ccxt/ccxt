@@ -1326,7 +1326,7 @@ func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], cha
 	var isOHLCV bool = (channelName == "chart.trades")
 	var symbols any
 	if isOHLCV {
-		symbols = this.GetListFromObjectValues(symbolsArray, 0)
+		symbols = this.GetListFromArrayIndex(symbolsArray, 0)
 	} else {
 		symbols = symbolsArray
 	}

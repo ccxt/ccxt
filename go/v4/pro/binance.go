@@ -2295,7 +2295,7 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	var klineTypePtr *string = nil
 	klineTypePtr, paramsChannel := this.HandleParamString2(paramsStock, "channel", "name", "kline")
 	klineType := *klineTypePtr
-	var symbols []any = this.GetListFromObjectValues(symbolsAndTimeframes, 0)
+	var symbols []any = this.GetListFromArrayIndex(symbolsAndTimeframes, 0)
 	var marketSymbols []string = this.MarketSymbols(symbols, nil, false, false, true)
 	var firstMarket map[string]any = this.Market(&marketSymbols[0])
 	var typeVar *string = this.SafeString(firstMarket, "type", "")
@@ -2412,7 +2412,7 @@ func (this *Binance) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 	var klineTypePtr *string = nil
 	klineTypePtr, paramsChannel := this.HandleParamString2(params, "channel", "name", "kline")
 	klineType := *klineTypePtr
-	var symbols []any = this.GetListFromObjectValues(symbolsAndTimeframes, 0)
+	var symbols []any = this.GetListFromArrayIndex(symbolsAndTimeframes, 0)
 	var marketSymbols []string = this.MarketSymbols(symbols, nil, false, false, true)
 	var firstMarket map[string]any = this.Market(&marketSymbols[0])
 	var typeVar *string = this.SafeString(firstMarket, "type", "")

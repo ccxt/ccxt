@@ -1702,7 +1702,7 @@ func (this *Aster) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]
 	if symbolsLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + methodName + "() requires a non-empty array of symbols"))
 	}
-	var symbols []any = this.GetListFromObjectValues(symbolsAndTimeframes, 0)
+	var symbols []any = this.GetListFromArrayIndex(symbolsAndTimeframes, 0)
 	var marketSymbols []string = this.MarketSymbols(symbols, nil, false, true, true)
 	var firstMarket ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&marketSymbols[0]))
 	var typeVar string = "swap"
@@ -1784,7 +1784,7 @@ func (this *Aster) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 	if symbolsLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + methodName + "() requires a non-empty array of symbols"))
 	}
-	var symbols []any = this.GetListFromObjectValues(symbolsAndTimeframes, 0)
+	var symbols []any = this.GetListFromArrayIndex(symbolsAndTimeframes, 0)
 	var marketSymbols []string = this.MarketSymbols(symbols, nil, false, true, true)
 	var firstMarket ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&marketSymbols[0]))
 	var typeVar string = "swap"
