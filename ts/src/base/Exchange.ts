@@ -7790,16 +7790,19 @@ export class BaseExchange {
             return result;
         }
         const fields = [ 'free', 'used', 'total', 'debt' ];
+        const merged: Dict = {};
         for (let i = 0; i < fields.length; i++) {
             const field = fields[i];
             const current = this.safeString (result[code], field);
             const incoming = this.safeString (account, field);
             if (current === undefined) {
-                result[code][field] = incoming;
+                merged[field] = incoming;
             } else if (incoming !== undefined) {
-                result[code][field] = Precise.stringAdd (current, incoming);
+                merged[field] = Precise.stringAdd (current, incoming);
             }
         }
+        const mergedAccount: Dict = this.extend (result[code], merged);
+        result[code] = mergedAccount;
         return result;
     }
 
