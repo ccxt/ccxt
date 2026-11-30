@@ -5700,6 +5700,7 @@ export const JAVA_STRING_PARAM_POSITIONS = {
     'watchFundingRate': [0], 'watchLiquidations': [0], 'watchMarkPrice': [0], 'watchMyLiquidations': [0], 'watchOHLCV': [0], 'watchOrderBook': [0], 'watchTicker': [0], 'watchTrades': [0], 'withdraw': [0, 2],
     'withdrawRequest': [0], 'withdrawWs': [0], 'handleMarginModeAndParams': [0], 'signEvmTransaction': [1], 'createSubAccount': [0], 'isLeveragedCurrency': [0], 'padHexToEven': [0], 'rlpEncodeBytes': [0],
     'mergeBalanceAccount': [1],
+    'addKeyInArrayItems': [1],
 };
 // Fixed OrderType/OrderSide parameters of the base Exchange / PredictionExchange declarations: the ast printer declares them `String` (JAVA_NATIVE_PARAMETER_TYPES), like the posit...
 let _javaOrderStringPositions;

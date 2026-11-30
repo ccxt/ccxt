@@ -500,11 +500,11 @@ func (this *WsOrderBook) Copy() OrderBookInterface {
 	var copy OrderBookInterface
 	switch this.Asks.(type) {
 	case *CountedOrderBookSide:
-		copy = NewCountedOrderBook(snapshot, this.Asks.GetValue("Depth", nil))
+		copy = NewCountedOrderBook(snapshot, this.Asks.GetDepth())
 	case *IndexedOrderBookSide:
-		copy = NewIndexedOrderBook(snapshot, this.Asks.GetValue("Depth", nil))
+		copy = NewIndexedOrderBook(snapshot, this.Asks.GetDepth())
 	default:
-		copy = NewWsOrderBook(snapshot, this.Asks.GetValue("Depth", nil))
+		copy = NewWsOrderBook(snapshot, this.Asks.GetDepth())
 	}
 
 	var ob *WsOrderBook

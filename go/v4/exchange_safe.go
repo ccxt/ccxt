@@ -273,11 +273,8 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			return ob.GetValue(derefScalar(keys[0]).(string), defVal)
 		}
 		if obs, ok := obj.(IOrderBookSide); ok { // TODO: should takes keys and not keys[0]
-			switch keys[0].(type) {
-			case string:
-				return obs.GetValue(derefScalar(keys[0]).(string), defVal)
-			case int:
-				return obs.GetData()[derefScalar(keys[0]).(int)]
+			if index, isInt := keys[0].(int); isInt {
+				return obs.GetData()[index]
 			}
 		}
 	}
