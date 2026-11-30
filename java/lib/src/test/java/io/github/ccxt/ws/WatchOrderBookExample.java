@@ -29,7 +29,7 @@ public class WatchOrderBookExample {
 
         // ── Step 1: Start watching orders in background ──
         System.out.println("═══ Step 1: Start watchOrders in background ═══");
-        CompletableFuture<Object> watchFuture = (CompletableFuture<Object>) Helpers.callDynamically(
+        CompletableFuture<Object> watchFuture = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(
                 exchange, "watchOrders", new Object[]{symbol});
         System.out.println("  watchOrders subscribed, waiting for user stream...\n");
         Thread.sleep(3000); // give time for user stream to connect
@@ -121,7 +121,7 @@ public class WatchOrderBookExample {
     }
 
     static Object watch(String method, Object... a) throws Exception {
-        CompletableFuture<Object> f = (CompletableFuture<Object>) Helpers.callDynamically(exchange, method, a);
+        CompletableFuture<Object> f = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, a);
         Object r = f.get(30, TimeUnit.SECONDS);
         while (r instanceof CompletableFuture<?> cf) r = cf.get(30, TimeUnit.SECONDS);
         return r;

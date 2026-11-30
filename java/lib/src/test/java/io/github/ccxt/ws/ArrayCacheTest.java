@@ -679,24 +679,24 @@ class ArrayCacheTest {
         ohlcv.append(row(100L, 1.0));
         ohlcv.append(row(200L, 2.0));
 
-        Object viaReflection = io.github.ccxt.Helpers.callDynamically(
+        Object viaReflection = io.github.ccxt.TestReflect.callDynamically(
                 ohlcv, "getLimit", new Object[]{ "BTC/USDT", 5 });
         assertEquals(2L, viaReflection, "must hit ArrayCacheByTimestamp.getLimit, not the base");
 
         // an Integer limit must coerce to the Long parameter, not throw
-        Object coerced = io.github.ccxt.Helpers.callDynamically(
+        Object coerced = io.github.ccxt.TestReflect.callDynamically(
                 ohlcv, "getLimit", new Object[]{ "BTC/USDT", 1 });
         assertEquals(1L, coerced, "min(2,1) after numeric coercion");
 
         var orders = new ArrayCache.ArrayCacheBySymbolById();
-        assertNull(io.github.ccxt.Helpers.callDynamically(
+        assertNull(io.github.ccxt.TestReflect.callDynamically(
                 orders, "getLimit", new Object[]{ "BTC/USDT", null }),
                 "unseen symbol + null limit stays null through reflection");
 
         orders.append(item("symbol", "BTC/USDT", "id", "1", "i", 1));
-        assertEquals(1L, io.github.ccxt.Helpers.callDynamically(
+        assertEquals(1L, io.github.ccxt.TestReflect.callDynamically(
                 orders, "getLimit", new Object[]{ "BTC/USDT", 5 }));
-        assertEquals(1L, io.github.ccxt.Helpers.callDynamically(
+        assertEquals(1L, io.github.ccxt.TestReflect.callDynamically(
                 orders, "getLimit", new Object[]{ null, 5 }), "null symbol reads the global counter");
     }
 
