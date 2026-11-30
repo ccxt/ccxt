@@ -742,8 +742,11 @@ impl Hitbtc {
             m
         });
         let newTickers: Value = self.subscribe_public(name.as_str(), "tickers", &[&symbolsNormalized.clone().map_or(Value::Null, Value::Arr), &self.deep_extend(Value::Map(request), &[&paramsOmitted])]).await;
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        let mut isBatch: bool = name.contains("batch");
+        let resolvedPerSymbol: bool = (!(isBatch) && (symbolsNormalized.is_some()));
         if self.newUpdates.as_bool() == Some(true) {
-            if !(matches!(&newTickers, Value::Arr(_))) {
+            if resolvedPerSymbol {
                 let mut tickers: indexmap::IndexMap<String, Value> = ({
                     let m = indexmap::IndexMap::new();
                     m
@@ -927,8 +930,10 @@ impl Hitbtc {
             m
         });
         let newTickers: Value = self.subscribe_public(name.as_str(), "bidask", &[&Value::Arr(symbolsNormalized.clone()), &self.deep_extend(Value::Map(request), &[&paramsOmitted])]).await;
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        let isBatch: bool = name.contains("batch");
         if self.newUpdates.as_bool() == Some(true) {
-            if !(matches!(&newTickers, Value::Arr(_))) {
+            if !isBatch {
                 let mut tickers: indexmap::IndexMap<String, Value> = ({
                     let m = indexmap::IndexMap::new();
                     m

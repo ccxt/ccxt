@@ -4528,7 +4528,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let price: Option<f64> = self.from_wei(self.safe_string_k(&change, "price", &[]).as_str()).as_f64();
             let amount: Option<f64> = self.from_wei(self.safe_string_k(&change, "amount", &[]).as_str()).as_f64();
             let sideStr: Option<String> = self.safe_string_k_opt(&change, "side", &[]);
-            let mut bookSide: Value = (if (sideStr.as_deref() == Some("bid")) { orderbook.book_field("bids") } else { orderbook.book_field("asks") });
+            let mut bookSide: crate::pro::order_book::Side = crate::pro::order_book::Side::of((if (sideStr.as_deref() == Some("bid")) { orderbook.book_field("bids") } else { orderbook.book_field("asks") }));
             bookSide.store_array(Value::from(vec![Value::from(price), Value::from(amount)]));
             orderbook.set_book_meta("timestamp", Value::from(ts));
             orderbook.set_book_meta("datetime", self.iso8601(ts));

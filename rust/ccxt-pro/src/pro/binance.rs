@@ -4527,14 +4527,14 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         //
         //
         let messageHash: Option<String> = (match message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        if (matches!(&message.get("result").cloned().unwrap_or(Value::Null), Value::Arr(_))) {
+        let result: Option<crate::value::Dict> = self.safe_dict_k_o(&message, "result");
+        if (result.is_none()) {
             // account.balance
             let rawBalance: crate::value::List = message.key_list("result");
             client.resolve(Value::Dict(self.parent.parse_balance_list(&rawBalance, None, None, &[])), messageHash.as_deref());
             return;
         }
         // account.status
-        let result: crate::value::Dict = message.key_dict("result");
         let assets: crate::value::List = self.safe_list_k_t(&result, "assets");
         client.resolve(Value::Dict(self.parent.parse_balance_list(&assets, None, None, &[])), messageHash.as_deref());
 }

@@ -2054,18 +2054,21 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     pub async fn pong(&mut self, mut client: Value, mut message: Value) {
+        let __message_empty = indexmap::IndexMap::new();
+        let message = message.as_map().unwrap_or(&__message_empty);
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            if (message.as_str() == Some("Ping")) {
-                client.send(&[Value::Str("Pong".into())]);
-            }  else {
-                let ping: Option<String> = self.safe_string_k_opt(&message, "ping", &[]);
-                let time: Option<String> = self.safe_string_k_opt(message, "time", &[]);
+            if (message.contains_key("ping")) {
+                let ping: Option<String> = (match message.get("ping") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+                let time: Option<String> = (match message.get("time") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 client.send(&[Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("pong".to_string(), ping.map(Value::from).unwrap_or(Value::Null));
                         m.insert("time".to_string(), time.map(Value::from).unwrap_or(Value::Null));
                     m
                 })]);
+            }  else {
+                // the swap text frame "Ping" carries no payload
+                client.send(&[Value::Str("Pong".into())]);
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
@@ -2372,7 +2375,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 // plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
     pub fn handle_text_message(&mut self, mut client: Value, message: &str) {
         if (message == "Ping") {
-            self.spawn(&[Value::Str("pong".into()), client, Value::from(message)]);
+            self.spawn(&[Value::Str("pong".into()), client, Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
         }
 }
 

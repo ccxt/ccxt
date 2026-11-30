@@ -2099,10 +2099,14 @@ impl Dydx {
             let signature: Value = self.sign_onboarding_action();
             credentials = self.retrieve_dydx_credentials(self.hash_message(Value::from(self.base16_to_binary(Value::Str(format!("{}{}", self.safe_string_k(&signature, "r", &[Value::Str("".into())]), self.safe_string_k(&signature, "s", &[Value::Str("".into())])).into()), &[]))).map(Value::from).unwrap_or(Value::Null));
         }
+        let derived: indexmap::IndexMap<String, Value> = self.extend(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&credentials]).as_map().cloned().unwrap_or_default();
         credentials = Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("privateKey".to_string(), Value::from(self.binary_to_base16(credentials.as_map().and_then(|__m| __m.get("privateKey")).cloned().unwrap_or(Value::Null), &[])));
-                m.insert("publicKey".to_string(), Value::from(self.binary_to_base16(credentials.as_map().and_then(|__m| __m.get("publicKey")).cloned().unwrap_or(Value::Null), &[])));
+                m.insert("privateKey".to_string(), Value::from(self.binary_to_base16(derived.get("privateKey").cloned().unwrap_or(Value::Null), &[])));
+                m.insert("publicKey".to_string(), Value::from(self.binary_to_base16(derived.get("publicKey").cloned().unwrap_or(Value::Null), &[])));
             m
         });
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("dydxCredentials".into(), credentials); }

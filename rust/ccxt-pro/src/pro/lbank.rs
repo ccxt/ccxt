@@ -1491,8 +1491,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             }
             // settle the flight through the client so that every write to the
             // futures map happens inside the base class
-            let __ws_arg_1 = self.safe_dict(get_value(&client, &Value::Str("subscriptions".into())), Value::Str("authenticated".into()), &[]);
-            client.resolve(self.safe_string_k(__ws_arg_1, "key", &[]), messageHash.as_str());
+            client.resolve(self.safe_string_k(__ch.get_subscription("authenticated"), "key", &[]), messageHash.as_str());
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             // reject the flight - all waiters throw and the next caller
@@ -1502,8 +1501,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // rethrows a rejected flight to the leader and attaches the handler
         // that keeps an alone leader from crashing on an unhandled rejection
         crate::exchange_stubs::ws_await_flight(&future).await;
-        let __ws_arg_2 = self.safe_dict(get_value(&client, &Value::Str("subscriptions".into())), Value::Str("authenticated".into()), &[]);
-        return self.safe_string_k(__ws_arg_2, "key", &[]);
+        return self.safe_string_k(__ch.get_subscription("authenticated"), "key", &[]);
 
     Value::Null
 }

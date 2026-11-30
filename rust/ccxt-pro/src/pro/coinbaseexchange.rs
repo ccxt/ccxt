@@ -1097,13 +1097,18 @@ impl Coinbaseexchange {
                         let info: crate::value::Dict = self.extend_t(previousInfo, &[message]);
                         let order: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_ws_order(&info, None));
                         let mut keys: Vec<Value> = Value::Array(order.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+                        // update the reference
+                        let mut orderUpdates: indexmap::IndexMap<String, Value> = ({
+                            let m = indexmap::IndexMap::new();
+                            m
+                        });
                         {
                                                         let mut i: i64 = 0;
                             let mut __for_first_3: bool = true;
                             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (keys.len() as i64) } {
-                            let key: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+                            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
                             if (order.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null) != Value::Null) {
-                                add_element_to_object(&mut previousOrder, &Value::from(key.as_deref()), order.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null));
+                                orderUpdates.insert(key.as_deref().unwrap_or("null").to_string(), order.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null));
                             }
                         }
                         }
@@ -1111,7 +1116,8 @@ impl Coinbaseexchange {
                         if (self.orders.is_none()) {
                             return;
                         }
-                        self.orders.append(previousOrder.map_or(Value::Null, Value::Dict));
+                        let updatedOrder: crate::value::Dict = self.extend_t(previousOrder, &[Value::Map(orderUpdates)]);
+                        self.orders.append(Value::Dict(updatedOrder));
                         client.resolve(Value::from(&self.orders), messageHash.as_str());
                     }
                 }

@@ -1064,7 +1064,7 @@ impl Extended {
     }
 
     pub fn handle_trades(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //     {
         //         "ts": 1701563440000,
@@ -1091,7 +1091,7 @@ impl Extended {
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", "trades:", symbol);
-        let mut subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(messageHash.as_str()));
+        let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(messageHash.as_str()));
         let mut stored: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
         if (stored.is_none()) {
             let defaultLimit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
@@ -1104,7 +1104,14 @@ impl Extended {
         if (previousNonce.is_some()) && (nonce.is_some()) && ((nonce.is_some() && previousNonce.is_some() && nonce <= previousNonce)) {
             return;
         }
-        add_element_to_object(&mut subscription, &Value::Str("nonce".into()), Value::from(nonce));
+        if (self.safe_string_k(&subscription, "symbol", &[]) != Value::Null) {
+            let mut nonceUpdate: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            nonceUpdate.insert("nonce".into(), Value::from(nonce));
+            __ch.add_subscription(messageHash.as_str(), self.extend(subscription, &[Value::Map(nonceUpdate)]));
+        }
         {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
@@ -1191,6 +1198,7 @@ impl Extended {
     }
 
     pub fn handle_ohlcv(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         //
         //     {
         //         "ts": 1695738675123,
@@ -1207,7 +1215,7 @@ impl Extended {
         //         "seq": 1
         //     }
         //
-        let mut subscription: Option<crate::value::Dict> = self.find_subscription(&client, Value::Str("ohlcv".into()));
+        let subscription: Option<crate::value::Dict> = self.find_subscription(&client, Value::Str("ohlcv".into()));
         if (subscription.is_none()) {
             return;
         }
@@ -1232,7 +1240,14 @@ impl Extended {
         if (previousNonce.is_some()) && (nonce.is_some()) && ((nonce.is_some() && previousNonce.is_some() && nonce <= previousNonce)) {
             return;
         }
-        add_element_to_object(&mut subscription, &Value::Str("nonce".into()), Value::from(nonce));
+        if (messageHash.is_some()) {
+            let mut candleNonceUpdate: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            candleNonceUpdate.insert("nonce".into(), Value::from(nonce));
+            __ch.add_subscription(messageHash.as_deref(), self.extend(subscription, &[Value::Map(candleNonceUpdate)]));
+        }
         let data: crate::value::List = message.key_list("data");
         {
                         let mut i: i64 = 0;

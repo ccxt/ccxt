@@ -2295,15 +2295,13 @@ impl Bitget {
             instType = Some("UTA".to_string());
             channel = "order".to_string();
         }
-        let mut subscriptionHashInst: String = format!("{}{}", subscriptionHash, ":");
-        if (instType.is_some()) {
-            subscriptionHashInst = format!("{}{}", subscriptionHashInst, instType.as_deref().unwrap_or("null"));
-        }
         let mut args: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("instType".to_string(), instType.map(Value::from).unwrap_or(Value::Null));
             m
         });
+        let instTypeValue: String = self.safe_string_k(&args, "instType", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let subscriptionHashInst: String = format!("{}{}", Value::Str(format!("{}{}", subscriptionHash, ":").into()), instTypeValue);
         let mut topicOrChannel: String = "channel".to_string();
         if (uta == Some(true)) {
             topicOrChannel = "topic".to_string();
@@ -2834,12 +2832,13 @@ impl Bitget {
         if (uta == Some(true)) {
             instType = Some("UTA".to_string());
         }
-        let subscriptionHash: String = format!("{}{}", "fill:", instType.as_deref().unwrap_or("null"));
         let mut args: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("instType".to_string(), instType.map(Value::from).unwrap_or(Value::Null));
             m
         });
+        let instTypeValue: String = self.safe_string_k(&args, "instType", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let subscriptionHash: String = format!("{}{}", "fill:", instTypeValue);
         let mut topicOrChannel: String = "channel".to_string();
         if (uta == Some(true)) {
             topicOrChannel = "topic".to_string();

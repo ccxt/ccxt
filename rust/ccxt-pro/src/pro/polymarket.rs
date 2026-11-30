@@ -522,7 +522,10 @@ impl Polymarket {
                 let m = indexmap::IndexMap::new();
                 m
             });
-            result.insert(crate::runtime::stringify_param(&(newTicker.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null))), newTicker);
+            let newTickerSymbol: Option<String> = self.safe_string_k_opt(&newTicker, "symbol", &[]);
+            if (newTickerSymbol.is_some()) {
+                result.insert(newTickerSymbol.as_deref().unwrap_or("null").to_string(), newTicker);
+            }
             return Value::Map(result);
         }
         return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &symbolsNormalized));
@@ -615,7 +618,10 @@ impl Polymarket {
                 let m = indexmap::IndexMap::new();
                 m
             });
-            result.insert(crate::runtime::stringify_param(&(ticker.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null))), ticker);
+            let tickerSymbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
+            if (tickerSymbol.is_some()) {
+                result.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), ticker);
+            }
             return Value::Map(result);
         }
         return Value::Dict(self.filter_by_array_dict(&self.bidsasks, Value::Str("symbol".into()), &symbolsNormalized));

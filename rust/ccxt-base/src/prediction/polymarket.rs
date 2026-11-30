@@ -1945,25 +1945,13 @@ impl Polymarket {
             let parsedOutcomes: Value = self.parse_json_value(self.safe_string_k(&market, "outcomes", &[Value::Str("[]".into())]));
             let parsedTokenIds: Value = self.parse_json_value(self.safe_string_k(&market, "clobTokenIds", &[Value::Str("[]".into())]));
             let parsedPrices: Value = self.parse_json_value(self.safe_string_k(&market, "outcomePrices", &[Value::Str("[]".into())]));
-            let mut parsedOutcomesLength: Option<i64> = None;
             if (parsedOutcomes != Value::Null) {
-                parsedOutcomesLength = Some(parsedOutcomes.len() as i64);
-            }
-            let mut parsedTokenIdsLength: Option<i64> = None;
-            if (parsedTokenIds != Value::Null) {
-                parsedTokenIdsLength = Some(parsedTokenIds.len() as i64);
-            }
-            let mut parsedPricesLength: Option<i64> = None;
-            if (parsedPrices != Value::Null) {
-                parsedPricesLength = Some(parsedPrices.len() as i64);
-            }
-            if (parsedOutcomes != Value::Null) && (parsedOutcomesLength.is_some()) {
                 outcomeLabels = parsedOutcomes;
             }
-            if (parsedTokenIds != Value::Null) && (parsedTokenIdsLength.is_some()) {
+            if (parsedTokenIds != Value::Null) {
                 clobTokenIds = parsedTokenIds;
             }
-            if (parsedPrices != Value::Null) && (parsedPricesLength.is_some()) {
+            if (parsedPrices != Value::Null) {
                 outcomePrices = parsedPrices;
             }
             let outcomeLabelsLength: i64 = outcomeLabels.len() as i64;
@@ -4049,8 +4037,11 @@ impl Polymarket {
                 lookup.insert("slug".into(), requestedSlug.map(Value::from).unwrap_or(Value::Null));
             }
             let response: Option<crate::value::List> = self.gamma_public_get_events(&[&Value::Map(lookup)]).await;
-            let responseIsArray: bool = response.is_some();
-            rawEvents = (if (responseIsArray) { response.unwrap_or_default() } else { Default::default() });
+            let mut lookupPage: crate::value::List = std::sync::Arc::new(Vec::new());
+            if (response.is_some()) {
+                lookupPage = response.unwrap_or_default();
+            }
+            rawEvents = self.array_concat_t(Value::Arr(rawEvents), Value::Arr(lookupPage));
         }  else if queriesLength > 0 {
             rawEvents = self.fetch_raw_events_by_search(&queries, &[&Value::from(&rest)]).await;
         }  else {
@@ -4893,28 +4884,24 @@ if _try_result.is_err() {
             }
         }
         let url: Option<String> = self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
-        let orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), messageHash.as_str(), Value::Map(subscribeMsg), subscribeHash.as_str(), Value::Null).await.into();
-        let bids: crate::value::List = self.safe_list_k_t(Value::from(&orderbook), "bids");
-        let asks: crate::value::List = self.safe_list_k_t(Value::from(&orderbook), "asks");
+        self.watch(url.as_deref(), messageHash.as_str(), Value::Map(subscribeMsg), subscribeHash.as_str(), Value::Null).await;
+        // the watch resolves with the book cached under this outcome
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&outcomeValue);
+        let mut bids: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field("bids"));
+        let mut asks: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field("asks"));
         let mut bestBid: Option<f64> = None;
         let mut bestBidVolume: Option<f64> = None;
-        let mut bidsLength: i64 = 0;
-        if (true) {
-            bidsLength = bids.len() as i64;
-        }
-        if (true) && (bidsLength > 0) {
-            bestBid = self.safe_number(crate::value::KeyRead::read(&&bids, &Value::Int(0)), Value::Int(0), &[]).as_f64();
-            bestBidVolume = self.safe_number(crate::value::KeyRead::read(&&bids, &Value::Int(0)), Value::Int(1), &[]).as_f64();
+        let bidsLength: i64 = bids.length().as_i64().unwrap_or_default();
+        if bidsLength > 0 {
+            bestBid = self.safe_number(bids.level(&Value::Int(0)), Value::Int(0), &[]).as_f64();
+            bestBidVolume = self.safe_number(bids.level(&Value::Int(0)), Value::Int(1), &[]).as_f64();
         }
         let mut bestAsk: Option<f64> = None;
         let mut bestAskVolume: Option<f64> = None;
-        let mut asksLength: i64 = 0;
-        if (true) {
-            asksLength = asks.len() as i64;
-        }
-        if (true) && (asksLength > 0) {
-            bestAsk = self.safe_number(crate::value::KeyRead::read(&&asks, &Value::Int(0)), Value::Int(0), &[]).as_f64();
-            bestAskVolume = self.safe_number(crate::value::KeyRead::read(&&asks, &Value::Int(0)), Value::Int(1), &[]).as_f64();
+        let asksLength: i64 = asks.length().as_i64().unwrap_or_default();
+        if asksLength > 0 {
+            bestAsk = self.safe_number(asks.level(&Value::Int(0)), Value::Int(0), &[]).as_f64();
+            bestAskVolume = self.safe_number(asks.level(&Value::Int(0)), Value::Int(1), &[]).as_f64();
         }
         let mut mid: Option<f64> = None;
         if (bestBid.is_some()) && (bestAsk.is_some()) {

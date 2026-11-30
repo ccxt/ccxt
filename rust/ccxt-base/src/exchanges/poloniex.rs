@@ -4014,49 +4014,50 @@ impl Poloniex {
                 m.insert("datetime".to_string(), Value::Null);
             m
         });
-        // for swap
-        if !(matches!(&response, Value::Arr(_))) {
-            let ts: Option<i64> = self.safe_integer_k(&response, "uTime", &[]).as_i64();
-            result.insert("timestamp".into(), Value::from(ts));
-            result.insert("datetime".into(), self.iso8601(ts));
-            let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "details"));
+        // for spot
+        if (matches!(&response, Value::Arr(_))) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_4: bool = true;
-                while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (details.len() as i64) } {
-                let balance: crate::value::Dict = details.get(i as usize).cloned().unwrap_or_default();
-                let currencyId: Option<String> = self.safe_string_k_opt(&balance, "ccy", &[]);
-                let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-                let mut account: crate::value::Dict = self.account();
-                std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&balance, "avail", &[]));
-                std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string_k(&balance, "im", &[]));
-                if (code.is_some()) {
-                    result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account));
+                let mut __for_first_5: bool = true;
+                while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (response.len() as i64) } {
+                let mut account: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+                let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&account, "balances"));
+                {
+                                        let mut j: i64 = 0;
+                    let mut __for_first_4: bool = true;
+                    while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < (balances.len() as i64) } {
+                    let balance: crate::value::Dict = balances.get(j as usize).cloned().unwrap_or_default();
+                    let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
+                    let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
+                    let mut newAccount: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
+                    newAccount.insert("free".into(), self.safe_string_k(&balance, "available", &[]));
+                    newAccount.insert("used".into(), self.safe_string_k(&balance, "hold", &[]));
+                    if (code.is_some()) {
+                        result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(newAccount));
+                    }
+                }
                 }
             }
             }
             return self.safe_balance(Value::Map(result));
         }
+        // for swap
+        let ts: Option<i64> = self.safe_integer_k(&response, "uTime", &[]).as_i64();
+        result.insert("timestamp".into(), Value::from(ts));
+        result.insert("datetime".into(), self.iso8601(ts));
+        let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "details"));
         {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
-            while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (response.len() as i64) } {
-            let mut account: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
-            let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&account, "balances"));
-            {
-                                let mut j: i64 = 0;
-                let mut __for_first_5: bool = true;
-                while { if !__for_first_5 { j += 1; } __for_first_5 = false; j < (balances.len() as i64) } {
-                let balance: crate::value::Dict = balances.get(j as usize).cloned().unwrap_or_default();
-                let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
-                let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-                let mut newAccount: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
-                newAccount.insert("free".into(), self.safe_string_k(&balance, "available", &[]));
-                newAccount.insert("used".into(), self.safe_string_k(&balance, "hold", &[]));
-                if (code.is_some()) {
-                    result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(newAccount));
-                }
-            }
+            while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (details.len() as i64) } {
+            let balance: crate::value::Dict = details.get(i as usize).cloned().unwrap_or_default();
+            let currencyId: Option<String> = self.safe_string_k_opt(&balance, "ccy", &[]);
+            let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
+            let mut account: crate::value::Dict = self.account();
+            std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&balance, "avail", &[]));
+            std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string_k(&balance, "im", &[]));
+            if (code.is_some()) {
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account));
             }
         }
         }

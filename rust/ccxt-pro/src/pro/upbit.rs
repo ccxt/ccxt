@@ -678,7 +678,8 @@ impl Upbit {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (channelKeys.len() as i64) } {
-            message.push(get_value(&subscriptions, &channelKeys.get(i as usize).cloned().unwrap_or(Value::Null)));
+            let storedKey: Option<&str> = channelKeys.get(i as usize).and_then(Value::as_str);
+            message.push((if let (Some(__m), Some(__k)) = (subscriptions.as_map(), storedKey.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }));
         }
         }
         return self.watch(url.as_str(), &messageHashResolved[..], Value::from(message), &messageHashResolved[..], Value::Null).await;

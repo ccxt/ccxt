@@ -2645,12 +2645,11 @@ impl Nado {
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (subscriptions.len() as i64) } {
             let unsubscribeHash: Option<String> = subscriptions.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-            let subscription: crate::value::Dict = self.safe_dict_t(get_value(client, &Value::Str("subscriptions".into())), Value::from(unsubscribeHash.as_deref()));
-            let subscriptionId: Option<String> = self.safe_string_k_opt(&subscription, "id", &[]);
+            let subscriptionId: Option<String> = self.safe_string_k_opt(__ch.get_subscription(unsubscribeHash.as_deref()), "id", &[]);
             if (subscriptionId.as_deref() != Some(id.as_str())) {
                 continue;
             }
-            let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "messageHash", &[]);
+            let messageHash: Option<String> = self.safe_string_k_opt(__ch.get_subscription(unsubscribeHash.as_deref()), "messageHash", &[]);
             if (messageHash.is_some()) {
                 self.clean_unsubscription(client, Value::from(messageHash.as_deref()), Value::from(unsubscribeHash.as_deref()), &[]);
                 self.handle_unsubscription_cache(messageHash.as_deref().unwrap_or_default());

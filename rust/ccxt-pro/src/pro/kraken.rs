@@ -1738,7 +1738,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             crate::exchange_stubs::ws_await_flight(&future).await;
-            subscription = self.safe_dict(get_value(&client, &Value::Str("subscriptions".into())), Value::from(authenticated), &[]);
+            return self.safe_string(__ch.get_subscription(authenticated.as_str()), Value::Str("token".into()), &[]);
         }
         return self.safe_string_k(&subscription, "token", &[]);
 

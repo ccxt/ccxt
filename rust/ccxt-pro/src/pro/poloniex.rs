@@ -1099,7 +1099,8 @@ impl Poloniex {
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        let reserved: crate::value::List = std::sync::Arc::new(vec![Value::Str("info".into()), Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("free".into()), Value::Str("used".into()), Value::Str("total".into())]);
+        let hadInfo: bool = self.balance.contains_key("info");
+        let reserved: crate::value::List = std::sync::Arc::new(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("free".into()), Value::Str("used".into()), Value::Str("total".into())]);
         let keys: Vec<Value> = Value::Array(response.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
@@ -1114,8 +1115,7 @@ impl Poloniex {
             }
         }
         }
-        if !(self.balance.contains_key("info")) {
-            { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), response.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null)); }
+        if !hadInfo {
             let snapshotTimestamp: Option<i64> = self.safe_integer_k(&response, "timestamp", &[]).as_i64();
             if (snapshotTimestamp.is_some()) {
                 { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(snapshotTimestamp)); }

@@ -7629,20 +7629,26 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             return result.into_dict();
         }
         let fields: crate::value::List = std::sync::Arc::new(vec![Value::Str("free".into()), Value::Str("used".into()), Value::Str("total".into()), Value::Str("debt".into())]);
+        let mut merged: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
         {
                         let mut i: i64 = 0;
             let mut __for_first_137: bool = true;
             while { if !__for_first_137 { i += 1; } __for_first_137 = false; i < (fields.len() as i64) } {
-            let field: Option<String> = fields.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let field: Option<&str> = fields.get(i as usize).and_then(Value::as_str);
             let current: Option<String> = self.safe_string_opt((if let (Some(__m), Some(__k)) = (result.as_map(), code.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::from(field.as_deref()), &[]);
             let incoming: Option<String> = self.safe_string_opt(&account, Value::from(field.as_deref()), &[]);
             if (current.is_none()) {
-                if let Value::Dict(__h0) = &mut result { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut(&crate::runtime::stringify_param(&code)) { std::sync::Arc::make_mut(__h1).insert(field.as_deref().unwrap_or("null").to_string(), Value::from(incoming.as_deref())); } }
+                merged.insert(field.as_deref().unwrap_or("null").to_string(), Value::from(incoming.as_deref()));
             }  else if (incoming.is_some()) {
-                if let Value::Dict(__h0) = &mut result { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut(&crate::runtime::stringify_param(&code)) { std::sync::Arc::make_mut(__h1).insert(field.as_deref().unwrap_or("null").to_string(), crate::precise::Precise::stringAdd(&current, &incoming)); } }
+                merged.insert(field.as_deref().unwrap_or("null").to_string(), crate::precise::Precise::stringAdd(&current, &incoming));
             }
         }
         }
+        let mergedAccount: crate::value::Dict = self.extend_t((if let (Some(__m), Some(__k)) = (result.as_map(), code.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &[Value::Map(merged)]);
+        if let Value::Dict(__d) = &mut result { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&code), Value::Dict(mergedAccount)); }
         return result.into_dict();
 
     Default::default()
@@ -9061,10 +9067,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
+        let feeDict: indexmap::IndexMap<String, Value> = self.extend(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&fee]).as_map().cloned().unwrap_or_default();
         let feeNetworks: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[fee.as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null)]);
+        }), &[feeDict.get("networks").cloned().unwrap_or(Value::Null)]);
         let networkKeys: Vec<Value> = Value::Array(feeNetworks.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let numNetworks: i64 = networkKeys.len() as i64;
         let currencyCode: Option<String> = (match currency.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
@@ -9074,7 +9084,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             while { if !__for_first_157 { i += 1; } __for_first_157 = false; i < numNetworks } {
             let network: Option<String> = networkKeys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             if (numNetworks == 1) || (network == currencyCode) {
-                let networkFee: indexmap::IndexMap<String, Value> = self.safe_dict(fee.as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null), networkKeys.get(i as usize).cloned().unwrap_or(Value::Null), &[Value::Map({
+                let networkFee: indexmap::IndexMap<String, Value> = self.safe_dict(&feeNetworks, network.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();

@@ -1029,7 +1029,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut timestamp: i64 = self.safe_integer(&parsed, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
             if timestamp < 100000000000 {
                 timestamp = (timestamp * 1000); // seconds
-                if let Value::Arr(__rla) = &mut parsed { std::sync::Arc::make_mut(__rla)[0] = Value::from(timestamp); }
+                parsed = Value::from(vec![Value::from(timestamp), self.safe_number(&parsed, Value::Int(1), &[]), self.safe_number(&parsed, Value::Int(2), &[]), self.safe_number(&parsed, Value::Int(3), &[]), self.safe_number(&parsed, Value::Int(4), &[]), self.safe_number(&parsed, Value::Int(5), &[])]);
             }
             bars.push(parsed);
             if (lastHistoryTimestamp.is_none()) {

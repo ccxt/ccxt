@@ -307,7 +307,8 @@ impl Krakenfutures {
             m
         });
         let mut marketIds: crate::value::List = std::sync::Arc::new(Vec::new());
-        let mut messageHash: String = name.to_string();
+        let feed: String = self.safe_string_k(&subscribe, "feed", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+        let mut messageHashSuffix: String = "".to_string();
         let symbolsValue: Option<crate::value::List> = symbols.into_opt_list();
         {
                         let mut i: i64 = 0;
@@ -320,8 +321,10 @@ impl Krakenfutures {
         let length: i64 = symbolsValue.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
         if (length == 1) {
             let mut market: crate::types::Market = (match self.market((symbolsValue.as_deref().map(Vec::as_slice).unwrap_or_default().get(0).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            messageHash.push_str(&format!("{}{}", ":", (market).symbol));
+            let marketSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            messageHashSuffix = format!("{}{}", ":", marketSymbol);
         }
+        let messageHash: String = format!("{}{}", feed, messageHashSuffix);
         subscribe.insert("product_ids".into(), Value::Arr(marketIds));
         let request: crate::value::Dict = self.extend_t(Value::Map(subscribe), &[params]);
         return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
@@ -1120,7 +1123,7 @@ impl Krakenfutures {
             let limit: Option<i64> = self.safe_integer_k(&self.options, "ordersLimit", &[]).as_i64();
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
-        let mut orders: Value = Value::from(&self.orders);
+        let mut orders: Option<crate::pro::cache::Cache> = self.orders.clone();
         let order: Option<crate::value::Dict> = self.safe_dict_k_o(&__pro_message, "order");
         if (order.is_some()) {
             let marketId: Option<String> = self.safe_string_k_opt(&order, "instrument", &[]);
@@ -1131,14 +1134,14 @@ impl Krakenfutures {
             }
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
             let orderId: Option<String> = self.safe_string_k_opt(&order, "order_id", &[]);
-            let previousOrders: crate::value::Dict = self.safe_dict_t(orders.hashmap(), Value::from(symbol.as_deref()));
+            let previousOrders: crate::value::Dict = orders.hashmap().key_dict(symbol.as_deref().unwrap_or("null"));
             let mut previousOrder: Option<crate::value::Dict> = self.safe_dict_o(&previousOrders, orderId.map(Value::from).unwrap_or(Value::Null));
             let reason: Option<String> = (match __pro_message.get("reason") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             if (previousOrder.is_none()) || (reason.as_deref() == Some("edited_by_user")) {
                 let parsed: crate::value::Dict = self.parse_ws_order(&order, None);
                 orders.append(Value::Dict(parsed));
-                client.resolve(orders.clone(), messageHash.as_str());
-                client.resolve(orders, &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol.as_deref().unwrap_or("null")).into())));
+                client.resolve(Value::from(&orders), messageHash.as_str());
+                client.resolve(Value::from(&orders), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol.as_deref().unwrap_or("null")).into())));
             }  else {
                 let trade: Value = Value::Dict(self.parse_ws_trade(&order, None));
                 if (crate::value::KeyRead::key_read(&&previousOrder, "trades") == Value::Null) {
@@ -1182,7 +1185,7 @@ impl Krakenfutures {
                     let m = indexmap::IndexMap::new();
                     m
                 })]).as_map().cloned().unwrap_or_default();
-                if (previousFee.get("cost").cloned().unwrap_or(Value::Null) != Value::Null) && (self.safe_number(trade.as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null), Value::Str("cost".into()), &[]) != Value::Null) {
+                if (self.safe_string_k(&previousFee, "cost", &[]) != Value::Null) && (self.safe_number(trade.as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null), Value::Str("cost".into()), &[]) != Value::Null) {
                     let stringOrderCost: Option<String> = self.number_to_string(previousFee.get("cost").cloned().unwrap_or(Value::Null));
                     let stringTradeCost: Option<String> = self.number_to_string(self.safe_number(trade.as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null), Value::Str("cost".into()), &[]));
                     previousFee.insert("cost".into(), crate::precise::Precise::stringAdd(&stringOrderCost, &stringTradeCost));
@@ -1190,8 +1193,8 @@ impl Krakenfutures {
                 }
                 // update the newUpdates count
                 orders.append(Value::Dict(self.safe_order(previousOrder.map_or(Value::Null, Value::Dict), None)));
-                client.resolve(orders.clone(), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol.as_deref().unwrap_or("null")).into())));
-                client.resolve(orders, messageHash.as_str());
+                client.resolve(Value::from(&orders), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbol.as_deref().unwrap_or("null")).into())));
+                client.resolve(Value::from(&orders), messageHash.as_str());
             }
         }  else {
             let isCancel: bool = (match __pro_message.get("is_cancel").cloned() { Some(__v) if matches!(__v, Value::Bool(_)) => __v, _ => Value::Bool(false) }).as_bool().unwrap_or(false);
@@ -1215,8 +1218,8 @@ impl Krakenfutures {
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_5: bool = true;
-                    while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < Value::Int(CacheSlot::size(&self.orders)).as_f64().unwrap_or(f64::NAN) } {
-                    let currentOrder: Value = get_value(&orders, &Value::Int(i));
+                    while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < Value::Int(CacheSlot::size(&orders)).as_f64().unwrap_or(f64::NAN) } {
+                    let currentOrder: Value = CacheSlot::row(&orders, i);
                     let currentOrderId: Option<String> = self.safe_string_k_opt(&currentOrder, "id", &[]);
                     if (currentOrderId == cancelledOrderId) {
                         let __ws_arg_0 = self.safe_dict_k(&currentOrder, "info", &[Value::Map({
@@ -1228,14 +1231,14 @@ impl Krakenfutures {
                                 m.insert("reason".to_string(), Value::from(reason.as_deref()));
                             m
                         })]);
-                        add_element_to_object(&mut orders, &Value::Int(i), self.extend(&currentOrder, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("status".to_string(), Value::from(status.as_str()));
-        m.insert("info".to_string(), Value::Dict(info));
-    m
-})]));
-                        client.resolve(orders.clone(), messageHash.as_str());
-                        client.resolve(orders.clone(), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), self.safe_string_k(&currentOrder, "symbol", &[Value::Str("".into())])).into())));
+                        orders.append(self.extend(&currentOrder, &[Value::Map({
+                            let mut m = indexmap::IndexMap::new();
+                                m.insert("status".to_string(), Value::from(status.as_str()));
+                                m.insert("info".to_string(), Value::Dict(info));
+                            m
+                        })]));
+                        client.resolve(Value::from(&orders), messageHash.as_str());
+                        client.resolve(Value::from(&orders), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), self.safe_string_k(&currentOrder, "symbol", &[Value::Str("".into())])).into())));
                         break;
                     }
                 }

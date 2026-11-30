@@ -4852,10 +4852,14 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let object: Value = object.into();
         let maxLevel: i64 = 3;
         let depth: Option<i64> = self.parse_to_int(level);
-        if (depth >= Some(maxLevel)) || (matches!(&object, Value::Str(_))) {
-            return Value::Str(format!("{}", object).into()).as_str().unwrap_or_default().to_owned();
-        }
         let mut returnString: String = "".to_string();
+        if matches!(&object, Value::Str(_)) {
+            return returnString;
+        }
+        if depth >= Some(maxLevel) {
+            returnString.push_str(&(json_stringify(&object)).to_string());
+            return returnString;
+        }
         let mut paramsKeys: Value = Value::Null;
         if (matches!(&object, Value::Arr(_))) {
             paramsKeys = object.clone();
@@ -4881,11 +4885,16 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                         let mut j: i64 = 0;
                     let mut __for_first_12: bool = true;
                     while { if !__for_first_12 { j += 1; } __for_first_12 = false; j < (value.len() as i64) } {
-                    returnString.push_str(&self.params_to_string(value.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), Value::from((if let Some(__l) = depth { Some(__l + 1) } else { None }))));
+                    let itemString: String = self.safe_string(&value, Value::Int(j), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                    if (itemString != "") {
+                        returnString.push_str(&itemString);
+                    }  else {
+                        returnString.push_str(&self.params_to_string(value.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), Value::from((if let Some(__l) = depth { Some(__l + 1) } else { None }))));
+                    }
                 }
                 }
             }  else if matches!(&value, Value::Str(_)) {
-                let valueString: String = self.safe_string(object.clone(), &key, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                let valueString: String = self.safe_string(&object, &key, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 returnString.push_str(&valueString);
             }  else {
                 returnString.push_str(&(json_stringify(&value)).to_string());

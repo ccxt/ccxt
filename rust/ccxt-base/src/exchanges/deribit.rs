@@ -997,7 +997,7 @@ impl crate::exchange_generated::ExchangeBase for Deribit {
     {
         Box::pin(async move {
             match method {
-                "add_pagination_cursor_to_result" => self.add_pagination_cursor_to_result(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null)),
+                "add_pagination_cursor_to_result" => crate::Value::Arr(self.add_pagination_cursor_to_result(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_deposit_address" => crate::types::IntoRaw::into_raw(self.create_deposit_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -2625,16 +2625,20 @@ impl Deribit {
                 if isSpot {
                     symbol = Some(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")));
                 }  else if !isComboMarket {
-                    symbol = Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), settle.as_deref().unwrap_or("null")));
+                    let mut symbolSuffix: String = "".to_string();
                     if option || future {
-                        symbol = Some(format!("{}{}", symbol.as_deref().unwrap_or("null"), (Value::Str(format!("{}{}", Value::Str("-".into()), self.yymmdd(Value::from(expiry), &[Value::Str("".into())])).into()))));
+                        symbolSuffix = format!("{}{}", Value::Str("-".into()), self.yymmdd(Value::from(expiry), &[Value::Str("".into())]));
                         if option {
                             strike = self.safe_number_k(&market, "strike", &[]).as_f64();
                             optionType = self.safe_string_k_opt(&market, "option_type", &[]);
                             let letter: String = (if (optionType.as_deref() == Some("call")) { "C".to_string() } else { "P".to_string() });
-                            symbol = Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", symbol.as_deref().unwrap_or("null"), "-").into()), Value::from(self.number_to_string(Value::from(strike)))).into()), "-").into()), letter));
+                            let strikeString: Option<String> = self.number_to_string(Value::from(strike));
+                            if (strikeString.is_some()) {
+                                symbolSuffix = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", symbolSuffix, "-").into()), strikeString.as_deref().unwrap_or("null")).into()), "-").into()), letter);
+                            }
                         }
                     }
+                    symbol = Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), settle.as_deref().unwrap_or("null")).into()), symbolSuffix));
                     inverse = Some(quote != settle);
                     linear = Some(settle == quote);
                 }
@@ -5072,33 +5076,41 @@ impl Deribit {
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let cursor: Option<String> = self.safe_string_k_opt(&result, "continuation", &[]);
         let settlements: crate::value::List = self.safe_list_k_t(&result, "settlements");
-        let settlementsWithCursor: Option<crate::value::List> = self.add_pagination_cursor_to_result(cursor.as_deref(), Value::Arr(settlements)).into_opt_list();
+        let settlementsWithCursor: crate::value::List = self.add_pagination_cursor_to_result(cursor.as_deref(), &settlements);
         return self.parse_liquidations(&settlementsWithCursor, Some(&market), &[Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))
     }
 
-    pub fn add_pagination_cursor_to_result(&self, cursor: Option<&str>, mut data: Value) -> Value {
-        if (cursor.is_some()) {
-            let dataLength: i64 = data.len() as i64;
-            if dataLength > 0 {
-                let mut first: Value = self.safe_dict(&data, Value::Int(0), &[Value::Map({
+    pub fn add_pagination_cursor_to_result(&self, cursor: Option<&str>, data: impl Into<crate::Value>) -> crate::value::List {
+        let mut data: Value = data.into();
+        let __data_empty = Vec::new();
+        let data = data.as_array().unwrap_or(&__data_empty);
+        let dataLength: i64 = data.len() as i64;
+        let mut withCursor: Vec<Value> = Vec::new();
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_10: bool = true;
+            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < dataLength } {
+            if (cursor.is_some()) && ((i == 0) || (i == ((dataLength - 1)))) {
+                let __ws_arg_45 = self.safe_dict(data, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-                let mut last: Value = self.safe_dict(&data, Value::Int((dataLength - 1)), &[Value::Map({
+                withCursor.push(self.extend(__ws_arg_45, &[Value::Map({
+                    let mut m = indexmap::IndexMap::new();
+                        m.insert("continuation".to_string(), Value::from(cursor));
+                    m
+                })]));
+            }  else {
+                withCursor.push(self.safe_dict(data, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]);
-                if let Value::Dict(__d) = &mut first { std::sync::Arc::make_mut(__d).insert("continuation".into(), Value::from(cursor)); }
-                if let Value::Dict(__d) = &mut last { std::sync::Arc::make_mut(__d).insert("continuation".into(), Value::from(cursor)); }
-                add_element_to_object(&mut data, &Value::Int(0), first);
-                add_element_to_object(&mut data, &Value::Int((dataLength - 1)), last);
+})]));
             }
         }
-        return data;
-
-    Value::Null
+        }
+        return std::sync::Arc::new(withCursor);
 }
 
 /*
@@ -5144,8 +5156,8 @@ impl Deribit {
         if (limit.is_some()) {
             request.insert("count".into(), Value::from(limit));
         }
-        let __ws_arg_45 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_get_settlement_history_by_instrument(&[&__ws_arg_45]).await.unwrap_or_default();
+        let __ws_arg_46 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_get_settlement_history_by_instrument(&[&__ws_arg_46]).await.unwrap_or_default();
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -5204,8 +5216,8 @@ impl Deribit {
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_46 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.call_method_t("public_get_ticker", &[&__ws_arg_46]).await;
+        let __ws_arg_47 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.call_method_t("public_get_ticker", &[&__ws_arg_47]).await;
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -5285,8 +5297,8 @@ impl Deribit {
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_47 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_get_book_summary_by_instrument(&[&__ws_arg_47]).await.unwrap_or_default();
+        let __ws_arg_48 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_get_book_summary_by_instrument(&[&__ws_arg_48]).await.unwrap_or_default();
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -5353,8 +5365,8 @@ impl Deribit {
                 m.insert("kind".to_string(), Value::Str("option".into()));
             m
         });
-        let __ws_arg_48 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_get_book_summary_by_currency(&[&__ws_arg_48]).await.unwrap_or_default();
+        let __ws_arg_49 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_get_book_summary_by_currency(&[&__ws_arg_49]).await.unwrap_or_default();
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -5477,8 +5489,8 @@ impl Deribit {
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_49 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_get_book_summary_by_instrument(&[&__ws_arg_49]).await.unwrap_or_default();
+        let __ws_arg_50 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_get_book_summary_by_instrument(&[&__ws_arg_50]).await.unwrap_or_default();
         //
         //     {
         //         "jsonrpc": "2.0",

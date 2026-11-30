@@ -8008,11 +8008,8 @@ impl Bybit {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " createOrder requires a price argument for limit orders")));
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        let mut amountValue: Value = Value::Null;
-        if crate::precise::Precise::stringGt(&Value::from(self.number_to_string(&amount)), &Value::Str("0".into())).as_bool() == Some(true) {
-            amountValue = amount;
-        }
-        let amountString: Option<String> = (if (amountValue != Value::Null) { self.get_amount(Some(symbolValue.as_str()), amountValue.as_f64()) } else { None });
+        let amountIsPositive: bool = crate::precise::Precise::stringGt(&Value::from(self.number_to_string(&amount)), &Value::Str("0".into())).as_bool().unwrap_or(false);
+        let amountString: Option<String> = (if amountIsPositive { self.get_amount(Some(symbolValue.as_str()), amount.as_f64()) } else { None });
         let priceString: Value = (if (price.is_some()) { self.get_price(Some(symbolValue.as_str()), (Value::from(self.number_to_string(Value::from(price)))).as_str()) } else { Value::Null });
         if endpointIsTradingStop {
             if hasStopLoss || hasTakeProfit || isTriggerOrder || (market).spot {
@@ -8133,7 +8130,10 @@ impl Bybit {
                 if (price.is_none()) && (cost.is_none()) {
                     panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument")));
                 }  else {
-                    let quoteAmount: Option<String> = crate::precise::Precise::stringMul(&Value::from(self.number_to_string(amountValue)), &priceString).as_str().map(str::to_owned);
+                    let mut quoteAmount: Option<String> = None;
+                    if amountIsPositive {
+                        quoteAmount = crate::precise::Precise::stringMul(&Value::from(self.number_to_string(amount)), &priceString).as_str().map(str::to_owned);
+                    }
                     let mut costRequest: Option<String> = quoteAmount;
                     if (cost.is_some()) {
                         costRequest = cost.clone();
@@ -11176,7 +11176,11 @@ impl Bybit {
         let id: Option<String> = self.safe_string_k_opt(&result, "symbol", &[]);
         let safeMarketObj: crate::types::Market = self.safe_market(id.as_deref(), Some(&market), &[Value::Null, Value::Str("contract".into())]);
         let data: crate::value::List = self.add_pagination_cursor_to_result(&response);
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, crate::value::KeyRead::read(&&data, &Value::Int(0)), Some(&safeMarketObj)).map_or(Value::Null, Value::Dict);
+        let dataLength: i64 = data.len() as i64;
+        if dataLength > 0 {
+            return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, crate::value::KeyRead::read(&&data, &Value::Int(0)), Some(&safeMarketObj)).map_or(Value::Null, Value::Dict);
+        }
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Value::Null, Some(&safeMarketObj)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

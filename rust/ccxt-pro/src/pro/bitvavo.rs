@@ -1302,7 +1302,12 @@ impl Bitvavo {
             let flagKey: String = format!("{}{}", Value::Str("watchingOrderBookSnapshot@".into()), (match __pro_message.get("market").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }));
             let watchingOrderBookSnapshot: Option<bool> = self.safe_bool_opt(&subscription, Value::from(flagKey.as_str()), &[]);
             if (watchingOrderBookSnapshot.is_none()) {
-                add_element_to_object(&mut subscription, &Value::from(flagKey.as_str()), Value::Bool(true));
+                let mut flagged: indexmap::IndexMap<String, Value> = ({
+                    let m = indexmap::IndexMap::new();
+                    m
+                });
+                flagged.insert(flagKey, Value::Bool(true));
+                subscription = self.extend(subscription, &[Value::Map(flagged)]);
                 __ch.add_subscription(messageHash.as_str(), subscription.clone());
                 let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "watchOrderBookSnapshot");
                 let mut delay: Value = self.safe_integer_k(&options, "delay", &[self.rateLimit.clone()]);

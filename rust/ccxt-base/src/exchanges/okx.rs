@@ -10736,12 +10736,16 @@ impl Okx {
         }  else {
             selectedAccount = accounts.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
         }
-        let mainAccount: Value = selectedAccount.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null);
+        let __ws_arg_69 = self.safe_dict_k(selectedAccount, "info", &[]);
+        let mainAccount: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[__ws_arg_69]);
         let posMode: Option<String> = self.safe_string_k_opt(&mainAccount, "posMode", &[]); // long_short_mode, net_mode
         let isHedged: bool = posMode.as_deref() == Some("long_short_mode");
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), mainAccount);
+        m.insert("info".to_string(), Value::Dict(mainAccount));
         m.insert("hedged".to_string(), Value::Bool(isHedged));
     m
 });
@@ -10779,8 +10783,8 @@ impl Okx {
                 m.insert("posMode".to_string(), hedgeMode.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_69 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.call_method_t("private_post_account_set_position_mode", &[&__ws_arg_69]).await;
+        let __ws_arg_70 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.call_method_t("private_post_account_set_position_mode", &[&__ws_arg_70]).await;
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -10831,8 +10835,8 @@ impl Okx {
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_70 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_account_set_leverage(&[&__ws_arg_70]).await.unwrap_or_default();
+        let __ws_arg_71 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_account_set_leverage(&[&__ws_arg_71]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -10920,8 +10924,8 @@ impl Okx {
                 m.insert("ccy".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let __ws_arg_71 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_account_interest_rate(&[&__ws_arg_71]).await.unwrap_or_default();
+        let __ws_arg_72 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_account_interest_rate(&[&__ws_arg_72]).await.unwrap_or_default();
         //
         //    {
         //        "code": "0",
@@ -11024,8 +11028,8 @@ impl Okx {
         if (limit != Value::Null) {
             request.insert("limit".into(), limit.clone());
         }
-        let __ws_arg_72 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.public_get_finance_savings_lending_rate_history(&[&__ws_arg_72]).await.unwrap_or_default();
+        let __ws_arg_73 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.public_get_finance_savings_lending_rate_history(&[&__ws_arg_73]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -11075,8 +11079,8 @@ impl Okx {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_73 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.public_get_finance_savings_lending_rate_history(&[&__ws_arg_73]).await.unwrap_or_default();
+        let __ws_arg_74 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.public_get_finance_savings_lending_rate_history(&[&__ws_arg_74]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -11114,8 +11118,8 @@ impl Okx {
                 m.insert("posSide".to_string(), Value::from(posSide));
             m
         });
-        let __ws_arg_74 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_account_position_margin_balance(&[&__ws_arg_74]).await.unwrap_or_default();
+        let __ws_arg_75 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_account_position_margin_balance(&[&__ws_arg_75]).await.unwrap_or_default();
         //
         //     {
         //       "code": "0",
@@ -11236,8 +11240,8 @@ impl Okx {
         if (type_var.as_deref() == Some("MARGIN")) {
             request.insert("instId".into(), Value::from((market).id.as_deref()));
         }
-        let __ws_arg_75 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-        let response: crate::value::Dict = self.public_get_public_position_tiers(&[&__ws_arg_75]).await.unwrap_or_default();
+        let __ws_arg_76 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+        let response: crate::value::Dict = self.public_get_public_position_tiers(&[&__ws_arg_76]).await.unwrap_or_default();
         //
         //    {
         //        "code": "0",
@@ -11322,8 +11326,8 @@ impl Okx {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("instId".into(), crate::value::KeyRead::key_read(&&market, "id"));
         }
-        let __ws_arg_76 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-        let response: crate::value::Dict = self.private_get_account_interest_accrued(&[&__ws_arg_76]).await.unwrap_or_default();
+        let __ws_arg_77 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+        let response: crate::value::Dict = self.private_get_account_interest_accrued(&[&__ws_arg_77]).await.unwrap_or_default();
         //
         //    {
         //        "code": "0",
@@ -11381,8 +11385,8 @@ impl Okx {
                 m.insert("side".to_string(), Value::Str("borrow".into()));
             m
         });
-        let __ws_arg_77 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_account_borrow_repay(&[&__ws_arg_77]).await.unwrap_or_default();
+        let __ws_arg_78 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_account_borrow_repay(&[&__ws_arg_78]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -11442,8 +11446,8 @@ impl Okx {
                 m.insert("ordId".to_string(), id.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_78 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_account_borrow_repay(&[&__ws_arg_78]).await.unwrap_or_default();
+        let __ws_arg_79 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_account_borrow_repay(&[&__ws_arg_79]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -11527,8 +11531,8 @@ impl Okx {
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_79 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_public_open_interest(&[&__ws_arg_79]).await.unwrap_or_default();
+        let __ws_arg_80 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_public_open_interest(&[&__ws_arg_80]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -11609,8 +11613,8 @@ impl Okx {
         if (instType == "OPTION") && (uly.is_none()) && (instFamily.is_none()) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchOpenInterests() requires either uly or instFamily parameter for OPTION markets")));
         }
-        let __ws_arg_80 = self.extend(Value::Map(request), &[&paramsSubType]);
-        let response: crate::value::Dict = self.public_get_public_open_interest(&[&__ws_arg_80]).await.unwrap_or_default();
+        let __ws_arg_81 = self.extend(Value::Map(request), &[&paramsSubType]);
+        let response: crate::value::Dict = self.public_get_public_open_interest(&[&__ws_arg_81]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -11700,8 +11704,8 @@ impl Okx {
             let instrumentRequestWindowparamsWindowVariable = self.handle_trading_statistics_window(Value::Map(instrumentRequest), timeframeValue.as_deref().unwrap_or_default(), since, limit, &[&Value::from(&paramsMarketType)]);
             let instrumentRequestWindow: crate::value::Dict = instrumentRequestWindowparamsWindowVariable.0;
             let paramsWindow: crate::value::Dict = instrumentRequestWindowparamsWindowVariable.1;
-            let __ws_arg_81 = self.extend(instrumentRequestWindow, &[&paramsWindow]);
-            response = self.public_get_rubik_stat_contracts_open_interest_history(&[&__ws_arg_81]).await;
+            let __ws_arg_82 = self.extend(instrumentRequestWindow, &[&paramsWindow]);
+            response = self.public_get_rubik_stat_contracts_open_interest_history(&[&__ws_arg_82]).await;
             //
             //    {
             //        "code": "0",
@@ -11729,8 +11733,8 @@ impl Okx {
             return Value::Arr(self.filter_by_symbol_since_limit(self.sort_by(Value::from(instrumentInterests), Value::Str("timestamp".into()), &[]), (self.safe_string_k(&market, "symbol", &[])).as_str(), since, limit, &[]));
         }
         if (type_var.as_deref() == Some("option")) {
-            let __ws_arg_82 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.public_get_rubik_stat_option_open_interest_volume(&[&__ws_arg_82]).await;
+            let __ws_arg_83 = self.extend(Value::Map(request), &[&paramsMarketType]);
+            response = self.public_get_rubik_stat_option_open_interest_volume(&[&__ws_arg_83]).await;
         }  else {
             if (since.is_some()) {
                 request.insert("begin".into(), Value::from(since));
@@ -11740,8 +11744,8 @@ impl Okx {
                 request.insert("end".into(), Value::from(until));
             }
             let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&paramsMarketType, &["until"], &[]) } else { paramsMarketType });
-            let __ws_arg_83 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.public_get_rubik_stat_contracts_open_interest_volume(&[&__ws_arg_83]).await;
+            let __ws_arg_84 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.public_get_rubik_stat_contracts_open_interest_volume(&[&__ws_arg_84]).await;
         }
         //
         //    {
@@ -11938,8 +11942,8 @@ impl Okx {
             let ids: Value = self.currency_ids(&[codes.clone()]);
             request.insert("ccy".into(), Value::Str(ids.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
         }
-        let __ws_arg_84 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_asset_currencies(&[&__ws_arg_84]).await.unwrap_or_default();
+        let __ws_arg_85 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_asset_currencies(&[&__ws_arg_85]).await.unwrap_or_default();
         //
         //    {
         //        "code": "0",
@@ -12023,7 +12027,11 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_31: bool = true;
             while { if !__for_first_31 { i += 1; } __for_first_31 = false; (i as f64) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let feeInfo: Value = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+            let __ws_arg_86 = self.safe_dict(&response, Value::Int(i), &[]);
+            let feeInfo: crate::value::Dict = self.extend_t(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[__ws_arg_86]);
             let currencyId: Option<String> = self.safe_string_k_opt(&feeInfo, "ccy", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
@@ -12043,7 +12051,7 @@ impl Okx {
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();
-                    feeEntryInfo.insert(currencyId.as_deref().unwrap_or("null").to_string(), feeInfo.clone());
+                    feeEntryInfo.insert(currencyId.as_deref().unwrap_or("null").to_string(), Value::from(&feeInfo));
                     feeEntry.insert("info".into(), Value::Map(feeEntryInfo));
                 }
                 depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeEntry.clone()));
@@ -12140,8 +12148,8 @@ impl Okx {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_85 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        let response: crate::value::Dict = self.public_get_public_delivery_exercise_history(&[&__ws_arg_85]).await.unwrap_or_default();
+        let __ws_arg_87 = self.extend(Value::Map(request), &[&paramsMarketType]);
+        let response: crate::value::Dict = self.public_get_public_delivery_exercise_history(&[&__ws_arg_87]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12220,11 +12228,11 @@ impl Okx {
             m
         });
         if (method.as_deref() == Some("privateGetAccountBills")) {
-            let __ws_arg_86 = self.extend(Value::Map(request), &[&query]);
-            response = self.private_get_account_bills(&[&__ws_arg_86]).await.unwrap_or_default();
+            let __ws_arg_88 = self.extend(Value::Map(request), &[&query]);
+            response = self.private_get_account_bills(&[&__ws_arg_88]).await.unwrap_or_default();
         }  else {
-            let __ws_arg_87 = self.extend(Value::Map(request), &[&query]);
-            response = self.private_get_account_bills_archive(&[&__ws_arg_87]).await.unwrap_or_default();
+            let __ws_arg_89 = self.extend(Value::Map(request), &[&query]);
+            response = self.private_get_account_bills_archive(&[&__ws_arg_89]).await.unwrap_or_default();
         }
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         let mut result: Vec<Value> = Vec::new();
@@ -12232,11 +12240,11 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_33: bool = true;
             while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (data.len() as i64) } {
-            let __ws_arg_88 = self.extend(Value::Map({
+            let __ws_arg_90 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[data.get(i as usize).cloned().unwrap_or(Value::Null)]);
-            result.push(Value::Dict(self.parse_settlement(__ws_arg_88, market.as_ref())));
+            result.push(Value::Dict(self.parse_settlement(__ws_arg_90, market.as_ref())));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[]);
@@ -12307,16 +12315,16 @@ impl Okx {
                                 let mut j: i64 = 0;
                 let mut __for_first_34: bool = true;
                 while { if !__for_first_34 { j += 1; } __for_first_34 = false; j < (details.len() as i64) } {
-                let __ws_arg_89 = self.extend(Value::Map({
+                let __ws_arg_91 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[details.get(j as usize).cloned().unwrap_or(Value::Null)]);
-                let settlement: crate::value::Dict = self.parse_settlement(__ws_arg_89, market);
-                let __ws_arg_90 = self.iso8601(timestamp);
+                let settlement: crate::value::Dict = self.parse_settlement(__ws_arg_91, market);
+                let __ws_arg_92 = self.iso8601(timestamp);
                 result.push(self.extend(settlement, &[Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("timestamp".to_string(), Value::from(timestamp));
-                        m.insert("datetime".to_string(), __ws_arg_90);
+                        m.insert("datetime".to_string(), __ws_arg_92);
                     m
                 })]));
             }
@@ -12359,8 +12367,8 @@ impl Okx {
                 m.insert("instType".to_string(), self.convert_to_instrument_type(marketType.as_deref()).map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_91 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        let response: crate::value::Dict = self.public_get_public_underlying(&[&__ws_arg_91]).await.unwrap_or_default();
+        let __ws_arg_93 = self.extend(Value::Map(request), &[&paramsMarketType]);
+        let response: crate::value::Dict = self.public_get_public_underlying(&[&__ws_arg_93]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12423,8 +12431,8 @@ impl Okx {
                 m.insert("expTime".to_string(), self.safe_string(&optionParts, Value::Int(2), &[]));
             m
         });
-        let __ws_arg_92 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_public_opt_summary(&[&__ws_arg_92]).await.unwrap_or_default();
+        let __ws_arg_94 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_public_opt_summary(&[&__ws_arg_94]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12528,8 +12536,8 @@ impl Okx {
             }
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["uly", "instFamily"], &[]);
-        let __ws_arg_93 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.public_get_public_opt_summary(&[&__ws_arg_93]).await.unwrap_or_default();
+        let __ws_arg_95 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.public_get_public_opt_summary(&[&__ws_arg_95]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12626,8 +12634,8 @@ impl Okx {
             let mut currency: crate::types::Currency = self.currency(code.as_deref());
             request.insert("ccy".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
-        let __ws_arg_94 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-        let response: crate::value::Dict = self.private_post_trade_close_position(&[&__ws_arg_94]).await.unwrap_or_default();
+        let __ws_arg_96 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+        let response: crate::value::Dict = self.private_post_trade_close_position(&[&__ws_arg_96]).await.unwrap_or_default();
         //
         //    {
         //        "code": "1",
@@ -12680,8 +12688,8 @@ impl Okx {
                 m.insert("instId".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_95 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.call_method_t("public_get_market_ticker", &[&__ws_arg_95]).await;
+        let __ws_arg_97 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.call_method_t("public_get_market_ticker", &[&__ws_arg_97]).await;
         //
         //     {
         //         "code": "0",
@@ -12743,8 +12751,8 @@ impl Okx {
                 m.insert("instType".to_string(), Value::Str("OPTION".into()));
             m
         });
-        let __ws_arg_96 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.public_get_market_tickers(&[&__ws_arg_96]).await.unwrap_or_default();
+        let __ws_arg_98 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_market_tickers(&[&__ws_arg_98]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12859,8 +12867,8 @@ impl Okx {
                 m.insert("side".to_string(), Value::Str("sell".into()));
             m
         });
-        let __ws_arg_97 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_asset_convert_estimate_quote(&[&__ws_arg_97]).await.unwrap_or_default();
+        let __ws_arg_99 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_asset_convert_estimate_quote(&[&__ws_arg_99]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12930,8 +12938,8 @@ impl Okx {
                 m.insert("side".to_string(), Value::Str("sell".into()));
             m
         });
-        let __ws_arg_98 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_asset_convert_trade(&[&__ws_arg_98]).await.unwrap_or_default();
+        let __ws_arg_100 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_asset_convert_trade(&[&__ws_arg_100]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -12992,8 +13000,8 @@ impl Okx {
                 m.insert("clTReqId".to_string(), id);
             m
         });
-        let __ws_arg_99 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_asset_convert_history(&[&__ws_arg_99]).await.unwrap_or_default();
+        let __ws_arg_101 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_asset_convert_history(&[&__ws_arg_101]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
@@ -13073,8 +13081,8 @@ impl Okx {
         if (limit.is_some()) {
             std::sync::Arc::make_mut(&mut requestUntil).insert("limit".into(), Value::from(limit));
         }
-        let __ws_arg_100 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_get_asset_convert_history(&[&__ws_arg_100]).await.unwrap_or_default();
+        let __ws_arg_102 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_get_asset_convert_history(&[&__ws_arg_102]).await.unwrap_or_default();
         return self.parse_conversions(self.safe_list_k(&response, "data", &[Value::from(vec![])]), &[code, Value::Str("baseCcy".into()), Value::Str("quoteCcy".into()), Value::from(since), Value::from(limit)]);
         Value::Null
         }).await?))
@@ -13283,11 +13291,11 @@ impl Okx {
         let oneWeekAgo: i64 = (now - 604800000);
         let threeMonthsAgo: i64 = (now - 7776000000);
         if (since.is_none()) || (since > Some(oneWeekAgo)) {
-            let __ws_arg_101 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.private_get_account_bills(&[&__ws_arg_101]).await;
+            let __ws_arg_103 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.private_get_account_bills(&[&__ws_arg_103]).await;
         }  else if since > Some(threeMonthsAgo) {
-            let __ws_arg_102 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.private_get_account_bills_archive(&[&__ws_arg_102]).await;
+            let __ws_arg_104 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.private_get_account_bills_archive(&[&__ws_arg_104]).await;
         }  else {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchMarginAdjustmentHistory () cannot fetch margin adjustments older than 3 months")));
         }
@@ -13394,8 +13402,8 @@ impl Okx {
         if (instType.is_some()) {
             request.insert("instType".into(), instType.map(Value::from).unwrap_or(Value::Null));
         }
-        let __ws_arg_103 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_get_account_positions_history(&[&__ws_arg_103]).await.unwrap_or_default();
+        let __ws_arg_105 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_get_account_positions_history(&[&__ws_arg_105]).await.unwrap_or_default();
         //
         //    {
         //        code: '0',
@@ -13483,8 +13491,8 @@ impl Okx {
         let requestWindowparamsWindowVariable = self.handle_trading_statistics_window(Value::Map(request), period.as_deref().unwrap_or_default(), since, limit, &[&params]);
         let requestWindow: crate::value::Dict = requestWindowparamsWindowVariable.0;
         let paramsWindow: crate::value::Dict = requestWindowparamsWindowVariable.1;
-        let __ws_arg_104 = self.extend(requestWindow, &[&paramsWindow]);
-        let response: crate::value::Dict = self.public_get_rubik_stat_contracts_long_short_account_ratio_contract(&[&__ws_arg_104]).await.unwrap_or_default();
+        let __ws_arg_106 = self.extend(requestWindow, &[&paramsWindow]);
+        let response: crate::value::Dict = self.public_get_rubik_stat_contracts_long_short_account_ratio_contract(&[&__ws_arg_106]).await.unwrap_or_default();
         //
         //     {
         //         "code": "0",
