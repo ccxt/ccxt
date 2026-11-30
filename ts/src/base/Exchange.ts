@@ -5234,7 +5234,8 @@ export class BaseExchange {
                 results.push (order);
             }
         } else {
-            return this.parseOrders (this.addKeyInArrayItems (orders, 'id'), market, since, limit, params);
+            const noExtraKeys: Dict = {};
+            return this.parseOrders (this.addKeyInArrayItems (this.extend (orders, noExtraKeys), 'id'), market, since, limit, params);
         }
         results = this.sortBy (results, 'timestamp');
         const symbol = this.safeString (market, 'symbol');
@@ -5439,7 +5440,7 @@ export class BaseExchange {
         return arr[length - 1];
     }
 
-    addKeyInArrayItems (obj: any, keyName: any): Dict[] {
+    addKeyInArrayItems (obj: Dict, keyName: any): Dict[] {
         const result: Dict[] = [];
         const objDict: Dict = this.extend ({}, obj);
         const keys = Object.keys (objDict);
