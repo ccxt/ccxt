@@ -54,7 +54,7 @@ type IOrderBookSide interface {
 	GetIndex() *[]float64
 	String() string
 	SetDepth(depth int)
-	GetValue(key string, defaultValue any) any
+	GetDepth() int
 	CopySide() IOrderBookSide
 }
 
@@ -132,22 +132,8 @@ func (obs *OrderBookSide) MarshalJSON() ([]byte, error) {
 	return json.Marshal(published.data)
 }
 
-func (obs *OrderBookSide) GetValue(key string, defaultValue any) any {
-	published := obs.snapshot()
-	switch key {
-	case "Data":
-		return published.data
-	case "Index":
-		return published.index
-	case "Depth":
-		return published.depth
-	case "Length":
-		return published.length
-	case "Side":
-		return obs.Side
-	default:
-		return defaultValue
-	}
+func (obs *OrderBookSide) GetDepth() int {
+	return obs.snapshot().depth
 }
 
 func NewOrderBookSide(side bool, deltas any, depth any) *OrderBookSide {
@@ -1019,8 +1005,8 @@ func (obs *CountedOrderBookSide) Len() int {
 func (obs *CountedOrderBookSide) SetDepth(depth int) {
 	obs.OrderBookSide.SetDepth(depth)
 }
-func (obs *CountedOrderBookSide) GetValue(key string, defaultValue any) any {
-	return obs.OrderBookSide.GetValue(key, defaultValue)
+func (obs *CountedOrderBookSide) GetDepth() int {
+	return obs.OrderBookSide.GetDepth()
 }
 func (obs *IndexedOrderBookSide) SetLen(length int) {
 	obs.Length = length
@@ -1103,22 +1089,6 @@ func (obs *IndexedOrderBookSide) SetDepth(depth int) {
 	obs.Depth = depth
 	obs.publishIndexed()
 }
-func (iobs *IndexedOrderBookSide) GetValue(key string, defaultValue any) any {
-	published := iobs.snapshotIndexed()
-	switch key {
-	case "Data":
-		return published.data
-	case "Index":
-		return published.index
-	case "Depth":
-		return published.depth
-	case "Length":
-		return published.length
-	case "Side":
-		return iobs.Side
-	case "Hashmap":
-		return published.hashmap
-	default:
-		return defaultValue
-	}
+func (iobs *IndexedOrderBookSide) GetDepth() int {
+	return iobs.snapshotIndexed().depth
 }

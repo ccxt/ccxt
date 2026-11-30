@@ -13,7 +13,6 @@ import type { OrderSide, OrderType, Int, int, Str, Num, Dict,
     PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition,
     fetchEventsParams,Bool, NullableDict, Endpoint, List } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
-import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import { ArgumentsRequired, BadRequest, AuthenticationError, BadSymbol, InvalidOrder, InsufficientFunds, PermissionDenied, OrderNotFillable, ExchangeError } from '../base/errors.js';
 
 // ---------------------------------------------------------------------------
@@ -2478,8 +2477,11 @@ export default class polymarket extends Exchange {
                 lookup['slug'] = requestedSlug;
             }
             const response = await this.gammaPublicGetEvents (lookup);
-            const responseIsArray = Array.isArray (response);
-            rawEvents = (responseIsArray) ? response : [];
+            let lookupPage: List = [];
+            if (Array.isArray (response)) {
+                lookupPage = response;
+            }
+            rawEvents = this.arrayConcat (rawEvents, lookupPage);
         } else if (queriesLength > 0) {
             rawEvents = await this.fetchRawEventsBySearch (queries, rest);
         } else {
@@ -3227,26 +3229,22 @@ export default class polymarket extends Exchange {
             }
         }
         const url = this.urls['api']['ws'];
-        const orderbook: WsOrderBook = await this.watch (url, messageHash, subscribeMsg, subscribeHash);
-        const bids = this.safeList (orderbook, 'bids', []);
-        const asks = this.safeList (orderbook, 'asks', []);
+        await this.watch (url, messageHash, subscribeMsg, subscribeHash);
+        // the watch resolves with the book cached under this outcome
+        const orderbook = this.orderbooks[outcomeValue];
+        const bids = orderbook['bids'];
+        const asks = orderbook['asks'];
         let bestBid: Num = undefined;
         let bestBidVolume: Num = undefined;
-        let bidsLength = 0;
-        if (bids !== undefined) {
-            bidsLength = bids.length;
-        }
-        if ((bids !== undefined) && (bidsLength > 0)) {
+        const bidsLength = bids.length;
+        if (bidsLength > 0) {
             bestBid = this.safeNumber (bids[0], 0);
             bestBidVolume = this.safeNumber (bids[0], 1);
         }
         let bestAsk: Num = undefined;
         let bestAskVolume: Num = undefined;
-        let asksLength = 0;
-        if (asks !== undefined) {
-            asksLength = asks.length;
-        }
-        if ((asks !== undefined) && (asksLength > 0)) {
+        const asksLength = asks.length;
+        if (asksLength > 0) {
             bestAsk = this.safeNumber (asks[0], 0);
             bestAskVolume = this.safeNumber (asks[0], 1);
         }
