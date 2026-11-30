@@ -513,11 +513,11 @@ export default class hyperliquid extends Exchange {
         const yesLabel = this.safeStringUpper (this.safeDict (sideSpecs, 0, {}), 'name', 'YES');
         const noLabel = this.safeStringUpper (this.safeDict (sideSpecs, 1, {}), 'name', 'NO');
         const quoteCurrency = this.safeString (outcomeInfo, 'quoteToken', this.safeString (this.options, 'outcomeQuoteCurrency', 'USDC'));
-        const szDecimals = 4;  // outcomes use 4 decimal places
+        const szDecimals = '4';  // outcomes use 4 decimal places
         const active = true;
         // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         const outcomePrecision = {
-            'amount': this.parseNumber (this.parsePrecision (szDecimals.toString ())),
+            'amount': this.parseNumber (this.parsePrecision (szDecimals)),
             'price': this.parseNumber ('0.00001'),
         };
         const outcomes = [
