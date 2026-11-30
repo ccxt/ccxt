@@ -3108,8 +3108,11 @@ export default class lbank extends Exchange {
             let sign: string = '';
             if (signatureMethod === 'RSA') {
                 const cacheSecretAsPem = this.safeBool (this.options, 'cacheSecretAsPem', true);
-                let pem: Str = cacheSecretAsPem ? this.safeString (this.options, 'pem') : undefined;
-                if (pem === undefined) {
+                const cachedPem = this.safeString (this.options, 'pem');
+                let pem: Str = undefined;
+                if (cacheSecretAsPem && (cachedPem !== undefined)) {
+                    pem = cachedPem;
+                } else {
                     pem = this.convertSecretToPem (this.secret);
                     if (cacheSecretAsPem) {
                         this.options['pem'] = pem;

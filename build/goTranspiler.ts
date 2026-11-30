@@ -15828,6 +15828,8 @@ function goTypedMiscFunc (fn: string): string {
     fn = fn.replace (/(?<![\w.])(?:ccxt\.)?StringArg\((\w+)\)/g, (m: string, x: string) => ((goFuncDeclaredType (fn, x) === 'string') ? x : m));
     // ClientInterface.GetUrl() is declared `string` (go/v4/exchange_client.go), so StringArg of it is the value itself
     fn = fn.replace (/(?<![\w.])(?:ccxt\.)?StringArg\((client\.(?:\((?:ccxt\.)?ClientInterface\)\.)?GetUrl\(\))\)/g, '$1');
+    // credential fields are declared `string` on BaseExchange, so StringArg of them is the value itself
+    fn = fn.replace (new RegExp ('(?<![\\w.])(?:ccxt\\.)?StringArg\\((this\\.(?:' + gb09CredentialFields ().join ('|') + '))\\)', 'g'), '$1');
     fn = fn.replace (/(?<![\w.])(?:ccxt\.)?EvalTruthy\(this\.SafeBool\(((?:[^()"]|"(?:[^"\\]|\\.)*"|\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*), (true|false)\)\)/g,
         (_m: string, args: string, def: string) => '*this.SafeBool(' + args + ', ' + def + ')');
     return fn;
