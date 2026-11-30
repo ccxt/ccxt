@@ -24,14 +24,15 @@
 #   GHCR_USER / GHCR_TOKEN  optional: registry login for the pull. With GHCR_TOKEN_STDIN=1 the
 #                token is read from the first line of stdin instead (the workflow does this, so
 #                the token never sits in a process's argv or environment on this machine)
-#   PUBLIC_HOST  default docs.ccxt.com; the Host header the smoke test sends
+#   PUBLIC_HOST  default mcp.ccxt.com (in the default ALLOWED_HOSTS); the Host header the
+#                smoke test sends
 set -euo pipefail
 
 : "${IMAGE:?IMAGE is required}"
 : "${BUILD_ID:?BUILD_ID is required}"
 : "${RELEASE_DIR:?RELEASE_DIR is required}"
 DEPLOY_DIR="${DEPLOY_DIR:-/srv/ccxt-mcp-hosted}"
-PUBLIC_HOST="${PUBLIC_HOST:-docs.ccxt.com}"
+PUBLIC_HOST="${PUBLIC_HOST:-mcp.ccxt.com}"
 ENV_FILE="$DEPLOY_DIR/.env"
 NGINX_HTTP=/etc/nginx/conf.d/ccxt-mcp-http.conf
 NGINX_LOCATIONS=/etc/nginx/snippets/ccxt-mcp-locations.conf
