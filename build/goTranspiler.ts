@@ -6173,6 +6173,8 @@ const GO_ANY_NIL_SAFE_CALLS = new Set ([
     'this.ImplodeParams', 'this.ImplodeHostname', 'this.DecimalToPrecision', 'this.ParseTimeframe', 'this.Microseconds',
     // return untyped nil or a float64/int64/string value
     'MathMin', 'MathMax', 'ParseFloat', 'OpNeg', 'Iso8601',
+    // venue methods (one definition each) whose every return is untyped nil or a non-nil map
+    'this.GetPositionFromClobEntry', 'this.FindSubscription',
 ]);
 // SafeDict/SafeList* return a non-nil container or their default: safe with a nil/literal default
 const GO_ANY_NIL_SAFE_DEFAULTED = new Set (['this.SafeDict', 'this.SafeDict2', 'this.SafeDictN', 'this.SafeList', 'this.SafeList2', 'this.SafeListN',]);
@@ -6333,6 +6335,8 @@ function goAnyLocalNilCompareText (fn: string, isEqualFn: string): string {
             if (invoked) { decls++; ok = invokedLiteralSafe (invoked[1], i); continue; }
             const received = new RegExp ('^\\s*' + name + ' := (r\\d*\\.Value)$').exec (lines[i]);
             if (received) { decls++; ok = goAwaitedValueNilSafe (received[1], lines, i); continue; }
+            // slot 0 of the base option pair is returned derefScalar'd (exchange_market_type.go)
+            if (new RegExp ('^\\s*' + name + ', \\w+ := this\\.HandleOptionAndParams2?\\(').test (line)) { decls++; continue; }
             if (new RegExp ('&' + name + '\\b|(?<![.\\w])' + name + '\\s*(?:\\+\\+|--|[-+*/%|&^]=|:=)|\\bvar ' + name + '\\b|,\\s*' + name + '\\s*(?:,[^=\\n]*)?:?=[^=]|(?<![.\\w])' + name + '\\s*,[\\w\\s,]*:?=[^=]|\\bfunc\\b[^{\\n]*[(,]\\s*' + name + ' ').test (line)) {
                 ok = false;
                 continue;
@@ -16846,6 +16850,10 @@ function goAnyNilCompareSelfTest (ok: SelfTestOk): void {
     ok (nil ('\tvar v any = this.SortBy2(p, "a", "b")\n').includes ('if (v == nil) {'), 'SortBy2 literal key');
     ok (nil ('\tvar v any = this.SafeList(p, "a", this.SafeList(p, "b"))\n').includes ('if (v == nil) {'), 'SafeList with a safe default');
     ok (nil ('\tvar v any = this.SafeDict(p, "a", map[string]any{})\n').includes ('if (v == nil) {'), 'SafeDict literal default still native');
+    ok (nil ('\tvar v any = this.FindSubscription(p, "a")\n').includes ('if (v == nil) {'), 'a tabled nil-or-map venue method compares natively');
+    ok (nil ('\to, q := this.HandleOptionAndParams2(p, "m", "a", "b")\n\tvar v any = o\n\t_ = q\n').includes ('if (v == nil) {'), 'a copy of the option pair slot 0 compares natively');
+    ok (nil ('\to, q := this.HandleOptionStringAndParams(p, "m", "a")\n\tvar v any = o\n\t_ = q\n').includes ('IsEqual(v, nil)'), 'a copy of a *string pair slot keeps the helper');
+    ok (nil ('\to, q := this.HandleOptionAndParams(p, "m", "a")\n\to = this.SafeString(p, "x")\n\tvar v any = o\n\t_ = q\n').includes ('IsEqual(v, nil)'), 'a rewritten option slot keeps the helper');
     ok (nil ('\tvar v any = this.SafeDict(p, "a", this.SafeValue(p, "b"))\n').includes ('if (v == nil) {'), 'SafeDict with a derefed SafeValue default');
     ok (nil ('\tvar now int64 = this.Milliseconds()\n\tvar v any = nil\n\tif true {\n\t\tv = now - 7776000000\n\t}\n').includes ('if (v == nil) {'), 'arithmetic write compares natively');
     ok (nil ('\tvar e int64\n\te = 1\n\tvar v any = nil\n\tv = e\n').includes ('if (v == nil) {'), 'a zero-declared int64 local is a scalar');
@@ -17662,7 +17670,7 @@ function goTupleSlotNeverNilCheck (ok: SelfTestOk): void {
 // IsEqual on proven locals: `x, p := this.Handle*AndParams(..)` slot 0 (*string / int64 by the base
 // signature) and `x := GetArg(optionalArgs, N, nil)` (GetArg already folds typed nils to nil).
 function goProvenLocalIsEqual (content: string): string {
-    if (!/IsEqual\(\w+, /.test (content)) { return content; }
+    if (!/IsEqual\(\(?\w+/.test (content)) { return content; }
     const ptrHandlers = 'HandleOptionStringAndParams2?|HandleMarginModeAndParams|HandleMarketTypeAndParams|HandleSubTypeAndParams';
     const intHandlers = 'HandleOptionIntegerAndParams2?';
     // a same-file override with another slot-0 type keeps the helper
@@ -17686,6 +17694,12 @@ function goProvenLocalIsEqual (content: string): string {
             if (decls !== 1 || param || written) { kinds.delete (name); }
         }
         if (kinds.size === 0) { return fn; }
+        // `(i + k)` over a `for i := N;` counter (Go int) against an int64 slot
+        fn = fn.replace (/(?<![\w.!])(?:ccxt\.)?IsEqual\(\((\w+) \+ (\d{1,9})\), (\w+)\)/g, ((m: string, i: string, k: string, x: string) => {
+            const binds = masked.match (new RegExp ('(?<![\\w.])' + i + '\\s*(?:,\\s*\\w+\\s*)*(?::=|=(?!=))|,\\s*' + i + '\\s*(?:,\\s*\\w+\\s*)*:=|\\bvar ' + i + '\\b|&' + i + '\\b|\\bfunc\\b[^{\\n]*[(,]\\s*' + i + ' ', 'g')) || [];
+            const counter = (binds.length === 1) && new RegExp ('^\\t+for ' + i + ' := \\d+; ', 'm').test (masked) && !new RegExp ('[(,]\\s*' + i + ' ').test (masked.split ('\n')[1] || '');
+            return ((kinds.get (x) === 'int64') && counter) ? ('int64(' + i + '+' + k + ') == ' + x) : m;
+        }) as any);
         return fn.replace (/(!?)(?<![\w.])(?:ccxt\.)?IsEqual\((\w+), (nil|"(?:[^"\\\n]|\\.)*"|-?\d{1,9})\)/g, ((m: string, not: string, x: string, lit: string, off: number) => {
             const kind = kinds.get (x);
             if (kind === undefined) { return m; }
@@ -17709,6 +17723,12 @@ function goProvenLocalIsEqualCheck (ok: SelfTestOk): void {
     ok (r.includes ('var a bool = (t != nil && *t == "gtc") || (t == nil)'), 'string tuple: ' + r);
     r = f ('\tg, q := this.HandleOptionIntegerAndParams(p, "m", "g", 2)\n\tif IsEqual(g, 2) {\n\t}\n\tif !IsEqual(g, 1) {\n\t}\n\t_ = q\n');
     ok (r.includes ('if g == 2 {') && r.includes ('if g != 1 {'), 'int tuple: ' + r);
+    r = f ('\tg, q := this.HandleOptionIntegerAndParams(p, "m", "g", 2)\n\tfor i := 0; int64(i) < g; i++ {\n\t\tif IsEqual((i + 1), g) {\n\t\t}\n\t}\n\t_ = q\n');
+    ok (r.includes ('if int64(i+1) == g {'), 'loop counter against an int slot: ' + r);
+    r = f ('\tg, q := this.HandleOptionIntegerAndParams(p, "m", "g", 2)\n\tvar i any = p\n\tif IsEqual((i + 1), g) {\n\t}\n\t_ = q\n');
+    ok (r.includes ('IsEqual((i + 1), g)'), 'a boxed left operand keeps the helper: ' + r);
+    r = f ('\tg, q := this.HandleOptionStringAndParams(p, "m", "g")\n\tfor i := 0; i < 3; i++ {\n\t\tif IsEqual((i + 1), g) {\n\t\t}\n\t}\n\t_ = q\n');
+    ok (r.includes ('IsEqual((i + 1), g)'), 'a pointer slot keeps the helper: ' + r);
     r = f ('\tlimit := GetArg(optionalArgs, 0, nil)\n\tif IsEqual(limit, nil) {\n\t}\n\tif IsEqual(limit, 5) {\n\t}\n', 'optionalArgs ...any');
     ok (r.includes ('if limit == nil {') && r.includes ('IsEqual(limit, 5)'), 'GetArg nil only: ' + r);
     const keep = [
