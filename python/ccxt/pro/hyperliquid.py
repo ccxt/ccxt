@@ -1405,9 +1405,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         topic = 'clearinghouseState'
         messageHash = topic + '::positions'
         hasSymbols = (symbols is not None) and not self.is_empty(symbols)
-        symbolsNormalized = symbols
-        if hasSymbols:
-            symbolsNormalized = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        if hasSymbols and (symbolsNormalized is not None):
             joinParts = []
             for si in range(0, len(symbolsNormalized)):
                 symbolEntry = self.safe_string(symbolsNormalized, si, '')

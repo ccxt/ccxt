@@ -2630,7 +2630,8 @@ class polymarket(Exchange, ImplicitAPI):
         significant = self.decimal_to_precision(price, ROUND, 5, SIGNIFICANT_DIGITS)
         result = self.decimal_to_precision(significant, ROUND, precision['price'], TICK_SIZE)
         if result == '0':
-            raise InvalidOrder(self.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + self.number_to_string(precision['price']))
+            minPrecision = self.safe_string(precision, 'price', '')
+            raise InvalidOrder(self.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + minPrecision)
         return result
 
     def amount_to_precision(self, symbol: Str, amount: object) -> Str:
@@ -2642,7 +2643,8 @@ class polymarket(Exchange, ImplicitAPI):
         significant = self.decimal_to_precision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS)
         result = self.decimal_to_precision(significant, TRUNCATE, precision['amount'], TICK_SIZE)
         if result == '0':
-            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + self.number_to_string(precision['amount']))
+            minPrecision = self.safe_string(precision, 'amount', '')
+            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
     def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config={}):

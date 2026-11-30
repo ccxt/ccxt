@@ -81,6 +81,11 @@ class toobit(ccxt.async_support.toobit):
         }
 
     def handle_list_message(self, client: Client, message: list):
+        for i in range(0, len(message)):
+            # a non-object element reads as {}, which carries no event name and is ignored
+            self.handle_list_item(client, self.safe_dict(message, i, {}))
+
+    def handle_list_item(self, client: Client, item: dict) -> None:
         # private streams
         methods = {
             'trade': self.handle_trades,
@@ -95,12 +100,10 @@ class toobit(ccxt.async_support.toobit):
             'ticketInfo': self.handle_my_trade,
             'outboundContractPositionInfo': self.handle_positions,
         }
-        for i in range(0, len(message)):
-            item = message[i]
-            event = self.safe_string(item, 'e')
-            method = self.safe_value(methods, event)
-            if method is not None:
-                method(client, item)
+        event = self.safe_string(item, 'e')
+        method = self.safe_value(methods, event)
+        if method is not None:
+            method(client, item)
 
     def handle_message(self, client: Client, message: dict):
         #

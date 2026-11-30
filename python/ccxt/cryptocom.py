@@ -3227,8 +3227,11 @@ class cryptocom(Exchange, ImplicitAPI):
             elif isinstance(value, list):
                 for j in range(0, len(value)):
                     returnString += self.params_to_string(value[j], depth + 1)
+            elif isinstance(value, str):
+                valueString = self.safe_string(object, key, '')
+                returnString += valueString
             else:
-                returnString += str(value)
+                returnString += self.json(value)
         return returnString
 
     def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:

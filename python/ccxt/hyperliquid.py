@@ -1671,7 +1671,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         # with grouping positionTpsl and size 0, so only reject a positive amount that
         # became zero after rounding, never an explicitly requested zero
         if Precise.string_eq(result, '0') and Precise.string_gt(self.number_to_string(amount), '0'):
-            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + self.number_to_string(self.safe_number(market['precision'], 'amount')))
+            minPrecision = self.safe_string(market['precision'], 'amount', '')
+            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
     def price_to_precision(self, symbol: Str, price: object) -> Str:

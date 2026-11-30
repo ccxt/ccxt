@@ -218,7 +218,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         :returns boolean: True
         """
         for i in range(0, len(subHashes)):
-            subHash = subHashes[i]
+            subHash = self.safe_string(subHashes, i, '')
             self.clean_unsubscription(client, subHash, 'unsubscribe::' + subHash)
         self.clean_cache(subscription)
         if request is not None:
@@ -781,7 +781,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 'bid': self.safe_string(entry, 'bid'),
                 'ask': self.safe_string(entry, 'ask'),
             }
-        subscription['ladder'] = ladder
+        subscription = self.extend(subscription, {'ladder': ladder})
         # the order book is rebuilt from all the rows of the ladder
         bids = []
         asks = []
@@ -823,12 +823,12 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             if skipFirstItem and isTopOfBookOnly:
                 now = self.milliseconds()
                 firstFilled = self.safe_integer(subscription, 'firstFilled', now)
-                subscription['firstFilled'] = firstFilled
+                subscription = self.extend(subscription, {'firstFilled': firstFilled})
                 client.subscriptions[messageHash] = subscription
                 skipTimeout = self.safe_integer(options, 'skipFirstItemTimeout', 10000)
                 if (now - firstFilled) < skipTimeout:
                     return
-        subscription['emitted'] = True
+        subscription = self.extend(subscription, {'emitted': True})
         client.subscriptions[messageHash] = subscription
         timestamp = self.milliseconds()
         snapshot = self.parse_order_book({'bids': bids, 'asks': asks}, symbol, timestamp)
@@ -963,8 +963,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             if orderSymbol is not None:
                 symbols[orderSymbol] = True
         if subscription is not None:
-            subscription['rawOrders'] = rawOrders
-            client.subscriptions['sor'] = subscription
+            client.subscriptions['sor'] = self.extend(subscription, {'rawOrders': rawOrders})
         client.resolve(orders, 'orders')
         keys = list(symbols.keys())
         for i in range(0, len(keys)):

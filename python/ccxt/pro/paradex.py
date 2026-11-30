@@ -326,9 +326,10 @@ class paradex(ccxt.async_support.paradex):
                     pending = False
         return None
 
-    async def expire_pending_unsubscribe(self, client: Client, unsubHash: str, requestId: str):
+    async def expire_pending_unsubscribe(self, client: Client, unsubHash: str, requestId: Str):
         unsubscription = self.safe_dict(client.subscriptions, unsubHash, {})
-        if self.safe_string(unsubscription, 'id') == requestId:
+        pendingId = self.safe_string(unsubscription, 'id')
+        if requestId == pendingId:
             error = RequestTimeout(self.id + ' ' + unsubHash + ' was not acknowledged')
             client.reject(error, unsubHash)
             # the subscriptions are forgotten, so that the next watch subscribes them again

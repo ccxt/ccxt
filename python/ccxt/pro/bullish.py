@@ -863,9 +863,8 @@ class bullish(ccxt.async_support.bullish):
         subscribeHash = 'positions'
         messageHash = subscribeHash
         hasSymbols = (symbols is not None) and not self.is_empty(symbols)
-        symbolsNormalized = symbols
-        if hasSymbols:
-            symbolsNormalized = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        if hasSymbols and (symbolsNormalized is not None):
             messageHash += '::' + ','.join(symbolsNormalized)
         request = {
             'topic': 'derivativesPositionsV2',

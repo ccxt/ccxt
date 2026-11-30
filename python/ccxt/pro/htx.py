@@ -171,7 +171,7 @@ class htx(ccxt.async_support.htx):
             raise BadRequest(self.id + ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead')
         messageHash = self.implode_params(topic, {'marketId': market['id']})
         isLinearMarket = (market['linear'] is True)
-        url = self.get_url_by_market_type(market['type'], isLinearMarket)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket)
         return await self.subscribe_public(url, symbolValue, messageHash, None, params)
 
     async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
@@ -267,7 +267,7 @@ class htx(ccxt.async_support.htx):
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'market.' + marketId + '.trade.detail'
         isLinearMarket = (market['linear'] is True)
-        url = self.get_url_by_market_type(market['type'], isLinearMarket)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket)
         trades = await self.subscribe_public(url, symbolValue, messageHash, None, params)
         limitResolved = limit
         if self.newUpdates:
@@ -359,7 +359,7 @@ class htx(ccxt.async_support.htx):
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'market.' + marketId + '.kline.' + interval
         isLinearMarket = (market['linear'] is True)
-        url = self.get_url_by_market_type(market['type'], isLinearMarket)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket)
         ohlcv = await self.subscribe_public(url, symbolValue, messageHash, None, params)
         limitResolved = limit
         if self.newUpdates:
@@ -464,7 +464,7 @@ class htx(ccxt.async_support.htx):
         else:
             messageHash = 'market.' + marketId + '.depth.size_' + str(limitResolved) + '.high_freq'
         isLinearMarket = (market['linear'] is True)
-        url = self.get_url_by_market_type(market['type'], isLinearMarket, False, True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket, False, True)
         method = self.handle_order_book_subscription
         paramsExtended = params
         if not self.safe_bool(market, 'spot', False):
@@ -592,7 +592,7 @@ class htx(ccxt.async_support.htx):
         attempts = self.safe_integer(subscription, 'numAttempts', 0)
         market = self.market(symbol)
         isLinearMarket = (market['linear'] is True)
-        url = self.get_url_by_market_type(market['type'], isLinearMarket, False, True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket, False, True)
         requestId = self.request_id()
         request = {
             'req': messageHash,
@@ -828,12 +828,12 @@ class htx(ccxt.async_support.htx):
         self.check_required_credentials()
         if self.markets is None:
             await self.load_markets()
-        type = None
+        type = self.safe_string(params, 'type', self.safe_string(self.options, 'defaultType', 'spot'))
         market = None
         messageHash = None
         channel = None
         trades = None
-        subType = None
+        subType = self.safe_string(params, 'subType', self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear'))
         if symbol is not None:
             market = self.market(symbol)
             type = self.safe_string(market, 'type')
@@ -841,11 +841,6 @@ class htx(ccxt.async_support.htx):
                 subType = 'linear'
             else:
                 subType = 'inverse'
-        else:
-            type = self.safe_string(self.options, 'defaultType', 'spot')
-            type = self.safe_string(params, 'type', type)
-            subType = self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear')
-            subType = self.safe_string(params, 'subType', subType)
         symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
         paramsRequest = params if (symbol is not None) else self.omit(params, ['type', 'subType'])
         linear = (subType == 'linear')
@@ -958,8 +953,8 @@ class htx(ccxt.async_support.htx):
         """
         if self.markets is None:
             await self.load_markets()
-        type = None
-        subType = None
+        type = self.safe_string(params, 'type', self.safe_string(self.options, 'defaultType', 'spot'))
+        subType = self.safe_string(params, 'subType', self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear'))
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -968,11 +963,6 @@ class htx(ccxt.async_support.htx):
                 subType = 'linear'
             else:
                 subType = 'inverse'
-        else:
-            type = self.safe_string(self.options, 'defaultType', 'spot')
-            type = self.safe_string(params, 'type', type)
-            subType = self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear')
-            subType = self.safe_string(params, 'subType', subType)
         symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
         paramsRequest = params if (symbol is not None) else self.omit(params, ['type', 'subType'])
         linear = (subType == 'linear')
@@ -1545,21 +1535,22 @@ class htx(ccxt.async_support.htx):
         if hasMarket:
             market = self.get_market_from_symbols(symbols)
             messageHash = '::' + ','.join(symbols)
-        type = None
-        subType = None
-        paramsSubType = {}
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchPositions', market, params)
+        subTypeOption, paramsSubType = self.handle_option_string_and_params(paramsMarketType, 'watchPositions', 'subType')
+        type = marketType
+        subType = subTypeOption
         if hasMarket:
             type = self.safe_string(market, 'type')
             if self.safe_bool(market, 'linear', False):
                 subType = 'linear'
             else:
                 subType = 'inverse'
-        else:
-            marketType, paramsMarketType = self.handle_market_type_and_params('watchPositions', market, params)
-            type = 'future' if (marketType == 'spot') else marketType
-            subType, paramsSubType = self.handle_option_string_and_params(paramsMarketType, 'watchPositions', 'subType', subType)
+        elif type == 'spot':
+            type = 'future'
         symbolsNormalized = self.market_symbols(symbols)
-        paramsPositions = params if hasMarket else paramsSubType
+        paramsPositions = self.extend({}, params)
+        if not hasMarket:
+            paramsPositions = paramsSubType
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('watchPositions', paramsPositions, 'cross')
         paramsRequest = paramsMarginMode
         linear = (subType == 'linear')
@@ -2667,7 +2658,7 @@ class htx(ccxt.async_support.htx):
             'fee': fee,
         }, marketResolved)
 
-    def get_url_by_market_type(self, type: object, isLinear=True, isPrivate=False, isFeed=False, isV5=False) -> Str:
+    def get_url_by_market_type(self, type: Str, isLinear=True, isPrivate=False, isFeed=False, isV5=False) -> Str:
         api = self.safe_string(self.options, 'api', 'api')
         hostname = {'hostname': self.hostname}
         apiUrls = self.safe_dict(self.urls, 'api', {})
@@ -2728,7 +2719,7 @@ class htx(ccxt.async_support.htx):
         if market is None:
             raise ArgumentsRequired(self.id + ' unsubscribePublic() market is required')
         isLinearMarket = (market['linear'] is True)
-        url = self.get_url_by_market_type(market['type'], isLinearMarket, False, isFeed)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket, False, isFeed)
         subscription = {
             'unsubscribe': True,
             'id': str(requestId),

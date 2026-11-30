@@ -3332,14 +3332,6 @@ class BaseExchange(object):
             return value
         return defaultValue
 
-    def store_by_key(self, dict: dict, key: NullableIndexType, value: object):
-        """
- @ignore
-        store value under key if key is defined(no-op on None)
-        """
-        if key is not None:
-            dict[key] = value
-
     def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, self.safe_value(deltas, i))
@@ -4387,7 +4379,8 @@ class BaseExchange(object):
         self.ids = list(marketsSortedById.keys())
         numCurrencies = 0
         if currencies is not None:
-            keys = list(currencies.keys())
+            currenciesDict = self.extend({}, currencies)
+            keys = list(currenciesDict.keys())
             numCurrencies = len(keys)
         if numCurrencies > 0:
             # currencies is always undefined when called in constructor but not when called from loadMarkets
@@ -4466,7 +4459,7 @@ class BaseExchange(object):
         # check marketHelperProps
         sourceExchangeHelpers = self.safe_list(sourceExchange.options, 'marketHelperProps', [])
         for i in range(0, len(sourceExchangeHelpers)):
-            helper = sourceExchangeHelpers[i]
+            helper = self.safe_string(sourceExchangeHelpers, i, '')
             if sourceExchange.options[helper] is not None:
                 self.options[helper] = sourceExchange.options[helper]
         return self
@@ -4770,7 +4763,8 @@ class BaseExchange(object):
                 order = self.extend(parsed, params)
                 results.append(order)
         else:
-            return self.parse_orders(self.add_key_in_array_items(orders, 'id'), market, since, limit, params)
+            noExtraKeys = {}
+            return self.parse_orders(self.add_key_in_array_items(self.extend(orders, noExtraKeys), 'id'), market, since, limit, params)
         results = self.sort_by(results, 'timestamp')
         symbol = self.safe_string(market, 'symbol')
         return self.filter_by_symbol_since_limit(results, symbol, since, limit)
@@ -4937,9 +4931,10 @@ class BaseExchange(object):
                 return current
         return arr[length - 1]
 
-    def add_key_in_array_items(self, obj: object, keyName: object):
+    def add_key_in_array_items(self, obj: dict, keyName: object):
         result = []
-        keys = list(obj.keys())
+        objDict = self.extend({}, obj)
+        keys = list(objDict.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             item = obj[key]
@@ -5582,7 +5577,7 @@ class BaseExchange(object):
                     raise ExchangeError(self.id + ' markets not loaded')
                 for i in range(0, len(symbols)):
                     symbol = symbols[i]
-                    markets[symbol] = self.deep_extend(markets[symbol], response[symbol])
+                    markets[symbol] = self.deep_extend(markets[symbol], response[symbol], {})
                 self.options['limitsLoaded'] = self.milliseconds()
         return self.markets
 
@@ -6551,7 +6546,8 @@ class BaseExchange(object):
 
     def find_broadly_matched_key(self, broad: dict, errorString: Str):
         # a helper for matching error strings exactly vs broadly
-        keys = list(broad.keys())
+        broadDict = self.extend({}, broad)
+        keys = list(broadDict.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             if errorString is not None:  # #issues/12698
@@ -7520,7 +7516,8 @@ class BaseExchange(object):
         :param dict currency: A currency structure, the response from self.currency()
         :returns dict: A deposit withdraw fee structure
         """
-        networkKeys = list(fee['networks'].keys())
+        feeNetworks = self.extend({}, fee['networks'])
+        networkKeys = list(feeNetworks.keys())
         numNetworks = len(networkKeys)
         currencyCode = self.safe_string(currency, 'code')
         for i in range(0, numNetworks):
@@ -7666,8 +7663,8 @@ class BaseExchange(object):
                         break
                 else:
                     # do it forwards, starting from the since
-                    response = getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
-                    responseLength = len(response)
+                    forwardResponse = getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
+                    responseLength = len(forwardResponse)
                     if self.verbose:
                         forwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
@@ -7677,8 +7674,8 @@ class BaseExchange(object):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, response)
-                    last = self.safe_dict(response, responseLength - 1)
+                    result = self.array_concat(result, forwardResponse)
+                    last = self.safe_dict(forwardResponse, responseLength - 1)
                     lastTimestamp = self.safe_integer(last, 'timestamp', 0)
                     if lastTimestamp is None:
                         shouldBreak = True

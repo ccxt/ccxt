@@ -1213,13 +1213,15 @@ class blockchaincom(Exchange, ImplicitAPI):
         url = apiUrl + requestPath
         query = self.omit(params, self.extract_params(path))
         isPrivate = (apiName == 'private')
+        isPrivatePost = isPrivate and (method != 'GET')
         privateHeaders = {
             'X-API-Token': self.secret,
         }
+        if isPrivatePost:
+            privateHeaders['Content-Type'] = 'application/json'
         requestHeaders = None
         if isPrivate:
             requestHeaders = privateHeaders
-        isPrivatePost = isPrivate and (method != 'GET')
         requestBody = None
         if isPrivatePost:
             requestBody = self.json(query)
@@ -1231,8 +1233,6 @@ class blockchaincom(Exchange, ImplicitAPI):
             if (method == 'GET'):
                 if len(query) > 0:
                     url += '?' + self.urlencode(query)
-            else:
-                privateHeaders['Content-Type'] = 'application/json'
         return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
     def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:

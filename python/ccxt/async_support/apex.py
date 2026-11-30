@@ -1373,7 +1373,8 @@ class apex(Exchange, ImplicitAPI):
                     markets = self.markets_by_id[newMarketId]
                     numMarkets = len(markets)
                     for i in range(0, numMarkets):
-                        if (i == 0) and (self.safe_string(markets[i], 'id2') == marketId):
+                        secondId = self.safe_string(markets[i], 'id2')
+                        if (i == 0) and (marketId == secondId):
                             marketResolved = markets[i]
         return super(apex, self).safe_market(marketId, marketResolved, delimiter, marketType)
 

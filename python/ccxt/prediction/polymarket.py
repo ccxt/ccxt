@@ -553,8 +553,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
         firstPageRequest = {'offset': 0}
         firstPageRequest = self.extend(firstPageRequest, baseRequest)
         firstPageResponse = await self.gammaPublicGetEvents(firstPageRequest)
-        firstPageIsArray = isinstance(firstPageResponse, list)
-        firstPage = firstPageResponse if (firstPageIsArray) else []
+        firstPage = []
+        if isinstance(firstPageResponse, list):
+            firstPage = firstPageResponse
         firstPageLength = len(firstPage)
         allRawEvents = []
         for fi in range(0, firstPageLength):

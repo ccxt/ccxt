@@ -4062,7 +4062,8 @@ class kucoin(Exchange, ImplicitAPI):
         marketPrecision = self.safe_dict(market, 'precision', {})
         result = self.decimal_to_precision(amount, TRUNCATE, marketInfo['quoteIncrement'], self.precisionMode, self.paddingMode)
         if result == '0':
-            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + self.number_to_string(marketPrecision['amount']))
+            minPrecision = self.safe_string(marketPrecision, 'amount', '')
+            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
     async def create_contract_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:

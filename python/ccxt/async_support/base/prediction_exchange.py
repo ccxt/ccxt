@@ -166,9 +166,12 @@ class PredictionExchange(BaseExchange):
                 # normalize the sort key on every row first — sortBy reads it with a raw
                 # subscript, which raises KeyError/undefined-index in Python/PHP when a
                 # venue's parsed event omits the field (JS alone tolerates the miss)
+                sortable = []
                 for i in range(0, len(result)):
-                    result[i][sortKey] = self.safe_number(result[i], sortKey, 0)
-                result = self.sort_by(result, sortKey, True, 0)
+                    sortPatch = {}
+                    sortPatch[sortKey] = self.safe_number(result[i], sortKey, 0)
+                    sortable.append(self.extend(self.safe_dict(result, i, {}), sortPatch))
+                result = self.sort_by(sortable, sortKey, True, 0)
         limit = self.safe_integer(params, 'limit')
         if limit is not None:
             # clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
@@ -512,7 +515,8 @@ class PredictionExchange(BaseExchange):
         # strip the alias back off the stored rows — venues assemble user-visible event
         # structures from this.markets (hyperliquid groups its outcome markets that way),
         # so a leftover 'symbol' key would leak the deprecated field back to the caller
-        marketKeys = list(stored.keys())
+        storedCopy = self.extend({}, stored)
+        marketKeys = list(storedCopy.keys())
         for i in range(0, len(marketKeys)):
             key = marketKeys[i]
             stored[key] = self.omit(self.safe_dict(stored, key, {}), 'symbol')

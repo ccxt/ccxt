@@ -252,7 +252,8 @@ class btcbox(Exchange, ImplicitAPI):
         response1, response2 = await asyncio.gather(*[promise1, promise2])
         #
         result2Data = self.safe_dict(response2, 'data', {})
-        marketIds = list(response1.keys())
+        tickersById = self.extend({}, response1)
+        marketIds = list(tickersById.keys())
         markets = []
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
@@ -261,7 +262,7 @@ class btcbox(Exchange, ImplicitAPI):
             quote = self.safe_string(symbolParts, 1, '')
             quoteId = quote.lower()
             id = baseCurr.lower()
-            res = self.safe_dict(response1, marketId, {})
+            res = self.safe_dict(tickersById, marketId, {})
             symbol = baseCurr + '/' + quote
             fee = self.parse_number('0.0005') if (id == 'BTC') else self.parse_number('0.0010')
             details = self.safe_dict(result2Data, id, {})

@@ -4164,7 +4164,12 @@ class aster(Exchange, ImplicitAPI):
             key = keys[i]
             value = values[key]
             isObj = isinstance(value, list) or self.is_dictionary(value)
-            valueJsonified = self.json(value) if isObj else str(value)
+            isBool = self.safe_bool(values, key) is not None
+            valueJsonified = ''
+            if isObj or isBool:
+                valueJsonified = self.json(value)
+            else:
+                valueJsonified = self.safe_string(values, key, '')
             encoded = self.encode_uri_component(valueJsonified)
             encodedString += key + '=' + encoded + '&'
         return encodedString[0:-1]

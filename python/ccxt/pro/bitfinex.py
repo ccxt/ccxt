@@ -228,14 +228,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         #   ]
         #
         data = self.safe_list(message, 1, [])
-        ohlcvs = []
         first = self.safe_list(data, 0)
-        if first is not None:
-            # snapshot
-            ohlcvs = data
-        else:
-            # update
-            ohlcvs = [data]
         channel = self.safe_string(subscription, 'channel', '')
         key = self.safe_string(subscription, 'key', '')
         keyParts = key.split(':')
@@ -251,10 +244,15 @@ class bitfinex(ccxt.async_support.bitfinex):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             stored = ArrayCacheByTimestamp(limit)
             self.ohlcvs[symbol][timeframe] = stored
-        ohlcvsLength = len(ohlcvs)
-        for i in range(0, ohlcvsLength):
-            parsed = self.parse_ohlcv(self.safe_list(ohlcvs, ohlcvsLength - i - 1), market)
-            stored.append(parsed)
+        if first is not None:
+            # snapshot
+            dataLength = len(data)
+            for i in range(0, dataLength):
+                parsed = self.parse_ohlcv(self.safe_list(data, dataLength - i - 1), market)
+                stored.append(parsed)
+        else:
+            # update
+            stored.append(self.parse_ohlcv(data, market))
         client.resolve(stored, messageHash)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -838,14 +836,15 @@ class bitfinex(ccxt.async_support.bitfinex):
         #   ]
         #
         updateType = self.safe_string(message, 1)
-        data = []
-        if updateType == 'ws':
-            data = self.safe_list(message, 2)
-        else:
-            data = [self.safe_list(message, 2)]
+        payload = self.safe_list(message, 2, [])
+        isSnapshot = (updateType == 'ws')
+        snapshotLength = len(payload)
+        balancesLength = snapshotLength if isSnapshot else 1
         updatedTypes = {}
-        for i in range(0, len(data)):
-            rawBalance = data[i]
+        for i in range(0, balancesLength):
+            rawBalance = self.safe_list(message, 2, [])
+            if isSnapshot:
+                rawBalance = self.safe_list(payload, i, [])
             currencyId = self.safe_string(rawBalance, 1)
             code = self.safe_currency_code(currencyId)
             balance = self.parse_ws_balance(rawBalance)

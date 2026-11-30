@@ -437,7 +437,7 @@ class hashkey(ccxt.async_support.hashkey):
         timestamp = self.safe_integer(order, 'O')
         rawSide = self.safe_string_lower(order, 'S')
         side = self.parseOrderSideValue(rawSide)
-        rawType = self.parseOrderType(self.safe_string(order, 'o'))
+        rawType = self.safe_string(order, 'o')
         rawTimeInForce = self.safe_string(order, 'f')
         timeInForce = self.parseOrderTimeInForceValue(rawType, rawTimeInForce)
         type = self.parseOrderType(rawType)

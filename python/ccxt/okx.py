@@ -6524,6 +6524,7 @@ class okx(Exchange, ImplicitAPI):
         privateHeaders = None
         hasJsonBody = False
         jsonBody = ''
+        batchBody = ''
         # const type = this.getPathAuthenticationType (path);
         if apiName == 'public':
             if not self.is_empty(query):
@@ -6534,6 +6535,7 @@ class okx(Exchange, ImplicitAPI):
             if method == 'POST' and (path == 'trade/batch-orders' or path == 'trade/order-algo' or path == 'trade/order'):
                 brokerId = self.safe_string(self.options, 'brokerId', '6b9ad766b55dBCDE')
                 if isinstance(params, list):
+                    taggedOrders = []
                     for i in range(0, len(params)):
                         entry = params[i]
                         clientOrderId = self.safe_string(entry, 'clOrdId')
@@ -6541,7 +6543,10 @@ class okx(Exchange, ImplicitAPI):
                             taggedEntry = self.extend({}, entry)
                             taggedEntry['clOrdId'] = brokerId + self.uuid16()
                             taggedEntry['tag'] = brokerId
-                            params[i] = taggedEntry
+                            taggedOrders.append(taggedEntry)
+                        else:
+                            taggedOrders.append(entry)
+                    batchBody = self.json(taggedOrders)
                 else:
                     clientOrderId = self.safe_string(params, 'clOrdId')
                     if clientOrderId is None:
@@ -6550,6 +6555,8 @@ class okx(Exchange, ImplicitAPI):
             hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
             if hasJsonBody:
                 jsonBody = self.json(query)
+                if batchBody != '':
+                    jsonBody = batchBody
             timestamp = self.iso8601(self.nonce())
             if timestamp is None:
                 raise ExchangeError(self.id + ' sign() could not format the request timestamp')

@@ -588,22 +588,22 @@ class bybit(ccxt.async_support.bybit):
             type = 'spot'
         if (updateType != 'snapshot') and (updateType != 'delta'):
             return
-        symbol = None
+        symbol = ''
         tickerInput = data
         if updateType == 'delta':
             topicParts = topic.split('.')
             topicLength = len(topicParts)
             marketId = self.safe_string(topicParts, topicLength - 1)
             market = self.safe_market(marketId, None, None, type)
-            symbol = self.safe_string(market, 'symbol')
+            symbol = self.safe_string(market, 'symbol', '')
             # update the info in place
             ticker = self.safe_dict(self.tickers, symbol, {})
             rawTicker = self.safe_dict(ticker, 'info', {})
             tickerInput = self.extend(rawTicker, data)
         parsed = self.parse_ticker(self.extend({}, tickerInput))
         if updateType == 'snapshot':
-            symbol = self.safe_string(parsed, 'symbol')
-        if symbol is None:
+            symbol = self.safe_string(parsed, 'symbol', '')
+        if symbol == '':
             return
         timestamp = self.safe_integer(message, 'ts')
         parsed['timestamp'] = timestamp

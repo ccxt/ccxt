@@ -869,10 +869,10 @@ class deribit(ccxt.async_support.deribit):
         messageHashes = []
         isOHLCV = (channelName == 'chart.trades')
         symbols = self.get_list_from_object_values(symbolsArray, 0) if isOHLCV else symbolsArray
-        self.market_symbols(symbols, None, False)
+        marketSymbols = self.market_symbols(symbols, None, False)
         if symbolsArray is None:
             raise ArgumentsRequired(self.id + ' watchMultipleWrapper() symbolsArray is required')
-        for i in range(0, len(symbolsArray)):
+        for i in range(0, len(marketSymbols)):
             if symbolsArray is None:
                 raise ArgumentsRequired(self.id + ' watchMultipleWrapper() symbolsArray is required')
             market = None

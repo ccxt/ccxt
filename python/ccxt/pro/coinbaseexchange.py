@@ -70,13 +70,14 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         if self.markets is None:
             await self.load_markets()
         market = None
-        messageHash = messageHashStart
+        messageHashEnd = ''
         productIds = []
         if symbol is not None:
             market = self.market(symbol)
             marketId = self.safe_string(market, 'id', '')
-            messageHash += ':' + marketId
+            messageHashEnd = ':' + marketId
             productIds.append(marketId)
+        messageHash = messageHashStart + messageHashEnd
         url = self.safe_string(self.urls['api'], 'ws')
         if url is None:
             raise ExchangeError(self.id + ' urls.api.ws is not set')

@@ -172,7 +172,9 @@ class backpack(ccxt.async_support.backpack):
                 else:
                     del self.tickers[symbol]
             else:
-                subscriptions[messageHash] = {'symbol': symbol, 'bidAsk': bidAsk}
+                added = {}
+                added[messageHash] = {'symbol': symbol, 'bidAsk': bidAsk}
+                subscriptions = self.extend(subscriptions, added)
                 messageHashes.append(messageHash)
             client.subscriptions[subscriptionKey] = subscriptions
             remaining = self.extend({}, subscriptions)

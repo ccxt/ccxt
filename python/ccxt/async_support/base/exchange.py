@@ -1025,7 +1025,7 @@ class BaseExchange(SyncExchange):
                     raise ExchangeError(self.id + ' markets not loaded')
                 for i in range(0, len(symbols)):
                     symbol = symbols[i]
-                    markets[symbol] = self.deep_extend(markets[symbol], response[symbol])
+                    markets[symbol] = self.deep_extend(markets[symbol], response[symbol], {})
                 self.options['limitsLoaded'] = self.milliseconds()
         return self.markets
 
@@ -1484,8 +1484,8 @@ class BaseExchange(SyncExchange):
                         break
                 else:
                     # do it forwards, starting from the since
-                    response = await getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
-                    responseLength = len(response)
+                    forwardResponse = await getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
+                    responseLength = len(forwardResponse)
                     if self.verbose:
                         forwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
@@ -1495,8 +1495,8 @@ class BaseExchange(SyncExchange):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, response)
-                    last = self.safe_dict(response, responseLength - 1)
+                    result = self.array_concat(result, forwardResponse)
+                    last = self.safe_dict(forwardResponse, responseLength - 1)
                     lastTimestamp = self.safe_integer(last, 'timestamp', 0)
                     if lastTimestamp is None:
                         shouldBreak = True

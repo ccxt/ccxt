@@ -1076,7 +1076,9 @@ class onetrading(ccxt.async_support.onetrading):
                 subscription = {}
         marketTimeframes = self.safe_dict(subscription, marketId, {})
         marketTimeframes[timeframe] = True
-        subscription[marketId] = marketTimeframes
+        added = {}
+        added[marketId] = marketTimeframes
+        subscription = self.extend(subscription, added)
         properties = []
         subscribed = self.extend({}, subscription)
         marketIds = list(subscribed.keys())
@@ -1311,9 +1313,11 @@ class onetrading(ccxt.async_support.onetrading):
                         client.subscriptions[subscriptionHash] = None
             else:
                 subscription = {}
+        added = {}
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
-            subscription[marketId] = True
+            added[marketId] = True
+        subscription = self.extend(subscription, added)
         request['type'] = type
         subscribed = self.extend({}, subscription)
         instrumentCodes = list(subscribed.keys())

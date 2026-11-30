@@ -1228,30 +1228,30 @@ class limitless(PredictionExchange, ImplicitAPI):
         rawBids = self.safe_list(response, 'bids', [])
         rawAsks = self.safe_list(response, 'asks', [])
         # the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        bidsSource = rawAsks
-        if isYes:
-            bidsSource = rawBids
-        asksSource = rawBids
-        if isYes:
-            asksSource = rawAsks
         bids = []
         asks = []
-        for bi in range(0, len(bidsSource)):
-            priceStr = self.safe_string(self.safe_dict(bidsSource, bi), 'price')
+        for bi in range(0, len(rawBids)):
+            priceStr = self.safe_string(self.safe_dict(rawBids, bi), 'price')
             if not isYes and (priceStr is not None):
                 priceStr = Precise.string_sub('1', priceStr)
-            sizeStr = self.safe_string(self.safe_dict(bidsSource, bi), 'size')
+            sizeStr = self.safe_string(self.safe_dict(rawBids, bi), 'size')
             if sizeStr is not None:
                 sizeStr = Precise.string_div(sizeStr, scaleStr)
-            bids.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
-        for ai in range(0, len(asksSource)):
-            priceStr = self.safe_string(self.safe_dict(asksSource, ai), 'price')
+            if isYes:
+                bids.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+            else:
+                asks.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+        for ai in range(0, len(rawAsks)):
+            priceStr = self.safe_string(self.safe_dict(rawAsks, ai), 'price')
             if not isYes and (priceStr is not None):
                 priceStr = Precise.string_sub('1', priceStr)
-            sizeStr = self.safe_string(self.safe_dict(asksSource, ai), 'size')
+            sizeStr = self.safe_string(self.safe_dict(rawAsks, ai), 'size')
             if sizeStr is not None:
                 sizeStr = Precise.string_div(sizeStr, scaleStr)
-            asks.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+            if isYes:
+                asks.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
+            else:
+                bids.append([self.parse_number(priceStr), self.parse_number(sizeStr)])
         orderbook = {
             'outcome': self.safe_outcome_symbol(outcome, outcomeObj),
             'bids': self.sort_by(bids, 0, True),

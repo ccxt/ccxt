@@ -670,17 +670,6 @@ class bithumb(Exchange, ImplicitAPI):
                 account['used'] = self.safe_string(balances, 'in_use_' + lowerCurrencyId)
                 account['free'] = self.safe_string(balances, 'available_' + lowerCurrencyId)
                 result[code] = account
-        else:
-            for i in range(0, len(response)):
-                entry = self.safe_dict(response, i)
-                account = self.account()
-                currencyId = self.safe_string(entry, 'currency')
-                code = self.safe_currency_code(currencyId)
-                if code is None:
-                    continue
-                account['free'] = self.safe_string(entry, 'balance')
-                account['used'] = self.safe_string(entry, 'locked')
-                result[code] = account
         return self.safe_balance(result)
 
     def fetch_balance(self, params: dict = {}) -> Balances:
@@ -697,9 +686,8 @@ class bithumb(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'fetchBalance', 'generation', 2)
-        response = None
         if generation == 2:
-            response = self.privateGetV1Accounts(paramsGeneration)
+            accounts = self.privateGetV1Accounts(paramsGeneration)
             #
             #     [
             #         {
@@ -712,21 +700,32 @@ class bithumb(Exchange, ImplicitAPI):
             #         },
             #     ]
             #
-        else:
-            request = {
-                'currency': 'ALL',
-            }
-            response = self.privatePostInfoBalance(self.extend(request, paramsGeneration))
-            #
-            #     {
-            #         "status": "0000",
-            #         "data": {
-            #             "total_krw": "51026.000000",
-            #             "in_use_krw": "0.00000000",
-            #             "available_krw": "51026.00000000",
-            #         }
-            #     }
-            #
+            result = {'info': accounts}
+            for i in range(0, len(accounts)):
+                entry = self.safe_dict(accounts, i)
+                account = self.account()
+                currencyId = self.safe_string(entry, 'currency')
+                code = self.safe_currency_code(currencyId)
+                if code is None:
+                    continue
+                account['free'] = self.safe_string(entry, 'balance')
+                account['used'] = self.safe_string(entry, 'locked')
+                result[code] = account
+            return self.safe_balance(result)
+        request = {
+            'currency': 'ALL',
+        }
+        response = self.privatePostInfoBalance(self.extend(request, paramsGeneration))
+        #
+        #     {
+        #         "status": "0000",
+        #         "data": {
+        #             "total_krw": "51026.000000",
+        #             "in_use_krw": "0.00000000",
+        #             "available_krw": "51026.00000000",
+        #         }
+        #     }
+        #
         return self.parse_balance_list(response)
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:

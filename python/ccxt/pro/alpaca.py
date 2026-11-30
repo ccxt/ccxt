@@ -602,7 +602,8 @@ class alpaca(ccxt.async_support.alpaca):
                 'key': self.apiKey,
                 'secret': self.secret,
             }
-            if url == self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading'):
+            tradingUrl = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading')
+            if url == tradingUrl:
                 # this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',
