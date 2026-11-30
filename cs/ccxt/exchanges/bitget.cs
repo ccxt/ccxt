@@ -6966,10 +6966,10 @@ public partial class bitget : Exchange
             return ccxt.BaseExchange.ToOHLCVList(new List<object>() {});  // happens when a new token is listed
         }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
-        object candles = new List<object>() {};
+        List<object> candles = new List<object>() {};
         if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
-            candles = response;
+            candles = ((List<object>)response);
         } else
         {
             candles = this.safeList(response, "data", new List<object>() {});

@@ -3011,7 +3011,7 @@ public partial class BaseExchange
         return (arr != null && (length - 1) < arr.Count ? arr[(length - 1)] : (Int64?)null);
     }
 
-    public virtual List<object> addKeyInArrayItems(object obj, object keyName)
+    public virtual List<object> addKeyInArrayItems(IDictionary<string, object> obj, string keyName)
     {
         List<object> result = new List<object>() {};
         Dictionary<string, object> objDict = this.extend(new Dictionary<string, object>() {}, obj);
@@ -3019,7 +3019,7 @@ public partial class BaseExchange
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            object item = getValue(obj, key);
+            object item = (obj != null && key != null && obj.ContainsKey(key) ? obj[key] : null);
             if ((item == null))
             {
                 continue;
@@ -3910,7 +3910,7 @@ public partial class BaseExchange
         });
     }
 
-    public virtual IList<object> parseOHLCVs(object ohlcvs, IDictionary<string, object> market = null, string timeframe = null, object since = null, Int64? limit = null, bool? tail = null)
+    public virtual IList<object> parseOHLCVs(IList<object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, object since = null, Int64? limit = null, bool? tail = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -3920,15 +3920,15 @@ public partial class BaseExchange
             return new List<object>() {};
         }
         List<object> results = new List<object>() {};
-        for (int i = 0; i < getArrayLength(ohlcvs); i++)
+        for (int i = 0; i < (ohlcvs?.Count ?? 0); i++)
         {
-            results.Add(this.parseOHLCV(getValue(ohlcvs, i), market));
+            results.Add(this.parseOHLCV((ohlcvs != null && i < ohlcvs.Count ? ohlcvs[i] : null), market));
         }
         List<object> sorted = this.sortBy(results, 0);
         return this.filterBySinceLimit(sorted,ccxt.BaseExchange.ToInt64Arg(since), limit, 0, tail);
     }
 
-    public virtual Dictionary<string, object> parseLeverageTiers(object response, IList<object> symbols = null, string? marketIdKey = null)
+    public virtual Dictionary<string, object> parseLeverageTiers(object response, IList<object> symbols = null, string marketIdKey = null)
     {
         // marketIdKey should only be undefined when response is a dictionary.
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
@@ -4689,13 +4689,13 @@ public partial class BaseExchange
         return new List<object> {this.implodeParams(path, parameters), this.omit(parameters, this.extractParams(path))};
     }
 
-    public virtual List<object> getListFromObjectValues(object objects, object key)
+    public virtual List<object> getListFromObjectValues(object objects, string key)
     {
         IList<object> newArray = this.toArray(objects);
         List<object> results = new List<object>() {};
         for (int i = 0; i < (newArray?.Count ?? 0); i++)
         {
-            results.Add(getValue(newArray[i], key));
+            results.Add((newArray[i] is IDictionary<string, object> rowDict4 && key != null && rowDict4.ContainsKey(key) ? rowDict4[key] : null));
         }
         return results;
     }
@@ -4738,7 +4738,7 @@ public partial class BaseExchange
         return this.getListFromObjectValues(filteredMarkets, "symbol");
     }
 
-    public virtual object filterByArray(object objects, object key, object values = null, bool? indexed = null)
+    public virtual object filterByArray(object objects, string key, object values = null, bool? indexed = null)
     {
         indexed ??= true;
         IList<object> objectsValue = this.toArray(objects);
@@ -4757,7 +4757,7 @@ public partial class BaseExchange
         List<object> results = new List<object>() {};
         for (int i = 0; i < (objectsValue?.Count ?? 0); i++)
         {
-            if (this.inArray(getValue(objectsValue[i], key), values))
+            if (this.inArray((objectsValue[i] is IDictionary<string, object> rowDict5 && key != null && rowDict5.ContainsKey(key) ? rowDict5[key] : null), values))
             {
                 results.Add(objectsValue[i]);
             }
@@ -4770,7 +4770,7 @@ public partial class BaseExchange
         return results;
     }
 
-    public virtual object filterOutByArray(object objects, object key, object values = null, bool? indexed = null)
+    public virtual object filterOutByArray(object objects, string key, object values = null, bool? indexed = null)
     {
         indexed ??= true;
         IList<object> objectsValue = this.toArray(objects);
@@ -4789,7 +4789,7 @@ public partial class BaseExchange
         List<object> results = new List<object>() {};
         for (int i = 0; i < (objectsValue?.Count ?? 0); i++)
         {
-            if (!this.inArray(getValue(objectsValue[i], key), values))
+            if (!this.inArray((objectsValue[i] is IDictionary<string, object> rowDict8 && key != null && rowDict8.ContainsKey(key) ? rowDict8[key] : null), values))
             {
                 results.Add(objectsValue[i]);
             }
@@ -7230,27 +7230,27 @@ public partial class BaseExchange
         }
     }
 
-    public virtual object filterByArrayPositions(object objects, object key, object values = null)
+    public virtual object filterByArrayPositions(object objects, string key, object values = null)
     {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of positions
          */
-        return this.toArray(this.filterByArray(objects, key, values, false));
+        return this.toArray(this.filterByArray(objects,key, values, false));
     }
 
-    public virtual object filterByArrayTickers(object objects, object key, object values = null)
+    public virtual object filterByArrayTickers(object objects, string key, object values = null)
     {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a dictionary of tickers
          */
-        return this.indexBy(this.filterByArray(objects, key, values, false), key);
+        return this.indexBy(this.filterByArray(objects,key, values, false), key);
     }
 
-    public virtual object filterByArrayADLRanks(object objects, object key, object values = null, bool? indexed = null)
+    public virtual object filterByArrayADLRanks(object objects, string key, object values = null, bool? indexed = null)
     {
         /**
         * @ignore
@@ -7258,7 +7258,7 @@ public partial class BaseExchange
         * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
         */
         indexed ??= true;
-        return this.toArray(this.filterByArray(objects, key, values, indexed));
+        return this.toArray(this.filterByArray(objects,key, values, indexed));
     }
 
     public virtual Dictionary<string, object> createOHLCVObject(object symbol, string timeframe, IList<object> data)

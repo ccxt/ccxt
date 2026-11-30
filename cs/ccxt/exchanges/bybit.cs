@@ -10706,7 +10706,7 @@ public partial class bybit : Exchange
         return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
-    public override Dictionary<string, object> parseLeverageTiers(object response, IList<object> symbols = null, string? marketIdKey = null)
+    public override Dictionary<string, object> parseLeverageTiers(object response, IList<object> symbols = null, string marketIdKey = null)
     {
         //
         //  [
@@ -10723,8 +10723,8 @@ public partial class bybit : Exchange
         //
         Dictionary<string, object> tiers = new Dictionary<string, object>() {};
         IList<object> marketIds = this.marketIds(symbols);
-        object idKey = ((marketIdKey == null)) ? "symbol" : marketIdKey;
-        IList<object> filteredResults = ((IList<object>)this.filterByArray(response, idKey, marketIds, false));
+        string idKey = ((marketIdKey == null)) ? "symbol" : marketIdKey;
+        IList<object> filteredResults = ((IList<object>)this.filterByArray(response,idKey, marketIds, false));
         Dictionary<string, object> grouped = this.groupBy(filteredResults, idKey);
         List<object> keys = new List<object>(grouped.Keys);
         for (int i = 0; i < keys.Count; i++)

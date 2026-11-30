@@ -124,7 +124,7 @@ public partial class backpack : ccxt.backpack
      * @param {boolean} [unwatch] whether to unsubscribe
      * @returns {object} unified tickers
      */
-    public async virtual Task<object> subscribeWsTickers(string methodName, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, bool? bidAsk = null, bool? unwatch = null)
+    public async virtual Task<Dictionary<string, object>> subscribeWsTickers(string methodName, IList<object>? symbols = null, IDictionary<string, object>? parameters = null, bool? bidAsk = null, bool? unwatch = null)
     {
         parameters ??= new Dictionary<string, object>();
         bidAsk ??= false;
@@ -268,9 +268,9 @@ public partial class backpack : ccxt.backpack
         }
         if (bidAsk == true)
         {
-            return this.filterByArray(this.bidsasks, "symbol", symbolsResolved);
+            return ((Dictionary<string, object>)((object)(this.filterByArray(this.bidsasks, "symbol", symbolsResolved))));
         }
-        return this.filterByArray(this.tickers, "symbol", symbolsResolved);
+        return ((Dictionary<string, object>)((object)(this.filterByArray(this.tickers, "symbol", symbolsResolved))));
     }
 
     public async virtual Task<object> watchPublic(IList<object> topics, IList<object> messageHashes, object parameters = null, bool? unwatch = null)
@@ -419,8 +419,8 @@ public partial class backpack : ccxt.backpack
     public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object tickers = await this.subscribeWsTickers("watchTicker", new List<object>() {symbol}, parameters);
-        return ccxt.BaseExchange.ToTicker(getValue(tickers, this.symbol(symbol)));
+        Dictionary<string, object> tickers = await this.subscribeWsTickers("watchTicker", new List<object>() {symbol}, parameters);
+        return ccxt.BaseExchange.ToTicker((tickers != null && this.symbol(symbol) is string dictKey0 && tickers.ContainsKey(dictKey0) ? tickers[dictKey0] : null));
     }
 
     /**

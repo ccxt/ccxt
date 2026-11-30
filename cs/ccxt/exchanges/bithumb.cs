@@ -1486,8 +1486,7 @@ public partial class bithumb : Exchange
         IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)generationparamsGenerationVariable.Item2);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        object response = null;
-        object data = new List<object>() {};
+        List<object> data = new List<object>() {};
         if ((generation == 2))
         {
             (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
@@ -1533,13 +1532,13 @@ public partial class bithumb : Exchange
             }
             if ((timeframeVar == "1d"))
             {
-                response = await this.publicGetV1CandlesDays(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesDays(this.extend(request, requestParams));
             } else if ((timeframeVar == "1w"))
             {
-                response = await this.publicGetV1CandlesWeeks(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesWeeks(this.extend(request, requestParams));
             } else if ((timeframeVar == "1M"))
             {
-                response = await this.publicGetV1CandlesMonths(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesMonths(this.extend(request, requestParams));
             } else
             {
                 Int64? timeframeInteger = this.safeInteger(this.timeframes, timeframeVar);
@@ -1548,26 +1547,8 @@ public partial class bithumb : Exchange
                     throw new BadRequest ((string)((this.id + " fetchOHLCV() unsupported timeframe ") + (timeframeVar))) ;
                 }
                 request["unit"] = timeframeInteger;
-                response = await this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams));
+                data = await this.publicGetV1CandlesMinutesUnit(this.extend(request, requestParams));
             }
-            //
-            //     [
-            //         {
-            //             "market": "BTC-USDC",
-            //             "candle_date_time_utc": "2026-07-02T08:59:00",
-            //             "candle_date_time_kst": "2026-07-02T17:59:00",
-            //             "opening_price": 0.0000165,
-            //             "high_price": 0.0000165,
-            //             "low_price": 0.0000165,
-            //             "trade_price": 0.0000165,
-            //             "timestamp": 1782982784329,
-            //             "candle_acc_trade_price": 0.001155,
-            //             "candle_acc_trade_volume": 70,
-            //             "unit": 1
-            //         },
-            //     ]
-            //
-            data = response;
         } else
         {
             Dictionary<string, object> legacyTimeframes = new Dictionary<string, object>() {
@@ -1586,7 +1567,7 @@ public partial class bithumb : Exchange
             request["interval"] = this.safeString(legacyTimeframes, timeframeVar, timeframeVar);
             request["baseId"] = (market.ContainsKey("baseId") ? market["baseId"] : null);
             request["quoteId"] = (market.ContainsKey("quoteId") ? market["quoteId"] : null);
-            response = await this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration));
+            Dictionary<string, object> response = await this.publicGetPublicCandlestickBaseIdQuoteIdInterval(this.extend(request, paramsGeneration));
             //
             //     {
             //         "status": "0000",
@@ -3683,12 +3664,12 @@ public partial class bithumb : Exchange
         {
             string? key = ((string)keys[i]);
             object value = this.safeValue(query, key);
-            if ((value is System.Collections.IList hxList161863 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList161785 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string encodedKey = (this.encodeURIComponent(key) + "[]");
-                for (int j = 0; j < hxList161863.Count; j++)
+                for (int j = 0; j < hxList161785.Count; j++)
                 {
-                    object item = (j < hxList161863.Count ? hxList161863[j] : null);
+                    object item = (j < hxList161785.Count ? hxList161785[j] : null);
                     string? valueString = this.safeString(value, j);
                     if ((valueString == null))
                     {
