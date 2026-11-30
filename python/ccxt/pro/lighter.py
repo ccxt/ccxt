@@ -577,14 +577,15 @@ class lighter(ccxt.async_support.lighter):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        symbolValue = self.safe_string(market, 'symbol', '')
         request = {
             'channel': 'trade/' + self.safe_string(market, 'id', ''),
         }
-        messageHash = self.get_message_hash('trade', self.safe_string(market, 'symbol'))
+        messageHash = self.get_message_hash('trade', symbolValue)
         trades = await self.subscribe_public(messageHash, self.extend(request, params))
         limitResolved = limit
         if self.newUpdates:
-            limitResolved = trades.getLimit(self.safe_string(market, 'symbol'), limit)
+            limitResolved = trades.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:

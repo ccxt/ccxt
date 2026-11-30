@@ -393,18 +393,16 @@ class whitebit(ccxt.async_support.whitebit):
         data = self.safe_list(params, 1, [])
         parsedTrades = self.parse_trades(data, market)
         # every re-subscribe replays the recent trades of the markets already subscribed
-        storedIds = {}
-        for i in range(0, len(stored)):
-            storedId = self.safe_string(stored[i], 'id')
-            if storedId is not None:
-                storedIds[storedId] = True
+        tradeIdPrefix = 'tradeId:' + symbol + ':'
         appended = 0
         for j in range(0, len(parsedTrades)):
-            trade = parsedTrades[j]
-            tradeId = self.safe_string(trade, 'id')
-            if (tradeId is not None) and self.safe_bool(storedIds, tradeId, False):
-                continue
-            stored.append(trade)
+            tradeId = self.safe_string(parsedTrades[j], 'id')
+            if tradeId is not None:
+                seenKey = tradeIdPrefix + tradeId
+                if self.safe_bool(self.options, seenKey, False):
+                    continue
+                self.options[seenKey] = True
+            stored.append(parsedTrades[j])
             appended = appended + 1
         if appended > 0:
             messageHash = 'trades:' + symbol
