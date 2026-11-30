@@ -13198,7 +13198,7 @@ function goOmitChainMapLocals (content: string): string {
     return content.split (/\n(?=func )/).map ((fn) => {
         // a declared map is a map at every write (the compiler checks them); only a second binding can shadow it
         const typed = (x: string) => ((fn.match (new RegExp ('\\bvar ' + x + '\\b|(?<![\\w.])' + x + '(?:, \\w+)* :=|(?<![\\w.])\\w+, ' + x + ' :=|[(,] ?' + x + ' [\\w*[\\]{}.]+[,)]|range ' + x + '\\b', 'g')) ?? []).length === 1)
-            && new RegExp ('\\bvar ' + x + ' map\\[string\\]any\\b|[(,] ?' + x + ' map\\[string\\]any[,)]').test (fn);
+            && new RegExp ('\\bvar ' + x + ' map\\[string\\]any\\b|[(,] ?' + x + ' map\\[string\\]any[,)]|(?<![\\w.])(?:\\w+, ){3}' + x + ' := this\\.HandleTriggerPricesAndParams\\(').test (fn);
         const omitOf = (r: string) => /^(?:ccxt\.)?this\.Omit\((\w+), /.exec (r)?.[1];
         for (let changed = true; changed;) {
             changed = false;
@@ -13226,6 +13226,8 @@ function goOmitChainMapLocalsSelfTest (ok: SelfTestOk): void {
     const keep = [ f ('\tvar a any = p\n\ta = this.Foo(p)\n\treturn MapTyped(a)\n'), f ('\tvar a any = q\n\treturn MapTyped(a)\n'), f ('\tvar a any = p\n\t_, a = this.H(p)\n\treturn MapTyped(a)\n'),
         f ('\tvar a any = p\n\tg(&a)\n\treturn MapTyped(a)\n'), f ('\tvar a any = p\n\tp := 1\n\treturn MapTyped(a)\n') ];
     keep.forEach ((b, i) => ok (goOmitChainMapLocals (b) === b, 'omit chain negative ' + i));
+    const slot = goMapTypedOfMapLocal (goOmitChainMapLocals (f ('\tt, _, _, q := this.HandleTriggerPricesAndParams(s, p)\n\tvar a any = this.Omit(q, []any{"x"})\n\treturn MapTyped(a)\n')));
+    ok (slot.includes ('var a map[string]any = this.OmitDict(q, []any{"x"})\n\treturn a\n'), 'omit of the trigger-prices params slot: ' + slot);
 }
 
 function goMapTypedOfMapLocalSelfTest (ok: SelfTestOk): void {
