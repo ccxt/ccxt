@@ -2781,7 +2781,8 @@ export default class polymarket extends Exchange {
         const significant = this.decimalToPrecision (price, ROUND, 5, SIGNIFICANT_DIGITS);
         const result = this.decimalToPrecision (significant, ROUND, precision['price'], TICK_SIZE);
         if (result === '0') {
-            throw new InvalidOrder (this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + this.numberToString (precision['price']));
+            const minPrecision: string = this.safeString (precision, 'price', '');
+            throw new InvalidOrder (this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + minPrecision);
         }
         return result;
     }
@@ -2796,7 +2797,8 @@ export default class polymarket extends Exchange {
         const significant = this.decimalToPrecision (amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         const result = this.decimalToPrecision (significant, TRUNCATE, precision['amount'], TICK_SIZE);
         if (result === '0') {
-            throw new InvalidOrder (this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + this.numberToString (precision['amount']));
+            const minPrecision: string = this.safeString (precision, 'amount', '');
+            throw new InvalidOrder (this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision);
         }
         return result;
     }
