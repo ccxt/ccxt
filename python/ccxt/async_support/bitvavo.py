@@ -14,6 +14,7 @@ from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import MarketClosed
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidAddress
 from ccxt.base.errors import InvalidOrder
@@ -234,35 +235,43 @@ class bitvavo(Exchange, ImplicitAPI):
                 },
             },
             'fees': {
+                # https://bitvavo.com/en/fees
                 'trading': {
                     'tierBased': True,
                     'percentage': True,
                     'taker': self.parse_number('0.0025'),
-                    'maker': self.parse_number('0.002'),
+                    'maker': self.parse_number('0.0015'),
                     'tiers': {
                         'taker': [
                             [self.parse_number('0'), self.parse_number('0.0025')],
                             [self.parse_number('100000'), self.parse_number('0.0020')],
-                            [self.parse_number('250000'), self.parse_number('0.0016')],
-                            [self.parse_number('500000'), self.parse_number('0.0012')],
-                            [self.parse_number('1000000'), self.parse_number('0.0010')],
-                            [self.parse_number('2500000'), self.parse_number('0.0008')],
-                            [self.parse_number('5000000'), self.parse_number('0.0006')],
-                            [self.parse_number('10000000'), self.parse_number('0.0005')],
+                            [self.parse_number('250000'), self.parse_number('0.0018')],
+                            [self.parse_number('500000'), self.parse_number('0.0016')],
+                            [self.parse_number('1000000'), self.parse_number('0.0014')],
+                            [self.parse_number('2500000'), self.parse_number('0.0012')],
+                            [self.parse_number('5000000'), self.parse_number('0.0010')],
+                            [self.parse_number('10000000'), self.parse_number('0.0008')],
                             [self.parse_number('25000000'), self.parse_number('0.0004')],
+                            [self.parse_number('100000000'), self.parse_number('0.0002')],
                         ],
                         'maker': [
                             [self.parse_number('0'), self.parse_number('0.0015')],
                             [self.parse_number('100000'), self.parse_number('0.0010')],
-                            [self.parse_number('250000'), self.parse_number('0.0008')],
-                            [self.parse_number('500000'), self.parse_number('0.0006')],
+                            [self.parse_number('250000'), self.parse_number('0.0009')],
+                            [self.parse_number('500000'), self.parse_number('0.0008')],
                             [self.parse_number('1000000'), self.parse_number('0.0005')],
-                            [self.parse_number('2500000'), self.parse_number('0.0004')],
-                            [self.parse_number('5000000'), self.parse_number('0.0004')],
-                            [self.parse_number('10000000'), self.parse_number('0.0003')],
-                            [self.parse_number('25000000'), self.parse_number('0.0003')],
+                            [self.parse_number('2500000'), self.parse_number('0.0003')],
+                            [self.parse_number('5000000'), self.parse_number('0.0001')],
+                            [self.parse_number('10000000'), self.parse_number('0')],
+                            [self.parse_number('25000000'), self.parse_number('0')],
+                            [self.parse_number('100000000'), self.parse_number('0')],
                         ],
                     },
+                },
+                'byCategory': {
+                    'B': {'maker': self.parse_number('0.0005'), 'taker': self.parse_number('0.0005')},
+                    'C': {'maker': self.parse_number('0.001'), 'taker': self.parse_number('0.001')},
+                    'D': {'maker': self.parse_number('0'), 'taker': self.parse_number('0.0001')},
                 },
             },
             'requiredCredentials': {
@@ -408,6 +417,7 @@ class bitvavo(Exchange, ImplicitAPI):
                     '412': InvalidAddress,  # {"errorCode":412,"error":"eth_address_invalid."}
                     '413': InvalidAddress,  # This address violates the whitelist.
                     '414': ExchangeError,  # You cannot withdraw assets within 2 minutes of logging in.
+                    '431': MarketClosed,  # {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
                 },
                 'broad': {
                     'start parameter is invalid': BadRequest,  # {"errorCode":205,"error":"start parameter is invalid."}
@@ -482,8 +492,10 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_markets(response)
 
-    def parse_markets(self, markets: object):
+    def parse_markets(self, markets: list):
         result = []
+        defaultFees = self.safe_dict(self.fees, 'trading', {})
+        feesByCategory = self.safe_dict(self.fees, 'byCategory', {})
         for i in range(0, len(markets)):
             market = self.safe_dict(markets, i)
             id = self.safe_string(market, 'market')
@@ -494,6 +506,8 @@ class bitvavo(Exchange, ImplicitAPI):
             if (base is None) or (quote is None):
                 continue
             status = self.safe_string(market, 'status')
+            feeCategory = self.safe_string(market, 'feeCategory')
+            fees = self.safe_dict(feesByCategory, feeCategory, defaultFees)
             result.append(self.safe_market_structure({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -518,8 +532,8 @@ class bitvavo(Exchange, ImplicitAPI):
                 'expiryDatetime': None,
                 'strike': None,
                 'optionType': None,
-                'taker': self.safe_number(self.fees['trading'], 'taker'),
-                'maker': self.safe_number(self.fees['trading'], 'maker'),
+                'taker': self.safe_number(fees, 'taker'),
+                'maker': self.safe_number(fees, 'maker'),
                 'precision': {
                     'amount': self.parse_number(self.parse_precision(self.safe_string(market, 'quantityDecimals'))),
                     'price': self.safe_number(market, 'tickSize'),
@@ -2576,4 +2590,4 @@ class bitvavo(Exchange, ImplicitAPI):
     def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
         if ('noMarket' in config) and not ('market' in params):
             return config['noMarket']
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_integer(config, 'cost', 1)

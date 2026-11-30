@@ -14,7 +14,6 @@ import (
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/common/math"
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
-	"github.com/vmihailenco/msgpack/v5"
 	"golang.org/x/crypto/sha3"
 
 	"github.com/elliottech/lighter-go/client"
@@ -74,8 +73,13 @@ type OrderHyperliquid struct {
 type OrderMessage struct {
 	Type     string             `json:"type" msgpack:"type"`
 	Orders   []OrderHyperliquid `json:"orders" msgpack:"orders"`
-	Grouping string             `json:"grouping" msgpack:"grouping"`
+	Grouping any                `json:"grouping" msgpack:"grouping"` // "na" | "normalTpsl" | "positionTpsl", or OrderPriorityGrouping
 	Builder  *Builder           `json:"builder" msgpack:"builder,omitempty"`
+}
+
+// order priority fee, sent in place of the grouping string: {"p": rate in units of 1e-8}
+type OrderPriorityGrouping struct {
+	P int `json:"p" msgpack:"p"`
 }
 
 type Builder struct {
@@ -213,6 +217,29 @@ type TwapCancelMessage struct {
 	T    int    `json:"t" msgpack:"t"`
 }
 
+// Actions that only carry their type (noop, claimRewards)
+
+type TypeOnlyMessage struct {
+	Type string `json:"type" msgpack:"type"`
+}
+
+// TrailingStop message
+
+type TrailingStopRetracement struct {
+	Pct *string `json:"pct" msgpack:"pct,omitempty"`
+	Px  *string `json:"px" msgpack:"px,omitempty"`
+}
+
+type TrailingStopMessage struct {
+	Type         string                  `json:"type" msgpack:"type"`
+	Asset        int                     `json:"asset" msgpack:"asset"`
+	IsBuy        bool                    `json:"isBuy" msgpack:"isBuy"`
+	Sz           string                  `json:"sz" msgpack:"sz"`
+	ReduceOnly   bool                    `json:"reduceOnly" msgpack:"reduceOnly"`
+	Retracement  TrailingStopRetracement `json:"retracement" msgpack:"retracement"`
+	ActivationPx *string                 `json:"activationPx" msgpack:"activationPx"` // nil is hashed as msgpack nil, not omitted
+}
+
 // ScheduleCancel message
 
 type ScheduleCancelMessage struct {
@@ -277,23 +304,11 @@ func ethEncodeStructuredData(primaryType string, domain apitypes.TypedDataDomain
 		Message:     messageData,
 	}
 
-	encodedDomain, err := typedData.HashStruct("EIP712Domain", domain.Map())
+	rawData, err := encodeTypedDataDigest(typedData)
 	if err != nil {
 		return "", err
 	}
-
-	encodedData, err := typedData.HashStruct(typedData.PrimaryType, typedData.Message)
-	if err != nil {
-		return "", err
-	}
-
-	domainHex := hexutil.Encode(encodedDomain) // comes with 0x, remove
-	domainHex = strings.TrimPrefix(domainHex, "0x")
-	dataHex := hexutil.Encode(encodedData)
-	dataHex = strings.TrimPrefix(dataHex, "0x")
-
-	encodedHex := "1901" + domainHex + dataHex
-	return encodedHex, nil
+	return hex.EncodeToString(rawData), nil
 }
 
 func (this *BaseExchange) EthEncodeStructuredData(domain2 any, messageTypes2 any, messageData2 any) []uint8 {
@@ -550,11 +565,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 	converted := ConvertInt64ToBigInt(dataObj)
 
 	if this.Id != "hyperliquid" {
-		p, err := msgpack.Marshal(converted)
-		if err != nil {
-			panic(err)
-		}
-		return p
+		return msgpackEncode(converted)
 	}
 
 	typeA := SafeString(converted, "type", "").(string)
@@ -567,13 +578,12 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 		if err != nil {
 			panic(err)
 		}
-
-		packed, err := msgpack.Marshal(orderMsg)
-
-		if err != nil {
-			panic(err)
+		// a JSON object decodes into a map with float64 numbers, the rate must be hashed as an integer
+		if priority, ok := orderMsg.Grouping.(map[string]any); ok {
+			orderMsg.Grouping = OrderPriorityGrouping{P: int(SafeInt(priority["p"]))}
 		}
-		return packed
+
+		return msgpackEncode(orderMsg)
 	case "cancel":
 		var cancelMsg CancelMessage
 
@@ -582,12 +592,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(cancelMsg)
-
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(cancelMsg)
 	case "withdraw3":
 		var withdrawMsg WithdrawMessage
 
@@ -596,11 +601,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(withdrawMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(withdrawMsg)
 	case "batchModify":
 		var editMsg EditOrderMessage
 
@@ -609,11 +610,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(editMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(editMsg)
 	case "subAccountTransfer":
 		var subAccountTransferMsg SubAccountTransferMessage
 
@@ -622,11 +619,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(subAccountTransferMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(subAccountTransferMsg)
 	case "createSubAccount":
 		var createSubAccountMsg CreateSubAccountMessage
 
@@ -635,11 +628,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(createSubAccountMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(createSubAccountMsg)
 	case "updateLeverage":
 		var leverageMsg UpdateLeverageMessage
 
@@ -648,11 +637,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(leverageMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(leverageMsg)
 	case "updateIsolatedMargin":
 		var isolatedMarginMsg UpdateIsolatedMarginMessage
 
@@ -661,11 +646,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(isolatedMarginMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(isolatedMarginMsg)
 	case "vaultTransfer":
 		var vaultTransferMsg VaultTransferMessage
 
@@ -674,11 +655,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(vaultTransferMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(vaultTransferMsg)
 	case "reserveRequestWeight":
 		var reserveRequestWeightMsg ReserveRequestWeightMessage
 
@@ -687,11 +664,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(reserveRequestWeightMsg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(reserveRequestWeightMsg)
 	case "setReferrer":
 		var msg SetReferrerMessage
 
@@ -700,11 +673,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	case "agentSetAbstraction":
 		var msg AgentSetAbstractionMessage
 
@@ -713,11 +682,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	case "twapOrder":
 		var msg TwapOrderMessage
 
@@ -726,11 +691,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	case "twapCancel":
 		var msg TwapCancelMessage
 
@@ -739,11 +700,25 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
+		return msgpackEncode(msg)
+	case "noop", "claimRewards":
+		var msg TypeOnlyMessage
+
+		err := decodeHyperliquidMessage(converted, &msg)
 		if err != nil {
 			panic(err)
 		}
-		return packed
+
+		return msgpackEncode(msg)
+	case "trailingStop":
+		var msg TrailingStopMessage
+
+		err := decodeHyperliquidMessage(converted, &msg)
+		if err != nil {
+			panic(err)
+		}
+
+		return msgpackEncode(msg)
 	case "scheduleCancel":
 		var msg ScheduleCancelMessage
 
@@ -752,11 +727,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	case "createVault":
 		var msg CreateVaultMessage
 
@@ -765,11 +736,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	case "subAccountSpotTransfer":
 		var msg SubAccountSpotTransferMessage
 
@@ -778,11 +745,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	case "cancelByCloid":
 		var msg CancelByCloidMessage
 
@@ -791,11 +754,7 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 			panic(err)
 		}
 
-		packed, err := msgpack.Marshal(msg)
-		if err != nil {
-			panic(err)
-		}
-		return packed
+		return msgpackEncode(msg)
 	}
 	return nil
 }
@@ -1440,6 +1399,10 @@ func BuildTypedDataFromJS(primaryType string, domain map[string]any, rawTypes ma
 
 // EncodeTypedData returns the EIP-712 digest "\x19\x01" + domainSeparator + hashStruct(message)
 func (this *BaseExchange) EncodeTypedData(td apitypes.TypedData) ([]byte, error) {
+	return encodeTypedDataDigest(td)
+}
+
+func encodeTypedDataDigest(td apitypes.TypedData) ([]byte, error) {
 	domainSeparator, err := td.HashStruct("EIP712Domain", td.Domain.Map())
 	if err != nil {
 		return []byte{}, err
@@ -1649,6 +1612,9 @@ func normalizeValue(types map[string][]apitypes.Type, typeName string, value any
 			return []any{}, nil
 		}
 
+		if strs, isStrings := value.([]string); isStrings {
+			value = StringSliceToList(strs)
+		}
 		arr, ok := value.([]any)
 		if !ok {
 			return nil, fmt.Errorf("expected array for %s", typeName)
