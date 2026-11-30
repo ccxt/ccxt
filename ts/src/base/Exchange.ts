@@ -5429,7 +5429,7 @@ export class BaseExchange {
         return arr[length - 1];
     }
 
-    addKeyInArrayItems (obj: Dict, keyName: any): Dict[] {
+    addKeyInArrayItems (obj: Dict, keyName: string): Dict[] {
         const result: Dict[] = [];
         const objDict: Dict = this.extend ({}, obj);
         const keys = Object.keys (objDict);
