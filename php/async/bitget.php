@@ -5730,10 +5730,10 @@ class bitget extends Exchange {
                 'currency' => $marketResolved['settle'],
             );
         }
-        $feeDetail = $this->safe_value($order, 'feeDetail');
         $category = $this->safe_string($order, 'category');
         $uta = ($category !== null);
         if ($uta) {
+            $feeDetail = $this->safe_value($order, 'feeDetail');
             $feeResult = $this->safe_dict($feeDetail, 0, array());
             $utaFee = $this->safe_string($feeResult, 'fee');
             $fee = array(
@@ -5741,8 +5741,9 @@ class bitget extends Exchange {
                 'currency' => $marketResolved['settle'],
             );
         } else {
-            if ($feeDetail !== null) {
-                $parsedFeeDetail = json_decode($feeDetail, $as_associative_array = true);
+            $feeDetailStr = $this->safe_string($order, 'feeDetail');
+            if ($feeDetailStr !== null) {
+                $parsedFeeDetail = json_decode($feeDetailStr, $as_associative_array = true);
                 $feeValues = is_array($parsedFeeDetail) ? array_values($parsedFeeDetail) : array();
                 $feeObject = null;
                 for ($i = 0; $i < count($feeValues); $i++) {
