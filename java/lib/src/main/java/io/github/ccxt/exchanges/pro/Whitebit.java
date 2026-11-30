@@ -499,12 +499,29 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit
         }
         List<Object> data = this.safeList(parameters, 1, new ArrayList<Object>(Arrays.asList()));
         List<Object> parsedTrades = this.parseTrades(data, market, null, null, new HashMap<String, Object>() {{}});
+        // every re-subscribe replays the recent trades of the markets already subscribed
+        String tradeIdPrefix = (("tradeId:" + symbol) + ":");
+        long appended = 0;
         for (var j = 0; j < parsedTrades.size(); j++)
         {
+            String tradeId = this.safeString((parsedTrades == null || j < 0 || j >= parsedTrades.size() ? null : parsedTrades.get(j)), "id");
+            if (!java.util.Objects.equals(tradeId, null))
+            {
+                String seenKey = (tradeIdPrefix + tradeId);
+                if (Boolean.TRUE.equals(this.safeBool(this.options, seenKey, false)))
+                {
+                    continue;
+                }
+                this.options.put(seenKey, true);
+            }
             stored.append((parsedTrades == null || j < 0 || j >= parsedTrades.size() ? null : parsedTrades.get(j)));
+            appended = (appended + 1L);
         }
-        String messageHash = ("trades:" + symbol);
-        client.resolve(stored, messageHash);
+        if ((appended > 0))
+        {
+            String messageHash = ("trades:" + symbol);
+            client.resolve(stored, messageHash);
+        }
     }
 
     /**

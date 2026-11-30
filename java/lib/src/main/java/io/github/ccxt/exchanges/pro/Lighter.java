@@ -766,7 +766,9 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
         if (java.util.Objects.equals(stored, null))
         {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
-            stored = new ArrayCache(((Number)limit).intValue());
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            stored = new ArrayCache.ArrayCacheBySymbolById(((Number)limit).intValue());
             this.trades.put(symbol, stored);
         }
         Integer dataLength = data.size();
@@ -804,12 +806,18 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> market = this.market(symbol);
+        String symbolValue = this.safeString(market, "symbol", "");
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "channel", ("trade/" + Lighter.this.safeString(market, "id", "")) );
         }};
-        String messageHash = this.getMessageHash("trade", this.safeString(market, "symbol"), null);
+        String messageHash = this.getMessageHash("trade", symbolValue, null);
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.subscribePublic(messageHash, this.extend(request, parameters))).join();
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
 
     }
 
