@@ -1318,7 +1318,6 @@ class bithumb extends Exchange {
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'fetchOHLCV', 'generation', 2);
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
         $data = array();
         if ($generation === 2) {
             list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
@@ -1354,18 +1353,18 @@ class bithumb extends Exchange {
                 $request['to'] = $this->ymdhms($toKst, ' ');
             }
             if ($timeframe === '1d') {
-                $response = $this->publicGetV1CandlesDays($this->extend($request, $requestParams));
+                $data = $this->publicGetV1CandlesDays($this->extend($request, $requestParams));
             } elseif ($timeframe === '1w') {
-                $response = $this->publicGetV1CandlesWeeks($this->extend($request, $requestParams));
+                $data = $this->publicGetV1CandlesWeeks($this->extend($request, $requestParams));
             } elseif ($timeframe === '1M') {
-                $response = $this->publicGetV1CandlesMonths($this->extend($request, $requestParams));
+                $data = $this->publicGetV1CandlesMonths($this->extend($request, $requestParams));
             } else {
                 $timeframeInteger = $this->safe_integer($this->timeframes, $timeframe);
                 if ($timeframeInteger === null) {
                     throw new BadRequest($this->id . ' fetchOHLCV() unsupported timeframe ' . $timeframe);
                 }
                 $request['unit'] = $timeframeInteger;
-                $response = $this->publicGetV1CandlesMinutesUnit($this->extend($request, $requestParams));
+                $data = $this->publicGetV1CandlesMinutesUnit($this->extend($request, $requestParams));
             }
             //
             //     [
@@ -1384,7 +1383,6 @@ class bithumb extends Exchange {
             //         },
             //     ]
             //
-            $data = $response;
         } else {
             $legacyTimeframes = array(
                 '1m' => '1m',
