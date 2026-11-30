@@ -5733,8 +5733,8 @@ const GO_UNIFIED_INT64_PARAMS: { [method: string]: number[] } = { 'setLeverage':
 GO_UNIFIED_INT64_PARAMS['futuresTransfer'] = [ 2 ];
 // decimalToPrecision's rounding mode is one of the integer constants (or a defaulted safeInteger read of an option)
 GO_UNIFIED_INT64_PARAMS['decimalToPrecision'] = [ 1 ];
-// hyperliquid prediction buildOutcomeSymbol's outcomeId is an integer outcome id
-GO_UNIFIED_INT64_PARAMS['buildOutcomeSymbol'] = [ 2 ];
+// hyperliquid prediction buildOutcomeSymbol's side (0 = YES, 1 = NO) and outcomeId are integers
+GO_UNIFIED_INT64_PARAMS['buildOutcomeSymbol'] = [ 1, 2 ];
 const GO_UNIFIED_FLOAT64_PARAMS: { [method: string]: number[] } = goGroupedTable ([
     [ [0], 'isRoundNumber' ],
     [ [1], 'createLimitBuyOrder createLimitBuyOrderWs createLimitSellOrder createLimitSellOrderWs createMarketBuyOrder createMarketBuyOrderWs'

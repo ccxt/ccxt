@@ -4383,11 +4383,8 @@ export default class bybit extends Exchange {
             throw new ArgumentsRequired (this.id + ' createOrder requires a price argument for limit orders');
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        let amountValue: Num = undefined;
-        if (Precise.stringGt (this.numberToString (amount), '0')) {
-            amountValue = amount;
-        }
-        const amountString = (amountValue !== undefined) ? this.getAmount (symbolValue, amountValue) : undefined;
+        const amountIsPositive: boolean = Precise.stringGt (this.numberToString (amount), '0');
+        const amountString = amountIsPositive ? this.getAmount (symbolValue, amount) : undefined;
         const priceString = (price !== undefined) ? this.getPrice (symbolValue, this.numberToString (price)) : undefined;
         if (endpointIsTradingStop) {
             if (hasStopLoss || hasTakeProfit || isTriggerOrder || (this.safeBool (market, 'spot', false))) {
@@ -4508,7 +4505,10 @@ export default class bybit extends Exchange {
                 if ((price === undefined) && (cost === undefined)) {
                     throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                 } else {
-                    const quoteAmount = Precise.stringMul (this.numberToString (amountValue), priceString);
+                    let quoteAmount: Str = undefined;
+                    if (amountIsPositive) {
+                        quoteAmount = Precise.stringMul (this.numberToString (amount), priceString);
+                    }
                     let costRequest: Str = quoteAmount;
                     if (cost !== undefined) {
                         costRequest = cost;
