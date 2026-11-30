@@ -41,9 +41,10 @@ public partial class upbit : ccxt.upbit
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.symbols;
-        if ((symbols != null))
+        IList<object> requestedSymbols = this.marketSymbols(symbols);
+        if ((requestedSymbols != null))
         {
-            symbolsNormalized = this.marketSymbols(symbols);
+            symbolsNormalized = requestedSymbols;
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         string? url = this.implodeParams(this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), new Dictionary<string, object>() {

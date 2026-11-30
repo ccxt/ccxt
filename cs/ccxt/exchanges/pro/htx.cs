@@ -996,7 +996,6 @@ public partial class htx : ccxt.htx
         IDictionary<string, object> market = null;
         string? messageHash = null;
         string? channel = null;
-        object trades = null;
         string? subType = this.safeString(parameters, "subType", this.safeString2(this.options, "subType", "defaultSubType", "linear"));
         if ((symbol != null))
         {
@@ -1044,7 +1043,7 @@ public partial class htx : ccxt.htx
         Dictionary<string, object> subscriptionParams = new Dictionary<string, object>() {
             { "isV5", isV5Linear },
         };
-        trades = await this.subscribePrivate<object>(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        ccxt.pro.ArrayCache trades = await this.subscribePrivate<ccxt.pro.ArrayCache>(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
         if ((trades == null))
         {
             throw new ArgumentsRequired ((this.id + " watchMyTrades() trades is required")) ;
@@ -1052,9 +1051,9 @@ public partial class htx : ccxt.htx
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, symbolResolved, limit);
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(trades), symbolResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
     public virtual List<object> getOrderChannelAndMessageHash(string? type, string? subType, IDictionary<string, object>? market = null, IDictionary<string, object>? parameters = null)

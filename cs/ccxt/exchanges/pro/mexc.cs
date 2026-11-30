@@ -1189,7 +1189,7 @@ public partial class mexc : ccxt.mexc
             Dictionary<string, object> parsedTrade = null;
             if ((this.safeBool(market, "spot", false) == true))
             {
-                parsedTrade = ccxt.BaseExchange.FromTrade(this.parseWsTrade((trades != null && j < trades.Count ? trades[j] : null), market));
+                parsedTrade = ccxt.BaseExchange.FromTrade(this.parseWsTrade(this.safeDict(trades, j), market));
             } else
             {
                 parsedTrade = ccxt.BaseExchange.FromTrade(this.parseTrade(this.safeDict(trades, j, new Dictionary<string, object>() {}), market));

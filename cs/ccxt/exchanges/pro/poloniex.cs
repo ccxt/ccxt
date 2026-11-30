@@ -1154,10 +1154,7 @@ public partial class poloniex : ccxt.poloniex
                         marketIds.Add(marketId);
                         continue;
                     }
-                    if (((previousOrder != null && previousOrder.ContainsKey("trades") ? previousOrder["trades"] : null) == null))
-                    {
-                        previousOrder["trades"] = new List<object>() {};
-                    }
+                    previousOrder["trades"] = this.safeList(previousOrder, "trades", new List<object>() {});
                     ((IList<object>)(previousOrder != null && previousOrder.ContainsKey("trades") ? previousOrder["trades"] : null)).Add(ccxt.BaseExchange.FromTrade(trade));
                     previousOrder["lastTradeTimestamp"] = trade.timestamp;
                     string? totalCost = "0";
@@ -1190,14 +1187,11 @@ public partial class poloniex : ccxt.poloniex
                             previousOrder["remaining"] = this.parseNumber(Precise.stringSub(previousOrderAmount, previousOrderFilled));
                         }
                     }
-                    if (((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null) == null))
-                    {
-                        previousOrder["fee"] = new Dictionary<string, object>() {
-                            { "rate", null },
-                            { "cost", 0 },
-                            { "currency", this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency") },
-                        };
-                    }
+                    previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {
+                        { "rate", null },
+                        { "cost", 0 },
+                        { "currency", this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency") },
+                    });
                     if (((this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost") != null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
                     {
                         string? stringOrderCost = this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost");

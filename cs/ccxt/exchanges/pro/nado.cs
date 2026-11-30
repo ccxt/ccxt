@@ -1173,7 +1173,7 @@ public partial class nado : ccxt.nado
         Dictionary<string, object> stream = new Dictionary<string, object>() {
             { "type", streamType },
         };
-        if ((market != null))
+        if ((this.safeString(market, "id") != null))
         {
             stream["product_id"] = this.parseToInt(this.safeString(market, "id"));
         }

@@ -878,10 +878,7 @@ public partial class krakenfutures : ccxt.krakenfutures
             } else
             {
                 ccxt.Trade trade = this.parseWsTrade(order);
-                if (((previousOrder != null && previousOrder.ContainsKey("trades") ? previousOrder["trades"] : null) == null))
-                {
-                    previousOrder["trades"] = new List<object>() {};
-                }
+                previousOrder["trades"] = this.safeList(previousOrder, "trades", new List<object>() {});
                 ((IList<object>)(previousOrder != null && previousOrder.ContainsKey("trades") ? previousOrder["trades"] : null)).Add(ccxt.BaseExchange.FromTrade(trade));
                 previousOrder["lastTradeTimestamp"] = trade.timestamp;
                 string? totalCost = "0";
@@ -905,14 +902,11 @@ public partial class krakenfutures : ccxt.krakenfutures
                 string? prevAmountString = this.safeString(previousOrder, "amount");
                 string? remaining = Precise.stringSub(prevAmountString, totalFilled);
                 previousOrder["remaining"] = remaining;
-                if (((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null) == null))
-                {
-                    previousOrder["fee"] = new Dictionary<string, object>() {
-                        { "rate", null },
-                        { "cost", "0" },
-                        { "currency", this.numberToString(this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency")) },
-                    };
-                }
+                previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {
+                    { "rate", null },
+                    { "cost", "0" },
+                    { "currency", this.numberToString(this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency")) },
+                });
                 IDictionary<string, object> previousFee = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {});
                 if (((this.safeString(previousFee, "cost") != null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
                 {
