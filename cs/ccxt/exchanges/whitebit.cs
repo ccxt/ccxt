@@ -5048,7 +5048,7 @@ public partial class whitebit : Exchange
                 IDictionary<string, object> errMsg = this.safeDict(response, "message", new Dictionary<string, object>() {});
                 List<object> errKeys = new List<object>(errMsg.Keys);
                 int errKeysLength = errKeys.Count;
-                string? errorInfo = body;
+                string? errorInfo = null;
                 if (errKeysLength > 0)
                 {
                     string? errorKey = this.safeString(errKeys, 0, "");
@@ -5056,7 +5056,13 @@ public partial class whitebit : Exchange
                     errorInfo = this.safeString(errorMessageArray, 0, body);
                 }
                 string feedback = ((this.id + " ") + body);
-                this.throwExactlyMatchedException(this.exceptionsExact, errorInfo, feedback);
+                if ((errorInfo != null))
+                {
+                    this.throwExactlyMatchedException(this.exceptionsExact, errorInfo, feedback);
+                } else
+                {
+                    this.throwExactlyMatchedException(this.exceptionsExact, body, feedback);
+                }
                 this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
                 throw new ExchangeError (feedback) ;
             }

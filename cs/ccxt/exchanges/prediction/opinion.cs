@@ -2469,7 +2469,8 @@ public partial class opinion : PredictionExchange
         {
             string? errmsg = this.safeString(response, "errmsg", "");
             string feedback = ((this.id + " ") + body);
-            this.throwExactlyMatchedException(this.exceptionsExact, this.numberToString(errno), feedback);
+            string? errnoStr = this.numberToString(errno);
+            this.throwExactlyMatchedException(this.exceptionsExact, errnoStr, feedback);
             this.throwBroadlyMatchedException(this.exceptionsBroad, errmsg, feedback);
             throw new ExchangeError (feedback) ;
         }

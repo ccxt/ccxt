@@ -2783,7 +2783,6 @@ public partial class htx : ccxt.htx
         //     }
         //
         string? status = this.safeString(message, "status");
-        IDictionary<string, object> wsExceptions = this.safeDict(this.exceptions, "ws", new Dictionary<string, object>() {});
         if (status == "error")
         {
             string? id = this.safeString(message, "id");
@@ -2798,7 +2797,7 @@ public partial class htx : ccxt.htx
                 string? errorCode = this.safeString(message, "err-code");
                 try
                 {
-                    this.throwExactlyMatchedException(this.safeDict(wsExceptions, "exact", new Dictionary<string, object>() {}), errorCode, this.json(message));
+                    this.throwExactlyMatchedException(this.exceptionsWsExact, errorCode, this.json(message));
                     throw new ExchangeError (this.json(message)) ;
                 } catch(Exception e)
                 {
