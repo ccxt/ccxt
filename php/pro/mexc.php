@@ -1164,7 +1164,7 @@ class mexc extends \ccxt\async\mexc {
         }
         for ($j = 0; $j < count($trades); $j++) {
             if ($this->safe_bool($market, 'spot', false)) {
-                $parsedTrade = $this->parse_ws_trade($trades[$j], $market);
+                $parsedTrade = $this->parse_ws_trade($this->safe_dict($trades, $j), $market);
             } else {
                 $parsedTrade = $this->parse_trade($this->safe_dict($trades, $j, array()), $market);
             }

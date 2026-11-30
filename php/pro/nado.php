@@ -1155,7 +1155,7 @@ class nado extends \ccxt\async\nado {
         $stream = array(
             'type' => $streamType,
         );
-        if ($market !== null) {
+        if ($this->safe_string($market, 'id') !== null) {
             $stream['product_id'] = $this->parse_to_int($this->safe_string($market, 'id'));
         }
         $request = array(

@@ -48,8 +48,9 @@ class upbit extends \ccxt\async\upbit {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->symbols;
-        if ($symbols !== null) {
-            $symbolsNormalized = $this->market_symbols($symbols);
+        $requestedSymbols = $this->market_symbols($symbols);
+        if ($requestedSymbols !== null) {
+            $symbolsNormalized = $requestedSymbols;
         }
         $marketIds = $this->market_ids($symbolsNormalized);
         $url = $this->implode_params($this->safe_string($this->urls['api'], 'ws'), array(

@@ -948,7 +948,6 @@ class htx extends \ccxt\async\htx {
         $market = null;
         $messageHash = null;
         $channel = null;
-        $trades = null;
         $subType = $this->safe_string($params, 'subType', $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear'));
         if ($symbol !== null) {
             $market = $this->market($symbol);

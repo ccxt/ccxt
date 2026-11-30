@@ -1136,9 +1136,7 @@ class poloniex extends \ccxt\async\poloniex {
                         $marketIds[] = $marketId;
                         continue;
                     }
-                    if ($previousOrder['trades'] === null) {
-                        $previousOrder['trades'] = array();
-                    }
+                    $previousOrder['trades'] = $this->safe_list($previousOrder, 'trades', array());
                     $previousOrder['trades'][] = $trade;
                     $previousOrder['lastTradeTimestamp'] = $this->safe_integer($trade, 'timestamp');
                     $totalCost = '0';
@@ -1167,13 +1165,11 @@ class poloniex extends \ccxt\async\poloniex {
                             $previousOrder['remaining'] = $this->parse_number(Precise::string_sub($previousOrderAmount, $previousOrderFilled));
                         }
                     }
-                    if ($previousOrder['fee'] === null) {
-                        $previousOrder['fee'] = array(
-                            'rate' => null,
-                            'cost' => 0,
-                            'currency' => $this->safe_string($trade['fee'], 'currency'),
-                        );
-                    }
+                    $previousOrder['fee'] = $this->safe_dict($previousOrder, 'fee', array(
+                        'rate' => null,
+                        'cost' => 0,
+                        'currency' => $this->safe_string($trade['fee'], 'currency'),
+                    ));
                     if (($this->safe_string($previousOrder['fee'], 'cost') !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
                         $stringOrderCost = $this->safe_string($previousOrder['fee'], 'cost');
                         $stringTradeCost = $this->number_to_string($this->safe_number($trade['fee'], 'cost'));

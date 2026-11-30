@@ -859,9 +859,7 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                 $client->resolve($orders, $messageHash . ':' . $symbol);
             } else {
                 $trade = $this->parse_ws_trade($order);
-                if ($previousOrder['trades'] === null) {
-                    $previousOrder['trades'] = array();
-                }
+                $previousOrder['trades'] = $this->safe_list($previousOrder, 'trades', array());
                 $previousOrder['trades'][] = $trade;
                 $previousOrder['lastTradeTimestamp'] = $this->safe_integer($trade, 'timestamp');
                 $totalCost = '0';
@@ -883,13 +881,11 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                 $prevAmountString = $this->safe_string($previousOrder, 'amount');
                 $remaining = Precise::string_sub($prevAmountString, $totalFilled);
                 $previousOrder['remaining'] = $remaining;
-                if ($previousOrder['fee'] === null) {
-                    $previousOrder['fee'] = array(
-                        'rate' => null,
-                        'cost' => '0',
-                        'currency' => $this->number_to_string($this->safe_string($trade['fee'], 'currency')),
-                    );
-                }
+                $previousOrder['fee'] = $this->safe_dict($previousOrder, 'fee', array(
+                    'rate' => null,
+                    'cost' => '0',
+                    'currency' => $this->number_to_string($this->safe_string($trade['fee'], 'currency')),
+                ));
                 $previousFee = $this->safe_dict($previousOrder, 'fee', array());
                 if (($this->safe_string($previousFee, 'cost') !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
                     $stringOrderCost = $this->number_to_string($previousFee['cost']);
