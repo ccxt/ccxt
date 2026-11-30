@@ -882,17 +882,15 @@ impl crate::exchange::DerivedExchange for Lbank {
             let mut sign: String = "".to_string();
             if (signatureMethod.as_deref() == Some("RSA")) {
                 let cacheSecretAsPem: bool = self.safe_bool_k_opt(&self.options, "cacheSecretAsPem", &[Value::Bool(true)]).unwrap_or(true);
+                let cachedPem: Option<String> = self.safe_string_k_opt(&self.options, "pem", &[]);
                 let mut pem: Value = Value::Null;
-                if cacheSecretAsPem {
-                    let cachedPem: Option<String> = self.safe_string_k_opt(&self.options, "pem", &[]);
-                    if (cachedPem.is_none()) {
-                        pem = self.convert_secret_to_pem(Value::from(self.encode(&self.secret))).map(Value::from).unwrap_or(Value::Null);
-                        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), pem.clone()); }
-                    }  else {
-                        pem = cachedPem.map(Value::from).unwrap_or(Value::Null);
-                    }
+                if cacheSecretAsPem && (cachedPem.is_some()) {
+                    pem = cachedPem.map(Value::from).unwrap_or(Value::Null);
                 }  else {
-                    pem = self.convert_secret_to_pem(Value::from(self.encode(&self.secret))).map(Value::from).unwrap_or(Value::Null);
+                    pem = self.convert_secret_to_pem((self.secret.clone()).as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
+                    if cacheSecretAsPem {
+                        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("pem".into(), pem.clone()); }
+                    }
                 }
                 sign = rsa(uppercaseHash.clone(), pem, Value::Str("sha256".into()));
             }  else if (signatureMethod.as_deref() == Some("HmacSHA256")) {
@@ -4211,9 +4209,10 @@ impl Lbank {
 
 
 
-    pub fn convert_secret_to_pem(&self, mut secret: Value) -> Option<String> {
-        let secretLength: Value = (match (&(get_array_length(&secret)), &(Value::Int(0))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null });
-        let mut fullLines: Option<i64> = self.parse_to_int((match ((secretLength).as_f64(), (Value::Int(64)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
+    pub fn convert_secret_to_pem(&self, secret: &str) -> Option<String> {
+        let secret: Value = secret.into();
+        let secretLength: i64 = (((secret.as_str().unwrap_or_default().to_string().chars().count() as i64)) - 0);
+        let mut fullLines: Option<i64> = self.parse_to_int(Value::Float(((secretLength as f64) / 64.0)));
         let mut pem: String = "-----BEGIN PRIVATE KEY-----\n".to_string(); // eslint-disable-line
         {
                         let mut i: i64 = 0;
@@ -4221,7 +4220,7 @@ impl Lbank {
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; matches!(fullLines, Some(__b) if (i as f64) <= (__b as f64)) } {
             let start: i64 = (i * 64);
             let end: i64 = (start + 64);
-            pem.push_str(&format!("{}{}", (match (&(self.secret.clone()), start, Some(end)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
+            pem.push_str(&format!("{}{}", (match (&(secret), start, Some(end)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
                 __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b, __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
                 Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i, __j) => if __i <= __j { Value::Array(__a[__i as usize..__j as usize].to_vec()) } else { Value::Array(vec![]) } } }, _ => Value::Null }), Value::Str("\n".into()))); // eslint-disable-line
         }
