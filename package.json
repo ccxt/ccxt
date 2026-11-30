@@ -327,7 +327,7 @@
     "as-table": "^1.0.55",
     "asciichart": "^1.5.25",
     "assert": "^2.0.0",
-    "ast-transpiler": "github:carlotestor/ast-transpiler#16ae2c9e1a2f074d1e7ca5db3a722116fbdf4f35",
+    "ast-transpiler": "github:carlotestor/ast-transpiler#aa764b07f6bbe6a4d92654c8cbd50e609d8047d1",
     "blessed": "^0.1.81",
     "clipboardy": "^5.0.0",
     "commander": "^14.0.1",
