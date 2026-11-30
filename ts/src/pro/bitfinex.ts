@@ -243,15 +243,7 @@ export default class bitfinex extends bitfinexRest {
         //   ]
         //
         const data = this.safeList (message, 1, []);
-        let ohlcvs: any[] = [];
         const first = this.safeList (data, 0);
-        if (first !== undefined) {
-            // snapshot
-            ohlcvs = data;
-        } else {
-            // update
-            ohlcvs = [ data ];
-        }
         const channel = this.safeString (subscription, 'channel', '');
         const key = this.safeString (subscription, 'key', '');
         const keyParts = key.split (':');
@@ -268,10 +260,16 @@ export default class bitfinex extends bitfinexRest {
             stored = new ArrayCacheByTimestamp (limit);
             this.ohlcvs[symbol][(timeframe as string)] = stored;
         }
-        const ohlcvsLength = ohlcvs.length;
-        for (let i = 0; i < ohlcvsLength; i++) {
-            const parsed = this.parseOHLCV (this.safeList (ohlcvs, ohlcvsLength - i - 1), market);
-            stored.append (parsed);
+        if (first !== undefined) {
+            // snapshot
+            const dataLength = data.length;
+            for (let i = 0; i < dataLength; i++) {
+                const parsed = this.parseOHLCV (this.safeList (data, dataLength - i - 1), market);
+                stored.append (parsed);
+            }
+        } else {
+            // update
+            stored.append (this.parseOHLCV (data, market));
         }
         client.resolve (stored, messageHash);
     }
@@ -924,15 +922,16 @@ export default class bitfinex extends bitfinexRest {
         //   ]
         //
         const updateType = this.safeString (message, 1);
-        let data: any[] = [];
-        if (updateType === 'ws') {
-            data = this.safeList (message, 2) as List;
-        } else {
-            data = [ this.safeList (message, 2) ];
-        }
+        const payload = this.safeList (message, 2, []);
+        const isSnapshot = (updateType === 'ws');
+        const snapshotLength = payload.length;
+        const balancesLength = isSnapshot ? snapshotLength : 1;
         const updatedTypes: Dict = {};
-        for (let i = 0; i < data.length; i++) {
-            const rawBalance = data[i];
+        for (let i = 0; i < balancesLength; i++) {
+            let rawBalance = this.safeList (message, 2, []);
+            if (isSnapshot) {
+                rawBalance = this.safeList (payload, i, []);
+            }
             const currencyId = this.safeString (rawBalance, 1);
             const code = this.safeCurrencyCode (currencyId);
             const balance = this.parseWsBalance (rawBalance);

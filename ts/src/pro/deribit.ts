@@ -933,11 +933,11 @@ export default class deribit extends deribitRest {
         const messageHashes: List = [];
         const isOHLCV = (channelName === 'chart.trades');
         const symbols = isOHLCV ? this.getListFromObjectValues (symbolsArray, 0) : symbolsArray;
-        this.marketSymbols (symbols, undefined, false);
+        const marketSymbols = this.marketSymbols (symbols, undefined, false);
         if (symbolsArray === undefined) {
             throw new ArgumentsRequired (this.id + ' watchMultipleWrapper() symbolsArray is required');
         }
-        for (let i = 0; i < symbolsArray.length; i++) {
+        for (let i = 0; i < marketSymbols.length; i++) {
             if (symbolsArray === undefined) {
                 throw new ArgumentsRequired (this.id + ' watchMultipleWrapper() symbolsArray is required');
             }
