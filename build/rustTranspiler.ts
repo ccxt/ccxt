@@ -5411,7 +5411,7 @@ function typePredictionPositionsList(content: string): string {
     return content.replace(/(= self\.parse_prediction_positions\([^;\n]*\))\.as_array\(\)\.cloned\(\)\.unwrap_or_default\(\);/g, '$1.into_iter().map(Value::Dict).collect();');
 }
 // filterByLimit / filterBy*SinceLimit / arraySlice always build a list (stubs `array_slice` returns a slice; the filters return `[]`, a slice, or filterByLimit's own list argument...
-const RUST_FILTER_LIST_FNS = [ 'filter_by_limit', 'filter_by_since_limit', 'filter_by_value_since_limit', 'filter_by_symbol_since_limit', 'filter_by_currency_since_limit', 'filter_by_symbols_since_limit', 'array_slice', 'filter_by', 'sort_by2', ].join('|');
+const RUST_FILTER_LIST_FNS = [ 'filter_by_limit', 'filter_by_since_limit', 'filter_by_value_since_limit', 'filter_by_symbol_since_limit', 'filter_by_currency_since_limit', 'filter_by_symbols_since_limit', 'array_slice', 'filter_by', 'sort_by2', 'sort', ].join('|');
 function typeFilterSliceLists(content: string): string {
     content = content.replace(new RegExp(String.raw`(\n {4}fn (${RUST_FILTER_LIST_FNS})\([^\n]*\) -> )Value( \{\n)([\s\S]*?)\n\n {4}Value::Null\n\}`, 'g'), (_m, sig, _n, open, body) => `${sig}crate::value::List${open}${body.replace(/\breturn Value::from\(vec!\[\]\);/g, 'return Default::default();').replace(/\breturn array;/g, 'return array.into_list();')}\n}`);
     const head = new RegExp(String.raw`\b(?:self(?:\.parent)?|exchange)\.(?:${RUST_FILTER_LIST_FNS})\(`, 'g');
@@ -5443,12 +5443,14 @@ const RUST_PARSE_LIST_FNS = [
     'fetch_raw_markets_list', 'fetch_raw_topics', 'fetch_raw_topics_by_queries', 'fetch_series_events', 'orders_to_trades', 'resolve_event_series_tickers', 'sbe_read_flags', 'fetch_events_by_query', 'custom_parse_bid_ask',
     'fetch_securities', 'separate_bids_or_asks', 'fetch_hip3_markets', 'get_v5_linear_channel_and_message_hash', 'fetch_raw_events_by_search', 'fetch_raw_events_list', 'fetch_settlement_history', 'fetch_my_settlement_history',
     'fetch_borrow_rate_history', 'parse_borrow_rate_history', 'fetch_orders_by_state', 'fetch_option_markets',
+    'parse_ledger', 'arrays_concat', 'fetch_ledger_entries_by_ids',
 ];
 // venue-declared members of the list above: typed only in a file whose own declaration passes the proof
 const RUST_VENUE_LIST_FNS = new Set(RUST_PARSE_LIST_FNS.slice(RUST_PARSE_LIST_FNS.indexOf('get_asset_history_rows')));
 // declared once, in a base tier: typed in every file
 for (const n of [ 'parse_prediction_trades', 'convert_trading_view_to_ohlcv' ]) RUST_VENUE_LIST_FNS.delete(n);
 RUST_VENUE_LIST_FNS.delete('parse_borrow_rate_history');
+for (const n of [ 'parse_ledger', 'arrays_concat' ]) RUST_VENUE_LIST_FNS.delete(n);
 function typeParseListReturns(content: string): string {
     const typed = new Set<string>();
     const failed = new Set<string>();

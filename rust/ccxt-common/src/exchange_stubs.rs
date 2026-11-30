@@ -3003,18 +3003,15 @@ impl Exchange {
             other => other,
         }
     }
-    pub fn sort(&self, v: Value, _optional_args: &[Value]) -> Value {
-        if let Value::Arr(a) = v {
-            let mut a = Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone());
-            a.sort_by(|x, y| {
-                let xs = crate::runtime::stringify_param(x);
-                let ys = crate::runtime::stringify_param(y);
-                xs.cmp(&ys)
-            });
-            Value::Array(a)
-        } else {
-            v
-        }
+    pub fn sort(&self, v: Value, _optional_args: &[Value]) -> crate::value::List {
+        let Value::Arr(a) = v else { return Default::default() };
+        let mut a = Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone());
+        a.sort_by(|x, y| {
+            let xs = crate::runtime::stringify_param(x);
+            let ys = crate::runtime::stringify_param(y);
+            xs.cmp(&ys)
+        });
+        Arc::new(a)
     }
     /// `roundTimeframe(timeframe, timestamp, direction)` — snap a
     /// timestamp to the timeframe boundary (down by default, up for

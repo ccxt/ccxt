@@ -1285,14 +1285,17 @@ export default class blockchaincom extends Exchange {
         let url = apiUrl + requestPath;
         const query = this.omit (params, this.extractParams (path));
         const isPrivate = (apiName === 'private');
+        const isPrivatePost = isPrivate && (method !== 'GET');
         const privateHeaders: Dict = {
             'X-API-Token': this.secret,
         };
+        if (isPrivatePost) {
+            privateHeaders['Content-Type'] = 'application/json';
+        }
         let requestHeaders: NullableDict = undefined;
         if (isPrivate) {
             requestHeaders = privateHeaders;
         }
-        const isPrivatePost = isPrivate && (method !== 'GET');
         let requestBody: Str = undefined;
         if (isPrivatePost) {
             requestBody = this.json (query);
@@ -1307,8 +1310,6 @@ export default class blockchaincom extends Exchange {
                 if (Object.keys (query).length > 0) {
                     url += '?' + this.urlencode (query);
                 }
-            } else {
-                privateHeaders['Content-Type'] = 'application/json';
             }
         }
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };

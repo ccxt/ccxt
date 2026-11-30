@@ -251,10 +251,6 @@ impl Value {
     pub fn into_list(self) -> List {
         if let Value::Arr(a) = self { a } else { Arc::new(Vec::new()) }
     }
-    /// The map an optional dict local holds, moved out of the box (`None` for anything but a dict).
-    pub fn into_opt_dict(self) -> Option<Dict> {
-        if let Value::Dict(m) = self { Some(m) } else { None }
-    }
     /// The list an optional list local holds, moved out of the box (`None` for anything but a list).
     pub fn into_opt_list(self) -> Option<List> {
         if let Value::Arr(a) = self { Some(a) } else { None }
@@ -3180,7 +3176,7 @@ mod omit_opt_dict_source_tests {
     fn none_passes_null_through() {
         let p: Option<Dict> = None;
         assert!(omit(&p, &["a"]).is_null());
-        assert!(omit(p, &["a"]).into_opt_dict().is_none());
+        assert!(!matches!(omit(p, &["a"]), Value::Dict(_)));
     }
     #[test]
     fn some_drops_keys_and_keeps_the_lent_map() {
@@ -3188,11 +3184,11 @@ mod omit_opt_dict_source_tests {
         m.insert("a".to_string(), Value::Int(1));
         m.insert("b".to_string(), Value::Int(2));
         let p: Option<Dict> = Some(Arc::new(m));
-        let out = omit(&p, &["a"]).into_opt_dict().expect("map");
+        let Value::Dict(out) = omit(&p, &["a"]) else { panic!("map") };
         assert!(out.get("a").is_none());
         assert!(matches!(out.get("b"), Some(Value::Int(2))));
         assert!(matches!(p.as_ref().and_then(|x| x.get("a")), Some(Value::Int(1))));
-        let moved = omit(p, Value::Str("b".into())).into_opt_dict().expect("map");
+        let Value::Dict(moved) = omit(p, Value::Str("b".into())) else { panic!("map") };
         assert!(moved.get("b").is_none() && moved.get("a").is_some());
     }
 }
