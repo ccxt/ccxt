@@ -831,7 +831,7 @@ export default class krakenfutures extends krakenfuturesRest {
                     };
                 }
                 const previousFee: Dict = this.safeDict (previousOrder, 'fee', {});
-                if ((previousFee['cost'] !== undefined) && (this.safeNumber (trade['fee'], 'cost') !== undefined)) {
+                if ((this.safeString (previousFee, 'cost') !== undefined) && (this.safeNumber (trade['fee'], 'cost') !== undefined)) {
                     const stringOrderCost = this.numberToString (previousFee['cost']);
                     const stringTradeCost = this.numberToString (this.safeNumber (trade['fee'], 'cost'));
                     previousFee['cost'] = Precise.stringAdd (stringOrderCost, stringTradeCost);
