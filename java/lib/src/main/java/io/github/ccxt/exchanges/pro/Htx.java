@@ -1074,7 +1074,6 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         Map<String, Object> market = null;
         String messageHash = null;
         String channel = null;
-        Object trades = null;
         String subType = this.safeString(parameters, "subType", this.safeString2(this.options, "subType", "defaultSubType", "linear"));
         if (!java.util.Objects.equals(symbol, null))
         {
@@ -1122,7 +1121,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         Map<String, Object> subscriptionParams = new HashMap<String, Object>() {{
             put( "isV5", isV5Linear );
         }};
-        trades = (this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams)).join();
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams)).join();
         if (java.util.Objects.equals(trades, null))
         {
             throw new ArgumentsRequired((this.id + " watchMyTrades() trades is required")) ;

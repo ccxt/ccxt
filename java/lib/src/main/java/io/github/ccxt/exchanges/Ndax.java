@@ -2739,9 +2739,9 @@ public class Ndax extends NdaxApi
         //     }
         //
         String depositInfoString = this.safeString(depositAddress, "DepositInfo", "[]");
-        Object depositInfo = io.github.ccxt.base.JsonHelper.deserialize(depositInfoString);
-        Integer depositInfoLength = (switch ((Object)(depositInfo)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; });
-        String lastString = this.safeString(depositInfo, (depositInfoLength - 1L), "");
+        List<Object> depositInfo = (List<Object>) io.github.ccxt.base.JsonHelper.deserialize(depositInfoString);
+        Integer depositInfoLength = depositInfo.size();
+        String lastString = this.safeString(depositInfo, (((long) depositInfoLength) - 1L), "");
         List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)lastString).split(java.util.regex.Pattern.quote("?memo="))));
         String address = this.safeString(parts, 0);
         String tag = this.safeString(parts, 1);

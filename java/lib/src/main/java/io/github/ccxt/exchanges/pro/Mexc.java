@@ -1274,7 +1274,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
             Map<String, Object> parsedTrade = null;
             if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
             {
-                parsedTrade = this.parseWsTrade((Map<String, Object>) ((trades == null || j < 0 || j >= trades.size() ? null : trades.get(j))), market);
+                parsedTrade = this.parseWsTrade((Map<String, Object>) (this.safeDict(trades, j, null)), market);
             } else
             {
                 parsedTrade = this.parseTrade(this.safeDict(trades, j, new HashMap<String, Object>() {{}}), market);

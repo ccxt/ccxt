@@ -989,10 +989,7 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
             } else
             {
                 Map<String, Object> trade = this.parseWsTrade(order, null);
-                if (java.util.Objects.equals(previousOrder.get("trades"), null))
-                {
-                    previousOrder.put("trades", new ArrayList<Object>(Arrays.asList()));
-                }
+                previousOrder.put("trades", this.safeList(previousOrder, "trades", new ArrayList<Object>(Arrays.asList())));
                 ((List<Object>)previousOrder.get("trades")).add(trade);
                 previousOrder.put("lastTradeTimestamp", this.safeInteger(trade, "timestamp"));
                 String totalCost = "0";
@@ -1016,14 +1013,11 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
                 String prevAmountString = this.safeString(previousOrder, "amount");
                 String remaining = Precise.stringSub(prevAmountString, totalFilled);
                 previousOrder.put("remaining", remaining);
-                if (java.util.Objects.equals(previousOrder.get("fee"), null))
-                {
-                    previousOrder.put("fee", new HashMap<String, Object>() {{
+                previousOrder.put("fee", this.safeDict(previousOrder, "fee", new HashMap<String, Object>() {{
     put( "rate", null );
     put( "cost", "0" );
     put( "currency", Krakenfutures.this.numberToString(Krakenfutures.this.safeString(trade.get("fee"), "currency")) );
-}});
-                }
+}}));
                 Map<String, Object> previousFee = this.safeDict(previousOrder, "fee", new HashMap<String, Object>() {{}});
                 if ((!java.util.Objects.equals(this.safeString(previousFee, "cost"), null)) && (!java.util.Objects.equals(this.safeNumber(trade.get("fee"), "cost", null), null)))
                 {

@@ -72,9 +72,10 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         List<String> symbolsNormalized = this.symbols;
-        if (!java.util.Objects.equals(symbols, null))
+        List<String> requestedSymbols = this.marketSymbols(symbols, null, true, false, false);
+        if (!java.util.Objects.equals(requestedSymbols, null))
         {
-            symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+            symbolsNormalized = requestedSymbols;
         }
         List<String> marketIds = this.marketIds(symbolsNormalized);
         String url = (String) this.implodeParams(this.safeString(this.urls.get("api"), "ws"), new HashMap<String, Object>() {{

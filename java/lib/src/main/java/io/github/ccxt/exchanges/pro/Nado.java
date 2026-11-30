@@ -1380,7 +1380,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         Map<String, Object> stream = new HashMap<String, Object>() {{
             put( "type", streamType );
         }};
-        if (!java.util.Objects.equals(market, null))
+        if (!java.util.Objects.equals(this.safeString(market, "id"), null))
         {
             stream.put("product_id", this.parseToInt(this.safeString(market, "id")));
         }
@@ -1390,9 +1390,10 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             put( "id", Nado.this.requestId() );
         }};
         String subscribeHash = ("subscribe:" + this.json(request.get("stream")));
-        Map<String, Object> subscription = new HashMap<String, Object>();
-        subscription.put("streamType", streamType);
-        subscription.put("symbol", this.safeString(market, "symbol"));
+        Map<String, Object> subscription = new HashMap<String, Object>() {{
+            put( "streamType", streamType );
+            put( "symbol", Nado.this.safeString(market, "symbol") );
+        }};
         Client client = this.client(url);
         boolean clientSubscription = (this.safeValue(client.subscriptions, subscribeHash)) != null;
         if (!clientSubscription)

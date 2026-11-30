@@ -1302,10 +1302,7 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
                         marketIds.add(marketId);
                         continue;
                     }
-                    if (java.util.Objects.equals(previousOrder.get("trades"), null))
-                    {
-                        previousOrder.put("trades", new ArrayList<Object>(Arrays.asList()));
-                    }
+                    previousOrder.put("trades", this.safeList(previousOrder, "trades", new ArrayList<Object>(Arrays.asList())));
                     ((List<Object>)previousOrder.get("trades")).add(trade);
                     previousOrder.put("lastTradeTimestamp", this.safeInteger(trade, "timestamp"));
                     String totalCost = "0";
@@ -1338,14 +1335,11 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
                             previousOrder.put("remaining", this.parseNumber(Precise.stringSub(previousOrderAmount, previousOrderFilled)));
                         }
                     }
-                    if (java.util.Objects.equals(previousOrder.get("fee"), null))
-                    {
-                        previousOrder.put("fee", new HashMap<String, Object>() {{
+                    previousOrder.put("fee", this.safeDict(previousOrder, "fee", new HashMap<String, Object>() {{
     put( "rate", null );
     put( "cost", 0 );
     put( "currency", Poloniex.this.safeString(trade.get("fee"), "currency") );
-}});
-                    }
+}}));
                     if ((!java.util.Objects.equals(this.safeString(previousOrder.get("fee"), "cost"), null)) && (!java.util.Objects.equals(this.safeNumber(trade.get("fee"), "cost", null), null)))
                     {
                         String stringOrderCost = this.safeString(previousOrder.get("fee"), "cost");
