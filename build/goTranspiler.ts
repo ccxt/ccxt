@@ -5674,6 +5674,7 @@ const GO_UNIFIED_SLICE_PARAMS: { [method: string]: { [index: number]: string } }
 const GO_WRAPPER_SLICE_CONVERSIONS: { [tsType: string]: string } = { 'OrderRequest[]': 'ConvertOrderRequestListToArray', 'CancellationRequest[]': 'ConvertCancellationRequestListToArray', 'string[][]': 'ConvertStringMatrixToArray', 'string[]': 'StringSliceToList' };
 const GO_UNCALLED_STRING_PARAMS: { [method: string]: number[] } = { 'bingx.getOrderBookLimitByMarketType': [ 0 ], 'hitbtc.convertCurrencyNetwork': [ 2, 3 ], 'hyperliquid.resolveOutcomeInput': [ 0 ],
     'interactivebrokers.createTestOrder': [ 1, 2 ],
+    'woo.defaultNetworkCodeForCurrency': [ 0 ], 'hyperliquid.spotSend': [ 0 ],
 };
 const GO_STRING_POINTER_TUPLE_CALLS: string[] = [ 'handleMarketTypeAndParams' ];
 const GO_GUARDED_STRING_TUPLE_CALLS: string[] = [ 'handleSubTypeAndParams', 'handleMarginModeAndParams', 'handleOptionStringAndParams', 'handleOptionStringAndParams2', 'getInstType' ];
@@ -10365,7 +10366,8 @@ class NewTranspiler {
                 "unifiedNullableInt64Params": { "intToRlpHex": [ 0 ], "ymdhms": [ 0 ], "yyyymmdd": [ 0 ], "yymmdd": [ 0 ], "ymd": [ 0 ] },
                 // PredictionExchange Str params and BaseExchange.cleanUnsubscription/market/symbol/*ToPrecision: callers pass *string or addressable string
                 "unifiedNullableStringParams": { "shortenSlug": [ 0 ], "slugToMarketSymbol": [ 0, 1 ], "slugToOutcomeSymbol": [ 0, 1, 2 ], "loadOutcome": [ 0 ], "cleanUnsubscription": [ 1 ], "market": [ 0 ], "symbol": [ 0 ], "costToPrecision": [ 0 ], "priceToPrecision": [ 0 ], "amountToPrecision": [ 0 ], "feeToPrecision": [ 0 ], "findBroadlyMatchedKey": [ 1 ], "throwBroadlyMatchedException": [ 1 ], "safeCurrencyCode": [ 0 ], "okx.subscribe": [ 3 ], "parsePrecision": [ 0 ],
-                    "outcome": [ 0 ], "hasOutcome": [ 0 ], "safeOutcome": [ 0 ], "safeOutcomeSymbol": [ 0 ], "amountToPredictionPrecision": [ 0 ], "priceToPredictionPrecision": [ 0 ], "costToPredictionPrecision": [ 0 ] },
+                    "outcome": [ 0 ], "hasOutcome": [ 0 ], "safeOutcome": [ 0 ], "safeOutcomeSymbol": [ 0 ], "amountToPredictionPrecision": [ 0 ], "priceToPredictionPrecision": [ 0 ], "costToPredictionPrecision": [ 0 ],
+                    "currency": [ 0 ] },
                 // Prediction-tier only required string/float64 params (separate from BaseExchange)
                 "predictionUnifiedStringParams": { "watchTrades": [ 0 ] },
                 "predictionUnifiedFloat64Params": { "createOrder": [ 3 ] },
@@ -12183,6 +12185,8 @@ func (this *${className}) Init(userConfig map[string]any) {
             GO_TEST_ANY_RECEIVE_REGEX,
             // SafeBool* return `*bool`: an `any` local capturing the call must hold the plain value (test code compares it to bool constants)
             [/(var \w+ any = )(exchange\.Safe(?:Bool|String(?:Lower|Upper)?|Integer(?:Product)?|Timestamp|Float|Number)(?:2|N)?\((?:[^()]|\([^()]*\))*\))/g, '$1DerefScalar($2)'],
+            // currency (code: Str) takes the nullable string like market (symbol: Str)
+            [/exchange\.Currency\((?!SafeStringPtr\()([^)]+)\)/g, 'exchange.Currency(SafeStringPtr($1))'],
         ];
     }
 

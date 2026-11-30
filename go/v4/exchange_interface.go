@@ -202,7 +202,7 @@ type IBaseExchange interface {
 	SetSocksProxy(proxyUrl any)
 	SignInAsync(optionalArgs ...any) <-chan AsyncResult[any]
 	Market(symbol *string) map[string]any
-	Currency(code any) map[string]any
+	Currency(code *string) map[string]any
 	GetMarket(symbol string) MarketInterface
 	GetMarketsList() []MarketInterface
 	GetCurrency(currencyId string) Currency
@@ -337,7 +337,7 @@ type ICoreExchange interface {
 	FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OpenInterest]
 	FetchOrderBooksAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OrderBook]
 	FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction]
-	Currency(code any) map[string]any
+	Currency(code *string) map[string]any
 	ParseDate(datetime2 any) any
 	RoundTimeframe(timeframe any, timestamp any, direction ...any) any
 	Extend(aa any, bb ...any) map[string]any

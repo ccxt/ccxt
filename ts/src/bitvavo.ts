@@ -1536,7 +1536,7 @@ export default class bitvavo extends Exchange {
                 cost = this.safeNumber (paramsOmitted, 'cost');
             }
             if (cost !== undefined) {
-                const precision = this.safeNumber (this.currency (market['quote']), 'precision');
+                const precision = this.safeNumber (this.currency (this.safeString (market, 'quote')), 'precision');
                 request['amountQuote'] = this.decimalToPrecision (cost, TRUNCATE, precision, this.precisionMode);
             } else {
                 request['amount'] = this.amountToPrecision (symbol, amount);
