@@ -2787,7 +2787,7 @@ impl Dydx {
         }
         let mut rows: crate::value::List = std::sync::Arc::new(Vec::new());
         rows = self.fetch_transactions_helper("fetchLedger", code.as_str(), since, limit, &[self.omit(params, Value::Str("methodName".into()), &[])]).await;
-        return self.parse_ledger(&rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

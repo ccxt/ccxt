@@ -1824,10 +1824,10 @@ impl Okx {
             m
         });
         let url: Option<String> = self.get_url(Value::Str("candle".into()), &[&Value::Str("public".into())]);
-        let symboltimeframecandlesVariable = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await;
-        let symbol: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(0));
-        let timeframe: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(1));
-        let mut candles: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(2));
+        let symboltimeframecandlesVariable: Vec<Value> = self.watch_multiple(url.as_deref(), &messageHashes, Value::Map(request), &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
+        let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
+        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut candles: Value = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_str(), limit);

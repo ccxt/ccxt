@@ -1191,7 +1191,7 @@ impl Bitso {
         //
         let payload: crate::value::List = self.safe_list_k_t(&response, "payload");
         let currency: crate::types::Currency = self.safe_currency(code.as_str(), &[]);
-        return self.parse_ledger(&payload, Some(&currency), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&payload, Some(&currency), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

@@ -4367,13 +4367,13 @@ impl Predictfun {
             return Value::from(result);
         }
         let cached: Value = Value::from(&self.exchange.outcomes);
-        let handles: Vec<Value> = Value::Array(cached.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let handles: Vec<&str> = cached.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         let handlesLength: i64 = handles.len() as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_30: bool = true;
             while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < handlesLength } {
-            let outcomeObj: Value = get_value(&cached, &handles.get(i as usize).cloned().unwrap_or(Value::Null));
+            let outcomeObj: Value = (if let (Some(__m), Some(__k)) = (cached.as_map(), handles.get(i as usize).copied()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let info: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
             if (self.safe_string_k(&info, "marketId", &[]).as_str() == marketId) {
                 result.push(outcomeObj);

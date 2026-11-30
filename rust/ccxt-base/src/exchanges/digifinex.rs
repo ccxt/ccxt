@@ -4630,7 +4630,7 @@ impl Digifinex {
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             ledger = self.safe_list_k_or_o(&data, "finance", Value::from(vec![]));
         }
-        return self.parse_ledger(&ledger, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&ledger, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

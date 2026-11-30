@@ -456,16 +456,8 @@ impl Bitfinex {
         //       ]
         //   ]
         //
-        let data: Value = self.safe_list(message, Value::Int(1), &[Value::from(vec![])]);
-        let mut ohlcvs: crate::value::List = std::sync::Arc::new(Vec::new());
+        let data: crate::value::List = self.safe_list_t(message, Value::Int(1));
         let first: Option<crate::value::List> = self.safe_list_o(&data, Value::Int(0));
-        if (first.is_some()) {
-            // snapshot
-            ohlcvs = data.into_list();
-        }  else {
-            // update
-            ohlcvs = std::sync::Arc::new(vec![data]);
-        }
         let channel: String = (match subscription.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         let key: String = (match subscription.get("key") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         let keyParts: crate::value::List = crate::value::List::new(key.split(":").map(Value::from).collect());
@@ -482,14 +474,20 @@ impl Bitfinex {
             stored = Some(ArrayCacheByTimestamp::new(Value::from(limit)));
             CacheShelves::put2(&mut self.ohlcvs, &symbol, &timeframe, stored.clone());
         }
-        let ohlcvsLength: i64 = ohlcvs.len() as i64;
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < ohlcvsLength } {
-            let parsed: crate::value::List = self.parse_ohlcv(self.safe_list(&ohlcvs, Value::Int((((ohlcvsLength - i)) - 1)), &[]), Some(&market));
-            stored.append(Value::Arr(parsed));
-        }
+        if (first.is_some()) {
+            // snapshot
+            let dataLength: i64 = data.len() as i64;
+            {
+                                let mut i: i64 = 0;
+                let mut __for_first_0: bool = true;
+                while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < dataLength } {
+                let parsed: crate::value::List = self.parse_ohlcv(self.safe_list(&data, Value::Int((((dataLength - i)) - 1)), &[]), Some(&market));
+                stored.append(Value::Arr(parsed));
+            }
+            }
+        }  else {
+            // update
+            stored.append(Value::Arr(self.parse_ohlcv(Value::Arr(data), Some(&market))));
         }
         client.resolve(Value::from(&stored), messageHash.as_str());
 }
@@ -1273,12 +1271,10 @@ impl Bitfinex {
         //   ]
         //
         let updateType: Option<String> = self.safe_string_opt(&message, Value::Int(1), &[]);
-        let mut data: Value = Value::from(vec![]);
-        if (updateType.as_deref() == Some("ws")) {
-            data = self.safe_list(&message, Value::Int(2), &[]);
-        }  else {
-            data = Value::from(vec![self.safe_list(&message, Value::Int(2), &[])]);
-        }
+        let payload: crate::value::List = self.safe_list_t(&message, Value::Int(2));
+        let isSnapshot: bool = updateType.as_deref() == Some("ws");
+        let snapshotLength: i64 = payload.len() as i64;
+        let balancesLength: Value = (if isSnapshot { Value::from(snapshotLength) } else { Value::Int(1) });
         let mut updatedTypes: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1286,11 +1282,14 @@ impl Bitfinex {
         {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
-            while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (data.len() as i64) } {
-            let rawBalance: Value = data.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+            while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < balancesLength.as_f64().unwrap_or(f64::NAN) } {
+            let mut rawBalance: Option<crate::value::List> = self.safe_list_or_o(&message, Value::Int(2), Value::from(vec![]));
+            if isSnapshot {
+                rawBalance = self.safe_list_or_o(&payload, Value::Int(i), Value::from(vec![]));
+            }
             let currencyId: Option<String> = self.safe_string_opt(&rawBalance, Value::Int(1), &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-            let balance: Value = Value::Dict(self.parse_ws_balance(rawBalance.clone()));
+            let balance: Value = Value::Dict(self.parse_ws_balance(&rawBalance));
             let balanceType: Option<String> = self.safe_string_opt(&rawBalance, Value::Int(0), &[]);
             let mut oldBalance: indexmap::IndexMap<String, Value> = self.balance.get(balanceType.as_deref().unwrap_or("null")).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
                 let m = indexmap::IndexMap::new();
@@ -1316,7 +1315,8 @@ impl Bitfinex {
         }
 }
 
-    pub fn parse_ws_balance(&self, mut balance: Value) -> crate::value::Dict {
+    pub fn parse_ws_balance(&self, balance: impl Into<crate::Value>) -> crate::value::Dict {
+        let mut balance: Value = balance.into();
         let __balance_empty = Vec::new();
         let balance = balance.as_array().unwrap_or(&__balance_empty);
         //

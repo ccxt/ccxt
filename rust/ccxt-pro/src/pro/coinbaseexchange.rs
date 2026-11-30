@@ -268,14 +268,15 @@ impl Coinbaseexchange {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: Option<crate::types::Market> = None;
-        let mut messageHash: Option<String> = messageHashStart.map(str::to_owned);
+        let mut messageHashEnd: String = "".to_string();
         let mut productIds: Vec<Value> = Vec::new();
         if (symbol.is_some()) {
             market = Some(match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            messageHash = Some(format!("{}{}", messageHash.as_deref().unwrap_or("null"), format!("{}{}", ":", marketId)));
+            messageHashEnd = format!("{}{}", ":", marketId);
             productIds.push(Value::from(marketId));
         }
+        let messageHash: String = format!("{}{}", Value::from(messageHashStart), messageHashEnd);
         let mut url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         if (url.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " urls.api.ws is not set")));
@@ -292,7 +293,7 @@ impl Coinbaseexchange {
             m
         });
         let request: crate::value::Dict = self.extend_t(Value::Map(subscribe), &[params]);
-        return self.watch(url.as_deref(), (&messageHash).as_deref(), &request, (&messageHash).as_deref(), Value::Null).await;
+        return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
 
     Value::Null
 }

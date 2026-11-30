@@ -1851,8 +1851,10 @@ impl Polymarket {
         });
         firstPageRequest = self.extend_t(firstPageRequest, &[&baseRequest]);
         let firstPageResponse: Option<crate::value::List> = self.gamma_public_get_events(&[&Value::Dict(firstPageRequest)]).await;
-        let firstPageIsArray: bool = firstPageResponse.is_some();
-        let firstPage: crate::value::List = (if (firstPageIsArray) { firstPageResponse.unwrap_or_default() } else { Default::default() });
+        let mut firstPage: crate::value::List = std::sync::Arc::new(Vec::new());
+        if (firstPageResponse.is_some()) {
+            firstPage = firstPageResponse.unwrap_or_default();
+        }
         let firstPageLength: i64 = firstPage.len() as i64;
         let mut allRawEvents: Vec<Value> = Vec::new();
         {

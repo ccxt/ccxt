@@ -4486,7 +4486,7 @@ impl Woofipro {
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
         }
-        return self.parse_ledger(&rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit), &Value::Dict(params)]);
+        return Value::Arr(self.parse_ledger(&rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit), &Value::Dict(params)]));
         Value::Null
         }).await?))
     }

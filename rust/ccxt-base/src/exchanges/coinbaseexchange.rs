@@ -2927,7 +2927,7 @@ impl Coinbaseexchange {
             })]));
         }
         }
-        return self.parse_ledger(Value::from(entriesWithCurrency), Some(&currency), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(Value::from(entriesWithCurrency), Some(&currency), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

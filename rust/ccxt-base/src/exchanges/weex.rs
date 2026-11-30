@@ -4945,7 +4945,7 @@ impl Weex {
             let __ws_arg_35 = self.extend(requestUntil, &[&paramsUntil]);
             let contractResponse: crate::value::Dict = self.contract_private_post_capi_v3_account_income(&[&__ws_arg_35]).await.unwrap_or_default();
             let contractItems: crate::value::List = self.safe_list_k_t(&contractResponse, "items");
-            return self.parse_ledger(&contractItems, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+            return Value::Arr(self.parse_ledger(&contractItems, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }  else if (accountType.as_deref() == Some("funding")) {
             if (since.is_some()) {
                 request.insert("startTime".into(), Value::from(since));
@@ -4959,7 +4959,7 @@ impl Weex {
             let __ws_arg_36 = self.extend(requestUntil, &[&paramsUntil]);
             let fundingResponse: crate::value::Dict = self.private_post_api_v3_account_funding_bills(&[&__ws_arg_36]).await.unwrap_or_default();
             let fundingItems: crate::value::List = self.safe_list_k_t(&fundingResponse, "items");
-            return self.parse_ledger(&fundingItems, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+            return Value::Arr(self.parse_ledger(&fundingItems, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }  else {
             if (since.is_some()) {
                 request.insert("after".into(), Value::from(since));
@@ -4973,7 +4973,7 @@ impl Weex {
             let __ws_arg_37 = self.extend(requestUntil, &[&paramsUntil]);
             let billsResponse: crate::value::List = self.private_post_api_v3_account_bills(&[&__ws_arg_37]).await.unwrap_or_default();
             let billsItems: crate::value::List = self.to_array_t(&billsResponse);
-            return self.parse_ledger(&billsItems, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+            return Value::Arr(self.parse_ledger(&billsItems, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }
         Value::Null
         }).await?))

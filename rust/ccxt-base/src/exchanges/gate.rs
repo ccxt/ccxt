@@ -5226,7 +5226,7 @@ if _try_result.is_err() {
         }
         }
         let results: Value = Value::Arr(promise_all(&Value::from(rawPromises)).await);
-        return self.arrays_concat(results);
+        return Value::Arr(self.arrays_concat(results));
         Value::Null
         }).await?))
     }
@@ -7208,7 +7208,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (data.len() as i64) } {
-            let entry: Value = get_value(&data, &Value::Int(i));
+            let entry: Value = data.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             if isolated {
                 let base: crate::value::Dict = self.safe_dict_k_t(&entry, "base");
                 let quote: crate::value::Dict = self.safe_dict_k_t(&entry, "quote");
@@ -10696,7 +10696,7 @@ if _try_result.is_err() {
             let __ws_arg_106 = self.extend(requestUntil, &[&paramsUntil]);
             response = self.private_options_get_account_book(&[&__ws_arg_106]).await;
         }
-        return self.parse_ledger(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

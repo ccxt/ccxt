@@ -2755,7 +2755,7 @@ impl Foxbit {
         let __ws_arg_17 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v3_private_get_accounts_symbol_transactions(&[&__ws_arg_17]).await.unwrap_or_default();
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_ledger(&data, Some(&currency), &[&Value::from(since), &limit]);
+        return Value::Arr(self.parse_ledger(&data, Some(&currency), &[&Value::from(since), &limit]));
         Value::Null
         }).await?))
     }

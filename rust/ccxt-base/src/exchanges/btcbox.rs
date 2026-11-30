@@ -738,19 +738,23 @@ impl Btcbox {
         let response2: Value = response1response2Variable.get(1).cloned().unwrap_or(Value::Null);
         //
         let result2Data: crate::value::Dict = self.safe_dict_k_t(response2, "data");
-        let marketIds: Vec<&str> = response1.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let tickersById: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[response1]);
+        let marketIds: Vec<Value> = Value::Array(tickersById.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let mut markets: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (marketIds.len() as i64) } {
-            let marketId: Option<&str> = marketIds.get(i as usize).copied();
+            let marketId: Option<&str> = marketIds.get(i as usize).and_then(Value::as_str);
             let symbolParts: crate::value::List = crate::value::List::new(if let Some(__s) = marketId.as_deref() { __s.split("_").map(Value::from).collect() } else { Vec::new() });
             let baseCurr: String = self.safe_string(&symbolParts, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let quote: String = self.safe_string(&symbolParts, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let quoteId: String = quote.to_lowercase();
             let id: String = baseCurr.to_lowercase();
-            let res: indexmap::IndexMap<String, Value> = self.safe_dict(&response1, Value::from(marketId.as_deref()), &[Value::Map({
+            let res: indexmap::IndexMap<String, Value> = self.safe_dict(&tickersById, Value::from(marketId.as_deref()), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();

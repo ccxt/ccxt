@@ -674,17 +674,6 @@ pub trait ExchangeBase:
     Value::Null
 }
 
-    fn store_by_key(&self, mut dict: Value, mut key: Value, mut value: Value) {
-        /*
-         * @ignore
-         * @method
-         * @description store value under key if key is defined (no-op on undefined)
-         */
-        if (key != Value::Null) {
-            if let Value::Dict(__d) = &mut dict { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&key), value); }
-        }
-}
-
     fn handle_deltas(&self, mut bookside: crate::pro::order_book::Side, deltas: &[crate::Value]) {
         {
                         let mut i: i64 = 0;
@@ -737,7 +726,7 @@ pub trait ExchangeBase:
     Value::Null
 }
 
-    fn arrays_concat(&self, mut arraysOfArrays: Value) -> Value {
+    fn arrays_concat(&self, mut arraysOfArrays: Value) -> crate::value::List {
         let __arraysOfArrays_empty = Vec::new();
         let arraysOfArrays = arraysOfArrays.as_array().unwrap_or(&__arraysOfArrays_empty);
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -748,9 +737,7 @@ pub trait ExchangeBase:
             result = self.array_concat_t(Value::Arr(result), arraysOfArrays.get(i as usize).cloned().unwrap_or(Value::Null));
         }
         }
-        return Value::Arr(result);
-
-    Value::Null
+        return result;
 }
 
     fn find_timeframe(&self, mut timeframe: Value, optional_args: &[Value]) -> Option<String> {
@@ -3006,7 +2993,11 @@ pub trait ExchangeBase:
         self.ids = Value::Array(marketsSortedById.keys().cloned().map(Value::from).collect());
         let mut numCurrencies: i64 = 0;
         if (currencies != Value::Null) {
-            let keys: Vec<Value> = Value::Array(currencies.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+            let currenciesDict: crate::value::Dict = self.extend_t(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[&currencies]);
+            let mut keys: Vec<Value> = Value::Array(currenciesDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             numCurrencies = keys.len() as i64;
         }
         if numCurrencies > 0 {
@@ -3120,7 +3111,7 @@ pub trait ExchangeBase:
                         let mut i: i64 = 0;
             let mut __for_first_92: bool = true;
             while { if !__for_first_92 { i += 1; } __for_first_92 = false; i < (sourceExchangeHelpers.len() as i64) } {
-            let helper: Value = sourceExchangeHelpers.get(i as usize).cloned().unwrap_or(Value::Null);
+            let helper: Value = self.safe_string(&sourceExchangeHelpers, Value::Int(i), &[Value::Str("".into())]);
             if ((*sourceExchange).options.get(&crate::runtime::stringify_param(&helper)).cloned().unwrap_or(Value::Null) != Value::Null) {
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&helper), (*sourceExchange).options.get(&crate::runtime::stringify_param(&helper)).cloned().unwrap_or(Value::Null)); }
             }
@@ -3560,7 +3551,11 @@ pub trait ExchangeBase:
             }
             }
         }  else {
-            return self.parse_orders(Value::Arr(self.add_key_in_array_items(orders, Value::Str("id".into()))), market, &[&since, &limit, &params]);
+            let noExtraKeys: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            return self.parse_orders(Value::Arr(self.add_key_in_array_items(self.extend(orders, &[Value::Map(noExtraKeys)]), Value::Str("id".into()))), market, &[&since, &limit, &params]);
         }
         results = self.sort_by_t(Value::Arr(results), Value::Str("timestamp".into()), &[]);
         let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
@@ -3810,13 +3805,17 @@ pub trait ExchangeBase:
 
     fn add_key_in_array_items(&self, mut obj: Value, mut keyName: Value) -> crate::value::List {
         let mut result: Vec<Value> = Vec::new();
-        let mut keys: Vec<&str> = obj.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
+        let objDict: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&obj]);
+        let mut keys: Vec<Value> = Value::Array(objDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_102: bool = true;
             while { if !__for_first_102 { i += 1; } __for_first_102 = false; i < (keys.len() as i64) } {
-            let key: Option<&str> = keys.get(i as usize).copied();
-            let item: Value = get_value(&obj, key.as_deref());
+            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let item: Value = (if let (Some(__m), Some(__k)) = (obj.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             if (item == Value::Null) {
                 continue;
             }
@@ -5001,7 +5000,10 @@ pub trait ExchangeBase:
                     let mut __for_first_121: bool = true;
                     while { if !__for_first_121 { i += 1; } __for_first_121 = false; i < (symbols.len() as i64) } {
                     let symbol: Value = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                    { let __be_tmp = self.deep_extend(get_value(&markets, &symbol), &[get_value(&response, &symbol)]); if let Value::Dict(__rda) = &mut markets { std::sync::Arc::make_mut(__rda).insert(crate::runtime::stringify_param(&symbol), __be_tmp); } }
+                    { let __be_tmp = self.deep_extend(get_value(&markets, &symbol), &[get_value(&response, &symbol), Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]); if let Value::Dict(__rda) = &mut markets { std::sync::Arc::make_mut(__rda).insert(crate::runtime::stringify_param(&symbol), __be_tmp); } }
                 }
                 }
                 { let __be_tmp = Value::Int(self.milliseconds()); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("limitsLoaded".into(), __be_tmp); } }
@@ -5532,7 +5534,7 @@ pub trait ExchangeBase:
         return self.filter_by_currency_since_limit(&result, code.as_deref(), since.as_i64(), limit.as_i64(), &[]);
 }
 
-    fn parse_ledger(&self, data: impl Into<crate::Value>, currency: Option<&crate::types::Currency>, optional_args: &[&Value]) -> Value {
+    fn parse_ledger(&self, data: impl Into<crate::Value>, currency: Option<&crate::types::Currency>, optional_args: &[&Value]) -> crate::value::List {
         let data: Value = data.into();
         let since = get_arg(optional_args, 0, Value::Null);
         let limit = get_arg(optional_args, 1, Value::Null);
@@ -5555,9 +5557,7 @@ pub trait ExchangeBase:
         }
         result = self.sort_by_t(Value::Arr(result), Value::Str("timestamp".into()), &[]);
         let code: Option<String> = (if (currency.is_some()) { self.safe_string_k_opt(&currency, "code", &[]) } else { None });
-        return Value::Arr(self.filter_by_currency_since_limit(&result, code.as_deref(), since.as_i64(), limit.as_i64(), &[]));
-
-    Value::Null
+        return self.filter_by_currency_since_limit(&result, code.as_deref(), since.as_i64(), limit.as_i64(), &[]);
 }
 
     fn nonce(&self) -> i64 {
@@ -6797,10 +6797,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     fn find_broadly_matched_key(&self, mut broad: Value, mut errorString: Value) -> Value {
-        let __broad_empty = indexmap::IndexMap::new();
-        let broad = broad.as_map().unwrap_or(&__broad_empty);
         // a helper for matching error strings exactly vs broadly
-        let mut keys: Vec<Value> = Value::Array(broad.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let broadDict: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[broad]);
+        let mut keys: Vec<Value> = Value::Array(broadDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_136: bool = true;
@@ -9059,7 +9061,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
          * @param {object} currency A currency structure, the response from this.currency ()
          * @returns {object} A deposit withdraw fee structure
          */
-        let networkKeys: Vec<Value> = Value::Array(fee.as_map().and_then(|__m| __m.get("networks")).and_then(Value::as_map).into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let feeNetworks: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[fee.as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null)]);
+        let networkKeys: Vec<Value> = Value::Array(feeNetworks.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let numNetworks: i64 = networkKeys.len() as i64;
         let currencyCode: Option<String> = (match currency.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         {
@@ -9295,8 +9301,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         std::sync::Arc::make_mut(&mut paramsMaxEntriesPerRequest).insert("until".into(), (match (&(paginationTimestamp), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
                             Value::Float(y)) => Value::Float(x - y), _ => Value::Null }));
                     }
-                    let response: Value = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (Value::Null).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await;
-                    let responseLength: i64 = get_array_length(&response).as_i64().unwrap_or_default();
+                    let response: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (Value::Null).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await.as_array().cloned().unwrap_or_default();
+                    let responseLength: i64 = response.len() as i64;
                     if self.verbose.as_bool() == Some(true) {
                         let mut backwardMessage: String = format!("{}{}{}{}{}{}", Value::Str("Dynamic pagination call ".into()), (Value::Int((i + 1))), " method ", method, " response length ", responseLength);
                         if (paginationTimestamp != Value::Null) {
@@ -9309,7 +9315,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         break;
                     }
                     errors = 0;
-                    result = self.array_concat(result, response.clone());
+                    result = self.array_concat(result, Value::from(response.clone()));
                     let firstElement: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
                     paginationTimestamp = self.safe_integer2(&firstElement, Value::Str("timestamp".into()), Value::Int(0), &[]);
                     if (paginationTimestamp == Value::Null) {
@@ -9322,8 +9328,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     }
                 }  else {
                     // do it forwards, starting from the since
-                    let response: Value = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (paginationTimestamp).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await;
-                    let responseLength: i64 = get_array_length(&response).as_i64().unwrap_or_default();
+                    let forwardResponse: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (paginationTimestamp).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), Value::from(&paramsMaxEntriesPerRequest)]).await.as_array().cloned().unwrap_or_default();
+                    let responseLength: i64 = forwardResponse.len() as i64;
                     if self.verbose.as_bool() == Some(true) {
                         let mut forwardMessage: String = format!("{}{}{}{}{}{}", Value::Str("Dynamic pagination call ".into()), (Value::Int((i + 1))), " method ", method, " response length ", responseLength);
                         if (paginationTimestamp != Value::Null) {
@@ -9336,8 +9342,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         break;
                     }
                     errors = 0;
-                    result = self.array_concat(result, response.clone());
-                    let last: crate::value::Dict = self.safe_dict_t(&response, Value::Int((responseLength - 1)));
+                    result = self.array_concat(result, Value::from(forwardResponse.clone()));
+                    let last: crate::value::Dict = self.safe_dict_t(&forwardResponse, Value::Int((responseLength - 1)));
                     let lastTimestamp: i64 = self.safe_integer_k(&last, "timestamp", &[Value::Int(0)]).as_i64().unwrap_or(0);
                     if (false) {
                         shouldBreak = true;
@@ -9629,9 +9635,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             while { if !__for_first_165 { i += 1; } __for_first_165 = false; matches!(maxCallsLimit, Some(__b) if (i as f64) < (__b as f64)) } {
             {
                 if let Value::Dict(__d) = &mut paramsMaxEntriesPerRequest { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&pageKey), Value::Int((i + 1))); }
-                let response: Value = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (since).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), (paramsMaxEntriesPerRequest).clone()]).await;
+                let response: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (since).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), (paramsMaxEntriesPerRequest).clone()]).await.as_array().cloned().unwrap_or_default();
                 errors = 0;
-                let responseLength: i64 = get_array_length(&response).as_i64().unwrap_or_default();
+                let responseLength: i64 = response.len() as i64;
                 if self.verbose.as_bool() == Some(true) {
                     let incrementalMessage: String = format!("{}{}{}{}{}{}", Value::Str("Incremental pagination call ".into()), (Value::Int((i + 1))), " method ", method, " response length ", responseLength);
                     self.log(Value::from(incrementalMessage));
@@ -9640,7 +9646,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     shouldBreak = true;
                     break;
                 }
-                result = self.array_concat(result, response);
+                result = self.array_concat(result, Value::from(response));
             }
             if shouldBreak {
                 break;
@@ -13308,7 +13314,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "add_key_in_array_items" => crate::Value::Arr(self.add_key_in_array_items(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
             "add_margin" => crate::types::IntoRaw::into_raw(self.add_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
             "amount_to_precision" => crate::Value::from(self.amount_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
-            "arrays_concat" => self.arrays_concat(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+            "arrays_concat" => Value::Arr(self.arrays_concat(args.get(0).cloned().unwrap_or(crate::Value::Null))),
             "assign_default_deposit_withdraw_fees" => Value::Dict(self.assign_default_deposit_withdraw_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
             "before_close" => self.before_close(),
             "borrow_cross_margin" => crate::types::IntoRaw::into_raw(self.borrow_cross_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -13708,7 +13714,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "parse_last_prices" => self.parse_last_prices(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
             "parse_last_prices_dict" => self.parse_last_prices_dict(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
             "parse_last_prices_list" => self.parse_last_prices_list(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-            "parse_ledger" => self.parse_ledger(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()),
+            "parse_ledger" => Value::Arr(self.parse_ledger(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
             "parse_ledger_entry" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_ledger_entry(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_leverage" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_leverage(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_leverage_tiers" => crate::Value::Dict(self.parse_leverage_tiers(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),

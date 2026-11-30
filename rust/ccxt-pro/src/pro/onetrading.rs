@@ -1401,7 +1401,7 @@ impl Onetrading {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let marketId: Value = self.safe_string_k(&market, "id", &[Value::Str("".into())]);
+        let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let timeframes: crate::value::Dict = self.safe_dict_k_t(&self.options, "timeframes");
         let timeframeId: Option<crate::value::Dict> = self.safe_dict_o(&timeframes, &timeframe);
@@ -1420,7 +1420,7 @@ impl Onetrading {
         if (client != Value::Null) {
             subscription = self.safe_dict(&__ch.subscriptions, subscriptionHash.clone(), &[]);
             if (subscription != Value::Null) {
-                let ohlcvMarket: crate::value::Dict = self.safe_dict_t(&subscription, &marketId);
+                let ohlcvMarket: crate::value::Dict = self.safe_dict_t(&subscription, Value::from(marketId.as_str()));
                 let marketSubscribed: bool = self.safe_bool_opt(&ohlcvMarket, timeframe.clone(), &[Value::Bool(false)]).unwrap_or(false);
                 if !marketSubscribed {
                     type_var = "UPDATE_SUBSCRIPTION".to_string();
@@ -1433,12 +1433,17 @@ impl Onetrading {
                 });
             }
         }
-        let mut marketTimeframes: indexmap::IndexMap<String, Value> = self.safe_dict(&subscription, marketId.clone(), &[Value::Map({
+        let mut marketTimeframes: indexmap::IndexMap<String, Value> = self.safe_dict(&subscription, Value::from(marketId.as_str()), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
         marketTimeframes.insert(crate::runtime::stringify_param(&timeframe), Value::Bool(true));
-        add_element_to_object(&mut subscription, &marketId, Value::Map(marketTimeframes));
+        let mut added: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        added.insert(marketId, Value::Map(marketTimeframes));
+        subscription = self.extend(subscription, &[Value::Map(added)]);
         let mut properties: Vec<Value> = Vec::new();
         let subscribed: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
@@ -1695,14 +1700,19 @@ impl Onetrading {
                 });
             }
         }
+        let mut added: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
         {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (marketIds.len() as i64) } {
             let marketId: Option<String> = marketIds.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
-            add_element_to_object(&mut subscription, &marketId.map(Value::from).unwrap_or(Value::Null), Value::Bool(true));
+            added.insert(marketId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
         }
         }
+        subscription = self.extend(subscription, &[Value::Map(added)]);
         request.insert("type".into(), Value::from(type_var));
         let subscribed: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();

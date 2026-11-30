@@ -2197,7 +2197,7 @@ impl Luno {
         let __ws_arg_15 = self.extend(params, &[Value::Map(request)]);
         let response: crate::value::Dict = self.private_get_accounts_id_transactions(&[&__ws_arg_15]).await.unwrap_or_default();
         let entries: crate::value::List = self.safe_list_k_t(&response, "transactions");
-        return self.parse_ledger(&entries, currency.as_ref(), &[&Value::from(since), &limit]);
+        return Value::Arr(self.parse_ledger(&entries, currency.as_ref(), &[&Value::from(since), &limit]));
         Value::Null
         }).await?))
     }

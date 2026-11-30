@@ -132,6 +132,7 @@ impl Toobit {
             "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_error_message" => { self.handle_error_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_incoming_pong" => { self.handle_incoming_pong(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_list_item" => { self.handle_list_item(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_my_trade" => { self.handle_my_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -283,6 +284,23 @@ impl Toobit {
 
     pub fn handle_list_message(&mut self, mut client: Value, message: crate::value::List) {
         let message: &[Value] = &message;
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_0: bool = true;
+            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (message.len() as i64) } {
+            // a non-object element reads as {}, which carries no event name and is ignored
+            let __ws_arg_0 = self.safe_dict(message, Value::Int(i), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
+            self.handle_list_item(&client, __ws_arg_0);
+        }
+        }
+}
+
+    pub fn handle_list_item(&mut self, client: &Value, mut item: Value) {
+        let __pro_message_empty = indexmap::IndexMap::new();
+        let __pro_message: &indexmap::IndexMap<String, Value> = item.as_map().unwrap_or(&__pro_message_empty);
         // private streams
         let methods: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -299,17 +317,10 @@ impl Toobit {
                 m.insert("outboundContractPositionInfo".to_string(), Value::Str("handle_positions".into()));
             m
         });
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (message.len() as i64) } {
-            let item: Value = message.get(i as usize).cloned().unwrap_or(Value::Null);
-            let event: Option<String> = self.safe_string_k_opt(&item, "e", &[]);
-            let method: Option<String> = self.safe_value(&methods, event.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
-            if (method.is_some()) {
-                self.dispatch_ws_handler(&method, &[&client, &item]);
-            }
-        }
+        let event: Option<String> = (match __pro_message.get("e") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        let method: Option<String> = self.safe_value(&methods, event.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
+        if (method.is_some()) {
+            self.dispatch_ws_handler(&method, &[client, &item]);
         }
 }
 
@@ -462,9 +473,9 @@ impl Toobit {
                 m.insert("event".to_string(), Value::Str("sub".into()));
             m
         });
-        let __ws_arg_0 = self.safe_string(crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL), "ws"), Value::Str("common".into()), &[Value::Str("".into())]);
-        let __ws_arg_1 = self.extend(Value::Map(request), &[&params]);
-        let mut trades: Value = self.watch_multiple(&(Value::Str(format!("{}{}", __ws_arg_0, Value::Str("/quote/ws/v1".into())).into())), &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
+        let __ws_arg_1 = self.safe_string(crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL), "ws"), Value::Str("common".into()), &[Value::Str("".into())]);
+        let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
+        let mut trades: Value = self.watch_multiple(&(Value::Str(format!("{}{}", __ws_arg_1, Value::Str("/quote/ws/v1".into())).into())), &messageHashes, __ws_arg_2, &messageHashes, Value::Null).await;
         let first: crate::value::Dict = self.safe_dict_t(&trades, Value::Int(0));
         let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
         let mut limitResolved: Option<i64> = limit;
@@ -524,11 +535,11 @@ impl Toobit {
 
     pub fn parse_ws_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         let trade: Value = trade.into();
-        let __ws_arg_2 = self.extend(Value::Map({
+        let __ws_arg_3 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[trade]);
-        return self.parse_trade(__ws_arg_2, market);
+        return self.parse_trade(__ws_arg_3, market);
 
     Default::default()
 }
@@ -626,8 +637,8 @@ impl Toobit {
                 m.insert("event".to_string(), Value::Str("sub".into()));
             m
         });
-        let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
-        let symboltimeframestoredVariable: Vec<Value> = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_3, &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
+        let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
+        let symboltimeframestoredVariable: Vec<Value> = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_4, &messageHashes, Value::Null).await.as_array().cloned().unwrap_or_default();
         let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
         let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
         let mut stored: Value = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null);
@@ -787,9 +798,9 @@ impl Toobit {
                 m.insert("event".to_string(), Value::Str("sub".into()));
             m
         });
-        let __ws_arg_4 = self.safe_string(crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL), "ws"), Value::Str("common".into()), &[Value::Str("".into())]);
-        let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
-        let ticker: Value = self.watch_multiple(&(Value::Str(format!("{}{}", __ws_arg_4, Value::Str("/quote/ws/v1".into())).into())), &messageHashes, __ws_arg_5, &messageHashes, Value::Null).await;
+        let __ws_arg_5 = self.safe_string(crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL), "ws"), Value::Str("common".into()), &[Value::Str("".into())]);
+        let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
+        let ticker: Value = self.watch_multiple(&(Value::Str(format!("{}{}", __ws_arg_5, Value::Str("/quote/ws/v1".into())).into())), &messageHashes, __ws_arg_6, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -952,8 +963,8 @@ impl Toobit {
                 m.insert("event".to_string(), Value::Str("sub".into()));
             m
         });
-        let __ws_arg_6 = self.extend(Value::Map(request), &[&paramsChannel]);
-        let mut orderbook: Value = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_6, &messageHashes, Value::Null).await;
+        let __ws_arg_7 = self.extend(Value::Map(request), &[&paramsChannel]);
+        let mut orderbook: Value = self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_7, &messageHashes, Value::Null).await;
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1237,11 +1248,11 @@ impl Toobit {
         if (marketType.as_str() == Some("spot")) {
             type_var = "spot".to_string();
         }
-        let __ws_arg_7 = self.balance.get(type_var.as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
+        let __ws_arg_8 = self.balance.get(type_var.as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        { let __be_tmp = self.extend(crate::types::IntoRaw::into_raw(response), &[__ws_arg_7]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), __be_tmp); } }
+        { let __be_tmp = self.extend(crate::types::IntoRaw::into_raw(response), &[__ws_arg_8]); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(type_var.to_string(), __be_tmp); } }
         // don't remove the future from the .futures cache
         if (__ch.has_future(messageHash)) {
             let mut future: crate::pro::ws_client::Flight = __ch.get_future(messageHash);
@@ -1723,11 +1734,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     pub fn set_ws_options(&mut self, mut entry: Value) {
-        let __ws_arg_8 = self.safe_dict_k(&self.options, "ws", &[Value::Map({
+        let __ws_arg_9 = self.safe_dict_k(&self.options, "ws", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-        { let __be_tmp = self.extend(__ws_arg_8, &[entry]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), __be_tmp); } }
+        { let __be_tmp = self.extend(__ws_arg_9, &[entry]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("ws".into(), __be_tmp); } }
 }
 
     pub async fn keep_alive_listen_key(&mut self, optional_args: &[Value]) {

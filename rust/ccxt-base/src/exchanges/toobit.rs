@@ -3705,7 +3705,7 @@ impl Toobit {
             let __ws_arg_29 = self.extend(requestUntil, &[&paramsMarketType]);
             response = self.private_get_api_v1_futures_balance_flow(&[&__ws_arg_29]).await;
         }
-        return self.parse_ledger(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

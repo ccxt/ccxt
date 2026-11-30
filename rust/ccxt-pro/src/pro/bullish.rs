@@ -1372,9 +1372,8 @@ impl Bullish {
         let subscribeHash: String = "positions".to_string();
         let mut messageHash: String = subscribeHash.clone();
         let hasSymbols: bool = (symbols.is_some()) && !(self.is_empty(&symbols).as_bool() == Some(true));
-        let mut symbolsNormalized: Option<crate::value::List> = Value::from(symbols.clone()).into_opt_list();
-        if hasSymbols {
-            symbolsNormalized = self.market_symbols(&[&Value::from(symbols)]);
+        let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
+        if hasSymbols && (symbolsNormalized.is_some()) {
             messageHash.push_str(&format!("{}{}", Value::Str("::".into()), Value::Str(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into())));
         }
         let request: indexmap::IndexMap<String, Value> = ({

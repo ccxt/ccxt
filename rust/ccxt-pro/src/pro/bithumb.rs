@@ -1138,12 +1138,12 @@ impl Bithumb {
         m.insert("ticket".to_string(), Value::Str("ccxt".into()));
     m
 })];
-        let mut keys: Vec<Value> = Value::Array(subscriptions.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let mut keys: Vec<&str> = subscriptions.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (keys.len() as i64) } {
-            request.push(get_value(&subscriptions, &keys.get(i as usize).cloned().unwrap_or(Value::Null)));
+            request.push((if let (Some(__m), Some(__k)) = (subscriptions.as_map(), keys.get(i as usize).copied()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }));
         }
         }
         return std::sync::Arc::new(request);

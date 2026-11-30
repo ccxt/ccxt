@@ -2179,9 +2179,8 @@ impl Hyperliquid {
         let topic: String = "clearinghouseState".to_string();
         let mut messageHash: String = format!("{}{}", topic, "::positions");
         let hasSymbols: bool = (symbols.is_some()) && !(self.is_empty(&symbols).as_bool() == Some(true));
-        let mut symbolsNormalized: Option<crate::value::List> = Value::from(symbols.clone()).into_opt_list();
-        if hasSymbols {
-            symbolsNormalized = self.market_symbols(&[&Value::from(symbols)]);
+        let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
+        if hasSymbols && (symbolsNormalized.is_some()) {
             let mut joinParts: Vec<Value> = Vec::new();
             {
                                 let mut si: i64 = 0;

@@ -680,7 +680,7 @@ impl Hashkey {
         let timestamp: Option<i64> = self.safe_integer_k(&order, "O", &[]).as_i64();
         let rawSide: Option<String> = self.safe_string_lower_k_opt(&order, "S", &[]);
         let side: Option<String> = self.parent.parse_order_side_value(rawSide.as_deref());
-        let rawType: Option<String> = self.parent.parse_order_type(self.safe_string_k(&order, "o", &[]).as_str());
+        let rawType: Option<String> = self.safe_string_k_opt(&order, "o", &[]);
         let rawTimeInForce: Option<String> = self.safe_string_k_opt(&order, "f", &[]);
         let timeInForce: Option<String> = self.parent.parse_order_time_in_force_value(rawType.as_deref(), rawTimeInForce.as_deref());
         let mut type_var: Value = self.parent.parse_order_type(rawType.as_deref()).map(Value::from).unwrap_or(Value::Null);

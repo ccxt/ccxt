@@ -207,23 +207,36 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         }
         let sort: Option<String> = (match params.get("sort") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (sort.is_some()) {
-            let mut sortKey: Value = Value::Str("".into());
+            let mut sortKey: String = "".to_string();
             if (sort.as_deref() == Some("volume")) {
-                sortKey = Value::Str("volume".into());
+                sortKey = "volume".to_string();
             }  else if (sort.as_deref() == Some("liquidity")) {
-                sortKey = Value::Str("liquidity".into());
+                sortKey = "liquidity".to_string();
             }  else if (sort.as_deref() == Some("newest")) {
-                sortKey = Value::Str("created".into());
+                sortKey = "created".to_string();
             }
-            if (sortKey.as_str() != Some("")) {
+            if (sortKey != "") {
+                // normalize the sort key on every row first — sortBy reads it with a raw
+                // subscript, which raises KeyError/undefined-index in Python/PHP when a
+                // venue's parsed event omits the field (JS alone tolerates the miss)
+                let mut sortable: Vec<Value> = Vec::new();
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_3: bool = true;
                     while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (result.len() as i64) } {
-                    { let __be_tmp = self.safe_number(get_value(&result, &Value::Int(i)), sortKey.clone(), &[Value::Int(0)]); add_element_to_object(get_value_mut(&mut result, &Value::Int(i)), &sortKey, __be_tmp); }
+                    let mut sortPatch: indexmap::IndexMap<String, Value> = ({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    });
+                    sortPatch.insert(sortKey.clone(), self.safe_number(result.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::from(sortKey.as_str()), &[Value::Int(0)]));
+                    let __ws_arg_0 = self.safe_dict(&result, Value::Int(i), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]);
+                    sortable.push(self.extend(__ws_arg_0, &[Value::Map(sortPatch)]));
                 }
                 }
-                result = self.sort_by(result, sortKey, &[Value::Bool(true), Value::Int(0)]);
+                result = self.sort_by(Value::from(sortable), Value::from(sortKey), &[Value::Bool(true), Value::Int(0)]);
             }
         }
         let limit: Option<i64> = (match params.get("limit") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
@@ -513,7 +526,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (keys.len() as i64) } {
-            let event: Value = get_value(&self.pred().events, &keys.get(i as usize).cloned().unwrap_or(Value::Null));
+            let event: Value = (if let (Some(__m), Some(__k)) = (self.pred().events.as_map(), keys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let mut identity: Option<String> = self.safe_string2_opt(&event, Value::Str("id".into()), Value::Str("event".into()), &[&keys.get(i as usize).cloned().unwrap_or(Value::Null)]);
             if !(matches!(identity.as_deref(), Some(__k) if seen.contains_key(__k))) {
                 seen.insert(identity.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
@@ -806,7 +819,11 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        let marketKeys: Vec<Value> = Value::Array(stored.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let storedCopy: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[&stored]);
+        let marketKeys: Vec<Value> = Value::Array(storedCopy.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
@@ -2274,8 +2291,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("market".to_string(), (if (outcomeObj == Value::Null) { self.safe_string_k(&orderbook, "market", &[]) } else { self.safe_string_k(outcomeObj, "market", &[]) }));
             m
         });
-        let __ws_arg_0 = self.omit(orderbook, Value::Str("symbol".into()), &[]);
-        return self.extend(__ws_arg_0, &[Value::Map(identity)]);
+        let __ws_arg_1 = self.omit(orderbook, Value::Str("symbol".into()), &[]);
+        return self.extend(__ws_arg_1, &[Value::Map(identity)]);
 
     Value::Null
 }

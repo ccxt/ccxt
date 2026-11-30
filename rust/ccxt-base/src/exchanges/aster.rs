@@ -4824,7 +4824,7 @@ impl Aster {
         }
         let __ws_arg_43 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::List = self.fapi_private_get_v3_income(&[&__ws_arg_43]).await.unwrap_or_default();
-        return self.parse_ledger(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -5698,20 +5698,24 @@ impl Aster {
 
 
     pub fn encode_values_with_json(&self, values: impl Into<crate::Value>) -> Option<String> {
-        let mut values: Value = values.into();
-        let __values_empty = indexmap::IndexMap::new();
-        let values = values.as_map().unwrap_or(&__values_empty);
+        let values: Value = values.into();
         let mut encodedString: String = "".to_string();
-        let mut keys: Vec<Value> = Value::Array(values.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut keys: Vec<&str> = values.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (keys.len() as i64) } {
-            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let mut value: Value = values.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
+            let key: Option<&str> = keys.get(i as usize).copied();
+            let mut value: Value = (if let (Some(__m), Some(__k)) = (values.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let isObj: bool = (matches!(&value, Value::Arr(_))) || value.is_map();
-            let valueJsonified: Value = (if isObj { json_stringify(&value) } else { Value::Str(format!("{}", value).into()) });
-            let encoded: Option<String> = self.encode_uri_component(valueJsonified).as_str().map(str::to_owned);
+            let isBool: bool = self.safe_bool(&values, Value::from(key.as_deref()), &[]) != Value::Null;
+            let mut valueJsonified: Option<String> = Some("".to_string());
+            if isObj || isBool {
+                valueJsonified = json_stringify(&value).as_str().map(str::to_owned);
+            }  else {
+                valueJsonified = self.safe_string_opt(&values, Value::from(key.as_deref()), &[&Value::Str("".into())]);
+            }
+            let encoded: Option<String> = self.encode_uri_component(valueJsonified.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
             encodedString.push_str(&format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", key.as_deref().unwrap_or("null"), "=").into()), encoded.as_deref().unwrap_or("null")).into()), "&"));
         }
         }

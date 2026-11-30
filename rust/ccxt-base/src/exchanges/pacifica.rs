@@ -4629,7 +4629,7 @@ if _try_result.is_err() {
         //   "has_more": true
         // }
         let data: crate::value::List = self.add_pagination_cursor_to_result(&response);
-        return self.parse_ledger(&data, None, &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&data, None, &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -5236,7 +5236,7 @@ if _try_result.is_err() {
                 m
             }), &[&value]);
             let mut keys: Value = Value::Array(valueCopy.keys().cloned().map(Value::from).collect());
-            let sortedKeys: Value = self.sort(keys, &[]);
+            let sortedKeys: Value = Value::Arr(self.sort(keys, &[]));
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_11: bool = true;

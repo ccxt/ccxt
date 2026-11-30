@@ -1793,7 +1793,7 @@ impl Upbit {
                 }
             }
             }
-            let sortedQuoteIds: crate::value::List = self.sort(Value::Arr(quoteIds), &[]).into_list(); // market iteration order differs per language
+            let sortedQuoteIds: crate::value::List = self.sort(Value::Arr(quoteIds), &[]); // market iteration order differs per language
             let mut quoteCurrencies: String = "".to_string();
             {
                                 let mut i: i64 = 0;
@@ -1829,7 +1829,7 @@ impl Upbit {
             }
             }
             let responses: Value = Value::Arr(promise_all(&Value::from(promises)).await);
-            tickers = self.arrays_concat(responses).into_list();
+            tickers = self.arrays_concat(responses);
         }
         return self.parse_tickers(&tickers, &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null

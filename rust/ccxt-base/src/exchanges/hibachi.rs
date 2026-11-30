@@ -2736,7 +2736,7 @@ impl Hibachi {
         //
         let rowsTradingHistory: crate::value::List = self.safe_list_k_t(&responseTradingHistory, "tradingHistory");
         let rows: crate::value::List = self.array_concat_t(&rowsCapitalHistory, &rowsTradingHistory);
-        return self.parse_ledger(&rows, Some(&currency), &[&Value::from(since), &Value::from(limit), &Value::Dict(params)]);
+        return Value::Arr(self.parse_ledger(&rows, Some(&currency), &[&Value::from(since), &Value::from(limit), &Value::Dict(params)]));
         Value::Null
         }).await?))
     }

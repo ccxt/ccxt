@@ -466,8 +466,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (subHashes.len() as i64) } {
-            let subHash: Option<&str> = subHashes.get(i as usize).and_then(Value::as_str);
-            self.clean_unsubscription(client, Value::from(subHash.as_deref()), Value::Str(format!("{}{}", "unsubscribe::", subHash.as_deref().unwrap_or("null")).into()), &[]);
+            let subHash: String = self.safe_string(subHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            self.clean_unsubscription(client, Value::from(subHash.as_str()), Value::Str(format!("{}{}", "unsubscribe::", subHash).into()), &[]);
         }
         }
         self.clean_cache(subscription);
@@ -1343,7 +1343,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 })); }
         }
         }
-        add_element_to_object(&mut subscription, &Value::Str("ladder".into()), ladder.clone());
+        subscription = self.extend(subscription, &[Value::Map({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("ladder".to_string(), ladder.clone());
+            m
+        })]);
         // the order book is rebuilt from all the rows of the ladder
         let mut bids: Vec<Value> = Vec::new();
         let mut asks: Vec<Value> = Vec::new();
@@ -1352,7 +1356,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (rowIds.len() as i64) } {
-            let row: Value = get_value(&ladder, &rowIds.get(i as usize).cloned().unwrap_or(Value::Null));
+            let row: Value = (if let (Some(__m), Some(__k)) = (ladder.as_map(), rowIds.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let mut rawPrice: Option<String> = self.safe_string_k_opt(&row, "price", &[]);
             if (rawPrice.is_none()) {
                 continue;
@@ -1396,7 +1400,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if skipFirstItem && isTopOfBookOnly {
                 let now: i64 = self.milliseconds();
                 let firstFilled: Option<i64> = self.safe_integer_k(&subscription, "firstFilled", &[Value::from(now)]).as_i64();
-                add_element_to_object(&mut subscription, &Value::Str("firstFilled".into()), Value::from(firstFilled));
+                subscription = self.extend(subscription, &[Value::Map({
+                    let mut m = indexmap::IndexMap::new();
+                        m.insert("firstFilled".to_string(), Value::from(firstFilled));
+                    m
+                })]);
                 __ch.add_subscription(messageHash.as_str(), subscription.clone());
                 let skipTimeout: Value = self.safe_integer_k(&options, "skipFirstItemTimeout", &[Value::Int(10000)]);
                 if (Value::from((if let Some(__r) = firstFilled { Some(now - __r) } else { None }))).as_f64().unwrap_or(f64::NAN) < skipTimeout.as_f64().unwrap_or(f64::NAN) {
@@ -1404,7 +1412,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 }
             }
         }
-        add_element_to_object(&mut subscription, &Value::Str("emitted".into()), Value::Bool(true));
+        subscription = self.extend(subscription, &[Value::Map({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("emitted".to_string(), Value::Bool(true));
+            m
+        })]);
         __ch.add_subscription(messageHash.as_str(), subscription);
         let timestamp: i64 = self.milliseconds();
         let snapshot: crate::value::Dict = self.parse_order_book(Value::Map({
@@ -1584,7 +1596,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         // the updates are partial, e.g. { "acct": "U1234567", "orderId": 1911471157, "status": "Cancelled" } without the conid,
         // they are merged into the previous raw order of the same orderId
-        let mut subscription: Value = self.safe_dict_k(&__ch.subscriptions, "sor", &[]);
+        let subscription: Option<crate::value::Dict> = self.safe_dict_k_o(&__ch.subscriptions, "sor");
         let mut rawOrders: indexmap::IndexMap<String, Value> = self.safe_dict_k(&subscription, "rawOrders", &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
@@ -1617,9 +1629,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        if (subscription != Value::Null) {
-            add_element_to_object(&mut subscription, &Value::Str("rawOrders".into()), Value::Map(rawOrders));
-            __ch.add_subscription(&Value::Str("sor".into()), subscription);
+        if (subscription.is_some()) {
+            __ch.add_subscription(&Value::Str("sor".into()), self.extend(subscription, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("rawOrders".to_string(), Value::Map(rawOrders));
+    m
+})]));
         }
         client.resolve(Value::from(&self.orders), "orders");
         let mut keys: Vec<Value> = Value::Array(symbols.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();

@@ -7508,13 +7508,11 @@ impl Kucoin {
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let marketPrecision: indexmap::IndexMap<String, Value> = self.safe_dict_k(&market, "precision", &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]).as_map().cloned().unwrap_or_default();
+        let marketPrecision: crate::value::Dict = self.safe_dict_k_t(&market, "precision");
         let result: Option<String> = self.decimal_to_precision(amount, Value::Int(crate::runtime::TRUNCATE), marketInfo.get("quoteIncrement").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
-            panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " amount of ").into()), (market).symbol).into()), " must be greater than minimum amount precision of ").into()), Value::from(self.number_to_string(marketPrecision.get("amount").cloned().unwrap_or(Value::Null))))));
+            let minPrecision: String = self.safe_string_k(&marketPrecision, "amount", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " amount of ").into()), (market).symbol).into()), " must be greater than minimum amount precision of ").into()), minPrecision)));
         }
         return result;
 }
@@ -12972,11 +12970,11 @@ impl Kucoin {
         //
         let dataList: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
         if (dataList.is_some()) {
-            return self.parse_ledger(&dataList, currency.as_ref(), &[&Value::from(since), &limit]);
+            return Value::Arr(self.parse_ledger(&dataList, currency.as_ref(), &[&Value::from(since), &limit]));
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let items: crate::value::List = self.safe_list2_t(&data, Value::Str("items".into()), Value::Str("dataList".into()));
-        return self.parse_ledger(&items, currency.as_ref(), &[&Value::from(since), &limit]);
+        return Value::Arr(self.parse_ledger(&items, currency.as_ref(), &[&Value::from(since), &limit]));
         Value::Null
         }).await?))
     }

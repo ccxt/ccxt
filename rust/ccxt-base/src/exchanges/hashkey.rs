@@ -3653,7 +3653,7 @@ impl Hashkey {
         }
         let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsAccountType]);
         let response: crate::value::List = self.private_get_api_v1_account_balance_flow(&[&__ws_arg_15]).await.unwrap_or_default();
-        return self.parse_ledger(&response, Some(&currency), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&response, Some(&currency), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

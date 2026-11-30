@@ -3912,7 +3912,7 @@ impl Delta {
         //     }
         //
         let result: crate::value::List = self.safe_list_k_t(&response, "result");
-        return self.parse_ledger(&result, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&result, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

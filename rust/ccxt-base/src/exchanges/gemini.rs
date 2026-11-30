@@ -472,11 +472,11 @@ impl crate::exchange::DerivedExchange for Gemini {
                     settleId = self.safe_string_k_opt(&conflictingMarket, "quote", &[]);
                 }
             }  else {
-                let quoteCurrencies: Value = self.handle_option(Value::Str("fetchMarketsFromAPI".into()), Value::Str("quoteCurrencies".into()), &[Value::from(vec![])]);
+                let quoteCurrencies: Vec<Value> = self.handle_option(Value::Str("fetchMarketsFromAPI".into()), Value::Str("quoteCurrencies".into()), &[Value::from(vec![])]).as_array().cloned().unwrap_or_default();
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_7: bool = true;
-                    while { if !__for_first_7 { i += 1; } __for_first_7 = false; (i as f64) < get_array_length(&quoteCurrencies).as_f64().unwrap_or(f64::NAN) } {
+                    while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (quoteCurrencies.len() as i64) } {
                     let mut quoteCurrency: String = self.safe_string(&quoteCurrencies, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     if ((if let (Some(__h), Some(__n)) = (marketIdWithoutPerp.as_deref(), Some(quoteCurrency.as_str())) { __h.ends_with(__n) } else { false })) {
                         let quoteLength: Option<i64> = self.parse_to_int(Value::Int((-1 * ((quoteCurrency.chars().count() as i64)))));

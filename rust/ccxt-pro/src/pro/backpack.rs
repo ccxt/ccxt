@@ -402,12 +402,17 @@ impl Backpack {
                     if let (__d, Some(__k)) = (&mut self.tickers, Some(symbol.as_str())) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
                 }
             }  else {
-                add_element_to_object(&mut subscriptions, &messageHash, Value::Map({
+                let mut added: indexmap::IndexMap<String, Value> = ({
+                    let m = indexmap::IndexMap::new();
+                    m
+                });
+                added.insert(crate::runtime::stringify_param(&messageHash), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), Value::from(symbol.as_str()));
         m.insert("bidAsk".to_string(), bidAsk.clone());
     m
 }));
+                subscriptions = self.extend(subscriptions, &[Value::Map(added)]);
                 messageHashes.push(messageHash.clone());
             }
             client.add_subscription(subscriptionKey.as_str(), subscriptions.clone());

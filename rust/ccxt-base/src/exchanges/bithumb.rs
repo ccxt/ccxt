@@ -1895,7 +1895,7 @@ impl Bithumb {
                 m.insert("info".to_string(), response.clone());
             m
         });
-        let balances: Option<crate::value::Dict> = self.safe_dict_k_o(&response, "data");
+        let balances: Option<crate::value::Dict> = self.safe_dict_k_o(response, "data");
         if (balances.is_some()) {
             let codes: Vec<Value> = Value::Array(self.currencies.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
             {
@@ -1903,30 +1903,13 @@ impl Bithumb {
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (codes.len() as i64) } {
                 let code: Option<&str> = codes.get(i as usize).and_then(Value::as_str);
-                let mut account: crate::value::Dict = self.account();
+                let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
                 let mut currency: crate::types::Currency = self.currency(code.as_deref());
                 let lowerCurrencyId: String = self.safe_string_lower_k(&currency, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-                std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string(&balances, Value::Str(format!("{}{}", "total_", lowerCurrencyId).into()), &[]));
-                std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string(&balances, Value::Str(format!("{}{}", "in_use_", lowerCurrencyId).into()), &[]));
-                std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string(&balances, Value::Str(format!("{}{}", "available_", lowerCurrencyId).into()), &[]));
-                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account));
-            }
-            }
-        }  else {
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_5: bool = true;
-                while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < get_array_length(&response).as_f64().unwrap_or(f64::NAN) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
-                let mut account: crate::value::Dict = self.account();
-                let currencyId: Option<String> = self.safe_string_k_opt(&entry, "currency", &[]);
-                let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-                if (code.is_none()) {
-                    continue;
-                }
-                std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&entry, "balance", &[]));
-                std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string_k(&entry, "locked", &[]));
-                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account));
+                account.insert("total".into(), self.safe_string(&balances, Value::Str(format!("{}{}", "total_", lowerCurrencyId).into()), &[]));
+                account.insert("used".into(), self.safe_string(&balances, Value::Str(format!("{}{}", "in_use_", lowerCurrencyId).into()), &[]));
+                account.insert("free".into(), self.safe_string(&balances, Value::Str(format!("{}{}", "available_", lowerCurrencyId).into()), &[]));
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
             }
             }
         }
@@ -1958,19 +1941,51 @@ impl Bithumb {
         let generationparamsGenerationVariable = self.handle_option_integer_and_params(params, Value::Str("fetchBalance".into()), Value::Str("generation".into()), &[Value::Int(2)]);
         let generation: Option<i64> = generationparamsGenerationVariable.0;
         let paramsGeneration: crate::value::Dict = generationparamsGenerationVariable.1;
-        let mut response: Value = Value::Null;
         if (generation == Some(2)) {
-            response = self.call_method(Value::Str("private_get_v1_accounts".into()), &[&Value::from(&paramsGeneration)]).await;
-        }  else {
-            let request: indexmap::IndexMap<String, Value> = ({
+            let accounts: crate::value::List = self.private_get_v1_accounts(&[&Value::from(&paramsGeneration)]).await.unwrap_or_default();
+            //
+            //     [
+            //         {
+            //             "currency": "KRW",
+            //             "balance": "51026",
+            //             "locked": "0",
+            //             "avg_buy_price": "0",
+            //             "avg_buy_price_modified": false,
+            //             "unit_currency": "KRW"
+            //         },
+            //     ]
+            //
+            let mut result: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("currency".to_string(), Value::Str("ALL".into()));
+                    m.insert("info".to_string(), Value::from(&accounts));
                 m
             });
-            let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsGeneration]);
-            response = self.private_post_info_balance(&[&__ws_arg_2]).await;
+            {
+                                let mut i: i64 = 0;
+                let mut __for_first_5: bool = true;
+                while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (accounts.len() as i64) } {
+                let entry: crate::value::Dict = self.safe_dict_t(&accounts, Value::Int(i));
+                let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
+                let currencyId: Option<String> = self.safe_string_k_opt(&entry, "currency", &[]);
+                let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
+                if (code.is_none()) {
+                    continue;
+                }
+                account.insert("free".into(), self.safe_string_k(&entry, "balance", &[]));
+                account.insert("used".into(), self.safe_string_k(&entry, "locked", &[]));
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
+            }
+            }
+            return Value::Dict(self.safe_balance(Value::Map(result)));
         }
-        return Value::Dict(self.parse_balance_list(response));
+        let request: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("currency".to_string(), Value::Str("ALL".into()));
+            m
+        });
+        let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsGeneration]);
+        let response: crate::value::Dict = self.private_post_info_balance(&[&__ws_arg_2]).await.unwrap_or_default();
+        return Value::Dict(self.parse_balance_list(&response));
         Value::Null
         }).await?))
     }

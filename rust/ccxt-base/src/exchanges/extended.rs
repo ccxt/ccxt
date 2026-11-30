@@ -2841,7 +2841,7 @@ impl Extended {
             result.push(Value::Dict(entry));
         }
         }
-        return self.parse_ledger(Value::from(result), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(Value::from(result), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

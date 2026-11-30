@@ -2397,44 +2397,44 @@ impl Limitless {
         let rawBids: crate::value::List = self.safe_list_k_t(&response, "bids");
         let rawAsks: crate::value::List = self.safe_list_k_t(&response, "asks");
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        let mut bidsSource: crate::value::List = std::sync::Arc::clone(&rawAsks);
-        if isYes {
-            bidsSource = std::sync::Arc::clone(&rawBids);
-        }
-        let mut asksSource: crate::value::List = std::sync::Arc::clone(&rawBids);
-        if isYes {
-            asksSource = std::sync::Arc::clone(&rawAsks);
-        }
         let mut bids: Vec<Value> = Vec::new();
         let mut asks: Vec<Value> = Vec::new();
         {
                         let mut bi: i64 = 0;
             let mut __for_first_16: bool = true;
-            while { if !__for_first_16 { bi += 1; } __for_first_16 = false; bi < (bidsSource.len() as i64) } {
-            let mut priceStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&bidsSource, Value::Int(bi), &[]), "price", &[]);
+            while { if !__for_first_16 { bi += 1; } __for_first_16 = false; bi < (rawBids.len() as i64) } {
+            let mut priceStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&rawBids, Value::Int(bi), &[]), "price", &[]);
             if !isYes && (priceStr.is_some()) {
                 priceStr = crate::precise::Precise::stringSub(&Value::Str("1".into()), &priceStr).as_str().map(str::to_owned);
             }
-            let mut sizeStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&bidsSource, Value::Int(bi), &[]), "size", &[]);
+            let mut sizeStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&rawBids, Value::Int(bi), &[]), "size", &[]);
             if (sizeStr.is_some()) {
                 sizeStr = crate::precise::Precise::stringDiv(&sizeStr, &scaleStr).as_str().map(str::to_owned);
             }
-            bids.push(Value::from(vec![self.parse_number(priceStr.map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(sizeStr.map(Value::from).unwrap_or(Value::Null), &[])]));
+            if isYes {
+                bids.push(Value::from(vec![self.parse_number(Value::from(priceStr.as_deref()), &[]), self.parse_number(Value::from(sizeStr.as_deref()), &[])]));
+            }  else {
+                asks.push(Value::from(vec![self.parse_number(priceStr.map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(sizeStr.map(Value::from).unwrap_or(Value::Null), &[])]));
+            }
         }
         }
         {
                         let mut ai: i64 = 0;
             let mut __for_first_17: bool = true;
-            while { if !__for_first_17 { ai += 1; } __for_first_17 = false; ai < (asksSource.len() as i64) } {
-            let mut priceStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&asksSource, Value::Int(ai), &[]), "price", &[]);
+            while { if !__for_first_17 { ai += 1; } __for_first_17 = false; ai < (rawAsks.len() as i64) } {
+            let mut priceStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&rawAsks, Value::Int(ai), &[]), "price", &[]);
             if !isYes && (priceStr.is_some()) {
                 priceStr = crate::precise::Precise::stringSub(&Value::Str("1".into()), &priceStr).as_str().map(str::to_owned);
             }
-            let mut sizeStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&asksSource, Value::Int(ai), &[]), "size", &[]);
+            let mut sizeStr: Option<String> = self.safe_string_k_opt(self.safe_dict(&rawAsks, Value::Int(ai), &[]), "size", &[]);
             if (sizeStr.is_some()) {
                 sizeStr = crate::precise::Precise::stringDiv(&sizeStr, &scaleStr).as_str().map(str::to_owned);
             }
-            asks.push(Value::from(vec![self.parse_number(priceStr.map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(sizeStr.map(Value::from).unwrap_or(Value::Null), &[])]));
+            if isYes {
+                asks.push(Value::from(vec![self.parse_number(Value::from(priceStr.as_deref()), &[]), self.parse_number(Value::from(sizeStr.as_deref()), &[])]));
+            }  else {
+                bids.push(Value::from(vec![self.parse_number(priceStr.map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(sizeStr.map(Value::from).unwrap_or(Value::Null), &[])]));
+            }
         }
         }
         let orderbook: indexmap::IndexMap<String, Value> = ({

@@ -4333,7 +4333,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let ledger: crate::value::List = self.safe_list_k_t(&result, "data");
-        return self.parse_ledger(&ledger, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&ledger, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -4865,7 +4865,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m
             }), &[&object]);
             let objectKeys: Value = Value::Array(objectDict.keys().cloned().map(Value::from).collect());
-            paramsKeys = self.sort(objectKeys, &[]);
+            paramsKeys = Value::Arr(self.sort(objectKeys, &[]));
         }
         {
                         let mut i: i64 = 0;
@@ -4884,8 +4884,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     returnString.push_str(&self.params_to_string(value.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), Value::from((if let Some(__l) = depth { Some(__l + 1) } else { None }))));
                 }
                 }
+            }  else if matches!(&value, Value::Str(_)) {
+                let valueString: String = self.safe_string(object.clone(), &key, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                returnString.push_str(&valueString);
             }  else {
-                returnString.push_str(&format!("{}", value));
+                returnString.push_str(&(json_stringify(&value)).to_string());
             }
         }
         }

@@ -1921,6 +1921,7 @@ impl crate::exchange::DerivedExchange for Okx {
         let mut privateHeaders: Value = Value::Null;
         let mut hasJsonBody: bool = false;
         let mut jsonBody: Option<String> = Some("".to_string());
+        let mut batchBody: Option<String> = Some("".to_string());
         // const type = this.getPathAuthenticationType (path);
         if (apiName.as_deref() == Some("public")) {
             if !(self.is_empty(&query).as_bool() == Some(true)) {
@@ -1932,23 +1933,27 @@ impl crate::exchange::DerivedExchange for Okx {
             if (method.as_str() == Some("POST")) && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")) {
                 let brokerId: String = self.safe_string_k(&self.options, "brokerId", &[Value::Str("6b9ad766b55dBCDE".into())]).as_str().unwrap_or("6b9ad766b55dBCDE").to_string();
                 if (matches!(&params, Value::Arr(_))) {
+                    let mut taggedOrders: Vec<Value> = Vec::new();
                     {
-                                                let mut i: Value = Value::Int(0);
+                                                let mut i: i64 = 0;
                         let mut __for_first_21: bool = true;
-                        while { if !__for_first_21 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_21 = false; i.as_f64().unwrap_or(f64::NAN) < ((params.len() as i64) as f64) } {
-                        let entry: Value = params.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
+                        while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (params.len() as i64) } {
+                        let entry: Value = params.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                         let clientOrderId: Option<String> = self.safe_string_k_opt(&entry, "clOrdId", &[]);
                         if (clientOrderId.is_none()) {
                             let mut taggedEntry: crate::value::Dict = self.extend_t(Value::Map({
                                 let m = indexmap::IndexMap::new();
                                 m
-                            }), &[entry]);
+                            }), &[&entry]);
                             std::sync::Arc::make_mut(&mut taggedEntry).insert("clOrdId".into(), Value::Str(format!("{}{}", brokerId, self.uuid16(&[])).into()));
                             std::sync::Arc::make_mut(&mut taggedEntry).insert("tag".into(), Value::from(brokerId.as_str()));
-                            if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&i), Value::Dict(taggedEntry)); }
+                            taggedOrders.push(Value::Dict(taggedEntry));
+                        }  else {
+                            taggedOrders.push(entry);
                         }
                     }
                     }
+                    batchBody = json_stringify(&Value::from(taggedOrders)).as_str().map(str::to_owned);
                 }  else {
                     let clientOrderId: Option<String> = self.safe_string_k_opt(&params, "clOrdId", &[]);
                     if (clientOrderId.is_none()) {
@@ -1960,6 +1965,9 @@ impl crate::exchange::DerivedExchange for Okx {
             hasJsonBody = (method.as_str() != Some("GET")) && (isArray || (!(self.is_empty(&query).as_bool() == Some(true))));
             if hasJsonBody {
                 jsonBody = json_stringify(&query).as_str().map(str::to_owned);
+                if (batchBody.as_deref() != Some("")) {
+                    jsonBody = batchBody;
+                }
             }
             let timestamp: Option<String> = self.iso8601(Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self))).as_str().map(str::to_owned);
             if (timestamp.is_none()) {
@@ -9205,7 +9213,7 @@ impl Okx {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -12015,7 +12023,7 @@ impl Okx {
                         let mut i: i64 = 0;
             let mut __for_first_31: bool = true;
             while { if !__for_first_31 { i += 1; } __for_first_31 = false; (i as f64) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let feeInfo: Value = get_value(&response, &Value::Int(i));
+            let feeInfo: Value = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let currencyId: Option<String> = self.safe_string_k_opt(&feeInfo, "ccy", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {

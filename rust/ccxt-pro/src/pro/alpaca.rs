@@ -885,7 +885,8 @@ impl Alpaca {
                     m.insert("secret".to_string(), self.secret.clone());
                 m
             });
-            if (url == self.safe_string(self.safe_dict(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[]), Value::Str("trading".into()), &[]).as_str()) {
+            let tradingUrl: Option<String> = self.safe_string_k_opt(self.safe_dict(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[]), "trading", &[]);
+            if (url.map(str::to_owned) == tradingUrl) {
                 // this auth request is being deprecated in test environment
                 request = ({
                     let mut m = indexmap::IndexMap::new();

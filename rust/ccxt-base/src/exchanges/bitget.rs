@@ -13698,7 +13698,7 @@ if _try_result.is_err() {
             }
             let utaData: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             let list: crate::value::List = self.safe_list_k_t(&utaData, "list");
-            return self.parse_ledger(&list, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+            return Value::Arr(self.parse_ledger(&list, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }
         if (marketType.as_deref() == Some("spot")) {
             let __ws_arg_104 = self.extend(&request, &[&paramsOmitted]);
@@ -13760,10 +13760,10 @@ if _try_result.is_err() {
         if (marketType.as_deref() == Some("swap")) || (marketType.as_deref() == Some("future")) {
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             let bills: crate::value::List = self.safe_list_k_t(&data, "bills");
-            return self.parse_ledger(&bills, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+            return Value::Arr(self.parse_ledger(&bills, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }
         let rows: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_ledger(&rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

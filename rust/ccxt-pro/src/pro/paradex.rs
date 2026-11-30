@@ -689,7 +689,8 @@ if _try_result.is_err() {
     pub async fn expire_pending_unsubscribe(&mut self, client: &Value, mut unsubHash: Value, mut requestId: Value) {
         let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let unsubscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, &unsubHash);
-        if (self.safe_string_k(&unsubscription, "id", &[]).as_str() == requestId.as_str()) {
+        let pendingId: Option<String> = self.safe_string_k_opt(&unsubscription, "id", &[]);
+        if ((pendingId.as_deref() == requestId.as_str())) {
             let error: crate::ExchangeError = crate::exchange_errors::request_timeout(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), unsubHash).into()), " was not acknowledged"));
             client.reject(error, &unsubHash);
             // the subscriptions are forgotten, so that the next watch subscribes them again

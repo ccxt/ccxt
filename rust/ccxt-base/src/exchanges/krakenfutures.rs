@@ -4071,7 +4071,7 @@ impl Krakenfutures {
             }
         }
         }
-        return self.parse_ledger(Value::from(rows), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(Value::from(rows), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

@@ -3096,8 +3096,8 @@ impl Hyperliquid {
         // with grouping positionTpsl and size 0, so only reject a positive amount that
         // became zero after rounding, never an explicitly requested zero
         if crate::precise::Precise::stringEq(&result, &Value::Str("0".into())).as_bool() == Some(true) && crate::precise::Precise::stringGt(&Value::from(self.number_to_string(amount)), &Value::Str("0".into())).as_bool() == Some(true) {
-            panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " amount of ").into()), (market).symbol).into()), " must be greater than minimum amount precision of ").into()),
-                Value::from(self.number_to_string(self.safe_number_k(crate::value::KeyRead::key_read(&&market, "precision"), "amount", &[]))))));
+            let minPrecision: String = self.safe_string_k(crate::value::KeyRead::key_read(&&market, "precision"), "amount", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " amount of ").into()), (market).symbol).into()), " must be greater than minimum amount precision of ").into()), minPrecision)));
         }
         return result;
 }
@@ -6899,7 +6899,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // ]
         //
         let rows: Option<crate::value::List> = Some(Self::info_list(response));
-        return self.parse_ledger(&rows, None, &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&rows, None, &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

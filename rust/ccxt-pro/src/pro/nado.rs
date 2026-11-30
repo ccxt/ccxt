@@ -693,10 +693,10 @@ impl Nado {
             }), &[&params]));
         }
         }
-        let resultSymbolresultTimeframestoredVariable = self.watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, &[&params, &Value::from(subscriptionParams)]).await;
-        let resultSymbol: Value = get_value(&resultSymbolresultTimeframestoredVariable, &Value::Int(0));
-        let resultTimeframe: Value = get_value(&resultSymbolresultTimeframestoredVariable, &Value::Int(1));
-        let mut stored: Value = get_value(&resultSymbolresultTimeframestoredVariable, &Value::Int(2));
+        let resultSymbolresultTimeframestoredVariable: Vec<Value> = self.watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, &[&params, &Value::from(subscriptionParams)]).await.as_array().cloned().unwrap_or_default();
+        let resultSymbol: Value = resultSymbolresultTimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
+        let resultTimeframe: Value = resultSymbolresultTimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut stored: Value = resultSymbolresultTimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(resultSymbol.as_str(), limit);

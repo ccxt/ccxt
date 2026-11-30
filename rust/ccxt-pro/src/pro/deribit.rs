@@ -1222,10 +1222,10 @@ impl Deribit {
         if (symbolsLength == 0) || !(matches!(&symbolsAndTimeframes.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), Value::Arr(_))) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")));
         }
-        let symboltimeframecandlesVariable = self.watch_multiple_wrapper("chart.trades", None, &[&symbolsAndTimeframes, &Value::Dict(params)]).await;
-        let symbol: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(0));
-        let timeframe: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(1));
-        let mut candles: Value = get_value(&symboltimeframecandlesVariable, &Value::Int(2));
+        let symboltimeframecandlesVariable: Vec<Value> = self.watch_multiple_wrapper("chart.trades", None, &[&symbolsAndTimeframes, &Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
+        let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
+        let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
+        let mut candles: Value = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_str(), limit);
@@ -1299,14 +1299,14 @@ impl Deribit {
         let mut messageHashes: Vec<Value> = Vec::new();
         let isOHLCV: bool = channelName == "chart.trades";
         let symbols: Value = (if isOHLCV { Value::Arr(self.get_list_from_object_values(symbolsArray.clone(), Value::Int(0))) } else { symbolsArray.clone() });
-        self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]);
+        let marketSymbols: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         if (symbolsArray == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchMultipleWrapper() symbolsArray is required")));
         }
         {
                         let mut i: i64 = 0;
             let mut __for_first_9: bool = true;
-            while { if !__for_first_9 { i += 1; } __for_first_9 = false; (i as f64) < Value::Int(symbolsArray.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+            while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (marketSymbols.len() as i64) } {
             if (symbolsArray == Value::Null) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchMultipleWrapper() symbolsArray is required")));
             }

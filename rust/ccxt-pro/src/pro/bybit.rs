@@ -973,16 +973,16 @@ impl Bybit {
         if (updateType.as_deref() != Some("snapshot")) && (updateType.as_deref() != Some("delta")) {
             return;
         }
-        let mut symbol: Option<String> = None;
+        let mut symbol: String = "".to_string();
         let mut tickerInput: Value = Value::from(&data);
         if (updateType.as_deref() == Some("delta")) {
             let topicParts: crate::value::List = crate::value::List::new(topic.split(".").map(Value::from).collect());
             let topicLength: i64 = topicParts.len() as i64;
             let marketId: Option<String> = self.safe_string_opt(&topicParts, Value::Int((topicLength - 1)), &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::from(type_var)]);
-            symbol = self.safe_string_k_opt(&market, "symbol", &[]);
+            symbol = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             // update the info in place
-            let ticker: crate::value::Dict = if let Some(Value::Dict(__m)) = self.tickers.get(symbol.as_deref().unwrap_or("null")).filter(|__v| matches!(__v, Value::Dict(_))).cloned() { __m } else { Default::default() };
+            let ticker: crate::value::Dict = if let Some(Value::Dict(__m)) = self.tickers.get(symbol.as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned() { __m } else { Default::default() };
             let rawTicker: crate::value::Dict = self.safe_dict_k_t(&ticker, "info");
             tickerInput = self.extend(rawTicker, &[&data]);
         }
@@ -992,17 +992,17 @@ impl Bybit {
         }), &[tickerInput]);
         let mut parsed: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_ticker(__ws_arg_0, None));
         if (updateType.as_deref() == Some("snapshot")) {
-            symbol = self.safe_string_k_opt(&parsed, "symbol", &[]);
+            symbol = self.safe_string_k(&parsed, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         }
-        if (symbol.is_none()) {
+        if (symbol == "") {
             return;
         }
         let timestamp: Option<i64> = (match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
         parsed.insert("timestamp".into(), Value::from(timestamp));
         parsed.insert("datetime".into(), self.iso8601(timestamp));
-        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map(parsed)); }
-        let messageHash: String = format!("{}{}", "ticker:", symbol.as_deref().unwrap_or("null"));
-        client.resolve((if let (__m, Some(__k)) = (&self.tickers, symbol.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
+        { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::Map(parsed)); }
+        let messageHash: String = format!("{}{}", "ticker:", symbol);
+        client.resolve((if let (__m, Some(__k)) = (&self.tickers, Some(symbol.as_str())) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), messageHash.as_str());
 }
 
 /*

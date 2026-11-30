@@ -243,20 +243,21 @@ impl Polymarket {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let checkHashes = get_arg(optional_args, 2, Value::Null);
+        let mut checkHashes = get_arg(optional_args, 2, Value::from(vec![]));
+        let __checkHashes_empty = Vec::new();
+        let checkHashes = checkHashes.as_array().unwrap_or(&__checkHashes_empty);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         // the base watch only sends the request when one of the hashes is not
         // subscribed yet, so a pending entry is registered under the same
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
-        let hashesToCheck: Option<crate::value::List> = (if (checkHashes == Value::Null) { messageHashes.clone() } else { checkHashes }).into_opt_list();
         let mut willSend: bool = false;
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (hashesToCheck.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-            let hashToCheck: String = self.safe_string(&hashesToCheck, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (checkHashes.len() as i64) } {
+            let hashToCheck: String = self.safe_string(checkHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if !(client.has_subscription(hashToCheck.as_str())) {
                 willSend = true;
             }
@@ -318,7 +319,7 @@ impl Polymarket {
         let request: crate::value::Dict = self.send_subscription("sub", Value::from(vec![Value::Str(format!("{}{}", Value::Str("book::".into()), Value::from((market).id.as_deref().unwrap_or(""))).into())]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(messageHash.as_str())]), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &params]);
+}), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let mut orderbook: Option<crate::pro::order_book::Book> = self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await.into();
         return orderbook.limit();
@@ -358,7 +359,7 @@ impl Polymarket {
                 m.insert("symbol".to_string(), Value::from(symbolResolved));
             m
         });
-        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params]);
+        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
         Value::Null
@@ -426,7 +427,7 @@ impl Polymarket {
         let request: crate::value::Dict = self.send_subscription("sub", Value::from(vec![Value::Str(format!("{}{}", Value::Str("tickers::".into()), Value::from((market).id.as_deref().unwrap_or(""))).into())]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(messageHash.as_str())]), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &params]);
+}), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
         Value::Null
@@ -465,7 +466,7 @@ impl Polymarket {
                 m.insert("symbol".to_string(), Value::from(symbolResolved));
             m
         });
-        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params]);
+        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
         Value::Null
@@ -514,7 +515,7 @@ impl Polymarket {
         let request: crate::value::Dict = self.send_subscription("sub", Value::from(channels), Value::Arr(messageHashes.clone()), Value::Arr(messageHashes.clone()), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &params]);
+}), &params, &Value::Arr(messageHashes.clone())]);
         let newTicker: Value = self.watch_multiple(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
@@ -607,7 +608,7 @@ impl Polymarket {
         let request: crate::value::Dict = self.send_subscription("sub", Value::from(channels), Value::Arr(messageHashes.clone()), Value::Arr(messageHashes.clone()), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &params]);
+}), &params, &Value::Arr(messageHashes.clone())]);
         let ticker: Value = self.watch_multiple(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
@@ -690,7 +691,7 @@ impl Polymarket {
         let request: crate::value::Dict = self.send_subscription("sub", Value::from(vec![Value::Str(format!("{}{}", Value::Str("trades::".into()), Value::from((market).id.as_deref().unwrap_or(""))).into())]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(messageHash.as_str())]), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &params]);
+}), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;
@@ -734,7 +735,7 @@ impl Polymarket {
                 m.insert("symbol".to_string(), Value::from(symbolResolved));
             m
         });
-        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params]);
+        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
         Value::Null
@@ -878,7 +879,7 @@ impl Polymarket {
         let request: crate::value::Dict = self.send_subscription("sub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(messageHash.as_str())]), &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m
-}), &params]);
+}), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;
@@ -927,7 +928,7 @@ impl Polymarket {
                 m.insert("timeframe".to_string(), timeframe);
             m
         });
-        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params]);
+        let request: crate::value::Dict = self.send_subscription("unsub", Value::from(vec![Value::from(channel)]), Value::from(vec![Value::from(messageHash.as_str())]), Value::from(vec![Value::from(subMessageHash)]), &[&Value::Map(context), &params, &Value::from(vec![Value::from(messageHash.as_str())])]);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         return self.watch(url.as_deref(), &messageHash[..], &request, &messageHash[..], Value::Null).await;
         Value::Null

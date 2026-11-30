@@ -3389,7 +3389,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             promises.push(self.fetch_bond_markets(&[Value::Dict(params)]).await);
         }
         let results: Value = Value::Arr(promise_all(&Value::from(promises)).await);
-        let markets: Value = self.arrays_concat(results);
+        let markets: Value = Value::Arr(self.arrays_concat(results));
         return self.ibkr_disambiguate_contract_symbols(markets);
         Value::Null
         }).await?))
@@ -3725,7 +3725,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let coinbaseDerivSymbols: crate::value::List = self.fetch_coinbase_derivatives_symbols().await;
         let cmeSymbols: Value = Value::Array(cryptoCmeFutureSymbols.keys().cloned().map(Value::from).collect());
         let cfeSymbols: Value = Value::Array(cryptoCboeFutureSymbols.keys().cloned().map(Value::from).collect());
-        let targetSymbols: Value = self.arrays_concat(Value::from(vec![Value::Arr(coinbaseDerivSymbols), cmeSymbols, cfeSymbols]));
+        let targetSymbols: Value = Value::Arr(self.arrays_concat(Value::from(vec![Value::Arr(coinbaseDerivSymbols), cmeSymbols, cfeSymbols])));
         let mut symbols: crate::value::List = std::sync::Arc::new(Vec::new());
         let targetSymbolsLength: i64 = targetSymbols.len() as i64;
         {

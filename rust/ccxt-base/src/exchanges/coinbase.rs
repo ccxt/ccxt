@@ -4491,7 +4491,7 @@ if _try_result.is_err() {
         let __ws_arg_24 = self.extend(request, &[&paramsValue]);
         let response: crate::value::Dict = self.v2_private_get_accounts_account_id_transactions(&[&__ws_arg_24]).await.unwrap_or_default();
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        let mut ledger: Value = self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        let mut ledger: Value = Value::Arr(self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         let length: i64 = ledger.len() as i64;
         if length > 0 {
             let lastIndex: i64 = (length - 1);

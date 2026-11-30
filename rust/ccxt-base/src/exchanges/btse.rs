@@ -4300,7 +4300,7 @@ impl Btse {
         //     ]
         //
         let rows: Value = self.safe_list_k(&response, "data", &[response.clone()]);
-        return self.parse_ledger(rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(rows, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

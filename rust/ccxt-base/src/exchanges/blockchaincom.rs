@@ -305,16 +305,19 @@ impl crate::exchange::DerivedExchange for Blockchaincom {
         let mut url: String = format!("{}{}", apiUrl.as_deref().unwrap_or("null"), requestPath);
         let query: crate::value::Dict = self.omit_t(params, self.extract_params(Value::from(path)), &[]);
         let isPrivate: bool = apiName.as_deref() == Some("private");
-        let mut privateHeaders: Value = Value::Map({
+        let isPrivatePost: bool = (isPrivate && (method.as_str() != Some("GET")));
+        let mut privateHeaders: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("X-API-Token".to_string(), self.secret.clone());
             m
         });
+        if isPrivatePost {
+            privateHeaders.insert("Content-Type".into(), Value::Str("application/json".into()));
+        }
         let mut requestHeaders: Option<crate::value::Dict> = None;
         if isPrivate {
-            requestHeaders = privateHeaders.clone().into_opt_dict();
+            requestHeaders = Some(crate::value::Dict::new(privateHeaders));
         }
-        let isPrivatePost: bool = (isPrivate && (method.as_str() != Some("GET")));
         let mut requestBody: Option<String> = None;
         if isPrivatePost {
             requestBody = json_stringify(&query).as_str().map(str::to_owned);
@@ -329,8 +332,6 @@ impl crate::exchange::DerivedExchange for Blockchaincom {
                 if ((Value::Array(query.keys().cloned().map(Value::from).collect()).len() as i64) as f64) > ((0i64) as f64) {
                     url.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&query, &[])));
                 }
-            }  else {
-                if let Value::Dict(__d) = &mut privateHeaders { std::sync::Arc::make_mut(__d).insert("Content-Type".into(), Value::Str("application/json".into())); }
             }
         }
         return Some(std::sync::Arc::new({

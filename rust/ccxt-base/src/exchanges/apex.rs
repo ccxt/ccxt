@@ -2083,7 +2083,8 @@ impl Apex {
                                                 let mut i: i64 = 0;
                         let mut __for_first_3: bool = true;
                         while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < numMarkets } {
-                        if (i == 0) && (self.safe_string_k(markets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), "id2", &[]).as_str() == marketId) {
+                        let secondId: Option<String> = self.safe_string_k_opt(markets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), "id2", &[]);
+                        if (i == 0) && (marketId.map(str::to_owned) == secondId) {
                             marketResolved = markets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                         }
                     }

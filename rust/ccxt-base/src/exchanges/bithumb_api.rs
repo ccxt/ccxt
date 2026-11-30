@@ -233,8 +233,8 @@ impl Bithumb {
     }
 
     /// Auto-generated wrapper for the `privatePostInfoBalance` implicit endpoint.
-    pub async fn private_post_info_balance(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("private_post_info_balance".into()), optional_args).await
+    pub async fn private_post_info_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_post_info_balance", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostInfoWalletAddress` implicit endpoint.

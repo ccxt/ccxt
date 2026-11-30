@@ -10409,7 +10409,7 @@ impl Bybit {
         //     }
         //
         let data: Option<crate::value::List> = Some(self.add_pagination_cursor_to_result(&response));
-        return self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]);
+        return Value::Arr(self.parse_ledger(&data, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
         }).await?))
     }

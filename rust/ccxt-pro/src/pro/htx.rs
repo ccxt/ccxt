@@ -385,7 +385,7 @@ impl Htx {
     m
 }));
         let isLinearMarket: bool = (market).linear.map(Value::Bool).unwrap_or_default().as_bool() == Some(true);
-        let url: Option<String> = self.get_url_by_market_type(Value::from((market).market_type), &[&Value::Bool(isLinearMarket)]);
+        let url: Option<String> = self.get_url_by_market_type(Some((market).market_type.as_str()), &[&Value::Bool(isLinearMarket)]);
         return self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&Value::Null, &Value::Dict(params)]).await;
         Value::Null
         }).await?))
@@ -517,7 +517,7 @@ impl Htx {
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", "market.", marketId).into()), ".trade.detail");
         let isLinearMarket: bool = (market).linear.map(Value::Bool).unwrap_or_default().as_bool() == Some(true);
-        let url: Option<String> = self.get_url_by_market_type(Value::from((market).market_type), &[&Value::Bool(isLinearMarket)]);
+        let url: Option<String> = self.get_url_by_market_type(Some((market).market_type.as_str()), &[&Value::Bool(isLinearMarket)]);
         let mut trades: Option<crate::pro::cache::Cache> = self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&Value::Null, &Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
@@ -651,7 +651,7 @@ impl Htx {
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "market.", marketId).into()), ".kline.").into()), interval.as_deref().unwrap_or("null"));
         let isLinearMarket: bool = (market).linear.map(Value::Bool).unwrap_or_default().as_bool() == Some(true);
-        let url: Option<String> = self.get_url_by_market_type(Value::from((market).market_type), &[&Value::Bool(isLinearMarket)]);
+        let url: Option<String> = self.get_url_by_market_type(Some((market).market_type.as_str()), &[&Value::Bool(isLinearMarket)]);
         let mut ohlcv: Option<crate::pro::cache::Cache> = self.subscribe_public(url.as_deref(), symbolValue.as_deref(), Some(messageHash.as_str()), &[&Value::Null, &Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
@@ -794,7 +794,7 @@ impl Htx {
             messageHash = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "market.", marketId).into()), ".depth.size_").into()), Value::from(format!("{}", Value::from(limitResolved)))).into()), ".high_freq");
         }
         let isLinearMarket: bool = (market).linear.map(Value::Bool).unwrap_or_default().as_bool() == Some(true);
-        let url: Option<String> = self.get_url_by_market_type(Value::from((market).market_type.clone()), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(true)]);
+        let url: Option<String> = self.get_url_by_market_type(Some((market).market_type.as_str()), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(true)]);
         let mut method: Value = Value::Str("handle_order_book_subscription".into());
         let mut paramsExtended: Value = params.clone();
         if !(market).spot {
@@ -968,7 +968,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let attempts: i64 = self.safe_integer_k(&subscription, "numAttempts", &[Value::Int(0)]).as_i64().unwrap_or(0);
         let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let isLinearMarket: bool = (market).linear.map(Value::Bool).unwrap_or_default().as_bool() == Some(true);
-        let url: Option<String> = self.get_url_by_market_type(Value::from((market).market_type), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(true)]);
+        let url: Option<String> = self.get_url_by_market_type(Some((market).market_type.as_str()), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(true)]);
         let requestId: i64 = self.request_id();
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -1259,12 +1259,12 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut type_var: Option<String> = None;
+        let mut type_var: Option<String> = self.safe_string_k_opt(&params, "type", &[&self.safe_string_k(&self.options, "defaultType", &[Value::Str("spot".into())])]);
         let mut market: Option<crate::types::Market> = None;
         let mut messageHash: Option<String> = None;
         let mut channel: Option<String> = None;
         let mut trades: Value = Value::Null;
-        let mut subType: Option<String> = None;
+        let mut subType: Option<String> = self.safe_string_k_opt(&params, "subType", &[&self.safe_string2(&self.options, Value::Str("subType".into()), Value::Str("defaultSubType".into()), &[Value::Str("linear".into())])]);
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             type_var = self.safe_string_k_opt(&market, "type", &[]);
@@ -1273,11 +1273,6 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }  else {
                 subType = Some("inverse".to_string());
             }
-        }  else {
-            type_var = self.safe_string_k_opt(&self.options, "defaultType", &[&Value::Str("spot".into())]);
-            type_var = self.safe_string_k_opt(&params, "type", &[&type_var]);
-            subType = self.safe_string2_opt(&self.options, Value::Str("subType".into()), Value::Str("defaultSubType".into()), &[&Value::Str("linear".into())]);
-            subType = self.safe_string_k_opt(&params, "subType", &[&subType]);
         }
         let symbolResolved: Option<String> = (if (market.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { symbol.as_str().map(str::to_owned) });
         let mut paramsRequest: Value = (if (symbol != Value::Null) { params } else { self.omit(params, &["type", "subType"], &[]) });
@@ -1437,8 +1432,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut type_var: Option<String> = None;
-        let mut subType: Option<String> = None;
+        let mut type_var: Option<String> = self.safe_string_k_opt(&params, "type", &[&self.safe_string_k(&self.options, "defaultType", &[Value::Str("spot".into())])]);
+        let mut subType: Option<String> = self.safe_string_k_opt(&params, "subType", &[&self.safe_string2(&self.options, Value::Str("subType".into()), Value::Str("defaultSubType".into()), &[Value::Str("linear".into())])]);
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -1448,11 +1443,6 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }  else {
                 subType = Some("inverse".to_string());
             }
-        }  else {
-            type_var = self.safe_string_k_opt(&self.options, "defaultType", &[&Value::Str("spot".into())]);
-            type_var = self.safe_string_k_opt(&params, "type", &[&type_var]);
-            subType = self.safe_string2_opt(&self.options, Value::Str("subType".into()), Value::Str("defaultSubType".into()), &[&Value::Str("linear".into())]);
-            subType = self.safe_string_k_opt(&params, "subType", &[&subType]);
         }
         let symbolResolved: Option<String> = (if (market.is_some()) { self.safe_string_k_opt(&market, "symbol", &[]) } else { symbol.as_str().map(str::to_owned) });
         let mut paramsRequest: Value = (if (symbol != Value::Null) { params } else { self.omit(params, &["type", "subType"], &[]) });
@@ -2087,35 +2077,39 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             market = crate::types::IntoRaw::into_raw(self.get_market_from_symbols(symbols.as_array()));
             messageHash = format!("{}{}", Value::Str("::".into()), Value::Str(symbols.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
         }
-        let mut type_var: Value = Value::Null;
-        let mut subType: Option<String> = None;
-        let mut paramsSubType: Value = Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        });
+        let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("watchPositions".into()), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref(), &[&params]);
+        let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
+        let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
+        let subTypeOptionparamsSubTypeVariable = self.handle_option_string_and_params(&paramsMarketType, Value::Str("watchPositions".into()), Value::Str("subType".into()), &[]);
+        let subTypeOption: Option<String> = subTypeOptionparamsSubTypeVariable.0.as_str().map(str::to_owned);
+        let paramsSubType: crate::value::Dict = subTypeOptionparamsSubTypeVariable.1;
+        let mut type_var: Option<String> = marketType;
+        let mut subType: Option<String> = subTypeOption;
         if hasMarket {
-            type_var = self.safe_string_k(&market, "type", &[]);
+            type_var = self.safe_string_k_opt(&market, "type", &[]);
             if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
                 subType = Some("linear".to_string());
             }  else {
                 subType = Some("inverse".to_string());
             }
-        }  else {
-            let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("watchPositions".into()), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref(), &[&params]);
-            let marketType: Value = marketTypeparamsMarketTypeVariable.0;
-            let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
-            type_var = (if (marketType.as_str() == Some("spot")) { Value::Str("future".into()) } else { marketType });
-            { let __destr_tmp = self.handle_option_string_and_params(&paramsMarketType, Value::Str("watchPositions".into()), Value::Str("subType".into()), &[Value::from(&subType)]); subType = __destr_tmp.0.as_str().map(str::to_owned); paramsSubType = Value::Dict(__destr_tmp.1); }
+        }  else if (type_var.as_deref() == Some("spot")) {
+            type_var = Some("future".to_string());
         }
         let symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
-        let paramsPositions: Value = (if hasMarket { params } else { paramsSubType });
+        let mut paramsPositions: Value = self.extend(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[params]);
+        if !hasMarket {
+            paramsPositions = Value::Dict(paramsSubType);
+        }
         let marginModeparamsMarginModeVariable = self.handle_margin_mode_and_params(Value::Str("watchPositions".into()), &[&paramsPositions, &Value::Str("cross".into())]);
         let marginMode: Option<String> = marginModeparamsMarginModeVariable.0.as_str().map(str::to_owned);
         let paramsMarginMode: crate::value::Dict = marginModeparamsMarginModeVariable.1;
         let mut paramsRequest: Value = Value::Dict(paramsMarginMode);
         let linear: bool = subType.as_deref() == Some("linear");
-        let swap: bool = (type_var.as_str() == Some("swap"));
-        let future: bool = (type_var.as_str() == Some("future"));
+        let swap: bool = type_var.as_deref() == Some("swap");
+        let future: bool = type_var.as_deref() == Some("future");
         let isV5Linear: bool = (linear && (swap || future));
         messageHash = format!("{}{}", Value::Str(format!("{}{}", marginMode.as_deref().unwrap_or("null"), ":positions").into()), messageHash);
         let mut channel: Option<String> = Some("positions.*".to_string());
@@ -2146,7 +2140,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 m.insert("margin".to_string(), marginMode.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let newPositions: Value = self.subscribe_private(channel.as_deref(), Some(messageHash.as_str()), type_var.as_str(), subType.as_deref(), &[paramsRequest, Value::Map(subscriptionParams)]).await;
+        let newPositions: Value = self.subscribe_private(channel.as_deref(), Some(messageHash.as_str()), type_var.as_deref(), subType.as_deref(), &[paramsRequest, Value::Map(subscriptionParams)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return newPositions;
         }
@@ -3443,7 +3437,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
     Default::default()
 }
 
-    pub fn get_url_by_market_type(&self, mut type_var: Value, optional_args: &[&Value]) -> Option<String> {
+    pub fn get_url_by_market_type(&self, type_var: Option<&str>, optional_args: &[&Value]) -> Option<String> {
         let isLinear: bool = get_arg(optional_args, 0, Value::Bool(true)).is_truthy();
         let isPrivate: bool = get_arg(optional_args, 1, Value::Bool(false)).is_truthy();
         let isFeed: bool = get_arg(optional_args, 2, Value::Bool(false)).is_truthy();
@@ -3459,7 +3453,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let typeUrlsByApi: crate::value::Dict = self.safe_dict_t(&wsUrls, Value::from(api));
         let mut hostnameURL: Value = Value::Null;
         let mut url: Option<String> = None;
-        if (type_var.as_str() == Some("spot")) {
+        if (type_var == Some("spot")) {
             let spotUrls: crate::value::Dict = self.safe_dict_k_t(&typeUrlsByApi, "spot");
             if isPrivate {
                 hostnameURL = self.safe_string_k(&spotUrls, "private", &[]);
@@ -3472,7 +3466,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             }
             url = Some(self.implode_params(hostnameURL, Value::Map(hostname)));
         }  else {
-            let typeUrls: crate::value::Dict = self.safe_dict_t(&typeUrlsByApi, type_var);
+            let typeUrls: crate::value::Dict = self.safe_dict_t(&typeUrlsByApi, Value::from(type_var));
             let mut subTypeUrl: Option<crate::value::Dict> = None;
             if isLinear {
                 subTypeUrl = self.safe_dict_k_or_o(&typeUrls, "linear", Value::Map({
@@ -3546,7 +3540,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " unsubscribePublic() market is required")));
         }
         let isLinearMarket: bool = crate::value::KeyRead::key_read(&market, "linear").as_bool() == Some(true);
-        let url: Option<String> = self.get_url_by_market_type(crate::value::KeyRead::key_read(&market, "type"), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(isFeed)]);
+        let url: Option<String> = self.get_url_by_market_type(self.safe_string_k(&market, "type", &[]).as_str(), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(isFeed)]);
         let mut subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
@@ -3605,7 +3599,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         }
         let isLinear: bool = subtype == Some("linear");
         let isV5: bool = self.safe_bool_k_opt(subscriptionParams, "isV5", &[Value::Bool(false)]).unwrap_or(false);
-        let url: Option<String> = self.get_url_by_market_type(Value::from(type_var), &[&Value::Bool(isLinear), &Value::Bool(true), &Value::Bool(false), &Value::Bool(isV5)]);
+        let url: Option<String> = self.get_url_by_market_type(type_var, &[&Value::Bool(isLinear), &Value::Bool(true), &Value::Bool(false), &Value::Bool(isV5)]);
         let hostnames: crate::value::Dict = self.safe_dict_k_t(&self.urls, "hostnames");
         let mut hostname: Option<String> = None;
         if (type_var == Some("spot")) {
