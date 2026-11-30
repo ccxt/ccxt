@@ -308,17 +308,13 @@ func SafeStringN(obj any, keys []any, defaultValue any) any {
 	}
 }
 
-func (this *BaseExchange) SafeStringUpperN(obj any, keys []any, defaultValue ...any) *string {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
-	res := SafeStringUpperN(obj, keys, defVal)
+func (this *BaseExchange) SafeStringUpperN(obj any, keys []any, defaultValue ...string) *string {
+	res := SafeStringUpperN(obj, keys, nil)
 	if v, ok := derefScalar(res).(string); ok {
 		return &v
 	}
-	if defVal != nil {
-		v := ToString(defVal)
+	if len(defaultValue) > 0 {
+		v := defaultValue[0]
 		return &v
 	}
 	return nil
@@ -680,17 +676,13 @@ func (this *BaseExchange) SafeStringN(obj any, keys2 any, defaultValue ...any) *
 	return nil
 }
 
-func (this *BaseExchange) SafeStringLowerN(obj any, keys []any, defaultValue ...any) *string {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
-	res := SafeStringLowerN(obj, keys, defVal)
+func (this *BaseExchange) SafeStringLowerN(obj any, keys []any, defaultValue ...string) *string {
+	res := SafeStringLowerN(obj, keys, nil)
 	if v, ok := derefScalar(res).(string); ok {
 		return &v
 	}
-	if defVal != nil {
-		v := ToString(defVal)
+	if len(defaultValue) > 0 {
+		v := defaultValue[0]
 		return &v
 	}
 	return nil

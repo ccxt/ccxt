@@ -355,8 +355,8 @@ type ICoreExchange interface {
 	SafeIntegerProductN(obj any, keys []any, multiplier any, defaultValue ...any) *int64
 	SafeFloat2(obj any, key any, key2 any, defaultValue ...any) *float64
 	SafeFloat(obj any, key any, defaultValue ...any) *float64
-	SafeStringLowerN(obj any, keys []any, defaultValue ...any) *string
-	SafeStringUpperN(obj any, keys []any, defaultValue ...any) *string
+	SafeStringLowerN(obj any, keys []any, defaultValue ...string) *string
+	SafeStringUpperN(obj any, keys []any, defaultValue ...string) *string
 	SafeInteger(obj any, key any, defaultValue ...any) *int64
 	SafeStringUpper(obj any, key any, defaultValue ...any) *string
 	SafeStringLower(obj any, key any, defaultValue ...any) *string
