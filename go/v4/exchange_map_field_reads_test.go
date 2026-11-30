@@ -34,9 +34,6 @@ func TestFeaturesLocalNilAndMissingKey(t *testing.T) {
 	if _, ok := features["spot"]; ok {
 		t.Fatalf("nil features map must miss")
 	}
-	if InOp(features, "spot") {
-		t.Fatalf("InOp on a nil map must miss")
-	}
 	ex := &BaseExchange{}
 	if ex.NetworkAliases != nil {
 		t.Fatalf("zero NetworkAliases must be a nil map")

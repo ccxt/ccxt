@@ -17,9 +17,6 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 		if !IsEqual(v, nil) || !IsEqual(nil, v) {
 			t.Errorf("%s: IsEqual(x, nil) = false, want true", name)
 		}
-		if InOp(v, "k") {
-			t.Errorf("%s: InOp = true", name)
-		}
 		if GetValue(v, "k") != nil || GetValue(v, 0) != nil {
 			t.Errorf("%s: GetValue not nil", name)
 		}

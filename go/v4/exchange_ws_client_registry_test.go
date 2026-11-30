@@ -100,16 +100,19 @@ func TestWsClientRegistryTypedReadsKeepNil(t *testing.T) {
 	if missing != nil {
 		t.Fatalf("a missing client must read as nil")
 	}
-	if SafeValue(exchange.Clients, "wss://none", nil) != nil || InOp(exchange.Clients, "wss://none") {
-		t.Fatalf("the helpers must answer absent for a missing client")
+	if SafeValue(exchange.Clients, "wss://none", nil) != nil {
+		t.Fatalf("SafeValue must answer absent for a missing client")
+	}
+	if _, ok := exchange.Clients["wss://none"]; ok {
+		t.Fatalf("Clients map must answer absent for a missing client")
 	}
 	client := NewWSClient("wss://f", nil, nil, nil, nil, "")
 	exchange.wsClientGetOrCreate("wss://f", func() *WSClient { return client })
 	if got, _ := SafeValue(exchange.Clients, "wss://f", nil).(*WSClient); got != client {
 		t.Fatalf("SafeValue must answer the registered client")
 	}
-	if !InOp(exchange.Clients, "wss://f") {
-		t.Fatalf("InOp must see the registered client")
+	if _, ok := exchange.Clients["wss://f"]; !ok {
+		t.Fatalf("Clients map must see the registered client")
 	}
 	if exchange.wsClientGetOrCreate("wss://g", func() *WSClient { return nil }) != nil {
 		t.Fatalf("a failed build must answer nil")

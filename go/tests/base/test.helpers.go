@@ -406,7 +406,51 @@ func AddElementToObject(arrayOrDict interface{}, stringOrInt interface{}, value 
 }
 
 func InOp(dict interface{}, key interface{}) bool {
-	return ccxt.InOp(dict, key)
+	dict = DerefScalar(dict)
+	key = DerefScalar(key)
+	if dict == nil || key == nil {
+		return false
+	}
+	keyStr, isString := key.(string)
+	if !isString {
+		return false
+	}
+	switch v := dict.(type) {
+	case map[string]any:
+		_, ok := v[keyStr]
+		return ok
+	case map[string]map[string]any:
+		_, ok := v[keyStr]
+		return ok
+	case map[string]*ccxt.Future:
+		_, ok := v[keyStr]
+		return ok
+	case map[string]*ccxt.WSClient:
+		_, ok := v[keyStr]
+		return ok
+	case ccxt.OrderBookInterface:
+		switch keyStr {
+		case "asks", "bids", "timestamp", "datetime", "nonce":
+			return true
+		case "outcome", "outcomeId", "market":
+			return v.GetValue("outcome", nil) != nil
+		case "symbol":
+			return v.GetValue("outcome", nil) == nil
+		}
+	case map[string]map[string]*ccxt.ArrayCacheByTimestamp:
+		_, ok := v[keyStr]
+		return ok
+	case map[string]*ccxt.ArrayCacheByTimestamp:
+		_, ok := v[keyStr]
+		return ok
+	case map[string]*ccxt.ArrayCache:
+		_, ok := v[keyStr]
+		return ok
+	case map[string]*ccxt.ArrayCacheBySymbolBySide:
+		_, ok := v[keyStr]
+		return ok
+	}
+	return false
 }
 
 func GetIndexOf(str interface{}, target interface{}) int {

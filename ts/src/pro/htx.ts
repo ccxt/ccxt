@@ -1791,7 +1791,7 @@ export default class htx extends htxRest {
         if (this.isEmpty (rawPositions)) {
             const prefixes = [ 'cross:positions', 'isolated:positions' ];
             for (let i = 0; i < prefixes.length; i++) {
-                const messageHashes = this.findMessageHashes (client, prefixes[i]);
+                const messageHashes: string[] = this.findMessageHashes (client, prefixes[i]);
                 for (let j = 0; j < messageHashes.length; j++) {
                     client.resolve ([], messageHashes[j]);
                 }
@@ -1832,7 +1832,7 @@ export default class htx extends htxRest {
     }
 
     resolvePositionsByMarginMode (client: Client, marginMode: string, marginModePositions: Position[]): void {
-        const messageHashes = this.findMessageHashes (client, marginMode + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, marginMode + ':positions::');
         for (let j = 0; j < messageHashes.length; j++) {
             const messageHash = messageHashes[j];
             const parts = messageHash.split ('::');
@@ -2507,7 +2507,6 @@ export default class htx extends htxRest {
         //     }
         //
         const status = this.safeString (message, 'status');
-        const wsExceptions: Dict = this.safeDict (this.exceptions, 'ws', {});
         if (status === 'error') {
             const id = this.safeString (message, 'id');
             if (id === undefined) {
@@ -2518,7 +2517,7 @@ export default class htx extends htxRest {
             if (subscription !== undefined) {
                 const errorCode = this.safeString (message, 'err-code');
                 try {
-                    this.throwExactlyMatchedException (this.safeDict (wsExceptions, 'exact', {}), errorCode, this.json (message));
+                    this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorCode, this.json (message));
                     throw new ExchangeError (this.json (message));
                 } catch (e) {
                     const messageHash = this.safeString (subscription, 'messageHash');
@@ -2544,7 +2543,7 @@ export default class htx extends htxRest {
         if (code !== undefined && ((code !== '200') && (code !== '0'))) {
             const feedback = this.id + ' ' + this.json (message);
             try {
-                this.throwExactlyMatchedException (wsExceptions['exact'], code, feedback);
+                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], code, feedback);
                 throw new ExchangeError (feedback);
             } catch (e) {
                 if (e instanceof AuthenticationError) {
