@@ -627,7 +627,7 @@ export default class lighter extends lighterRest {
             'channel': 'trade/' + this.safeString (market, 'id', ''),
         };
         const messageHash = this.getMessageHash ('trade', this.safeString (market, 'symbol'));
-        const trades: ArrayCache = await this.subscribePublic (messageHash, this.extend (request, params));
+        const trades: ArrayCacheBySymbolById = await this.subscribePublic (messageHash, this.extend (request, params));
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (this.safeString (market, 'symbol'), limit);

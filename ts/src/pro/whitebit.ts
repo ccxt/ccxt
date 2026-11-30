@@ -409,7 +409,7 @@ export default class whitebit extends whitebitRest {
         const marketId = this.safeString (params, 0);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
+        let stored: ArrayCache = this.safeValue (this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -418,19 +418,17 @@ export default class whitebit extends whitebitRest {
         const data = this.safeList (params, 1, []);
         const parsedTrades = this.parseTrades (data, market);
         // every re-subscribe replays the recent trades of the markets already subscribed
-        const storedIds: Dict = {};
-        for (let i = 0; i < stored.length; i++) {
-            const storedId = this.safeString (stored[i], 'id');
-            if (storedId !== undefined) {
-                storedIds[storedId] = true;
-            }
-        }
+        const tradeIdPrefix = 'tradeId:' + symbol + ':';
         let appended = 0;
         for (let j = 0; j < parsedTrades.length; j++) {
             const trade = parsedTrades[j];
             const tradeId = this.safeString (trade, 'id');
-            if ((tradeId !== undefined) && this.safeBool (storedIds, tradeId, false)) {
-                continue;
+            if (tradeId !== undefined) {
+                const seenKey = tradeIdPrefix + tradeId;
+                if (this.safeBool (this.options, seenKey, false)) {
+                    continue;
+                }
+                this.options[seenKey] = true;
             }
             stored.append (trade);
             appended = appended + 1;
@@ -869,7 +867,7 @@ export default class whitebit extends whitebitRest {
             if (isMargin) {
                 const currencyId = this.safeString (balanceDict, 'a');
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: Dict = this.account ();
                 account['free'] = this.safeString (balanceDict, 'av');
                 account['total'] = this.safeString (balanceDict, 'B');
                 account['debt'] = this.safeString (balanceDict, 'b');
@@ -882,7 +880,7 @@ export default class whitebit extends whitebitRest {
                     const currencyId = keys[j];
                     const rawBalance = this.safeDict (balanceDict, currencyId, {});
                     const code = this.safeCurrencyCode (currencyId);
-                    const account = this.account ();
+                    const account: Dict = this.account ();
                     account['free'] = this.safeString (rawBalance, 'available');
                     account['used'] = this.safeString (rawBalance, 'freeze');
                     if (code !== undefined) {
