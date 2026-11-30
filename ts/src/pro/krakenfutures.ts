@@ -868,10 +868,10 @@ export default class krakenfutures extends krakenfuturesRest {
                         const info = this.extend (this.safeDict (currentOrder, 'info', {}), {
                             'reason': reason,
                         });
-                        orders[i] = this.extend (currentOrder, {
+                        orders.append (this.extend (currentOrder, {
                             'status': status,
                             'info': info,
-                        });
+                        }));
                         client.resolve (orders, messageHash);
                         client.resolve (orders, messageHash + ':' + this.safeString (currentOrder, 'symbol', ''));
                         break;

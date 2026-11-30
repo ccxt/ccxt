@@ -633,14 +633,14 @@ export default class interactivebrokers extends interactivebrokersRest {
         const bars: OHLCV[] = [];
         let lastHistoryTimestamp: Int = undefined;
         for (let i = 0; i < data.length; i++) {
-            const parsed = this.parseOHLCV (data[i], market);
+            let parsed = this.parseOHLCV (data[i], market);
             if (this.safeInteger (parsed, 0) === undefined) {
                 continue;
             }
             let timestamp = this.safeInteger (parsed, 0, 0);
             if (timestamp < 100000000000) {
                 timestamp = timestamp * 1000; // seconds
-                parsed[0] = timestamp;
+                parsed = [ timestamp, this.safeNumber (parsed, 1), this.safeNumber (parsed, 2), this.safeNumber (parsed, 3), this.safeNumber (parsed, 4), this.safeNumber (parsed, 5) ];
             }
             bars.push (parsed);
             if (lastHistoryTimestamp === undefined) {
