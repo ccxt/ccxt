@@ -2179,7 +2179,7 @@ func (this *Bittrade) fetchOpenOrdersV2Body(ch chan AsyncResult[[]Order], option
 			panic(r1.Err)
 		}
 		for i := 0; i < len(this.Accounts); i++ {
-			var account map[string]any = MapTyped(this.Accounts[i])
+			var account, _ = this.Accounts[i].(map[string]any)
 			if this.SafeString(account, "type") != nil && *this.SafeString(account, "type") == "spot" {
 				accountId = this.SafeString(account, "id")
 				if accountId != nil {
@@ -3043,7 +3043,7 @@ func (this *Bittrade) withdrawBody(ch chan AsyncResult[Transaction], code string
 		}
 	}
 	this.CheckAddress(address, code, tagWithdrawTag)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"address":  address,
 		"amount":   amount,

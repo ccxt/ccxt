@@ -3299,7 +3299,7 @@ func (this *Blofin) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
@@ -3656,7 +3656,7 @@ func (this *Blofin) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"address":  address,
@@ -4106,7 +4106,7 @@ func (this *Blofin) transferBody(ch chan AsyncResult[TransferEntry], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var fromId *string = this.SafeString(this.Options["accountsByType"], fromAccount, fromAccount)
 	var toId *string = this.SafeString(this.Options["accountsByType"], toAccount, toAccount)
 	var request map[string]any = map[string]any{

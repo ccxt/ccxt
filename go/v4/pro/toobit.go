@@ -85,6 +85,16 @@ func (this *Toobit) Ping(client ccxt.ClientInterface) any {
 	}
 }
 func (this *Toobit) HandleListMessage(client ccxt.ClientInterface, message []any) {
+	for i := 0; i < len(message); i++ {
+		// a non-object element reads as {}, which carries no event name and is ignored
+		messageDict8241, _ := message[i].(map[string]any)
+		if messageDict8241 == nil {
+			messageDict8241 = map[string]any{}
+		}
+		this.HandleListItem(client, messageDict8241)
+	}
+}
+func (this *Toobit) HandleListItem(client ccxt.ClientInterface, item map[string]any) {
 	// private streams
 	var methods map[string]any = map[string]any{
 		"trade":                        this.HandleTrades,
@@ -99,13 +109,10 @@ func (this *Toobit) HandleListMessage(client ccxt.ClientInterface, message []any
 		"ticketInfo":                   this.HandleMyTrade,
 		"outboundContractPositionInfo": this.HandlePositions,
 	}
-	for i := 0; i < len(message); i++ {
-		var item any = message[i]
-		var event *string = this.SafeString(item, "e")
-		var method any = this.SafeValue(methods, event)
-		if method != nil {
-			ccxt.CallDynamically(method, client, item)
-		}
+	var event *string = this.SafeString(item, "e")
+	var method any = this.SafeValue(methods, event)
+	if method != nil {
+		ccxt.CallDynamically(method, client, item)
 	}
 }
 func (this *Toobit) HandleMessage(client ccxt.ClientInterface, message map[string]any) {

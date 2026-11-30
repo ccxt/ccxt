@@ -2305,7 +2305,7 @@ func (this *Cex) transferBetweenMainAndSubAccountBody(ch chan AsyncResult[Transf
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var fromMain bool = (fromAccount == "")
 	var targetAccount string
 	if fromMain {
@@ -2375,7 +2375,7 @@ func (this *Cex) transferBetweenSubAccountsBody(ch chan AsyncResult[TransferEntr
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency":      currency["id"],
 		"amount":        this.CurrencyToPrecision(code, amount),
@@ -2477,7 +2477,7 @@ func (this *Cex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 		}
 	}
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(paramsAccountId)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"accountId":  accountId,
 		"currency":   currency["id"],

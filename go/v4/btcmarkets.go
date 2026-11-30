@@ -1955,7 +1955,7 @@ func (this *Btcmarkets) withdrawBody(ch chan AsyncResult[Transaction], code stri
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"assetName": currency["id"],
 		"amount":    this.CurrencyToPrecision(code, amount),

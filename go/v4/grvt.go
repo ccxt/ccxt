@@ -2519,7 +2519,7 @@ func (this *Grvt) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var defaultFromAccountId *string = this.SafeString(this.Options, "userMainAccountId")
 	var isInternal bool = this.InArray(fromAccount, []any{"trading", "funding"}) && this.InArray(toAccount, []any{"trading", "funding"})
 	var fromSubAccount any = fromAccount
@@ -2765,7 +2765,7 @@ func (this *Grvt) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 		panic(r.Err)
 	}
 	var defaultFromAccountId *string = this.SafeString(this.Options, "userMainAccountId")
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	networkCode, query := this.HandleNetworkCodeAndParams(params)
 	var networkId *string = this.NetworkCodeToId(networkCode, code)
 	if networkId == nil {
@@ -2975,9 +2975,9 @@ func (this *Grvt) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		}
 		orderRequest["metadata"] = orderMetadata
 	}
-	var paramsTrigger any = paramsTriggerPrices
+	var paramsTrigger map[string]any = paramsTriggerPrices
 	if isTriggerOrder {
-		paramsTrigger = this.Omit(paramsTriggerPrices, []any{"triggerDirection", "triggerPriceType", "closePosition"})
+		paramsTrigger = this.OmitDict(paramsTriggerPrices, []any{"triggerDirection", "triggerPriceType", "closePosition"})
 	}
 	var eipType string = "EIP712_ORDER_TYPE"
 	var builderFee *bool = this.SafeBool(paramsTrigger, "builderFee", this.SafeBool(this.Options, "builderFee", true))
@@ -2986,7 +2986,7 @@ func (this *Grvt) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		orderRequest["builder"] = this.SafeString(this.Options, "builder")
 		orderRequest["builder_fee"] = this.SafeString(this.Options, "builderRate")
 	}
-	var paramsOmitted any = this.Omit(paramsTrigger, []any{"builderFee"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsTrigger, []any{"builderFee"})
 	var signedOrderRequest map[string]any = this.CreateSignedRequest(orderRequest, eipType)
 	var request map[string]any = map[string]any{
 		"order": signedOrderRequest,

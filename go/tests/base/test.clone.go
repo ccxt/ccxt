@@ -123,7 +123,7 @@ func TestClone() {
 	// -------------------------------------------------------------------------
 	// --- test C: cloning an empty object ---
 	var emptyClone any = exchange.Clone(map[string]any{})
-	assert((len(ccxt.ObjectKeys(emptyClone)) == 0), "clone C: cloning empty object gives empty object")
+	assert((len(ObjectKeys(emptyClone)) == 0), "clone C: cloning empty object gives empty object")
 	ccxt.AddElementToObject(emptyClone, "newKey", "injected")
 	// confirm the operation didn't throw and the value was set
 	assert((ccxt.GetValue(emptyClone, "newKey") == "injected"), "clone C: can add key to clone of empty object")

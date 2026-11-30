@@ -2634,7 +2634,7 @@ func (this *Extended) withdrawBody(ch chan AsyncResult[Transaction], code string
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var chainId *string = this.SafeStringUpper2(paramsWithdrawTag, "chainId", "network", "STRK")
 	if chainId == nil || *chainId != "STRK" {
 		panic(BadRequest(this.Id + " withdraw() only supports Starknet withdrawals with chainId STRK"))
@@ -2819,7 +2819,7 @@ func (this *Extended) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 
 	r1 := <-this.FetchExtendedAccountAsync()
 	if r1.Err != nil {

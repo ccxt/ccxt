@@ -1509,7 +1509,7 @@ func (this *Indodax) fetchTransactionFeeBody(ch chan AsyncResult[map[string]any]
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
@@ -1564,7 +1564,7 @@ func (this *Indodax) fetchDepositWithdrawFeeBody(ch chan AsyncResult[DepositWith
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
@@ -1773,7 +1773,7 @@ func (this *Indodax) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	// Custom string you need to provide to identify each withdrawal.
 	// Will be passed to callback URL (assigned via website to the API key)
 	// so your system can identify the request and confirm it.

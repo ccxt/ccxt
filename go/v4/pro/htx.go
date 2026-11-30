@@ -186,7 +186,7 @@ func (this *Htx) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 		"marketId": market["id"],
 	})
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(market["type"], isLinearMarket)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket)
 
 	r1 := <-this.SubscribePublicAsync(url, symbolValue, messageHash, nil, params)
 	if r1.Err != nil {
@@ -337,7 +337,7 @@ func (this *Htx) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol 
 	var marketId string = *this.SafeString(market, "id", "")
 	var messageHash string = "market." + marketId + ".trade.detail"
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(market["type"], isLinearMarket)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket)
 
 	r1 := <-this.SubscribePublicAsync(url, symbolValue, messageHash, nil, params)
 	if r1.Err != nil {
@@ -484,7 +484,7 @@ func (this *Htx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol s
 	var marketId string = *this.SafeString(market, "id", "")
 	var messageHash string = "market." + marketId + ".kline." + *interval
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(market["type"], isLinearMarket)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket)
 
 	r1 := <-this.SubscribePublicAsync(url, symbolValue, messageHash, nil, params)
 	if r1.Err != nil {
@@ -650,7 +650,7 @@ func (this *Htx) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInter
 		messageHash = "market." + marketId + ".depth.size_" + strconv.FormatInt(limitResolved, 10) + ".high_freq"
 	}
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(market["type"], isLinearMarket, false, true)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, true)
 	var method any = this.HandleOrderBookSubscription
 	var paramsExtended map[string]any = params
 	if !(*this.SafeBool(market, "spot", false)) {
@@ -856,7 +856,7 @@ func (this *Htx) watchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[ccxt.OrderB
 	var attempts *int64 = this.SafeInteger(subscription, "numAttempts", 0)
 	var market map[string]any = this.Market(symbol)
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(market["type"], isLinearMarket, false, true)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, true)
 	var requestId int64 = this.RequestId()
 	var request map[string]any = map[string]any{
 		"req": messageHash,
@@ -1162,36 +1162,21 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 			panic(r.Err)
 		}
 	}
-	var typeVar any = nil
+	var typeVar *string = this.SafeString(params, "type", this.SafeString(this.Options, "defaultType", "spot"))
 	var market map[string]any = nil
 	var messageHash any = nil
 	var channel any = nil
 	var trades any = nil
-	var subType any = nil
+	var subType *string = this.SafeString(params, "subType", this.SafeString2(this.Options, "subType", "defaultSubType", "linear"))
 	if symbol != nil {
 		market = this.Market(symbol)
-		if derefPtr := this.SafeString(market, "type"); derefPtr != nil {
-			typeVar = *derefPtr
-		} else {
-			typeVar = nil
-		}
+		typeVar = this.SafeString(market, "type")
 		if *this.SafeBool(market, "linear", false) {
-			subType = "linear"
+			subTypeStr := "linear"
+			subType = &subTypeStr
 		} else {
-			subType = "inverse"
-		}
-	} else {
-		typeVar = (*this.SafeString(this.Options, "defaultType", "spot"))
-		if derefPtr := this.SafeString(params, "type", typeVar); derefPtr != nil {
-			typeVar = *derefPtr
-		} else {
-			typeVar = nil
-		}
-		subType = (*this.SafeString2(this.Options, "subType", "defaultSubType", "linear"))
-		if derefPtr := this.SafeString(params, "subType", subType); derefPtr != nil {
-			subType = *derefPtr
-		} else {
-			subType = nil
+			subTypeStr2 := "inverse"
+			subType = &subTypeStr2
 		}
 	}
 	var symbolResolved *string
@@ -1206,11 +1191,11 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 	} else {
 		paramsRequest = this.Omit(params, []any{"type", "subType"})
 	}
-	var linear bool = (subType == "linear")
-	var swap bool = (typeVar == "swap")
-	var future bool = (typeVar == "future")
+	var linear bool = (subType != nil && *subType == "linear")
+	var swap bool = (typeVar != nil && *typeVar == "swap")
+	var future bool = (typeVar != nil && *typeVar == "future")
 	var isV5Linear bool = (linear && (swap || future))
-	if typeVar == "spot" {
+	if typeVar != nil && *typeVar == "spot" {
 		var mode string = *this.SafeString2(this.Options, "watchMyTrades", "mode", "0")
 		mode = *this.SafeString(paramsRequest, "mode", mode)
 		paramsRequest = this.Omit(paramsRequest, "mode")
@@ -1263,7 +1248,7 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
 	return nil
 }
-func (this *Htx) GetOrderChannelAndMessageHash(typeVar any, subType any, optionalArgs ...any) []any {
+func (this *Htx) GetOrderChannelAndMessageHash(typeVar *string, subType *string, optionalArgs ...any) []any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1282,7 +1267,7 @@ func (this *Htx) GetOrderChannelAndMessageHash(typeVar any, subType any, optiona
 	var prefix string = orderType
 	var messageHash string = prefix
 	var channel string = prefix + "." + "*"
-	if ccxt.IsEqual(subType, "linear") {
+	if subType != nil && *subType == "linear" {
 		// USDT Margined Contracts Example: LTC/USDT:USDT
 		var marginMode string = *this.SafeString(paramsOmitted, "margin", "cross")
 		var marginPrefix string = prefix
@@ -1297,7 +1282,7 @@ func (this *Htx) GetOrderChannelAndMessageHash(typeVar any, subType any, optiona
 		} else {
 			channel = marginPrefix + "." + "*"
 		}
-	} else if ccxt.IsEqual(typeVar, "future") {
+	} else if typeVar != nil && *typeVar == "future" {
 		// inverse futures Example: BCH/USD:BCH-220408
 		if baseId != nil {
 			var lowerBaseId string = strings.ToLower(*baseId)
@@ -1377,33 +1362,18 @@ func (this *Htx) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optiona
 			panic(r.Err)
 		}
 	}
-	var typeVar any = nil
-	var subType any = nil
+	var typeVar *string = this.SafeString(params, "type", this.SafeString(this.Options, "defaultType", "spot"))
+	var subType *string = this.SafeString(params, "subType", this.SafeString2(this.Options, "subType", "defaultSubType", "linear"))
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
-		if derefPtr := this.SafeString(market, "type"); derefPtr != nil {
-			typeVar = *derefPtr
-		} else {
-			typeVar = nil
-		}
+		typeVar = this.SafeString(market, "type")
 		if *this.SafeBool(market, "linear", false) {
-			subType = "linear"
+			subTypeStr := "linear"
+			subType = &subTypeStr
 		} else {
-			subType = "inverse"
-		}
-	} else {
-		typeVar = (*this.SafeString(this.Options, "defaultType", "spot"))
-		if derefPtr := this.SafeString(params, "type", typeVar); derefPtr != nil {
-			typeVar = *derefPtr
-		} else {
-			typeVar = nil
-		}
-		subType = (*this.SafeString2(this.Options, "subType", "defaultSubType", "linear"))
-		if derefPtr := this.SafeString(params, "subType", subType); derefPtr != nil {
-			subType = *derefPtr
-		} else {
-			subType = nil
+			subTypeStr2 := "inverse"
+			subType = &subTypeStr2
 		}
 	}
 	var symbolResolved *string
@@ -1418,13 +1388,13 @@ func (this *Htx) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optiona
 	} else {
 		paramsRequest = this.Omit(params, []any{"type", "subType"})
 	}
-	var linear bool = (subType == "linear")
-	var swap bool = (typeVar == "swap")
-	var future bool = (typeVar == "future")
+	var linear bool = (subType != nil && *subType == "linear")
+	var swap bool = (typeVar != nil && *typeVar == "swap")
+	var future bool = (typeVar != nil && *typeVar == "future")
 	var isV5Linear bool = (linear && (swap || future))
 	var messageHash any = nil
 	var channel any = nil
-	if typeVar == "spot" {
+	if typeVar != nil && *typeVar == "spot" {
 		messageHash = "orders" + "#" + *this.SafeString(market, "lowercaseId", "*")
 		channel = messageHash
 	} else if isV5Linear {
@@ -1927,7 +1897,7 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		side = this.SafeString2(order, "direction", "side")
 	}
 	var cost *string = this.SafeString2(order, "orderValue", "trade_turnover")
-	var literal154731 map[string]any = map[string]any{
+	var literal153731 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
@@ -1955,9 +1925,9 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		"stopLossPrice":      this.SafeString2(order, "sl_trigger_price", "sl_order_price"),
 	}
 	if typeVar != nil {
-		literal154731["type"] = *typeVar
+		literal153731["type"] = *typeVar
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal154731, marketResolved))
+	return ccxt.OrderToMap(this.SafeOrder(literal153731, marketResolved))
 }
 func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[string]any {
 	// spot private wrapped trade
@@ -2008,7 +1978,7 @@ func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[
 		}
 		takerOrMaker = &takerOrMakerStr
 	}
-	var literal161731 map[string]any = map[string]any{
+	var literal160731 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -2024,9 +1994,9 @@ func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[
 		"fee":          nil,
 	}
 	if side != nil {
-		literal161731["side"] = *side
+		literal160731["side"] = *side
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal161731, marketValue))
+	return ccxt.TradeToMap(this.SafeTrade(literal160731, marketValue))
 }
 
 /**
@@ -2072,48 +2042,33 @@ func (this *Htx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 		market = this.GetMarketFromSymbols(symbols)
 		messageHash = "::" + strings.Join(symbols, ",")
 	}
-	var typeVar any = nil
-	var subType any = nil
-	var paramsSubType map[string]any = map[string]any{}
+	marketType, paramsMarketType := this.HandleMarketTypeAndParams("watchPositions", market, params)
+	subTypeOption, paramsSubType := this.HandleOptionStringAndParams(paramsMarketType, "watchPositions", "subType")
+	var typeVar *string = marketType
+	var subType *string = subTypeOption
 	if hasMarket {
-		if derefPtr := this.SafeString(market, "type"); derefPtr != nil {
-			typeVar = *derefPtr
-		} else {
-			typeVar = nil
-		}
+		typeVar = this.SafeString(market, "type")
 		if *this.SafeBool(market, "linear", false) {
-			subType = "linear"
+			subTypeStr := "linear"
+			subType = &subTypeStr
 		} else {
-			subType = "inverse"
+			subTypeStr2 := "inverse"
+			subType = &subTypeStr2
 		}
-	} else {
-		marketType, paramsMarketType := this.HandleMarketTypeAndParams("watchPositions", market, params)
-		if marketType != nil && *marketType == "spot" {
-			typeVar = "future"
-		} else if derefPtr := marketType; derefPtr != nil {
-			typeVar = *derefPtr
-		} else {
-			typeVar = nil
-		}
-		var subTypePtr *string = nil
-		subTypePtr, paramsSubType = this.HandleOptionStringAndParams(paramsMarketType, "watchPositions", "subType", subType)
-		subType = nil
-		if subTypePtr != nil {
-			subType = *subTypePtr
-		}
+	} else if typeVar != nil && *typeVar == "spot" {
+		typeVarStr := "future"
+		typeVar = &typeVarStr
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
-	var paramsPositions map[string]any
-	if hasMarket {
-		paramsPositions = params
-	} else {
+	var paramsPositions map[string]any = this.Extend(map[string]any{}, params)
+	if !hasMarket {
 		paramsPositions = paramsSubType
 	}
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("watchPositions", paramsPositions, "cross")
 	var paramsRequest any = paramsMarginMode
-	var linear bool = (subType == "linear")
-	var swap bool = (typeVar == "swap")
-	var future bool = (typeVar == "future")
+	var linear bool = (subType != nil && *subType == "linear")
+	var swap bool = (typeVar != nil && *typeVar == "swap")
+	var future bool = (typeVar != nil && *typeVar == "future")
 	var isV5Linear bool = (linear && (swap || future))
 	messageHash = *marginMode + ":positions" + messageHash
 	var channel any = "positions.*"
@@ -2272,11 +2227,11 @@ func (this *Htx) HandlePositions(client ccxt.ClientInterface, message map[string
 	var isolatedPositions []any = []any{}
 	var timestamp *int64 = this.SafeInteger(message, "ts")
 	for i := 0; i < len(rawPositions); i++ {
-		rawPositionsDict181249, _ := rawPositions[i].(map[string]any)
-		if rawPositionsDict181249 == nil {
-			rawPositionsDict181249 = map[string]any{}
+		rawPositionsDict180449, _ := rawPositions[i].(map[string]any)
+		if rawPositionsDict180449 == nil {
+			rawPositionsDict180449 = map[string]any{}
 		}
-		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict181249))
+		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict180449))
 		position["timestamp"] = timestamp
 		position["datetime"] = this.Iso8601(timestamp)
 		var marginMode *string = this.SafeStringLower(position, "marginMode", defaultMarginMode)
@@ -3475,7 +3430,7 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"currency": feeCurrency,
 		}
 	}
-	var literal288531 map[string]any = map[string]any{
+	var literal287731 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -3491,11 +3446,11 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"fee":          fee,
 	}
 	if typeVar != nil {
-		literal288531["type"] = *typeVar
+		literal287731["type"] = *typeVar
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal288531, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal287731, marketResolved))
 }
-func (this *Htx) GetUrlByMarketType(typeVar any, optionalArgs ...any) any {
+func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 	var isLinear bool = ccxt.GetArgBool(optionalArgs, 0, true)
 	_ = isLinear
 	var isPrivate bool = ccxt.GetArgBool(optionalArgs, 1, false)
@@ -3513,7 +3468,7 @@ func (this *Htx) GetUrlByMarketType(typeVar any, optionalArgs ...any) any {
 	var typeUrlsByApi, _ = wsUrls[api].(map[string]any)
 	var hostnameURL any = nil
 	var url any = nil
-	if ccxt.IsEqual(typeVar, "spot") {
+	if typeVar != nil && *typeVar == "spot" {
 		var spotUrls, _ = typeUrlsByApi["spot"].(map[string]any)
 		if isPrivate == true {
 			if derefPtr := this.SafeString(spotUrls, "private"); derefPtr != nil {
@@ -3538,7 +3493,10 @@ func (this *Htx) GetUrlByMarketType(typeVar any, optionalArgs ...any) any {
 		}
 		url = this.ImplodeParams(hostnameURL, hostname)
 	} else {
-		var typeUrls map[string]any = ccxt.SafeMapTyped(typeUrlsByApi, typeVar)
+		var typeUrls map[string]any = nil
+		if typeVar != nil {
+			typeUrls, _ = typeUrlsByApi[*typeVar].(map[string]any)
+		}
 		var subTypeUrl map[string]any = nil
 		if isLinear == true {
 			subTypeUrl = this.SafeDictMap(typeUrls, "linear", map[string]any{})
@@ -3624,7 +3582,7 @@ func (this *Htx) unsubscribePublicBody(ch chan ccxt.AsyncResult[bool], market ma
 		panic(ccxt.ArgumentsRequired(this.Id + " unsubscribePublic() market is required"))
 	}
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(market["type"], isLinearMarket, false, isFeed)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, isFeed)
 	var subscription map[string]any = map[string]any{
 		"unsubscribe":      true,
 		"id":               strconv.FormatInt(requestId, 10),
@@ -3663,12 +3621,12 @@ func (this *Htx) unsubscribePublicBody(ch chan ccxt.AsyncResult[bool], market ma
 	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
-func (this *Htx) SubscribePrivateAsync(channel any, messageHash any, typeVar any, subtype any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Htx) SubscribePrivateAsync(channel any, messageHash any, typeVar *string, subtype *string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.subscribePrivateBody(ch, channel, messageHash, typeVar, subtype, optionalArgs...)
 	return ch
 }
-func (this *Htx) subscribePrivateBody(ch chan ccxt.AsyncResult[any], channel any, messageHash any, typeVar any, subtype any, optionalArgs ...any) any {
+func (this *Htx) subscribePrivateBody(ch chan ccxt.AsyncResult[any], channel any, messageHash any, typeVar *string, subtype *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3683,7 +3641,7 @@ func (this *Htx) subscribePrivateBody(ch chan ccxt.AsyncResult[any], channel any
 	}
 	var extendedSubsription map[string]any = this.Extend(subscription, subscriptionParams)
 	var request map[string]any = nil
-	if ccxt.IsEqual(typeVar, "spot") {
+	if typeVar != nil && *typeVar == "spot" {
 		request = map[string]any{
 			"action": "sub",
 			"ch":     channel,
@@ -3695,12 +3653,12 @@ func (this *Htx) subscribePrivateBody(ch chan ccxt.AsyncResult[any], channel any
 			"cid":   strconv.FormatInt(requestId, 10),
 		}
 	}
-	var isLinear bool = (ccxt.IsEqual(subtype, "linear"))
+	var isLinear bool = (subtype != nil && *subtype == "linear")
 	var isV5 *bool = this.SafeBool(subscriptionParams, "isV5", false)
 	var url any = this.GetUrlByMarketType(typeVar, isLinear, true, false, isV5)
 	var hostnames, _ = this.Urls["hostnames"].(map[string]any)
 	var hostname *string = nil
-	if ccxt.IsEqual(typeVar, "spot") {
+	if typeVar != nil && *typeVar == "spot" {
 		hostname = this.SafeString(hostnames, "spot")
 	} else {
 		hostname = this.SafeString(hostnames, "contract")

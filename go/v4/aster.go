@@ -5610,7 +5610,7 @@ func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var nonce int64 = this.Milliseconds() * 1000
 	var request map[string]any = map[string]any{
 		"asset":     currency["id"],
@@ -5712,7 +5712,7 @@ func (this *Aster) transferBody(ch chan AsyncResult[TransferEntry], code string,
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"asset":  currency["id"],
 		"amount": this.CurrencyToPrecision(code, amount),
@@ -5913,11 +5913,12 @@ func (this *Aster) EncodeValuesWithJson(values map[string]any) string {
 		var key string = keys[i]
 		var value any = values[key]
 		var isObj bool = IsArray(value) || this.IsDictionary(value)
-		var valueJsonified string
-		if isObj {
+		var isBool bool = (this.SafeBool(values, key) != nil)
+		var valueJsonified string = ""
+		if isObj || isBool {
 			valueJsonified = this.Json(value)
 		} else {
-			valueJsonified = ToString(value)
+			valueJsonified = *this.SafeString(values, key, "")
 		}
 		var encoded string = this.EncodeURIComponent(valueJsonified)
 		encodedString += key + "=" + encoded + "&"

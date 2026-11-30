@@ -4288,7 +4288,7 @@ func (this *Modetrade) withdrawBody(ch chan AsyncResult[Transaction], code strin
 	if codeUpper != "USDC" {
 		panic(NotSupported(this.Id + " withdraw() only support USDC"))
 	}
-	var currency map[string]any = this.Currency(codeUpper)
+	var currency map[string]any = this.Currency(&codeUpper)
 	var verifyingContractAddress *string = this.SafeString(this.Options, "verifyingContractAddress")
 	var chainId *string = this.SafeString(params, "chainId")
 	var currencyNetworks, _ = currency["networks"].(map[string]any)

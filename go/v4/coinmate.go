@@ -1081,7 +1081,7 @@ func (this *Coinmate) withdrawBody(ch chan AsyncResult[Transaction], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var withdrawOptions, _ = this.Options["withdraw"].(map[string]any)
 	var methods, _ = withdrawOptions["methods"].(map[string]any)
 	var method *string = this.SafeString(methods, code)

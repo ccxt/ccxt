@@ -2858,7 +2858,7 @@ func (this *Tokocrypto) fetchDepositAddressBody(ch chan AsyncResult[DepositAddre
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"asset": nil,
 	}
@@ -3283,7 +3283,7 @@ func (this *Tokocrypto) withdrawBody(ch chan AsyncResult[Transaction], code stri
 		}
 	}
 	this.CheckAddress(address, code, tagWithdrawTag)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"asset":   currency["id"],
 		"address": address,

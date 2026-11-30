@@ -2321,9 +2321,8 @@ func (this *Hyperliquid) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Posi
 	var topic string = "clearinghouseState"
 	var messageHash string = topic + "::positions"
 	var hasSymbols bool = (symbols != nil) && !this.IsEmpty(symbols)
-	var symbolsNormalized []string = symbols
-	if hasSymbols {
-		symbolsNormalized = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	if hasSymbols && (symbolsNormalized != nil) {
 		var joinParts []string = []string{}
 		for si := 0; si < len(symbolsNormalized); si++ {
 			var symbolEntry string = symbolsNormalized[si]

@@ -4481,7 +4481,7 @@ func (this *Kraken) fetchDepositMethodsBody(ch chan AsyncResult[[]map[string]any
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"asset": nil,
 	}
@@ -4553,7 +4553,7 @@ func (this *Kraken) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var network *string = this.SafeStringUpper(params, "network")
 	if network != nil {
 		network = this.SafeString(this.NetworkAliases, network, network)
@@ -4686,7 +4686,7 @@ func (this *Kraken) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var currency map[string]any = this.Currency(code)
+		var currency map[string]any = this.Currency(&code)
 		var request map[string]any = map[string]any{
 			"asset":  currency["id"],
 			"amount": amount,
@@ -4932,7 +4932,7 @@ func (this *Kraken) transferBody(ch chan AsyncResult[TransferEntry], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var fromAccountParsed *string = this.ParseAccountType(fromAccount)
 	var toAccountParsed *string = this.ParseAccountType(toAccount)
 	var request map[string]any = map[string]any{

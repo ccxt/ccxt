@@ -1889,7 +1889,7 @@ func (this *Foxbit) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency_symbol": currency["id"],
 	}
@@ -2323,7 +2323,7 @@ func (this *Foxbit) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"currency_symbol":     nil,
 		"amount":              this.NumberToString(amount),

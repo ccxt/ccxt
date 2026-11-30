@@ -78,7 +78,7 @@ func (this *Coinbaseexchange) subscribeBody(ch chan ccxt.AsyncResult[any], name 
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
-	messageHashStart := ccxt.GetArg(optionalArgs, 1, nil)
+	var messageHashStart *string = ccxt.GetArgStringPtr(optionalArgs, 1, nil)
 	_ = messageHashStart
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
@@ -93,14 +93,15 @@ func (this *Coinbaseexchange) subscribeBody(ch chan ccxt.AsyncResult[any], name 
 		}
 	}
 	var market map[string]any = nil
-	var messageHash any = messageHashStart
+	var messageHashEnd string = ""
 	var productIds []any = []any{}
 	if symbol != nil {
 		market = this.Market(symbol)
 		var marketId *string = this.SafeString(market, "id", "")
-		messageHash = ccxt.Add(messageHash, ":"+*marketId)
+		messageHashEnd = ":" + *marketId
 		productIds = append(productIds, marketId)
 	}
+	var messageHash string = *messageHashStart + messageHashEnd
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " urls.api.ws is not set"))

@@ -4801,7 +4801,7 @@ func (this *Derive) transferBody(ch chan AsyncResult[TransferEntry], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	// the exchange reconstructs the signed payload from asset_name using the protocol spot-asset address, so signing any other address can never verify
 	var spotAssets []any = SafeListTyped(currency["info"], "spot")
 	var spotAsset map[string]any
@@ -5031,7 +5031,7 @@ func (this *Derive) fetchBorrowRateHistoryBody(ch chan AsyncResult[[]map[string]
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	riskUniverseId, paramsUniverse := this.HandleOptionAndParams(params, "fetchBorrowRateHistory", "risk_universe_id", 1)
 	var request map[string]any = map[string]any{
 		"currency":         currency["id"],
@@ -5238,7 +5238,7 @@ func (this *Derive) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 		}
 	}
 	this.CheckAddress(address)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	// the exchange reconstructs the signed payload from asset_name using the protocol spot-asset address, so signing any other address can never verify
 	var spotAssets []any = SafeListTyped(currency["info"], "spot")
 	var spotAsset map[string]any

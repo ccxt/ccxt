@@ -4684,8 +4684,11 @@ func (this *Cryptocom) ParamsToString(object any, level int64) string {
 			for j := 0; j < GetArrayLength(value); j++ {
 				returnString += this.ParamsToString(GetValue(value, j), depth+1)
 			}
+		} else if _, isStr := value.(string); isStr {
+			var valueString string = *this.SafeString(object, key, "")
+			returnString += valueString
 		} else {
-			returnString += ToString(value)
+			returnString += this.Json(value)
 		}
 	}
 	return returnString
@@ -4997,16 +5000,16 @@ func (this *Cryptocom) Sign(path string, optionalArgs ...any) map[string]any {
 			"Content-Type": "application/json",
 		}
 	}
-	var literal366015 map[string]any = map[string]any{
+	var literal366315 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal366015["body"] = *requestBody
+		literal366315["body"] = *requestBody
 	}
-	return literal366015
+	return literal366315
 }
 func (this *Cryptocom) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	var errorCode *string = this.SafeString(response, "code")

@@ -1458,7 +1458,7 @@ func (this *Bitflyer) withdrawBody(ch chan AsyncResult[Transaction], code string
 	if (code != "JPY") && (code != "USD") && (code != "EUR") {
 		panic(ExchangeError(this.Id + " allows withdrawing JPY, USD, EUR only, " + code + " is not supported"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency_code": currency["id"],
 		"amount":        amount,

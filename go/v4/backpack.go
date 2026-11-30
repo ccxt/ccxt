@@ -1596,7 +1596,7 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 		}
 		accepted := r1.Value
 
-		ch <- AsyncResult[Conversion]{Value: this.ParseConversion(accepted, this.Currency(fromCode), this.Currency(toCode))}
+		ch <- AsyncResult[Conversion]{Value: this.ParseConversion(accepted, this.Currency(&fromCode), this.Currency(&toCode))}
 		return nil
 	}
 	var amountString *string = this.NumberToString(amount)
@@ -1698,7 +1698,7 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 		order = r4.Value
 	}
 
-	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(order, this.Currency(fromCode), this.Currency(toCode))}
+	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(order, this.Currency(&fromCode), this.Currency(&toCode))}
 	return nil
 }
 
@@ -3114,7 +3114,7 @@ func (this *Backpack) withdrawBody(ch chan AsyncResult[Transaction], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"symbol":   currency["id"],
 		"quantity": this.NumberToString(amount),
@@ -3303,7 +3303,7 @@ func (this *Backpack) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 	if networkCode == nil {
 		panic(ArgumentsRequired(this.Id + " fetchDepositAddress() requires a network parameter, see https://docs.ccxt.com/?id=network-codes"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"blockchain": this.NetworkCodeToId(networkCode, this.SafeString(currency, "code")),
 	}

@@ -1030,7 +1030,7 @@ func (this *Bit2me) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if IsArray(trade) {
+	if _, isArr := trade.([]any); isArr {
 		var publicSide *string = this.SafeStringLower(trade, 0)
 		var publicPrice *string = this.SafeString(trade, 1)
 		var publicAmount *string = this.SafeString(trade, 2)
@@ -2261,7 +2261,7 @@ func (this *Bit2me) transferBody(ch chan AsyncResult[TransferEntry], code string
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)

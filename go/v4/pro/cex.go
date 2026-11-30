@@ -1326,9 +1326,11 @@ func (this *Cex) HandleOrderBookSnapshot(client ccxt.ClientInterface, message ma
 	var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "bids", "asks")
 	snapshot["nonce"] = incrementalId
 	orderbook.Reset(snapshot)
-	ccxt.AddElementToObject(this.Options["orderbook"], symbol, map[string]any{
-		"incrementalId": incrementalId,
-	})
+	if row, ok := this.Options["orderbook"].(map[string]any); ok && (row != nil) {
+		row[symbol] = map[string]any{
+			"incrementalId": incrementalId,
+		}
+	}
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Cex) PairToSymbol(pair *string) string {

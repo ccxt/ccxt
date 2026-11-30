@@ -544,19 +544,20 @@ func (this *Paradex) waitForPendingUnsubscribeBody(ch chan ccxt.AsyncResult[bool
 
 	return nil
 }
-func (this *Paradex) ExpirePendingUnsubscribeAsync(client ccxt.ClientInterface, unsubHash string, requestId any) <-chan ccxt.AsyncResult[bool] {
+func (this *Paradex) ExpirePendingUnsubscribeAsync(client ccxt.ClientInterface, unsubHash string, requestId *string) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.expirePendingUnsubscribeBody(ch, client, unsubHash, requestId)
 	return ch
 }
-func (this *Paradex) expirePendingUnsubscribeBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, unsubHash string, requestId any) any {
+func (this *Paradex) expirePendingUnsubscribeBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, unsubHash string, requestId *string) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var unsubscription map[string]any = client.SubscriptionDict(unsubHash)
 	if unsubscription == nil {
 		unsubscription = map[string]any{}
 	}
-	if ccxt.IsEqual(this.SafeString(unsubscription, "id"), requestId) {
+	var pendingId *string = this.SafeString(unsubscription, "id")
+	if requestId == pendingId || (requestId != nil && pendingId != nil && *requestId == *pendingId) {
 		error := ccxt.RequestTimeout(this.Id + " " + unsubHash + " was not acknowledged")
 		client.Reject(error, unsubHash)
 		// the subscriptions are forgotten, so that the next watch subscribes them again
@@ -3343,15 +3344,15 @@ func (this *Paradex) ParseSbeOrderBook(frameHex string, blockLength int64, frame
 		return nil
 	}
 	var isSnapshot bool = (pkgType == 0)
-	var ternaryStr230527 string = "d"
+	var ternaryStr230627 string = "d"
 	if isSnapshot {
-		ternaryStr230527 = "s"
+		ternaryStr230627 = "s"
 	}
 	var result map[string]any = map[string]any{
 		"seq_no":          this.SbeReadInt64(frameHex, 16),
 		"market":          this.SafeString(strings, 0),
 		"last_updated_at": this.SbeReadTimestamp(frameHex, 8),
-		"update_type":     ternaryStr230527,
+		"update_type":     ternaryStr230627,
 		"inserts":         []any{},
 		"updates":         []any{},
 		"deletes":         []any{},

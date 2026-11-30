@@ -98,7 +98,7 @@ func (this *Polymarket) SendSubscription(action string, channels any, messageHas
 	_ = context
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var checkHashes []string = ccxt.GetArgStringSlice(optionalArgs, 2, nil)
+	var checkHashes []string = ccxt.GetArgStringSlice(optionalArgs, 2, []string{})
 	_ = checkHashes
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 	var client ccxt.ClientInterface = this.Client(url)
@@ -106,15 +106,9 @@ func (this *Polymarket) SendSubscription(action string, channels any, messageHas
 	// subscribed yet, so a pending entry is registered under the same
 	// condition - otherwise no ack would ever arrive to consume it, the
 	// private channels register a shared hash next to narrowed ones
-	var hashesToCheck any
-	if checkHashes == nil {
-		hashesToCheck = messageHashes
-	} else {
-		hashesToCheck = checkHashes
-	}
 	var willSend bool = false
-	for i := 0; i < ccxt.GetArrayLength(hashesToCheck); i++ {
-		var hashToCheck string = *this.SafeString(hashesToCheck, i, "")
+	for i := 0; i < len(checkHashes); i++ {
+		var hashToCheck string = checkHashes[i]
 		if !(client.SubscriptionHas(hashToCheck)) {
 			willSend = true
 		}
@@ -169,7 +163,7 @@ func (this *Polymarket) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBo
 	var market map[string]any = this.Market(&symbol)
 	var symbolResolved string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "orderbook:" + symbolResolved
-	var request map[string]any = this.SendSubscription("sub", []any{"book::" + *this.SafeString(market, "id", "")}, []any{messageHash}, []any{messageHash}, map[string]any{}, params)
+	var request map[string]any = this.SendSubscription("sub", []any{"book::" + *this.SafeString(market, "id", "")}, []any{messageHash}, []any{messageHash}, map[string]any{}, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -215,7 +209,7 @@ func (this *Polymarket) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], sym
 		"topic":  "orderbook",
 		"symbol": symbolResolved,
 	}
-	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params)
+	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -302,7 +296,7 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], s
 	var market map[string]any = this.Market(&symbol)
 	var symbolResolved string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "ticker:" + symbolResolved
-	var request map[string]any = this.SendSubscription("sub", []any{"tickers::" + *this.SafeString(market, "id", "")}, []any{messageHash}, []any{messageHash}, map[string]any{}, params)
+	var request map[string]any = this.SendSubscription("sub", []any{"tickers::" + *this.SafeString(market, "id", "")}, []any{messageHash}, []any{messageHash}, map[string]any{}, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -346,7 +340,7 @@ func (this *Polymarket) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol
 		"topic":  "ticker",
 		"symbol": symbolResolved,
 	}
-	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params)
+	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -409,7 +403,7 @@ func (this *Polymarket) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 			channels = append(channels, "tickers::"+*this.SafeString(market, "id", ""))
 		}
 	}
-	var request map[string]any = this.SendSubscription("sub", channels, messageHashes, messageHashes, map[string]any{}, params)
+	var request map[string]any = this.SendSubscription("sub", channels, messageHashes, messageHashes, map[string]any{}, params, messageHashes)
 
 	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
@@ -505,7 +499,7 @@ func (this *Polymarket) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]cc
 		messageHashes = append(messageHashes, "bidask:"+*this.SafeString(market, "symbol", ""))
 		channels = append(channels, "bbo::"+*this.SafeString(market, "id", ""))
 	}
-	var request map[string]any = this.SendSubscription("sub", channels, messageHashes, messageHashes, map[string]any{}, params)
+	var request map[string]any = this.SendSubscription("sub", channels, messageHashes, messageHashes, map[string]any{}, params, messageHashes)
 
 	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
@@ -595,7 +589,7 @@ func (this *Polymarket) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 	var market map[string]any = this.Market(&symbol)
 	var symbolResolved string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "trade:" + symbolResolved
-	var request map[string]any = this.SendSubscription("sub", []any{"trades::" + *this.SafeString(market, "id", "")}, []any{messageHash}, []any{messageHash}, map[string]any{}, params)
+	var request map[string]any = this.SendSubscription("sub", []any{"trades::" + *this.SafeString(market, "id", "")}, []any{messageHash}, []any{messageHash}, map[string]any{}, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -645,7 +639,7 @@ func (this *Polymarket) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol
 		"topic":  "trades",
 		"symbol": symbolResolved,
 	}
-	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params)
+	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -804,7 +798,7 @@ func (this *Polymarket) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 	}
 	var messageHash string = "candles:" + timeframe + ":" + symbolResolved
 	var channel string = "klines::" + *this.SafeString(market, "id", "") + "::" + *interval
-	var request map[string]any = this.SendSubscription("sub", []any{channel}, []any{messageHash}, []any{messageHash}, map[string]any{}, params)
+	var request map[string]any = this.SendSubscription("sub", []any{channel}, []any{messageHash}, []any{messageHash}, map[string]any{}, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)
@@ -860,7 +854,7 @@ func (this *Polymarket) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol 
 		"symbol":    symbolResolved,
 		"timeframe": timeframe,
 	}
-	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params)
+	var request map[string]any = this.SendSubscription("unsub", []any{channel}, []any{messageHash}, []any{subMessageHash}, context, params, []any{messageHash})
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 
 	r1 := <-this.Watch(url, messageHash, request, messageHash)

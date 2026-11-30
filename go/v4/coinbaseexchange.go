@@ -2504,7 +2504,7 @@ func (this *Coinbaseexchange) withdrawBody(ch chan AsyncResult[Transaction], cod
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"amount":   amount,
@@ -3081,7 +3081,7 @@ func (this *Coinbaseexchange) createDepositAddressBody(ch chan AsyncResult[Depos
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var accounts any = this.SafeList(this.Options, "coinbaseAccounts")
 	if accounts == nil {
 

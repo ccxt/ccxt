@@ -360,7 +360,7 @@ func (this *Bit2c) ParseBalance(response map[string]any) map[string]any {
 	for i := 0; i < len(codes); i++ {
 		var code string = codes[i]
 		var account map[string]any = this.Account()
-		var currency Currency = CurrencyFromMap(this.Currency(code))
+		var currency Currency = CurrencyFromMap(this.Currency(&code))
 		var currencyId string = ""
 		if currency.Id != nil {
 			currencyId = *currency.Id
@@ -1379,7 +1379,7 @@ func (this *Bit2c) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	if this.IsFiat(code) {
 		panic(NotSupported(this.Id + " fetchDepositAddress() does not support fiat currencies"))
 	}

@@ -837,12 +837,12 @@ func (this *Alpaca) ParseMyTrade(trade map[string]any, optionalArgs ...any) any 
 		"fee":          nil,
 	}, market))
 }
-func (this *Alpaca) AuthenticateAsync(url any, optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {
+func (this *Alpaca) AuthenticateAsync(url *string, optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {
 	ch := make(chan ccxt.AsyncResult[*string], 1)
 	go this.authenticateBody(ch, url, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url any, optionalArgs ...any) any {
+func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -858,7 +858,8 @@ func (this *Alpaca) authenticateBody(ch chan ccxt.AsyncResult[*string], url any,
 			"key":    this.ApiKey,
 			"secret": this.Secret,
 		}
-		if ccxt.IsEqual(url, this.SafeString(this.SafeDict(this.Urls["api"], "ws"), "trading")) {
+		var tradingUrl *string = this.SafeString(this.SafeDict(this.Urls["api"], "ws"), "trading")
+		if url == tradingUrl || (url != nil && tradingUrl != nil && *url == *tradingUrl) {
 			// this auth request is being deprecated in test environment
 			request = map[string]any{
 				"action": "authenticate",

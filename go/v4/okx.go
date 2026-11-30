@@ -7756,7 +7756,7 @@ func (this *Okx) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map[stri
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"ccy": currency["id"],
 	}
@@ -7903,7 +7903,7 @@ func (this *Okx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var hasTag bool = (tagWithdrawTag != nil) && (tagWithdrawTag == nil || *tagWithdrawTag != "")
 	var addressWithTag string = address
 	if hasTag {
@@ -9112,7 +9112,7 @@ func (this *Okx) transferBody(ch chan AsyncResult[TransferEntry], code string, a
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
@@ -9449,6 +9449,7 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	var privateHeaders map[string]any = nil
 	var hasJsonBody bool = false
 	var jsonBody string = ""
+	var batchBody string = ""
 	// const type = this.getPathAuthenticationType (path);
 	if apiName == "public" {
 		if !this.IsEmpty(query) {
@@ -9460,6 +9461,7 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 		if (method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")) {
 			var brokerId *string = this.SafeString(this.Options, "brokerId", "6b9ad766b55dBCDE")
 			if IsArray(params) {
+				var taggedOrders []any = []any{}
 				for i := 0; i < GetArrayLength(params); i++ {
 					var entry any = GetValue(params, i)
 					var clientOrderId *string = this.SafeString(entry, "clOrdId")
@@ -9467,9 +9469,12 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 						var taggedEntry map[string]any = this.Extend(map[string]any{}, entry)
 						taggedEntry["clOrdId"] = *brokerId + this.Uuid16()
 						taggedEntry["tag"] = brokerId
-						AddElementToObject(params, i, taggedEntry)
+						taggedOrders = append(taggedOrders, taggedEntry)
+					} else {
+						taggedOrders = append(taggedOrders, entry)
 					}
 				}
+				batchBody = this.Json(taggedOrders)
 			} else {
 				var clientOrderId *string = this.SafeString(params, "clOrdId")
 				if clientOrderId == nil {
@@ -9481,6 +9486,9 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 		hasJsonBody = (method != "GET") && (isArray || (!this.IsEmpty(query)))
 		if hasJsonBody {
 			jsonBody = this.Json(query)
+			if batchBody != "" {
+				jsonBody = batchBody
+			}
 		}
 		var timestamp *string = this.Iso8601(this.Nonce())
 		if timestamp == nil {
@@ -9518,16 +9526,16 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	} else {
 		requestHeaders = nil
 	}
-	var literal697315 map[string]any = map[string]any{
+	var literal698115 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal697315["body"] = *requestBody
+		literal698115["body"] = *requestBody
 	}
-	return literal697315
+	return literal698115
 }
 func (this *Okx) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	//
@@ -10273,7 +10281,7 @@ func (this *Okx) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], 
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"ccy": nil,
 	}
@@ -10479,7 +10487,7 @@ func (this *Okx) fetchBorrowRateHistoryBody(ch chan AsyncResult[[]map[string]any
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"ccy": nil,
 	}
@@ -10577,12 +10585,12 @@ func (this *Okx) modifyMarginHelperBody(ch chan AsyncResult[MarginModification],
 		entry = map[string]any{}
 	}
 	var errorCode *string = this.SafeString(response, "code")
-	var ternaryStr777122 string = "failed"
+	var ternaryStr777922 string = "failed"
 	if errorCode != nil && *errorCode == "0" {
-		ternaryStr777122 = "ok"
+		ternaryStr777922 = "ok"
 	}
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(entry, market), map[string]any{
-		"status": ternaryStr777122,
+		"status": ternaryStr777922,
 	}))}
 	return nil
 }
@@ -11012,7 +11020,7 @@ func (this *Okx) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code str
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"ccy":  currency["id"],
 		"amt":  this.CurrencyToPrecision(code, amount),
@@ -11086,7 +11094,7 @@ func (this *Okx) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code stri
 	if id == nil {
 		panic(ArgumentsRequired(this.Id + " repayCrossMargin() requires an id parameter"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"ccy":   currency["id"],
 		"amt":   this.CurrencyToPrecision(code, amount),
@@ -11368,7 +11376,7 @@ func (this *Okx) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest
 		market = this.Market(&symbol)
 		currencyId = this.SafeString(market, "baseId")
 	} else {
-		var currency map[string]any = this.Currency(symbol)
+		var currency map[string]any = this.Currency(&symbol)
 		currencyId = this.SafeString(currency, "id")
 	}
 	var request map[string]any = map[string]any{
@@ -11805,7 +11813,7 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 	}
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
-		var currency map[string]any = this.Currency(code)
+		var currency map[string]any = this.Currency(&code)
 		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFees[code], currency)
 	}
 	return depositWithdrawFees
@@ -12458,14 +12466,14 @@ func (this *Okx) closePositionBody(ch chan AsyncResult[Order], symbol string, op
 	var data []any
 	data, _ = response["data"].([]any)
 
-	var dataDict915832 map[string]any
+	var dataDict916632 map[string]any
 	if len(data) > 0 {
-		dataDict915832, _ = data[0].(map[string]any)
+		dataDict916632, _ = data[0].(map[string]any)
 	}
-	if dataDict915832 == nil {
-		dataDict915832 = map[string]any{}
+	if dataDict916632 == nil {
+		dataDict916632 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict915832, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict916632, market)}
 	return nil
 }
 
@@ -12572,7 +12580,7 @@ func (this *Okx) fetchOptionChainBody(ch chan AsyncResult[map[string]Option], co
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"uly":      *this.SafeString(currency, "code", "") + "-USD",
 		"instType": "OPTION",

@@ -364,7 +364,7 @@ func (this *Coincheck) ParseBalance(response map[string]any) map[string]any {
 	}
 	for i := 0; i < len(codes); i++ {
 		var code string = codes[i]
-		var currency Currency = CurrencyFromMap(this.Currency(code))
+		var currency Currency = CurrencyFromMap(this.Currency(&code))
 		var currencyId *string = currency.Id
 		var free *string = this.SafeString(response, currencyId)
 		if free != nil {

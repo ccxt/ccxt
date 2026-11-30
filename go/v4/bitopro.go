@@ -2416,7 +2416,7 @@ func (this *Bitopro) withdrawBody(ch chan AsyncResult[Transaction], code string,
 		}
 	}
 	this.CheckAddress(address, code, tagWithdrawTag)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"amount":   this.NumberToString(amount),

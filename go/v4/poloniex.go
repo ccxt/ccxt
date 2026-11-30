@@ -2766,7 +2766,7 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		ordersRequests = append(ordersRequests, merged)
 		ordersMarkets = append(ordersMarkets, marketInner)
 	}
-	var data any = []any{}
+	var data []any = []any{}
 	if isContract {
 
 		r1 := <-this.SwapPrivatePostV3TradeOrders(ordersRequests)
@@ -2784,7 +2784,10 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		//         ]
 		//     }
 		//
-		data = this.SafeList(response, "data", []any{})
+		data, _ = response["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
 	} else {
 		//
 		//     [
@@ -2793,17 +2796,20 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		//     ]
 		//
 
-		r2 := <-this.PrivatePostOrdersBatch(ordersRequests)
-		if r2.Err != nil {
-			panic(r2.Err)
+		dataRecv := <-this.PrivatePostOrdersBatch(ordersRequests)
+		if dataRecv.Err != nil {
+			panic(dataRecv.Err)
 		}
-		data = r2.Raw
+		data = dataRecv.Value
 	}
 	// the responses are positional, aligned with the submitted orders
 	var results []any = []any{}
-	var dataLength int = GetArrayLength(data)
+	var dataLength int = len(data)
 	for i := 0; i < dataLength; i++ {
-		var entry map[string]any = this.SafeDictMap(data, i, map[string]any{})
+		var entry, _ = data[i].(map[string]any)
+		if entry == nil {
+			entry = map[string]any{}
+		}
 		var entryMarket any
 		if i >= 0 && i < len(ordersMarkets) {
 			entryMarket = ordersMarkets[i]
@@ -3967,7 +3973,7 @@ func (this *Poloniex) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 	var prepared map[string]any = this.PrepareRequestForDepositAddress(code, params)
 	var request, _ = prepared["request"].(map[string]any)
 	var paramsValue, _ = prepared["query"].(map[string]any)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var networkEntry, _ = prepared["networkEntry"].(map[string]any)
 
 	r1 := <-this.PrivatePostWalletsAddress(this.Extend(request, paramsValue))
@@ -4012,7 +4018,7 @@ func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 	var prepared map[string]any = this.PrepareRequestForDepositAddress(code, params)
 	var request, _ = prepared["request"].(map[string]any)
 	var paramsValue, _ = prepared["query"].(map[string]any)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var networkEntry, _ = prepared["networkEntry"].(map[string]any)
 
 	r1 := <-this.PrivateGetWalletsAddresses(this.Extend(request, paramsValue))
@@ -4046,7 +4052,7 @@ func (this *Poloniex) PrepareRequestForDepositAddress(code string, optionalArgs 
 	if _, ok := this.Currencies[code]; !ok {
 		panic(BadSymbol(this.Id + " fetchDepositAddress(): can not recognize " + code + " currency, you might try using unified currency-code and add provide specific \"network\" parameter, like: fetchDepositAddress(\"USDT\", { \"network\": \"TRC20\" })"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	networkCodeRaw, query := this.HandleNetworkCodeAndParams(params)
 	if networkCodeRaw == nil {
 		panic(ArgumentsRequired(this.Id + " fetchDepositAddress requires a network parameter for " + code + "."))
@@ -4127,7 +4133,7 @@ func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
@@ -4351,7 +4357,7 @@ func (this *Poloniex) withdrawBody(ch chan AsyncResult[Transaction], code string
 	_ = params
 	tagWithdrawTag, paramsWithdrawTag := this.HandleParamString(params, "tag")
 	this.CheckAddress(address, code, tagWithdrawTag)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":    currency["id"],
 		"amount":  this.CurrencyToPrecision(code, amount),

@@ -233,7 +233,7 @@ func AssertValidCurrencyIdAndCode(exchange ccxt.ICoreExchange, skippedProperties
 	Assert(definedValues || (allowNull == true), Add("currency code and id is not defined", logText))
 	if definedValues {
 		// check by code
-		var currencyByCode any = exchange.Currency(currencyCode)
+		var currencyByCode any = exchange.Currency(SafeStringPtr(currencyCode))
 		Assert((GetValue(currencyByCode, "id") == currencyId), Add(Add(Add(Add(Add("currencyId \"", StringValue(currencyId)), "\" does not match currency id from instance: \""), StringValue(GetValue(currencyByCode, "id"))), "\""), logText))
 		// check by id
 		var currencyById any = exchange.SafeCurrency(currencyId)

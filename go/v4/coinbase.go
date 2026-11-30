@@ -1088,7 +1088,7 @@ func (this *Coinbase) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 			panic(r.Err)
 		}
 		for i := 0; i < len(this.Accounts); i++ {
-			var account map[string]any = MapTyped(this.Accounts[i])
+			var account, _ = this.Accounts[i].(map[string]any)
 			if (this.SafeString(account, "code") != nil && *this.SafeString(account, "code") == code) && (this.SafeString(account, "type") != nil && *this.SafeString(account, "type") == "wallet") {
 				accountId = this.SafeString(account, "id")
 				break
@@ -4083,7 +4083,7 @@ func (this *Coinbase) findAccountIdBody(ch chan AsyncResult[*string], code *stri
 		panic(r1.Err)
 	}
 	for i := 0; i < len(this.Accounts); i++ {
-		var account map[string]any = MapTyped(this.Accounts[i])
+		var account, _ = this.Accounts[i].(map[string]any)
 		if this.SafeString(account, "code") == code || (this.SafeString(account, "code") != nil && code != nil && *this.SafeString(account, "code") == *code) {
 
 			ch <- AsyncResult[*string]{Value: this.SafeString(account, "id")}
@@ -5953,7 +5953,7 @@ func (this *Coinbase) withdrawBody(ch chan AsyncResult[Transaction], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"type":     "send",
 		"to":       address,
@@ -6076,7 +6076,7 @@ func (this *Coinbase) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	r1 := <-this.PrepareAccountRequestWithCurrencyCodeAsync(this.SafeString(currency, "code"), nil, params)
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -6796,7 +6796,7 @@ func (this *Coinbase) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"funds": map[string]any{
 			"value":    this.CurrencyToPrecision(code, amount),

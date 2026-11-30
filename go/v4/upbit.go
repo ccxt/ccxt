@@ -425,7 +425,7 @@ func (this *Upbit) fetchCurrencyBody(ch chan AsyncResult[Currency], code string,
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 
 	r1 := <-this.FetchCurrencyByIdAsync(currency["id"], params)
 	if r1.Err != nil {
@@ -3052,7 +3052,7 @@ func (this *Upbit) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(params)
 	if networkCode == nil {
 		panic(ArgumentsRequired(this.Id + " fetchDepositAddress requires params[\"network\"]"))
@@ -3106,7 +3106,7 @@ func (this *Upbit) createDepositAddressBody(ch chan AsyncResult[DepositAddress],
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"currency": nil,
 	}
@@ -3175,7 +3175,7 @@ func (this *Upbit) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"amount": amount,
 	}

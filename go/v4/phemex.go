@@ -2753,7 +2753,7 @@ func (this *Phemex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	if typeVar != nil && *typeVar == "swap" {
 		settle, paramsSettle := this.HandleOptionStringAndParams(paramsOmitted, "fetchBalance", "settle", "USDT")
 		if (code != nil) || (settle != nil) {
-			var coin any = nil
+			var coin *string = nil
 			if code != nil {
 				coin = code
 			} else {
@@ -4594,7 +4594,7 @@ func (this *Phemex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"currency": nil,
 	}
@@ -6256,7 +6256,7 @@ func (this *Phemex) transferBody(ch chan AsyncResult[TransferEntry], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
@@ -6675,7 +6675,7 @@ func (this *Phemex) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 		}
 	}
 	this.CheckAddress(address, code, tagWithdrawTag)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(paramsWithdrawTag)
 	var networkId *string = nil
 	if networkCode != nil {
@@ -6875,8 +6875,8 @@ func (this *Phemex) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fromC
 			panic(r.Err)
 		}
 	}
-	var fromCurrency map[string]any = this.Currency(fromCode)
-	var toCurrency map[string]any = this.Currency(toCode)
+	var fromCurrency map[string]any = this.Currency(&fromCode)
+	var toCurrency map[string]any = this.Currency(&toCode)
 	var valueScale *int64 = this.SafeInteger(fromCurrency, "valueScale")
 	var request map[string]any = map[string]any{
 		"fromCurrency": fromCode,
@@ -6948,8 +6948,8 @@ func (this *Phemex) createConvertTradeBody(ch chan AsyncResult[Conversion], id s
 			panic(r.Err)
 		}
 	}
-	var fromCurrency map[string]any = this.Currency(fromCode)
-	var toCurrency map[string]any = this.Currency(toCode)
+	var fromCurrency map[string]any = this.Currency(&fromCode)
+	var toCurrency map[string]any = this.Currency(&toCode)
 	var valueScale *int64 = this.SafeInteger(fromCurrency, "valueScale")
 	var request map[string]any = map[string]any{
 		"code":         id,

@@ -3110,7 +3110,7 @@ func (this *Bullish) withdrawBody(ch chan AsyncResult[Transaction], code string,
 		panic(r1.Err)
 	}
 	// todo check this method properly
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"command": map[string]any{
 			"commandType":   "V1Withdraw",
@@ -3438,7 +3438,7 @@ func (this *Bullish) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"symbol": currency["id"],
 	}
@@ -3907,7 +3907,7 @@ func (this *Bullish) transferBody(ch chan AsyncResult[TransferEntry], code strin
 		panic(r1.Err)
 	}
 	// todo check this method properly
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"commandType":          "V2TransferAsset",
 		"assetSymbol":          currency["id"],
@@ -4035,7 +4035,7 @@ func (this *Bullish) fetchBorrowRateHistoryBody(ch chan AsyncResult[[]map[string
 		panic(r2.Err)
 	}
 	var tradingAccountId *string = r2.Value
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"assetSymbol":      nil,
 		"tradingAccountId": tradingAccountId,

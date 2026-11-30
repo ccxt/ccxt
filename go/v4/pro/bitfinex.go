@@ -392,16 +392,14 @@ func (this *Bitfinex) HandleOHLCV(client ccxt.ClientInterface, message []any, su
 	//       ]
 	//   ]
 	//
-	var data any = this.SafeList(message, 1, []any{})
-	var ohlcvs any = []any{}
-	var first []any = ccxt.SafeListTyped(data, 0)
-	if first != nil {
-		// snapshot
-		ohlcvs = data
-	} else {
-		// update
-		ohlcvs = []any{data}
+	var data []any
+	if 1 < len(message) {
+		data, _ = message[1].([]any)
 	}
+	if data == nil {
+		data = []any{}
+	}
+	var first []any = ccxt.SafeListTyped(data, 0)
 	var channel string = *this.SafeString(subscription, "channel", "")
 	var key string = *this.SafeString(subscription, "key", "")
 	var keyParts []string = strings.Split(key, ":")
@@ -425,10 +423,16 @@ func (this *Bitfinex) HandleOHLCV(client ccxt.ClientInterface, message []any, su
 			this.Ohlcvs[symbol][*timeframe] = stored
 		}
 	}
-	var ohlcvsLength int = ccxt.GetArrayLength(ohlcvs)
-	for i := 0; i < ohlcvsLength; i++ {
-		var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(this.SafeList(ohlcvs, (ohlcvsLength-i)-1), market))
-		stored.Append(parsed)
+	if first != nil {
+		// snapshot
+		var dataLength int = len(data)
+		for i := 0; i < dataLength; i++ {
+			var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(this.SafeList(data, (dataLength-i)-1), market))
+			stored.Append(parsed)
+		}
+	} else {
+		// update
+		stored.Append(ccxt.OHLCVToList(this.ParseOHLCV(data, market)))
 	}
 	client.Resolve(stored, messageHash)
 }
@@ -875,7 +879,7 @@ func (this *Bitfinex) ParseWsTrade(tradeResult any, optionalArgs ...any) map[str
 		}
 		takerOrMaker = &takerOrMakerStr
 	}
-	var literal56531 map[string]any = map[string]any{
+	var literal56331 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -891,9 +895,9 @@ func (this *Bitfinex) ParseWsTrade(tradeResult any, optionalArgs ...any) map[str
 		"fee":          fee,
 	}
 	if orderId != nil {
-		literal56531["order"] = *orderId
+		literal56331["order"] = *orderId
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal56531, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal56331, marketResolved))
 }
 func (this *Bitfinex) HandleTicker(client ccxt.ClientInterface, message []any, subscription map[string]any) {
 	//
@@ -1356,15 +1360,24 @@ func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, 
 	//   ]
 	//
 	var updateType *string = this.SafeString(message, 1)
-	var data any = []any{}
-	if updateType != nil && *updateType == "ws" {
-		data = this.SafeList(message, 2)
+	var payload []any
+	if 2 < len(message) {
+		payload, _ = message[2].([]any)
+	}
+	var isSnapshot bool = (updateType != nil && *updateType == "ws")
+	var snapshotLength int = len(payload)
+	var balancesLength int
+	if isSnapshot {
+		balancesLength = snapshotLength
 	} else {
-		data = []any{this.SafeList(message, 2)}
+		balancesLength = 1
 	}
 	var updatedTypes map[string]any = map[string]any{}
-	for i := 0; i < ccxt.GetArrayLength(data); i++ {
-		var rawBalance any = ccxt.GetValue(data, i)
+	for i := 0; i < balancesLength; i++ {
+		var rawBalance any = this.SafeList(message, 2, []any{})
+		if isSnapshot {
+			rawBalance = this.SafeList(payload, i, []any{})
+		}
 		var currencyId *string = this.SafeString(rawBalance, 1)
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var balance any = this.ParseWsBalance(rawBalance)

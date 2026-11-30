@@ -643,7 +643,7 @@ func (this *Hashkey) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 	var timestamp *int64 = this.SafeInteger(order, "O")
 	var rawSide *string = this.SafeStringLower(order, "S")
 	var side any = this.ParseOrderSideValue(rawSide)
-	var rawType any = this.ParseOrderType(this.SafeString(order, "o"))
+	var rawType *string = this.SafeString(order, "o")
 	var rawTimeInForce *string = this.SafeString(order, "f")
 	var timeInForce any = this.ParseOrderTimeInForceValue(rawType, rawTimeInForce)
 	var typeVar any = this.ParseOrderType(rawType)

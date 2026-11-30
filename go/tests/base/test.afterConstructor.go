@@ -69,7 +69,9 @@ func HelperTestInitSandbox() {
 	//
 	// CASE B: when sandbox is enabled
 	//
-	ccxt.AddElementToObject(opts["options"], "sandbox", true)
+	if row, ok := opts["options"].(map[string]any); ok && (row != nil) {
+		row["sandbox"] = true
+	}
 	exchange4 := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange4.DerivedExchange = exchange4
 	exchange4.InitParent(opts, map[string]any{}, exchange4)
@@ -79,7 +81,9 @@ func HelperTestInitSandbox() {
 	//
 	// CASE C: passed 'sandbox' within userConfig
 	//
-	ccxt.AddElementToObject(opts["options"], "sandbox", false)
+	if row, ok := opts["options"].(map[string]any); ok && (row != nil) {
+		row["sandbox"] = false
+	}
 	// @ts-expect-error
 	opts["sandbox"] = true
 	exchange5 := ccxt.NewExchange().(*ccxt.Exchange)

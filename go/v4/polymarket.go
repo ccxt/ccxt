@@ -3411,7 +3411,7 @@ func (this *Polymarket) withdrawBody(ch chan AsyncResult[Transaction], code stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var owner string = this.EthGetAddressFromPrivateKey(this.PrivateKey)
 	var collateral, _ = this.Options["collateral"].(map[string]any)
 	var tokenAddress *string = this.SafeString(collateral, "address")
@@ -4111,7 +4111,8 @@ func (this *Polymarket) PriceToPrecision(symbol *string, price any) *string {
 	var significant string = this.DecimalToPrecision(price, ROUND, 5, SIGNIFICANT_DIGITS)
 	var result string = this.DecimalToPrecision(significant, ROUND, precision["price"], TICK_SIZE)
 	if result == "0" {
-		panic(InvalidOrder(Add(this.Id+" price of "+market["symbol"].(string)+" must be greater than minimum price precision of ", this.NumberToString(precision["price"]))))
+		var minPrecision string = *this.SafeString(precision, "price", "")
+		panic(InvalidOrder(this.Id + " price of " + market["symbol"].(string) + " must be greater than minimum price precision of " + minPrecision))
 	}
 	return &result
 }
@@ -4125,7 +4126,8 @@ func (this *Polymarket) AmountToPrecision(symbol *string, amount any) *string {
 	var significant string = this.DecimalToPrecision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS)
 	var result string = this.DecimalToPrecision(significant, TRUNCATE, precision["amount"], TICK_SIZE)
 	if result == "0" {
-		panic(InvalidOrder(Add(this.Id+" amount of "+market["symbol"].(string)+" must be greater than minimum amount precision of ", this.NumberToString(precision["amount"]))))
+		var minPrecision string = *this.SafeString(precision, "amount", "")
+		panic(InvalidOrder(this.Id + " amount of " + market["symbol"].(string) + " must be greater than minimum amount precision of " + minPrecision))
 	}
 	return &result
 }
@@ -4205,16 +4207,16 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			headersResolved["POLYMARKET-SECRET"] = this.SafeString(credentials, "secret")
 		}
 	}
-	var literal286515 map[string]any = map[string]any{
+	var literal286715 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersResolved,
 	}
 	if bodyResolved != nil {
-		literal286515["body"] = *bodyResolved
+		literal286715["body"] = *bodyResolved
 	}
-	return literal286515
+	return literal286715
 }
 func (this *Polymarket) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {

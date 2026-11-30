@@ -3405,7 +3405,7 @@ func (this *Gate) fetchNetworkDepositAddressBody(ch chan AsyncResult[DepositAddr
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"currency": nil,
 	}
@@ -3481,7 +3481,7 @@ func (this *Gate) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map[str
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
@@ -6063,7 +6063,7 @@ func (this *Gate) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"address":  address,
@@ -8653,7 +8653,7 @@ func (this *Gate) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var fromId string = this.ConvertTypeToAccount(fromAccount)
 	var toId string = this.ConvertTypeToAccount(toAccount)
 	var truncated *string = this.CurrencyToPrecision(code, amount)
@@ -9547,7 +9547,7 @@ func (this *Gate) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbo
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
@@ -9608,7 +9608,7 @@ func (this *Gate) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code str
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
@@ -9668,7 +9668,7 @@ func (this *Gate) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symb
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
@@ -9744,7 +9744,7 @@ func (this *Gate) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code st
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
@@ -11767,7 +11767,7 @@ func (this *Gate) fetchOptionChainBody(ch chan AsyncResult[map[string]Option], c
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"underlying": *this.SafeString(currency, "code", "") + "_USDT",
 	}

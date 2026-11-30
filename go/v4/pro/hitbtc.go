@@ -465,7 +465,11 @@ func (this *Hitbtc) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	//    }
 	//
 	var snapshot map[string]any = this.SafeDict2Map(message, "snapshot", "data")
-	var data any = this.SafeDict(message, "update", map[string]any{})
+	var data map[string]any
+	data, _ = message["update"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	if snapshot != nil {
 		data = snapshot
 	}
@@ -473,7 +477,13 @@ func (this *Hitbtc) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	if snapshot != nil {
 		typeVar = "snapshot"
 	}
-	var marketIds []string = ccxt.ObjectKeys(data)
+	var marketIds []string = nil
+	if data != nil {
+		marketIds = make([]string, 0, len(data))
+		for objectKey := range data {
+			marketIds = append(marketIds, objectKey)
+		}
+	}
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
 		var market map[string]any = this.SafeMarket(marketId)

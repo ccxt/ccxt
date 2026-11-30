@@ -1142,7 +1142,7 @@ func (this *Extended) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	//     }
 	//
 	var subscription any = this.FindSubscription(client, "ohlcv")
-	if ccxt.IsEqual(subscription, nil) {
+	if subscription == nil {
 		return
 	}
 	var symbol *string = this.SafeString(subscription, "symbol")

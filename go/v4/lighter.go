@@ -661,7 +661,7 @@ func (this *Lighter) handleAccountIndexBody(ch chan AsyncResult[MapPair[int64]],
 	_ = defaultValue
 	accountIndexOption, paramsAccountIndex := this.HandleOptionAndParams2(params, methodName1, optionName1, optionName2, defaultValue)
 	var accountIndex any = accountIndexOption
-	if IsEqual(accountIndex, nil) {
+	if accountIndex == nil {
 		var walletAddress any = this.WalletAddress
 		if this.PrivateKey != "" {
 			if len(this.PrivateKey) > 66 {
@@ -3580,7 +3580,7 @@ func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code strin
 		panic(r1.Err)
 	}
 	signer := r1.Value
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyCode string = *this.SafeString(currency, "code", "")
 	if (currencyCode != "USDC") && (currencyCode != "ETH") {
 		panic(ExchangeError(this.Id + " transfer() only supports USDC and ETH transfers"))
@@ -4161,7 +4161,7 @@ func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string,
 		panic(r1.Err)
 	}
 	signer := r1.Value
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyCode string = *this.SafeString(currency, "code", "")
 	if (currencyCode != "USDC") && (currencyCode != "ETH") {
 		panic(ExchangeError(this.Id + " withdraw() only supports USDC and ETH transfers"))

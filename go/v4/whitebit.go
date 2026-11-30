@@ -1394,7 +1394,7 @@ func (this *Whitebit) ParseDepositWithdrawFees(response any, optionalArgs ...any
 	}
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
-		var currency map[string]any = this.Currency(code)
+		var currency map[string]any = this.Currency(&code)
 		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFees[code], currency)
 	}
 	return depositWithdrawFees
@@ -4158,7 +4158,7 @@ func (this *Whitebit) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"ticker": nil,
 	}
@@ -4265,7 +4265,7 @@ func (this *Whitebit) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"ticker": currency["id"],
 	}
@@ -4468,7 +4468,7 @@ func (this *Whitebit) transferBody(ch chan AsyncResult[TransferEntry], code stri
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var fromAccountId *string = this.SafeString(this.Options["accountsByType"], fromAccount, fromAccount)
 	var toAccountId *string = this.SafeString(this.Options["accountsByType"], toAccount, toAccount)
 	var amountString *string = this.CurrencyToPrecision(code, amount)
@@ -4542,7 +4542,7 @@ func (this *Whitebit) withdrawBody(ch chan AsyncResult[Transaction], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code) // check if it has canDeposit
+	var currency map[string]any = this.Currency(&code) // check if it has canDeposit
 	var request map[string]any = map[string]any{
 		"ticker":  currency["id"],
 		"amount":  this.CurrencyToPrecision(code, amount),
@@ -5446,8 +5446,8 @@ func (this *Whitebit) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 			panic(r.Err)
 		}
 	}
-	var fromCurrency map[string]any = this.Currency(fromCode)
-	var toCurrency map[string]any = this.Currency(toCode)
+	var fromCurrency map[string]any = this.Currency(&fromCode)
+	var toCurrency map[string]any = this.Currency(&toCode)
 	var request map[string]any = map[string]any{
 		"from":      fromCode,
 		"to":        toCode,
@@ -5507,8 +5507,8 @@ func (this *Whitebit) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 			panic(r.Err)
 		}
 	}
-	var fromCurrency map[string]any = this.Currency(fromCode)
-	var toCurrency map[string]any = this.Currency(toCode)
+	var fromCurrency map[string]any = this.Currency(&fromCode)
+	var toCurrency map[string]any = this.Currency(&toCode)
 	var request map[string]any = map[string]any{
 		"quoteId": id,
 	}

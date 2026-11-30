@@ -2920,7 +2920,7 @@ func (this *Dydx) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 	if subaccountId == nil {
 		panic(ArgumentsRequired(this.Id + " withdraw requires subaccountId."))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var credentials any = this.RetrieveCredentials()
 
 	r1 := <-this.FetchDydxAccountAsync()

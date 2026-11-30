@@ -1308,7 +1308,7 @@ func (this *Blockchaincom) fetchDepositAddressBody(ch chan AsyncResult[DepositAd
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
@@ -1461,7 +1461,7 @@ func (this *Blockchaincom) withdrawBody(ch chan AsyncResult[Transaction], code s
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"amount":      amount,
 		"currency":    currency["id"],
@@ -1838,14 +1838,17 @@ func (this *Blockchaincom) Sign(path string, optionalArgs ...any) map[string]any
 	var url string = *apiUrl + requestPath
 	var query any = this.Omit(params, this.ExtractParams(path))
 	var isPrivate bool = (apiName == "private")
+	var isPrivatePost bool = isPrivate && (method != "GET")
 	var privateHeaders map[string]any = map[string]any{
 		"X-API-Token": this.Secret,
+	}
+	if isPrivatePost {
+		privateHeaders["Content-Type"] = "application/json"
 	}
 	var requestHeaders map[string]any = nil
 	if isPrivate {
 		requestHeaders = privateHeaders
 	}
-	var isPrivatePost bool = isPrivate && (method != "GET")
 	var requestBody *string = nil
 	if isPrivatePost {
 		jsonText := this.Json(query)
@@ -1861,20 +1864,18 @@ func (this *Blockchaincom) Sign(path string, optionalArgs ...any) map[string]any
 			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
 				url += "?" + this.Urlencode(query)
 			}
-		} else {
-			privateHeaders["Content-Type"] = "application/json"
 		}
 	}
-	var literal131315 map[string]any = map[string]any{
+	var literal131415 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal131315["body"] = *requestBody
+		literal131415["body"] = *requestBody
 	}
-	return literal131315
+	return literal131415
 }
 func (this *Blockchaincom) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	// {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"

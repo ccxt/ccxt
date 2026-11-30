@@ -1849,10 +1849,11 @@ func (this *Apex) SafeMarket(optionalArgs ...any) map[string]any {
 		} else {
 			var newMarketId string = this.AddHyphenBeforeUsdt(*marketId)
 			if _, ok := this.Markets_by_id[newMarketId]; (this.Markets_by_id != nil) && ok {
-				var markets []any = ArrayTyped(this.Markets_by_id[newMarketId])
+				var markets, _ = this.Markets_by_id[newMarketId].([]any)
 				var numMarkets int = len(markets)
 				for i := 0; i < numMarkets; i++ {
-					if (i == 0) && (IsEqual(this.SafeString(markets[i], "id2"), marketId)) {
+					var secondId *string = this.SafeString(markets[i], "id2")
+					if (i == 0) && (marketId == secondId || (marketId != nil && secondId != nil && *marketId == *secondId)) {
 						marketResolved = markets[i]
 					}
 				}
@@ -2228,7 +2229,7 @@ func (this *Apex) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 		var currentTime int64 = this.Milliseconds()
 		var parsedAmount *float64 = this.ParseNumber(amount)
 
-		ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(this.Extend(TransferEntryToMap(this.ParseTransfer(data, this.Currency(code))), map[string]any{
+		ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(this.Extend(TransferEntryToMap(this.ParseTransfer(data, this.Currency(&code))), map[string]any{
 			"timestamp":   currentTime,
 			"datetime":    this.Iso8601(currentTime),
 			"amount":      parsedAmount,
@@ -2284,7 +2285,7 @@ func (this *Apex) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 		}
 		var currentTime int64 = this.Milliseconds()
 
-		ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(this.Extend(TransferEntryToMap(this.ParseTransfer(data, this.Currency(code))), map[string]any{
+		ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(this.Extend(TransferEntryToMap(this.ParseTransfer(data, this.Currency(&code))), map[string]any{
 			"timestamp":   currentTime,
 			"datetime":    this.Iso8601(currentTime),
 			"amount":      this.ParseNumber(amount),

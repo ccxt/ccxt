@@ -226,7 +226,7 @@ func (this *Paymium) ParseBalance(response map[string]any) map[string]any {
 	}
 	for i := 0; i < len(currencies); i++ {
 		var code string = currencies[i]
-		var currency Currency = CurrencyFromMap(this.Currency(code))
+		var currency Currency = CurrencyFromMap(this.Currency(&code))
 		var currencyId *string = currency.Id
 		var freeAmount *string = this.SafeString(response, "balance_"+*currencyId)
 		if freeAmount != nil {
@@ -791,7 +791,7 @@ func (this *Paymium) transferBody(ch chan AsyncResult[TransferEntry], code strin
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	if strings.Index(toAccount, "@") < 0 {
 		panic(ExchangeError(this.Id + " transfer() only allows transfers to an email address"))
 	}

@@ -368,19 +368,19 @@ func (this *Interactivebrokers) ibkrSubscribeBody(ch chan ccxt.AsyncResult[any],
  * @param {object} [subscription] the cache to clean, see cleanCache
  * @returns {boolean} true
  */
-func (this *Interactivebrokers) IbkrUnsubscribeAsync(client ccxt.ClientInterface, subHashes any, request any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Interactivebrokers) IbkrUnsubscribeAsync(client ccxt.ClientInterface, subHashes []any, request any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.ibkrUnsubscribeBody(ch, client, subHashes, request, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, subHashes any, request any, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, subHashes []any, request any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = subscription
-	for i := 0; i < ccxt.GetArrayLength(subHashes); i++ {
-		var subHash *string = ccxt.SafeStringPtr(ccxt.GetValue(subHashes, i))
-		this.CleanUnsubscription(ccxt.AsClient(client), subHash, "unsubscribe::"+*subHash)
+	for i := 0; i < len(subHashes); i++ {
+		var subHash string = *this.SafeString(subHashes, i, "")
+		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, "unsubscribe::"+subHash)
 	}
 	this.CleanCache(subscription)
 	if request != nil {
@@ -1415,9 +1415,9 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 			"ask":   this.SafeString(entry, "ask"),
 		}
 	}
-	if subscription != nil {
-		subscription["ladder"] = ladder
-	}
+	subscription = this.Extend(subscription, map[string]any{
+		"ladder": ladder,
+	})
 	// the order book is rebuilt from all the rows of the ladder
 	var bids []any = []any{}
 	var asks []any = []any{}
@@ -1476,13 +1476,9 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		if (skipFirstItem != nil && *skipFirstItem) && isTopOfBookOnly {
 			var now int64 = this.Milliseconds()
 			var firstFilled *int64 = this.SafeInteger(subscription, "firstFilled", now)
-			if subscription != nil {
-				if firstFilled != nil {
-					subscription["firstFilled"] = *firstFilled
-				} else {
-					subscription["firstFilled"] = nil
-				}
-			}
+			subscription = this.Extend(subscription, map[string]any{
+				"firstFilled": firstFilled,
+			})
 			client.SubscriptionSet(messageHash, subscription)
 			var skipTimeout int64 = *this.SafeInteger(options, "skipFirstItemTimeout", 10000)
 			if (now - *firstFilled) < skipTimeout {
@@ -1490,9 +1486,9 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 			}
 		}
 	}
-	if subscription != nil {
-		subscription["emitted"] = true
-	}
+	subscription = this.Extend(subscription, map[string]any{
+		"emitted": true,
+	})
 	client.SubscriptionSet(messageHash, subscription)
 	var timestamp int64 = this.Milliseconds()
 	var snapshot map[string]any = this.ParseOrderBook(map[string]any{
@@ -1727,8 +1723,9 @@ func (this *Interactivebrokers) HandleOrders(client ccxt.ClientInterface, messag
 		}
 	}
 	if subscription != nil {
-		subscription["rawOrders"] = rawOrders
-		client.SubscriptionSet("sor", subscription)
+		client.SubscriptionSet("sor", this.Extend(subscription, map[string]any{
+			"rawOrders": rawOrders,
+		}))
 	}
 	client.Resolve(orders, "orders")
 	var keys []string = nil
@@ -1863,9 +1860,9 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes117115 := r1.Value
+	retRes117015 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes117115.(type) {
+	switch resolvedBox := retRes117015.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:

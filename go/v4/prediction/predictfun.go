@@ -4244,7 +4244,7 @@ func (this *Predictfun) unWatchWalletEventsBody(ch chan ccxt.AsyncResult[bool], 
  * @returns {string} the url to connect to
  */
 func (this *Predictfun) SocketUrl() string {
-	var urls map[string]any = ccxt.MapTyped(this.Urls["api"])
+	var urls, _ = this.Urls["api"].(map[string]any)
 	var base *string = this.SafeString(urls, "ws")
 	if base == nil {
 		panic(ccxt.NotSupported(this.Id + " does not have a sandbox websocket endpoint"))

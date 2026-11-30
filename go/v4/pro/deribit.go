@@ -1330,11 +1330,11 @@ func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], cha
 	} else {
 		symbols = symbolsArray
 	}
-	this.MarketSymbols(symbols, nil, false)
+	var marketSymbols []string = this.MarketSymbols(symbols, nil, false)
 	if symbolsArray == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchMultipleWrapper() symbolsArray is required"))
 	}
-	for i := 0; i < ccxt.GetArrayLength(symbolsArray); i++ {
+	for i := 0; i < len(marketSymbols); i++ {
 		if symbolsArray == nil {
 			panic(ccxt.ArgumentsRequired(this.Id + " watchMultipleWrapper() symbolsArray is required"))
 		}

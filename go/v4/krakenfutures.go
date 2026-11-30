@@ -4691,7 +4691,7 @@ func (this *Krakenfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	if fromAccount == "spot" {
 		panic(BadRequest(this.Id + " transfer does not yet support transfers from spot"))
 	}

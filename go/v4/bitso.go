@@ -2130,7 +2130,7 @@ func (this *Bitso) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"fund_currency": nil,
 	}
@@ -2534,7 +2534,7 @@ func (this *Bitso) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 		"BCH": "Bcash",
 		"LTC": "Litecoin",
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var method *string = this.SafeString(methods, code)
 	if method == nil {
 		panic(ExchangeError(this.Id + " not valid withdraw coin: " + code))

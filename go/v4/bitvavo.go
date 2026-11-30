@@ -1662,7 +1662,7 @@ func (this *Bitvavo) transferBody(ch chan AsyncResult[TransferEntry], code strin
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var direction string
 	var subaccountId *string = nil
 	if (fromAccount == "master") && (toAccount == "master") {
@@ -1926,7 +1926,7 @@ func (this *Bitvavo) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress]
 			panic(r.Err)
 		}
 	}
-	var currency Currency = CurrencyFromMap(this.Currency(code))
+	var currency Currency = CurrencyFromMap(this.Currency(&code))
 	var request map[string]any = map[string]any{
 		"symbol": nil,
 	}
@@ -1998,7 +1998,7 @@ func (this *Bitvavo) CreateOrderRequest(symbol string, typeVar string, side stri
 			cost = this.SafeNumber(paramsOmitted, "cost")
 		}
 		if cost != nil {
-			var precision *float64 = this.SafeNumber(this.Currency(market["quote"]), "precision")
+			var precision *float64 = this.SafeNumber(this.Currency(this.SafeString(market, "quote")), "precision")
 			request["amountQuote"] = this.DecimalToPrecision(cost, TRUNCATE, precision, this.PrecisionMode)
 		} else {
 			request["amount"] = this.AmountToPrecision(&symbol, amount)
@@ -3161,7 +3161,7 @@ func (this *Bitvavo) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = this.WithdrawRequest(&code, amount, &address, tagWithdrawTag, paramsWithdrawTag)
 
 	r1 := <-this.PrivatePostWithdrawal(request)

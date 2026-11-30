@@ -2601,7 +2601,8 @@ func (this *Hibachi) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optiona
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency("USDT")
+	argStr := "USDT"
+	var currency map[string]any = this.Currency(&argStr)
 	var request map[string]any = map[string]any{
 		"accountId": this.GetAccountId(),
 	}

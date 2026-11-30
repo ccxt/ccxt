@@ -1093,7 +1093,7 @@ func (this *Mercado) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":     currency["id"],
 		"quantity": this.DecimalToPrecision(amount, ROUND, 10, DECIMAL_PLACES, PAD_WITH_ZERO),

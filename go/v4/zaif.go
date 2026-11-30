@@ -1066,7 +1066,7 @@ func (this *Zaif) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	if code == "JPY" {
 		panic(ExchangeError(this.Id + " withdraw() does not allow " + code + " withdrawals"))
 	}

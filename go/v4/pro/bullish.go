@@ -1373,9 +1373,8 @@ func (this *Bullish) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 	var subscribeHash string = "positions"
 	var messageHash string = subscribeHash
 	var hasSymbols bool = (symbols != nil) && !this.IsEmpty(symbols)
-	var symbolsNormalized []string = symbols
-	if hasSymbols {
-		symbolsNormalized = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	if hasSymbols && (symbolsNormalized != nil) {
 		messageHash += "::" + strings.Join(symbolsNormalized, ",")
 	}
 	var request map[string]any = map[string]any{
@@ -1481,11 +1480,11 @@ func (this *Bullish) HandlePositions(client ccxt.ClientInterface, message map[st
 	var positions ccxt.WsArrayCache = this.Positions
 	var newPositions []any = []any{}
 	for i := 0; i < len(rawPositions); i++ {
-		rawPositionsDict99649, _ := rawPositions[i].(map[string]any)
-		if rawPositionsDict99649 == nil {
-			rawPositionsDict99649 = map[string]any{}
+		rawPositionsDict99549, _ := rawPositions[i].(map[string]any)
+		if rawPositionsDict99549 == nil {
+			rawPositionsDict99549 = map[string]any{}
 		}
-		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict99649))
+		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict99549))
 		positions.Append(position)
 		newPositions = append(newPositions, position)
 	}

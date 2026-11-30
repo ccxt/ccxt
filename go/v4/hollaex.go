@@ -2565,7 +2565,7 @@ func (this *Hollaex) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var addressWithTag string = address
 	if tagWithdrawTag != nil {
 		addressWithTag = address + ":" + *tagWithdrawTag

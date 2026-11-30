@@ -4000,7 +4000,7 @@ func (this *Digifinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddres
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
@@ -4381,7 +4381,7 @@ func (this *Digifinex) transferBody(ch chan AsyncResult[TransferEntry], code str
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var currencyId *string = this.SafeString(currency, "id")
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
@@ -4474,7 +4474,7 @@ func (this *Digifinex) withdrawBody(ch chan AsyncResult[Transaction], code strin
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"address":  address,
 		"amount":   this.CurrencyToPrecision(code, amount),
@@ -4667,7 +4667,7 @@ func (this *Digifinex) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowR
 			result = data[i]
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 
 	ch <- AsyncResult[CrossBorrowRate]{Value: CrossBorrowRateFromMap(this.ParseBorrowRate(result, currency))}
 	return nil
@@ -6004,10 +6004,12 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 			if networkId != nil {
 				var networkCode *string = this.NetworkIdToCode(networkId, code)
 				if networkCode != nil {
-					AddElementToObject(depositWithdrawFee["networks"], networkCode, map[string]any{
-						"withdraw": withdrawResult,
-						"deposit":  depositResult,
-					})
+					if row, ok := depositWithdrawFee["networks"].(map[string]any); ok && (row != nil) {
+						row[*networkCode] = map[string]any{
+							"withdraw": withdrawResult,
+							"deposit":  depositResult,
+						}
+					}
 				}
 			} else {
 				depositWithdrawFees[*code] = this.Extend(depositWithdrawFee, map[string]any{
@@ -6026,7 +6028,7 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 	}
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
-		var currency map[string]any = this.Currency(code)
+		var currency map[string]any = this.Currency(&code)
 		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFees[code], currency)
 	}
 	return depositWithdrawFees

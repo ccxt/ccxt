@@ -285,7 +285,14 @@ func (this *Btcbox) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	response2 := response1response2Variable[1]
 	//
 	var result2Data map[string]any = SafeMapTyped(response2, "data")
-	var marketIds []string = ObjectKeys(response1)
+	var tickersById map[string]any = this.Extend(map[string]any{}, response1)
+	var marketIds []string = nil
+	if tickersById != nil {
+		marketIds = make([]string, 0, len(tickersById))
+		for objectKey := range tickersById {
+			marketIds = append(marketIds, objectKey)
+		}
+	}
 	var markets []any = []any{}
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
@@ -294,7 +301,10 @@ func (this *Btcbox) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 		var quote *string = this.SafeString(symbolParts, 1, "")
 		var quoteId string = strings.ToLower(*quote)
 		var id string = strings.ToLower(*baseCurr)
-		var res map[string]any = this.SafeDictMap(response1, marketId, map[string]any{})
+		var res, _ = tickersById[marketId].(map[string]any)
+		if res == nil {
+			res = map[string]any{}
+		}
 		var symbol string = *baseCurr + "/" + *quote
 		var fee *float64
 		if id == "BTC" {
@@ -434,7 +444,7 @@ func (this *Btcbox) ParseBalance(response map[string]any) map[string]any {
 	}
 	for i := 0; i < len(codes); i++ {
 		var code string = codes[i]
-		var currency Currency = CurrencyFromMap(this.Currency(code))
+		var currency Currency = CurrencyFromMap(this.Currency(&code))
 		var currencyId string = ""
 		if currency.Id != nil {
 			currencyId = *currency.Id
@@ -1085,11 +1095,11 @@ func (this *Btcbox) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes79515 []any = OrdersToList(r.Value)
-	if retRes79515 == nil {
+	var retRes79615 []any = OrdersToList(r.Value)
+	if retRes79615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes79515)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes79615)}
 	}
 	return nil
 }
@@ -1126,11 +1136,11 @@ func (this *Btcbox) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes81015 []any = OrdersToList(r.Value)
-	if retRes81015 == nil {
+	var retRes81115 []any = OrdersToList(r.Value)
+	if retRes81115 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes81015)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes81115)}
 	}
 	return nil
 }

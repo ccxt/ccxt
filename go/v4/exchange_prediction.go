@@ -176,10 +176,13 @@ func (this *PredictionExchange) ApplyEventFetchParams(events []any, optionalArgs
 			// normalize the sort key on every row first — sortBy reads it with a raw
 			// subscript, which raises KeyError/undefined-index in Python/PHP when a
 			// venue's parsed event omits the field (JS alone tolerates the miss)
+			var sortable []any = []any{}
 			for i := 0; i < len(result); i++ {
-				AddElementToObject(GetValue(result, i), sortKey, this.SafeNumber(result[i], sortKey, 0))
+				var sortPatch map[string]any = map[string]any{}
+				sortPatch[sortKey] = this.SafeNumber(result[i], sortKey, 0)
+				sortable = append(sortable, this.Extend(this.SafeDict(result, i, map[string]any{}), sortPatch))
 			}
-			result = this.SortBy(result, sortKey, true, 0)
+			result = this.SortBy(sortable, sortKey, true, 0)
 		}
 	}
 	var limit *int64 = this.SafeInteger(params, "limit")
@@ -686,7 +689,14 @@ func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) any
 	// strip the alias back off the stored rows — venues assemble user-visible event
 	// structures from this.markets (hyperliquid groups its outcome markets that way),
 	// so a leftover 'symbol' key would leak the deprecated field back to the caller
-	var marketKeys []string = ObjectKeys(stored)
+	var storedCopy map[string]any = this.Extend(map[string]any{}, stored)
+	var marketKeys []string = nil
+	if storedCopy != nil {
+		marketKeys = make([]string, 0, len(storedCopy))
+		for objectKey := range storedCopy {
+			marketKeys = append(marketKeys, objectKey)
+		}
+	}
 	for i := 0; i < len(marketKeys); i++ {
 		var key string = marketKeys[i]
 		AddElementToObject(stored, key, this.Omit(this.SafeDict(stored, key, map[string]any{}), "symbol"))
@@ -2179,11 +2189,11 @@ func (this *PredictionExchange) ParsePredictionTrades(trades any, optionalArgs .
 	var rows []any = this.ToArray(trades)
 	var results []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		rowsDict157854, _ := rows[i].(map[string]any)
-		if rowsDict157854 == nil {
-			rowsDict157854 = map[string]any{}
+		rowsDict158254, _ := rows[i].(map[string]any)
+		if rowsDict158254 == nil {
+			rowsDict158254 = map[string]any{}
 		}
-		var parsed any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionTrade(rowsDict157854, outcomeObj)
+		var parsed any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionTrade(rowsDict158254, outcomeObj)
 		var trade map[string]any = this.Extend(parsed, params)
 		results = append(results, trade)
 	}
@@ -2217,11 +2227,11 @@ func (this *PredictionExchange) ParsePredictionOrders(orders any, optionalArgs .
 	var rows []any = this.ToArray(orders)
 	var results []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		rowsDict160454, _ := rows[i].(map[string]any)
-		if rowsDict160454 == nil {
-			rowsDict160454 = map[string]any{}
+		rowsDict160854, _ := rows[i].(map[string]any)
+		if rowsDict160854 == nil {
+			rowsDict160854 = map[string]any{}
 		}
-		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionOrder(rowsDict160454, outcomeObj)
+		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionOrder(rowsDict160854, outcomeObj)
 		var order map[string]any = this.Extend(parsed, params)
 		results = append(results, order)
 	}
@@ -2249,11 +2259,11 @@ func (this *PredictionExchange) ParsePredictionPositions(positions any, optional
 	var rows []any = this.ToArray(positions)
 	var results []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		rowsDict163057, _ := rows[i].(map[string]any)
-		if rowsDict163057 == nil {
-			rowsDict163057 = map[string]any{}
+		rowsDict163457, _ := rows[i].(map[string]any)
+		if rowsDict163457 == nil {
+			rowsDict163457 = map[string]any{}
 		}
-		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionPosition(rowsDict163057)
+		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionPosition(rowsDict163457)
 		var position map[string]any = this.Extend(parsed, params)
 		results = append(results, position)
 	}

@@ -1326,7 +1326,9 @@ func (this *Onetrading) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 	}
 	var marketTimeframes map[string]any = this.SafeDictMap(subscription, marketId, map[string]any{})
 	marketTimeframes[timeframe] = true
-	subscription[marketId] = marketTimeframes
+	var added map[string]any = map[string]any{}
+	added[marketId] = marketTimeframes
+	subscription = this.Extend(subscription, added)
 	var properties []any = []any{}
 	var subscribed map[string]any = this.Extend(map[string]any{}, subscription)
 	var marketIds []string = nil
@@ -1636,10 +1638,12 @@ func (this *Onetrading) watchManyBody(ch chan ccxt.AsyncResult[any], messageHash
 			subscription = map[string]any{}
 		}
 	}
+	var added map[string]any = map[string]any{}
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
-		subscription[marketId] = true
+		added[marketId] = true
 	}
+	subscription = this.Extend(subscription, added)
 	request["type"] = typeVar
 	var subscribed map[string]any = this.Extend(map[string]any{}, subscription)
 	var instrumentCodes []string = nil

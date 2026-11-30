@@ -1837,7 +1837,7 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 			continue
 		}
 		var side *string = this.SafeStringUpper(order, "side")
-		var code any = nil
+		var code *string = nil
 		var amount *string = nil
 		if (side != nil && *side == "BUY") || (side != nil && *side == "B") {
 			var price *string = this.OmitZero(this.SafeString2(order, "price", "limit_price"))
@@ -1855,11 +1855,21 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 			code = this.SafeString(market, "base")
 			amount = remaining
 		}
-		if (IsEqual(code, nil)) || !(InOp(result, code)) {
+		var codeInResult2 bool
+		if code != nil {
+			_, codeInResult2 = result[*code]
+		}
+		if (code == nil) || !(codeInResult2) {
 			continue
 		}
 		var previous *string = this.SafeString(used, code, "0")
-		AddElementToObject(used, code, Precise.StringAdd(previous, amount))
+		if code != nil {
+			if ptrValue := Precise.StringAdd(previous, amount); ptrValue != nil {
+				used[*code] = *ptrValue
+			} else {
+				used[*code] = nil
+			}
+		}
 	}
 	var usedCodes []string = nil
 	if used != nil {

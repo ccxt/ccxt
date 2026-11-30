@@ -819,42 +819,32 @@ func (this *Bybit) HandleTicker(client ccxt.ClientInterface, message map[string]
 	if (updateType != "snapshot") && (updateType != "delta") {
 		return
 	}
-	var symbol any = nil
+	var symbol string = ""
 	var tickerInput any = data
 	if updateType == "delta" {
 		var topicParts []string = strings.Split(topic, ".")
 		var topicLength int = len(topicParts)
 		var marketId *string = this.SafeString(topicParts, topicLength-1)
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, typeVar)
-		if derefPtr := this.SafeString(market, "symbol"); derefPtr != nil {
-			symbol = *derefPtr
-		} else {
-			symbol = nil
-		}
+		symbol = *this.SafeString(market, "symbol", "")
 		// update the info in place
-		var ticker any = ccxt.TickerToMap(this.Tickers[symbol.(string)])
+		var ticker any = ccxt.TickerToMap(this.Tickers[symbol])
 		var rawTicker map[string]any = this.SafeDictMap(ticker, "info", map[string]any{})
 		tickerInput = this.Extend(rawTicker, data)
 	}
 	var parsed map[string]any = ccxt.TickerToMap(this.ParseTicker(this.Extend(map[string]any{}, tickerInput)))
 	if updateType == "snapshot" {
-		if derefPtr := this.SafeString(parsed, "symbol"); derefPtr != nil {
-			symbol = *derefPtr
-		} else {
-			symbol = nil
-		}
+		symbol = *this.SafeString(parsed, "symbol", "")
 	}
-	if symbol == nil {
+	if symbol == "" {
 		return
 	}
 	var timestamp *int64 = this.SafeInteger(message, "ts")
 	parsed["timestamp"] = timestamp
 	parsed["datetime"] = this.Iso8601(timestamp)
-	if wsKey, ok := symbol.(string); ok {
-		this.Tickers[wsKey] = ccxt.TickerFromMap(parsed)
-	}
-	var messageHash *string = ccxt.SafeStringPtr(ccxt.Add("ticker:", symbol))
-	client.Resolve(ccxt.TickerToMap(this.Tickers[symbol.(string)]), messageHash)
+	this.Tickers[symbol] = ccxt.TickerFromMap(parsed)
+	var messageHash string = "ticker:" + symbol
+	client.Resolve(ccxt.TickerToMap(this.Tickers[symbol]), messageHash)
 }
 
 /**

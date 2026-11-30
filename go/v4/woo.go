@@ -3744,7 +3744,7 @@ func (this *Woo) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(params)
 	var request map[string]any = map[string]any{
 		"token":   currency["id"],
@@ -4263,7 +4263,7 @@ func (this *Woo) transferBody(ch chan AsyncResult[TransferEntry], code string, a
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"token":  currency["id"],
 		"amount": this.ParseToNumeric(amount),
@@ -4495,7 +4495,7 @@ func (this *Woo) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 		}
 	}
 	this.CheckAddress(address, code, tagWithdrawTag)
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"amount":  amount,
 		"address": address,
@@ -4583,7 +4583,7 @@ func (this *Woo) repayMarginBody(ch chan AsyncResult[MarginLoan], code string, a
 	} else {
 		symbolResolved = nil
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"token":  currency["id"],
 		"amount": this.CurrencyToPrecision(code, amount),
@@ -6378,8 +6378,8 @@ func (this *Woo) ParseADLRank(info map[string]any, optionalArgs ...any) map[stri
 		"datetime":   this.Iso8601(timestamp),
 	}
 }
-func (this *Woo) DefaultNetworkCodeForCurrency(code any) *string {
-	var currencyItem map[string]any = this.Currency(code)
+func (this *Woo) DefaultNetworkCodeForCurrency(code string) *string {
+	var currencyItem map[string]any = this.Currency(&code)
 	var networks, _ = currencyItem["networks"].(map[string]any)
 	var networkKeys []string = nil
 	if networks != nil {

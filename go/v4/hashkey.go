@@ -2310,7 +2310,7 @@ func (this *Hashkey) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress]
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin": currency["id"],
 	}
@@ -2584,7 +2584,7 @@ func (this *Hashkey) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":     currency["id"],
 		"address":  address,
@@ -2759,7 +2759,7 @@ func (this *Hashkey) transferBody(ch chan AsyncResult[TransferEntry], code strin
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":          currency["id"],
 		"quantity":      this.CurrencyToPrecision(code, amount),
@@ -4453,22 +4453,22 @@ func (this *Hashkey) ParseOrderStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Hashkey) ParseOrderTimeInForceValue(typeVar any, timeInForce *string) *string {
+func (this *Hashkey) ParseOrderTimeInForceValue(typeVar *string, timeInForce *string) *string {
 	var isMakerTimeInForce bool = (timeInForce != nil && *timeInForce == "LIMIT_MAKER") || (timeInForce != nil && *timeInForce == "MAKER")
-	if (!IsEqual(typeVar, "LIMIT_MAKER")) && isMakerTimeInForce {
+	if (typeVar == nil || *typeVar != "LIMIT_MAKER") && isMakerTimeInForce {
 		retStrVal := "PO"
 		return &retStrVal
 	}
 	return timeInForce
 }
-func (this *Hashkey) ParseOrderPostOnlyValue(typeVar any, timeInForce *string) any {
+func (this *Hashkey) ParseOrderPostOnlyValue(typeVar *string, timeInForce *string) any {
 	var isMakerTimeInForce bool = (timeInForce != nil && *timeInForce == "LIMIT_MAKER") || (timeInForce != nil && *timeInForce == "MAKER")
-	if (IsEqual(typeVar, "LIMIT_MAKER")) || isMakerTimeInForce {
+	if (typeVar != nil && *typeVar == "LIMIT_MAKER") || isMakerTimeInForce {
 		return true
 	}
 	return nil
 }
-func (this *Hashkey) ParseOrderType(typeVar any) *string {
+func (this *Hashkey) ParseOrderType(typeVar *string) *string {
 	var types map[string]any = map[string]any{
 		"MARKET":         "market",
 		"LIMIT":          "limit",

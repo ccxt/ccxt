@@ -4816,7 +4816,7 @@ func (this *Pacifica) transferBody(ch chan AsyncResult[TransferEntry], code stri
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var operationType string = "transfer_funds"
 	var sigPayload map[string]any = map[string]any{
 		"to_account": toAccount,

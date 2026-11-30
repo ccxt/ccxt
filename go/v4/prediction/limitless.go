@@ -1640,40 +1640,40 @@ func (this *Limitless) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	var scaleStr *string = this.ParsePrecision(this.NumberToString(-*decimals))
 	var outcomeLabel string = *this.SafeStringLower(outcomeObj["info"], "outcomeLabel", "yes")
 	var isYes bool = (outcomeLabel != "no")
-	var rawBids any = this.SafeList(response, "bids", []any{})
-	var rawAsks any = this.SafeList(response, "asks", []any{})
+	var rawBids, _ = response["bids"].([]any)
+	var rawAsks, _ = response["asks"].([]any)
 	// the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-	var bidsSource any = rawAsks
-	if isYes {
-		bidsSource = rawBids
-	}
-	var asksSource any = rawBids
-	if isYes {
-		asksSource = rawAsks
-	}
 	var bids []any = []any{}
 	var asks []any = []any{}
-	for bi := 0; bi < ccxt.GetArrayLength(bidsSource); bi++ {
-		var priceStr *string = this.SafeString(this.SafeDict(bidsSource, bi), "price")
+	for bi := 0; bi < len(rawBids); bi++ {
+		var priceStr *string = this.SafeString(this.SafeDict(rawBids, bi), "price")
 		if !isYes && (priceStr != nil) {
 			priceStr = ccxt.Precise.StringSub("1", priceStr)
 		}
-		var sizeStr *string = this.SafeString(this.SafeDict(bidsSource, bi), "size")
+		var sizeStr *string = this.SafeString(this.SafeDict(rawBids, bi), "size")
 		if sizeStr != nil {
 			sizeStr = ccxt.Precise.StringDiv(sizeStr, scaleStr)
 		}
-		bids = append(bids, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
+		if isYes {
+			bids = append(bids, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
+		} else {
+			asks = append(asks, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
+		}
 	}
-	for ai := 0; ai < ccxt.GetArrayLength(asksSource); ai++ {
-		var priceStr *string = this.SafeString(this.SafeDict(asksSource, ai), "price")
+	for ai := 0; ai < len(rawAsks); ai++ {
+		var priceStr *string = this.SafeString(this.SafeDict(rawAsks, ai), "price")
 		if !isYes && (priceStr != nil) {
 			priceStr = ccxt.Precise.StringSub("1", priceStr)
 		}
-		var sizeStr *string = this.SafeString(this.SafeDict(asksSource, ai), "size")
+		var sizeStr *string = this.SafeString(this.SafeDict(rawAsks, ai), "size")
 		if sizeStr != nil {
 			sizeStr = ccxt.Precise.StringDiv(sizeStr, scaleStr)
 		}
-		asks = append(asks, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
+		if isYes {
+			asks = append(asks, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
+		} else {
+			bids = append(bids, []any{this.ParseNumber(priceStr), this.ParseNumber(sizeStr)})
+		}
 	}
 	var orderbook map[string]any = map[string]any{
 		"outcome":   this.SafeOutcomeSymbol(&outcome, outcomeObj),
@@ -3675,7 +3675,7 @@ func (this *Limitless) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 				clobDict283171 = map[string]any{}
 			}
 			var position any = this.GetPositionFromClobEntry(label, clobDict283171)
-			if !ccxt.IsEqual(position, nil) {
+			if position != nil {
 				result = append(result, position)
 			}
 		}

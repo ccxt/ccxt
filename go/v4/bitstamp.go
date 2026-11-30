@@ -3997,7 +3997,7 @@ func (this *Bitstamp) withdrawBody(ch chan AsyncResult[Transaction], code string
 		}
 		response = r1.Value
 	} else {
-		currency = this.Currency(code)
+		currency = this.Currency(&code)
 		request["iban"] = address
 		request["account_currency"] = currency["id"]
 
@@ -4042,7 +4042,7 @@ func (this *Bitstamp) transferBody(ch chan AsyncResult[TransferEntry], code stri
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"amount":   this.ParseToNumeric(this.CurrencyToPrecision(code, amount)),
 		"currency": this.SafeStringUpper(currency, "id"),

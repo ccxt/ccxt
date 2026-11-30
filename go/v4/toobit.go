@@ -2410,11 +2410,11 @@ func (this *Toobit) CreateContractOrderRequest(symbol string, typeVar string, si
 			request["tpTriggerBy"] = this.SafeString(triggerPriceTypes, triggerPriceType, triggerPriceType)
 		}
 	}
-	var paramsOmitted any = this.Omit(paramsTrigger, []any{"stopLoss", "takeProfit"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsTrigger, []any{"stopLoss", "takeProfit"})
 	if this.SafeString(paramsOmitted, "newClientOrderId") == nil {
 		request["newClientOrderId"] = this.Uuid()
 	}
-	return request, MapTyped(paramsOmitted)
+	return request, paramsOmitted
 }
 func (this *Toobit) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
@@ -3138,7 +3138,7 @@ func (this *Toobit) transferBody(ch chan AsyncResult[TransferEntry], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
@@ -3703,7 +3703,7 @@ func (this *Toobit) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin": currency["id"],
 	}
@@ -3783,7 +3783,7 @@ func (this *Toobit) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":          currency["id"],
 		"address":       address,

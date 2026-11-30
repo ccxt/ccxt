@@ -1434,7 +1434,7 @@ func (this *Bitfinex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 		}
 		panic(ArgumentsRequired(this.Id + " transfer() toAccount must be one of " + strings.Join(keys, ", ")))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var fromCurrencyId *string = this.ConvertDerivativesId(currency, fromAccount)
 	var toCurrencyId *string = this.ConvertDerivativesId(currency, toAccount)
 	var requestedAmount *string = this.CurrencyToPrecision(code, amount)
@@ -3416,7 +3416,7 @@ func (this *Bitfinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	// if not provided explicitly we will try to match using the currency name
 	var networkParam *string = this.SafeString(params, "network", code)
 	var network *string = this.SafeString(this.NetworkAliases, networkParam, networkParam)
@@ -3941,7 +3941,7 @@ func (this *Bitfinex) withdrawBody(ch chan AsyncResult[Transaction], code string
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	// if not provided explicitly we will try to match using the currency name
 	var networkParam *string = this.SafeString(paramsWithdrawTag, "network", code)
 	var network *string = this.SafeString(this.NetworkAliases, networkParam, networkParam)
