@@ -2572,7 +2572,6 @@ class htx extends \ccxt\async\htx {
         //     }
         //
         $status = $this->safe_string($message, 'status');
-        $wsExceptions = $this->safe_dict($this->exceptions, 'ws', array());
         if ($status === 'error') {
             $id = $this->safe_string($message, 'id');
             if ($id === null) {
@@ -2583,7 +2582,7 @@ class htx extends \ccxt\async\htx {
             if ($subscription !== null) {
                 $errorCode = $this->safe_string($message, 'err-code');
                 try {
-                    $this->throw_exactly_matched_exception($this->safe_dict($wsExceptions, 'exact', array()), $errorCode, $this->json($message));
+                    $this->throw_exactly_matched_exception($this->exceptions['ws']['exact'], $errorCode, $this->json($message));
                     throw new ExchangeError($this->json($message));
                 } catch (Exception $e) {
                     $messageHash = $this->safe_string($subscription, 'messageHash');
@@ -2609,7 +2608,7 @@ class htx extends \ccxt\async\htx {
         if ($code !== null && (($code !== '200') && ($code !== '0'))) {
             $feedback = $this->id . ' ' . $this->json($message);
             try {
-                $this->throw_exactly_matched_exception($wsExceptions['exact'], $code, $feedback);
+                $this->throw_exactly_matched_exception($this->exceptions['ws']['exact'], $code, $feedback);
                 throw new ExchangeError($feedback);
             } catch (Exception $e) {
                 if ($e instanceof AuthenticationError) {

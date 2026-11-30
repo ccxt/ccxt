@@ -2261,7 +2261,8 @@ class opinion extends Exchange {
         if (($errno !== null) && ($errno !== 0)) {
             $errmsg = $this->safe_string($response, 'errmsg', '');
             $feedback = $this->id . ' ' . $body;
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $this->number_to_string($errno), $feedback);
+            $errnoStr = $this->number_to_string($errno);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $errnoStr, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $errmsg, $feedback);
             throw new ExchangeError($feedback);
         }

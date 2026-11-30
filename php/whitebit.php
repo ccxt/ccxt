@@ -4387,14 +4387,18 @@ class whitebit extends Exchange {
                 $errMsg = $this->safe_dict($response, 'message', array());
                 $errKeys = is_array($errMsg) ? array_keys($errMsg) : array();
                 $errKeysLength = count($errKeys);
-                $errorInfo = $body;
+                $errorInfo = null;
                 if ($errKeysLength > 0) {
                     $errorKey = $this->safe_string($errKeys, 0, '');
                     $errorMessageArray = $this->safe_list($errMsg, $errorKey, array());
                     $errorInfo = $this->safe_string($errorMessageArray, 0, $body);
                 }
                 $feedback = $this->id . ' ' . $body;
-                $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
+                if ($errorInfo !== null) {
+                    $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
+                } else {
+                    $this->throw_exactly_matched_exception($this->exceptions['exact'], $body, $feedback);
+                }
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
                 throw new ExchangeError($feedback);
             }
