@@ -1298,7 +1298,7 @@ impl Deribit {
         let mut rawSubscriptions: Vec<Value> = Vec::new();
         let mut messageHashes: Vec<Value> = Vec::new();
         let isOHLCV: bool = channelName == "chart.trades";
-        let symbols: Value = (if isOHLCV { Value::Arr(self.get_list_from_object_values(symbolsArray.clone(), Value::Int(0))) } else { symbolsArray.clone() });
+        let symbols: Value = (if isOHLCV { Value::Arr(self.get_list_from_array_index(symbolsArray.clone(), Value::Int(0))) } else { symbolsArray.clone() });
         let marketSymbols: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         if (symbolsArray == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchMultipleWrapper() symbolsArray is required")));

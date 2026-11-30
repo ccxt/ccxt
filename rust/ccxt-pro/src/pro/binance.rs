@@ -2439,7 +2439,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let klineTypeparamsChannelVariable = self.handle_param_string2(&paramsStock, Value::Str("channel".into()), Value::Str("name".into()), &[Value::Str("kline".into())]);
         let klineType: Option<String> = klineTypeparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = klineTypeparamsChannelVariable.1;
-        let symbols: crate::value::List = self.get_list_from_object_values(&symbolsAndTimeframes, Value::Int(0));
+        let symbols: crate::value::List = self.get_list_from_array_index(&symbolsAndTimeframes, Value::Int(0));
         let marketSymbols: crate::value::List = self.market_symbols(&[&Value::Arr(symbols), &Value::Null, &Value::Bool(false), &Value::Bool(false), &Value::Bool(true)]).unwrap_or_default();
         let firstMarket: crate::types::Market = (match self.market((marketSymbols.get(0).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut type_var: String = self.safe_string_k(&firstMarket, "type", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -2549,7 +2549,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let klineTypeparamsChannelVariable = self.handle_param_string2(params, Value::Str("channel".into()), Value::Str("name".into()), &[Value::Str("kline".into())]);
         let klineType: Option<String> = klineTypeparamsChannelVariable.0.as_str().map(str::to_owned);
         let paramsChannel: crate::value::Dict = klineTypeparamsChannelVariable.1;
-        let symbols: crate::value::List = self.get_list_from_object_values(&symbolsAndTimeframes, Value::Int(0));
+        let symbols: crate::value::List = self.get_list_from_array_index(&symbolsAndTimeframes, Value::Int(0));
         let marketSymbols: crate::value::List = self.market_symbols(&[&Value::from(&symbols), &Value::Null, &Value::Bool(false), &Value::Bool(false), &Value::Bool(true)]).unwrap_or_default();
         let firstMarket: crate::types::Market = (match self.market((marketSymbols.get(0).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut type_var: String = self.safe_string_k(&firstMarket, "type", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

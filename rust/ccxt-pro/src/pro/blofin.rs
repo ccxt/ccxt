@@ -1316,7 +1316,7 @@ impl Blofin {
         let paramsCallerMethodName: crate::value::Dict = callerMethodNameOptionparamsCallerMethodNameVariable.1;
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         let isOHLCV: bool = channelName == "candle";
-        let symbolsRaw: Value = (if isOHLCV { Value::Arr(self.get_list_from_object_values(symbolsArray.clone(), Value::Int(0))) } else { symbolsArray.clone() });
+        let symbolsRaw: Value = (if isOHLCV { Value::Arr(self.get_list_from_array_index(symbolsArray.clone(), Value::Int(0))) } else { symbolsArray.clone() });
         let symbols: Option<crate::value::List> = self.market_symbols(&[&symbolsRaw, &Value::Null, &Value::Bool(true), &Value::Bool(true)]);
         let mut firstMarket: Option<crate::types::Market> = None;
         let firstSymbol: Option<String> = self.safe_string_opt(&symbols, Value::Int(0), &[]);
@@ -1405,7 +1405,7 @@ impl Blofin {
         let isOHLCV: bool = channelName == "candle";
         let mut symbols: crate::value::List = std::sync::Arc::new(Vec::new());
         if isOHLCV {
-            symbols = self.market_symbols(&[&Value::Arr(self.get_list_from_object_values(&symbolsArray, Value::Int(0))), &Value::Null, &Value::Bool(false), &Value::Bool(true)]).unwrap_or_default();
+            symbols = self.market_symbols(&[&Value::Arr(self.get_list_from_array_index(&symbolsArray, Value::Int(0))), &Value::Null, &Value::Bool(false), &Value::Bool(true)]).unwrap_or_default();
         }  else {
             symbols = self.market_symbols(&[&symbolsArray, &Value::Null, &Value::Bool(false), &Value::Bool(true)]).unwrap_or_default();
         }

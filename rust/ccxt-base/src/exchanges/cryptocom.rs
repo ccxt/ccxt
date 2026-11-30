@@ -4860,27 +4860,20 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             returnString.push_str(&(json_stringify(&object)).to_string());
             return returnString;
         }
-        let mut paramsKeys: Value = Value::Null;
-        if (matches!(&object, Value::Arr(_))) {
-            paramsKeys = object.clone();
-        }  else {
-            let objectDict: crate::value::Dict = self.extend_t(Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            }), &[&object]);
-            let objectKeys: Value = Value::Array(objectDict.keys().cloned().map(Value::from).collect());
-            paramsKeys = Value::Arr(self.sort(objectKeys, &[]));
-        }
+        let objectDict: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[object]);
+        let objectKeys: Value = Value::Array(objectDict.keys().cloned().map(Value::from).collect());
+        let paramsKeys: Value = Value::Arr(self.sort(objectKeys, &[]));
         {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (paramsKeys.len() as i64) } {
             let key: String = self.safe_string(&paramsKeys, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             returnString.push_str(&key);
-            let value: Value = get_value(&object, key.as_str());
-            if (value.as_str() == Some("undefined")) {
-                returnString.push_str("null");
-            }  else if (matches!(&value, Value::Arr(_))) {
+            let value: Value = objectDict.get(key.as_str()).cloned().unwrap_or(Value::Null);
+            if (matches!(&value, Value::Arr(_))) {
                 {
                                         let mut j: i64 = 0;
                     let mut __for_first_12: bool = true;
@@ -4893,11 +4886,20 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     }
                 }
                 }
-            }  else if matches!(&value, Value::Str(_)) {
-                let valueString: String = self.safe_string(&object, &key, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-                returnString.push_str(&valueString);
             }  else {
-                returnString.push_str(&(json_stringify(&value)).to_string());
+                let valueString: Option<String> = self.safe_string_opt(&objectDict, &key, &[]);
+                if (valueString.is_some()) {
+                    if (valueString.as_deref() == Some("undefined")) {
+                        returnString.push_str("null");
+                    }  else {
+                        returnString.push_str(valueString.as_deref().unwrap_or("null"));
+                    }
+                }  else {
+                    let jsonValue: Option<String> = json_stringify(&value).as_str().map(str::to_owned);
+                    if (jsonValue.as_deref() != Some("\"\"")) {
+                        returnString.push_str(jsonValue.as_deref().unwrap_or("null"));
+                    }
+                }
             }
         }
         }
