@@ -5698,7 +5698,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
         + ' repayCrossMargin borrowCrossMargin repayMargin borrowMargin fetchCrossBorrowRate fetchBorrowRate fetchDepositWithdrawFee'
         + ' fetchTransactionFee fetchOptionChain createSubAccount fetchTransfer fetchLedgerEntry fetchOrdersByStatusWs fetchOrder'
         + ' fetchOrderRequest fetchOrderTrades setMarginMode fetchBorrowRateHistory fetchVolatilityHistory futuresTransfer createGiftCode'
-        + ' transferIn transferOut fetchNetworkDepositAddress convertCurrencyNetwork fetchWithdrawAddresses fetchOpenOrder fetchClosedOrder' ],
+        + ' transferIn transferOut fetchNetworkDepositAddress convertCurrencyNetwork fetchWithdrawAddresses fetchOpenOrder fetchClosedOrder convertSecretToPem' ],
     [ [0,1,2], 'createOrder createOrderWs createOrderWithTakeProfitAndStopLoss createOrderWithTakeProfitAndStopLossWs createPostOnlyOrder'
         + ' createPostOnlyOrderWs createReduceOnlyOrder createReduceOnlyOrderWs createStopLossOrder createStopLossOrderWs createStopOrder'
         + ' createStopOrderWs createTakeProfitOrder createTakeProfitOrderWs createTrailingAmountOrder createTrailingAmountOrderWs'

@@ -360,25 +360,6 @@ pub fn add_element_to_object(obj: &mut impl AddTarget, key: impl crate::value::V
     key.with_key(|k| obj.add_element(k, val));
 }
 
-pub fn get_array_length(v: &Value) -> Value {
-    // Cache / order-book markers expose their rolling buffer via
-    // `_data` / `_entries` — `cache.length` in TS refers to the
-    // backing array, not the marker dict's keys. Look those up first
-    // so `get_array_length(&cache)` reports the right number.
-    if let Value::Dict(d) = v {
-        if let Some(n) = crate::value::book_cache_len_of(d) {
-            return Value::Int(n as i64);
-        }
-        if let Some(n) = crate::value::cache_len_of_marker(d) {
-            return Value::Int(n as i64);
-        }
-        if d.contains_key("__sideKind") {
-            return Value::Int(crate::value::side_entries_len(d) as i64);
-        }
-    }
-    Value::Int(v.len() as i64)
-}
-
 // ── JSON ────────────────────────────────────────────────────────────────────
 
 pub fn json_parse(v: &Value) -> Value {

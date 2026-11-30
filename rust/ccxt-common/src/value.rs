@@ -288,7 +288,7 @@ impl Value {
             // Cache handles (a book's `cache`, ArrayCache markers) are one-key
             // marker dicts whose `.length` means the backing store. The checker
             // lowers `typedBook.cache.length` to a bare `len()`, so unwrap here
-            // exactly as `get_array_length` does.
+            // to the backing store.
             Value::Dict(m)  => book_cache_len_of(m).or_else(|| cache_len_of_marker(m)).unwrap_or(m.len()),
             Value::Str(s)   => s.chars().count(),
             _               => 0,

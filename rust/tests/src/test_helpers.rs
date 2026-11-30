@@ -761,6 +761,13 @@ pub fn object_keys(v: &Value) -> Value {
         _ => Value::Array(vec![]),
     }
 }
+/// Test-only `xs.length` of a boxed value: an order-book side marker answers its level count, anything else `Value::len`.
+pub fn get_array_length(v: &Value) -> Value {
+    match ccxt::value::side_entries_as_value(v) {
+        Some(entries) => Value::Int(entries.len() as i64),
+        None => Value::Int(v.len() as i64),
+    }
+}
 pub fn object_values(v: &Value) -> Value {
     match v {
         Value::Dict(m) => Value::Array(

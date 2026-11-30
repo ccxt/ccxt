@@ -3108,17 +3108,12 @@ export default class lbank extends Exchange {
             let sign: string = '';
             if (signatureMethod === 'RSA') {
                 const cacheSecretAsPem = this.safeBool (this.options, 'cacheSecretAsPem', true);
-                let pem: Str = undefined;
-                if (cacheSecretAsPem) {
-                    const cachedPem = this.safeString (this.options, 'pem');
-                    if (cachedPem === undefined) {
-                        pem = this.convertSecretToPem (this.encode (this.secret));
+                let pem: Str = cacheSecretAsPem ? this.safeString (this.options, 'pem') : undefined;
+                if (pem === undefined) {
+                    pem = this.convertSecretToPem (this.secret);
+                    if (cacheSecretAsPem) {
                         this.options['pem'] = pem;
-                    } else {
-                        pem = cachedPem;
                     }
-                } else {
-                    pem = this.convertSecretToPem (this.encode (this.secret));
                 }
                 sign = rsa (uppercaseHash, pem, sha256);
             } else if (signatureMethod === 'HmacSHA256') {
@@ -3137,14 +3132,14 @@ export default class lbank extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    convertSecretToPem (secret: any): string {
+    convertSecretToPem (secret: string): string {
         const secretLength = secret.length - 0;
         const fullLines = this.parseToInt (secretLength / 64);
         let pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for (let i = 0; i <= fullLines; i++) {
             const start = i * 64;
             const end = this.sum (start, 64);
-            pem += this.secret.slice (start, end) + "\n"; // eslint-disable-line
+            pem += secret.slice (start, end) + "\n"; // eslint-disable-line
         }
         return pem + '-----END PRIVATE KEY-----';
     }
