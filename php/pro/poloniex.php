@@ -789,7 +789,8 @@ class poloniex extends \ccxt\async\poloniex {
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        $reserved = array( 'info', 'timestamp', 'datetime', 'free', 'used', 'total' );
+        $hadInfo = (is_array($this->balance) && array_key_exists('info' ?? '', $this->balance));
+        $reserved = array( 'timestamp', 'datetime', 'free', 'used', 'total' );
         $keys = is_array($response) ? array_keys($response) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
@@ -800,8 +801,7 @@ class poloniex extends \ccxt\async\poloniex {
                 $this->balance[$key] = $response[$key];
             }
         }
-        if (!(is_array($this->balance) && array_key_exists('info' ?? '', $this->balance))) {
-            $this->balance['info'] = $response['info'];
+        if (!$hadInfo) {
             $snapshotTimestamp = $this->safe_integer($response, 'timestamp');
             if ($snapshotTimestamp !== null) {
                 $this->balance['timestamp'] = $snapshotTimestamp;

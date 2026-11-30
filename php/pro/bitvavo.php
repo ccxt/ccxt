@@ -873,7 +873,9 @@ class bitvavo extends \ccxt\async\bitvavo {
             $flagKey = 'watchingOrderBookSnapshot@' . $this->safe_string($message, 'market', '');
             $watchingOrderBookSnapshot = $this->safe_bool($subscription, $flagKey);
             if ($watchingOrderBookSnapshot === null) {
-                $subscription[$flagKey] = true;
+                $flagged = array();
+                $flagged[$flagKey] = true;
+                $subscription = $this->extend($subscription, $flagged);
                 $client->subscriptions[$messageHash] = $subscription;
                 $options = $this->safe_dict($this->options, 'watchOrderBookSnapshot', array());
                 $delay = $this->safe_integer($options, 'delay', $this->rateLimit);

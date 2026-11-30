@@ -2669,39 +2669,39 @@ class poloniex extends Exchange {
             'timestamp' => null,
             'datetime' => null,
         );
-        // for swap
-        if ((gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
-            $ts = $this->safe_integer($response, 'uTime');
-            $result['timestamp'] = $ts;
-            $result['datetime'] = $this->iso8601($ts);
-            $details = $this->safe_list($response, 'details', array());
-            for ($i = 0; $i < count($details); $i++) {
-                $balance = $this->safe_dict($details, $i);
-                $currencyId = $this->safe_string($balance, 'ccy');
-                $code = $this->safe_currency_code($currencyId);
-                $account = $this->account();
-                $account['total'] = $this->safe_string($balance, 'avail');
-                $account['used'] = $this->safe_string($balance, 'im');
-                if ($code !== null) {
-                    $result[$code] = $account;
+        // for spot
+        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+            for ($i = 0; $i < count($response); $i++) {
+                $account = $this->safe_dict($response, $i, array());
+                $balances = $this->safe_list($account, 'balances', array());
+                for ($j = 0; $j < count($balances); $j++) {
+                    $balance = $this->safe_dict($balances, $j);
+                    $currencyId = $this->safe_string($balance, 'currency');
+                    $code = $this->safe_currency_code($currencyId);
+                    $newAccount = $this->account();
+                    $newAccount['free'] = $this->safe_string($balance, 'available');
+                    $newAccount['used'] = $this->safe_string($balance, 'hold');
+                    if ($code !== null) {
+                        $result[$code] = $newAccount;
+                    }
                 }
             }
             return $this->safe_balance($result);
         }
-        // for spot
-        for ($i = 0; $i < count($response); $i++) {
-            $account = $this->safe_dict($response, $i, array());
-            $balances = $this->safe_list($account, 'balances', array());
-            for ($j = 0; $j < count($balances); $j++) {
-                $balance = $this->safe_dict($balances, $j);
-                $currencyId = $this->safe_string($balance, 'currency');
-                $code = $this->safe_currency_code($currencyId);
-                $newAccount = $this->account();
-                $newAccount['free'] = $this->safe_string($balance, 'available');
-                $newAccount['used'] = $this->safe_string($balance, 'hold');
-                if ($code !== null) {
-                    $result[$code] = $newAccount;
-                }
+        // for swap
+        $ts = $this->safe_integer($response, 'uTime');
+        $result['timestamp'] = $ts;
+        $result['datetime'] = $this->iso8601($ts);
+        $details = $this->safe_list($response, 'details', array());
+        for ($i = 0; $i < count($details); $i++) {
+            $balance = $this->safe_dict($details, $i);
+            $currencyId = $this->safe_string($balance, 'ccy');
+            $code = $this->safe_currency_code($currencyId);
+            $account = $this->account();
+            $account['total'] = $this->safe_string($balance, 'avail');
+            $account['used'] = $this->safe_string($balance, 'im');
+            if ($code !== null) {
+                $result[$code] = $account;
             }
         }
         return $this->safe_balance($result);

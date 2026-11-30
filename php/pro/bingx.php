@@ -1624,11 +1624,11 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function pong(Client $client, mixed $message) {
+    public function pong(Client $client, array $message) {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
-    private function do_pong(Client $client, mixed $message) {
+    private function do_pong(Client $client, array $message) {
         //
         // spot
         // {
@@ -1639,15 +1639,16 @@ class bingx extends \ccxt\async\bingx {
         // Ping
         //
         try {
-            if ($message === 'Ping') {
-                Async\await($client->send('Pong'));
-            } else {
+            if (is_array($message) && array_key_exists('ping' ?? '', $message)) {
                 $ping = $this->safe_string($message, 'ping');
                 $time = $this->safe_string($message, 'time');
                 Async\await($client->send(array(
                     'pong' => $ping,
                     'time' => $time,
                 )));
+            } else {
+                // the swap text frame "Ping" carries no payload
+                Async\await($client->send('Pong'));
             }
         } catch (Exception $e) {
             $error = new NetworkError($this->id . ' pong failed with error ' . $this->exception_message($e));
@@ -1936,7 +1937,7 @@ class bingx extends \ccxt\async\bingx {
 
     public function handle_text_message(Client $client, string $message) {
         if ($message === 'Ping') {
-            $this->spawn(array($this, 'pong'), $client, $message);
+            $this->spawn(array($this, 'pong'), $client, array());
         }
     }
 

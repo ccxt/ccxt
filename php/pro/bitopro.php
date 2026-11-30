@@ -51,11 +51,11 @@ class bitopro extends \ccxt\async\bitopro {
         ));
     }
 
-    public function watch_public(string $path, string $messageHash, ?string $marketId) {
+    public function watch_public(string $path, string $messageHash, string $marketId) {
         return Async\async(self::do_watch_public(...))($path, $messageHash, $marketId);
     }
 
-    private function do_watch_public(string $path, string $messageHash, ?string $marketId) {
+    private function do_watch_public(string $path, string $messageHash, string $marketId) {
         $wsUrl = $this->safe_string($this->urls['ws'], 'public');
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchPublic() has no public websocket url');
@@ -91,12 +91,14 @@ class bitopro extends \ccxt\async\bitopro {
         $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'ORDER_BOOK' . ':' . $symbolValue;
         $marketIdValue = $this->safe_string($market, 'id', '');
-        $endPart = null;
-        if ($limit === null) {
-            $endPart = $marketIdValue;
-        } else {
-            $endPart = $marketIdValue . ':' . $this->number_to_string($limit);
+        $limitSuffix = '';
+        if ($limit !== null) {
+            $limitString = $this->number_to_string($limit);
+            if ($limitString !== null) {
+                $limitSuffix = ':' . $limitString;
+            }
         }
+        $endPart = $marketIdValue . $limitSuffix;
         $orderbook = Async\await($this->watch_public('order-books', $messageHash, $endPart));
         return $orderbook->limit();
     }
@@ -162,7 +164,8 @@ class bitopro extends \ccxt\async\bitopro {
         $market = $this->market($symbol);
         $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'TRADE' . ':' . $symbolValue;
-        $trades = Async\await($this->watch_public('trades', $messageHash, $market['id']));
+        $marketIdValue = $this->safe_string($market, 'id', '');
+        $trades = Async\await($this->watch_public('trades', $messageHash, $marketIdValue));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolValue, $limit);
@@ -399,7 +402,8 @@ class bitopro extends \ccxt\async\bitopro {
         $market = $this->market($symbol);
         $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'TICKER' . ':' . $symbolValue;
-        return Async\await($this->watch_public('tickers', $messageHash, $market['id']));
+        $marketIdValue = $this->safe_string($market, 'id', '');
+        return Async\await($this->watch_public('tickers', $messageHash, $marketIdValue));
     }
 
     public function handle_ticker(Client $client, array $message) {

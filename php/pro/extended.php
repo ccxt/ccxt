@@ -785,7 +785,11 @@ class extended extends \ccxt\async\extended {
         if (($previousNonce !== null) && ($nonce !== null) && ($nonce <= $previousNonce)) {
             return;
         }
-        $subscription['nonce'] = $nonce;
+        if ($this->safe_string($subscription, 'symbol') !== null) {
+            $nonceUpdate = array();
+            $nonceUpdate['nonce'] = $nonce;
+            $client->subscriptions[$messageHash] = $this->extend($subscription, $nonceUpdate);
+        }
         for ($i = 0; $i < count($data); $i++) {
             $trade = $this->parse_trade($this->safe_dict($data, $i, array()), $market);
             $stored->append($trade);
@@ -890,7 +894,11 @@ class extended extends \ccxt\async\extended {
         if (($previousNonce !== null) && ($nonce !== null) && ($nonce <= $previousNonce)) {
             return;
         }
-        $subscription['nonce'] = $nonce;
+        if ($messageHash !== null) {
+            $candleNonceUpdate = array();
+            $candleNonceUpdate['nonce'] = $nonce;
+            $client->subscriptions[$messageHash] = $this->extend($subscription, $candleNonceUpdate);
+        }
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $parsed = $this->parse_ohlcv($data[$i]);

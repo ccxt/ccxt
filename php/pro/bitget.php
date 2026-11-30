@@ -1847,13 +1847,11 @@ class bitget extends \ccxt\async\bitget {
             $instType = 'UTA';
             $channel = 'order';
         }
-        $subscriptionHashInst = $subscriptionHash . ':';
-        if ($instType !== null) {
-            $subscriptionHashInst = $subscriptionHashInst . $instType;
-        }
         $args = array(
             'instType' => $instType,
         );
+        $instTypeValue = $this->safe_string($args, 'instType', '');
+        $subscriptionHashInst = $subscriptionHash . ':' . $instTypeValue;
         $topicOrChannel = 'channel';
         if ($uta) {
             $topicOrChannel = 'topic';
@@ -2348,10 +2346,11 @@ class bitget extends \ccxt\async\bitget {
         if ($uta) {
             $instType = 'UTA';
         }
-        $subscriptionHash = 'fill:' . $instType;
         $args = array(
             'instType' => $instType,
         );
+        $instTypeValue = $this->safe_string($args, 'instType', '');
+        $subscriptionHash = 'fill:' . $instTypeValue;
         $topicOrChannel = 'channel';
         if ($uta) {
             $topicOrChannel = 'topic';

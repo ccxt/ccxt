@@ -1345,7 +1345,7 @@ class kraken extends \ccxt\async\kraken {
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             Async\await($future);
-            $subscription = $this->safe_dict($client->subscriptions, $authenticated);
+            return $this->safe_string($this->safe_dict($client->subscriptions, $authenticated), 'token');
         }
         return $this->safe_string($subscription, 'token');
     }

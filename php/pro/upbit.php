@@ -434,7 +434,8 @@ class upbit extends \ccxt\async\upbit {
         $channelsByKey = $this->extend(array(), $subscriptions);
         $channelKeys = is_array($channelsByKey) ? array_keys($channelsByKey) : array();
         for ($i = 0; $i < count($channelKeys); $i++) {
-            $message[] = $subscriptions[$channelKeys[$i]];
+            $storedKey = $channelKeys[$i];
+            $message[] = $subscriptions[$storedKey];
         }
         return Async\await($this->watch($url, $messageHashResolved, $message, $messageHashResolved));
     }

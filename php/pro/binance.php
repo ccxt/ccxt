@@ -3614,14 +3614,14 @@ class binance extends \ccxt\async\binance {
         //
         //
         $messageHash = $this->safe_string($message, 'id');
-        if ((gettype($message['result']) === 'array' && array_keys($message['result']) === array_keys(array_keys($message['result'])))) {
+        $result = $this->safe_dict($message, 'result');
+        if ($result === null) {
             // account.balance
             $rawBalance = $this->safe_list($message, 'result', array());
             $client->resolve($this->parseBalanceList($rawBalance), $messageHash);
             return;
         }
         // account.status
-        $result = $this->safe_dict($message, 'result', array());
         $assets = $this->safe_list($result, 'assets', array());
         $client->resolve($this->parseBalanceList($assets), $messageHash);
     }

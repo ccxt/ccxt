@@ -3541,10 +3541,15 @@ class cryptocom extends Exchange {
     public function params_to_string(mixed $object, float $level): string {
         $maxLevel = 3;
         $depth = $this->parse_to_int($level);
-        if (($depth >= $maxLevel) || (gettype($object) === 'string')) {
-            return (string) $object;
-        }
         $returnString = '';
+        if (gettype($object) === 'string') {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return $returnString;
+        }
+        if ($depth >= $maxLevel) {
+            $returnString .= $this->json($object);
+            return $returnString;
+        }
         $paramsKeys = null;
         if ((gettype($object) === 'array' && array_keys($object) === array_keys(array_keys($object)))) {
             $paramsKeys = $object;
@@ -3561,7 +3566,12 @@ class cryptocom extends Exchange {
                 $returnString .= 'null';
             } elseif ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
                 for ($j = 0; $j < count($value); $j++) {
-                    $returnString .= $this->params_to_string($value[$j], $depth + 1);
+                    $itemString = $this->safe_string($value, $j, '');
+                    if ($itemString !== '') {
+                        $returnString .= $itemString;
+                    } else {
+                        $returnString .= $this->params_to_string($value[$j], $depth + 1);
+                    }
                 }
             } elseif (gettype($value) === 'string') {
                 $valueString = $this->safe_string($object, $key, '');

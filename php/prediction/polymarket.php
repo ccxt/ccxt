@@ -745,25 +745,13 @@ class polymarket extends Exchange {
             $parsedOutcomes = $this->parse_json($this->safe_string($market, 'outcomes', '[]'));
             $parsedTokenIds = $this->parse_json($this->safe_string($market, 'clobTokenIds', '[]'));
             $parsedPrices = $this->parse_json($this->safe_string($market, 'outcomePrices', '[]'));
-            $parsedOutcomesLength = null;
             if ($parsedOutcomes !== null) {
-                $parsedOutcomesLength = count(($parsedOutcomes));
-            }
-            $parsedTokenIdsLength = null;
-            if ($parsedTokenIds !== null) {
-                $parsedTokenIdsLength = count(($parsedTokenIds));
-            }
-            $parsedPricesLength = null;
-            if ($parsedPrices !== null) {
-                $parsedPricesLength = count(($parsedPrices));
-            }
-            if (($parsedOutcomes !== null) && ($parsedOutcomesLength !== null)) {
                 $outcomeLabels = $parsedOutcomes;
             }
-            if (($parsedTokenIds !== null) && ($parsedTokenIdsLength !== null)) {
+            if ($parsedTokenIds !== null) {
                 $clobTokenIds = $parsedTokenIds;
             }
-            if (($parsedPrices !== null) && ($parsedPricesLength !== null)) {
+            if ($parsedPrices !== null) {
                 $outcomePrices = $parsedPrices;
             }
             $outcomeLabelsLength = count($outcomeLabels);
@@ -2586,8 +2574,11 @@ class polymarket extends Exchange {
                 $lookup['slug'] = $requestedSlug;
             }
             $response = Async\await($this->gammaPublicGetEvents($lookup));
-            $responseIsArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-            $rawEvents = ($responseIsArray) ? $response : array();
+            $lookupPage = array();
+            if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+                $lookupPage = $response;
+            }
+            $rawEvents = $this->array_concat($rawEvents, $lookupPage);
         } elseif ($queriesLength > 0) {
             $rawEvents = Async\await($this->fetch_raw_events_by_search($queries, $rest));
         } else {
@@ -3355,26 +3346,22 @@ class polymarket extends Exchange {
             }
         }
         $url = $this->urls['api']['ws'];
-        $orderbook = Async\await($this->watch($url, $messageHash, $subscribeMsg, $subscribeHash));
-        $bids = $this->safe_list($orderbook, 'bids', array());
-        $asks = $this->safe_list($orderbook, 'asks', array());
+        Async\await($this->watch($url, $messageHash, $subscribeMsg, $subscribeHash));
+        // the watch resolves with the book cached under this outcome
+        $orderbook = $this->orderbooks[$outcomeValue];
+        $bids = $orderbook['bids'];
+        $asks = $orderbook['asks'];
         $bestBid = null;
         $bestBidVolume = null;
-        $bidsLength = 0;
-        if ($bids !== null) {
-            $bidsLength = count($bids);
-        }
-        if (($bids !== null) && ($bidsLength > 0)) {
+        $bidsLength = count($bids);
+        if ($bidsLength > 0) {
             $bestBid = $this->safe_number($bids[0], 0);
             $bestBidVolume = $this->safe_number($bids[0], 1);
         }
         $bestAsk = null;
         $bestAskVolume = null;
-        $asksLength = 0;
-        if ($asks !== null) {
-            $asksLength = count($asks);
-        }
-        if (($asks !== null) && ($asksLength > 0)) {
+        $asksLength = count($asks);
+        if ($asksLength > 0) {
             $bestAsk = $this->safe_number($asks[0], 0);
             $bestAskVolume = $this->safe_number($asks[0], 1);
         }

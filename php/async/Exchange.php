@@ -2974,7 +2974,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $arr[$length - 1];
     }
 
-    public function add_key_in_array_items(array $obj, mixed $keyName) {
+    public function add_key_in_array_items(array $obj, string $keyName) {
         $result = array();
         $objDict = $this->extend(array(), $obj);
         $keys = is_array($objDict) ? array_keys($objDict) : array();
@@ -5329,16 +5329,19 @@ class BaseExchange extends \ccxt\BaseExchange {
             return $result;
         }
         $fields = array( 'free', 'used', 'total', 'debt' );
+        $merged = array();
         for ($i = 0; $i < count($fields); $i++) {
             $field = $fields[$i];
             $current = $this->safe_string($result[$code], $field);
             $incoming = $this->safe_string($account, $field);
             if ($current === null) {
-                $result[$code][$field] = $incoming;
+                $merged[$field] = $incoming;
             } elseif ($incoming !== null) {
-                $result[$code][$field] = Precise::string_add($current, $incoming);
+                $merged[$field] = Precise::string_add($current, $incoming);
             }
         }
+        $mergedAccount = $this->extend($result[$code], $merged);
+        $result[$code] = $mergedAccount;
         return $result;
     }
 
@@ -6263,14 +6266,15 @@ class BaseExchange extends \ccxt\BaseExchange {
          * @param {array} $currency A $currency structure, the response from $this->currency()
          * @return {array} A deposit withdraw $fee structure
          */
-        $feeNetworks = $this->extend(array(), $fee['networks']);
+        $feeDict = $this->extend(array(), $fee);
+        $feeNetworks = $this->extend(array(), $feeDict['networks']);
         $networkKeys = is_array($feeNetworks) ? array_keys($feeNetworks) : array();
         $numNetworks = count($networkKeys);
         $currencyCode = $this->safe_string($currency, 'code');
         for ($i = 0; $i < $numNetworks; $i++) {
             $network = $networkKeys[$i];
             if (($numNetworks === 1) || ($network === $currencyCode)) {
-                $networkFee = $this->safe_dict($fee['networks'], $networkKeys[$i], array());
+                $networkFee = $this->safe_dict($feeNetworks, $network, array());
                 $fee['withdraw'] = $networkFee['withdraw'];
                 $fee['deposit'] = $networkFee['deposit'];
             }

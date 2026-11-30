@@ -4466,11 +4466,8 @@ class bybit extends Exchange {
             throw new ArgumentsRequired($this->id . ' createOrder requires a price argument for limit orders');
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        $amountValue = null;
-        if (Precise::string_gt($this->number_to_string($amount), '0')) {
-            $amountValue = $amount;
-        }
-        $amountString = ($amountValue !== null) ? $this->get_amount($symbolValue, $amountValue) : null;
+        $amountIsPositive = Precise::string_gt($this->number_to_string($amount), '0');
+        $amountString = $amountIsPositive ? $this->get_amount($symbolValue, $amount) : null;
         $priceString = ($price !== null) ? $this->get_price($symbolValue, $this->number_to_string($price)) : null;
         if ($endpointIsTradingStop) {
             if ($hasStopLoss || $hasTakeProfit || $isTriggerOrder || ($this->safe_bool($market, 'spot', false))) {
@@ -4591,7 +4588,10 @@ class bybit extends Exchange {
                 if (($price === null) && ($cost === null)) {
                     throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                 } else {
-                    $quoteAmount = Precise::string_mul($this->number_to_string($amountValue), $priceString);
+                    $quoteAmount = null;
+                    if ($amountIsPositive) {
+                        $quoteAmount = Precise::string_mul($this->number_to_string($amount), $priceString);
+                    }
                     $costRequest = $quoteAmount;
                     if ($cost !== null) {
                         $costRequest = $cost;
@@ -7766,7 +7766,11 @@ class bybit extends Exchange {
         $id = $this->safe_string($result, 'symbol');
         $safeMarketObj = $this->safe_market($id, $market, null, 'contract');
         $data = $this->add_pagination_cursor_to_result($response);
-        return $this->parse_open_interest($data[0], $safeMarketObj);
+        $dataLength = count($data);
+        if ($dataLength > 0) {
+            return $this->parse_open_interest($data[0], $safeMarketObj);
+        }
+        return $this->parse_open_interest(null, $safeMarketObj);
     }
 
     public function fetch_open_interest_history(string $symbol, $timeframe = '1h', ?int $since = null, ?int $limit = null, $params = array()) {

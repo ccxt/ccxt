@@ -143,7 +143,8 @@ class krakenfutures extends \ccxt\async\krakenfutures {
             'feed' => $name,
         );
         $marketIds = array();
-        $messageHash = $name;
+        $feed = $this->safe_string($subscribe, 'feed', '');
+        $messageHashSuffix = '';
         $symbolsValue = $symbols;
         for ($i = 0; $i < count($symbolsValue); $i++) {
             $symbol = $symbolsValue[$i];
@@ -152,8 +153,10 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         $length = count($symbolsValue);
         if ($length === 1) {
             $market = $this->market($symbolsValue[0]);
-            $messageHash .= ':' . $market['symbol'];
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $messageHashSuffix = ':' . $marketSymbol;
         }
+        $messageHash = $feed . $messageHashSuffix;
         $subscribe['product_ids'] = $marketIds;
         $request = $this->extend($subscribe, $params);
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -888,7 +891,7 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                     );
                 }
                 $previousFee = $this->safe_dict($previousOrder, 'fee', array());
-                if (($previousFee['cost'] !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
+                if (($this->safe_string($previousFee, 'cost') !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
                     $stringOrderCost = $this->number_to_string($previousFee['cost']);
                     $stringTradeCost = $this->number_to_string($this->safe_number($trade['fee'], 'cost'));
                     $previousFee['cost'] = Precise::string_add($stringOrderCost, $stringTradeCost);
@@ -925,10 +928,10 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                         $info = $this->extend($this->safe_dict($currentOrder, 'info', array()), array(
                             'reason' => $reason,
                         ));
-                        $orders[$i] = $this->extend($currentOrder, array(
+                        $orders->append($this->extend($currentOrder, array(
                             'status' => $status,
                             'info' => $info,
-                        ));
+                        )));
                         $client->resolve($orders, $messageHash);
                         $client->resolve($orders, $messageHash . ':' . $this->safe_string($currentOrder, 'symbol', ''));
                         break;

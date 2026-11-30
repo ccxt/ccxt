@@ -1268,9 +1268,10 @@ class dydx extends Exchange {
             $signature = $this->sign_onboarding_action();
             $credentials = $this->retrieve_dydx_credentials($this->hash_message($this->base16_to_binary($this->safe_string($signature, 'r', '') . $this->safe_string($signature, 's', ''))));
         }
+        $derived = $this->extend(array(), $credentials);
         $credentials = array(
-            'privateKey' => bin2hex($credentials['privateKey']),
-            'publicKey' => bin2hex($credentials['publicKey']),
+            'privateKey' => bin2hex($derived['privateKey']),
+            'publicKey' => bin2hex($derived['publicKey']),
         );
         $this->options['dydxCredentials'] = $credentials;
         return $this->safe_dict($this->options, 'dydxCredentials', array());

@@ -767,17 +767,19 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
                         $order = $this->parse_ws_order($info);
                         $keys = is_array($order) ? array_keys($order) : array();
                         // update the reference
+                        $orderUpdates = array();
                         for ($i = 0; $i < count($keys); $i++) {
                             $key = $keys[$i];
                             if ($order[$key] !== null) {
-                                $previousOrder[$key] = $order[$key];
+                                $orderUpdates[$key] = $order[$key];
                             }
                         }
                         // update the newUpdates count
                         if ($this->orders === null) {
                             return;
                         }
-                        $orders->append($previousOrder);
+                        $updatedOrder = $this->extend($previousOrder, $orderUpdates);
+                        $orders->append($updatedOrder);
                         $client->resolve($orders, $messageHash);
                     }
                 }

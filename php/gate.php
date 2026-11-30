@@ -3478,7 +3478,7 @@ class gate extends Exchange {
             $data = $flatBalances;
         }
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
+            $entry = $this->extend(array(), $this->safe_dict($data, $i));
             if ($isolated) {
                 $base = $this->safe_dict($entry, 'base', array());
                 $quote = $this->safe_dict($entry, 'quote', array());

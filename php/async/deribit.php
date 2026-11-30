@@ -1019,16 +1019,20 @@ class deribit extends Exchange {
                 if ($isSpot) {
                     $symbol = $base . '/' . $quote;
                 } elseif (!$isComboMarket) {
-                    $symbol = $base . '/' . $quote . ':' . $settle;
+                    $symbolSuffix = '';
                     if ($option || $future) {
-                        $symbol = $symbol . ('-' . $this->yymmdd($expiry, ''));
+                        $symbolSuffix = '-' . $this->yymmdd($expiry, '');
                         if ($option) {
                             $strike = $this->safe_number($market, 'strike');
                             $optionType = $this->safe_string($market, 'option_type');
                             $letter = ($optionType === 'call') ? 'C' : 'P';
-                            $symbol = $symbol . '-' . $this->number_to_string($strike) . '-' . $letter;
+                            $strikeString = $this->number_to_string($strike);
+                            if ($strikeString !== null) {
+                                $symbolSuffix = $symbolSuffix . '-' . $strikeString . '-' . $letter;
+                            }
                         }
                     }
+                    $symbol = $base . '/' . $quote . ':' . $settle . $symbolSuffix;
                     $inverse = ($quote !== $settle);
                     $linear = ($settle === $quote);
                 }
@@ -3642,18 +3646,16 @@ class deribit extends Exchange {
     }
 
     public function add_pagination_cursor_to_result(?string $cursor, array $data): array {
-        if ($cursor !== null) {
-            $dataLength = count($data);
-            if ($dataLength > 0) {
-                $first = $this->safe_dict($data, 0, array());
-                $last = $this->safe_dict($data, $dataLength - 1, array());
-                $first['continuation'] = $cursor;
-                $last['continuation'] = $cursor;
-                $data[0] = $first;
-                $data[$dataLength - 1] = $last;
+        $dataLength = count($data);
+        $withCursor = array();
+        for ($i = 0; $i < $dataLength; $i++) {
+            if (($cursor !== null) && (($i === 0) || ($i === $dataLength - 1))) {
+                $withCursor[] = $this->extend($this->safe_dict($data, $i, array()), array( 'continuation' => $cursor ));
+            } else {
+                $withCursor[] = $this->safe_dict($data, $i, array());
             }
         }
-        return $data;
+        return $withCursor;
     }
 
     public function fetch_my_liquidations(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {

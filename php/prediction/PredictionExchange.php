@@ -226,7 +226,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         return $result;
     }
 
-    public function filter_events_by_search_in(array $events, ?array $queries, ?string $searchIn = null) {
+    public function filter_events_by_search_in(array $events, ?array $queries = null, ?string $searchIn = null) {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         $queriesLength = 0;

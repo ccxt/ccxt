@@ -677,7 +677,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $timestamp = $this->safe_integer($parsed, 0, 0);
             if ($timestamp < 100000000000) {
                 $timestamp = $timestamp * 1000; // seconds
-                $parsed[0] = $timestamp;
+                $parsed = array( $timestamp, $this->safe_number($parsed, 1), $this->safe_number($parsed, 2), $this->safe_number($parsed, 3), $this->safe_number($parsed, 4), $this->safe_number($parsed, 5) );
             }
             $bars[] = $parsed;
             if ($lastHistoryTimestamp === null) {

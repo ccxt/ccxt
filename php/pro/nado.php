@@ -1948,12 +1948,11 @@ class nado extends \ccxt\async\nado {
         $subscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
         for ($i = 0; $i < count($subscriptions); $i++) {
             $unsubscribeHash = $subscriptions[$i];
-            $subscription = $this->safe_dict($client->subscriptions, $unsubscribeHash);
-            $subscriptionId = $this->safe_string($subscription, 'id');
+            $subscriptionId = $this->safe_string($this->safe_dict($client->subscriptions, $unsubscribeHash), 'id');
             if ($subscriptionId !== $id) {
                 continue;
             }
-            $messageHash = $this->safe_string($subscription, 'messageHash');
+            $messageHash = $this->safe_string($this->safe_dict($client->subscriptions, $unsubscribeHash), 'messageHash');
             if ($messageHash !== null) {
                 $this->clean_unsubscription($client, $messageHash, $unsubscribeHash);
                 $this->handle_unsubscription_cache($messageHash);

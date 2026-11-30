@@ -7402,7 +7402,7 @@ class okx extends Exchange {
         } else {
             $selectedAccount = $accounts[0];
         }
-        $mainAccount = $selectedAccount['info'];
+        $mainAccount = $this->extend(array(), $this->safe_dict($selectedAccount, 'info'));
         $posMode = $this->safe_string($mainAccount, 'posMode'); // long_short_mode, net_mode
         $isHedged = $posMode === 'long_short_mode';
         return array(
@@ -8604,7 +8604,7 @@ class okx extends Exchange {
         $depositWithdrawFees = array();
         $codesValue = $this->market_codes($codes);
         for ($i = 0; $i < count($response); $i++) {
-            $feeInfo = $response[$i];
+            $feeInfo = $this->extend(array(), $this->safe_dict($response, $i));
             $currencyId = $this->safe_string($feeInfo, 'ccy');
             $code = $this->safe_currency_code($currencyId);
             if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {

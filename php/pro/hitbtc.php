@@ -490,8 +490,11 @@ class hitbtc extends \ccxt\async\hitbtc {
             ),
         );
         $newTickers = Async\await($this->subscribe_public($name, 'tickers', $symbolsNormalized, $this->deep_extend($request, $paramsOmitted)));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        $isBatch = mb_strpos($name, 'batch') !== false;
+        $resolvedPerSymbol = !$isBatch && ($symbolsNormalized !== null);
         if ($this->newUpdates) {
-            if ((gettype($newTickers) !== 'array' || array_keys($newTickers) !== array_keys(array_keys($newTickers)))) {
+            if ($resolvedPerSymbol) {
                 $tickers = array();
                 $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
                 if ($newTickersSymbol !== null) {
@@ -648,8 +651,10 @@ class hitbtc extends \ccxt\async\hitbtc {
             ),
         );
         $newTickers = Async\await($this->subscribe_public($name, 'bidask', $symbolsNormalized, $this->deep_extend($request, $paramsOmitted)));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        $isBatch = mb_strpos($name, 'batch') !== false;
         if ($this->newUpdates) {
-            if ((gettype($newTickers) !== 'array' || array_keys($newTickers) !== array_keys(array_keys($newTickers)))) {
+            if (!$isBatch) {
                 $tickers = array();
                 $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
                 if ($newTickersSymbol !== null) {
