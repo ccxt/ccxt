@@ -1325,7 +1325,7 @@ func (this *BaseExchange) ParseMarkets(markets []any) []any {
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
 
-		var market map[string]any = this.DerivedExchange.ParseMarket(GetValue(markets, i))
+		var market map[string]any = this.DerivedExchange.ParseMarket(markets[i])
 		// parseMarket returns undefined for a market it cannot build (e.g. unknown base or quote)
 		if (market != nil) && (this.SafeString(market, "id") != nil) {
 			result = append(result, market)
@@ -4259,8 +4259,8 @@ func (this *BaseExchange) ParseLeverageTiers(response any, optionalArgs ...any) 
 		symbolsLength = len(symbolsNormalized)
 	}
 	var noSymbols bool = (symbolsNormalized == nil) || (symbolsLength == 0)
-	if IsArray(response) {
-		for i := 0; i < GetArrayLength(response); i++ {
+	if responseList, isArr := response.([]any); isArr {
+		for i := 0; i < len(responseList); i++ {
 			var item any = this.SafeValue(response, i)
 			var id *string
 			if marketIdKey == nil {
@@ -7080,7 +7080,7 @@ func (this *BaseExchange) ParseLastPrices(pricesData any, optionalArgs ...any) m
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if IsArray(pricesData) {
+	if _, isArr := pricesData.([]any); isArr {
 		return this.ParseLastPricesList(pricesData, symbols, params)
 	}
 	return this.ParseLastPricesDict(pricesData, symbols, params)
@@ -7505,7 +7505,7 @@ func (this *BaseExchange) ParseOpenInterests(response []any, optionalArgs ...any
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(response); i++ {
 
-		var parsed map[string]any = OpenInterestToMap(this.DerivedExchange.ParseOpenInterest(GetValue(response, i)))
+		var parsed map[string]any = OpenInterestToMap(this.DerivedExchange.ParseOpenInterest(response[i]))
 		var symbol *string = this.SafeString(parsed, "symbol")
 		if symbol != nil {
 			result[*symbol] = parsed
@@ -7834,7 +7834,7 @@ func (this *BaseExchange) ParseDepositWithdrawFees(response any, optionalArgs ..
 	var currencyIdKey *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = currencyIdKey
 	var depositWithdrawFees map[string]any = map[string]any{}
-	var isArray bool = IsArray(response)
+	_, isArray := response.([]any)
 	var dictResponse map[string]any = map[string]any{}
 	var numEntries int = 0
 	if isArray {
@@ -8825,7 +8825,7 @@ func (this *BaseExchange) ParseAllGreeks(greeks any, optionalArgs ...any) map[st
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if IsArray(greeks) {
+	if _, isArr := greeks.([]any); isArr {
 		return this.ParseAllGreeksList(greeks, symbols, params)
 	}
 	return this.ParseAllGreeksDict(greeks, symbols, params)

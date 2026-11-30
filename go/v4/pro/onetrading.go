@@ -179,7 +179,7 @@ func (this *Onetrading) HandleBalanceSnapshot(client ccxt.ClientInterface, messa
 		if this.InArray(key, reserved) {
 			continue
 		}
-		ccxt.AddElementToObject(this.Balance, key, balance[key])
+		this.Balance[key] = balance[key]
 	}
 	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
 	var messageHash string = "balance"

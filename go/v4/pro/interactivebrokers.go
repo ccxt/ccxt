@@ -1067,7 +1067,12 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	}
 	// the live candles built from smd before the history arrived are kept only when they are newer than the history
 	for i := 0; i < len(stored.ToArray()); i++ {
-		var candle any = ccxt.GetValue(stored, i)
+		var candle any
+		if stored != nil {
+			if candleRows := stored.ToArray(); i < len(candleRows) {
+				candle = candleRows[i]
+			}
+		}
 		var candleTimestamp int64 = *this.SafeInteger(candle, 0, 0)
 		if (lastHistoryTimestamp == nil) || (candleTimestamp > *lastHistoryTimestamp) {
 			bars = append(bars, candle)

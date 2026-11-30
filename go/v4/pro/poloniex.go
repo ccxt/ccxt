@@ -1222,7 +1222,7 @@ func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 			continue
 		}
 		if _, ok := this.Balance[key]; !ok {
-			this.Balance[key] = ccxt.GetValue(response, key)
+			this.Balance[key] = response[key]
 		}
 	}
 	if !hadInfo {
@@ -1584,13 +1584,11 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 					marketIds = append(marketIds, *marketId)
 					continue
 				}
-				if ccxt.IsEqual(previousOrder["trades"], nil) {
-					if previousOrder != nil {
-						previousOrder["trades"] = []any{}
-					}
+				if previousOrder != nil {
+					previousOrder["trades"] = this.SafeList(previousOrder, "trades", []any{})
 				}
-				if retRes105220, ok := previousOrder["trades"].([]any); ok {
-					previousOrder["trades"] = append(retRes105220, trade)
+				if retRes105020, ok := previousOrder["trades"].([]any); ok {
+					previousOrder["trades"] = append(retRes105020, trade)
 				}
 				if previousOrder != nil {
 					if ptrValue := this.SafeInteger(trade, "timestamp"); ptrValue != nil {
@@ -1599,10 +1597,10 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 						previousOrder["lastTradeTimestamp"] = nil
 					}
 				}
-				totalCostLit79 := "0"
-				var totalCost *string = &totalCostLit79
-				totalAmountLit80 := "0"
-				var totalAmount *string = &totalAmountLit80
+				totalCostLit77 := "0"
+				var totalCost *string = &totalCostLit77
+				totalAmountLit78 := "0"
+				var totalAmount *string = &totalAmountLit78
 				var previousOrderTrades []any = ccxt.SafeListTyped(previousOrder, "trades")
 				for j := 0; j < len(previousOrderTrades); j++ {
 					var previousOrderTrade, _ = previousOrderTrades[j].(map[string]any)
@@ -1651,14 +1649,12 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 						}
 					}
 				}
-				if ccxt.IsEqual(previousOrder["fee"], nil) {
-					if previousOrder != nil {
-						previousOrder["fee"] = map[string]any{
-							"rate":     nil,
-							"cost":     0,
-							"currency": this.SafeString(trade["fee"], "currency"),
-						}
-					}
+				if previousOrder != nil {
+					previousOrder["fee"] = this.SafeDict(previousOrder, "fee", map[string]any{
+						"rate":     nil,
+						"cost":     0,
+						"currency": this.SafeString(trade["fee"], "currency"),
+					})
 				}
 				if (this.SafeString(previousOrder["fee"], "cost") != nil) && (this.SafeNumber(trade["fee"], "cost") != nil) {
 					var stringOrderCost *string = this.SafeString(previousOrder["fee"], "cost")
@@ -1794,11 +1790,11 @@ func (this *Poloniex) HandleTicker(client ccxt.ClientInterface, message map[stri
 	for i := 0; i < len(data); i++ {
 		var marketId *string = this.SafeString(data[i], "symbol")
 		if marketId != nil {
-			dataDict121349, _ := data[i].(map[string]any)
-			if dataDict121349 == nil {
-				dataDict121349 = map[string]any{}
+			dataDict120949, _ := data[i].(map[string]any)
+			if dataDict120949 == nil {
+				dataDict120949 = map[string]any{}
 			}
-			var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict121349))
+			var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict120949))
 			var symbol *string = this.SafeString(ticker, "symbol")
 			if symbol != nil {
 				this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)

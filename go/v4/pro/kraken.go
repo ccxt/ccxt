@@ -2118,7 +2118,12 @@ func (this *Kraken) HandleOrders(client ccxt.ClientInterface, message map[string
 			}
 			var length int = len(stored.ToArray())
 			if (limit != nil && *limit == int64(length)) && (previousOrder == nil) {
-				var first any = ccxt.GetValue(stored, 0)
+				var first any
+				if stored != nil {
+					if firstRows := stored.ToArray(); len(firstRows) > 0 {
+						first = firstRows[0]
+					}
+				}
 				var symbolsByOrderId map[string]any
 				symbolsByOrderId, _ = this.Options["symbolsByOrderId"].(map[string]any)
 				if symbolsByOrderId == nil {

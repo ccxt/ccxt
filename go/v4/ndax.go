@@ -3078,8 +3078,8 @@ func (this *Ndax) ParseDepositAddress(depositAddress map[string]any, optionalArg
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var depositInfoString string = *this.SafeString(depositAddress, "DepositInfo", "[]")
-	var depositInfo any = JsonParse(depositInfoString)
-	var depositInfoLength int = GetArrayLength(depositInfo)
+	var depositInfo, _ = JsonParse(depositInfoString).([]any)
+	var depositInfoLength int = len(depositInfo)
 	var lastString string = *this.SafeString(depositInfo, depositInfoLength-1, "")
 	var parts []string = strings.Split(lastString, "?memo=")
 	var address *string = this.SafeString(parts, 0)

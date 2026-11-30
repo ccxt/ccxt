@@ -2256,7 +2256,7 @@ func (this *Poloniex) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var resultingTrades any = this.SafeValue(order, "resultingTrades")
 	if resultingTrades != nil {
-		if !IsArray(resultingTrades) {
+		if _, isArr := resultingTrades.([]any); !isArr {
 			resultingTrades = this.SafeValue(resultingTrades, this.SafeString(marketResolved, "id", marketId))
 		}
 	}

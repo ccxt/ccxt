@@ -1387,7 +1387,7 @@ func (this *Mexc) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	for j := 0; j < ccxt.GetArrayLength(trades); j++ {
 		var parsedTrade any = nil
 		if *this.SafeBool(market, "spot", false) {
-			parsedTrade = this.ParseWsTrade(ccxt.GetValue(trades, j), market)
+			parsedTrade = this.ParseWsTrade(this.SafeDict(trades, j), market)
 		} else {
 			parsedTrade = ccxt.TradeToMap(this.ParseTrade(this.SafeDict(trades, j, map[string]any{}), market))
 		}

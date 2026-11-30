@@ -1166,7 +1166,6 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 	var market map[string]any = nil
 	var messageHash any = nil
 	var channel any = nil
-	var trades any = nil
 	var subType *string = this.SafeString(params, "subType", this.SafeString2(this.Options, "subType", "defaultSubType", "linear"))
 	if symbol != nil {
 		market = this.Market(symbol)
@@ -1236,7 +1235,7 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	trades = r1.Value
+	trades := r1.Value
 	if ccxt.IsEqual(trades, nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchMyTrades() trades is required"))
 	}
@@ -1897,7 +1896,7 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		side = this.SafeString2(order, "direction", "side")
 	}
 	var cost *string = this.SafeString2(order, "orderValue", "trade_turnover")
-	var literal153731 map[string]any = map[string]any{
+	var literal153631 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
@@ -1925,9 +1924,9 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		"stopLossPrice":      this.SafeString2(order, "sl_trigger_price", "sl_order_price"),
 	}
 	if typeVar != nil {
-		literal153731["type"] = *typeVar
+		literal153631["type"] = *typeVar
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal153731, marketResolved))
+	return ccxt.OrderToMap(this.SafeOrder(literal153631, marketResolved))
 }
 func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[string]any {
 	// spot private wrapped trade
@@ -1978,7 +1977,7 @@ func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[
 		}
 		takerOrMaker = &takerOrMakerStr
 	}
-	var literal160731 map[string]any = map[string]any{
+	var literal160631 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -1994,9 +1993,9 @@ func (this *Htx) ParseOrderTrade(trade map[string]any, optionalArgs ...any) map[
 		"fee":          nil,
 	}
 	if side != nil {
-		literal160731["side"] = *side
+		literal160631["side"] = *side
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal160731, marketValue))
+	return ccxt.TradeToMap(this.SafeTrade(literal160631, marketValue))
 }
 
 /**
@@ -2227,11 +2226,11 @@ func (this *Htx) HandlePositions(client ccxt.ClientInterface, message map[string
 	var isolatedPositions []any = []any{}
 	var timestamp *int64 = this.SafeInteger(message, "ts")
 	for i := 0; i < len(rawPositions); i++ {
-		rawPositionsDict180449, _ := rawPositions[i].(map[string]any)
-		if rawPositionsDict180449 == nil {
-			rawPositionsDict180449 = map[string]any{}
+		rawPositionsDict180349, _ := rawPositions[i].(map[string]any)
+		if rawPositionsDict180349 == nil {
+			rawPositionsDict180349 = map[string]any{}
 		}
-		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict180449))
+		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(rawPositionsDict180349))
 		position["timestamp"] = timestamp
 		position["datetime"] = this.Iso8601(timestamp)
 		var marginMode *string = this.SafeStringLower(position, "marginMode", defaultMarginMode)
@@ -3429,7 +3428,7 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"currency": feeCurrency,
 		}
 	}
-	var literal287631 map[string]any = map[string]any{
+	var literal287531 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -3445,9 +3444,9 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"fee":          fee,
 	}
 	if typeVar != nil {
-		literal287631["type"] = *typeVar
+		literal287531["type"] = *typeVar
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal287631, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal287531, marketResolved))
 }
 func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 	var isLinear bool = ccxt.GetArgBool(optionalArgs, 0, true)

@@ -2278,11 +2278,11 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		stockRes := r1.Value
+		stockRes, _ := r1.Value.([]any)
 		stockSymbolstockTimeframestockCandlesVariable := stockRes
-		stockSymbol := ccxt.GetValue(stockSymbolstockTimeframestockCandlesVariable, 0)
-		stockTimeframe := ccxt.GetValue(stockSymbolstockTimeframestockCandlesVariable, 1)
-		stockCandles := ccxt.GetValue(stockSymbolstockTimeframestockCandlesVariable, 2)
+		stockSymbol := stockSymbolstockTimeframestockCandlesVariable[0]
+		stockTimeframe := stockSymbolstockTimeframestockCandlesVariable[1]
+		stockCandles := stockSymbolstockTimeframestockCandlesVariable[2]
 		var stockLimit *int64 = limit
 		if this.NewUpdates {
 			stockLimit = ccxt.ToGetsLimit(stockCandles).GetLimit(stockSymbol, limit)

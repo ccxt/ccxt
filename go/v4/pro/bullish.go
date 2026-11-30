@@ -1309,7 +1309,7 @@ func (this *Bullish) HandleBalance(client ccxt.ClientInterface, message map[stri
 		}
 		for i := 0; i < len(parsedKeys); i++ {
 			var parsedKey string = parsedKeys[i]
-			ccxt.AddElementToObject(balance, parsedKey, parsed[parsedKey])
+			balance[parsedKey] = parsed[parsedKey]
 		}
 		this.Balance[*tradingAccountId] = this.SafeBalance(balance)
 	} else {

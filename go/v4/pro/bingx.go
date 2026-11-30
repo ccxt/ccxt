@@ -2239,7 +2239,12 @@ func (this *Bingx) HandleOrder(client ccxt.ClientInterface, message map[string]a
 				// Linear scan bounded by ccxt.ToGetsLimit(orderbooks).Limit (default 1000), avoiding cache-specific maps.
 				// Match both id and symbol: several cached orders can share a symbol.
 				for i := 0; i < len(stored.ToArray()); i++ {
-					var previousOrder any = ccxt.GetValue(stored, i)
+					var previousOrder any
+					if stored != nil {
+						if previousOrderRows := stored.ToArray(); i < len(previousOrderRows) {
+							previousOrder = previousOrderRows[i]
+						}
+					}
 					if (this.SafeString(previousOrder, "id") == orderId || (this.SafeString(previousOrder, "id") != nil && orderId != nil && *this.SafeString(previousOrder, "id") == *orderId)) && (this.SafeString(previousOrder, "symbol") == this.SafeString(parsedOrder, "symbol") || (this.SafeString(previousOrder, "symbol") != nil && this.SafeString(parsedOrder, "symbol") != nil && *this.SafeString(previousOrder, "symbol") == *this.SafeString(parsedOrder, "symbol"))) {
 						var previousTimestamp *int64 = this.SafeInteger(previousOrder, "lastUpdateTimestamp")
 						if (previousTimestamp != nil) && (*updateTimestamp < *previousTimestamp) {

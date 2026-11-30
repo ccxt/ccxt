@@ -453,7 +453,7 @@ func (this *Luno) HandleBookDelta(orderbook ccxt.OrderBookInterface, message any
 func (this *Luno) ReduceOrderVolume(orderSide ccxt.IOrderBookSide, orderId string, tradedAmount string) bool {
 	var sideLength int = ccxt.IOrderBookSide.Len(orderSide)
 	for i := 0; i < sideLength; i++ {
-		var order any = ccxt.GetValue(orderSide, i)
+		var order any = orderSide.GetData()[i]
 		var entryId *string = this.SafeString(order, 2)
 		if entryId != nil && *entryId == orderId {
 			var price *float64 = this.SafeNumber(order, 0)

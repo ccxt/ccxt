@@ -1825,7 +1825,7 @@ func (this *Nado) watchPublicBody(ch chan ccxt.AsyncResult[any], streamType stri
 	var stream map[string]any = map[string]any{
 		"type": streamType,
 	}
-	if !ccxt.IsEqual(market, nil) {
+	if this.SafeString(market, "id") != nil {
 		stream["product_id"] = this.ParseToInt(this.SafeString(market, "id"))
 	}
 	var request map[string]any = map[string]any{

@@ -2033,7 +2033,7 @@ func (this *Hitbtc) HandleBalance(client ccxt.ClientInterface, message map[strin
 		if this.InArray(key, reserved) {
 			continue
 		}
-		ccxt.AddElementToObject(this.Balance, key, balance[key])
+		this.Balance[key] = balance[key]
 	}
 	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
 	client.Resolve(this.Balance, messageHash)
