@@ -1633,8 +1633,7 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchOHLCV", "generation", 2)
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
-	var response any = nil
-	var data any = []any{}
+	var data []any = []any{}
 	if generation == 2 {
 		paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
 		if paginate {
@@ -1643,11 +1642,11 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes133223 []any = r1.Value
-			if retRes133223 == nil {
+			var retRes133123 []any = r1.Value
+			if retRes133123 == nil {
 				ch <- AsyncResult[[]OHLCV]{Value: nil}
 			} else {
-				ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes133223)}
+				ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes133123)}
 			}
 			return nil
 		}
@@ -1683,25 +1682,25 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		}
 		if timeframe == "1d" {
 
-			r2 := <-this.PublicGetV1CandlesDays(this.Extend(request, requestParams))
-			if r2.Err != nil {
-				panic(r2.Err)
+			dataRecv := <-this.PublicGetV1CandlesDays(this.Extend(request, requestParams))
+			if dataRecv.Err != nil {
+				panic(dataRecv.Err)
 			}
-			response = r2.Raw
+			data = dataRecv.Value
 		} else if timeframe == "1w" {
 
-			r3 := <-this.PublicGetV1CandlesWeeks(this.Extend(request, requestParams))
-			if r3.Err != nil {
-				panic(r3.Err)
+			dataRecv := <-this.PublicGetV1CandlesWeeks(this.Extend(request, requestParams))
+			if dataRecv.Err != nil {
+				panic(dataRecv.Err)
 			}
-			response = r3.Raw
+			data = dataRecv.Value
 		} else if timeframe == "1M" {
 
-			r4 := <-this.PublicGetV1CandlesMonths(this.Extend(request, requestParams))
-			if r4.Err != nil {
-				panic(r4.Err)
+			dataRecv := <-this.PublicGetV1CandlesMonths(this.Extend(request, requestParams))
+			if dataRecv.Err != nil {
+				panic(dataRecv.Err)
 			}
-			response = r4.Raw
+			data = dataRecv.Value
 		} else {
 			var timeframeInteger *int64 = this.SafeInteger(this.Timeframes, timeframe)
 			if timeframeInteger == nil {
@@ -1709,30 +1708,12 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 			}
 			request["unit"] = timeframeInteger
 
-			r5 := <-this.PublicGetV1CandlesMinutesUnit(this.Extend(request, requestParams))
-			if r5.Err != nil {
-				panic(r5.Err)
+			dataRecv := <-this.PublicGetV1CandlesMinutesUnit(this.Extend(request, requestParams))
+			if dataRecv.Err != nil {
+				panic(dataRecv.Err)
 			}
-			response = r5.Raw
+			data = dataRecv.Value
 		}
-		//
-		//     [
-		//         {
-		//             "market": "BTC-USDC",
-		//             "candle_date_time_utc": "2026-07-02T08:59:00",
-		//             "candle_date_time_kst": "2026-07-02T17:59:00",
-		//             "opening_price": 0.0000165,
-		//             "high_price": 0.0000165,
-		//             "low_price": 0.0000165,
-		//             "trade_price": 0.0000165,
-		//             "timestamp": 1782982784329,
-		//             "candle_acc_trade_price": 0.001155,
-		//             "candle_acc_trade_volume": 70,
-		//             "unit": 1
-		//         },
-		//     ]
-		//
-		data = response
 	} else {
 		var legacyTimeframes map[string]any = map[string]any{
 			"1m":  "1m",
@@ -1751,11 +1732,11 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		request["baseId"] = market["baseId"]
 		request["quoteId"] = market["quoteId"]
 
-		r6 := <-this.PublicGetPublicCandlestickBaseIdQuoteIdInterval(this.Extend(request, paramsGeneration))
-		if r6.Err != nil {
-			panic(r6.Err)
+		r2 := <-this.PublicGetPublicCandlestickBaseIdQuoteIdInterval(this.Extend(request, paramsGeneration))
+		if r2.Err != nil {
+			panic(r2.Err)
 		}
-		response = r6.Raw
+		var response map[string]any = r2.Value
 		//
 		//     {
 		//         "status": "0000",
@@ -1779,7 +1760,10 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		//         }
 		//     }
 		//
-		data = this.SafeList(response, "data", []any{})
+		data, _ = response["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
 	}
 
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
@@ -2852,7 +2836,7 @@ func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		timeInForce = &timeInForceStr
 		postOnly = true
 	}
-	var literal229231 map[string]any = map[string]any{
+	var literal229031 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 id,
 		"clientOrderId":      this.SafeString(order, "client_order_id"),
@@ -2876,12 +2860,12 @@ func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		"trades":             rawTrades,
 	}
 	if symbol != nil {
-		literal229231["symbol"] = *symbol
+		literal229031["symbol"] = *symbol
 	}
 	if side != nil {
-		literal229231["side"] = *side
+		literal229031["side"] = *side
 	}
-	return this.SafeOrder(literal229231, marketResolved)
+	return this.SafeOrder(literal229031, marketResolved)
 }
 
 /**
@@ -2935,12 +2919,12 @@ func (this *Bithumb) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	var response map[string]any = nil
 	if generation == 2 {
 		var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
-		var ternaryStr2344115 string = "wait"
+		var ternaryStr2342115 string = "wait"
 		if twap != nil && *twap {
-			ternaryStr2344115 = "progress"
+			ternaryStr2342115 = "progress"
 		}
 		r1 := <-this.FetchOrdersAsync(symbol, since, limit, this.Extend(paramsGeneration, map[string]any{
-			"state": ternaryStr2344115,
+			"state": ternaryStr2342115,
 		}))
 		if r1.Err != nil {
 			panic(r1.Err)
@@ -4375,16 +4359,16 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	}
-	var literal341215 map[string]any = map[string]any{
+	var literal341015 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal341215["body"] = *requestBody
+		literal341015["body"] = *requestBody
 	}
-	return literal341215
+	return literal341015
 }
 func (this *Bithumb) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
