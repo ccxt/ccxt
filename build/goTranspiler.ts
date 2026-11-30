@@ -18937,6 +18937,24 @@ function goLateIndexReads (content: string): string {
                 if (writes (masked[j], read[3]) || /\bfunc\s*\(|<-|\bgo /.test (masked[j])) { break; }
             }
         }
+        // `GetValue(m, k)` under a string key on a map local bound only by StructResultMap(rN.Value, BalancesToMap) and handed to no writer:
+        // that fresh map holds deref'd scalars and non-nil maps only, so the helper's deref leaves `m[k]` unchanged (a nil map reads nil)
+        const balancesMap = (name: string): boolean => {
+            const text = masked.slice (start + 1, end).join ('\n');
+            const mention = '(?<![\\w.])' + name + '\\b';
+            const bind = '^\\t+' + name + ' = (?:ccxt\\.)?StructResultMap\\(r\\d*\\.Value, (?:ccxt\\.)?BalancesToMap\\)$';
+            const known = '^\\t+var ' + name + ' map\\[string\\]any = nil$|' + bind + '|\\b(?:len|GetValue|this\\.Safe(?:String|Integer|Number|Bool))\\(' + name + '\\b|\\brange ' + name + '\\b|' + mention + ' [!=]= nil\\b';
+            const all = (text.match (new RegExp (mention, 'g')) ?? []).length;
+            return new RegExp (bind, 'm').test (text) && (all === (text.match (new RegExp (known, 'gm')) ?? []).length);
+        };
+        for (let k = start + 1; k < end; k++) {
+            if (masked[k].indexOf ('GetValue(') < 0) { continue; }
+            const m = masked[k];
+            const native = (all: string, name: string, key: string, at: number) => (((m.substr (at, all.length) === all) && (typeAt (name, k) === 'map[string]any')
+                && (typeAt (key, k) === 'string') && balancesMap (name)) ? name + '[' + key + ']' : all);
+            const line = lines[k].replace (/(?:ccxt\.)?GetValue\((\w+), (\w+)\)/g, native);
+            if (line !== lines[k]) { masked[k] = m.replace (/(?:ccxt\.)?GetValue\((\w+), (\w+)\)/g, native); lines[k] = line; }
+        }
         for (let k = start + 1; k < end; k++) {
             if (masked[k].indexOf ('GetValue(') < 0) { continue; }
             const loop = loopOver (k);
@@ -19008,6 +19026,15 @@ function goLateIndexReadsSelfTest (): string[] {
     ok (goLateIndexReads (spawn ('\tthis.Options["urls"] = urls\n')).includes ('future = urls[id]'), 'a slot just filled by Spawn reads natively');
     keep (spawn ('\turls[id] = this.Other()\n'), 'a slot rewritten in between keeps GetValue');
     keep (spawn ('', 'urls[id] = this.SafeString(urls, id)'), 'a slot filled by another producer keeps GetValue');
+    const bal = (mid: string, bind = 'response = ccxt.StructResultMap(r.Value, ccxt.BalancesToMap)') => 'func (this *X) f(p any) any {\n\tr := <-this.FetchBalanceAsync()\n\tvar response map[string]any = nil\n\tif !ccxt.StructAbsent(r.Value) {\n\t\t' + bind + '\n\t}\n'
+        + '\tvar keys []string = nil\n\tif response != nil {\n\t\tkeys = make([]string, 0, len(response))\n\t\tfor objectKey := range response {\n\t\t\tkeys = append(keys, objectKey)\n\t\t}\n\t}\n'
+        + '\tfor i := 0; i < len(keys); i++ {\n\t\tvar key string = keys[i]\n' + mid + '\t\tthis.Balance[key] = ccxt.GetValue(response, key)\n\t}\n\treturn this.SafeInteger(response, "timestamp")\n}\n';
+    ok (goLateIndexReads (bal ('')).includes ('this.Balance[key] = response[key]'), 'a balances struct map reads its string key natively');
+    keep (bal ('', 'response = this.Rows(r.Value)'), 'a map from another producer keeps GetValue');
+    keep (bal ('\t\tthis.Fill(response)\n'), 'a map handed to a callee keeps GetValue');
+    keep (bal ('\t\tresponse[key] = this.SafeString(p, key)\n'), 'a map written in place keeps GetValue');
+    keep (bal ('').replace ('var key string = keys[i]', 'var key any = keys[i]'), 'a boxed key keeps GetValue');
+    keep (bal ('').replace ('var response map[string]any = nil', 'var response any = nil'), 'a boxed map keeps GetValue');
     return problems;
 }
 
