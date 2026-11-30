@@ -1700,7 +1700,7 @@ impl Nado {
                 m.insert("type".to_string(), Value::from(streamType));
             m
         });
-        if (market.is_some()) {
+        if (self.safe_string_k(&market, "id", &[]) != Value::Null) {
             stream.insert("product_id".into(), Value::from(self.parse_to_int(self.safe_string_k(&market, "id", &[]))));
         }
         let request: indexmap::IndexMap<String, Value> = ({

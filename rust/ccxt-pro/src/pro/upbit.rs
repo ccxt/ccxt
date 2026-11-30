@@ -169,8 +169,9 @@ impl Upbit {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut symbolsNormalized: Value = Value::Arr(self.symbols.clone());
-        if (symbols != Value::Null) {
-            symbolsNormalized = self.market_symbols(&[&symbols]).map_or(Value::Null, Value::Arr);
+        let mut requestedSymbols: Option<crate::value::List> = self.market_symbols(&[&symbols]);
+        if (requestedSymbols.is_some()) {
+            symbolsNormalized = requestedSymbols.map_or(Value::Null, Value::Arr);
         }
         let marketIds: Option<crate::value::List> = self.market_ids(symbolsNormalized.as_array());
         let url: String = self.implode_params(self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[]), Value::Map({

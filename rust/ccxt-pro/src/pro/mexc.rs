@@ -1450,7 +1450,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < (trades.len() as i64) } {
             let mut parsedTrade: Value = Value::Null;
             if (market).spot {
-                parsedTrade = Value::Dict(self.parse_ws_trade(trades.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), Some(&market)));
+                parsedTrade = Value::Dict(self.parse_ws_trade(self.safe_dict(&trades, Value::Int(j), &[]), Some(&market)));
             }  else {
                 parsedTrade = Value::Dict(self.parse_trade(self.safe_dict(&trades, Value::Int(j), &[Value::Map({
                     let m = indexmap::IndexMap::new();

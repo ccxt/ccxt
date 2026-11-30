@@ -576,7 +576,7 @@ impl crate::exchange::DerivedExchange for Ndax {
         //
         let depositInfoString: Value = self.safe_string(depositAddress, Value::Str("DepositInfo".into()), &[Value::Str("[]".into())]);
         let depositInfo: Value = json_parse(&depositInfoString);
-        let depositInfoLength: i64 = Value::Int(depositInfo.len() as i64).as_i64().unwrap_or_default();
+        let depositInfoLength: i64 = depositInfo.len() as i64;
         let lastString: String = self.safe_string(&depositInfo, Value::Int((depositInfoLength - 1)), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let parts: crate::value::List = crate::value::List::new(lastString.split("?memo=").map(Value::from).collect());
         let address: Option<String> = self.safe_string_opt(&parts, Value::Int(0), &[]);
