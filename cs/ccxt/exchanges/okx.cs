@@ -8325,8 +8325,10 @@ public partial class okx : Exchange
                     string? clientOrderId = this.safeString(parameters, "clOrdId");
                     if ((clientOrderId == null))
                     {
-                        ((IDictionary<string,object>)parameters)["clOrdId"] = (brokerId + this.uuid16());
-                        ((IDictionary<string,object>)parameters)["tag"] = brokerId;
+                        Dictionary<string, object> taggedOrder = this.extend(new Dictionary<string, object>() {}, query);
+                        taggedOrder["clOrdId"] = (brokerId + this.uuid16());
+                        taggedOrder["tag"] = brokerId;
+                        batchBody = this.json(taggedOrder);
                     }
                 }
             }

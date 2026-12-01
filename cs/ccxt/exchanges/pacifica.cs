@@ -4280,12 +4280,12 @@ public partial class pacifica : Exchange
                 result[(string)key] = this.sortJsonKeys((valueCopy != null && key != null && valueCopy.ContainsKey(key) ? valueCopy[key] : null));
             }
             return result;
-        } else if ((value is System.Collections.IList hxList175424 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        } else if ((value is System.Collections.IList hxList175427 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             List<object> sortedList = new List<object>() {};
-            for (int i = 0; i < hxList175424.Count; i++)
+            for (int i = 0; i < hxList175427.Count; i++)
             {
-                sortedList.Add(this.sortJsonKeys(hxList175424[i]));
+                sortedList.Add(this.sortJsonKeys(hxList175427[i]));
             }
             return sortedList;
         } else

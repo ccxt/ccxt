@@ -1755,14 +1755,14 @@ public partial class pacifica : ccxt.pacifica
 
     public virtual Dictionary<string, object> wrapAsPostAction(object operationType, IDictionary<string, object> request)
     {
-        if ((operationType == null))
+        if ((operationType is ""))
         {
             throw new ArgumentsRequired ((this.id + "postAction() requires a \"operationType\" argument!")) ;
         }
         // the venue requires a full uuid v4 request id
         string requestId = this.uuid();
         Dictionary<string, object> postParams = new Dictionary<string, object>() {};
-        postParams[(string)operationType] = request;
+        postParams[(string)operationType] = this.extend(new Dictionary<string, object>() {}, request);
         Dictionary<string, object> payload = new Dictionary<string, object>() {
             { "id", requestId },
             { "params", postParams },

@@ -9244,7 +9244,7 @@ public partial class binance : Exchange
                     }
                     checkedBatchOrders.Add(batchOrder);
                 }
-                ((IDictionary<string,object>)parameters)["batchOrders"] = checkedBatchOrders;
+                generated["batchOrders"] = checkedBatchOrders;
             }
         }
         Dictionary<string, object> withIds = this.extend(parameters, generated);
@@ -16003,27 +16003,25 @@ public partial class binance : Exchange
             {
                 throw new NotSupported ((this.id + " testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.")) ;
             }
-            object requestParams = this.handleClientOrderId(parameters, apiName, path, method);
             string query = "";
-            // handle batchOrders
-            if (((path == "batchOrders")) && (((method == "POST")) || ((method == "PUT"))))
-            {
-                List<object> batchOrders = this.safeList(requestParams, "batchOrders", new List<object>() {});
-                string queryBatch = (this.json(batchOrders));
-                ((IDictionary<string,object>)requestParams)["batchOrders"] = queryBatch;
-            }
             Int64? defaultRecvWindow = this.safeInteger(this.options, "recvWindow");
             Dictionary<string, object> extendedParams = this.extend(new Dictionary<string, object>() {
                 { "timestamp", this.nonce() },
-            }, requestParams);
-            if ((defaultRecvWindow != null))
+            }, this.handleClientOrderId(parameters, apiName, path, method));
+            // handle batchOrders
+            if (((path == "batchOrders")) && (((method == "POST")) || ((method == "PUT"))))
             {
-                extendedParams["recvWindow"] = defaultRecvWindow;
+                List<object> batchOrders = this.safeList(extendedParams, "batchOrders", new List<object>() {});
+                string queryBatch = (this.json(batchOrders));
+                extendedParams["batchOrders"] = queryBatch;
             }
-            Int64? recvWindow = this.safeInteger(requestParams, "recvWindow");
+            Int64? recvWindow = this.safeInteger(extendedParams, "recvWindow");
             if ((recvWindow != null))
             {
                 extendedParams["recvWindow"] = recvWindow;
+            } else if ((defaultRecvWindow != null))
+            {
+                extendedParams["recvWindow"] = defaultRecvWindow;
             }
             if ((apiName == "sapi") && ((path == "asset/dust")))
             {
@@ -16260,10 +16258,10 @@ public partial class binance : Exchange
         {
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
-        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752590))
+        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752546))
         {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            int arrayLength = hxLen752590.Count;
+            int arrayLength = hxLen752546.Count;
             if ((arrayLength == 1))
             {
                 IDictionary<string, object> element = this.safeDict(responseParsed, 0);

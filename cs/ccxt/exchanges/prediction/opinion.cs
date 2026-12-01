@@ -1618,15 +1618,20 @@ public partial class opinion : PredictionExchange
         Dictionary<string, object> response = await this.opinionPrivateGetUserBalance(this.extend(request, parameters));
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> rawBalances = this.safeList(result, "balances", new List<object>() {});
+        List<object> enrichedBalances = new List<object>() {};
         int rawBalancesLength = rawBalances.Count;
         for (int i = 0; i < rawBalancesLength; i++)
         {
-            IDictionary<string, object> rawBalance = ((IDictionary<string, object>)(rawBalances != null && i < rawBalances.Count ? rawBalances[i] : null));
+            Dictionary<string, object> rawBalance = this.extend(new Dictionary<string, object>() {}, (rawBalances != null && i < rawBalances.Count ? rawBalances[i] : null));
             string? quoteTokenAddress = this.safeString(rawBalance, "quoteToken");
             IDictionary<string, object> quoteToken = await this.loadQuoteToken(quoteTokenAddress);
             rawBalance["symbol"] = this.safeString(quoteToken, "symbol", "USDT");
+            enrichedBalances.Add(rawBalance);
         }
-        return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
+        Dictionary<string, object> enrichedResult = this.extend(result, new Dictionary<string, object>() {
+            { "balances", enrichedBalances },
+        });
+        return ccxt.BaseExchange.ToBalances(this.parseBalance(this.extend(response, new Dictionary<string, object>() {     { "result", enrichedResult }, })));
     }
 
     /**

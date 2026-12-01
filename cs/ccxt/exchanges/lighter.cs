@@ -1216,7 +1216,7 @@ public partial class lighter : Exchange
         {
             throw new InvalidOrder ((this.id + " createOrder() built no order request")) ;
         }
-        IDictionary<string, object> order = ((IDictionary<string, object>)(orderRequests != null && 0 < orderRequests.Count ? orderRequests[0] : null));
+        Dictionary<string, object> order = this.extend(new Dictionary<string, object>() {}, (orderRequests != null && 0 < orderRequests.Count ? orderRequests[0] : null));
         // the nonce could be updated
         if ((this.safeInteger(order, "nonce") == null))
         {

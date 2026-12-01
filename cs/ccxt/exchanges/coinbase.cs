@@ -3026,7 +3026,7 @@ public partial class coinbase : Exchange
         if (length > 0)
         {
             int lastIndex = (length - 1);
-            IDictionary<string, object> last = this.safeDict(ledger, lastIndex);
+            Dictionary<string, object> last = this.extend(new Dictionary<string, object>() {}, this.safeDict(ledger, lastIndex));
             IDictionary<string, object> pagination = this.safeDict(response, "pagination", new Dictionary<string, object>() {});
             string? cursor = this.safeString(pagination, "next_starting_after");
             if (((cursor != null)) && (cursor != ""))

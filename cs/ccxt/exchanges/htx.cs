@@ -9137,21 +9137,25 @@ public partial class htx : Exchange
                     string id = this.safeString(options, "id", "AA03022abc");
                     if (!isArrayParams)
                     {
-                        if ((pathString.IndexOf("cancel", StringComparison.Ordinal) < 0) && pathString.EndsWith("order"))
+                        if ((pathString.IndexOf("cancel", StringComparison.Ordinal) < 0) && (pathString.IndexOf("batch", StringComparison.Ordinal) < 0) && pathString.EndsWith("order"))
                         {
                             // swap order placement
-                            string? channelCode = this.safeString(parameters, "channel_code");
+                            string? channelCode = this.safeString(query, "channel_code");
                             if ((channelCode == null))
                             {
-                                ((IDictionary<string,object>)parameters)["channel_code"] = id;
+                                query = this.extend(query, new Dictionary<string, object>() {
+                                    { "channel_code", id },
+                                });
                             }
                         } else if (pathString.EndsWith("orders/place"))
                         {
                             // spot order placement
-                            string? clientOrderId = this.safeString(parameters, "client-order-id");
+                            string? clientOrderId = this.safeString(query, "client-order-id");
                             if ((clientOrderId == null))
                             {
-                                ((IDictionary<string,object>)parameters)["client-order-id"] = (id + this.uuid());
+                                query = this.extend(query, new Dictionary<string, object>() {
+                                    { "client-order-id", (id + this.uuid()) },
+                                });
                             }
                         }
                     }
