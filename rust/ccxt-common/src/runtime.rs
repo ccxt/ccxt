@@ -350,12 +350,6 @@ pub const TICK_SIZE: i64 = 4;
 pub const NO_PADDING:           i64 = 5;
 pub const PAD_WITH_ZERO:        i64 = 6;
 
-/// `repeat(s, n)` — repeat string n times.
-pub fn repeat(s: &Value, n: &Value) -> Value {
-    let count = match as_i64(n) { Some(v) => v as usize, None => 0 };
-    match s { Value::Str(s) => Value::Str(s.repeat(count).into()), _ => Value::Null }
-}
-
 /// RFC 4648 base32 decode (upper-case A–Z 2–7, `=` padding ignored). Unknown
 /// characters (e.g. spaces already stripped by `totp`) are skipped.
 fn base32_decode(s: &str) -> Vec<u8> {
