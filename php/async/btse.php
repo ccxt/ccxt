@@ -1073,7 +1073,7 @@ class btse extends Exchange {
          */
         Async\await($this->load_markets());
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params, 'spot');
-        $response = null;
+        $response = array();
         if ($marketType === 'spot') {
             $walletResponse = Async\await($this->privateGetPublicApiWalletV1UserAssets($paramsMarketType));
             //

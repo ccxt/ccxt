@@ -438,11 +438,11 @@ class limitless extends Exchange {
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             $labelLower = strtolower($outcomeLabel);
-            $legIndex = $i;
-            if ($labelLower === 'yes') {
-                $legIndex = 0;
-            } elseif ($labelLower === 'no') {
+            $legIndex = 0;
+            if ($labelLower === 'no') {
                 $legIndex = 1;
+            } elseif ($labelLower !== 'yes') {
+                $legIndex = $i;
             }
             $winnerRaw = null;
             $settleFractionRaw = null;
@@ -1450,7 +1450,9 @@ class limitless extends Exchange {
             $pointTs = $rawTs;
             if ($rawTs === null) {
                 $tsString = $this->safe_string($point, 'timestamp');
-                $pointTs = ($tsString !== null && $tsString !== '') ? $this->parse8601($tsString) : null;
+                if (($tsString !== null) && ($tsString !== '')) {
+                    $pointTs = $this->parse8601($tsString);
+                }
             } elseif ($rawTs < 1000000000000) {
                 // old responses may return unix seconds
                 $pointTs = $rawTs * 1000;

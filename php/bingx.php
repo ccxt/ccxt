@@ -7218,7 +7218,6 @@ class bingx extends Exchange {
         $sortedParams = $this->keysort($params);
         $rawKeys = is_array($sortedParams) ? array_keys($sortedParams) : array();
         $rawKeysLength = count($rawKeys);
-        $adjustedValue = null;
         $result = '';
         for ($i = 0; $i < $rawKeysLength; $i++) {
             $key = $rawKeys[$i];
@@ -7243,8 +7242,6 @@ class bingx extends Exchange {
                         $arrStr = '' . $piece;
                     }
                 }
-                $adjustedValue = '[' . $arrStr . ']';
-                $value = $adjustedValue;
                 $pair = '[' . $arrStr . ']';
             }
             if ($i === 0) {

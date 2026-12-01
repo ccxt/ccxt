@@ -5215,7 +5215,6 @@ class BaseExchange {
         $parseSymbol = $symbol === null;
         $parseSide = $side === null;
         $shouldParseFees = $parseFee || $parseFees;
-        $fees = $this->safe_list($orderDict, 'fees', array());
         $tradeFeeCopies = array();
         $trades = array();
         $isTriggerOrSLTpOrder = (($this->safe_string($orderDict, 'triggerPrice') !== null || ($this->safe_string($orderDict, 'stopLossPrice') !== null)) || ($this->safe_string($orderDict, 'takeProfitPrice') !== null));
@@ -5296,27 +5295,24 @@ class BaseExchange {
             }
         }
         if ($shouldParseFees) {
-            $fees = $this->array_concat($fees, $tradeFeeCopies);
+            $fees = $this->array_concat($this->safe_list($orderDict, 'fees', array()), $tradeFeeCopies);
             $reducedFees = $fees;
             if ($this->reduceFees) {
                 $reducedFees = $this->reduce_fees_by_currency($fees);
             }
-            if ($reducedFees === null) {
-                $reducedFees = array();
-            }
             $reducedLength = count($reducedFees);
             $numericFees = array();
-            for ($i = 0; $i < $reducedLength; $i++) {
+            for ($i = 0; $i < count($reducedFees); $i++) {
                 $numericFees[] = $this->parse_fee_numeric($reducedFees[$i]);
+                if ($parseFee && ($reducedLength === 1)) {
+                    $orderDict['fee'] = $this->parse_fee_numeric($reducedFees[$i]);
+                }
             }
             if (!$parseFee && ($reducedLength === 0)) {
                 // copy fee to avoid modification by reference
                 $orderDict['fees'] = array( $this->parse_fee_numeric($fee) );
             } else {
                 $orderDict['fees'] = $numericFees;
-            }
-            if ($parseFee && ($reducedLength === 1)) {
-                $orderDict['fee'] = $this->parse_fee_numeric($reducedFees[0]);
             }
         }
         if ($amount === null) {

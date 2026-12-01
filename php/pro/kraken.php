@@ -1168,15 +1168,17 @@ class kraken extends \ccxt\async\kraken {
             // updates after a reconnect snapshot (a new object would orphan them)
             $orderbook = $this->orderbooks[$symbol];
             $orderbook->reset(array());
-            $keys = array( 'asks', 'bids' );
-            for ($i = 0; $i < count($keys); $i++) {
-                $key = $keys[$i];
-                $bookside = $orderbook[$key];
-                $deltas = $this->safe_list($first, $key, array());
-                $deltasLength = count($deltas);
-                if ($deltasLength > 0) {
-                    $this->custom_handle_deltas($bookside, $deltas);
-                }
+            $snapshotStoredAsks = $orderbook['asks'];
+            $snapshotStoredBids = $orderbook['bids'];
+            $snapshotAsks = $this->safe_list($first, 'asks', array());
+            $snapshotAsksLength = count($snapshotAsks);
+            if ($snapshotAsksLength > 0) {
+                $this->custom_handle_deltas($snapshotStoredAsks, $snapshotAsks);
+            }
+            $snapshotBids = $this->safe_list($first, 'bids', array());
+            $snapshotBidsLength = count($snapshotBids);
+            if ($snapshotBidsLength > 0) {
+                $this->custom_handle_deltas($snapshotStoredBids, $snapshotBids);
             }
             $orderbook['symbol'] = $symbol;
         }

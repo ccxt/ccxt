@@ -1549,16 +1549,19 @@ class coinbaseinternational extends Exchange {
         // }
         //
         $result = $this->safe_dict($response, 'result', array());
+        $summaries = $this->safe_list($result, 'summaries');
         if (!$this->is_native_deribit_credentials()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            $summaries = $this->safe_list($result, 'summaries');
             if ($summaries !== null) {
                 return $this->parse_balance_list($summaries, $summaries);
             }
             // a missing summary row has no currency, so the loop skips it
             return $this->parse_balance_list($this->safe_dict($result, 'summaries', array()), array( $this->safe_dict($result, 'summaries', array()) ));
         }
-        return $this->parse_balance_list($result, $this->safe_list($result, 'summaries', array( $result )));
+        if ($summaries !== null) {
+            return $this->parse_balance_list($result, $summaries);
+        }
+        return $this->parse_balance_list($result, array( $result ));
     }
 
     public function parse_balance_list(mixed $response, array $summaries): array {

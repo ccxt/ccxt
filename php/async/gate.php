@@ -4859,6 +4859,7 @@ class gate extends Exchange {
                 }
             }
         }
+        $priceIsUndefined = ($price === null);
         $priceResolved = $price;
         $zeroPrice = $isMarketOrder && ($contract === true);
         if ($zeroPrice) {
@@ -4935,7 +4936,7 @@ class gate extends Exchange {
                     if ($cost !== null) {
                         $quoteAmount = $this->cost_to_precision($symbol, $cost);
                     } elseif ($createMarketBuyOrderRequiresPrice) {
-                        if ($priceResolved === null) {
+                        if ($priceIsUndefined) {
                             throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                         } else {
                             $amountString = $this->number_to_string($amountResolved);

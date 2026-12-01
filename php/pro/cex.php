@@ -908,14 +908,16 @@ class cex extends \ccxt\async\cex {
             if ($market === null) {
                 return null;
             }
-            $remaining = $this->currency_from_precision($market['base'], $remainsPrecision);
+            $remainingBase = $this->safe_string($market, 'base', '');
+            $remaining = $this->currency_from_precision($remainingBase, $remainsPrecision);
         }
         $amount = $this->safe_string($order, 'amount');
         if (!$isTransaction) {
             if ($market === null) {
                 return null;
             }
-            $this->currency_from_precision($market['base'], $amount);
+            $amountBase = $this->safe_string($market, 'base', '');
+            $this->currency_from_precision($amountBase, $amount);
         }
         $baseId = $this->safe_string($order, 'symbol');
         $quoteId = $this->safe_string($order, 'symbol2');

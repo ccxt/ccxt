@@ -1007,7 +1007,9 @@ class blofin extends \ccxt\async\blofin {
             'op' => 'unsubscribe',
             'args' => $topics,
         );
-        $url = $this->safe_string($this->urls['api']['ws'][$marketType], 'public', '');
+        $wsUrls = $this->safe_dict($this->urls['api'], 'ws');
+        $typeUrls = $this->safe_dict($wsUrls, 'swap');
+        $url = $this->safe_string($typeUrls, 'public', '');
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $paramsMarketType), $messageHashes));
     }
 

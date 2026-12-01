@@ -4319,7 +4319,7 @@ class phemex extends Exchange {
         return $result;
     }
 
-    public function parse_funding_fee_to_precision(mixed $value, ?array $market = null, ?string $currencyCode = null) {
+    public function parse_funding_fee_to_precision(?string $value, ?array $market = null, ?string $currencyCode = null): mixed {
         if ($value === null || $currencyCode === null || $market === null) {
             return $value;
         }
