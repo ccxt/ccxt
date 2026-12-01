@@ -4680,7 +4680,7 @@ func (this *Blofin) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage],
 		panic(BadRequest(this.Id + " fetchLeverages() requires a marginMode parameter that must be either cross or isolated"))
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
-	var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var request map[string]any = map[string]any{
 		"instId":     strings.Join(marketIds, ","),
 		"marginMode": marginMode,

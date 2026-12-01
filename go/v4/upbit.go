@@ -904,7 +904,7 @@ func (this *Upbit) fetchOrderBooksBody(ch chan AsyncResult[map[string]OrderBook]
 			ids = &idsStr
 		}
 	} else {
-		var marketIds []string = this.MarketIdsStrings(symbols)
+		var marketIds []string = this.MarketIds(symbols)
 		idsStr2 := strings.Join(marketIds, ",")
 		ids = &idsStr2
 	}

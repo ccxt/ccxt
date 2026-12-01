@@ -5309,7 +5309,7 @@ func (this *Mexc) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 		if symbol == nil {
 			var symbols []any = SafeListTyped(paramsOmitted2, "symbols")
 			if symbols != nil {
-				var symbolIds []string = this.MarketIdsStrings(symbols)
+				var symbolIds []string = this.MarketIds(symbols)
 				parsedSymbolsStr := strings.Join(symbolIds, ",")
 				parsedSymbols = &parsedSymbolsStr
 			}

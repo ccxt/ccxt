@@ -1093,7 +1093,7 @@ func (this *Bigone) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	var data []any = nil
 	if isSpot {
 		if symbolsNormalized != nil {
-			var ids []string = this.MarketIdsStrings(symbolsNormalized)
+			var ids []string = this.MarketIds(symbolsNormalized)
 			request["pair_names"] = strings.Join(ids, ",")
 		}
 

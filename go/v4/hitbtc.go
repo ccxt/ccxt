@@ -1468,7 +1468,7 @@ func (this *Hitbtc) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	var request map[string]any = map[string]any{}
 	if symbolsNormalized != nil {
-		var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+		var marketIds []string = this.MarketIds(symbolsNormalized)
 		var delimited string = strings.Join(marketIds, ",")
 		request["symbols"] = delimited
 	}
@@ -2170,7 +2170,7 @@ func (this *Hitbtc) fetchOrderBooksBody(ch chan AsyncResult[map[string]OrderBook
 	}
 	var request map[string]any = map[string]any{}
 	if symbols != nil {
-		var marketIdsInner []string = this.MarketIdsStrings(symbols)
+		var marketIdsInner []string = this.MarketIds(symbols)
 		request["symbols"] = strings.Join(marketIdsInner, ",")
 	}
 	if limit != nil {
@@ -3936,7 +3936,7 @@ func (this *Hitbtc) fetchFundingRatesBody(ch chan AsyncResult[map[string]Funding
 		var normalizedLength int = len(symbolsNormalized)
 		if normalizedLength > 0 {
 			market = this.Market(&symbolsNormalized[0])
-			var queryMarketIds []string = this.MarketIdsStrings(symbolsNormalized)
+			var queryMarketIds []string = this.MarketIds(symbolsNormalized)
 			request["symbols"] = strings.Join(queryMarketIds, ",")
 		}
 	}

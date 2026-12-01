@@ -1305,7 +1305,7 @@ func (this *Alpaca) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbolsSorted)
 	var loc *string = this.SafeString(params, "loc", "us")
-	var ids []string = this.MarketIdsStrings(symbolsNormalized)
+	var ids []string = this.MarketIds(symbolsNormalized)
 	var request map[string]any = map[string]any{
 		"symbols": strings.Join(ids, ","),
 		"loc":     loc,

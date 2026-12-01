@@ -15832,7 +15832,7 @@ func (this *Kucoin) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], o
 	if strings.ToUpper(*marginMode) != "CROSS" {
 		panic(BadRequest(this.Id + " fetchLeverageTiers() supports cross margin only"))
 	}
-	var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var request map[string]any = map[string]any{
 		"tradeType":   "FUTURES",
 		"marginMode":  "CROSS",
@@ -15930,7 +15930,7 @@ func (this *Kucoin) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenIn
 		if length < 11 {
 			// the endpoint does not accept more than 10 symbols at a time
 			// if user provided more than 10 symbols, we will fetch all symbols
-			var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+			var marketIds []string = this.MarketIds(symbolsNormalized)
 			request["symbol"] = strings.Join(marketIds, ",")
 		}
 	}

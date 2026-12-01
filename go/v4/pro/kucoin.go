@@ -865,7 +865,7 @@ func (this *Kucoin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 			return nil
 		}
 	} else {
-		var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+		var marketIds []string = this.MarketIds(symbolsNormalized)
 		var symbolsTopic string = *method + ":" + strings.Join(marketIds, ",")
 
 		r3 := <-this.SubscribeMultipleAsync(url, messageHashes, symbolsTopic, topics, query)
@@ -1824,7 +1824,7 @@ func (this *Kucoin) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Tr
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isFuturesMethod *bool = this.SafeBool(firstMarket, "contract", false)
-	var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
 
 	r1 := <-this.NegotiateAsync(false, isFuturesMethod)
 	if r1.Err != nil {
@@ -1895,7 +1895,7 @@ func (this *Kucoin) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
-	var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isFuturesMethod *bool = this.SafeBool(firstMarket, "contract", false)
 
@@ -2341,7 +2341,7 @@ func (this *Kucoin) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
-	var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isFuturesMethod *bool = this.SafeBool(firstMarket, "contract", false)
 
@@ -2431,7 +2431,7 @@ func (this *Kucoin) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
-	var marketIds []string = this.MarketIdsStrings(symbolsNormalized)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isFuturesMethod *bool = this.SafeBool(firstMarket, "contract", false)
 

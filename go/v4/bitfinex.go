@@ -1820,7 +1820,7 @@ func (this *Bitfinex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	var request map[string]any = map[string]any{}
 	if symbolsNormalized != nil {
-		var ids []string = this.MarketIdsStrings(symbolsNormalized)
+		var ids []string = this.MarketIds(symbolsNormalized)
 		request["symbols"] = strings.Join(ids, ",")
 	} else {
 		request["symbols"] = "ALL"
@@ -4527,7 +4527,7 @@ func (this *Bitfinex) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fundi
 			panic(r.Err)
 		}
 	}
-	var marketIds []string = this.MarketIdsStrings(symbols)
+	var marketIds []string = this.MarketIds(symbols)
 	var request map[string]any = map[string]any{
 		"keys": strings.Join(marketIds, ","),
 	}
