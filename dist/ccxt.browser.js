@@ -182445,11 +182445,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             if ('rate' in tradeFee) {
                 tradeFee['rate'] = this.safeNumber(tradeFee, 'rate');
             }
-            const entryFees = this.safeList(entry, 'fees', []);
-            for(let j = 0; j < entryFees.length; j++){
-                entryFees[j]['cost'] = this.safeNumber(entryFees[j], 'cost');
+            const entryFees = this.safeList(entry, 'fees');
+            const numericEntryFees = [];
+            if (entryFees !== undefined) {
+                for(let j = 0; j < entryFees.length; j++){
+                    const entryFee = this.extend({}, this.safeDict(entryFees, j, {}));
+                    entryFee['cost'] = this.safeNumber(entryFee, 'cost');
+                    numericEntryFees.push(entryFee);
+                }
             }
-            entry['fees'] = entryFees;
+            entry['fees'] = numericEntryFees;
             entry['fee'] = tradeFee;
             numericTrades.push(entry);
         }
@@ -302957,13 +302962,15 @@ class bybit extends _abstract_bybit_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i < keys.length; i++){
             const marketId = keys[i];
             const entry = grouped[marketId];
+            const normalizedEntry = [];
             for(let j = 0; j < entry.length; j++){
-                const id = this.safeInteger(entry[j], 'id');
-                entry[j]['id'] = id;
+                const item = this.extend({}, entry[j]);
+                item['id'] = this.safeInteger(item, 'id');
+                normalizedEntry.push(item);
             }
             const market = this.safeMarket(marketId, undefined, undefined, 'contract');
             const symbol = this.safeString(market, 'symbol', '');
-            tiers[symbol] = this.parseMarketLeverageTiers(this.sortBy(entry, 'id'), market);
+            tiers[symbol] = this.parseMarketLeverageTiers(this.sortBy(normalizedEntry, 'id'), market);
         }
         return tiers;
     }
@@ -352368,10 +352375,14 @@ class digifinex extends _abstract_digifinex_js__rspack_import_0/* ["default"] */
                 if (networkId !== undefined) {
                     const networkCode = this.networkIdToCode(networkId, code);
                     if (networkCode !== undefined) {
-                        depositWithdrawFee['networks'][networkCode] = {
+                        const networks = {};
+                        networks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult
                         };
+                        depositWithdrawFees[code] = this.extend(depositWithdrawFee, {
+                            'networks': this.extend(depositWithdrawFee['networks'], networks)
+                        });
                     }
                 } else {
                     depositWithdrawFees[code] = this.extend(depositWithdrawFee, {
@@ -444545,17 +444556,6 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
         const [groupingType, paramsGroupingType] = this.handleOptionIntegerAndParams(params, method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         const orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
         const totalOrderRequests = orderRequests.length;
-        if (totalOrderRequests > 1) {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            const groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
-            for(let i = 0; i < totalOrderRequests; i++){
-                const legExpiry = this.safeInteger(orderRequests[i], 'order_expiry', 0);
-                if (legExpiry === -1) {
-                    orderRequests[i]['order_expiry'] = groupOrderExpiry;
-                }
-            }
-        }
         if (totalOrderRequests < 1) {
             throw new _base_errors_js__rspack_import_1.InvalidOrder(this.id + ' createOrder() built no order request');
         }
@@ -444569,9 +444569,21 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
         if (totalOrderRequests < 2) {
             [txType, txInfo] = this.lighterSignCreateOrder(signer, order);
         } else {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            const groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
+            const updatedOrderRequests = [];
+            for(let i = 0; i < totalOrderRequests; i++){
+                const leg = this.extend({}, this.safeDict(orderRequests, i, {}));
+                const legExpiry = this.safeInteger(leg, 'order_expiry', 0);
+                if (legExpiry === -1) {
+                    leg['order_expiry'] = groupOrderExpiry;
+                }
+                updatedOrderRequests.push(leg);
+            }
             const signingPayload = {
                 'grouping_type': groupingType,
-                'orders': orderRequests,
+                'orders': updatedOrderRequests,
                 'nonce': this.safeInteger(order, 'nonce'),
                 'api_key_index': apiKeyIndex,
                 'account_index': accountIndex
@@ -566963,9 +566975,11 @@ class cex extends _cex_js__rspack_import_0/* ["default"] */.A {
         const snapshot = this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks');
         snapshot['nonce'] = incrementalId;
         orderbook.reset(snapshot);
-        this.options['orderbook'][symbol] = {
+        const orderbookOptions = this.safeDict(this.options, 'orderbook', {});
+        orderbookOptions[symbol] = {
             'incrementalId': incrementalId
         };
+        this.options['orderbook'] = orderbookOptions;
         client.resolve(orderbook, messageHash);
     }
     pairToSymbol(pair) {
@@ -591164,8 +591178,8 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
             this.balance = {};
         }
         const topic = this.safeString(message, 'channel');
-        let info = undefined;
         let rawBalances = [];
+        let clearinghouseState = undefined;
         let account = '';
         let timestamp = undefined;
         const data = this.safeDict(message, 'data', {});
@@ -591173,13 +591187,11 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
             const spotState = this.safeDict(data, 'spotState');
             rawBalances = this.safeList(spotState, 'balances', []);
             account = 'spot';
-            info = rawBalances;
         }
         if (topic === 'clearinghouseState') {
             account = 'swap';
-            const clearinghouseState = this.safeDict(data, 'clearinghouseState');
+            clearinghouseState = this.safeDict(data, 'clearinghouseState');
             rawBalances.push(clearinghouseState);
-            info = clearinghouseState;
             timestamp = this.safeInteger(clearinghouseState, 'time');
             this.handlePositions(client, message);
         }
@@ -591189,8 +591201,14 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         if (!(account in this.balance)) {
             this.balance[account] = {};
         }
-        this.balance[account]['info'] = info;
         const accountEntry = this.safeDict(this.balance, account, {});
+        if (topic === 'spotState') {
+            accountEntry['info'] = rawBalances;
+        } else if (topic === 'clearinghouseState') {
+            accountEntry['info'] = clearinghouseState;
+        } else {
+            accountEntry['info'] = undefined;
+        }
         accountEntry['timestamp'] = timestamp;
         accountEntry['datetime'] = this.iso8601(timestamp);
         this.balance[account] = this.safeBalance(accountEntry);

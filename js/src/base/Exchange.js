@@ -4489,11 +4489,16 @@ export class BaseExchange {
             if ('rate' in tradeFee) {
                 tradeFee['rate'] = this.safeNumber(tradeFee, 'rate');
             }
-            const entryFees = this.safeList(entry, 'fees', []);
-            for (let j = 0; j < entryFees.length; j++) {
-                entryFees[j]['cost'] = this.safeNumber(entryFees[j], 'cost');
+            const entryFees = this.safeList(entry, 'fees');
+            const numericEntryFees = [];
+            if (entryFees !== undefined) {
+                for (let j = 0; j < entryFees.length; j++) {
+                    const entryFee = this.extend({}, this.safeDict(entryFees, j, {}));
+                    entryFee['cost'] = this.safeNumber(entryFee, 'cost');
+                    numericEntryFees.push(entryFee);
+                }
             }
-            entry['fees'] = entryFees;
+            entry['fees'] = numericEntryFees;
             entry['fee'] = tradeFee;
             numericTrades.push(entry);
         }

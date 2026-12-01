@@ -4487,10 +4487,14 @@ class digifinex extends digifinex$1["default"] {
                 if (networkId !== undefined) {
                     const networkCode = this.networkIdToCode(networkId, code);
                     if (networkCode !== undefined) {
-                        depositWithdrawFee['networks'][networkCode] = {
+                        const networks = {};
+                        networks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult,
                         };
+                        depositWithdrawFees[code] = this.extend(depositWithdrawFee, {
+                            'networks': this.extend(depositWithdrawFee['networks'], networks),
+                        });
                     }
                 }
                 else {

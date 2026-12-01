@@ -1041,9 +1041,11 @@ class cex extends cex$1["default"] {
         const snapshot = this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks');
         snapshot['nonce'] = incrementalId;
         orderbook.reset(snapshot);
-        this.options['orderbook'][symbol] = {
+        const orderbookOptions = this.safeDict(this.options, 'orderbook', {});
+        orderbookOptions[symbol] = {
             'incrementalId': incrementalId,
         };
+        this.options['orderbook'] = orderbookOptions;
         client.resolve(orderbook, messageHash);
     }
     pairToSymbol(pair) {

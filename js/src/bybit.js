@@ -9064,13 +9064,15 @@ export default class bybit extends Exchange {
         for (let i = 0; i < keys.length; i++) {
             const marketId = keys[i];
             const entry = grouped[marketId];
+            const normalizedEntry = [];
             for (let j = 0; j < entry.length; j++) {
-                const id = this.safeInteger(entry[j], 'id');
-                entry[j]['id'] = id;
+                const item = this.extend({}, entry[j]);
+                item['id'] = this.safeInteger(item, 'id');
+                normalizedEntry.push(item);
             }
             const market = this.safeMarket(marketId, undefined, undefined, 'contract');
             const symbol = this.safeString(market, 'symbol', '');
-            tiers[symbol] = this.parseMarketLeverageTiers(this.sortBy(entry, 'id'), market);
+            tiers[symbol] = this.parseMarketLeverageTiers(this.sortBy(normalizedEntry, 'id'), market);
         }
         return tiers;
     }

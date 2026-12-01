@@ -966,17 +966,6 @@ export default class lighter extends Exchange {
         const [groupingType, paramsGroupingType] = this.handleOptionIntegerAndParams(params, method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         const orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
         const totalOrderRequests = orderRequests.length;
-        if (totalOrderRequests > 1) {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            const groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
-            for (let i = 0; i < totalOrderRequests; i++) {
-                const legExpiry = this.safeInteger(orderRequests[i], 'order_expiry', 0);
-                if (legExpiry === -1) {
-                    orderRequests[i]['order_expiry'] = groupOrderExpiry;
-                }
-            }
-        }
         if (totalOrderRequests < 1) {
             throw new InvalidOrder(this.id + ' createOrder() built no order request');
         }
@@ -991,9 +980,21 @@ export default class lighter extends Exchange {
             [txType, txInfo] = this.lighterSignCreateOrder(signer, order);
         }
         else {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            const groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
+            const updatedOrderRequests = [];
+            for (let i = 0; i < totalOrderRequests; i++) {
+                const leg = this.extend({}, this.safeDict(orderRequests, i, {}));
+                const legExpiry = this.safeInteger(leg, 'order_expiry', 0);
+                if (legExpiry === -1) {
+                    leg['order_expiry'] = groupOrderExpiry;
+                }
+                updatedOrderRequests.push(leg);
+            }
             const signingPayload = {
                 'grouping_type': groupingType,
-                'orders': orderRequests,
+                'orders': updatedOrderRequests,
                 'nonce': this.safeInteger(order, 'nonce'),
                 'api_key_index': apiKeyIndex,
                 'account_index': accountIndex,

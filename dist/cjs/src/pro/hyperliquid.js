@@ -1377,8 +1377,8 @@ class hyperliquid extends hyperliquid$1["default"] {
             this.balance = {};
         }
         const topic = this.safeString(message, 'channel');
-        let info = undefined;
         let rawBalances = [];
+        let clearinghouseState = undefined;
         let account = '';
         let timestamp = undefined;
         const data = this.safeDict(message, 'data', {});
@@ -1386,13 +1386,11 @@ class hyperliquid extends hyperliquid$1["default"] {
             const spotState = this.safeDict(data, 'spotState');
             rawBalances = this.safeList(spotState, 'balances', []);
             account = 'spot';
-            info = rawBalances;
         }
         if (topic === 'clearinghouseState') {
             account = 'swap';
-            const clearinghouseState = this.safeDict(data, 'clearinghouseState');
+            clearinghouseState = this.safeDict(data, 'clearinghouseState');
             rawBalances.push(clearinghouseState);
-            info = clearinghouseState;
             timestamp = this.safeInteger(clearinghouseState, 'time');
             this.handlePositions(client, message);
         }
@@ -1402,8 +1400,16 @@ class hyperliquid extends hyperliquid$1["default"] {
         if (!(account in this.balance)) {
             this.balance[account] = {};
         }
-        this.balance[account]['info'] = info;
         const accountEntry = this.safeDict(this.balance, account, {});
+        if (topic === 'spotState') {
+            accountEntry['info'] = rawBalances;
+        }
+        else if (topic === 'clearinghouseState') {
+            accountEntry['info'] = clearinghouseState;
+        }
+        else {
+            accountEntry['info'] = undefined;
+        }
         accountEntry['timestamp'] = timestamp;
         accountEntry['datetime'] = this.iso8601(timestamp);
         this.balance[account] = this.safeBalance(accountEntry);
