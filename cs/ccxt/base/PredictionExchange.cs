@@ -2130,6 +2130,10 @@ public partial class PredictionExchange : BaseExchange
     public async virtual Task<object> waitForTransactionReceipt(string? rpcUrl, object txHash, Int64? timeout = null)
     {
         timeout ??= 60000;
+        if ((txHash == null))
+        {
+            throw new ArgumentsRequired ((this.id + " waitForTransactionReceipt() requires a txHash argument")) ;
+        }
         Int64 start = this.milliseconds();
         while ((((this.milliseconds() - start)) < timeout))
         {

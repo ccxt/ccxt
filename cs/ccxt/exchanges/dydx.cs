@@ -1701,7 +1701,8 @@ public partial class dydx : Exchange
         string? clientOrderIdString = this.numberToString(clientOrderId);
         string? clobPairIdString = this.numberToString(clobPairId);
         string? orderFlagsString = this.numberToString(orderFlags);
-        return ((string?)((object)(this.uuid5(nameSp, ((((((this.uuid5(nameSp, ((address + "-") + this.numberToString(subAccountNumber))) + "-") + clientOrderIdString) + "-") + clobPairIdString) + "-") + orderFlagsString)))));
+        string? subAccountString = this.numberToString(subAccountNumber);
+        return ((string?)((object)(this.uuid5(nameSp, ((((((this.uuid5(nameSp, ((address + "-") + subAccountString)) + "-") + clientOrderIdString) + "-") + clobPairIdString) + "-") + orderFlagsString)))));
     }
 
     public async virtual Task<Int64> FetchLatestBlockHeight(IDictionary<string, object>? parameters = null)
@@ -2850,8 +2851,8 @@ public partial class dydx : Exchange
         if ((dydxAccount != null))
         {
             // return dydxAccount;
-            string? wallet = this.safeString(dydxAccount, "address");
-            if ((wallet != null))
+            string? wallet = this.safeString(dydxAccount, "address", "");
+            if (wallet != "")
             {
                 return wallet;
             }

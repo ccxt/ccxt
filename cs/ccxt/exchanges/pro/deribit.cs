@@ -638,17 +638,13 @@ public partial class deribit : ccxt.deribit
         (string?, IDictionary<string, object>) groupparamsGroupVariable = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
         string group = groupparamsGroupVariable.Item1;
         IDictionary<string, object> paramsGroup = (groupparamsGroupVariable.Item2);
-        string? descriptor = interval;
         if ((useDepthEndpoint == true))
         {
-            descriptor = ((((group + ".") + depth) + ".") + interval);
+            string depthDescriptor = ((((group + ".") + depth) + ".") + interval);
+            ccxt.pro.IOrderBook depthOrderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper<object>("book", depthDescriptor, symbols, paramsGroup));
+            return (depthOrderbook as IOrderBook).limit().Copy();
         }
-        IDictionary<string, object> paramsResolved = paramsUseDepthEndpoint;
-        if ((useDepthEndpoint == true))
-        {
-            paramsResolved = paramsGroup;
-        }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper<object>("book", descriptor, symbols, paramsResolved));
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper<object>("book", interval, symbols, paramsUseDepthEndpoint));
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -926,7 +922,7 @@ public partial class deribit : ccxt.deribit
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr39685 && ((hxArr39685 is IList<object>) || (hxArr39685 is not null && hxArr39685.GetType().IsGenericType && hxArr39685.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr39705 && ((hxArr39705 is IList<object>) || (hxArr39705 is not null && hxArr39705.GetType().IsGenericType && hxArr39705.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")) ;
         }
@@ -1036,11 +1032,18 @@ public partial class deribit : ccxt.deribit
                 List<object> currentPair = this.safeList(symbolsArray, i, new List<object>() {});
                 market = this.market(this.safeString(currentPair, 0));
                 string? unifiedTf = this.safeString(currentPair, 1);
-                currentDescriptor = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                string? exchangeTf = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                if ((exchangeTf != null))
+                {
+                    currentDescriptor = exchangeTf;
+                }
             } else
             {
                 market = this.market(this.safeString(symbolsArray, i));
-                currentDescriptor = channelDescriptor;
+                if ((channelDescriptor != null))
+                {
+                    currentDescriptor = channelDescriptor;
+                }
             }
             string message = ((((channelName + ".") + this.safeString(market, "id", "")) + ".") + (currentDescriptor));
             rawSubscriptions.Add(message);

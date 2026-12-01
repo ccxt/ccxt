@@ -831,8 +831,13 @@ public partial class deribit : Exchange
         string? strike = this.safeString(optionParts, 2, "");
         string? optionType = this.safeString(optionParts, 3, "");
         string? datetime = this.convertExpireDate(expiry);
+        string? idDate = this.convertExpireDateToMarketIdDate(expiry);
+        if ((idDate == null))
+        {
+            throw new ExchangeError ((this.id + " createExpiredOptionMarket() could not convert the expiry")) ;
+        }
         return new Dictionary<string, object>() {
-            { "id", (((baseResolved + "-") + this.convertExpireDateToMarketIdDate(expiry)) + (((("-" + strike) + "-") + optionType))) },
+            { "id", (((baseResolved + "-") + idDate) + (((("-" + strike) + "-") + optionType))) },
             { "symbol", (((((((splitBase + "/") + quote) + ":") + settle) + "-") + expiry) + (((("-" + strike) + "-") + optionType))) },
             { "base", baseResolved },
             { "quote", quote },

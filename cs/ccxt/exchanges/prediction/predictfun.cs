@@ -3505,6 +3505,10 @@ public partial class predictfun : PredictionExchange
         // the local is not called jwt: that is the name of a base method, and the regex transpiler
         // rewrites such identifiers into self.jwt, which lands as a broken assignment in python
         string? walletToken = await this.authenticate();
+        if ((walletToken == null))
+        {
+            throw new AuthenticationError ((this.id + " walletEventsTopic() could not obtain a wallet token")) ;
+        }
         return ((string)((object)(("predictWalletEvents/" + walletToken))));
     }
 
@@ -3688,7 +3692,7 @@ public partial class predictfun : PredictionExchange
         int handlesLength = handles.Count;
         for (int i = 0; i < handlesLength; i++)
         {
-            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3684_32) ? cachedValue3684_32 : null);
+            object outcomeObj = (cached != null && (handles != null && i < handles.Count ? handles[i] : null) != null && cached.TryGetValue((string)(handles != null && i < handles.Count ? handles[i] : null), out var cachedValue3688_32) ? cachedValue3688_32 : null);
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
             if ((this.safeString(info, "marketId") == marketId))
             {

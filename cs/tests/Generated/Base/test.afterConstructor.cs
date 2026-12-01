@@ -137,7 +137,7 @@ public partial class BaseTest
             Assert((isEqual(exchange.twofa, null)) || (isEqual(exchange.twofa, "")), "twofa should be undefined");
             Assert((isEqual(exchangeProp(exchange, "privateKey"), null)) || (isEqual(exchangeProp(exchange, "privateKey"), "")), "privateKey should be empty string");
             Assert((isEqual(exchangeProp(exchange, "walletAddress"), null)) || (isEqual(exchangeProp(exchange, "walletAddress"), "")), "walletAddress should be empty string");
-            Assert(isEqual(exchange.token, null), "token should be empty string");
+            Assert((isEqual(exchange.token, null)) || (isEqual(exchange.token, "")), "token should be empty string");
             Dictionary<string, object> requiredCredentials = new Dictionary<string, object>() {
                 { "apiKey", true },
                 { "secret", true },

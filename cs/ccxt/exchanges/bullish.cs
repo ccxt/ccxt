@@ -3441,12 +3441,11 @@ public partial class bullish : Exchange
                 headers["BX-PUBLIC-KEY"] = this.apiKey;
             } else
             {
-                object token = this.token;
-                if (((token == null)))
+                if (((this.token == null)) || ((this.token is "")))
                 {
                     throw new AuthenticationError ((this.id + " requires a token, please call signIn() first")) ;
                 }
-                headers["Authorization"] = ("Bearer " + (token));
+                headers["Authorization"] = ("Bearer " + (this.token));
             }
             requestHeaders = headers;
         }
@@ -3487,7 +3486,13 @@ public partial class bullish : Exchange
         //
         string? token = this.safeString(response, "token");
         this.options["authorizer"] = this.safeString(response, "authorizer");
-        this.token = token;
+        if ((token != null))
+        {
+            this.token = token;
+        } else
+        {
+            this.token = "";
+        }
         this.options["tokenExpires"] = this.sum(this.milliseconds(), (((1000L * 60L) * 60) * 24)); // token expires in 24 hours
         return token;
     }
@@ -3496,9 +3501,8 @@ public partial class bullish : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Int64 now = this.milliseconds();
-        bool token = (this.token) != null;
         Int64? tokenExpires = this.safeInteger(this.options, "tokenExpires");
-        if ((!token) || ((tokenExpires == null)) || (((tokenExpires == null || now > tokenExpires))))
+        if (((this.token == null)) || ((this.token is "")) || ((tokenExpires == null)) || (((tokenExpires == null || now > tokenExpires))))
         {
             return ((string?)((object)(await this.signIn())));
         } else

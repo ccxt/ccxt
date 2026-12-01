@@ -264,6 +264,10 @@ public partial class kucoin : ccxt.kucoin
         {
             throw new ExchangeError ((this.id + " getUtaUrl() has no private websocket url")) ;
         }
+        if ((utaToken == null))
+        {
+            throw new AuthenticationError ((this.id + " getUtaUrl() could not obtain a private websocket token")) ;
+        }
         return ((string?)((object)(((wsUrl + "?token=") + utaToken))));
     }
 

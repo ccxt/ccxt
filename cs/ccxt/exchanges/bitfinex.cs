@@ -3390,7 +3390,7 @@ public partial class bitfinex : Exchange
         string? statusMessage = this.safeString(response, 0);
         if (statusMessage == "error")
         {
-            string feedback = ((this.id + " ") + (response));
+            string feedback = ((this.id + " ") + this.json(response));
             string? message = this.safeString(response, 2, "");
             // same message as in v1
             this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
