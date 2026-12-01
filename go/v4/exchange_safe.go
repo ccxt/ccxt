@@ -1192,6 +1192,56 @@ func (this *BaseExchange) SafeListNSliceDefault(dictionaryOrList any, keys any, 
 	return defaultValue
 }
 
+func isListValue(v any) bool {
+	v = derefScalar(v)
+	if v == nil {
+		return false
+	}
+	switch v.(type) {
+	case []any, [][]any, IOrderBookSide, []map[string]any, ListCache, []string, []bool,
+		[]int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
+		return true
+	default:
+		return false
+	}
+}
+
+func safeOptionalDefault(optionalArgs []any) any {
+	if len(optionalArgs) > 0 {
+		return derefScalar(optionalArgs[0])
+	}
+	return nil
+}
+
+func (this *BaseExchange) SafeList(dictionaryOrList any, key any, optionalArgs ...any) any {
+	defaultValue := safeOptionalDefault(optionalArgs)
+	value := this.SafeValue(dictionaryOrList, key, defaultValue)
+	if isListValue(value) {
+		return value
+	}
+	return defaultValue
+}
+
+func (this *BaseExchange) SafeList2(dictionaryOrList any, key1 any, key2 any, optionalArgs ...any) any {
+	defaultValue := safeOptionalDefault(optionalArgs)
+	if value := this.SafeValue(dictionaryOrList, key1); isListValue(value) {
+		return value
+	}
+	if value2 := this.SafeValue(dictionaryOrList, key2); isListValue(value2) {
+		return value2
+	}
+	return defaultValue
+}
+
+func (this *BaseExchange) SafeListN(dictionaryOrList any, keys any, optionalArgs ...any) any {
+	defaultValue := safeOptionalDefault(optionalArgs)
+	value := this.SafeValueN(dictionaryOrList, keys, defaultValue)
+	if isListValue(value) {
+		return value
+	}
+	return defaultValue
+}
+
 // SafeStringList: the first present key's value, a list read as its elements' strings and any other
 // string or number as a one-element list; nil where no key holds one of those.
 func (this *BaseExchange) SafeStringList(dictionaryOrList any, keys []any) []string {
@@ -1199,7 +1249,7 @@ func (this *BaseExchange) SafeStringList(dictionaryOrList any, keys []any) []str
 	if value == nil {
 		return nil
 	}
-	if IsArray(value) {
+	if isListValue(value) {
 		return joinListValue(value)
 	}
 	if s, ok := SafeStringN([]any{value}, []any{0}, nil).(string); ok {

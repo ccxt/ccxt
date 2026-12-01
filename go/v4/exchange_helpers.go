@@ -584,33 +584,6 @@ func JsonParse(jsonStr2 any) any {
 	return result
 }
 
-func IsArray(v any) bool {
-	v = derefScalar(v)
-	if v == nil {
-		return false
-	}
-	switch v.(type) {
-	case []any, [][]any:
-		return true
-	case IOrderBookSide:
-		// js parity: orderbook sides are Array subclasses, so isArray is true;
-		// GetArrayLength and SafeValue already special-case IOrderBookSide, this
-		// predicate was the missing piece failing every ws orderbook structure
-		// assert in the Go test lane
-		return true
-	case []map[string]any, ListCache:
-		return true
-	case []string, []bool:
-		return true
-	case []int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
-		return true
-	default:
-		return false
-		// kind := reflect.TypeOf(v).Kind()
-		// return kind == reflect.Slice || kind == reflect.Array
-	}
-}
-
 // Helper function to cast any to []any
 func castToSlice(slice any) ([]any, bool) {
 	val := reflect.ValueOf(slice)

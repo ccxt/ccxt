@@ -354,25 +354,6 @@ func (this *BaseExchange) InArray(elem any, list any) bool {
 // 	return false
 // }
 
-func (this *BaseExchange) IsArray(a any) bool {
-	// return reflect.TypeOf(a).Kind() == reflect.Slice
-	switch a.(type) {
-	case []any:
-		return true
-	case []string:
-		return true
-	case []int:
-		return true
-	case []int64:
-		return true
-	case []float64:
-		return true
-	case []map[string]any:
-		return true
-	}
-	return false
-}
-
 func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 	outDict := make(map[string]any)
 	var targetX []any

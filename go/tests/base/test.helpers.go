@@ -832,7 +832,17 @@ func JsonParse(jsonStr2 interface{}) interface{} {
 }
 
 func IsArray(v interface{}) bool {
-	return ccxt.IsArray(v)
+	v = DerefScalar(v)
+	if v == nil {
+		return false
+	}
+	switch v.(type) {
+	case []any, [][]any, ccxt.IOrderBookSide, []map[string]any, ccxt.ListCache, []string, []bool,
+		[]int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
+		return true
+	default:
+		return false
+	}
 }
 
 func Replace(input interface{}, old interface{}, new interface{}) string {

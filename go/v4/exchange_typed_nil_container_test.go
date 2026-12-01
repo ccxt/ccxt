@@ -24,8 +24,8 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 			t.Errorf("%s: GetArg did not answer the default", name)
 		}
 		ex := &BaseExchange{}
-		if ex.IsDictionary(v) || IsArray(v) {
-			t.Errorf("%s: IsDictionary/IsArray = true", name)
+		if ex.IsDictionary(v) || ex.SafeList(map[string]any{"k": v}, "k") != nil {
+			t.Errorf("%s: IsDictionary/SafeList = true", name)
 		}
 		if SafeValue(map[string]any{"k": v}, "k", "def") != "def" {
 			t.Errorf("%s: SafeValue did not answer the default", name)
@@ -55,13 +55,13 @@ func TestEmptyContainerStaysPresent(t *testing.T) {
 	}
 	ex := &BaseExchange{}
 	noMatch := ex.FilterBy([]any{map[string]any{"a": "x"}}, "a", "y")
-	if noMatch == nil || !IsArray(noMatch) || len(noMatch) != 0 {
+	if noMatch == nil || len(noMatch) != 0 {
 		t.Errorf("FilterBy no-match = %#v, want an empty list", noMatch)
 	}
-	if sorted := ex.Sort([]string{}); sorted == nil || !IsArray(sorted) {
+	if sorted := ex.Sort([]string{}); sorted == nil || len(sorted) != 0 {
 		t.Errorf("Sort of an empty list = %#v, want an empty list", sorted)
 	}
-	if orders := ConvertOrderRequestListToArray(nil); orders == nil || !IsArray(orders) {
+	if orders := ConvertOrderRequestListToArray(nil); orders == nil || len(orders) != 0 {
 		t.Errorf("ConvertOrderRequestListToArray(nil) = %#v, want an empty list", orders)
 	}
 }
