@@ -2915,10 +2915,9 @@ class bullish(Exchange, ImplicitAPI):
             if path == 'v1/users/hmac/login':
                 headers['BX-PUBLIC-KEY'] = self.apiKey
             else:
-                token = self.token
-                if (token is None):
+                if (self.token is None) or (self.token == ''):
                     raise AuthenticationError(self.id + ' requires a token, please call signIn() first')
-                headers['Authorization'] = 'Bearer ' + token
+                headers['Authorization'] = 'Bearer ' + self.token
                 # headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             requestHeaders = headers
         if method == 'GET':
@@ -2946,15 +2945,17 @@ class bullish(Exchange, ImplicitAPI):
         #
         token = self.safe_string(response, 'token')
         self.options['authorizer'] = self.safe_string(response, 'authorizer')
-        self.token = token
+        if token is not None:
+            self.token = token
+        else:
+            self.token = ''
         self.options['tokenExpires'] = self.sum(self.milliseconds(), 1000 * 60 * 60 * 24)  # token expires in 24 hours
         return token
 
     def handle_token(self, params: dict = {}) -> str:
         now = self.milliseconds()
-        token = self.token
         tokenExpires = self.safe_integer(self.options, 'tokenExpires')
-        if (token is None) or (tokenExpires is None) or (now > tokenExpires):
+        if (self.token is None) or (self.token == '') or (tokenExpires is None) or (now > tokenExpires):
             return self.sign_in()
         else:
             return self.token

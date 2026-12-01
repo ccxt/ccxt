@@ -552,13 +552,11 @@ class deribit(ccxt.async_support.deribit):
         useDepthEndpoint, paramsUseDepthEndpoint = self.handle_option_bool_and_params(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', False)
         depth, paramsDepth = self.handle_option_string_and_params(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20')
         group, paramsGroup = self.handle_option_string_and_params(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none')
-        descriptor = interval
         if useDepthEndpoint:
-            descriptor = group + '.' + depth + '.' + interval
-        paramsResolved = paramsUseDepthEndpoint
-        if useDepthEndpoint:
-            paramsResolved = paramsGroup
-        orderbook = await self.watch_multiple_wrapper('book', descriptor, symbols, paramsResolved)
+            depthDescriptor = group + '.' + depth + '.' + interval
+            depthOrderbook = await self.watch_multiple_wrapper('book', depthDescriptor, symbols, paramsGroup)
+            return depthOrderbook.limit()
+        orderbook = await self.watch_multiple_wrapper('book', interval, symbols, paramsUseDepthEndpoint)
         return orderbook.limit()
 
     def handle_order_book(self, client: Client, message: dict):
@@ -881,10 +879,13 @@ class deribit(ccxt.async_support.deribit):
                 currentPair = self.safe_list(symbolsArray, i, [])
                 market = self.market(self.safe_string(currentPair, 0))
                 unifiedTf = self.safe_string(currentPair, 1)
-                currentDescriptor = self.safe_string(self.timeframes, unifiedTf, unifiedTf)
+                exchangeTf = self.safe_string(self.timeframes, unifiedTf, unifiedTf)
+                if exchangeTf is not None:
+                    currentDescriptor = exchangeTf
             else:
                 market = self.market(self.safe_string(symbolsArray, i))
-                currentDescriptor = channelDescriptor
+                if channelDescriptor is not None:
+                    currentDescriptor = channelDescriptor
             message = channelName + '.' + self.safe_string(market, 'id', '') + '.' + currentDescriptor
             rawSubscriptions.append(message)
             messageHashes.append(channelName + '|' + self.safe_string(market, 'symbol', '') + '|' + currentDescriptor)

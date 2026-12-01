@@ -1480,6 +1480,8 @@ class PredictionExchange(BaseExchange):
         return await self.eth_rpc(rpcUrl, 'eth_sendRawTransaction', [signed])
 
     async def wait_for_transaction_receipt(self, rpcUrl: Str, txHash: Str, timeout: Int = 60000):
+        if txHash is None:
+            raise ArgumentsRequired(self.id + ' waitForTransactionReceipt() requires a txHash argument')
         start = self.milliseconds()
         while((self.milliseconds() - start) < timeout):
             receipt = await self.eth_rpc(rpcUrl, 'eth_getTransactionReceipt', [txHash])

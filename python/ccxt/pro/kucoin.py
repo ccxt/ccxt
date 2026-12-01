@@ -8,6 +8,7 @@ from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById,
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
@@ -239,6 +240,8 @@ class kucoin(ccxt.async_support.kucoin):
         wsUrl = self.safe_string(self.urls['api']['ws'], 'private')
         if wsUrl is None:
             raise ExchangeError(self.id + ' getUtaUrl() has no private websocket url')
+        if utaToken is None:
+            raise AuthenticationError(self.id + ' getUtaUrl() could not obtain a private websocket token')
         return wsUrl + '?token=' + utaToken
 
     async def authenticate_uta(self) -> Str:

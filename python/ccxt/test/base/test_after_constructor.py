@@ -138,7 +138,7 @@ def helper_test_properties():
     assert (exchange.twofa is None) or (exchange.twofa == ''), 'twofa should be undefined'
     assert (test_shared_methods.exchange_prop(exchange, 'privateKey') is None) or (test_shared_methods.exchange_prop(exchange, 'privateKey') == ''), 'privateKey should be empty string'
     assert (test_shared_methods.exchange_prop(exchange, 'walletAddress') is None) or (test_shared_methods.exchange_prop(exchange, 'walletAddress') == ''), 'walletAddress should be empty string'
-    assert exchange.token is None, 'token should be empty string'
+    assert (exchange.token is None) or (exchange.token == ''), 'token should be empty string'
     required_credentials = {
         'apiKey': True,
         'secret': True,

@@ -1417,7 +1417,8 @@ class dydx(Exchange, ImplicitAPI):
         clientOrderIdString = self.number_to_string(clientOrderId)
         clobPairIdString = self.number_to_string(clobPairId)
         orderFlagsString = self.number_to_string(orderFlags)
-        return self.uuid5(nameSp, self.uuid5(nameSp, address + '-' + self.number_to_string(subAccountNumber)) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString)
+        subAccountString = self.number_to_string(subAccountNumber)
+        return self.uuid5(nameSp, self.uuid5(nameSp, address + '-' + subAccountString) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString)
 
     def fetch_latest_block_height(self, params: dict = {}) -> int:
         response = self.nodeRpcGetAbciInfo(params)
@@ -2389,8 +2390,8 @@ class dydx(Exchange, ImplicitAPI):
         dydxAccount = self.safe_dict(self.options, 'dydxAccount')
         if dydxAccount is not None:
             # return dydxAccount;
-            wallet = self.safe_string(dydxAccount, 'address')
-            if wallet is not None:
+            wallet = self.safe_string(dydxAccount, 'address', '')
+            if wallet != '':
                 return wallet
         raise ArgumentsRequired(self.id + ' getWalletAddress() requires a wallet address. Set `walletAddress` or `dydxAccount` in exchange options.')
 

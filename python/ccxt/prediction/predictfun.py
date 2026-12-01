@@ -3003,6 +3003,8 @@ class predictfun(PredictionExchange, ImplicitAPI):
         # the local is not called jwt: that is the name of a base method, and the regex transpiler
         # rewrites such identifiers into self.jwt, which lands as a broken assignment in python
         walletToken = await self.authenticate()
+        if walletToken is None:
+            raise AuthenticationError(self.id + ' walletEventsTopic() could not obtain a wallet token')
         return 'predictWalletEvents/' + walletToken
 
     async def watch_wallet_events(self, messageHash: str, params: dict = {}) -> object:

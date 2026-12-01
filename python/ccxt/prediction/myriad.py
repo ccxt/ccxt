@@ -982,14 +982,14 @@ class myriad(PredictionExchange, ImplicitAPI):
         if (sideStr == 'buy') and (tokenAddress is not None) and (not skipAllowance):
             await self.ensure_erc20_allowance(rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket)
         skipWaitForReceipt = self.safe_bool(params, 'skipWaitForReceipt', hasPreBroadcastTxHash)
-        txHash = None
         if txHashParam is not None:
-            txHash = txHashParam
-        else:
-            txHash = await self.send_evm_transaction(rpcUrl, self.parse_to_int(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit)
+            if not skipWaitForReceipt:
+                await self.wait_for_transaction_receipt(rpcUrl, txHashParam)
+            return self.parse_trade_tx(txHashParam, quote, outcomeObj, sideStr)
+        sentHash = await self.send_evm_transaction(rpcUrl, self.parse_to_int(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit)
         if not skipWaitForReceipt:
-            await self.wait_for_transaction_receipt(rpcUrl, txHash)
-        return self.parse_trade_tx(txHash, quote, outcomeObj, sideStr)
+            await self.wait_for_transaction_receipt(rpcUrl, sentHash)
+        return self.parse_trade_tx(sentHash, quote, outcomeObj, sideStr)
 
     async def create_market_buy_order_with_cost(self, outcome: str, cost: float, params: dict = {}) -> PredictionOrder:
         """

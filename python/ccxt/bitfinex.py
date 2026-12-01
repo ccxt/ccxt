@@ -2764,7 +2764,7 @@ class bitfinex(Exchange, ImplicitAPI):
         #
         statusMessage = self.safe_string(response, 0)
         if statusMessage == 'error':
-            feedback = self.id + ' ' + response
+            feedback = self.id + ' ' + self.json(response)
             message = self.safe_string(response, 2, '')
             # same message as in v1
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)

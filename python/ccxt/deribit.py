@@ -565,8 +565,11 @@ class deribit(Exchange, ImplicitAPI):
         strike = self.safe_string(optionParts, 2, '')
         optionType = self.safe_string(optionParts, 3, '')
         datetime = self.convert_expire_date(expiry)
+        idDate = self.convert_expire_date_to_market_id_date(expiry)
+        if idDate is None:
+            raise ExchangeError(self.id + ' createExpiredOptionMarket() could not convert the expiry')
         return {
-            'id': baseResolved + '-' + self.convert_expire_date_to_market_id_date(expiry) + ('-' + strike + '-' + optionType),
+            'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
             'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
             'base': baseResolved,
             'quote': quote,
