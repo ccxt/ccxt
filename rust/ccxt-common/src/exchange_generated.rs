@@ -3433,15 +3433,26 @@ pub trait ExchangeBase:
             if (tradeFee.contains_key("rate")) {
                 { let __be_tmp = self.safe_number_k(&tradeFee, "rate", &[]); std::sync::Arc::make_mut(&mut tradeFee).insert("rate".into(), __be_tmp); }
             }
-            let mut entryFees: Value = self.safe_list_k(&entry, "fees", &[Value::from(vec![])]);
-            {
-                                let mut j: i64 = 0;
-                let mut __for_first_97: bool = true;
-                while { if !__for_first_97 { j += 1; } __for_first_97 = false; j < (entryFees.len() as i64) } {
-                { let __be_tmp = self.safe_number(get_value(&entryFees, &Value::Int(j)), Value::Str("cost".into()), &[]); if let Value::Arr(__a) = &mut entryFees { if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(__a).get_mut(j as usize) { std::sync::Arc::make_mut(__d).insert("cost".into(), Value::from(__be_tmp)); } } }
+            let entryFees: Option<crate::value::List> = self.safe_list_k_o(&entry, "fees");
+            let mut numericEntryFees: crate::value::List = std::sync::Arc::new(Vec::new());
+            if (entryFees.is_some()) {
+                {
+                                        let mut j: i64 = 0;
+                    let mut __for_first_97: bool = true;
+                    while { if !__for_first_97 { j += 1; } __for_first_97 = false; j < (entryFees.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+                    let mut entryFee: crate::value::Dict = self.extend_t(Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    }), &[self.safe_dict(&entryFees, Value::Int(j), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})])]);
+                    { let __be_tmp = self.safe_number_k(&entryFee, "cost", &[]); std::sync::Arc::make_mut(&mut entryFee).insert("cost".into(), __be_tmp); }
+                    std::sync::Arc::make_mut(&mut numericEntryFees).push(Value::Dict(entryFee));
+                }
+                }
             }
-            }
-            std::sync::Arc::make_mut(&mut entry).insert("fees".into(), entryFees);
+            std::sync::Arc::make_mut(&mut entry).insert("fees".into(), Value::Arr(numericEntryFees));
             std::sync::Arc::make_mut(&mut entry).insert("fee".into(), Value::Dict(tradeFee));
             std::sync::Arc::make_mut(&mut numericTrades).push(Value::Dict(entry));
         }

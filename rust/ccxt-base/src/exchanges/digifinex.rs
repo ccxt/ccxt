@@ -6042,7 +6042,7 @@ impl Digifinex {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (rows.len() as i64) } {
-            let mut entry: Option<crate::value::Dict> = self.safe_dict_o(&rows, Value::Int(i));
+            let entry: Option<crate::value::Dict> = self.safe_dict_o(&rows, Value::Int(i));
             let mut code: Option<String> = self.safe_currency_code(self.safe_string_k(&entry, "currency", &[]).as_str(), None);
             if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
                 if !(matches!(code.as_deref(), Some(__k) if depositWithdrawFees.contains_key(__k))) {
@@ -6053,7 +6053,7 @@ impl Digifinex {
                     feeStructure.insert("info".into(), Value::from(vec![]));
                     depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeStructure));
                 }
-                let mut depositWithdrawFee: Value = depositWithdrawFees.get(code.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
+                let depositWithdrawFee: Value = depositWithdrawFees.get(code.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
                 let mut depositWithdrawInfo: Value = depositWithdrawFee.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null);
                 if let Value::Arr(__a) = &mut depositWithdrawInfo { std::sync::Arc::make_mut(__a).push(entry.clone().map_or(Value::Null, Value::Dict)); }
                 let networkId: Option<String> = self.safe_string_k_opt(&entry, "chain", &[]);
@@ -6073,12 +6073,22 @@ impl Digifinex {
                 if (networkId.is_some()) {
                     let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
                     if (networkCode.is_some()) {
-                        if let Value::Dict(__rda) = &mut depositWithdrawFee { if let Value::Dict(__rdb) = std::sync::Arc::make_mut(__rda).entry("networks".to_string()).or_insert(Value::Null) { std::sync::Arc::make_mut(__rdb).insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+                        let mut networks: indexmap::IndexMap<String, Value> = ({
+                            let m = indexmap::IndexMap::new();
+                            m
+                        });
+                        networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("withdraw".to_string(), Value::Map(withdrawResult));
         m.insert("deposit".to_string(), Value::Map(depositResult));
     m
-})); } }
+}));
+                        let __ws_arg_51 = self.extend(depositWithdrawFee.as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null), &[Value::Map(networks)]);
+                        depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), self.extend(&depositWithdrawFee, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("networks".to_string(), __ws_arg_51);
+    m
+})]));
                     }
                 }  else {
                     depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), self.extend(depositWithdrawFee, &[Value::Map({
@@ -6178,8 +6188,8 @@ impl Digifinex {
                 m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_51 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.private_swap_post_account_position_margin(&[&__ws_arg_51]).await.unwrap_or_default();
+        let __ws_arg_52 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.private_swap_post_account_position_margin(&[&__ws_arg_52]).await.unwrap_or_default();
         //
         //     {
         //         "code": 0,
@@ -6251,8 +6261,8 @@ impl Digifinex {
         if (since.is_some()) {
             std::sync::Arc::make_mut(&mut requestUntil).insert("start_timestamp".into(), Value::from(since));
         }
-        let __ws_arg_52 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.private_swap_get_account_funding_fee(&[&__ws_arg_52]).await.unwrap_or_default();
+        let __ws_arg_53 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.private_swap_get_account_funding_fee(&[&__ws_arg_53]).await.unwrap_or_default();
         //
         //     {
         //         "code": 0,
@@ -6307,8 +6317,8 @@ impl Digifinex {
                 m.insert("margin_mode".to_string(), Value::from(marginModeResolved));
             m
         });
-        let __ws_arg_53 = self.extend(Value::Map(request), &[&params]);
-        return self.private_swap_post_account_position_mode(&[&__ws_arg_53]).await;
+        let __ws_arg_54 = self.extend(Value::Map(request), &[&params]);
+        return self.private_swap_post_account_position_mode(&[&__ws_arg_54]).await;
         Value::Null
         }).await?))
     }

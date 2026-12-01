@@ -2035,8 +2035,8 @@ impl Hyperliquid {
             });
         }
         let topic: Option<String> = (match __pro_message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let mut info: Value = Value::Null;
         let mut rawBalances: crate::value::List = std::sync::Arc::new(Vec::new());
+        let mut clearinghouseState: Value = Value::Null;
         let mut account: Value = Value::Str("".into());
         let mut timestamp: Option<i64> = None;
         let data: crate::value::Dict = __pro_message.key_dict("data");
@@ -2044,13 +2044,11 @@ impl Hyperliquid {
             let spotState: crate::value::Dict = self.safe_dict_k_t(&data, "spotState");
             rawBalances = self.safe_list_k_t(&spotState, "balances");
             account = Value::Str("spot".into());
-            info = Value::Arr(rawBalances.clone());
         }
         if (topic.as_deref() == Some("clearinghouseState")) {
             account = Value::Str("swap".into());
-            let clearinghouseState: Value = self.safe_dict_k(&data, "clearinghouseState", &[]);
+            clearinghouseState = self.safe_dict_k(&data, "clearinghouseState", &[]);
             std::sync::Arc::make_mut(&mut rawBalances).push(clearinghouseState.clone());
-            info = clearinghouseState.clone();
             timestamp = self.safe_integer_k(&clearinghouseState, "time", &[]).as_i64();
             self.handle_positions(client, message);
         }
@@ -2070,11 +2068,17 @@ impl Hyperliquid {
     m
 })); }
         }
-        { let __bf03d0 = &mut self.balance; let __bf03e1 = std::sync::Arc::make_mut(__bf03d0).entry(crate::runtime::stringify_param(&account)).or_insert(Value::Null); if let Value::Dict(__r05d) = __bf03e1 { std::sync::Arc::make_mut(__r05d).insert("info".to_string(), info); } }
         let mut accountEntry: indexmap::IndexMap<String, Value> = self.balance.get(crate::runtime::stringify_param(&account).as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })).as_map().cloned().unwrap_or_default();
+        if (topic.as_deref() == Some("spotState")) {
+            accountEntry.insert("info".into(), Value::Arr(rawBalances));
+        }  else if (topic.as_deref() == Some("clearinghouseState")) {
+            accountEntry.insert("info".into(), clearinghouseState);
+        }  else {
+            accountEntry.insert("info".into(), Value::Null);
+        }
         accountEntry.insert("timestamp".into(), Value::from(timestamp));
         accountEntry.insert("datetime".into(), self.iso8601(timestamp));
         { let __be_tmp = Value::Dict(self.safe_balance(Value::Map(accountEntry))); { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&account), __be_tmp); } }

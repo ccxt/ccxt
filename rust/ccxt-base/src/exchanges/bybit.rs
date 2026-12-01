@@ -12748,18 +12748,23 @@ impl Bybit {
             let mut __for_first_28: bool = true;
             while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (keys.len() as i64) } {
             let marketId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let mut entry: Value = crate::value::KeyRead::read(&&grouped, &Value::from(marketId));
+            let entry: Value = crate::value::KeyRead::read(&&grouped, &Value::from(marketId));
+            let mut normalizedEntry: Vec<Value> = Vec::new();
             {
                                 let mut j: i64 = 0;
                 let mut __for_first_27: bool = true;
                 while { if !__for_first_27 { j += 1; } __for_first_27 = false; j < (entry.len() as i64) } {
-                let id: Value = self.safe_integer_k(entry.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null), "id", &[]);
-                if let Value::Arr(__a) = &mut entry { if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(__a).get_mut(j as usize) { std::sync::Arc::make_mut(__d).insert("id".into(), Value::from(id)); } }
+                let mut item: crate::value::Dict = self.extend_t(Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                }), &[entry.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null)]);
+                { let __be_tmp = self.safe_integer_k(&item, "id", &[]); std::sync::Arc::make_mut(&mut item).insert("id".into(), __be_tmp); }
+                normalizedEntry.push(Value::Dict(item));
             }
             }
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::Str("contract".into())]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            tiers.insert(symbol, <Self as crate::exchange::DerivedExchange>::parse_market_leverage_tiers(self, self.sort_by(entry, Value::Str("id".into()), &[]), Some(&market)).map_or(Value::Null, Value::Arr));
+            tiers.insert(symbol, <Self as crate::exchange::DerivedExchange>::parse_market_leverage_tiers(self, self.sort_by(Value::from(normalizedEntry), Value::Str("id".into()), &[]), Some(&market)).map_or(Value::Null, Value::Arr));
         }
         }
         return std::sync::Arc::new(tiers);

@@ -1400,11 +1400,11 @@ impl Cex {
         //
         let data: crate::value::Dict = message.key_dict("data");
         let pair: Option<String> = self.safe_string_k_opt(&data, "pair", &[]);
-        let symbol: Option<String> = self.pair_to_symbol(pair.as_deref()).as_str().map(str::to_owned);
-        if (symbol.as_deref() == Some("")) {
+        let symbol: Value = self.pair_to_symbol(pair.as_deref());
+        if (symbol.as_str() == Some("")) {
             return;
         }
-        let messageHash: String = format!("{}{}", "orderbook:", symbol.as_deref().unwrap_or("null"));
+        let messageHash: String = format!("{}{}", "orderbook:", symbol);
         let timestamp: Option<i64> = self.safe_integer2(&data, Value::Str("timestamp_ms".into()), Value::Str("timestamp".into()), &[]).as_i64();
         let incrementalId: Option<i64> = self.safe_integer_k(&data, "id", &[]).as_i64();
         // reset the existing orderbook instead of replacing it: a consumer
@@ -1417,18 +1417,16 @@ impl Cex {
 })]); CacheStore::put(&mut self.orderbooks, &symbol, __cv); }
         }
         let mut orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.lookup(&symbol);
-        let mut snapshot: crate::value::Dict = self.parse_order_book(&data, Value::from(symbol.as_deref()), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into())]);
+        let mut snapshot: crate::value::Dict = self.parse_order_book(&data, symbol.clone(), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into())]);
         std::sync::Arc::make_mut(&mut snapshot).insert("nonce".into(), Value::from(incrementalId));
         orderbook.reset(Value::Dict(snapshot));
-        { let __bf03d0 = &mut self.options;
-            let __bf03e1 = std::sync::Arc::make_mut(__bf03d0).entry("orderbook".to_string()).or_insert(Value::Null);
-            if let Value::Dict(__r05d) = __bf03e1 { std::sync::Arc::make_mut(__r05d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
+        let mut orderbookOptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "orderbook");
+        std::sync::Arc::make_mut(&mut orderbookOptions).insert(crate::runtime::stringify_param(&symbol), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("incrementalId".to_string(), Value::from(incrementalId));
     m
 }));
-            }
-        }
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("orderbook".into(), Value::Dict(orderbookOptions)); }
         client.resolve(Value::from(&orderbook), messageHash.as_str());
 }
 
