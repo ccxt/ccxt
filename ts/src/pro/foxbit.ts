@@ -271,6 +271,9 @@ export default class foxbit extends foxbitRest {
         const options = this.safeDict (this.options, 'watchOrderBook', {});
         const defaultInterval = this.safeInteger (options, 'interval', 100);
         const interval = this.safeInteger (params, 'interval', defaultInterval);
+        if (!this.inArray (interval, [ 100, 250, 500, 1000 ])) {
+            throw new BadRequest (this.id + ' watchOrderBook() interval must be one of 100, 250, 500 or 1000');
+        }
         const channel = 'orderbook-' + this.numberToString (interval);
         const messageHash = 'orderbook:' + market['symbol'];
         const client = this.safeValue (this.clients, this.urls['api']['ws']['public']);
