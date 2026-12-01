@@ -4179,10 +4179,14 @@ class digifinex(Exchange, ImplicitAPI):
                 if networkId is not None:
                     networkCode = self.network_id_to_code(networkId, code)
                     if networkCode is not None:
-                        depositWithdrawFee['networks'][networkCode] = {
+                        networks = {}
+                        networks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult,
                         }
+                        depositWithdrawFees[code] = self.extend(depositWithdrawFee, {
+                            'networks': self.extend(depositWithdrawFee['networks'], networks),
+                        })
                 else:
                     depositWithdrawFees[code] = self.extend(depositWithdrawFee, {
                         'withdraw': withdrawResult,

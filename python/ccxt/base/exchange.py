@@ -4677,10 +4677,14 @@ class BaseExchange(object):
             tradeFee['cost'] = self.safe_number(tradeFee, 'cost')
             if 'rate' in tradeFee:
                 tradeFee['rate'] = self.safe_number(tradeFee, 'rate')
-            entryFees = self.safe_list(entry, 'fees', [])
-            for j in range(0, len(entryFees)):
-                entryFees[j]['cost'] = self.safe_number(entryFees[j], 'cost')
-            entry['fees'] = entryFees
+            entryFees = self.safe_list(entry, 'fees')
+            numericEntryFees = []
+            if entryFees is not None:
+                for j in range(0, len(entryFees)):
+                    entryFee = self.extend({}, self.safe_dict(entryFees, j, {}))
+                    entryFee['cost'] = self.safe_number(entryFee, 'cost')
+                    numericEntryFees.append(entryFee)
+            entry['fees'] = numericEntryFees
             entry['fee'] = tradeFee
             numericTrades.append(entry)
         trades = numericTrades

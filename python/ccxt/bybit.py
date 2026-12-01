@@ -8514,12 +8514,14 @@ classic accounts only/ spot not supported*  fetches information on an order made
         for i in range(0, len(keys)):
             marketId = keys[i]
             entry = grouped[marketId]
+            normalizedEntry = []
             for j in range(0, len(entry)):
-                id = self.safe_integer(entry[j], 'id')
-                entry[j]['id'] = id
+                item = self.extend({}, entry[j])
+                item['id'] = self.safe_integer(item, 'id')
+                normalizedEntry.append(item)
             market = self.safe_market(marketId, None, None, 'contract')
             symbol = self.safe_string(market, 'symbol', '')
-            tiers[symbol] = self.parse_market_leverage_tiers(self.sort_by(entry, 'id'), market)
+            tiers[symbol] = self.parse_market_leverage_tiers(self.sort_by(normalizedEntry, 'id'), market)
         return tiers
 
     def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:

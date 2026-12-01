@@ -1304,8 +1304,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.balance is None:
             self.balance = {}
         topic = self.safe_string(message, 'channel')
-        info = None
         rawBalances = []
+        clearinghouseState = None
         account = ''
         timestamp = None
         data = self.safe_dict(message, 'data', {})
@@ -1313,20 +1313,23 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             spotState = self.safe_dict(data, 'spotState')
             rawBalances = self.safe_list(spotState, 'balances', [])
             account = 'spot'
-            info = rawBalances
         if topic == 'clearinghouseState':
             account = 'swap'
             clearinghouseState = self.safe_dict(data, 'clearinghouseState')
             rawBalances.append(clearinghouseState)
-            info = clearinghouseState
             timestamp = self.safe_integer(clearinghouseState, 'time')
             self.handle_positions(client, message)
         for i in range(0, len(rawBalances)):
             self.parse_ws_balance(self.safe_dict(rawBalances, i, {}), account)
         if not (account in self.balance):
             self.balance[account] = {}
-        self.balance[account]['info'] = info
         accountEntry = self.safe_dict(self.balance, account, {})
+        if topic == 'spotState':
+            accountEntry['info'] = rawBalances
+        elif topic == 'clearinghouseState':
+            accountEntry['info'] = clearinghouseState
+        else:
+            accountEntry['info'] = None
         accountEntry['timestamp'] = timestamp
         accountEntry['datetime'] = self.iso8601(timestamp)
         self.balance[account] = self.safe_balance(accountEntry)

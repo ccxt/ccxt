@@ -988,9 +988,11 @@ class cex(ccxt.async_support.cex):
         snapshot = self.parse_order_book(data, symbol, timestamp, 'bids', 'asks')
         snapshot['nonce'] = incrementalId
         orderbook.reset(snapshot)
-        self.options['orderbook'][symbol] = {
+        orderbookOptions = self.safe_dict(self.options, 'orderbook', {})
+        orderbookOptions[symbol] = {
             'incrementalId': incrementalId,
         }
+        self.options['orderbook'] = orderbookOptions
         client.resolve(orderbook, messageHash)
 
     def pair_to_symbol(self, pair: Str) -> str:

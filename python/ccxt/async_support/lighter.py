@@ -899,14 +899,6 @@ class lighter(Exchange, ImplicitAPI):
         groupingType, paramsGroupingType = self.handle_option_integer_and_params(params, method, 'groupingType', 3)  # default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         orderRequests = self.create_order_request(symbol, type, side, amount, price, paramsGroupingType)
         totalOrderRequests = len(orderRequests)
-        if totalOrderRequests > 1:
-            # the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            # a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            groupOrderExpiry = self.sum(self.milliseconds(), 2419200000)  # 28 days
-            for i in range(0, totalOrderRequests):
-                legExpiry = self.safe_integer(orderRequests[i], 'order_expiry', 0)
-                if legExpiry == -1:
-                    orderRequests[i]['order_expiry'] = groupOrderExpiry
         if totalOrderRequests < 1:
             raise InvalidOrder(self.id + ' createOrder() built no order request')
         order = orderRequests[0]
@@ -918,9 +910,19 @@ class lighter(Exchange, ImplicitAPI):
         if totalOrderRequests < 2:
             txType, txInfo = self.lighter_sign_create_order(signer, order)
         else:
+            # the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            # a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            groupOrderExpiry = self.sum(self.milliseconds(), 2419200000)  # 28 days
+            updatedOrderRequests = []
+            for i in range(0, totalOrderRequests):
+                leg = self.extend({}, self.safe_dict(orderRequests, i, {}))
+                legExpiry = self.safe_integer(leg, 'order_expiry', 0)
+                if legExpiry == -1:
+                    leg['order_expiry'] = groupOrderExpiry
+                updatedOrderRequests.append(leg)
             signingPayload = {
                 'grouping_type': groupingType,
-                'orders': orderRequests,
+                'orders': updatedOrderRequests,
                 'nonce': self.safe_integer(order, 'nonce'),
                 'api_key_index': apiKeyIndex,
                 'account_index': accountIndex,
