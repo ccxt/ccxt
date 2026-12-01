@@ -1935,7 +1935,6 @@ class kucoin extends \ccxt\async\kucoin {
         $orderbook['timestamp'] = $timestamp;
         $orderbook['datetime'] = $this->iso8601($timestamp);
         $change = $this->safe_string($delta, 'change');
-        $changes = $this->safe_dict($delta, 'changes', $delta);
         $storedBids = $orderbook['bids'];
         $storedAsks = $orderbook['asks'];
         if ($change !== null) {
@@ -1954,14 +1953,9 @@ class kucoin extends \ccxt\async\kucoin {
             } else {
                 $storedAsks->storeArray($value);
             }
-        } elseif ($changes !== null) {
-            $bids = $this->safe_list($changes, 'bids', array());
-            $asks = $this->safe_list($changes, 'asks', array());
-            $this->handle_bid_asks($storedBids, $bids);
-            $this->handle_bid_asks($storedAsks, $asks);
         } else {
-            $bids = $this->safe_list_2($delta, 'bids', 'b', array());
-            $asks = $this->safe_list_2($delta, 'asks', 'a', array());
+            $bids = $this->safe_list($this->safe_dict($delta, 'changes', $delta), 'bids', array());
+            $asks = $this->safe_list($this->safe_dict($delta, 'changes', $delta), 'asks', array());
             $this->handle_bid_asks($storedBids, $bids);
             $this->handle_bid_asks($storedAsks, $asks);
         }

@@ -925,7 +925,7 @@ class myriad extends Exchange {
         if (($this->safe_number($parsed, 'price') === null) && ($price !== null)) {
             $parsed['price'] = $price;
         }
-        if (($this->safe_number($parsed, 'amount') === null) && ($amount !== null)) {
+        if ($this->safe_number($parsed, 'amount') === null) {
             $parsed['amount'] = $amount;
         }
         if ($this->safe_string($parsed, 'status') === null) {
@@ -2858,8 +2858,7 @@ class myriad extends Exchange {
             $chartsDict = $this->safe_dict($selectedOutcome, 'price_charts', array());
             $chart = $this->safe_dict($chartsDict, $bucketKey);
         }
-        $pointsList = $this->safe_list($chart, 'prices', $this->safe_list($chart, 'data', $chart));
-        $points = ($pointsList !== null) ? $pointsList : array();
+        $points = $this->safe_list($chart, 'prices', $this->safe_list($chart, 'data', array()));
         $pointsLength = count($points);
         if ($pointsLength === 0) {
             $priceCharts = $this->safe_dict($response, 'price_charts', array());

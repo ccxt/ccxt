@@ -195,7 +195,7 @@ class paradex extends \ccxt\async\paradex {
             if ($pendingLength < 2) {
                 break;
             }
-            $channel = $channels[$pending[0]];
+            $channel = $this->first_unsubscribed_channel($url, $channels);
             $pendingRequest = $this->subscribe_request($channel);
             Async\await($this->send_request($url, $this->deep_extend($pendingRequest, $params), $channel));
         }
@@ -213,6 +213,23 @@ class paradex extends \ccxt\async\paradex {
             'messageHashes' => array( $messageHashes[$index] ),
         );
         return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), array( $channels[$index] ), $subscription));
+    }
+
+    public function first_unsubscribed_channel(string $url, array $channels): string {
+        /**
+         * @ignore
+         * the first of the $channels the $client is not subscribed to
+         * @param {string} $url the websocket $url
+         * @param {string[]} $channels the $channels to look up
+         * @return {string} the channel, an empty string when the $client is subscribed to all of them
+         */
+        $client = $this->client($url);
+        for ($i = 0; $i < count($channels); $i++) {
+            if (!(is_array($client->subscriptions) && array_key_exists($channels[$i] ?? '', $client->subscriptions))) {
+                return $channels[$i];
+            }
+        }
+        return '';
     }
 
     public function unsubscribed_channels(string $url, array $channels): array {
@@ -260,18 +277,19 @@ class paradex extends \ccxt\async\paradex {
     private function do_unsubscribe_channels(string $url, string $topic, array $channels, array $subMessageHashes, array $symbols, $params = array()) {
         /**
          * @ignore
-         * unsubscribes from a list of $channels, one request per channel as the server takes one channel per request, each sent once the previous one is acknowledged, a refused channel does not stop the others
+         * unsubscribes from a list of $channels, one request per $channel as the server takes one $channel per request, each sent once the previous one is acknowledged, a refused $channel does not stop the others
          * @param {string} $url the websocket $url
          * @param {string} $topic the cache the replies clear, see cleanCache
          * @param {string[]} $channels the $channels to unsubscribe from
-         * @param {string[]} $subMessageHashes the message hash the watchers of each channel wait on
-         * @param {string[]} $symbols the unified symbol of each channel, empty for an all-markets channel
+         * @param {string[]} $subMessageHashes the message hash the watchers of each $channel wait on
+         * @param {string[]} $symbols the unified symbol of each $channel, empty for an all-markets $channel
          * @param {array} [$params] extra parameters merged into each unsubscribe request
-         * @return {boolean} true once every channel is unsubscribed
+         * @return {boolean} true once every $channel is unsubscribed
          */
         for ($i = 0; $i < count($channels); $i++) {
+            $channel = $channels[$i];
             try {
-                Async\await($this->unsubscribe_channel_at($url, $topic, $channels, $subMessageHashes, $symbols, $i, $params));
+                Async\await($this->unsubscribe_channel_at($url, $topic, $channel, $subMessageHashes, $symbols, $i, $params));
             } catch (Exception $e) {
                 // a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
                 Async\await($this->unsubscribe_channels_from($url, $topic, $channels, $subMessageHashes, $symbols, $i + 1, $params));
@@ -292,17 +310,18 @@ class paradex extends \ccxt\async\paradex {
          * @param {string} $url the websocket $url
          * @param {string} $topic the cache the replies clear, see cleanCache
          * @param {string[]} $channels the $channels to unsubscribe from
-         * @param {string[]} $subMessageHashes the message hash the watchers of each channel wait on
-         * @param {string[]} $symbols the unified symbol of each channel, empty for an all-markets channel
-         * @param {int} $start the index of the first channel to unsubscribe from
+         * @param {string[]} $subMessageHashes the message hash the watchers of each $channel wait on
+         * @param {string[]} $symbols the unified symbol of each $channel, empty for an all-markets $channel
+         * @param {int} $start the index of the first $channel to unsubscribe from
          * @param {array} [$params] extra parameters merged into each unsubscribe request
          * @return {int} the number of $channels $refused
          */
         $refused = 0;
         for ($i = 0; $i < count($channels); $i++) {
             if ($i >= $start) {
+                $channel = $channels[$i];
                 try {
-                    Async\await($this->unsubscribe_channel_at($url, $topic, $channels, $subMessageHashes, $symbols, $i, $params));
+                    Async\await($this->unsubscribe_channel_at($url, $topic, $channel, $subMessageHashes, $symbols, $i, $params));
                 } catch (Exception $e) {
                     $refused = $refused + 1;
                 }
@@ -311,24 +330,23 @@ class paradex extends \ccxt\async\paradex {
         return $refused;
     }
 
-    public function unsubscribe_channel_at(string $url, string $topic, array $channels, array $subMessageHashes, array $symbols, int $index, $params = array()): PromiseInterface {
-        return Async\async(self::do_unsubscribe_channel_at(...))($url, $topic, $channels, $subMessageHashes, $symbols, $index, $params);
+    public function unsubscribe_channel_at(string $url, string $topic, string $channel, array $subMessageHashes, array $symbols, int $index, $params = array()): PromiseInterface {
+        return Async\async(self::do_unsubscribe_channel_at(...))($url, $topic, $channel, $subMessageHashes, $symbols, $index, $params);
     }
 
-    private function do_unsubscribe_channel_at(string $url, string $topic, array $channels, array $subMessageHashes, array $symbols, int $index, $params = array()) {
+    private function do_unsubscribe_channel_at(string $url, string $topic, string $channel, array $subMessageHashes, array $symbols, int $index, $params = array()) {
         /**
          * @ignore
          * unsubscribes from one $channel of a list, the reply forgets its $subscription and rejects its watchers, the liquidations of a market with its trades
          * @param {string} $url the websocket $url
          * @param {string} $topic the cache the reply clears, see cleanCache
-         * @param {string[]} $channels the $channels of the list
+         * @param {string} $channel the $channel to unsubscribe from
          * @param {string[]} $subMessageHashes the message hash the watchers of each $channel wait on
          * @param {string[]} $symbols the unified $symbol of each $channel, empty for an all-markets $channel
          * @param {int} $index the $index of the $channel to unsubscribe from
          * @param {array} [$params] extra parameters merged into the unsubscribe $request
          * @return {boolean} true once unsubscribed
          */
-        $channel = $channels[$index];
         $symbol = $this->safe_string($symbols, $index);
         $hashes = array( $subMessageHashes[$index] );
         $channelSymbols = array();

@@ -3597,9 +3597,10 @@ class lighter extends Exchange {
         $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsAccountIndex));
         $market = $this->market($symbol);
         $nonce = Async\await($this->fetch_nonce($accountIndex, $apiKeyIndex, $paramsAccountIndex));
+        $usdcCode = 'USDC';
         $signRaw = array(
             'market_index' => $this->parse_to_int($market['id']),
-            'usdc_amount' => $this->parse_to_int(Precise::string_mul($this->pow('10', '6'), $this->currency_to_precision('USDC', $amount))),
+            'usdc_amount' => $this->parse_to_int(Precise::string_mul($this->pow('10', '6'), $this->currency_to_precision($usdcCode, $amount))),
             'direction' => $direction,
             'nonce' => $nonce,
             'api_key_index' => $apiKeyIndex,

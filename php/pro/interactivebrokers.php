@@ -792,32 +792,30 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $duration = $this->parse_timeframe($timeframe) * 1000;
             $candleTimestamp = $this->parse_to_int($timestamp / $duration) * $duration;
             $length = count($stored);
-            $candle = null;
             if ($length > 0) {
-                $lastCandle = $stored[$length - 1];
-                $lastTimestamp = $this->safe_integer($lastCandle, 0, 0);
+                $candle = $stored[$length - 1];
+                $lastTimestamp = $this->safe_integer($candle, 0, 0);
+                if ($lastTimestamp > $candleTimestamp) {
+                    continue;
+                }
                 if ($lastTimestamp === $candleTimestamp) {
-                    $candle = $lastCandle;
-                } elseif ($lastTimestamp > $candleTimestamp) {
+                    $high = $price;
+                    $prevHigh = $this->safe_number($candle, 2);
+                    if (($prevHigh !== null) && ($price !== null) && ($prevHigh > $price)) {
+                        $high = $prevHigh;
+                    }
+                    $low = $price;
+                    $prevLow = $this->safe_number($candle, 3);
+                    if (($prevLow !== null) && ($price !== null) && ($price > $prevLow)) {
+                        $low = $prevLow;
+                    }
+                    $volume = $this->sum($this->safe_number($candle, 5), $size);
+                    $stored->append(array( $candleTimestamp, $this->safe_number($candle, 1), $high, $low, $price, $volume ));
+                    $client->resolve($stored, 'ohlcv::' . $symbol . '::' . $timeframe);
                     continue;
                 }
             }
-            if ($candle === null) {
-                $stored->append(array( $candleTimestamp, $price, $price, $price, $price, $size ));
-            } else {
-                $high = $price;
-                $prevHigh = $this->safe_number($candle, 2);
-                if (($prevHigh !== null) && ($price !== null) && ($prevHigh > $price)) {
-                    $high = $prevHigh;
-                }
-                $low = $price;
-                $prevLow = $this->safe_number($candle, 3);
-                if (($prevLow !== null) && ($price !== null) && ($price > $prevLow)) {
-                    $low = $prevLow;
-                }
-                $volume = $this->sum($this->safe_number($candle, 5), $size);
-                $stored->append(array( $candleTimestamp, $this->safe_number($candle, 1), $high, $low, $price, $volume ));
-            }
+            $stored->append(array( $candleTimestamp, $price, $price, $price, $price, $size ));
             $client->resolve($stored, 'ohlcv::' . $symbol . '::' . $timeframe);
         }
     }

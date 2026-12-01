@@ -6233,7 +6233,7 @@ class bingx extends Exchange {
         }
         $amountString = null;
         if ($market['inverse'] === true) {
-            $amountString = $this->currency_to_precision($market['settle'], $amount);
+            $amountString = $this->currency_to_precision($this->safe_string($market, 'settle'), $amount);
         } else {
             $amountString = $this->amount_to_precision($precisionSymbol, $amount);
         }

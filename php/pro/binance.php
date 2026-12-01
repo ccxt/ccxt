@@ -2370,27 +2370,26 @@ class binance extends \ccxt\async\binance {
         // option lookup would consume callerMethodName, so it is resolved once for both lookups below
         list($methodName, $paramsMethodName) = $this->handle_param_string($params, 'callerMethodName', 'watchTickers');
         list($stock, $paramsStock) = $this->handle_option_bool_and_params($paramsMethodName, $methodName, 'stock', false);
-        $symbolsNormalized = $symbols;
         if ($stock) {
             if ($symbols === null) {
                 throw new ArgumentsRequired($this->id . ' watchTickers() with stock stream requires symbols');
             }
-            $symbolsNormalized = $this->market_symbols($symbols, null, false, false, true);
+            $stockSymbols = $this->market_symbols($symbols, null, false, false, true);
             $stockResult = Async\await($this->watch_stock_market_stream(array( 'price' ), array( 'stock:price' ), $paramsStock));
             if ($this->newUpdates) {
                 return $stockResult;
             }
-            return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
+            return $this->filter_by_array($this->tickers, 'symbol', $stockSymbols);
         }
         list($channelName, $paramsName) = $this->handle_option_string_and_params($paramsStock, $methodName, 'name', 'miniTicker');
         if ($channelName === 'bookTicker') {
             throw new BadRequest($this->id . ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead');
         }
-        $newTickers = Async\await($this->watch_multi_ticker_helper('watchTickers', $channelName, $symbolsNormalized, $paramsName));
+        $newTickers = Async\await($this->watch_multi_ticker_helper('watchTickers', $channelName, $symbols, $paramsName));
         if ($this->newUpdates) {
             return $newTickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
+        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
     }
 
     public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -5946,7 +5945,7 @@ class binance extends \ccxt\async\binance {
                                 $orderFee = $this->extend(array(), $fees[$i]);
                                 if ($insertNewFeeCurrency && $this->safe_string($orderFee, 'currency') === $this->safe_string($tradeFee, 'currency')) {
                                     $feeCost = $this->sum($tradeFee['cost'], $orderFee['cost']);
-                                    $feeCostString = $this->currency_to_precision($tradeFee['currency'], $feeCost);
+                                    $feeCostString = $this->currency_to_precision($this->safe_string($tradeFee, 'currency'), $feeCost);
                                     if ($feeCostString === null) {
                                         $feeCostString = '0';
                                     }
@@ -5962,7 +5961,7 @@ class binance extends \ccxt\async\binance {
                         } elseif ($fee !== null) {
                             if ($this->safe_string($fee, 'currency') === $this->safe_string($tradeFee, 'currency')) {
                                 $feeCost = $this->sum($fee['cost'], $tradeFee['cost']);
-                                $feeCostString = $this->currency_to_precision($tradeFee['currency'], $feeCost);
+                                $feeCostString = $this->currency_to_precision($this->safe_string($tradeFee, 'currency'), $feeCost);
                                 if ($feeCostString === null) {
                                     $feeCostString = '0';
                                 }

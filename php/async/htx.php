@@ -1484,9 +1484,9 @@ class htx extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsValue = $symbols;
+        $symbolsValue = $this->market_symbols($symbols);
         if ($symbols === null) {
-            $symbolsValue = $this->symbols;
+            $symbolsValue = $this->market_symbols($this->symbols);
         }
         if ($symbolsValue === null) {
             throw new ExchangeError($this->id . ' markets not loaded');

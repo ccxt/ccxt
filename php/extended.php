@@ -2381,14 +2381,13 @@ class extended extends Exchange {
          * @return {Position[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
          */
         $this->load_markets();
-        $symbolsList = $symbols;
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchPositionsHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_cursor('fetchPositionsHistory', $symbolsList, $since, $limit, $paramsPaginate, 'cursor', 'cursor', null, 10000);
+            return $this->fetch_paginated_call_cursor('fetchPositionsHistory', $symbols, $since, $limit, $paramsPaginate, 'cursor', 'cursor', null, 10000);
         }
         $request = array();
-        if ($symbolsList !== null) {
-            $marketIds = $this->market_ids($symbolsList);
+        if ($symbols !== null) {
+            $marketIds = $this->market_ids($symbols);
             $request['market'] = $marketIds;
         }
         $response = $this->v1PrivateGetUserPositionsHistory($this->extend($request, $paramsPaginate));
@@ -2430,7 +2429,7 @@ class extended extends Exchange {
             }
             $result[] = $entry;
         }
-        $positions = $this->parse_positions($result, $symbolsList);
+        $positions = $this->parse_positions($result, $symbols);
         return $this->filter_by_since_limit($positions, $since, $limit, 'timestamp');
     }
 

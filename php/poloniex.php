@@ -2148,8 +2148,8 @@ class poloniex extends Exchange {
             } elseif ($marketType !== $marketInnerType) {
                 throw new BadRequest($this->id . ' createOrders() requires all orders to be of the same market type, either spot or swap');
             }
-            $type = $rawOrder['type'];
-            $side = $rawOrder['side'];
+            $type = $this->safe_string($rawOrder, 'type', '');
+            $side = $this->safe_string($rawOrder, 'side', '');
             $amount = $this->safe_number($rawOrder, 'amount');
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());

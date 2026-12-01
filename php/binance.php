@@ -10800,7 +10800,7 @@ class binance extends Exchange {
         if ($networkCode !== null) {
             $request['network'] = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
         }
-        $request['amount'] = $this->currency_to_precision($currency['code'], $amount, $networkCode);
+        $request['amount'] = $this->currency_to_precision($this->safe_string($currency, 'code'), $amount, $networkCode);
         $response = $this->sapiPostCapitalWithdrawApply($this->extend($request, $paramsNetworkCode));
         //     { id: '9a67628b16ba4988ae20d329333f16bc' }
         return $this->parse_transaction($response, $currency);

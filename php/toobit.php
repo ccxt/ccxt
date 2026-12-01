@@ -3062,7 +3062,7 @@ class toobit extends Exchange {
         $request = array(
             'coin' => $currency['id'],
             'address' => $address,
-            'quantity' => $this->currency_to_precision($currency['code'], $amount),
+            'quantity' => $this->currency_to_precision($this->safe_string($currency, 'code'), $amount),
             'chainType' => $this->network_code_to_id($networkCode, $code),
             'clientOrderId' => $this->milliseconds(),
         );

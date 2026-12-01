@@ -1452,8 +1452,10 @@ class kraken extends \ccxt\async\kraken {
                 $trade = $this->safe_dict($allTrades, $i, array());
                 $parsed = $this->parse_ws_trade($trade);
                 $stored->append($parsed);
-                $symbol = $parsed['symbol'];
-                $symbols[$symbol] = true;
+                $symbol = $this->safe_string($parsed, 'symbol');
+                if ($symbol !== null) {
+                    $symbols[$symbol] = true;
+                }
             }
             $name = 'myTrades';
             $client->resolve($this->myTrades, $name);

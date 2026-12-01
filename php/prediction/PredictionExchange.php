@@ -490,7 +490,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return $this->safe_string($outcomeObj, 'outcome');
         }
         $outcomeObjValue = $this->safe_outcome($outcomeIdOrSymbol);
-        return $outcomeObjValue['outcome'];
+        return $this->safe_string($outcomeObjValue, 'outcome');
     }
 
     public function shorten_slug(?string $slug) {

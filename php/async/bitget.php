@@ -4174,10 +4174,9 @@ class bitget extends Exchange {
             $request['productType'] = $productType;
             $response = Async\await($this->publicMixGetV2MixMarketTickers($this->extend($request, $paramsUTA)));
         }
-        $symbolsResolved = $symbols;
+        $symbolsResolved = array();
         if ($isStock && ($symbols === null)) {
             // for returning only tokenized stock symbols
-            $symbolsResolved = array();
             $allSymbols = $this->symbols;
             for ($i = 0; $i < count($allSymbols); $i++) {
                 $symbol = $allSymbols[$i];
@@ -4308,7 +4307,10 @@ class bitget extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_tickers($data, $symbolsResolved);
+        if ($isStock && ($symbols === null)) {
+            return $this->parse_tickers($data, $symbolsResolved);
+        }
+        return $this->parse_tickers($data, $symbols);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {

@@ -4967,19 +4967,19 @@ class BaseExchange {
             $result = $this->extend($cleanStructure, $market);
             // set undefined swap/future/etc
             if ($this->safe_bool($result, 'spot', false)) {
-                if ($result['contract'] === null) {
+                if ($this->safe_bool($result, 'contract') === null) {
                     $result['contract'] = false;
                 }
-                if ($result['swap'] === null) {
+                if ($this->safe_bool($result, 'swap') === null) {
                     $result['swap'] = false;
                 }
-                if ($result['future'] === null) {
+                if ($this->safe_bool($result, 'future') === null) {
                     $result['future'] = false;
                 }
-                if ($result['option'] === null) {
+                if ($this->safe_bool($result, 'option') === null) {
                     $result['option'] = false;
                 }
-                if ($result['index'] === null) {
+                if ($this->safe_bool($result, 'index') === null) {
                     $result['index'] = false;
                 }
             }
@@ -5632,51 +5632,42 @@ class BaseExchange {
     }
 
     public function parsed_fee_and_fees(mixed $container) {
+        $parsedFees = array();
         $fee = $this->safe_dict($container, 'fee');
-        $fees = $this->safe_list($container, 'fees');
         $feeDefined = $fee !== null;
-        $feesDefined = $fees !== null;
+        $feesDefined = $this->safe_list($container, 'fees') !== null;
         // parsing only if at least one of them is defined
-        $shouldParseFees = ($feeDefined || $feesDefined);
-        if ($shouldParseFees) {
+        if ($feeDefined || $feesDefined) {
+            $feeList = array();
             if ($feeDefined) {
                 $fee = $this->parse_fee_numeric($fee);
+                $feeList[] = $fee;
             }
-            if (!$feesDefined) {
-                // just set it directly, no further processing needed.
-                $fees = array( $fee );
-            }
-            // 'fees' were set, so reparse them
-            $reducedFees = $fees;
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            $rawFees = $this->array_concat($this->safe_list($container, 'fees', $feeList), array());
+            $reducedFees = $rawFees;
             if ($this->reduceFees) {
-                $reducedFees = $this->reduce_fees_by_currency($fees);
-            }
-            if ($reducedFees === null) {
-                $reducedFees = array();
+                $reducedFees = $this->reduce_fees_by_currency($rawFees);
             }
             $reducedLength = count($reducedFees);
-            $parsedFees = array();
-            for ($i = 0; $i < $reducedLength; $i++) {
+            for ($i = 0; $i < count($reducedFees); $i++) {
                 $parsedFees[] = $this->parse_fee_numeric($reducedFees[$i]);
+                if ($reducedLength === 1) {
+                    $fee = $this->parse_fee_numeric($reducedFees[$i]);
+                }
             }
-            $fees = $parsedFees;
-            if ($reducedLength === 1) {
-                $fee = $this->parse_fee_numeric($reducedFees[0]);
-            } elseif ($reducedLength === 0) {
+            if ($reducedLength === 0) {
                 $fee = null;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if ($fee === null) {
             $fee = array(
                 'cost' => null,
                 'currency' => null,
             );
         }
-        if ($fees === null) {
-            $fees = array();
-        }
-        return array( $fee, $fees );
+        return array( $this->extend(array(), $fee), $parsedFees );
     }
 
     public function parse_fee_numeric(mixed $fee) {
@@ -6314,7 +6305,7 @@ class BaseExchange {
         for ($i = 0; $i < count($aliasKeys); $i++) {
             $alias = $aliasKeys[$i];
             if (($this->safe_string($aliases, $alias) === $unifiedCode) && (is_array($networkIdsByCodes) && array_key_exists($alias ?? '', $networkIdsByCodes))) {
-                return $networkIdsByCodes[$alias];
+                return $this->safe_string($networkIdsByCodes, $alias);
             }
         }
         // fall back to scanning loaded currencies
@@ -8292,7 +8283,7 @@ class BaseExchange {
 
     public function safe_currency_code(?string $currencyId, ?array $currency = null) {
         $currencyResolved = $this->safe_currency($currencyId, $currency);
-        return $currencyResolved['code'];
+        return $this->safe_string($currencyResolved, 'code');
     }
 
     public function filter_by_symbol_since_limit(mixed $array, ?string $symbol = null, ?int $since = null, ?int $limit = null, $tail = false) {
@@ -8851,36 +8842,29 @@ class BaseExchange {
          * @return {array} objects with withdraw and deposit fees, indexed by $currency $codes
          */
         $depositWithdrawFees = array();
-        $isArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-        $dictResponse = array();
-        $numEntries = 0;
-        if ($isArray) {
-            $responseLength = count($response);
-            $numEntries = $responseLength;
-        } else {
-            $dictResponse = $this->extend(array(), $response);
-        }
-        $keys = is_array($dictResponse) ? array_keys($dictResponse) : array();
-        if (!$isArray) {
-            $keysLength = count($keys);
-            $numEntries = $keysLength;
-        }
-        for ($i = 0; $i < $numEntries; $i++) {
-            $dictionary = null;
-            $currencyId = null;
-            if ($isArray) {
+        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+            for ($i = 0; $i < count($response); $i++) {
                 $dictionary = $response[$i];
+                $currencyId = null;
                 if ($currencyIdKey !== null) {
                     $currencyId = $this->safe_string($dictionary, $currencyIdKey);
                 }
-            } else {
-                $currencyId = $keys[$i];
-                $dictionary = $dictResponse[$currencyId];
+                $currency = $this->safe_currency($currencyId);
+                $code = $this->safe_string($currency, 'code');
+                if (($codes === null) || ($this->in_array($code, $codes))) {
+                    $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($dictionary, $currency);
+                }
             }
+            return $depositWithdrawFees;
+        }
+        $dictResponse = $this->extend(array(), $response);
+        $keys = is_array($dictResponse) ? array_keys($dictResponse) : array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
             $currency = $this->safe_currency($currencyId);
             $code = $this->safe_string($currency, 'code');
             if (($codes === null) || ($this->in_array($code, $codes))) {
-                $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($dictionary, $currency);
+                $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($dictResponse[$currencyId], $currency);
             }
         }
         return $depositWithdrawFees;
@@ -9587,7 +9571,7 @@ class BaseExchange {
         if ($currency === null) {
             throw new ExchangeError($this->id . ' parseConversions() could not resolve currency');
         }
-        $currencyCode = $currency['code'];
+        $currencyCode = $this->safe_string($currency, 'code');
         $fromConversion = $this->filter_by($sorted, 'fromCurrency', $currencyCode);
         $toConversion = $this->filter_by($sorted, 'toCurrency', $currencyCode);
         $both = $this->array_concat($fromConversion, $toConversion);
@@ -9595,9 +9579,6 @@ class BaseExchange {
     }
 
     public function parse_conversion(array $conversion, ?array $fromCurrency = null, ?array $toCurrency = null) {
-        if ($conversion === null) {
-            throw new NotSupported($this->id . ' parseConversion () is not supported yet');
-        }
         throw new NotSupported($this->id . ' parseConversion () is not supported yet');
     }
 

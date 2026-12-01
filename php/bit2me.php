@@ -548,8 +548,10 @@ class bit2me extends Exchange {
             // an operation that is not listed for an asset is not available for it
             $actions = $this->safe_list($assetSettings, 'actions', array());
             $currency = $this->parse_currency($this->extend($asset, array( 'actions' => $actions )));
-            $code = $currency['code'];
-            $result[$code] = $currency;
+            $code = $this->safe_string($currency, 'code');
+            if ($code !== null) {
+                $result[$code] = $currency;
+            }
         }
         return $result;
     }

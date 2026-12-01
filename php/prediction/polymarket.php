@@ -888,7 +888,10 @@ class polymarket extends Exchange {
         // `=== -1` passes through and never matches mb_strpos's false return
         if ((mb_strpos($outcomeSymbol, ':') === false) && ($this->outcome_search_query($outcomeSymbol) === null)) {
             $response = Async\await($this->gammaPublicGetMarkets(array( 'clob_token_ids' => $outcomeSymbol )));
-            $rawMarkets = ($response !== null) ? $response : array();
+            $rawMarkets = array();
+            if ($response !== null) {
+                $rawMarkets = $response;
+            }
             $rawMarketsLength = count($rawMarkets);
             if ($rawMarketsLength > 0) {
                 if ($this->markets === null) {

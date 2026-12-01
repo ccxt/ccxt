@@ -140,11 +140,10 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsRequested = $symbols;
+        $symbolsNormalized = $this->market_symbols($symbols);
         if ($symbols === null) {
-            $symbolsRequested = $this->symbols;
+            $symbolsNormalized = $this->market_symbols($this->symbols);
         }
-        $symbolsNormalized = $this->market_symbols($symbolsRequested);
         $url = $this->get_url($channel, $access);
         $messageHashes = array();
         $args = array();
@@ -2097,7 +2096,7 @@ class okx extends \ccxt\async\okx {
             'instType' => 'ANY',
         );
         $channel = 'positions';
-        $newPositions = null;
+        $newPositions = array();
         if ($symbolsNormalized === null) {
             $arg = array(
                 'channel' => 'positions',
@@ -2114,9 +2113,6 @@ class okx extends \ccxt\async\okx {
             $newPositions = Async\await($this->subscribe_multiple('private', $channel, $symbolsNormalized, $this->extend($request, $params)));
         }
         if ($this->newUpdates) {
-            if ($newPositions === null) {
-                return array();
-            }
             return $newPositions;
         }
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);

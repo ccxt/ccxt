@@ -2781,24 +2781,27 @@ class interactivebrokers extends Exchange {
     }
 
     public function ibkr_snapshot_ready(array $response, array $fieldIds): bool {
-        $numItems = count($response);
-        if ($numItems === 0) {
-            return false;
-        }
         $numFields = count($fieldIds);
-        for ($i = 0; $i < $numItems; $i++) {
-            $found = false;
-            for ($j = 0; $j < $numFields; $j++) {
-                if ($this->safe_string($response[$i], $fieldIds[$j]) !== null) {
-                    $found = true;
-                    break;
-                }
-            }
-            if (!$found) {
+        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+            $numItems = count($response);
+            if ($numItems === 0) {
                 return false;
             }
+            for ($i = 0; $i < $numItems; $i++) {
+                $found = false;
+                for ($j = 0; $j < $numFields; $j++) {
+                    if ($this->safe_string($response[$i], $fieldIds[$j]) !== null) {
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
+        return false;
     }
 
     public function fetch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {

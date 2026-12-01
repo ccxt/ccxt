@@ -145,14 +145,13 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         $marketIds = array();
         $feed = $this->safe_string($subscribe, 'feed', '');
         $messageHashSuffix = '';
-        $symbolsValue = $symbols;
-        for ($i = 0; $i < count($symbolsValue); $i++) {
-            $symbol = $symbolsValue[$i];
+        for ($i = 0; $i < count($symbols); $i++) {
+            $symbol = $symbols[$i];
             $marketIds[] = $this->market_id($symbol);
         }
-        $length = count($symbolsValue);
+        $length = count($symbols);
         if ($length === 1) {
-            $market = $this->market($symbolsValue[0]);
+            $market = $this->market($symbols[0]);
             $marketSymbol = $this->safe_string($market, 'symbol', '');
             $messageHashSuffix = ':' . $marketSymbol;
         }

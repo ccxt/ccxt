@@ -437,9 +437,9 @@ class bittrade extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbolsResolved = $symbols;
+        $symbolsResolved = $this->market_symbols($symbols);
         if ($symbolsResolved === null) {
-            $symbolsResolved = $this->symbols;
+            $symbolsResolved = $this->market_symbols($this->symbols);
         }
         if ($symbolsResolved === null) {
             throw new ExchangeError($this->id . ' markets not loaded');

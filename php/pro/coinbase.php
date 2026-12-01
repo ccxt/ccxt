@@ -365,9 +365,9 @@ class coinbase extends \ccxt\async\coinbase {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsResolved = $symbols;
+        $symbolsResolved = $this->market_symbols($symbols);
         if ($symbols === null) {
-            $symbolsResolved = $this->symbols;
+            $symbolsResolved = $this->market_symbols($this->symbols);
         }
         $name = 'ticker_batch';
         $ticker = Async\await($this->subscribe_multiple($name, false, $symbolsResolved, $params));

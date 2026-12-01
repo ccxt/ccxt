@@ -1539,13 +1539,13 @@ class opinion extends Exchange {
         }
         $parsed = $this->parse_prediction_positions($positions);
         $wantedTokenIds = array();
-        // copy to a plain list so the strict null checks see one shape
-        $outcomesList = ($outcomes === null) ? array() : $outcomes;
-        for ($i = 0; $i < count($outcomesList); $i++) {
-            $outcomeObj = $this->outcome($outcomesList[$i]);
-            $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
-            if ($tokenId !== null) {
-                $wantedTokenIds[$tokenId] = true;
+        if ($outcomes !== null) {
+            for ($i = 0; $i < count($outcomes); $i++) {
+                $outcomeObj = $this->outcome($outcomes[$i]);
+                $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
+                if ($tokenId !== null) {
+                    $wantedTokenIds[$tokenId] = true;
+                }
             }
         }
         $filtered = array();

@@ -1143,12 +1143,12 @@ class gate extends \ccxt\async\gate {
         $parsedTrades = $this->parse_trades($result);
         for ($i = 0; $i < count($parsedTrades); $i++) {
             $trade = $parsedTrades[$i];
-            $symbol = $trade['symbol'];
+            $symbol = $this->safe_string($trade, 'symbol', '');
             $cachedTrades = $this->safe_value($this->trades, $symbol);
             if ($cachedTrades === null) {
                 $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
                 $cachedTrades = new ArrayCache($limit);
-                if ($symbol !== null) {
+                if ($symbol !== '') {
                     $this->trades[$symbol] = $cachedTrades;
                 }
             }

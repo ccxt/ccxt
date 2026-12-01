@@ -2141,11 +2141,12 @@ class predictfun extends Exchange {
          * @param {string} [$params->after] cursor from a previous $response
          * @return {array[]} a list of [$position structures](https://docs.ccxt.com/#/?id=$position-structure)
          */
-        $outcomesLength = 0;
+        $wantedOutcomes = array();
         if ($outcomes !== null) {
-            $outcomesLength = count($outcomes);
             Async\await($this->load_outcomes($outcomes));
+            $wantedOutcomes = $this->to_array($outcomes);
         }
+        $outcomesLength = count($wantedOutcomes);
         $address = $this->safe_string($params, 'address');
         $response = null;
         if ($address !== null) {
@@ -2191,7 +2192,6 @@ class predictfun extends Exchange {
         $parsed = $this->parse_prediction_positions($rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         $wanted = array();
-        $wantedOutcomes = $this->to_array($outcomes);
         for ($i = 0; $i < $outcomesLength; $i++) {
             $outcomeObj = $this->outcome($this->safe_string($wantedOutcomes, $i));
             $wantedId = $this->safe_string($outcomeObj, 'outcomeId', '');

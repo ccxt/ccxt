@@ -358,7 +358,7 @@ class sxbet extends Exchange {
         $outcomeLabels = array( $outcomeOneName, $outcomeTwoName );
         $outcomes = array();
         for ($oi = 0; $oi < count($outcomeLabels); $oi++) {
-            $label = $outcomeLabels[$oi];
+            $label = $this->safe_string($outcomeLabels, $oi);
             $outcomeHandle = $this->slug_to_outcome_symbol($eventSlug, $marketSlug, $label);
             $outcomeSuffix = '';
             if ($oi > 0) {
@@ -579,8 +579,8 @@ class sxbet extends Exchange {
                 continue;
             }
             for ($fi = 0; $fi < count($fields); $fi++) {
-                $field = $fields[$fi];
-                if ($field === null) {
+                $field = $this->safe_string($fields, $fi, '');
+                if ($field === '') {
                     continue;
                 }
                 $fieldLower = strtolower($field);
@@ -1963,12 +1963,12 @@ class sxbet extends Exchange {
         if ($outcomes === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list');
         }
-        $outcomesList = ($outcomes === null) ? array() : $outcomes;
-        $outcomesLength = count($outcomesList);
+        $outcomesList = array();
+        $outcomesLength = count($outcomes);
         $hashesOrder = array();
         $seenHashes = array();
         for ($i = 0; $i < $outcomesLength; $i++) {
-            $outcomeItem = $this->safe_string($outcomesList, $i, '');
+            $outcomeItem = $this->safe_string($outcomes, $i, '');
             Async\await($this->load_outcome($outcomeItem));
             $outcomeObj = $this->outcome($outcomeItem);
             $marketHash = $this->safe_string($outcomeObj['info'], 'marketHash', '');
@@ -1976,6 +1976,7 @@ class sxbet extends Exchange {
                 $seenHashes[$marketHash] = true;
                 $hashesOrder[] = $marketHash;
             }
+            $outcomesList[] = $outcomeItem;
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market
