@@ -6004,12 +6004,14 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 			if networkId != nil {
 				var networkCode *string = this.NetworkIdToCode(networkId, code)
 				if networkCode != nil {
-					if row, ok := depositWithdrawFee["networks"].(map[string]any); ok && (row != nil) {
-						row[*networkCode] = map[string]any{
-							"withdraw": withdrawResult,
-							"deposit":  depositResult,
-						}
+					var networks map[string]any = map[string]any{}
+					networks[*networkCode] = map[string]any{
+						"withdraw": withdrawResult,
+						"deposit":  depositResult,
 					}
+					depositWithdrawFees[*code] = this.Extend(depositWithdrawFee, map[string]any{
+						"networks": this.Extend(depositWithdrawFee["networks"], networks),
+					})
 				}
 			} else {
 				depositWithdrawFees[*code] = this.Extend(depositWithdrawFee, map[string]any{
@@ -6168,14 +6170,14 @@ func (this *Digifinex) ParseMarginModification(data map[string]any, optionalArgs
 	_ = market
 	var marketId *string = this.SafeString(data, "instrument_id")
 	var rawType *int64 = this.SafeInteger(data, "type")
-	var ternaryStr458020 string = "reduce"
+	var ternaryStr458420 string = "reduce"
 	if rawType != nil && *rawType == 1 {
-		ternaryStr458020 = "add"
+		ternaryStr458420 = "add"
 	}
 	return map[string]any{
 		"info":       data,
 		"symbol":     this.SafeSymbol(marketId, market, nil, "swap"),
-		"type":       ternaryStr458020,
+		"type":       ternaryStr458420,
 		"marginMode": "isolated",
 		"amount":     this.SafeNumber(data, "amount"),
 		"total":      nil,

@@ -2162,8 +2162,8 @@ func (this *Hyperliquid) HandleBalance(client ccxt.ClientInterface, message map[
 		this.Balance = map[string]any{}
 	}
 	var topic *string = this.SafeString(message, "channel")
-	var info any = nil
 	var rawBalances []any = []any{}
+	var clearinghouseState any = nil
 	var account string = ""
 	var timestamp *int64 = nil
 	var data, _ = message["data"].(map[string]any)
@@ -2174,33 +2174,35 @@ func (this *Hyperliquid) HandleBalance(client ccxt.ClientInterface, message map[
 			rawBalances = []any{}
 		}
 		account = "spot"
-		info = rawBalances
 	}
 	if topic != nil && *topic == "clearinghouseState" {
 		account = "swap"
-		var clearinghouseState any = this.SafeDict(data, "clearinghouseState")
+		clearinghouseState = this.SafeDict(data, "clearinghouseState")
 		rawBalances = append(rawBalances, clearinghouseState)
-		info = clearinghouseState
 		timestamp = this.SafeInteger(clearinghouseState, "time")
 		this.HandlePositions(client, message)
 	}
 	for i := 0; i < len(rawBalances); i++ {
-		rawBalancesDict143533, _ := rawBalances[i].(map[string]any)
-		if rawBalancesDict143533 == nil {
-			rawBalancesDict143533 = map[string]any{}
+		rawBalancesDict143333, _ := rawBalances[i].(map[string]any)
+		if rawBalancesDict143333 == nil {
+			rawBalancesDict143333 = map[string]any{}
 		}
-		this.ParseWsBalance(rawBalancesDict143533, account)
+		this.ParseWsBalance(rawBalancesDict143333, account)
 	}
 	if _, ok := this.Balance[account]; !ok {
 		this.Balance[account] = map[string]any{}
-	}
-	if entry, ok := this.Balance[account].(map[string]any); ok && (entry != nil) {
-		entry["info"] = info
 	}
 	var accountEntry map[string]any
 	accountEntry, _ = this.Balance[account].(map[string]any)
 	if accountEntry == nil {
 		accountEntry = map[string]any{}
+	}
+	if topic != nil && *topic == "spotState" {
+		accountEntry["info"] = rawBalances
+	} else if topic != nil && *topic == "clearinghouseState" {
+		accountEntry["info"] = clearinghouseState
+	} else {
+		accountEntry["info"] = nil
 	}
 	if timestamp != nil {
 		accountEntry["timestamp"] = *timestamp

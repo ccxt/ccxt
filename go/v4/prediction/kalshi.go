@@ -3334,7 +3334,8 @@ func (this *Kalshi) fetchRawEventByTickerBody(ch chan ccxt.AsyncResult[map[strin
 	response := r.Raw
 	// a typed copy of the event row: the caller-facing dict is never the raw response
 	var fullEvent map[string]any = this.Extend(map[string]any{}, this.SafeDict(response, "event", response))
-	var nestedMarkets []any = ccxt.SafeListTyped(fullEvent, "markets")
+	var nestedMarkets []any
+	nestedMarkets, _ = fullEvent["markets"].([]any)
 	if nestedMarkets == nil {
 		fullEvent["markets"] = this.SafeList(response, "markets", []any{})
 	}

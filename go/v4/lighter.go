@@ -1408,19 +1408,6 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 	groupingType, paramsGroupingType := this.HandleOptionIntegerAndParams(params, method, "groupingType", 3) // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
 	var orderRequests []any = this.CreateOrderRequest(symbol, *typeVar, *side, amount, price, paramsGroupingType)
 	var totalOrderRequests int = len(orderRequests)
-	if totalOrderRequests > 1 {
-		// the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-		// a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-		var groupOrderExpiry int64 = this.Milliseconds() + 2419200000 // 28 days
-		for i := 0; i < totalOrderRequests; i++ {
-			var legExpiry int64 = *this.SafeInteger(orderRequests[i], "order_expiry", 0)
-			if legExpiry == int64(-1) {
-				if row, ok := orderRequests[i].(map[string]any); ok && (row != nil) {
-					row["order_expiry"] = groupOrderExpiry
-				}
-			}
-		}
-	}
 	if totalOrderRequests < 1 {
 		panic(InvalidOrder(this.Id + " createOrder() built no order request"))
 	}
@@ -1440,9 +1427,21 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 		txType = txTypetxInfoVariable[0]
 		txInfo = txTypetxInfoVariable[1]
 	} else {
+		// the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+		// a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+		var groupOrderExpiry int64 = this.Milliseconds() + 2419200000 // 28 days
+		var updatedOrderRequests []any = []any{}
+		for i := 0; i < totalOrderRequests; i++ {
+			var leg map[string]any = this.Extend(map[string]any{}, this.SafeDict(orderRequests, i, map[string]any{}))
+			var legExpiry int64 = *this.SafeInteger(leg, "order_expiry", 0)
+			if legExpiry == int64(-1) {
+				leg["order_expiry"] = groupOrderExpiry
+			}
+			updatedOrderRequests = append(updatedOrderRequests, leg)
+		}
 		var signingPayload map[string]any = map[string]any{
 			"grouping_type": groupingType,
-			"orders":        orderRequests,
+			"orders":        updatedOrderRequests,
 			"nonce":         this.SafeInteger(order, "nonce"),
 			"api_key_index": apiKeyIndex,
 			"account_index": accountIndex,
@@ -1667,12 +1666,12 @@ func (this *Lighter) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs .
 	//     }
 	//
 	var status *string = this.SafeString(response, "status")
-	var ternaryStr113922 string = "error"
+	var ternaryStr114022 string = "error"
 	if status != nil && *status == "200" {
-		ternaryStr113922 = "ok"
+		ternaryStr114022 = "ok"
 	}
 	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
-		"status":  ternaryStr113922,
+		"status":  ternaryStr114022,
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
@@ -1881,7 +1880,7 @@ func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			return this.ParseNumber(this.ParsePrecision(priceDecimals))
 		}()
 		var quoteMultiplier *float64 = this.SafeNumber(market, "quote_multiplier")
-		var literal129125 map[string]any = map[string]any{
+		var literal129225 map[string]any = map[string]any{
 			"id":             id,
 			"symbol":         symbol,
 			"base":           base,
@@ -1931,16 +1930,16 @@ func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			"info":    market,
 		}
 		if typeVar != nil && *typeVar == "swap" {
-			literal129125["linear"] = true
+			literal129225["linear"] = true
 		} else {
-			literal129125["linear"] = nil
+			literal129225["linear"] = nil
 		}
 		if typeVar != nil && *typeVar == "swap" {
-			literal129125["inverse"] = false
+			literal129225["inverse"] = false
 		} else {
-			literal129125["inverse"] = nil
+			literal129225["inverse"] = nil
 		}
-		result = append(result, literal129125)
+		result = append(result, literal129225)
 	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
@@ -2317,14 +2316,14 @@ func (this *Lighter) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	}
 	var tickers []any = this.ArrayConcat(spotTickers, swapTickers)
 
-	var tickersDict164033 map[string]any
+	var tickersDict164133 map[string]any
 	if len(tickers) > 0 {
-		tickersDict164033, _ = tickers[0].(map[string]any)
+		tickersDict164133, _ = tickers[0].(map[string]any)
 	}
-	if tickersDict164033 == nil {
-		tickersDict164033 = map[string]any{}
+	if tickersDict164133 == nil {
+		tickersDict164133 = map[string]any{}
 	}
-	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(tickersDict164033, market)}
+	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(tickersDict164133, market)}
 	return nil
 }
 
@@ -3085,13 +3084,13 @@ func (this *Lighter) ParseAccount(account map[string]any) map[string]any {
 	//     }
 	//
 	var accountType *string = this.SafeString(account, "account_type")
-	var ternaryStr219920 string = "subaccount"
+	var ternaryStr220020 string = "subaccount"
 	if accountType != nil && *accountType == "0" {
-		ternaryStr219920 = "main"
+		ternaryStr220020 = "main"
 	}
 	return map[string]any{
 		"id":   this.SafeString(account, "account_index"),
-		"type": ternaryStr219920,
+		"type": ternaryStr220020,
 		"code": nil,
 		"info": account,
 	}
@@ -3685,11 +3684,11 @@ func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes261619 []any = r1.Value
-		if retRes261619 == nil {
+		var retRes261719 []any = r1.Value
+		if retRes261719 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes261619)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes261719)}
 		}
 		return nil
 	}
@@ -3848,11 +3847,11 @@ func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes271919 []any = r1.Value
-		if retRes271919 == nil {
+		var retRes272019 []any = r1.Value
+		if retRes272019 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes271919)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes272019)}
 		}
 		return nil
 	}
@@ -3965,11 +3964,11 @@ func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes278119 []any = r.Value
-		if retRes278119 == nil {
+		var retRes278219 []any = r.Value
+		if retRes278219 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes278119)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes278219)}
 		}
 		return nil
 	}
@@ -4328,11 +4327,11 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes300919 []any = r1.Value
-		if retRes300919 == nil {
+		var retRes301019 []any = r1.Value
+		if retRes301019 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes300919)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes301019)}
 		}
 		return nil
 	}
@@ -4512,7 +4511,7 @@ func (this *Lighter) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 		takerOrMaker = &takerOrMakerStr
 	}
-	var literal313131 map[string]any = map[string]any{
+	var literal313231 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           this.SafeString(trade, "trade_id"),
 		"timestamp":    timestamp,
@@ -4528,9 +4527,9 @@ func (this *Lighter) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          nil,
 	}
 	if orderId != nil {
-		literal313131["order"] = *orderId
+		literal313231["order"] = *orderId
 	}
-	return this.SafeTrade(literal313131, marketResolved)
+	return this.SafeTrade(literal313231, marketResolved)
 }
 
 /**
@@ -4569,11 +4568,11 @@ func (this *Lighter) setLeverageBody(ch chan AsyncResult[map[string]any], levera
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes316815 map[string]any = r.Value
-	if retRes316815 == nil {
+	var retRes316915 map[string]any = r.Value
+	if retRes316915 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes316815}
+		ch <- AsyncResult[map[string]any]{Value: retRes316915}
 	}
 	return nil
 }
@@ -4614,11 +4613,11 @@ func (this *Lighter) setMarginModeBody(ch chan AsyncResult[map[string]any], marg
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes319115 map[string]any = r.Value
-	if retRes319115 == nil {
+	var retRes319215 map[string]any = r.Value
+	if retRes319215 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes319115}
+		ch <- AsyncResult[map[string]any]{Value: retRes319215}
 	}
 	return nil
 }

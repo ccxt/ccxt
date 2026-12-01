@@ -12328,19 +12328,15 @@ func (this *Bybit) ParseLeverageTiers(response any, optionalArgs ...any) map[str
 	for i := 0; i < len(keys); i++ {
 		var marketId string = keys[i]
 		var entry, _ = grouped[marketId].([]any)
+		var normalizedEntry []any = []any{}
 		for j := 0; j < len(entry); j++ {
-			var id *int64 = this.SafeInteger(entry[j], "id")
-			if row, ok := entry[j].(map[string]any); ok && (row != nil) {
-				if id != nil {
-					row["id"] = *id
-				} else {
-					row["id"] = nil
-				}
-			}
+			var item map[string]any = this.Extend(map[string]any{}, entry[j])
+			item["id"] = this.SafeInteger(item, "id")
+			normalizedEntry = append(normalizedEntry, item)
 		}
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, "contract")
 		var symbol string = *this.SafeString(market, "symbol", "")
-		tiers[symbol] = this.ParseMarketLeverageTiers(this.SortBy(entry, "id"), market)
+		tiers[symbol] = this.ParseMarketLeverageTiers(this.SortBy(normalizedEntry, "id"), market)
 	}
 	return tiers
 }
@@ -12424,11 +12420,11 @@ func (this *Bybit) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory]
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes913819 []any = r1.Value
-		if retRes913819 == nil {
+		var retRes914019 []any = r1.Value
+		if retRes914019 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes913819)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes914019)}
 		}
 		return nil
 	}
