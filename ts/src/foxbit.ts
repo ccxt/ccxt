@@ -905,7 +905,7 @@ export default class foxbit extends Exchange {
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
      * @param {string} [symbol] unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {int} [limit] the maximum number of order structures to retrieve, up to 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -918,7 +918,11 @@ export default class foxbit extends Exchange {
         const canceled = await this.fetchOrdersByStatus ('CANCELED', symbol, since, limit, params);
         const partiallyCanceled = await this.fetchOrdersByStatus ('PARTIALLY_CANCELED', symbol, since, limit, params);
         const orders = this.sortBy (this.arrayConcat (canceled, partiallyCanceled), 'timestamp');
-        return this.filterBySinceLimit (orders, since, limit, 'timestamp', true) as Order[];
+        let pageLimit = limit;
+        if ((limit !== undefined) && (limit > 100)) {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit (orders, since, pageLimit, 'timestamp', true) as Order[];
     }
 
     async fetchOrdersByStatus (status: Str, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
@@ -1481,7 +1485,7 @@ export default class foxbit extends Exchange {
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
      * @param {string} [code] unified currency code
      * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawal structures to retrieve
+     * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
@@ -1490,7 +1494,11 @@ export default class foxbit extends Exchange {
         const deposits = await this.fetchDeposits (code, since, limit, params);
         const allTransactions = this.arrayConcat (withdrawals, deposits);
         const result = this.sortBy (allTransactions, 'timestamp');
-        return this.filterBySinceLimit (result, since, limit, 'timestamp', true) as Transaction[];
+        let pageLimit = limit;
+        if ((limit !== undefined) && (limit > 100)) {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit (result, since, pageLimit, 'timestamp', true) as Transaction[];
     }
 
     /**
