@@ -4318,7 +4318,7 @@ func (this *Coinbaseinternational) authenticateV2Body(ch chan AsyncResult[any], 
 		refreshRatio = *ratio
 	}
 	var tokenRefreshInMilliseconds int64 = this.ParseToInt(float64((*expiresIn * 1000)) * refreshRatio)
-	this.Token = accessToken
+	this.Token = *accessToken
 	if accessToken != nil {
 		this.Options["v2AccessToken"] = *accessToken
 	} else {

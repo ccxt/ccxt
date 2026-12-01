@@ -762,7 +762,7 @@ func (this *BaseExchange) CheckConflictingProxies(proxyAgentSet *string, proxyUr
 func (this *BaseExchange) CheckAddress(optionalArgs ...any) *string {
 	var address *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = address
-	code := GetArg(optionalArgs, 1, nil)
+	var code *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = code
 	var tag *string = GetArgStringPtr(optionalArgs, 2, nil)
 	_ = tag
@@ -779,7 +779,7 @@ func (this *BaseExchange) CheckAddress(optionalArgs ...any) *string {
 		var tagRequiredCurrencies any = this.SafeList(this.Options, "withdrawTagRequiredCurrencies", []any{})
 		if this.InArray(code, tagRequiredCurrencies) {
 			if tag == nil {
-				panic(ArgumentsRequired(Add(this.Id+" withdraw() requires params[\"tag\"] for ", code)))
+				panic(ArgumentsRequired(this.Id + " withdraw() requires params[\"tag\"] for " + *code))
 			}
 		}
 	}

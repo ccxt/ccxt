@@ -1894,7 +1894,7 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 		"value":   orderPayload,
 	}
 	var paramsOmitted any = this.Omit(paramsGoodTillBlockTimeInSeconds, []any{"reduceOnly", "reduce_only", "clientOrderId", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit", "latestBlockHeight", "goodTillBlock", "goodTillBlockTimeInSeconds", "subaccountId"})
-	var walletAddress any = this.GetWalletAddress()
+	var walletAddress string = this.GetWalletAddress()
 	var clobPairId *int64 = this.SafeInteger(marketInfo, "clobPairId", 0)
 	var subaccountIdValue any = 0
 	if subaccountIdOption != nil {
@@ -1919,12 +1919,13 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	var orderId string = this.CreateOrderIdFromParts(walletAddress, subaccountIdValue, clientOrderIdValue, orderFlagValue, clobPairIdValue)
 	return orderId, this.Extend(signingPayload, paramsOmitted)
 }
-func (this *Dydx) CreateOrderIdFromParts(address any, subAccountNumber any, clientOrderId int64, orderFlags any, clobPairId int64) string {
+func (this *Dydx) CreateOrderIdFromParts(address string, subAccountNumber any, clientOrderId int64, orderFlags any, clobPairId int64) string {
 	var nameSp string = *this.SafeString(this.Options, "namespace", "0f9da948-a6fb-4c45-9edc-4685c3f3317d")
 	var clientOrderIdString *string = this.NumberToString(clientOrderId)
 	var clobPairIdString *string = this.NumberToString(clobPairId)
 	var orderFlagsString *string = this.NumberToString(orderFlags)
-	return this.Uuid5(nameSp, this.Uuid5(nameSp, Add(Add(address, "-"), this.NumberToString(subAccountNumber)))+"-"+*clientOrderIdString+"-"+*clobPairIdString+"-"+*orderFlagsString)
+	var subAccountString *string = this.NumberToString(subAccountNumber)
+	return this.Uuid5(nameSp, this.Uuid5(nameSp, address+"-"+*subAccountString)+"-"+*clientOrderIdString+"-"+*clobPairIdString+"-"+*orderFlagsString)
 }
 func (this *Dydx) FetchLatestBlockHeightAsync(optionalArgs ...any) <-chan AsyncResult[*int64] {
 	ch := make(chan AsyncResult[*int64], 1)
@@ -3428,15 +3429,15 @@ func (this *Dydx) Nonce() int64 {
 	}
 	return this.Milliseconds() - *timeDifference
 }
-func (this *Dydx) GetWalletAddress() any {
+func (this *Dydx) GetWalletAddress() string {
 	if this.WalletAddress != "" {
 		return this.WalletAddress
 	}
 	var dydxAccount, _ = this.Options["dydxAccount"].(map[string]any)
 	if dydxAccount != nil {
 		// return dydxAccount;
-		var wallet *string = this.SafeString(dydxAccount, "address")
-		if wallet != nil {
+		var wallet string = *this.SafeString(dydxAccount, "address", "")
+		if wallet != "" {
 			return wallet
 		}
 	}

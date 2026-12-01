@@ -2495,16 +2495,19 @@ func (this *PredictionExchange) sendEvmTransactionBody(ch chan AsyncResult[*stri
 	ch <- AsyncResult[*string]{Value: resolved}
 	return nil
 }
-func (this *PredictionExchange) WaitForTransactionReceiptAsync(rpcUrl any, txHash any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *PredictionExchange) WaitForTransactionReceiptAsync(rpcUrl any, txHash *string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.waitForTransactionReceiptBody(ch, rpcUrl, txHash, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResult[map[string]any], rpcUrl any, txHash any, optionalArgs ...any) any {
+func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResult[map[string]any], rpcUrl any, txHash *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var timeout int64 = GetArgInt64(optionalArgs, 0, 60000)
 	_ = timeout
+	if txHash == nil {
+		panic(ArgumentsRequired(this.Id + " waitForTransactionReceipt() requires a txHash argument"))
+	}
 	var start int64 = this.Milliseconds()
 	for (this.Milliseconds() - start) < timeout {
 
@@ -2529,7 +2532,7 @@ func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResul
 
 		<-this.Sleep(2000)
 	}
-	panic(ExchangeError(Add(Add(this.Id+" transaction ", txHash), " not mined within timeout")))
+	panic(ExchangeError(this.Id + " transaction " + *txHash + " not mined within timeout"))
 }
 
 func (this *PredictionExchange) CallEndpointAsync(endpointName string, args ...any) <-chan AsyncResult[any] {

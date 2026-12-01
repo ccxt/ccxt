@@ -423,17 +423,12 @@ func (this *Kucoin) getUtaUrlBody(ch chan ccxt.AsyncResult[*string]) any {
 	if wsUrl == nil {
 		panic(ccxt.ExchangeError(this.Id + " getUtaUrl() has no private websocket url"))
 	}
-
-	var resolved *string
-	switch resolvedBox := ccxt.Add(*wsUrl+"?token=", utaToken).(type) {
-	case *string:
-		resolved = resolvedBox
-	case string:
-		resolved = &resolvedBox
-	default:
-		_ = resolvedBox
+	if utaToken == nil {
+		panic(ccxt.AuthenticationError(this.Id + " getUtaUrl() could not obtain a private websocket token"))
 	}
-	ch <- ccxt.AsyncResult[*string]{Value: resolved}
+
+	var resolved string = *wsUrl + "?token=" + *utaToken
+	ch <- ccxt.AsyncResult[*string]{Value: &resolved}
 	return nil
 }
 func (this *Kucoin) AuthenticateUtaAsync() <-chan ccxt.AsyncResult[*string] {

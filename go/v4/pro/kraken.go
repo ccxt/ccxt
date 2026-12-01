@@ -1205,14 +1205,14 @@ func (this *Kraken) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ..
 func (this *Kraken) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	limit := ccxt.GetArg(optionalArgs, 0, nil)
+	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var requiredParams map[string]any = map[string]any{}
 	if limit != nil {
 		if this.InArray(limit, []any{10, 25, 100, 500, 1000}) {
-			requiredParams["depth"] = limit // default 10, valid options 10, 25, 100, 500, 1000
+			requiredParams["depth"] = *limit // default 10, valid options 10, 25, 100, 500, 1000
 		} else {
 			panic(ccxt.NotSupported(this.Id + " watchOrderBook accepts limit values of 10, 25, 100, 500 and 1000 only"))
 		}

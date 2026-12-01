@@ -224,12 +224,12 @@ func (this *Krakenfutures) subscribePublicBody(ch chan ccxt.AsyncResult[map[stri
  * @param {object} [params] extra parameters specific to the krakenfutures api
  * @returns {object} data from the websocket stream
  */
-func (this *Krakenfutures) SubscribePrivateAsync(name any, messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Krakenfutures) SubscribePrivateAsync(name string, messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.subscribePrivateBody(ch, name, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) subscribePrivateBody(ch chan ccxt.AsyncResult[any], name any, messageHash string, optionalArgs ...any) any {
+func (this *Krakenfutures) subscribePrivateBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -736,7 +736,7 @@ func (this *Krakenfutures) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order
 		}
 	}
 	verbose, paramsVerbose := this.HandleOptionBoolAndParams(params, "watchOrders", "verbose", false)
-	var name any = "open_orders"
+	var name string = "open_orders"
 	var messageHash string = "orders"
 	if verbose {
 		name = "open_orders_verbose"
@@ -744,7 +744,7 @@ func (this *Krakenfutures) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order
 	}
 	var feed *string = this.SafeString(paramsVerbose, "feed")
 	if feed != nil {
-		name = feed
+		name = *feed
 		messageHash = "orders"
 		if feed != nil && *feed == "open_orders_verbose" {
 			messageHash = "orders:verbose"

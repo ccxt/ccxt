@@ -1602,9 +1602,9 @@ func (this *Coinbase) HandleMessage(client ccxt.ClientInterface, message map[str
 	if typeVar != nil && *typeVar == "error" {
 		var errorMessage *string = this.SafeString(message, "message")
 		// ternary (not ||) so the ast-transpiler emits a value-typed conditional, not a boolean
-		var errorMessageValue any = "unknown error"
+		var errorMessageValue string = "unknown error"
 		if errorMessage != nil {
-			errorMessageValue = errorMessage
+			errorMessageValue = *errorMessage
 		}
 		panic(ccxt.ExchangeError(errorMessageValue))
 	}

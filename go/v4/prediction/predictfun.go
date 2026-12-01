@@ -4080,17 +4080,12 @@ func (this *Predictfun) walletEventsTopicBody(ch chan ccxt.AsyncResult[*string])
 		panic(r.Err)
 	}
 	var walletToken *string = r.Value
-
-	var resolved *string
-	switch resolvedBox := ccxt.Add("predictWalletEvents/", walletToken).(type) {
-	case *string:
-		resolved = resolvedBox
-	case string:
-		resolved = &resolvedBox
-	default:
-		_ = resolvedBox
+	if walletToken == nil {
+		panic(ccxt.AuthenticationError(this.Id + " walletEventsTopic() could not obtain a wallet token"))
 	}
-	ch <- ccxt.AsyncResult[*string]{Value: resolved}
+
+	var resolved string = "predictWalletEvents/" + *walletToken
+	ch <- ccxt.AsyncResult[*string]{Value: &resolved}
 	return nil
 }
 
@@ -4584,7 +4579,7 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 	} else {
 		label = nil
 	}
-	var literal365715 map[string]any = map[string]any{
+	var literal366015 map[string]any = map[string]any{
 		"outcome":   nil,
 		"outcomeId": nil,
 		"market":    nil,
@@ -4593,9 +4588,9 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 		"info":      details,
 	}
 	if eventHandle != nil {
-		literal365715["event"] = *eventHandle
+		literal366015["event"] = *eventHandle
 	}
-	return literal365715
+	return literal366015
 }
 
 /**
@@ -4687,7 +4682,7 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		remaining = ccxt.Precise.StringSub(amount, filled)
 	}
 	var timestamp *int64 = this.SafeInteger(event, "timestamp")
-	var literal374441 map[string]any = map[string]any{
+	var literal374741 map[string]any = map[string]any{
 		"id":                  this.SafeString2(event, "orderHash", "orderId"),
 		"clientOrderId":       nil,
 		"timestamp":           timestamp,
@@ -4716,12 +4711,12 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		"info":                event,
 	}
 	if status != nil {
-		literal374441["status"] = *status
+		literal374741["status"] = *status
 	}
 	if side != nil {
-		literal374441["side"] = *side
+		literal374741["side"] = *side
 	}
-	return this.SafePredictionOrder(literal374441)
+	return this.SafePredictionOrder(literal374741)
 }
 
 /**
@@ -4973,16 +4968,16 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 		bodyValue = &jsonText
 	}
 	var headersExtended map[string]any = this.Extend(map[string]any{}, authHeaders)
-	var literal399015 map[string]any = map[string]any{
+	var literal399315 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersExtended,
 	}
 	if bodyValue != nil {
-		literal399015["body"] = *bodyValue
+		literal399315["body"] = *bodyValue
 	}
-	return literal399015
+	return literal399315
 }
 
 func NewPredictfun(userConfig map[string]any) *Predictfun {

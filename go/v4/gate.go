@@ -7473,12 +7473,12 @@ func (this *Gate) FetchOrderRequest(id string, optionalArgs ...any) (map[string]
 	var trigger *bool = this.SafeBoolN(params, []any{"trigger", "is_stop_order", "stop"}, false)
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"is_stop_order", "stop", "trigger"})
 	var clientOrderIdRaw *string = this.SafeString2(paramsOmitted, "text", "clientOrderId")
-	var orderId any = id
+	var orderId string = id
 	if clientOrderIdRaw != nil {
 		if !strings.HasPrefix(*clientOrderIdRaw, "t") {
 			orderId = "t-" + *clientOrderIdRaw
 		} else {
-			orderId = clientOrderIdRaw
+			orderId = *clientOrderIdRaw
 		}
 	}
 	var paramsOrder map[string]any

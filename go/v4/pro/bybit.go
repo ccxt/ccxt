@@ -1331,7 +1331,7 @@ func (this *Bybit) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ...
 func (this *Bybit) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	limit := ccxt.GetArg(optionalArgs, 0, nil)
+	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
@@ -1572,13 +1572,13 @@ func (this *Bybit) HandleOrderBook(client ccxt.ClientInterface, message map[stri
 		marketType = "spot"
 	}
 	var market map[string]any = this.SafeMarket(marketId, nil, nil, marketType)
-	var symbol *string = this.SafeString(market, "symbol", "")
+	var symbol string = *this.SafeString(market, "symbol", "")
 	var timestamp *int64 = this.SafeInteger(message, "ts")
-	if !(this.Orderbooks[*symbol] != nil) {
-		this.Orderbooks[*symbol] = this.OrderBook()
+	if !(this.Orderbooks[symbol] != nil) {
+		this.Orderbooks[symbol] = this.OrderBook()
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
-	orderbook.SetSymbol(symbol)
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
+	orderbook.SetSymbol(&symbol)
 	if isSnapshot {
 		var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "b", "a")
 		orderbook.Reset(snapshot)
@@ -1598,17 +1598,15 @@ func (this *Bybit) HandleOrderBook(client ccxt.ClientInterface, message map[stri
 		orderbook.SetTimestamp(timestamp)
 		orderbook.SetDatetime(this.Iso8601(timestamp))
 	}
-	var messageHash string = "orderbook" + ":" + *symbol
-	this.Orderbooks[*symbol] = orderbook
+	var messageHash string = "orderbook" + ":" + symbol
+	this.Orderbooks[symbol] = orderbook
 	client.Resolve(orderbook, messageHash)
 	if limit != nil && *limit == "1" {
-		var bidask map[string]any = this.ParseWsBidAsk(this.Orderbooks[*symbol].ToMap(), market)
+		var bidask map[string]any = this.ParseWsBidAsk(this.Orderbooks[symbol].ToMap(), market)
 		var newBidsAsks map[string]any = map[string]any{}
-		if symbol != nil {
-			newBidsAsks[*symbol] = bidask
-		}
-		this.Bidsasks[*symbol] = ccxt.TickerFromMap(bidask)
-		client.Resolve(newBidsAsks, "bidask:"+*symbol)
+		newBidsAsks[symbol] = bidask
+		this.Bidsasks[symbol] = ccxt.TickerFromMap(bidask)
+		client.Resolve(newBidsAsks, "bidask:"+symbol)
 	}
 }
 func (this *Bybit) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {

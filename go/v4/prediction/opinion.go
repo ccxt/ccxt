@@ -2434,16 +2434,8 @@ func (this *Opinion) loadApiKeyBody(ch chan ccxt.AsyncResult[*string]) any {
 	var hasDirectApiKey bool = !this.IsEmptyString(this.ApiKey)
 	if hasDirectApiKey {
 
-		var resolved *string
-		switch resolvedBox := any(this.ApiKey).(type) {
-		case *string:
-			resolved = resolvedBox
-		case string:
-			resolved = &resolvedBox
-		default:
-			_ = resolvedBox
-		}
-		ch <- ccxt.AsyncResult[*string]{Value: resolved}
+		var resolved string = this.ApiKey
+		ch <- ccxt.AsyncResult[*string]{Value: &resolved}
 		return nil
 	}
 	var optionsKey *string = this.SafeString(this.Options, "apiKey")

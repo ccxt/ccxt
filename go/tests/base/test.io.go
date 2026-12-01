@@ -18,10 +18,10 @@ func TestIo() {
 	// upper tmp dir
 	var tempDir any = exchange.GetTempDir()
 	assert((tempDir != nil) && (tempDir != ""), "temp dir should not be empty")
-	var filePath any = ccxt.Add(tempDir, fileName) // '../../../../../../../../../../../../tmp/' + fileName;
+	var filePath any = Add(tempDir, fileName) // '../../../../../../../../../../../../tmp/' + fileName;
 	var fileContent string = "hello world"
-	assert(exchange.WriteFile(filePath, fileContent), ccxt.Add("can not write file ", filePath))
-	assert(exchange.ExistsFile(filePath), ccxt.Add("file does not exist: ", filePath))
+	assert(exchange.WriteFile(filePath, fileContent), Add("can not write file ", filePath))
+	assert(exchange.ExistsFile(filePath), Add("file does not exist: ", filePath))
 	var readContent any = exchange.ReadFile(filePath)
-	assert(ccxt.IsEqual(readContent, fileContent), ccxt.Add("file content mismatch. Expected: "+fileContent+", got: ", readContent))
+	assert(ccxt.IsEqual(readContent, fileContent), Add("file content mismatch. Expected: "+fileContent+", got: ", readContent))
 }

@@ -1593,26 +1593,33 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		}
 	}
 	var skipWaitForReceipt *bool = this.SafeBool(params, "skipWaitForReceipt", hasPreBroadcastTxHash)
-	var txHash any = nil
 	if txHashParam != nil {
-		txHash = txHashParam
-	} else {
+		if !(skipWaitForReceipt != nil && *skipWaitForReceipt) {
 
-		r3 := <-this.SendEvmTransactionAsync(rpcUrl, this.ParseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit)
-		if r3.Err != nil {
-			panic(r3.Err)
+			r3 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHashParam)
+			if r3.Err != nil {
+				panic(r3.Err)
+			}
 		}
-		txHash = r3.Value
+
+		ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParseTradeTx(txHashParam, quote, outcomeObj, sideStr))}
+		return nil
 	}
+
+	r4 := <-this.SendEvmTransactionAsync(rpcUrl, this.ParseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit)
+	if r4.Err != nil {
+		panic(r4.Err)
+	}
+	var sentHash *string = r4.Value
 	if !(skipWaitForReceipt != nil && *skipWaitForReceipt) {
 
-		r4 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHash)
-		if r4.Err != nil {
-			panic(r4.Err)
+		r5 := <-this.WaitForTransactionReceiptAsync(rpcUrl, sentHash)
+		if r5.Err != nil {
+			panic(r5.Err)
 		}
 	}
 
-	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParseTradeTx(txHash, quote, outcomeObj, sideStr))}
+	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParseTradeTx(sentHash, quote, outcomeObj, sideStr))}
 	return nil
 }
 
@@ -1918,9 +1925,9 @@ func (this *Myriad) ParsePredictionOrder(order map[string]any, optionalArgs ...a
 		outcomeObj = this.SafeOutcome(composite, market)
 		outcome = this.SafeString(outcomeObj, "outcome")
 	}
-	var ternaryStr133820 string = "limit"
+	var ternaryStr133920 string = "limit"
 	if isMarketTif {
-		ternaryStr133820 = "market"
+		ternaryStr133920 = "market"
 	}
 	return this.SafePredictionOrder(map[string]any{
 		"id":                 orderHash,
@@ -1933,7 +1940,7 @@ func (this *Myriad) ParsePredictionOrder(order map[string]any, optionalArgs ...a
 		"outcomeId":          this.SafeString2(outcomeObj, "outcomeId", "id"),
 		"label":              this.SafeString(outcomeObj, "label"),
 		"market":             this.SafeString(outcomeObj, "market"),
-		"type":               ternaryStr133820,
+		"type":               ternaryStr133920,
 		"timeInForce":        tif,
 		"postOnly":           (tif != nil && *tif == "PO"),
 		"side":               side,
@@ -2579,11 +2586,11 @@ func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes177519 []any = ccxt.PredictionOrdersToList(r1.Value)
-		if retRes177519 == nil {
+		var retRes177619 []any = ccxt.PredictionOrdersToList(r1.Value)
+		if retRes177619 == nil {
 			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 		} else {
-			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes177519)}
+			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes177619)}
 		}
 		return nil
 	}
@@ -2677,11 +2684,11 @@ func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes183615 []any = ccxt.PredictionOrdersToList(r.Value)
-	if retRes183615 == nil {
+	var retRes183715 []any = ccxt.PredictionOrdersToList(r.Value)
+	if retRes183715 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes183615)}
+		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes183715)}
 	}
 	return nil
 }
@@ -2721,11 +2728,11 @@ func (this *Myriad) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes185415 []any = ccxt.PredictionOrdersToList(r.Value)
-	if retRes185415 == nil {
+	var retRes185515 []any = ccxt.PredictionOrdersToList(r.Value)
+	if retRes185515 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes185415)}
+		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes185515)}
 	}
 	return nil
 }
@@ -2765,11 +2772,11 @@ func (this *Myriad) fetchCanceledOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes187215 []any = ccxt.PredictionOrdersToList(r.Value)
-	if retRes187215 == nil {
+	var retRes187315 []any = ccxt.PredictionOrdersToList(r.Value)
+	if retRes187315 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes187215)}
+		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes187315)}
 	}
 	return nil
 }
@@ -2953,7 +2960,7 @@ func (this *Myriad) FromWeiWithDecimals(hexValue any, decimals *int64) any {
 	}
 	return ccxt.Precise.StringDiv(decimalString, scale)
 }
-func (this *Myriad) ParseTradeTx(txHash any, quote any, market map[string]any, side string) map[string]any {
+func (this *Myriad) ParseTradeTx(txHash *string, quote any, market map[string]any, side string) map[string]any {
 	return this.SafePredictionOrder(map[string]any{
 		"id":            txHash,
 		"clientOrderId": nil,
@@ -2987,7 +2994,7 @@ func (this *Myriad) ParseMarketToEvent(raw any, market any) map[string]any {
 	var slug *string = this.SafeString(raw, "slug", this.SafeString(raw, "id"))
 	var state string = *this.SafeString(raw, "state", "open")
 	var endDate *string = this.SafeString(raw, "expiresAt")
-	var literal203915 map[string]any = map[string]any{
+	var literal204015 map[string]any = map[string]any{
 		"id":               this.SafeString(market, "id", ""),
 		"slug":             slug,
 		"event":            this.SafeString(market, "market", ""),
@@ -3010,11 +3017,11 @@ func (this *Myriad) ParseMarketToEvent(raw any, market any) map[string]any {
 		"info":             raw,
 	}
 	if endDate != nil {
-		literal203915["end"] = this.Parse8601(endDate)
+		literal204015["end"] = this.Parse8601(endDate)
 	} else {
-		literal203915["end"] = nil
+		literal204015["end"] = nil
 	}
-	return literal203915
+	return literal204015
 }
 
 /**
@@ -4349,7 +4356,7 @@ func (this *Myriad) ParseEvent(rawEvent map[string]any) map[string]any {
 		marketsList = append(marketsList, this.ParseMyriadMarket(rawMarket, questionSlug))
 	}
 	var endDate *string = this.SafeString(rawEvent, "expiresAt", this.SafeString(rawEvent, "endDate"))
-	var literal313638 map[string]any = map[string]any{
+	var literal313738 map[string]any = map[string]any{
 		"id":               this.SafeString(rawEvent, "id"),
 		"slug":             questionSlug,
 		"title":            this.SafeString(rawEvent, "title"),
@@ -4371,16 +4378,16 @@ func (this *Myriad) ParseEvent(rawEvent map[string]any) map[string]any {
 		"info":             rawEvent,
 	}
 	if (questionSlug != nil) && (questionSlug == nil || *questionSlug != "") {
-		literal313638["event"] = this.ShortenSlug(questionSlug)
+		literal313738["event"] = this.ShortenSlug(questionSlug)
 	} else {
-		literal313638["event"] = nil
+		literal313738["event"] = nil
 	}
 	if (endDate != nil) && (endDate == nil || *endDate != "") {
-		literal313638["end"] = this.Parse8601(endDate)
+		literal313738["end"] = this.Parse8601(endDate)
 	} else {
-		literal313638["end"] = nil
+		literal313738["end"] = nil
 	}
-	return this.Extend(rawEvent, literal313638)
+	return this.Extend(rawEvent, literal313738)
 }
 func (this *Myriad) RequestId(url *string) int64 {
 	var existing any = this.SafeValue(this.Options, "requestId")
@@ -5262,9 +5269,9 @@ func (this *Myriad) HandleOrder(client ccxt.ClientInterface, data map[string]any
 	var tif *string = this.SafeStringUpper(data, "timeInForce")
 	var isMarketTif bool = (tif != nil && *tif == "FOK") || (tif != nil && *tif == "FAK")
 	var timestamp *int64 = this.Parse8601(this.SafeString2(data, "updatedAt", "createdAt"))
-	var ternaryStr371720 string = "limit"
+	var ternaryStr371820 string = "limit"
 	if isMarketTif {
-		ternaryStr371720 = "market"
+		ternaryStr371820 = "market"
 	}
 	var parsed map[string]any = this.SafePredictionOrder(map[string]any{
 		"id":            this.SafeString(data, "orderHash"),
@@ -5276,7 +5283,7 @@ func (this *Myriad) HandleOrder(client ccxt.ClientInterface, data map[string]any
 		"outcomeId":     this.SafeString2(outcomeObj, "outcomeId", "id"),
 		"label":         this.SafeString(outcomeObj, "label"),
 		"market":        this.SafeString(outcomeObj, "market"),
-		"type":          ternaryStr371720,
+		"type":          ternaryStr371820,
 		"timeInForce":   tif,
 		"side":          this.SafeStringLower(data, "side"),
 		"price":         price,
@@ -5582,16 +5589,16 @@ func (this *Myriad) Sign(path string, optionalArgs ...any) map[string]any {
 		headersKey[headerKey] = this.ApiKey
 		headersValue = this.Extend(headersValue, headersKey)
 	}
-	var literal392015 map[string]any = map[string]any{
+	var literal392115 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersValue,
 	}
 	if bodyValue != nil {
-		literal392015["body"] = *bodyValue
+		literal392115["body"] = *bodyValue
 	}
-	return literal392015
+	return literal392115
 }
 
 func NewMyriad(userConfig map[string]any) *Myriad {

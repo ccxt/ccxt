@@ -4290,11 +4290,10 @@ func (this *Bullish) Sign(path string, optionalArgs ...any) map[string]any {
 		if path == "v1/users/hmac/login" {
 			headers["BX-PUBLIC-KEY"] = this.ApiKey
 		} else {
-			var token any = this.Token
-			if token == nil {
+			if this.Token == "" {
 				panic(AuthenticationError(this.Id + " requires a token, please call signIn() first"))
 			}
-			headers["Authorization"] = Add("Bearer ", token)
+			headers["Authorization"] = "Bearer " + this.Token
 		}
 		requestHeaders = headers
 	}
@@ -4304,16 +4303,16 @@ func (this *Bullish) Sign(path string, optionalArgs ...any) map[string]any {
 			url += "?" + query
 		}
 	}
-	var literal306915 map[string]any = map[string]any{
+	var literal306815 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal306915["body"] = *requestBody
+		literal306815["body"] = *requestBody
 	}
-	return literal306915
+	return literal306815
 }
 
 /**
@@ -4353,7 +4352,11 @@ func (this *Bullish) signInBody(ch chan AsyncResult[any], optionalArgs ...any) a
 	} else {
 		this.Options["authorizer"] = nil
 	}
-	this.Token = token
+	if token != nil {
+		this.Token = *token
+	} else {
+		this.Token = ""
+	}
 	this.Options["tokenExpires"] = this.Milliseconds() + (1000*60)*60*24 // token expires in 24 hours
 
 	ch <- AsyncResult[any]{Value: token}
@@ -4370,9 +4373,8 @@ func (this *Bullish) handleTokenBody(ch chan AsyncResult[*string], optionalArgs 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var now int64 = this.Milliseconds()
-	var token any = this.Token
 	var tokenExpires *int64 = this.SafeInteger(this.Options, "tokenExpires")
-	if (token == nil) || (tokenExpires == nil) || (now > *tokenExpires) {
+	if (this.Token == "") || (tokenExpires == nil) || (now > *tokenExpires) {
 
 		r := <-this.SignInAsync()
 		if r.Err != nil {
@@ -4391,16 +4393,8 @@ func (this *Bullish) handleTokenBody(ch chan AsyncResult[*string], optionalArgs 
 		return nil
 	} else {
 
-		var resolved1 *string
-		switch resolved1Box := any(this.Token).(type) {
-		case *string:
-			resolved1 = resolved1Box
-		case string:
-			resolved1 = &resolved1Box
-		default:
-			_ = resolved1Box
-		}
-		ch <- AsyncResult[*string]{Value: resolved1}
+		var resolved1 string = this.Token
+		ch <- AsyncResult[*string]{Value: &resolved1}
 		return nil
 	}
 }

@@ -835,20 +835,24 @@ func (this *Deribit) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
 	useDepthEndpoint, paramsUseDepthEndpoint := this.HandleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false)
 	depth, paramsDepth := this.HandleOptionStringAndParams(paramsUseDepthEndpoint, "watchOrderBookForSymbols", "depth", "20")
 	group, paramsGroup := this.HandleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none")
-	var descriptor any = interval
 	if useDepthEndpoint {
-		descriptor = *group + "." + *depth + "." + *interval
-	}
-	var paramsResolved any = paramsUseDepthEndpoint
-	if useDepthEndpoint {
-		paramsResolved = paramsGroup
+		var depthDescriptor string = *group + "." + *depth + "." + *interval
+
+		r1 := <-this.WatchMultipleWrapperAsync("book", &depthDescriptor, symbols, paramsGroup)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		depthOrderbook := r1.Value
+
+		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: depthOrderbook.(ccxt.OrderBookInterface).Limit()}
+		return nil
 	}
 
-	r1 := <-this.WatchMultipleWrapperAsync("book", descriptor, symbols, paramsResolved)
-	if r1.Err != nil {
-		panic(r1.Err)
+	r2 := <-this.WatchMultipleWrapperAsync("book", interval, symbols, paramsUseDepthEndpoint)
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	var orderbook ccxt.OrderBookInterface = r1.Value.(ccxt.OrderBookInterface)
+	var orderbook ccxt.OrderBookInterface = r2.Value.(ccxt.OrderBookInterface)
 
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 	return nil
@@ -1301,12 +1305,12 @@ func (this *Deribit) ParseWsOHLCV(ohlcv any, optionalArgs ...any) ccxt.OHLCV {
 	_ = market
 	return ccxt.OHLCVFromList([]any{this.SafeInteger(ohlcv, "tick"), this.SafeNumber(ohlcv, "open"), this.SafeNumber(ohlcv, "high"), this.SafeNumber(ohlcv, "low"), this.SafeNumber(ohlcv, "close"), this.SafeNumber(ohlcv, "volume")})
 }
-func (this *Deribit) WatchMultipleWrapperAsync(channelName string, channelDescriptor any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Deribit) WatchMultipleWrapperAsync(channelName string, channelDescriptor *string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchMultipleWrapperBody(ch, channelName, channelDescriptor, optionalArgs...)
 	return ch
 }
-func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], channelName string, channelDescriptor any, optionalArgs ...any) any {
+func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], channelName string, channelDescriptor *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	symbolsArray := ccxt.GetArg(optionalArgs, 0, nil)
@@ -1339,19 +1343,24 @@ func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], cha
 			panic(ccxt.ArgumentsRequired(this.Id + " watchMultipleWrapper() symbolsArray is required"))
 		}
 		var market map[string]any = nil
-		var currentDescriptor any = ""
+		var currentDescriptor string = ""
 		if isOHLCV {
 			var currentPair []any = ccxt.SafeListTyped(symbolsArray, i)
 			market = this.Market(this.SafeString(currentPair, 0))
 			var unifiedTf *string = this.SafeString(currentPair, 1)
-			currentDescriptor = this.SafeString(this.Timeframes, unifiedTf, unifiedTf)
+			var exchangeTf *string = this.SafeString(this.Timeframes, unifiedTf, unifiedTf)
+			if exchangeTf != nil {
+				currentDescriptor = *exchangeTf
+			}
 		} else {
 			market = this.Market(this.SafeString(symbolsArray, i))
-			currentDescriptor = channelDescriptor
+			if channelDescriptor != nil {
+				currentDescriptor = *channelDescriptor
+			}
 		}
-		var message *string = ccxt.SafeStringPtr(ccxt.Add(channelName+"."+*this.SafeString(market, "id", "")+".", currentDescriptor))
+		var message string = channelName + "." + *this.SafeString(market, "id", "") + "." + currentDescriptor
 		rawSubscriptions = append(rawSubscriptions, message)
-		messageHashes = append(messageHashes, ccxt.Add(channelName+"|"+*this.SafeString(market, "symbol", "")+"|", currentDescriptor))
+		messageHashes = append(messageHashes, channelName+"|"+*this.SafeString(market, "symbol", "")+"|"+currentDescriptor)
 	}
 	var request map[string]any = map[string]any{
 		"jsonrpc": "2.0",

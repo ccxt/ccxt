@@ -832,12 +832,16 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 	var strike string = *this.SafeString(optionParts, 2, "")
 	var optionType string = *this.SafeString(optionParts, 3, "")
 	var datetime *string = this.ConvertExpireDate(expiry)
-	var ternaryStr58326 string = "put"
+	var idDate *string = this.ConvertExpireDateToMarketIdDate(expiry)
+	if idDate == nil {
+		panic(ExchangeError(this.Id + " createExpiredOptionMarket() could not convert the expiry"))
+	}
+	var ternaryStr58726 string = "put"
 	if optionType == "C" {
-		ternaryStr58326 = "call"
+		ternaryStr58726 = "call"
 	}
 	return map[string]any{
-		"id":             Add(Add(baseResolved+"-", this.ConvertExpireDateToMarketIdDate(expiry)), ("-" + strike + "-" + optionType)),
+		"id":             baseResolved + "-" + *idDate + ("-" + strike + "-" + optionType),
 		"symbol":         splitBase + "/" + quote + ":" + settle + "-" + *expiry + ("-" + strike + "-" + optionType),
 		"base":           baseResolved,
 		"quote":          quote,
@@ -858,7 +862,7 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"contractSize":   nil,
 		"expiry":         this.Parse8601(datetime),
 		"expiryDatetime": datetime,
-		"optionType":     ternaryStr58326,
+		"optionType":     ternaryStr58726,
 		"strike":         this.ParseNumber(strike),
 		"precision": map[string]any{
 			"amount": nil,
@@ -1077,12 +1081,12 @@ func (this *Deribit) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs .
 	var result, _ = response["result"].(map[string]any)
 	var locked *string = this.SafeString(result, "locked")
 	var updateTime *int64 = this.SafeIntegerProduct(response, "usIn", 0.001, this.Milliseconds())
-	var ternaryStr74222 string = "maintenance"
+	var ternaryStr74622 string = "maintenance"
 	if locked != nil && *locked == "false" {
-		ternaryStr74222 = "ok"
+		ternaryStr74622 = "ok"
 	}
 	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
-		"status":  ternaryStr74222,
+		"status":  ternaryStr74622,
 		"updated": updateTime,
 		"eta":     nil,
 		"url":     nil,
@@ -1421,7 +1425,7 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			}
 			var minTradeAmount *float64 = this.SafeNumber(market, "min_trade_amount")
 			var tickSize *float64 = this.SafeNumber(market, "tick_size")
-			var literal102329 map[string]any = map[string]any{
+			var literal102729 map[string]any = map[string]any{
 				"id":             id,
 				"symbol":         symbol,
 				"base":           base,
@@ -1473,9 +1477,9 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 				"info":    market,
 			}
 			if optionType != nil {
-				literal102329["optionType"] = *optionType
+				literal102729["optionType"] = *optionType
 			}
-			result = append(result, literal102329)
+			result = append(result, literal102729)
 		}
 	}
 
@@ -2001,11 +2005,11 @@ func (this *Deribit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	result, _ = response["result"].([]any)
 	var tickers map[string]any = map[string]any{}
 	for i := 0; i < len(result); i++ {
-		resultDict147545, _ := result[i].(map[string]any)
-		if resultDict147545 == nil {
-			resultDict147545 = map[string]any{}
+		resultDict147945, _ := result[i].(map[string]any)
+		if resultDict147945 == nil {
+			resultDict147945 = map[string]any{}
 		}
-		var ticker map[string]any = TickerToMap(this.ParseTicker(resultDict147545))
+		var ticker map[string]any = TickerToMap(this.ParseTicker(resultDict147945))
 		var symbol *string = this.SafeString(ticker, "symbol")
 		if symbol != nil {
 			tickers[*symbol] = ticker
@@ -2060,11 +2064,11 @@ func (this *Deribit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes150419 []any = r1.Value
-		if retRes150419 == nil {
+		var retRes150819 []any = r1.Value
+		if retRes150819 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes150419)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes150819)}
 		}
 		return nil
 	}
@@ -4316,7 +4320,7 @@ func (this *Deribit) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 	var account *string = this.SafeString(transfer, "other_side")
 	var direction *string = this.SafeString(transfer, "direction")
 	var currencyId *string = this.SafeString(transfer, "currency")
-	var literal315115 map[string]any = map[string]any{
+	var literal315515 map[string]any = map[string]any{
 		"info":      transfer,
 		"id":        this.SafeString(transfer, "id"),
 		"status":    this.ParseTransferStatus(status),
@@ -4326,16 +4330,16 @@ func (this *Deribit) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 		"datetime":  this.Iso8601(timestamp),
 	}
 	if direction == nil || *direction != "payment" {
-		literal315115["fromAccount"] = account
+		literal315515["fromAccount"] = account
 	} else {
-		literal315115["fromAccount"] = nil
+		literal315515["fromAccount"] = nil
 	}
 	if direction != nil && *direction == "payment" {
-		literal315115["toAccount"] = account
+		literal315515["toAccount"] = account
 	} else {
-		literal315115["toAccount"] = nil
+		literal315515["toAccount"] = nil
 	}
-	return TransferEntryFromMap(literal315115)
+	return TransferEntryFromMap(literal315515)
 }
 func (this *Deribit) ParseTransferStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4598,11 +4602,11 @@ func (this *Deribit) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes333419 []any = r1.Value
-		if retRes333419 == nil {
+		var retRes333819 []any = r1.Value
+		if retRes333819 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes333419)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes333819)}
 		}
 		return nil
 	}
@@ -4773,11 +4777,11 @@ func (this *Deribit) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], s
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes345519 []any = r1.Value
-		if retRes345519 == nil {
+		var retRes345919 []any = r1.Value
+		if retRes345919 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes345519)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes345919)}
 		}
 		return nil
 	}

@@ -144,7 +144,7 @@ func HelperTestProperties() {
 	assert((ccxt.IsEqual(exchange.Twofa, nil)) || (exchange.Twofa == ""), "twofa should be undefined")
 	assert((ccxt.IsEqual(ExchangeProp(exchange, "privateKey"), nil)) || (ccxt.IsEqual(ExchangeProp(exchange, "privateKey"), "")), "privateKey should be empty string")
 	assert((ccxt.IsEqual(ExchangeProp(exchange, "walletAddress"), nil)) || (ccxt.IsEqual(ExchangeProp(exchange, "walletAddress"), "")), "walletAddress should be empty string")
-	assert(ccxt.IsEqual(exchange.Token, nil), "token should be empty string")
+	assert((ccxt.IsEqual(exchange.Token, nil)) || (exchange.Token == ""), "token should be empty string")
 	var requiredCredentials map[string]any = map[string]any{
 		"apiKey":        true,
 		"secret":        true,

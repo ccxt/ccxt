@@ -4009,7 +4009,7 @@ func (this *Bitfinex) withdrawBody(ch chan AsyncResult[Transaction], code string
 	//
 	var statusMessage *string = this.SafeString(response, 0)
 	if statusMessage != nil && *statusMessage == "error" {
-		var feedback *string = SafeStringPtr(Add(this.Id+" ", response))
+		var feedback string = this.Id + " " + this.Json(response)
 		var message *string = this.SafeString(response, 2, "")
 		// same message as in v1
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)

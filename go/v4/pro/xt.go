@@ -1815,17 +1815,17 @@ func (this *Xt) HandleOrderBook(client ccxt.ClientInterface, message map[string]
 		if _, ok := data["fu"]; (data != nil) && ok {
 			tradeType = "contract"
 		}
-		var market map[string]any = this.SafeMarket(marketId, nil, nil, tradeType)
-		var symbol *string = this.SafeString(market, "symbol", "")
+		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(marketId, nil, nil, tradeType))
+		var symbol string = market.Symbol
 		var obAsks []any = ccxt.SafeListTyped(data, "a")
 		var obBids []any = ccxt.SafeListTyped(data, "b")
 		var messageHash string = event + "::" + tradeType
-		if !(this.Orderbooks[*symbol] != nil) {
+		if !(this.Orderbooks[symbol] != nil) {
 			var subscription map[string]any = client.SubscriptionDict(messageHash)
 			var limit *int64 = this.SafeInteger(subscription, "limit")
-			this.Orderbooks[*symbol] = this.OrderBook(map[string]any{}, limit)
+			this.Orderbooks[symbol] = this.OrderBook(map[string]any{}, limit)
 		}
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
 		var nonce *int64 = this.SafeInteger(orderbook, "nonce")
 		if nonce == nil {
 			var cacheLength int64 = this.ParseToInt(len(orderbook.GetCache()))
@@ -1856,7 +1856,7 @@ func (this *Xt) HandleOrderBook(client ccxt.ClientInterface, message map[string]
 		orderbook.SetNonce(this.SafeInteger2(data, "i", "u"))
 		orderbook.SetTimestamp(timestamp)
 		orderbook.SetDatetime(this.Iso8601(timestamp))
-		orderbook.SetSymbol(symbol)
+		orderbook.SetSymbol(&symbol)
 		client.Resolve(orderbook, messageHash)
 	}
 }

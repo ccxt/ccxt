@@ -398,21 +398,21 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 	//    }
 	//
 	var marketId *string = this.SafeString(message, "instrument_name")
-	var market map[string]any = this.SafeMarket(marketId)
-	var symbol *string = this.SafeString(market, "symbol", "")
+	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(marketId))
+	var symbol string = market.Symbol
 	var data any = this.SafeDict(this.SafeList(message, "data"), 0)
 	var timestamp *int64 = this.SafeInteger(data, "t")
-	if !(this.Orderbooks[*symbol] != nil) {
+	if !(this.Orderbooks[symbol] != nil) {
 		var limit *int64 = this.SafeInteger(message, "depth")
-		this.Orderbooks[*symbol] = this.CountedOrderBook(map[string]any{}, limit)
+		this.Orderbooks[symbol] = this.CountedOrderBook(map[string]any{}, limit)
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
 	var channel *string = this.SafeString(message, "channel")
 	var nonce *int64 = this.SafeInteger2(data, "u", "s")
 	var books any = data
 	if channel != nil && *channel == "book" {
 		orderbook.Reset(map[string]any{})
-		orderbook.SetSymbol(symbol)
+		orderbook.SetSymbol(&symbol)
 		orderbook.SetTimestamp(timestamp)
 		orderbook.SetDatetime(this.Iso8601(timestamp))
 		orderbook.SetNonce(nonce)
@@ -423,15 +423,15 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 		if currentNonce != previousNonce && (currentNonce == nil || previousNonce == nil || *currentNonce != *previousNonce) {
 			var checksum bool = this.HandleOption("watchOrderBook", "checksum", true) == true
 			if checksum == true {
-				panic(ccxt.ChecksumError(this.Id + " " + this.OrderbookChecksumMessage(symbol)))
+				panic(ccxt.ChecksumError(this.Id + " " + this.OrderbookChecksumMessage(&symbol)))
 			}
 		}
 	}
 	this.HandleDeltas(orderbook.GetAsks(), this.SafeListSlice(books, "asks", []any{}))
 	this.HandleDeltas(orderbook.GetBids(), this.SafeListSlice(books, "bids", []any{}))
 	orderbook.SetNonce(nonce)
-	this.Orderbooks[*symbol] = orderbook
-	var messageHash string = "orderbook:" + *symbol
+	this.Orderbooks[symbol] = orderbook
+	var messageHash string = "orderbook:" + symbol
 	client.Resolve(orderbook, messageHash)
 }
 

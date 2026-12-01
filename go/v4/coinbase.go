@@ -7385,11 +7385,12 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) map[string]any {
 	var url string = *apiUrl + fullPath
 	if signed {
 		var authorization *string = this.SafeString(this.Headers, "Authorization")
-		var authorizationString any = nil
+		var authorizationString *string = nil
 		if authorization != nil {
 			authorizationString = authorization
 		} else if (this.Token != "") && !this.CheckRequiredCredentials(false) {
-			authorizationString = Add("Bearer ", this.Token)
+			authorizationStringStr := "Bearer " + this.Token
+			authorizationString = &authorizationStringStr
 		} else {
 			this.CheckRequiredCredentials()
 			var seconds int64 = this.Seconds()
@@ -7437,7 +7438,8 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) map[string]any {
 				// };
 				var token string = this.CreateAuthToken(seconds, url, method, isV2CloudAPiKey)
 				// const token = jwt (request, this.encode (this.secret), sha256, false, { 'kid': this.apiKey, 'nonce': nonce, 'alg': 'ES256' });
-				authorizationString = "Bearer " + token
+				authorizationStringStr2 := "Bearer " + token
+				authorizationString = &authorizationStringStr2
 			} else {
 				var nonce int64 = this.ParseToInt(this.Nonce())
 				var timestamp int64 = this.ParseToInt(float64(nonce) / 1000)

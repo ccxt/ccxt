@@ -18,6 +18,6 @@ func TestIncrementingNonce() {
 	var first any = exchange.IncrementingNonce()
 	var second any = exchange.IncrementingNonce()
 	assert(IsGreaterThan(first, seed), "incrementingNonce should bump past the stored lastNonce")
-	assert((second == ccxt.Add(first, 1)), "two incrementingNonce calls in the same tick should return n and n + 1")
+	assert((second == Add(first, 1)), "two incrementingNonce calls in the same tick should return n and n + 1")
 	assert(IsGreaterThan(second, first), "incrementingNonce should be strictly increasing")
 }

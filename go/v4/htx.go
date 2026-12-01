@@ -3011,7 +3011,7 @@ func (this *Htx) TryGetSymbolFromFutureMarkets(symbolOrMarketId *string) any {
 		var marketBase string = *this.SafeString(market, "base", "")
 		var marketQuote string = *this.SafeString(market, "quote", "")
 		var marketLinear *bool = this.SafeBool(market, "linear", false)
-		var marketSymbol *string = this.SafeString(market, "symbol", "")
+		var marketSymbol string = *this.SafeString(market, "symbol", "")
 		// see comment on formats a bit above
 		var constructedId string = marketBase + "_" + contractSuffix
 		if marketLinear != nil && *marketLinear {
@@ -3023,11 +3023,7 @@ func (this *Htx) TryGetSymbolFromFutureMarkets(symbolOrMarketId *string) any {
 			if futureMarketIdsForSymbolsDict1 == nil {
 				futureMarketIdsForSymbolsDict1 = map[string]any{}
 			}
-			if marketSymbol != nil {
-				futureMarketIdsForSymbolsDict1[constructedId] = *marketSymbol
-			} else {
-				futureMarketIdsForSymbolsDict1[constructedId] = nil
-			}
+			futureMarketIdsForSymbolsDict1[constructedId] = marketSymbol
 			this.Options["futureMarketIdsForSymbols"] = futureMarketIdsForSymbolsDict1
 			return marketSymbol
 		}
