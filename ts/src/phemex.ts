@@ -4354,7 +4354,7 @@ export default class phemex extends Exchange {
         return result as FundingHistory[];
     }
 
-    parseFundingFeeToPrecision (value: any, market: Market = undefined, currencyCode: Str = undefined) {
+    parseFundingFeeToPrecision (value: Str, market: Market = undefined, currencyCode: Str = undefined): any {
         if (value === undefined || currencyCode === undefined || market === undefined) {
             return value;
         }
