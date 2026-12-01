@@ -904,7 +904,7 @@ export default class foxbit extends Exchange {
      * @description fetches the canceled orders, including the partially executed ones
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
      * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
      * @param {int} [limit] the maximum number of order structures to retrieve, up to 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
@@ -1484,7 +1484,7 @@ export default class foxbit extends Exchange {
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
      * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
+     * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
      * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
