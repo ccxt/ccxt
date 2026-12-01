@@ -1479,11 +1479,11 @@ impl Bitget {
 }
 
     pub fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, mut delta: Value) {
-        let mut bidAsk: Value = Value::Arr(self.parse_order_book_bid_ask(delta.clone(), &[Value::Int(0), Value::Int(1)]));
+        let mut bidAsk: crate::value::List = self.parse_order_book_bid_ask(delta.clone(), &[Value::Int(0), Value::Int(1)]);
         // we store the string representations in the orderbook for checksum calculation
         // this simplifies the code for generating checksums as we do not need to do any complex number transformations
-        append_to_array(&mut bidAsk, delta);
-        bookside.store_array(bidAsk);
+        std::sync::Arc::make_mut(&mut bidAsk).push(delta);
+        bookside.store_array(Value::Arr(bidAsk));
 }
 
     pub fn handle_deltas(&self, mut bookside: crate::pro::order_book::Side, deltas: &[crate::Value]) {

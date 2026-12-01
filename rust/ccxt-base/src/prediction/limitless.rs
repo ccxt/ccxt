@@ -1612,9 +1612,9 @@ impl Limitless {
         m.insert("markets".to_string(), Value::from(vec![]));
     m
 }));
-                let mut groupMarkets: Value = crate::value::KeyRead::key_read(&&eventGroup, "markets");
-                append_to_array(&mut groupMarkets, Value::Dict(m));
-                std::sync::Arc::make_mut(&mut eventGroup).insert("markets".into(), groupMarkets);
+                let mut groupMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = eventGroup.get("markets") { std::sync::Arc::clone(__l) } else { Default::default() });
+                std::sync::Arc::make_mut(&mut groupMarkets).push(Value::Dict(m));
+                std::sync::Arc::make_mut(&mut eventGroup).insert("markets".into(), Value::Arr(groupMarkets));
                 eventGroups.insert(crate::runtime::stringify_param(&eventKey), Value::Dict(eventGroup));
             }
         }
@@ -4077,9 +4077,9 @@ if _try_result.is_err() {
         m.insert("markets".to_string(), Value::from(vec![]));
     m
 }));
-                let mut groupMarkets: Value = crate::value::KeyRead::key_read(&&eventGroup, "markets");
-                append_to_array(&mut groupMarkets, m);
-                std::sync::Arc::make_mut(&mut eventGroup).insert("markets".into(), groupMarkets);
+                let mut groupMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = eventGroup.get("markets") { std::sync::Arc::clone(__l) } else { Default::default() });
+                std::sync::Arc::make_mut(&mut groupMarkets).push(m);
+                std::sync::Arc::make_mut(&mut eventGroup).insert("markets".into(), Value::Arr(groupMarkets));
                 eventGroups.insert(eventKey, Value::Dict(eventGroup));
             }
         }

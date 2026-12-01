@@ -968,14 +968,14 @@ impl Sxbet {
         let eventId: Option<String> = self.safe_string2_opt(&params, Value::Str("eventId".into()), Value::Str("slug".into()), &[]);
         let leagueId: Option<String> = self.safe_string_k_opt(&params, "leagueId", &[]);
         let sportId: Option<String> = self.safe_string_k_opt(&params, "sportId", &[]);
-        let mut queries: Value = Value::Arr(self.parse_search_queries(&[&Value::from(&params)]));
+        let mut queries: crate::value::List = self.parse_search_queries(&[&Value::from(&params)]);
         let tags: crate::value::List = self.safe_list_k_t(&params, "tags");
         let tagsLength: i64 = tags.len() as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < tagsLength } {
-            append_to_array(&mut queries, self.safe_string(&tags, Value::Int(i), &[Value::Str("".into())]));
+            std::sync::Arc::make_mut(&mut queries).push(self.safe_string(&tags, Value::Int(i), &[Value::Str("".into())]));
         }
         }
         let rest: crate::value::Dict = self.omit_t(&params, &["eventId", "slug", "leagueId", "sportId", "query", "queries", "tags", "status", "sort", "searchIn", "limit"], &[]);
@@ -1017,7 +1017,7 @@ impl Sxbet {
                                 let mut i: i64 = 0;
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < preFilterLength } {
-                if self.matches_event_query(rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), queries.as_array().map(Vec::as_slice).unwrap_or_default()).as_bool() == Some(true) {
+                if self.matches_event_query(rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &queries).as_bool() == Some(true) {
                     std::sync::Arc::make_mut(&mut filtered).push(rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
                 }
             }

@@ -2503,8 +2503,8 @@ impl Nado {
 }
 
     pub fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, mut delta: Value) {
-        let bidAsk: Value = Value::from(vec![self.parent.parse_x18(self.safe_string(&delta, Value::Int(0), &[])), self.parent.parse_x18(self.safe_string(delta, Value::Int(1), &[]))]);
-        bookside.store_array(bidAsk);
+        let bidAsk: crate::value::List = std::sync::Arc::new(vec![self.parent.parse_x18(self.safe_string(&delta, Value::Int(0), &[])), self.parent.parse_x18(self.safe_string(delta, Value::Int(1), &[]))]);
+        bookside.store_array(Value::Arr(bidAsk));
 }
 
     pub fn handle_order_book(&mut self, mut client: Value, message: &crate::value::Dict) {
