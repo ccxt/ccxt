@@ -1409,13 +1409,13 @@ class pacifica(ccxt.async_support.pacifica):
         randomPart = str(self.rand_number(3))
         return self.parse_to_int(ts + randomPart)
 
-    def wrap_as_post_action(self, operationType: Str, request: dict) -> dict:
-        if operationType is None:
+    def wrap_as_post_action(self, operationType: str, request: dict) -> dict:
+        if operationType == '':
             raise ArgumentsRequired(self.id + 'postAction() requires a "operationType" argument!')
         # the venue requires a full uuid v4 request id
         requestId = self.uuid()
         postParams = {}
-        postParams[operationType] = request
+        postParams[operationType] = self.extend({}, request)
         payload = {
             'id': requestId,
             'params': postParams,

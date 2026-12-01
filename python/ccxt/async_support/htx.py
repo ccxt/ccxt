@@ -7200,16 +7200,16 @@ class htx(Exchange, ImplicitAPI):
                     options = self.safe_dict(self.options, 'broker', {})
                     id = self.safe_string(options, 'id', 'AA03022abc')
                     if not isArrayParams:
-                        if (pathString.find('cancel') < 0) and pathString.endswith('order'):
+                        if (pathString.find('cancel') < 0) and (pathString.find('batch') < 0) and pathString.endswith('order'):
                             # swap order placement
-                            channelCode = self.safe_string(params, 'channel_code')
+                            channelCode = self.safe_string(query, 'channel_code')
                             if channelCode is None:
-                                params['channel_code'] = id
+                                query = self.extend(query, {'channel_code': id})
                         elif pathString.endswith('orders/place'):
                             # spot order placement
-                            clientOrderId = self.safe_string(params, 'client-order-id')
+                            clientOrderId = self.safe_string(query, 'client-order-id')
                             if clientOrderId is None:
-                                params['client-order-id'] = id + self.uuid()
+                                query = self.extend(query, {'client-order-id': id + self.uuid()})
                 signMs = self.nonce()
                 timestamp = self.ymdhms(signMs, 'T')
                 request = {

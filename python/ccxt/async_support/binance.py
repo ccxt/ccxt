@@ -6993,7 +6993,7 @@ class binance(Exchange, ImplicitAPI):
                     if batchClientOrderId is None:
                         batchOrder[batchClientOrderIdKey] = self.generate_client_order_id(None, api, path)
                     checkedBatchOrders.append(batchOrder)
-                params['batchOrders'] = checkedBatchOrders
+                generated['batchOrders'] = checkedBatchOrders
         withIds = self.extend(params, generated)
         return withIds
 
@@ -12569,22 +12569,21 @@ class binance(Exchange, ImplicitAPI):
             self.check_required_credentials()
             if (url.find('testnet.binancefuture.com') > -1) and self.isSandboxModeEnabled and (not self.safe_bool(self.options, 'disableFuturesSandboxWarning', False)):
                 raise NotSupported(self.id + ' testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.')
-            requestParams = self.handle_client_order_id(params, apiName, path, method)
             query = ''
-            # handle batchOrders
-            if (path == 'batchOrders') and ((method == 'POST') or (method == 'PUT')):
-                batchOrders = self.safe_list(requestParams, 'batchOrders', [])
-                queryBatch = (self.json(batchOrders))
-                requestParams['batchOrders'] = queryBatch
             defaultRecvWindow = self.safe_integer(self.options, 'recvWindow')
             extendedParams = self.extend({
                 'timestamp': self.nonce(),
-            }, requestParams)
-            if defaultRecvWindow is not None:
-                extendedParams['recvWindow'] = defaultRecvWindow
-            recvWindow = self.safe_integer(requestParams, 'recvWindow')
+            }, self.handle_client_order_id(params, apiName, path, method))
+            # handle batchOrders
+            if (path == 'batchOrders') and ((method == 'POST') or (method == 'PUT')):
+                batchOrders = self.safe_list(extendedParams, 'batchOrders', [])
+                queryBatch = (self.json(batchOrders))
+                extendedParams['batchOrders'] = queryBatch
+            recvWindow = self.safe_integer(extendedParams, 'recvWindow')
             if recvWindow is not None:
                 extendedParams['recvWindow'] = recvWindow
+            elif defaultRecvWindow is not None:
+                extendedParams['recvWindow'] = defaultRecvWindow
             if (apiName == 'sapi') and (path == 'asset/dust'):
                 query = self.urlencode_with_array_repeat(extendedParams)
             elif (path == 'batchOrders') or (path.find('sub-account') >= 0) or (path == 'capital/withdraw/apply') or (path.find('staking') >= 0) or (path.find('simple-earn') >= 0):

@@ -901,7 +901,7 @@ class lighter(Exchange, ImplicitAPI):
         totalOrderRequests = len(orderRequests)
         if totalOrderRequests < 1:
             raise InvalidOrder(self.id + ' createOrder() built no order request')
-        order = orderRequests[0]
+        order = self.extend({}, orderRequests[0])
         # the nonce could be updated
         if self.safe_integer(order, 'nonce') is None:
             order['nonce'] = self.fetch_nonce(accountIndex, apiKeyIndex)

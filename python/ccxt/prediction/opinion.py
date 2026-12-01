@@ -1308,13 +1308,16 @@ class opinion(PredictionExchange, ImplicitAPI):
         response = await self.opinionPrivateGetUserBalance(self.extend(request, params))
         result = self.safe_dict(response, 'result', {})
         rawBalances = self.safe_list(result, 'balances', [])
+        enrichedBalances = []
         rawBalancesLength = len(rawBalances)
         for i in range(0, rawBalancesLength):
-            rawBalance = rawBalances[i]
+            rawBalance = self.extend({}, rawBalances[i])
             quoteTokenAddress = self.safe_string(rawBalance, 'quoteToken')
             quoteToken = await self.load_quote_token(quoteTokenAddress)
             rawBalance['symbol'] = self.safe_string(quoteToken, 'symbol', 'USDT')
-        return self.parse_balance(response)
+            enrichedBalances.append(rawBalance)
+        enrichedResult = self.extend(result, {'balances': enrichedBalances})
+        return self.parse_balance(self.extend(response, {'result': enrichedResult}))
 
     def parse_balance(self, response: dict) -> Balances:
         """

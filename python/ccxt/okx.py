@@ -6552,8 +6552,10 @@ class okx(Exchange, ImplicitAPI):
                 else:
                     clientOrderId = self.safe_string(params, 'clOrdId')
                     if clientOrderId is None:
-                        params['clOrdId'] = brokerId + self.uuid16()
-                        params['tag'] = brokerId
+                        taggedOrder = self.extend({}, query)
+                        taggedOrder['clOrdId'] = brokerId + self.uuid16()
+                        taggedOrder['tag'] = brokerId
+                        batchBody = self.json(taggedOrder)
             hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
             if hasJsonBody:
                 jsonBody = self.json(query)

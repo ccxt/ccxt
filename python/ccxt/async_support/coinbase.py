@@ -2570,7 +2570,7 @@ class coinbase(Exchange, ImplicitAPI):
         length = len(ledger)
         if length > 0:
             lastIndex = length - 1
-            last = self.safe_dict(ledger, lastIndex)
+            last = self.extend({}, self.safe_dict(ledger, lastIndex))
             pagination = self.safe_dict(response, 'pagination', {})
             cursor = self.safe_string(pagination, 'next_starting_after')
             if (cursor is not None) and (cursor != ''):
