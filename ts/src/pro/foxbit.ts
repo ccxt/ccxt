@@ -741,6 +741,11 @@ export default class foxbit extends foxbitRest {
             if (!currentFinal && (previousUpdate !== undefined) && (currentUpdate !== undefined) && (currentUpdate < previousUpdate)) {
                 return;
             }
+            const previousFilled = this.safeString (previous, 'filled');
+            const currentFilled = this.safeString (order, 'filled');
+            if (!currentFinal && (previousFilled !== undefined) && (currentFilled !== undefined) && Precise.stringLt (currentFilled, previousFilled)) {
+                return;
+            }
             const previousTimestamp = this.safeInteger (previous, 'timestamp');
             if (previousTimestamp !== undefined) {
                 let timestamp: Str = this.numberToString (previousTimestamp);
