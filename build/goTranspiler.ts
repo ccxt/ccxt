@@ -8138,10 +8138,10 @@ const GO_GUARDED_READ_SAFE_LIST = /^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = (?:(?:
 
 // the container of a guarded read: a `[]any`/`[]string` local or parameter this func
 // declares exactly once and never writes (a write could change len() or replace the slice)
-function goGuardedReadContainer (maskedLines: string[], fn: any, name: string, lines?: string[]): any {
+function goGuardedReadContainer (maskedLines: string[], fn: any, name: string, lines?: string[], rowList = false): any {
     const maskedFunc = maskedLines.slice (fn.open + 1, fn.close + 1).join ('\n');
     const decl = goAccessSingleDeclaration (maskedFunc, maskedLines[fn.open], name);
-    if ((decl === undefined) || ((decl.type !== '[]any') && (decl.type !== '[]string'))) { return undefined; }
+    if ((decl === undefined) || ((decl.type !== '[]any') && (decl.type !== '[]string') && !(rowList && (decl.type === '[][]any')))) { return undefined; }
     const declareLine = (decl.index === undefined) ? -1 : (fn.open + 1 + (maskedFunc.substring (0, decl.index).split ('\n').length - 1));
     const collected = goKeysCollectionEnd (maskedLines, declareLine, name);
     // &xs[i] on a []string yields *string and cannot alter the slice header or len(xs)
@@ -8243,25 +8243,25 @@ function goGuardedReadProducerArity (maskedLines: string[], blocks: any[], fn: a
 // base methods whose every own return is a `[]any{..}` row of this many items (no venue overrides them); `rows` is the item count of every element of the returned list
 const GO_GUARDED_READ_BASE_PRODUCERS: { [name: string]: { 'items'?: number, 'rows'?: number } } = { 'HandleTriggerPricesAndParams': { 'items': 4 }, 'BuildOHLCVC': { 'rows': 7 }, };
 
-// `var x []any = ArrayTyped(this.M(..))` / `var x []any = this.M(..)` with M a base producer of the table and no same-file definition; `var row []any =
-// ArrayTyped(rows[i])` inside `for i := 0; i < len(rows); i++` over such a list reads one of its fixed-size rows
+// `var x []any = ArrayTyped(this.M(..))` / `var x []any = this.M(..)` with M a base producer of the table and no same-file definition; `var row []any = rows[i]` inside
+// `for i := 0; i < len(rows); i++` over the `[][]any` such a producer answers reads one of its fixed-size rows
 function goGuardedReadBaseProducerArity (maskedLines: string[], blocks: any[], depth: number[], fn: any, read: any, key: string): boolean {
     const init: string | undefined = read.init;
     const producer = (text: string | undefined, kind: 'items' | 'rows'): boolean => {
-        const call = (text === undefined) ? null : /^[ \t]*var [A-Za-z_]\w* \[\]any = (?:(?:ccxt\.)?ArrayTyped\()?this\.([A-Z]\w*)\(.*\)[ \t]*$/.exec (text);
+        const call = (text === undefined) ? null : ((kind === 'rows') ? /^[ \t]*var [A-Za-z_]\w* \[\]\[\]any = this\.([A-Z]\w*)\(.*\)[ \t]*$/ : /^[ \t]*var [A-Za-z_]\w* \[\]any = (?:(?:ccxt\.)?ArrayTyped\()?this\.([A-Z]\w*)\(.*\)[ \t]*$/).exec (text);
         const size = (call === null) ? undefined : GO_GUARDED_READ_BASE_PRODUCERS[call[1]]?.[kind];
         const defined = (call !== null) && maskedLines.some ((line: string) => new RegExp ('^func \\(this \\*\\w+\\) ' + call[1] + '\\(').test (line));
         return (size !== undefined) && !defined && (Number (key) < size);
     };
     if (!/^\d+$/.test (key)) { return false; }
     if (producer (init, 'items')) { return true; }
-    const row = (init === undefined) ? null : /^([ \t]*)var [A-Za-z_]\w* \[\]any = (?:ccxt\.)?ArrayTyped\(([A-Za-z_]\w*)\[([A-Za-z_]\w*)\]\)[ \t]*$/.exec (init);
+    const row = (init === undefined) ? null : /^([ \t]*)var [A-Za-z_]\w* \[\]any = ([A-Za-z_]\w*)\[([A-Za-z_]\w*)\][ \t]*$/.exec (init);
     if (row === null) { return false; }
     const at = read.line;
     const loop = blocks.filter ((b: any) => (b.open < at) && (at <= b.close)).sort ((a: any, b: any) => b.depth - a.depth)[0];
     const header = (loop === undefined) ? null : /^[ \t]*for ([A-Za-z_]\w*) := 0; \1 < (.+); \1\+\+ \{$/.exec (maskedLines[loop.open]);
     if ((header === null) || (header[1] !== row[3]) || !goTextLoopBoundIsLen (maskedLines, blocks, depth, fn, loop, header[2].trim (), row[2], [ row[3] ])) { return false; }
-    const rows = goGuardedReadContainer (maskedLines, fn, row[2], maskedLines);
+    const rows = goGuardedReadContainer (maskedLines, fn, row[2], maskedLines, true);
     return (rows !== undefined) && producer (rows.init, 'rows');
 }
 
@@ -8535,7 +8535,7 @@ function nativeGuardedListElementReadsSelfTest (ok: SelfTestOk): void {
     ok (tp ('\tvar h []any = this.HandleTriggerPricesAndParams(s, p)\n\ta := GetValue(h, 0)\n\tq := GetValue(h, 3)\n').indexOf ('\ta, _, _, q := this.HandleTriggerPricesAndParams(s, p)\n') >= 0, 'trigger-prices holder binds four results');
     ok (tp ('\tvar v []any = ArrayTyped(this.HandleTriggerPricesAndParams(s, p))\n\tvar t *string = SafeStringPtr(v[0])\n\tvar q any = DerefScalar(v[3])\n').indexOf ('\tt, _, _, q := this.HandleTriggerPricesAndParams(s, p)\n') >= 0, 'index reads bind too');
     ok (tp ('\tvar h []any = this.HandleTriggerPricesAndParams(s, p)\n\ta := GetValue(h, 0)\n\tx(h)\n').indexOf ('var h []any') >= 0, 'another reader of the holder keeps it');
-    const rows = (index: string, bound: string) => g ('\tvar rows []any = ArrayTyped(this.BuildOHLCVC(t, tf))\n\tfor i := 0; i < ' + bound + '; i++ {\n\t\tvar candle []any = ArrayTyped(rows[i])\n' + read (index, 'candle', 'DerefScalar(').replace (/^/gm, '\t') + '\t}\n');
+    const rows = (index: string, bound: string) => g ('\tvar rows [][]any = this.BuildOHLCVC(t, tf)\n\tfor i := 0; i < ' + bound + '; i++ {\n\t\tvar candle []any = rows[i]\n' + read (index, 'candle', 'DerefScalar(').replace (/^/gm, '\t') + '\t}\n');
     ok (rows ('6', 'len(rows)').indexOf ('DerefScalar(candle[6])') >= 0, 'a row of a fixed-row base producer is in range');
     ok (rows ('7', 'len(rows)').indexOf ('func() any {') >= 0, 'past the row size stays guarded');
     ok (rows ('0', 'len(other)').indexOf ('func() any {') >= 0, 'a loop over another list stays guarded');
@@ -9479,6 +9479,7 @@ function goProvenReturnFamilies (): any[] {
         { 'names': [ 'CreateOrderRequest' ], 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': builders, 'receivers': 'Deepcoin|Hashkey|Interactivebrokers' },
         { 'names': [ 'GetExceptionsByUrl' ], 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': [], 'receivers': 'Binance' },
         { 'names': [ 'SetMarkets' ], 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': [ 'SetMarkets' ] },
+        { 'names': [ 'BuildOHLCVC' ], 'type': '[][]any', 'paramWrap': 'this.ToArray', 'calls': [] },
     ];
 }
 
