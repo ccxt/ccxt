@@ -3222,7 +3222,7 @@ public class Coinbase extends CoinbaseApi
         if ((length != null && length > 0))
         {
             Long lastIndex = (((long) length) - 1L);
-            Map<String, Object> last = this.safeDict(ledger, lastIndex, null);
+            Map<String, Object> last = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(ledger, lastIndex, null));
             Map<String, Object> pagination = this.safeDict(response, "pagination", new HashMap<String, Object>() {{}});
             String cursor = this.safeString(pagination, "next_starting_after");
             if ((!java.util.Objects.equals(cursor, null)) && (!java.util.Objects.equals(cursor, "")))

@@ -1310,11 +1310,11 @@ public class Lighter extends LighterApi
         {
             throw new InvalidOrder((this.id + " createOrder() built no order request")) ;
         }
-        Object order = (orderRequests == null || 0 >= ((List<?>)orderRequests).size() ? null : ((List<?>)orderRequests).get(0));
+        Map<String, Object> order = this.extend(new HashMap<String, Object>() {{}}, (orderRequests == null || 0 >= ((List<?>)orderRequests).size() ? null : ((List<?>)orderRequests).get(0)));
         // the nonce could be updated
         if (java.util.Objects.equals(this.safeInteger(order, "nonce"), null))
         {
-            ((Map<String, Object>)order).put("nonce", (this.fetchNonce(accountIndex, apiKeyIndex, new HashMap<String, Object>() {{}})).join());
+            order.put("nonce", (this.fetchNonce(accountIndex, apiKeyIndex, new HashMap<String, Object>() {{}})).join());
         }
         Object txType = null;
         Object txInfo = null;

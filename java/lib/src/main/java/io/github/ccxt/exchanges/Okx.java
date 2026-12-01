@@ -8665,8 +8665,10 @@ public class Okx extends OkxApi
                     String clientOrderId = this.safeString(parameters, "clOrdId");
                     if (java.util.Objects.equals(clientOrderId, null))
                     {
-                        ((Map<String, Object>)parameters).put("clOrdId", (brokerId + this.uuid16()));
-                        ((Map<String, Object>)parameters).put("tag", brokerId);
+                        Map<String, Object> taggedOrder = this.extend(new HashMap<String, Object>() {{}}, query);
+                        taggedOrder.put("clOrdId", (brokerId + this.uuid16()));
+                        taggedOrder.put("tag", brokerId);
+                        batchBody = this.json(taggedOrder);
                     }
                 }
             }

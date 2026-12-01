@@ -1769,15 +1769,22 @@ public class Opinion extends OpinionApi
         Map<String, Object> response = (this.opinionPrivateGetUserBalance(this.extend(request, parameters))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
         List<Object> rawBalances = this.safeList(result, "balances", new ArrayList<Object>(Arrays.asList()));
+        List<Object> enrichedBalances = new ArrayList<Object>(Arrays.asList());
         Integer rawBalancesLength = rawBalances.size();
         for (var i = 0; (rawBalancesLength != null && i < rawBalancesLength); i++)
         {
-            Map<String, Object> rawBalance = (Map<String, Object>) (rawBalances == null || i < 0 || i >= rawBalances.size() ? null : rawBalances.get(i));
+            Map<String, Object> rawBalance = this.extend(new HashMap<String, Object>() {{}}, (rawBalances == null || i < 0 || i >= rawBalances.size() ? null : rawBalances.get(i)));
             String quoteTokenAddress = this.safeString(rawBalance, "quoteToken");
             Map<String, Object> quoteToken = (this.loadQuoteToken(quoteTokenAddress)).join();
             rawBalance.put("symbol", this.safeString(quoteToken, "symbol", "USDT"));
+            enrichedBalances.add(rawBalance);
         }
-        return this.parseBalance(response);
+        Map<String, Object> enrichedResult = this.extend(result, new HashMap<String, Object>() {{
+            put( "balances", enrichedBalances );
+        }});
+        return this.parseBalance(this.extend(response, new HashMap<String, Object>() {{
+            put( "result", enrichedResult );
+        }}));
 
     }
 

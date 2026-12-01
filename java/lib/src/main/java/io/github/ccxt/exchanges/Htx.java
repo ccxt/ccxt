@@ -9533,21 +9533,25 @@ public class Htx extends HtxApi
                     String id = this.safeString(options, "id", "AA03022abc");
                     if (!Boolean.TRUE.equals(isArrayParams))
                     {
-                        if ((((String)pathString).indexOf("cancel") < 0) && ((String)pathString).endsWith("order"))
+                        if ((((String)pathString).indexOf("cancel") < 0) && (((String)pathString).indexOf("batch") < 0) && ((String)pathString).endsWith("order"))
                         {
                             // swap order placement
-                            String channelCode = this.safeString(parameters, "channel_code");
+                            String channelCode = this.safeString(query, "channel_code");
                             if (java.util.Objects.equals(channelCode, null))
                             {
-                                ((Map<String, Object>)parameters).put("channel_code", id);
+                                HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
+                                mapLiteral13.put("channel_code", id);
+                                query = this.extend(query, mapLiteral13);
                             }
                         } else if (((String)pathString).endsWith("orders/place"))
                         {
                             // spot order placement
-                            String clientOrderId = this.safeString(parameters, "client-order-id");
+                            String clientOrderId = this.safeString(query, "client-order-id");
                             if (java.util.Objects.equals(clientOrderId, null))
                             {
-                                ((Map<String, Object>)parameters).put("client-order-id", (id + this.uuid()));
+                                HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+                                j39v1.put("client-order-id", (id + this.uuid()));
+                                query = this.extend(query, j39v1);
                             }
                         }
                     }
@@ -10005,35 +10009,35 @@ public class Htx extends HtxApi
             marginRatio = marginRatioLinear;
         }
         Long timestamp = this.safeInteger(position, "created_time");
-        HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
-        mapLiteral13.put("info", position);
-        mapLiteral13.put("id", null);
-        mapLiteral13.put("symbol", symbol);
-        mapLiteral13.put("contracts", this.parseNumber(contracts));
-        mapLiteral13.put("contractSize", contractSize);
-        mapLiteral13.put("entryPrice", entryPrice);
-        mapLiteral13.put("collateral", this.parseNumber(collateral));
-        mapLiteral13.put("side", side);
-        mapLiteral13.put("unrealizedPnl", unrealizedProfit);
-        mapLiteral13.put("leverage", this.parseNumber(leverage));
-        mapLiteral13.put("percentage", this.parseNumber(percentage));
-        mapLiteral13.put("marginMode", marginMode);
-        mapLiteral13.put("notional", this.parseNumber(notional));
-        mapLiteral13.put("markPrice", this.safeNumber(position, "mark_price", null));
-        mapLiteral13.put("lastPrice", this.parseNumber(lastPrice));
-        mapLiteral13.put("liquidationPrice", this.safeNumber(position, "liquidation_price", null));
-        mapLiteral13.put("initialMargin", this.parseNumber(initialMargin));
-        mapLiteral13.put("initialMarginPercentage", this.parseNumber(intialMarginPercentage));
-        mapLiteral13.put("maintenanceMargin", this.parseNumber(maintenanceMargin));
-        mapLiteral13.put("maintenanceMarginPercentage", maintenanceMarginPercentageResult);
-        mapLiteral13.put("marginRatio", this.parseNumber(marginRatio));
-        mapLiteral13.put("timestamp", timestamp);
-        mapLiteral13.put("datetime", this.iso8601(timestamp));
-        mapLiteral13.put("hedged", null);
-        mapLiteral13.put("lastUpdateTimestamp", this.safeInteger(position, "updated_time"));
-        mapLiteral13.put("stopLossPrice", null);
-        mapLiteral13.put("takeProfitPrice", null);
-        return this.safePosition(mapLiteral13);
+        HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
+        mapLiteral14.put("info", position);
+        mapLiteral14.put("id", null);
+        mapLiteral14.put("symbol", symbol);
+        mapLiteral14.put("contracts", this.parseNumber(contracts));
+        mapLiteral14.put("contractSize", contractSize);
+        mapLiteral14.put("entryPrice", entryPrice);
+        mapLiteral14.put("collateral", this.parseNumber(collateral));
+        mapLiteral14.put("side", side);
+        mapLiteral14.put("unrealizedPnl", unrealizedProfit);
+        mapLiteral14.put("leverage", this.parseNumber(leverage));
+        mapLiteral14.put("percentage", this.parseNumber(percentage));
+        mapLiteral14.put("marginMode", marginMode);
+        mapLiteral14.put("notional", this.parseNumber(notional));
+        mapLiteral14.put("markPrice", this.safeNumber(position, "mark_price", null));
+        mapLiteral14.put("lastPrice", this.parseNumber(lastPrice));
+        mapLiteral14.put("liquidationPrice", this.safeNumber(position, "liquidation_price", null));
+        mapLiteral14.put("initialMargin", this.parseNumber(initialMargin));
+        mapLiteral14.put("initialMarginPercentage", this.parseNumber(intialMarginPercentage));
+        mapLiteral14.put("maintenanceMargin", this.parseNumber(maintenanceMargin));
+        mapLiteral14.put("maintenanceMarginPercentage", maintenanceMarginPercentageResult);
+        mapLiteral14.put("marginRatio", this.parseNumber(marginRatio));
+        mapLiteral14.put("timestamp", timestamp);
+        mapLiteral14.put("datetime", this.iso8601(timestamp));
+        mapLiteral14.put("hedged", null);
+        mapLiteral14.put("lastUpdateTimestamp", this.safeInteger(position, "updated_time"));
+        mapLiteral14.put("stopLossPrice", null);
+        mapLiteral14.put("takeProfitPrice", null);
+        return this.safePosition(mapLiteral14);
     }
 
     /**
@@ -11340,13 +11344,13 @@ public class Htx extends HtxApi
             }
             if (!java.util.Objects.equals(networkCode, null))
             {
-                HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
-                mapLiteral14.put("withdraw", withdrawResult);
-                mapLiteral14.put("deposit", new HashMap<String, Object>() {{
+                HashMap<String, Object> mapLiteral15 = new HashMap<String, Object>();
+                mapLiteral15.put("withdraw", withdrawResult);
+                mapLiteral15.put("deposit", new HashMap<String, Object>() {{
         put( "fee", null );
         put( "percentage", null );
     }});
-                networks.put(networkCode, mapLiteral14);
+                networks.put(networkCode, mapLiteral15);
                 result.put("networks", networks);
             }
             this.assignDefaultDepositWithdrawFees(result, currency);

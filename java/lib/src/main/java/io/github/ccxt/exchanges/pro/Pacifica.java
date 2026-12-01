@@ -1958,14 +1958,14 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica
 
     public Map<String, Object> wrapAsPostAction(String operationType, Map<String, Object> request)
     {
-        if (java.util.Objects.equals(operationType, null))
+        if (java.util.Objects.equals(operationType, ""))
         {
             throw new ArgumentsRequired((this.id + "postAction() requires a \"operationType\" argument!")) ;
         }
         // the venue requires a full uuid v4 request id
         String requestId = this.uuid();
         Map<String, Object> postParams = new HashMap<String, Object>() {{}};
-        postParams.put(operationType, request);
+        postParams.put(operationType, this.extend(new HashMap<String, Object>() {{}}, request));
         Map<String, Object> payload = new HashMap<String, Object>() {{
             put( "id", requestId );
             put( "params", postParams );

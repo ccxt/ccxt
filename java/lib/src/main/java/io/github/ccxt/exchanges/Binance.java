@@ -9421,7 +9421,7 @@ public class Binance extends BinanceApi
                     }
                     checkedBatchOrders.add(batchOrder);
                 }
-                parameters.put("batchOrders", checkedBatchOrders);
+                generated.put("batchOrders", checkedBatchOrders);
             }
         }
         Map<String, Object> withIds = this.extend(parameters, generated);
@@ -16459,27 +16459,25 @@ public class Binance extends BinanceApi
             {
                 throw new NotSupported((this.id + " testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.")) ;
             }
-            Map<String, Object> requestParams = this.handleClientOrderId((Map<String, Object>) (parameters), apiName, path, java.util.Objects.requireNonNullElse(method, "GET"));
             String query = "";
-            // handle batchOrders
-            if ((java.util.Objects.equals(path, "batchOrders")) && ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "PUT"))))
-            {
-                List<Object> batchOrders = this.safeList(requestParams, "batchOrders", new ArrayList<Object>(Arrays.asList()));
-                String queryBatch = (this.json(batchOrders));
-                requestParams.put("batchOrders", queryBatch);
-            }
             Long defaultRecvWindow = this.safeInteger(this.options, "recvWindow");
             Map<String, Object> extendedParams = this.extend(new HashMap<String, Object>() {{
                 put( "timestamp", Binance.this.nonce() );
-            }}, requestParams);
-            if (!java.util.Objects.equals(defaultRecvWindow, null))
+            }}, this.handleClientOrderId((Map<String, Object>) (parameters), apiName, path, java.util.Objects.requireNonNullElse(method, "GET")));
+            // handle batchOrders
+            if ((java.util.Objects.equals(path, "batchOrders")) && ((java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST")) || (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "PUT"))))
             {
-                extendedParams.put("recvWindow", defaultRecvWindow);
+                List<Object> batchOrders = this.safeList(extendedParams, "batchOrders", new ArrayList<Object>(Arrays.asList()));
+                String queryBatch = (this.json(batchOrders));
+                extendedParams.put("batchOrders", queryBatch);
             }
-            Long recvWindow = this.safeInteger(requestParams, "recvWindow");
+            Long recvWindow = this.safeInteger(extendedParams, "recvWindow");
             if (!java.util.Objects.equals(recvWindow, null))
             {
                 extendedParams.put("recvWindow", recvWindow);
+            } else if (!java.util.Objects.equals(defaultRecvWindow, null))
+            {
+                extendedParams.put("recvWindow", defaultRecvWindow);
             }
             if ((java.util.Objects.equals(apiName, "sapi")) && (java.util.Objects.equals(path, "asset/dust")))
             {
