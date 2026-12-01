@@ -2102,67 +2102,71 @@ class okx extends okx$1["default"] {
         //
         const data = this.safeList(response, 'data', []);
         const dataByCurrencyId = this.groupBy(data, 'ccy');
-        const currencies = Object.values(dataByCurrencyId);
-        return this.parseCurrencies(currencies);
-    }
-    parseCurrency(currency) {
-        // currencies are grouped by chain entries, so there is at least one entry
-        const firstChain = this.safeDict(currency, 0, {});
-        const currencyId = this.safeString(firstChain, 'ccy');
-        const code = this.safeCurrencyCode(currencyId);
-        const networks = {};
-        let type = 'crypto';
-        const chainsLength = currency.length;
-        for (let j = 0; j < chainsLength; j++) {
-            const chain = this.safeDict(currency, j);
-            // allow empty string for rare fiat-currencies, e.g. TRY
-            const networkId = this.safeString(chain, 'chain', ''); // USDT-BEP20, USDT-Avalance-C, etc
-            if (networkId === '') {
-                // only happens for fiat 'TRY' currency
-                type = 'fiat';
+        const keys = Object.keys(dataByCurrencyId);
+        const result = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains = dataByCurrencyId[key];
+            const firstChain = this.safeDict(chains, 0, {});
+            const currencyId = this.safeString(firstChain, 'ccy');
+            const code = this.safeCurrencyCode(currencyId);
+            const networks = {};
+            let currencyType = 'crypto';
+            const chainsLength = chains.length;
+            for (let j = 0; j < chainsLength; j++) {
+                const chain = this.safeDict(chains, j);
+                // allow empty string for rare fiat-currencies, e.g. TRY
+                const networkId = this.safeString(chain, 'chain', ''); // USDT-BEP20, USDT-Avalance-C, etc
+                if (networkId === '') {
+                    // only happens for fiat 'TRY' currency
+                    currencyType = 'fiat';
+                }
+                const idParts = networkId.split('-');
+                const parts = this.arraySlice(idParts, 1);
+                const chainPart = parts.join('-');
+                const networkCode = this.networkIdToCode(chainPart, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': undefined,
+                        'deposit': this.safeBool(chain, 'canDep'),
+                        'withdraw': this.safeBool(chain, 'canWd'),
+                        'fee': this.safeNumber(chain, 'fee'),
+                        'precision': this.parseNumber(this.parsePrecision(this.safeString(chain, 'wdTickSz'))),
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber(chain, 'minWd'),
+                                'max': this.safeNumber(chain, 'maxWd'),
+                            },
+                        },
+                        'info': chain,
+                    };
+                }
             }
-            const idParts = networkId.split('-');
-            const parts = this.arraySlice(idParts, 1);
-            const chainPart = parts.join('-');
-            const networkCode = this.networkIdToCode(chainPart, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': this.safeString(firstChain, 'name'),
                     'active': undefined,
-                    'deposit': this.safeBool(chain, 'canDep'),
-                    'withdraw': this.safeBool(chain, 'canWd'),
-                    'fee': this.safeNumber(chain, 'fee'),
-                    'precision': this.parseNumber(this.parsePrecision(this.safeString(chain, 'wdTickSz'))),
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
+                    'precision': undefined,
                     'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber(chain, 'minWd'),
-                            'max': this.safeNumber(chain, 'maxWd'),
+                        'amount': {
+                            'min': undefined,
+                            'max': undefined,
                         },
                     },
-                    'info': chain,
-                };
+                    'type': currencyType,
+                    'networks': networks,
+                });
             }
         }
-        return this.safeCurrencyStructure({
-            'info': currency,
-            'code': code,
-            'id': currencyId,
-            'name': this.safeString(firstChain, 'name'),
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'precision': undefined,
-            'limits': {
-                'amount': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'type': type,
-            'networks': networks,
-        });
+        return result;
     }
     /**
      * @method

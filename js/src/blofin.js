@@ -2266,62 +2266,67 @@ export default class blofin extends Exchange {
         // one row per currency + chain pair, group them per currency
         const data = this.safeList(response, 'data', []);
         const dataByCurrencyId = this.groupBy(data, 'currency');
-        const currencies = Object.values(dataByCurrencyId);
-        return this.parseCurrencies(currencies);
-    }
-    parseCurrency(chains) {
-        const firstChain = this.safeDict(chains, 0, {});
-        const currencyId = this.safeString(firstChain, 'currency');
-        const code = this.safeCurrencyCode(currencyId);
-        const networks = {};
-        const chainsLength = chains.length;
-        for (let i = 0; i < chainsLength; i++) {
-            const chain = this.safeDict(chains, i);
-            const networkId = this.safeString(chain, 'chain');
-            const networkCode = this.chainIdToNetworkCode(networkId);
-            if (networkCode === undefined) {
-                continue;
+        const keys = Object.keys(dataByCurrencyId);
+        const result = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains = dataByCurrencyId[key];
+            const firstChain = this.safeDict(chains, 0, {});
+            const currencyId = this.safeString(firstChain, 'currency');
+            const code = this.safeCurrencyCode(currencyId);
+            const networks = {};
+            const chainsLength = chains.length;
+            for (let j = 0; j < chainsLength; j++) {
+                const chain = this.safeDict(chains, j);
+                const networkId = this.safeString(chain, 'chain');
+                const networkCode = this.chainIdToNetworkCode(networkId);
+                if (networkCode === undefined) {
+                    continue;
+                }
+                networks[networkCode] = {
+                    'id': networkId,
+                    'network': networkCode,
+                    'active': undefined,
+                    'deposit': this.safeInteger(chain, 'isDepositAvailable') === 1,
+                    'withdraw': this.safeInteger(chain, 'isWithdrawAvailable') === 1,
+                    'fee': this.safeNumber(chain, 'withdrawFee'),
+                    'precision': this.parseNumber(this.parsePrecision(this.safeString(chain, 'withdrawPrecision'))),
+                    'limits': {
+                        'deposit': {
+                            'min': this.safeNumber(chain, 'depositMinAmount'),
+                            'max': undefined,
+                        },
+                        'withdraw': {
+                            'min': this.safeNumber(chain, 'withdrawMinAmount'),
+                            'max': undefined,
+                        },
+                    },
+                    'info': chain,
+                };
             }
-            networks[networkCode] = {
-                'id': networkId,
-                'network': networkCode,
-                'active': undefined,
-                'deposit': this.safeInteger(chain, 'isDepositAvailable') === 1,
-                'withdraw': this.safeInteger(chain, 'isWithdrawAvailable') === 1,
-                'fee': this.safeNumber(chain, 'withdrawFee'),
-                'precision': this.parseNumber(this.parsePrecision(this.safeString(chain, 'withdrawPrecision'))),
-                'limits': {
-                    'deposit': {
-                        'min': this.safeNumber(chain, 'depositMinAmount'),
-                        'max': undefined,
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': undefined,
+                    'active': undefined,
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
+                    'precision': undefined,
+                    'limits': {
+                        'amount': {
+                            'min': undefined,
+                            'max': undefined,
+                        },
                     },
-                    'withdraw': {
-                        'min': this.safeNumber(chain, 'withdrawMinAmount'),
-                        'max': undefined,
-                    },
-                },
-                'info': chain,
-            };
+                    'type': 'crypto',
+                    'networks': networks,
+                });
+            }
         }
-        return this.safeCurrencyStructure({
-            'info': chains,
-            'code': code,
-            'id': currencyId,
-            'name': undefined,
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'precision': undefined,
-            'limits': {
-                'amount': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'type': 'crypto',
-            'networks': networks,
-        });
+        return result;
     }
     /**
      * @method
@@ -2415,44 +2420,50 @@ export default class blofin extends Exchange {
         const response = await this.privateGetAssetCurrencies(params);
         const data = this.safeList(response, 'data', []);
         const dataByCurrencyId = this.groupBy(data, 'currency');
-        return this.parseDepositWithdrawFees(dataByCurrencyId, codes);
-    }
-    parseDepositWithdrawFee(fee, currency = undefined) {
-        //
-        // a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        //
-        const result = this.depositWithdrawFee(fee);
-        const chainsLength = fee.length;
-        const networkFees = {};
-        for (let i = 0; i < chainsLength; i++) {
-            const chain = this.safeDict(fee, i);
-            const networkCode = this.chainIdToNetworkCode(this.safeString(chain, 'chain'));
-            if (networkCode === undefined) {
-                continue;
+        const codesValue = this.marketCodes(codes);
+        const keys = Object.keys(dataByCurrencyId);
+        const depositWithdrawFees = {};
+        for (let i = 0; i < keys.length; i++) {
+            const currencyId = keys[i];
+            const currency = this.safeCurrency(currencyId);
+            const code = this.safeString(currency, 'code');
+            if ((codesValue === undefined) || (this.inArray(code, codesValue))) {
+                const chains = dataByCurrencyId[currencyId];
+                const chainsLength = chains.length;
+                const networkFees = {};
+                for (let j = 0; j < chainsLength; j++) {
+                    const chain = this.safeDict(chains, j);
+                    const networkCode = this.chainIdToNetworkCode(this.safeString(chain, 'chain'));
+                    if (networkCode === undefined) {
+                        continue;
+                    }
+                    networkFees[networkCode] = {
+                        'withdraw': {
+                            'fee': this.safeNumber(chain, 'withdrawFee'),
+                            'percentage': false,
+                        },
+                        'deposit': {
+                            'fee': undefined,
+                            'percentage': undefined,
+                        },
+                    };
+                }
+                const feeResult = this.depositWithdrawFee(chains);
+                feeResult['networks'] = networkFees;
+                if (chainsLength === 1) {
+                    // a single network means the currency-level fee is unambiguous
+                    const networks = this.safeDict(feeResult, 'networks', {});
+                    const networkKeys = Object.keys(networks);
+                    const onlyNetwork = this.safeString(networkKeys, 0);
+                    if (onlyNetwork !== undefined) {
+                        const networkResolved = this.safeDict(networks, onlyNetwork, {});
+                        feeResult['withdraw'] = networkResolved['withdraw'];
+                    }
+                }
+                depositWithdrawFees[code] = feeResult;
             }
-            networkFees[networkCode] = {
-                'withdraw': {
-                    'fee': this.safeNumber(chain, 'withdrawFee'),
-                    'percentage': false,
-                },
-                'deposit': {
-                    'fee': undefined,
-                    'percentage': undefined,
-                },
-            };
         }
-        result['networks'] = networkFees;
-        if (chainsLength === 1) {
-            // a single network means the currency-level fee is unambiguous
-            const networks = this.safeDict(result, 'networks', {});
-            const networkKeys = Object.keys(networks);
-            const onlyNetwork = this.safeString(networkKeys, 0);
-            if (onlyNetwork !== undefined) {
-                const networkResolved = this.safeDict(networks, onlyNetwork, {});
-                result['withdraw'] = networkResolved['withdraw'];
-            }
-        }
-        return result;
+        return depositWithdrawFees;
     }
     /**
      * @method

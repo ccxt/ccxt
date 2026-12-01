@@ -459,66 +459,71 @@ class lbank extends lbank$1["default"] {
         //
         const currenciesData = this.safeList(response, 'data', []);
         const grouped = this.groupBy(currenciesData, 'assetCode');
-        const values = Object.values(grouped);
-        return this.parseCurrencies(values);
-    }
-    parseCurrency(rawCurrency) {
-        const id = this.safeString(this.safeDict(rawCurrency, 0, {}), 'assetCode'); // first member is guaranteed
-        const code = this.safeCurrencyCode(id);
-        const networks = {};
-        for (let j = 0; j < rawCurrency.length; j++) {
-            const networkEntry = this.safeDict(rawCurrency, j);
-            let networkId = this.safeString(networkEntry, 'chain');
-            if (networkId === undefined) {
-                networkId = this.safeString(networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+        const keys = Object.keys(grouped);
+        const result = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains = grouped[key];
+            const id = this.safeString(this.safeDict(chains, 0, {}), 'assetCode'); // first member is guaranteed
+            const code = this.safeCurrencyCode(id);
+            const networks = {};
+            for (let j = 0; j < chains.length; j++) {
+                const networkEntry = this.safeDict(chains, j);
+                let networkId = this.safeString(networkEntry, 'chain');
+                if (networkId === undefined) {
+                    networkId = this.safeString(networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+                }
+                const networkCode = this.networkIdToCode(networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber(networkEntry, 'min'),
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': this.safeNumber(networkEntry, 'minTransfer'),
+                                'max': undefined,
+                            },
+                        },
+                        'active': undefined,
+                        'deposit': undefined,
+                        'withdraw': this.safeBool(networkEntry, 'canWithDraw'),
+                        'fee': this.safeNumber(networkEntry, 'fee'),
+                        'precision': this.parseNumber(this.parsePrecision(this.safeString(networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    };
+                }
             }
-            const networkCode = this.networkIdToCode(networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure({
+                    'id': id,
+                    'code': code,
+                    'precision': undefined,
+                    'type': undefined,
+                    'name': undefined,
+                    'active': undefined,
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
                     'limits': {
                         'withdraw': {
-                            'min': this.safeNumber(networkEntry, 'min'),
+                            'min': undefined,
                             'max': undefined,
                         },
                         'deposit': {
-                            'min': this.safeNumber(networkEntry, 'minTransfer'),
+                            'min': undefined,
                             'max': undefined,
                         },
                     },
-                    'active': undefined,
-                    'deposit': undefined,
-                    'withdraw': this.safeBool(networkEntry, 'canWithDraw'),
-                    'fee': this.safeNumber(networkEntry, 'fee'),
-                    'precision': this.parseNumber(this.parsePrecision(this.safeString(networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                };
+                    'networks': networks,
+                    'info': chains,
+                });
             }
         }
-        return this.safeCurrencyStructure({
-            'id': id,
-            'code': code,
-            'precision': undefined,
-            'type': undefined,
-            'name': undefined,
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'limits': {
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        });
+        return result;
     }
     /**
      * @method

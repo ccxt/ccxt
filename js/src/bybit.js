@@ -9012,7 +9012,7 @@ export default class bybit extends Exchange {
         if (total > 0) {
             rows.push(lastRow);
         }
-        return this.toArray(rows);
+        return rows;
     }
     /**
      * @method

@@ -3239,42 +3239,43 @@ export default class gate extends Exchange {
             const market = this.market(symbol);
             request['currency_pair'] = market['id'];
         }
-        let response;
+        const isolated = marginMode === 'margin' && type === 'spot';
+        const infoBox = {};
+        let data = [];
         if (isUnifiedAccount) {
-            response = await this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount));
+            infoBox['dict'] = await this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount));
         }
         else if (type === 'spot') {
             if (marginMode === 'spot') {
-                response = await this.privateSpotGetAccounts(this.extend(request, requestQuery));
+                data = await this.privateSpotGetAccounts(this.extend(request, requestQuery));
             }
             else if (marginMode === 'margin') {
-                response = await this.privateMarginGetAccounts(this.extend(request, requestQuery));
+                data = await this.privateMarginGetAccounts(this.extend(request, requestQuery));
             }
             else if (marginMode === 'cross_margin') {
-                response = await this.privateMarginGetCrossAccounts(this.extend(request, requestQuery));
+                infoBox['dict'] = await this.privateMarginGetCrossAccounts(this.extend(request, requestQuery));
             }
             else {
                 throw new NotSupported(this.id + ' fetchBalance() not support this marginMode');
             }
         }
         else if (type === 'funding') {
-            response = await this.privateMarginGetFundingAccounts(this.extend(request, requestQuery));
+            data = await this.privateMarginGetFundingAccounts(this.extend(request, requestQuery));
         }
         else if (type === 'swap') {
-            response = await this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery));
+            const response = await this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery));
+            data = [response];
         }
         else if (type === 'future') {
-            response = await this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery));
+            const response = await this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery));
+            data = [response];
         }
         else if (type === 'option') {
-            response = await this.privateOptionsGetAccounts(this.extend(request, requestQuery));
+            const response = await this.privateOptionsGetAccounts(this.extend(request, requestQuery));
+            data = [response];
         }
         else {
             throw new NotSupported(this.id + ' fetchBalance() not support this market type');
-        }
-        const contract = ((type === 'swap') || (type === 'future') || (type === 'option'));
-        if (contract) {
-            response = [response];
         }
         //
         // Spot / margin funding
@@ -3468,25 +3469,26 @@ export default class gate extends Exchange {
         //         "leverage": "2"
         //     }
         //
-        let result = {
-            'info': response,
-        };
-        const isolated = marginMode === 'margin' && type === 'spot';
-        let data = response;
-        const balances = this.safeDict(data, 'balances');
-        if (balances !== undefined) { // True for cross_margin and unified
+        const dictInfo = this.safeDict(infoBox, 'dict');
+        if (dictInfo !== undefined) {
+            const balances = this.safeDict(dictInfo, 'balances');
             const flatBalances = [];
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            const keys = Object.keys(balances);
-            for (let i = 0; i < keys.length; i++) {
-                const currencyId = keys[i];
-                const content = this.extend({}, this.safeDict(balances, currencyId, {}));
-                content['currency'] = currencyId;
-                flatBalances.push(content);
+            if (balances !== undefined) { // True for cross_margin and unified
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                const keys = Object.keys(balances);
+                for (let i = 0; i < keys.length; i++) {
+                    const currencyId = keys[i];
+                    const content = this.extend({}, this.safeDict(balances, currencyId, {}));
+                    content['currency'] = currencyId;
+                    flatBalances.push(content);
+                }
             }
             data = flatBalances;
         }
+        let result = {
+            'info': (dictInfo !== undefined) ? dictInfo : data,
+        };
         for (let i = 0; i < data.length; i++) {
             const entry = this.extend({}, this.safeDict(data, i));
             if (isolated) {

@@ -571,9 +571,10 @@ export default class hyperliquid extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     async fetchHip3Markets(params = {}) {
-        const fetchDexes = await this.publicPostInfo({
+        const fetchDexesResponse = await this.publicPostInfo({
             'type': 'perpDexs',
         });
+        const fetchDexes = this.infoList(fetchDexesResponse);
         //
         //     [
         //         null,

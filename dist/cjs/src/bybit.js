@@ -9007,7 +9007,7 @@ class bybit extends bybit$1["default"] {
         if (total > 0) {
             rows.push(lastRow);
         }
-        return this.toArray(rows);
+        return rows;
     }
     /**
      * @method

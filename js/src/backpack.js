@@ -3358,8 +3358,7 @@ export default class backpack extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        const requestParams = Array.isArray(params) ? params : this.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName']);
-        const sortedParams = Array.isArray(requestParams) ? requestParams : this.keysort(requestParams);
+        const sortedParams = Array.isArray(params) ? params : this.keysort(this.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName']));
         let headersSigned = {};
         let bodySigned = undefined;
         if (apiName === 'private') {
@@ -3371,7 +3370,8 @@ export default class backpack extends Exchange {
             const instruction = this.safeString(optionPathInstructions, method, '');
             let payload = '';
             if ((path === 'api/v1/orders') && (method === 'POST')) { // for createOrders
-                payload = this.generateBatchPayload(sortedParams, ts, recvWindow, instruction);
+                const batchParams = Array.isArray(sortedParams) ? sortedParams : [];
+                payload = this.generateBatchPayload(batchParams, ts, recvWindow, instruction);
             }
             else {
                 let queryString = this.urlencode(sortedParams);
