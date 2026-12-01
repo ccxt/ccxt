@@ -2695,14 +2695,14 @@ public partial class sxbet : PredictionExchange
             } },
             { "id", requestId },
         };
-        var future = this.watch(url, messageHash, subscribeMsg, channel);
+        var future = this.watch<ccxt.pro.IOrderBook>(url, messageHash, subscribeMsg, channel);
         if (isNewSubscription)
         {
             // return the freshly-seeded book immediately instead of blocking until the next publication
             client.resolve(this.safeOrderBook(this.orderbooks, sym), messageHash);
         }
-        object orderbook = await future;
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = await future;
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     /**

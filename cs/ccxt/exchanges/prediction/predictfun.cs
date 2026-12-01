@@ -3196,7 +3196,7 @@ public partial class predictfun : PredictionExchange
         };
         string? url = this.socketUrl();
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, this.extend(request, parameters), topic, subscription));
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     /**

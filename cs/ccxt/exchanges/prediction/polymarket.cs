@@ -3866,7 +3866,7 @@ public partial class polymarket : PredictionExchange
         };
         object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, subscribeMsg, subscribeHash));
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     /**

@@ -2056,14 +2056,14 @@ public partial class opinion : PredictionExchange
         {
             await this.seedOrderBook(outcome, sym, limit);
         }
-        var future = this.watch(url, messageHash, subscribeMsg, subscriptionKey);
+        var future = this.watch<ccxt.pro.IOrderBook>(url, messageHash, subscribeMsg, subscriptionKey);
         if (isNewSubscription)
         {
             // return the freshly-seeded book immediately instead of blocking until the next delta
             client.resolve(this.safeOrderBook(this.orderbooks, sym), messageHash);
         }
-        object orderbook = await future;
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = await future;
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     public async virtual Task seedOrderBook(string? outcome, string? sym, Int64? limit = null)
