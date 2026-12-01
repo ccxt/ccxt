@@ -5964,7 +5964,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     fn build_ohlcvc(&self, mut trades: Value, optional_args: &[Value]) -> Value {
         let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
         let since = get_arg(optional_args, 1, Value::Int(0));
-        let limit = get_arg(optional_args, 2, Value::Int(2147483647));
+        let limit: Option<f64> = get_arg(optional_args, 2, Value::Int(2147483647)).as_f64();
         let __trades_empty = Vec::new();
         let trades = trades.as_array().unwrap_or(&__trades_empty);
         // given a sorted arrays of trades (recent last) and a timeframe builds an array of OHLCV candles
@@ -5979,13 +5979,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let i_volume: Value = Value::Int(5);
         let i_count: Value = Value::Int(6);
         let tradesLength: i64 = trades.len() as i64;
-        let oldest: Value = crate::runtime::Math::min(&Value::from(tradesLength), &limit);
+        let mut oldest: Option<f64> = (if let Some(__m1) = limit { Some(f64::min((tradesLength as f64), __m1)) } else { None });
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "buildOHLCVC");
         let skipZeroPrices: bool = self.safe_bool_k_opt(&options, "skipZeroPrices", &[Value::Bool(true)]).unwrap_or(true);
         {
                         let mut i: i64 = 0;
             let mut __for_first_134: bool = true;
-            while { if !__for_first_134 { i += 1; } __for_first_134 = false; (i as f64) < oldest.as_f64().unwrap_or(f64::NAN) } {
+            while { if !__for_first_134 { i += 1; } __for_first_134 = false; matches!(oldest, Some(__b) if (i as f64) < __b) } {
             let trade: indexmap::IndexMap<String, Value> = self.safe_dict(trades, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -9535,7 +9535,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }));
         let cursorReceived = get_arg(optional_args, 4, Value::Null);
         let cursorSent = get_arg(optional_args, 5, Value::Null);
-        let cursorIncrement = get_arg(optional_args, 6, Value::Null);
+        let cursorIncrement: Option<i64> = get_arg(optional_args, 6, Value::Null).as_i64();
         let maxEntriesPerRequest = get_arg(optional_args, 7, Value::Null);
         let maxCalls: i64 = 10;
         let maxCallsPaginationCallsparamsPaginationCallsVariable = self.handle_option_integer_and_params(params, method.clone(), Value::Str("paginationCalls".into()), &[Value::from(maxCalls)]);
@@ -9560,8 +9560,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             while { if !__for_first_165 { i += 1; } __for_first_165 = false; matches!(maxCallsPaginationCalls, Some(__b) if (i as f64) < (__b as f64)) } {
             {
                 if (cursorValue != Value::Null) {
-                    if (cursorIncrement != Value::Null) {
-                        cursorValue = self.sum(&[Value::from(self.parse_to_int(cursorValue)), cursorIncrement.clone()]);
+                    if (cursorIncrement.is_some()) {
+                        cursorValue = Value::from((if let (Some(__m0), Some(__m1)) = (self.parse_to_int(cursorValue), cursorIncrement) { Some((__m0 + __m1)) } else { None }));
                     }
                     if let Value::Dict(__d) = &mut paramsOmitted { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&cursorSent), cursorValue.clone()); }
                 }

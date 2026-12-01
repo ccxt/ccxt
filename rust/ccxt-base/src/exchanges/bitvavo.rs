@@ -1954,8 +1954,8 @@ impl Bitvavo {
 
     pub fn fetch_ohlcv_request(&self, symbol: Option<&str>, optional_args: &[&Value]) -> crate::value::Dict {
         let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
-        let since = get_arg(optional_args, 1, Value::Null);
-        let limit = get_arg(optional_args, 2, Value::Null);
+        let since: Option<i64> = get_arg(optional_args, 1, Value::Null).as_i64();
+        let limit: Option<i64> = get_arg(optional_args, 2, Value::Null).as_i64();
         let params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1967,17 +1967,16 @@ impl Bitvavo {
                 m.insert("interval".to_string(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
             m
         });
-        if (since != Value::Null) {
+        if (since.is_some()) {
             // https://github.com/ccxt/ccxt/issues/9227
             let duration: i64 = self.parse_timeframe(timeframe);
-            request.insert("start".into(), since.clone());
-            let sinceLimit: Value = (if (limit == Value::Null) { Value::Int(1440) } else { crate::runtime::Math::min(&limit, &Value::Int(1440)) });
-            request.insert("end".into(), self.sum(&[since.clone(), (match (&((match (&(sinceLimit), &(Value::from(duration))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
-                Value::Float(y)) => Value::Float(x * y), _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })]));
+            request.insert("start".into(), Value::from(since));
+            let sinceLimit: i64 = i64::min(limit.unwrap_or(1440), 1440);
+            request.insert("end".into(), Value::from((if let Some(__m0) = since { Some((__m0 + ((((sinceLimit * duration)) * 1000)))) } else { None })));
         }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), crate::runtime::Math::min(&limit, &Value::Int(1440))); // default 1440, max 1440
-        }  else if (since != Value::Null) {
+        if (limit.is_some()) {
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1440)) } else { None }))); // default 1440, max 1440
+        }  else if (since.is_some()) {
             request.insert("limit".into(), Value::Int(1440));
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Map(request), params, &[]);
