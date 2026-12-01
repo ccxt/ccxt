@@ -3222,7 +3222,6 @@ pub trait ExchangeBase:
         let parseSymbol: bool = symbol.is_none();
         let parseSide: bool = side.is_none();
         let shouldParseFees: bool = (parseFee || parseFees);
-        let mut fees: Value = self.safe_list_k(&orderDict, "fees", &[Value::from(vec![])]);
         let mut tradeFeeCopies: Vec<Value> = Vec::new();
         let mut trades: Value = Value::from(vec![]);
         let isTriggerOrSLTpOrder: bool = ((self.safe_string_k(&orderDict, "triggerPrice", &[]) != Value::Null) || (self.safe_string_k(&orderDict, "stopLossPrice", &[]) != Value::Null)) || (self.safe_string_k(&orderDict, "takeProfitPrice", &[]) != Value::Null);
@@ -3317,21 +3316,21 @@ pub trait ExchangeBase:
             }
         }
         if shouldParseFees {
-            fees = self.array_concat(fees, Value::from(tradeFeeCopies));
-            let mut reducedFees: Value = fees.clone();
+            let fees: crate::value::List = self.array_concat_t(self.safe_list_k(&orderDict, "fees", &[Value::from(vec![])]), Value::from(tradeFeeCopies));
+            let mut reducedFees: Value = Value::from(&fees);
             if self.reduceFees.as_bool() == Some(true) {
-                reducedFees = self.reduce_fees_by_currency(fees);
-            }
-            if (reducedFees == Value::Null) {
-                reducedFees = Value::from(vec![]);
+                reducedFees = self.reduce_fees_by_currency(Value::Arr(fees));
             }
             let reducedLength: i64 = reducedFees.len() as i64;
             let mut numericFees: crate::value::List = std::sync::Arc::new(Vec::new());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_96: bool = true;
-                while { if !__for_first_96 { i += 1; } __for_first_96 = false; i < reducedLength } {
+                while { if !__for_first_96 { i += 1; } __for_first_96 = false; i < (reducedFees.len() as i64) } {
                 std::sync::Arc::make_mut(&mut numericFees).push(self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                if parseFee && (reducedLength == 1) {
+                    std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                }
             }
             }
             if !parseFee && (reducedLength == 0) {
@@ -3339,9 +3338,6 @@ pub trait ExchangeBase:
                 std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), Value::from(vec![self.parse_fee_numeric(fee)]));
             }  else {
                 std::sync::Arc::make_mut(&mut orderDict).insert("fees".into(), Value::Arr(numericFees));
-            }
-            if parseFee && (reducedLength == 1) {
-                std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), self.parse_fee_numeric(reducedFees.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null)));
             }
         }
         if (amount.is_none()) {
@@ -5376,7 +5372,7 @@ pub trait ExchangeBase:
             result.push(Value::Dict(position));
         }
         }
-        return self.filter_by_array_positions(Value::from(result), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]).into_list();
+        return self.filter_by_array_list(Value::from(result), Value::Str("symbol".into()), symbolsNormalized.map_or(Value::Null, Value::Arr));
 }
 
     fn parse_adl_rank(&self, mut info: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {

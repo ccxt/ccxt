@@ -2409,7 +2409,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                                 let mut i: i64 = 0;
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (symbolsAndTimeframes.len() as i64) } {
-                let stockSymAndTf: crate::value::List = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+                let stockSymAndTf: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let stockSymbolString: String = self.symbol(self.safe_string(&stockSymAndTf, Value::Int(0), &[Value::Str("".into())]).as_str());
                 let stockMarket: crate::types::Market = (match self.market(stockSymbolString.as_str()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let stockTicker: Option<String> = self.safe_string2_opt(&stockMarket, Value::Str("base".into()), Value::Str("id".into()), &[]);
@@ -2462,7 +2462,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (symbolsAndTimeframes.len() as i64) } {
-            let symAndTf: crate::value::List = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let symAndTf: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let symbolString: String = self.safe_string(&symAndTf, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let timeframeString: String = self.safe_string(&symAndTf, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let interval: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(timeframeString.as_str()), &[&Value::from(timeframeString.as_str())]);
@@ -2572,7 +2572,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (symbolsAndTimeframes.len() as i64) } {
-            let symAndTf: crate::value::List = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let symAndTf: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let symbolString: String = self.safe_string(&symAndTf, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let timeframeString: String = self.safe_string(&symAndTf, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let interval: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(timeframeString.as_str()), &[&Value::from(timeframeString.as_str())]);
@@ -3800,7 +3800,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             // an ambiguous id, spot and swap share e.g. BTCUSDC, must not be resolved by
             // blind first pick, the stream url decides; only a unique match, like an
             // option id, may override it, see https://github.com/ccxt/ccxt/issues/29728
-            let tickerMarketById: Option<crate::value::Dict> = (if (numTickerMarkets == 1) { self.safe_dict_o(&tickerMarketsByIdList, Value::Int(0)) } else { None });
+            let tickerMarketById: Option<crate::value::Dict> = (if (numTickerMarkets == 1) { (match &tickerMarketsByIdList { Some(__l) => match __l.get(0) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None }, None => None }) } else { None });
             let isSpot: bool = self.is_spot_url(client).as_bool() == Some(true);
             let mut tickerFallbackType: String = "contract".to_string();
             if isSpot {

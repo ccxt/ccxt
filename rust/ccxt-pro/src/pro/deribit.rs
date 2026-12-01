@@ -826,7 +826,7 @@ impl Deribit {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (parsed.len() as i64) } {
-            let trade: Option<crate::value::Dict> = self.safe_dict_o(&parsed, Value::Int(i));
+            let trade: Option<crate::value::Dict> = (match parsed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             cachedTrades.append(trade.clone().map_or(Value::Null, Value::Dict));
             let symbol: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
             marketIds.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Bool(true));

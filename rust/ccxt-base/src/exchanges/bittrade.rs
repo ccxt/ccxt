@@ -1666,7 +1666,10 @@ impl Bittrade {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let symbolsResolved: Option<crate::value::List> = (if (symbols == Value::Null) { Value::Arr(self.symbols.clone()) } else { symbols }).into_opt_list();
+        let mut symbolsResolved: Option<crate::value::List> = symbols.into_opt_list();
+        if (symbolsResolved.is_none()) {
+            symbolsResolved = Some(self.symbols.clone());
+        }
         if (symbolsResolved.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " markets not loaded")));
         }
@@ -2959,7 +2962,7 @@ impl Bittrade {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (failed.len() as i64) } {
-            let order: Option<crate::value::Dict> = self.safe_dict_o(&failed, Value::Int(i));
+            let order: Option<crate::value::Dict> = (match failed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             result.push(Value::Dict(self.safe_order(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), order.clone().map_or(Value::Null, Value::Dict));

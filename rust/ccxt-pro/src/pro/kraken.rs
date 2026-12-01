@@ -1125,14 +1125,14 @@ impl Kraken {
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 2);
-        let mut trades: Value = self.watch_multi_helper("trade", "trade", &[&symbols, &Value::Null, &Value::Dict(params)]).await;
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch_multi_helper("trade", "trade", &[&symbols, &Value::Null, &Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
-            let first: crate::value::Dict = self.safe_dict_t(&trades, Value::Int(0));
+            let first: crate::value::Dict = self.safe_dict_t(Value::from(&trades), Value::Int(0));
             let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
             limitResolved = trades.get_limit(tradeSymbol.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1576,19 +1576,17 @@ impl Kraken {
                 let m = indexmap::IndexMap::new();
                 m
             }));
-            let keys: crate::value::List = std::sync::Arc::new(vec![Value::Str("asks".into()), Value::Str("bids".into())]);
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_4: bool = true;
-                while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (keys.len() as i64) } {
-                let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-                let bookside: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field(key.as_deref().unwrap_or_default()));
-                let deltas: crate::value::List = self.safe_list_t(&first, Value::from(key.as_deref()));
-                let deltasLength: i64 = deltas.len() as i64;
-                if deltasLength > 0 {
-                    self.custom_handle_deltas(bookside, &deltas);
-                }
+            let snapshotStoredAsks: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field("asks"));
+            let snapshotStoredBids: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field("bids"));
+            let snapshotAsks: crate::value::List = self.safe_list_k_t(&first, "asks");
+            let snapshotAsksLength: i64 = snapshotAsks.len() as i64;
+            if snapshotAsksLength > 0 {
+                self.custom_handle_deltas(snapshotStoredAsks, &snapshotAsks);
             }
+            let snapshotBids: crate::value::List = self.safe_list_k_t(&first, "bids");
+            let snapshotBidsLength: i64 = snapshotBids.len() as i64;
+            if snapshotBidsLength > 0 {
+                self.custom_handle_deltas(snapshotStoredBids, &snapshotBids);
             }
             orderbook.set_book_meta("symbol", Value::from(symbol.as_deref()));
         }
@@ -1602,8 +1600,8 @@ impl Kraken {
                 let checkBids: Value = orderbook.book_field("bids");
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_5: bool = true;
-                    while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < ((10i64) as f64) } {
+                    let mut __for_first_4: bool = true;
+                    while { if !__for_first_4 { i += 1; } __for_first_4 = false; (i as f64) < ((10i64) as f64) } {
                     let currentAsk: crate::value::List = self.safe_list_t(&checkAsks, Value::Int(i));
                     let currentAskLength: i64 = currentAsk.len() as i64;
                     let mut formattedAsk: String = "".to_string();
@@ -1615,8 +1613,8 @@ impl Kraken {
                 }
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_6: bool = true;
-                    while { if !__for_first_6 { i += 1; } __for_first_6 = false; (i as f64) < ((10i64) as f64) } {
+                    let mut __for_first_5: bool = true;
+                    while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < ((10i64) as f64) } {
                     let currentBid: crate::value::List = self.safe_list_t(&checkBids, Value::Int(i));
                     let currentBidLength: i64 = currentBid.len() as i64;
                     let mut formattedBid: String = "".to_string();
@@ -1643,8 +1641,8 @@ impl Kraken {
     pub fn custom_handle_deltas(&self, mut bookside: crate::pro::order_book::Side, deltas: &[crate::Value]) {
         {
                         let mut j: i64 = 0;
-            let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < (deltas.len() as i64) } {
+            let mut __for_first_6: bool = true;
+            while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < (deltas.len() as i64) } {
             let delta: crate::value::Dict = self.safe_dict_t(deltas, Value::Int(j));
             let price: Option<f64> = self.safe_number_k(&delta, "price", &[]).as_f64();
             let amount: Option<f64> = self.safe_number_k(&delta, "qty", &[]).as_f64();
@@ -1861,8 +1859,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             });
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_8: bool = true;
-                while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (allTrades.len() as i64) } {
+                let mut __for_first_7: bool = true;
+                while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (allTrades.len() as i64) } {
                 let trade: crate::value::Dict = allTrades.get(i as usize).cloned().unwrap_or_default();
                 let parsed: crate::value::Dict = self.parse_ws_trade(&trade, None);
                 self.myTrades.append(Value::from(&parsed));
@@ -1875,8 +1873,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut keys: Vec<Value> = Value::Array(symbols.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_9: bool = true;
-                while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (keys.len() as i64) } {
+                let mut __for_first_8: bool = true;
+                while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (keys.len() as i64) } {
                 let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, ":").into()), keys.get(i as usize).cloned().unwrap_or(Value::Null));
                 client.resolve(Value::from(&self.myTrades), messageHash.as_str());
             }
@@ -2028,8 +2026,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             });
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_10: bool = true;
-                while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (allOrders.len() as i64) } {
+                let mut __for_first_9: bool = true;
+                while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (allOrders.len() as i64) } {
                 let order: crate::value::Dict = allOrders.get(i as usize).cloned().unwrap_or_default();
                 let id: Option<String> = self.safe_string_k_opt(&order, "order_id", &[]);
                 let parsed: crate::value::Dict = self.parse_ws_order(&order, None);
@@ -2061,8 +2059,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut keys: Vec<Value> = Value::Array(symbols.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_11: bool = true;
-                while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (keys.len() as i64) } {
+                let mut __for_first_10: bool = true;
+                while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (keys.len() as i64) } {
                 let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, ":").into()), keys.get(i as usize).cloned().unwrap_or(Value::Null));
                 client.resolve(Value::from(&self.orders), messageHash.as_str());
             }
@@ -2165,8 +2163,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
-            let mut __for_first_12: bool = true;
-            while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+            let mut __for_first_11: bool = true;
+            while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             let eventTrigger: Option<String> = self.safe_string_k_opt(&params, "event_trigger", &[]);
             if (eventTrigger.is_some()) {
                 std::sync::Arc::make_mut(&mut messageHashes).push(self.get_message_hash(Value::from(channelName), None, &[&Value::from(self.symbol((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str()))]).map(Value::from).unwrap_or(Value::Null));
@@ -2283,8 +2281,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let data: crate::value::List = __pro_message.key_list("data");
         {
                         let mut i: i64 = 0;
-            let mut __for_first_13: bool = true;
-            while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (data.len() as i64) } {
+            let mut __for_first_12: bool = true;
+            while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (data.len() as i64) } {
             let currencyId: Option<String> = self.safe_string_k_opt(data.get(i as usize).cloned().unwrap_or(Value::Null), "asset", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());

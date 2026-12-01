@@ -343,7 +343,7 @@ impl Bitopro {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (trades.len() as i64) } {
-            let mut trade: Option<crate::value::Dict> = self.safe_dict_o(&trades, Value::Int(i));
+            let mut trade: Option<crate::value::Dict> = (match trades.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             tradesCache.append(trade.map_or(Value::Null, Value::Dict));
         }
         }

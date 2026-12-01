@@ -14622,8 +14622,7 @@ impl Binance {
         let mut responseList: crate::value::List = std::sync::Arc::new(Vec::new());
         if (response != Value::Null) {
             if stock {
-                let rows: Value = self.safe_list_k(&response, "rows", &[Value::from(vec![])]);
-                responseList = rows.into_list();
+                responseList = self.safe_list_k_t(&response, "rows");
             }  else {
                 responseList = self.to_array_t(response);
             }
@@ -19466,9 +19465,9 @@ if _try_result.is_err() {
         let rows: Option<crate::value::List> = self.safe_list_k_o(&response, "rows");
         if (rows.is_some()) {
             liquidationsList = rows.unwrap_or_default();
-        }  else if (matches!(&response, Value::Arr(_))) {
+        }  else if let Value::Arr(__a) = response {
             // linear and inverse return the bare array, margin wraps it in 'rows'
-            liquidationsList = response.into_list();
+            liquidationsList = __a;
         }
         return self.parse_liquidations(&liquidationsList, market.as_ref(), &[Value::from(since), Value::from(limit)]);
         Value::Null

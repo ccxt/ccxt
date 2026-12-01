@@ -179,16 +179,16 @@ impl crate::exchange::DerivedExchange for Limitless {
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             let labelLower: Option<String> = outcomeLabel.as_deref().map(str::to_lowercase);
-            let mut legIndex: Value = Value::Int(i);
-            if (labelLower.as_deref() == Some("yes")) {
-                legIndex = Value::Int(0);
-            }  else if (labelLower.as_deref() == Some("no")) {
-                legIndex = Value::Int(1);
+            let mut legIndex: i64 = 0;
+            if (labelLower.as_deref() == Some("no")) {
+                legIndex = 1;
+            }  else if (labelLower.as_deref() != Some("yes")) {
+                legIndex = i;
             }
             let mut winnerRaw: Option<bool> = None;
             let mut settleFractionRaw: Option<i64> = None;
             if marketResolved {
-                winnerRaw = Some((winningOutcomeIndex == legIndex.as_i64()));
+                winnerRaw = Some(Some(legIndex) == winningOutcomeIndex);
                 settleFractionRaw = (if (winnerRaw == Some(true)) { Some(1) } else { Some(0) });
                 if (winnerRaw == Some(true)) {
                     resolvedOutcome = outcomeHandle.clone();
@@ -2236,8 +2236,8 @@ impl Limitless {
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (slugs.len() as i64) } {
             let slug: Option<&str> = slugs.get(i as usize).and_then(Value::as_str);
             let detailIndex: i64 = (i * 2);
-            let mut detail: Option<crate::value::Dict> = self.safe_dict_o(&responses, detailIndex);
-            let mut book: Option<crate::value::Dict> = self.safe_dict_o(&responses, Value::Int((detailIndex + 1)));
+            let mut detail: Option<crate::value::Dict> = (match responses.get(detailIndex as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
+            let mut book: Option<crate::value::Dict> = (match responses.get((detailIndex + 1) as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             let tickerInput: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("market".to_string(), detail.map_or(Value::Null, Value::Dict));
@@ -2560,7 +2560,9 @@ impl Limitless {
             let mut pointTs: Option<i64> = rawTs;
             if (rawTs.is_none()) {
                 let tsString: Option<String> = self.safe_string_k_opt(&point, "timestamp", &[]);
-                pointTs = (if ((tsString.is_some()) && (tsString.as_deref() != Some(""))) { self.parse8601(tsString.map(Value::from).unwrap_or(Value::Null)) } else { None });
+                if (tsString.is_some()) && (tsString.as_deref() != Some("")) {
+                    pointTs = self.parse8601(tsString.map(Value::from).unwrap_or(Value::Null));
+                }
             }  else if (rawTs.is_some() && rawTs < Some(1000000000000)) {
                 // old responses may return unix seconds
                 pointTs = (if let Some(__l) = rawTs { Some(__l * 1000) } else { None });

@@ -3032,9 +3032,9 @@ impl Coinbaseinternational {
         // }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
+        let summaries: Option<crate::value::List> = self.safe_list_k_o(&result, "summaries");
         if !(self.is_native_deribit_credentials().as_bool() == Some(true)) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            let summaries: Option<crate::value::List> = self.safe_list_k_o(&result, "summaries");
             if (summaries.is_some()) {
                 return Value::Dict(self.parse_balance_list(&summaries, &summaries));
             }
@@ -3043,7 +3043,10 @@ impl Coinbaseinternational {
     m
 })])])));
         }
-        return Value::Dict(self.parse_balance_list(&result, self.safe_list_k(&result, "summaries", &[Value::from(vec![Value::from(&result)])])));
+        if (summaries.is_some()) {
+            return Value::Dict(self.parse_balance_list(&result, &summaries));
+        }
+        return Value::Dict(self.parse_balance_list(&result, Value::from(vec![Value::from(&result)])));
         Value::Null
         }).await?))
     }

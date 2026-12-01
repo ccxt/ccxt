@@ -1644,10 +1644,7 @@ impl Revolutx {
         //         ]
         //     }
         //
-        let data: Option<crate::value::List> = self.safe_value_k(&response, "data", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]).into_opt_list();
+        let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
         let orderData: crate::value::Dict = (if (data.is_some()) { self.safe_dict(&data, Value::Int(0), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2202,10 +2199,7 @@ impl Revolutx {
         //         ]
         //     }
         //
-        let data: Option<crate::value::List> = self.safe_value_k(&response, "data", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]).into_opt_list();
+        let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
         let orderData: crate::value::Dict = (if (data.is_some()) { self.safe_dict(&data, Value::Int(0), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m

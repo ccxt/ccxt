@@ -979,7 +979,7 @@ impl Bitvavo {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (symbolsAndTimeframes.len() as i64) } {
-            let symbolAndTimeframe: crate::value::List = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_list();
+            let symbolAndTimeframe: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
             let mut market: crate::types::Market = (match self.market((self.safe_string(&symbolAndTimeframe, Value::Int(0), &[Value::Str("".into())])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let timeframeString: String = self.safe_string(&symbolAndTimeframe, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let interval: Value = self.safe_string(&self.timeframes, Value::from(timeframeString.as_str()), &[Value::from(timeframeString)]);

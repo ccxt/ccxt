@@ -2179,7 +2179,7 @@ impl Btse {
         let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("fetchBalance".into()), None, &[&params, &Value::Str("spot".into())]);
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
-        let mut response: Option<crate::value::List> = None;
+        let mut response: crate::value::List = std::sync::Arc::new(Vec::new());
         if (marketType.as_deref() == Some("spot")) {
             let walletResponse: crate::value::Dict = self.private_get_public_api_wallet_v1_user_assets(&[&Value::from(&paramsMarketType)]).await.unwrap_or_default();
             //
@@ -2200,7 +2200,7 @@ impl Btse {
             //         "time": 1624989977940
             //     }
             //
-            response = self.safe_list_k_or_o(&walletResponse, "data", Value::from(vec![]));
+            response = self.safe_list_k_t(&walletResponse, "data");
         }  else {
             let walletparamsWalletVariable = self.handle_option_string_and_params(&paramsMarketType, Value::Str("fetchBalance".into()), Value::Str("wallet".into()), &[Value::Str("CROSS@".into())]);
             let wallet: Option<String> = walletparamsWalletVariable.0.as_str().map(str::to_owned);
@@ -2211,7 +2211,7 @@ impl Btse {
                 m
             });
             let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsWallet]);
-            response = self.private_get_futures_api_v23_user_wallet(&[&__ws_arg_3]).await;
+            response = self.private_get_futures_api_v23_user_wallet(&[&__ws_arg_3]).await.unwrap_or_default();
         }
         return Value::Dict(self.parse_balance_list(&response));
         Value::Null

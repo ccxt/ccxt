@@ -7541,7 +7541,7 @@ impl Htx {
                                                 let mut j: i64 = 0;
                         let mut __for_first_10: bool = true;
                         while { if !__for_first_10 { j += 1; } __for_first_10 = false; j < (balances.len() as i64) } {
-                        let mut balance: Option<crate::value::Dict> = self.safe_dict_o(&balances, Value::Int(j));
+                        let mut balance: Option<crate::value::Dict> = (match balances.get(j as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
                         let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
                         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                         if (code.is_some()) {
@@ -7567,7 +7567,7 @@ impl Htx {
                                         let mut i: i64 = 0;
                     let mut __for_first_13: bool = true;
                     while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (balances.len() as i64) } {
-                    let mut balance: Option<crate::value::Dict> = self.safe_dict_o(&balances, Value::Int(i));
+                    let mut balance: Option<crate::value::Dict> = (match balances.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
                     let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
                     let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                     if (code.is_some()) {
@@ -10085,7 +10085,7 @@ impl Htx {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (failed.len() as i64) } {
-            let order: Option<crate::value::Dict> = self.safe_dict_o(&failed, Value::Int(i));
+            let order: Option<crate::value::Dict> = (match failed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             result.push(Value::Dict(self.safe_order(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("info".to_string(), order.clone().map_or(Value::Null, Value::Dict));

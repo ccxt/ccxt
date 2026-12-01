@@ -3486,8 +3486,8 @@ impl Xt {
         }
         let promisesUnresolved: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await), self.fetch_swap_and_future_markets(&[&Value::from(&params)]).await]);
         let promises: Vec<Value> = promise_all(&Value::Arr(promisesUnresolved)).await.to_vec();
-        let spotMarkets: crate::value::List = promises.get(0).cloned().unwrap_or(Value::Null).into_list();
-        let swapAndFutureMarkets: crate::value::List = promises.get(1).cloned().unwrap_or(Value::Null).into_list();
+        let spotMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = promises.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
+        let swapAndFutureMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = promises.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         return self.array_concat(&spotMarkets, &swapAndFutureMarkets);
         Value::Null
         }).await?))

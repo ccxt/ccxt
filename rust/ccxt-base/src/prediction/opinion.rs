@@ -1390,8 +1390,8 @@ impl Opinion {
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < outcomesLength } {
             let outcomeObj: Option<crate::types::Market> = self.outcome((outcomes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
             let priceIndex: i64 = (i * 2);
-            let mut priceResponse: Option<crate::value::Dict> = self.safe_dict_o(&responses, priceIndex);
-            let mut bookResponse: Option<crate::value::Dict> = self.safe_dict_o(&responses, Value::Int((priceIndex + 1)));
+            let mut priceResponse: Option<crate::value::Dict> = (match responses.get(priceIndex as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
+            let mut bookResponse: Option<crate::value::Dict> = (match responses.get((priceIndex + 1) as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             let response: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("price".to_string(), priceResponse.map_or(Value::Null, Value::Dict));

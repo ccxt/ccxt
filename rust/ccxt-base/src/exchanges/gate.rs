@@ -8139,6 +8139,7 @@ if _try_result.is_err() {
                 }
             }
         }
+        let priceIsUndefined: bool = price == Value::Null;
         let mut priceResolved: Value = price;
         let zeroPrice: bool = (isMarketOrder && (contract == true));
         if zeroPrice {
@@ -8211,7 +8212,7 @@ if _try_result.is_err() {
                     if (cost.is_some()) {
                         quoteAmount = self.cost_to_precision(symbol, cost);
                     }  else if createMarketBuyOrderRequiresPrice {
-                        if (priceResolved == Value::Null) {
+                        if priceIsUndefined {
                             panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument")));
                         }  else {
                             let amountString: Option<String> = self.number_to_string(amountResolved);

@@ -4690,7 +4690,7 @@ impl Woo {
         let networks: crate::value::Dict = currency.key_dict("networks");
         let currencyCode: String = (match currency.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
         let networkCode: Option<String> = self.network_id_to_code(networkCodeRaw.as_deref(), Some(currencyCode.as_str()));
-        let networkEntry: Option<crate::value::Dict> = (if (networkCode.is_none()) { None } else { self.safe_dict_o(&networks, networkCode.map(Value::from).unwrap_or(Value::Null)) });
+        let networkEntry: Option<crate::value::Dict> = (if (networkCode.is_none()) { None } else { (if let Some(Value::Dict(__m)) = networks.get(networkCode.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         if (networkEntry.is_none()) {
             let supportedNetworks: Value = Value::Array(networks.keys().cloned().map(Value::from).collect());
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", self.id, "  can not determine a network code, please provide unified \"network\" param, one from the following: ").into()), json_stringify(&supportedNetworks))));

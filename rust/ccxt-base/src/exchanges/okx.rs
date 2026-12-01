@@ -1056,7 +1056,7 @@ impl crate::exchange::DerivedExchange for Okx {
         let chain: Option<String> = self.safe_string_k_opt(depositAddress, "chain", &[]);
         let networks: crate::value::Dict = self.safe_dict_k_t(&currencyResolved, "networks");
         let networksById: crate::value::Dict = self.index_by(Value::Dict(networks), Value::Str("id".into()));
-        let mut networkData: Option<crate::value::Dict> = (if (chain.is_none()) { None } else { self.safe_dict_o(&networksById, Value::from(chain.as_deref())) });
+        let mut networkData: Option<crate::value::Dict> = (if (chain.is_none()) { None } else { (if let Some(Value::Dict(__m)) = networksById.get(chain.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         // inconsistent naming responses from exchange
         // with respect to network naming provided in currency info vs address chain-names and ids
         //

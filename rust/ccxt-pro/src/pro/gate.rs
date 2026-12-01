@@ -1627,7 +1627,7 @@ impl Gate {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (parsedTrades.len() as i64) } {
-            let mut trade: Option<crate::value::Dict> = self.safe_dict_o(&parsedTrades, Value::Int(i));
+            let mut trade: Option<crate::value::Dict> = (match parsedTrades.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             let symbol: Option<String> = crate::value::KeyRead::key_read(&&trade, "symbol").as_str().map(str::to_owned);
             let mut cachedTrades: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (cachedTrades.is_none()) {
@@ -1959,7 +1959,7 @@ impl Gate {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (parsed.len() as i64) } {
-            let trade: Option<crate::value::Dict> = self.safe_dict_o(&parsed, Value::Int(i));
+            let trade: Option<crate::value::Dict> = (match parsed.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             self.myTrades.append(trade.clone().map_or(Value::Null, Value::Dict));
             let symbol: Option<String> = self.safe_string_k_opt(&trade, "symbol", &[]);
             if (symbol.is_some()) {

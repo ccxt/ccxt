@@ -8860,14 +8860,13 @@ impl Bingx {
         let sortedParams: indexmap::IndexMap<String, Value> = self.keysort(params, &[]).as_map().cloned().unwrap_or_default();
         let rawKeys: Vec<Value> = Value::Array(sortedParams.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let rawKeysLength: i64 = rawKeys.len() as i64;
-        let mut adjustedValue: Value = Value::Null;
         let mut result: String = "".to_string();
         {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < rawKeysLength } {
             let key: Option<&str> = rawKeys.get(i as usize).and_then(Value::as_str);
-            let mut value: Value = sortedParams.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
+            let value: Value = sortedParams.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
             let mut pair: String = self.safe_string(&sortedParams, Value::from(key.as_deref()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let flag: Option<bool> = self.safe_bool_opt(&sortedParams, Value::from(key.as_deref()), &[]);
             if (flag.is_some()) {
@@ -8892,8 +8891,6 @@ impl Bingx {
                     }
                 }
                 }
-                adjustedValue = Value::Str(format!("{}{}", Value::Str(format!("{}{}", "[", arrStr.as_deref().unwrap_or("null")).into()), "]").into());
-                value = adjustedValue.clone();
                 pair = format!("{}{}", Value::Str(format!("{}{}", "[", arrStr.as_deref().unwrap_or("null")).into()), "]");
             }
             if (i == 0) {

@@ -1420,13 +1420,13 @@ impl Bitget {
                     let mut __for_first_4: bool = true;
                     while { if !__for_first_4 { i += 1; } __for_first_4 = false; (i as f64) < ((25i64) as f64) } {
                     if i < bidsLength {
-                        let bidLevel: crate::value::List = storedBids.level(&Value::Int(i)).into_list();
+                        let bidLevel: crate::value::List = storedBids.level_at(i).unwrap_or_default();
                         let bidParts: &Value = bidLevel.get(2).unwrap_or(&Value::Null);
                         payloadArray.push(self.safe_string(bidParts, Value::Int(0), &[Value::Str("".into())]));
                         payloadArray.push(self.safe_string(bidParts, Value::Int(1), &[Value::Str("".into())]));
                     }
                     if i < asksLength {
-                        let askLevel: crate::value::List = storedAsks.level(&Value::Int(i)).into_list();
+                        let askLevel: crate::value::List = storedAsks.level_at(i).unwrap_or_default();
                         let askParts: &Value = askLevel.get(2).unwrap_or(&Value::Null);
                         payloadArray.push(self.safe_string(askParts, Value::Int(0), &[Value::Str("".into())]));
                         payloadArray.push(self.safe_string(askParts, Value::Int(1), &[Value::Str("".into())]));

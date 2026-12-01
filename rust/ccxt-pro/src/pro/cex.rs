@@ -1104,7 +1104,7 @@ impl Cex {
         }
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         let market: crate::types::Market = self.safe_market(Some(symbol.as_str()), None, &[]);
-        let remains: Option<String> = self.currency_from_precision(base.map(Value::from).unwrap_or(Value::Null), remainsPrecision.as_deref());
+        let remains: Option<String> = self.currency_from_precision(base.as_deref().unwrap_or_default(), remainsPrecision.as_deref());
         if (self.orders.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
@@ -1191,14 +1191,16 @@ impl Cex {
             if (market.is_none()) {
                 return None;
             }
-            remaining = self.currency_from_precision(crate::value::KeyRead::key_read(&market, "base"), remainsPrecision.as_deref());
+            let remainingBase: String = self.safe_string_k(&market, "base", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            remaining = self.currency_from_precision(remainingBase.as_str(), remainsPrecision.as_deref());
         }
         let amount: Option<String> = self.safe_string_k_opt(&order, "amount", &[]);
         if !isTransaction {
             if (market.is_none()) {
                 return None;
             }
-            self.currency_from_precision(crate::value::KeyRead::key_read(&market, "base"), amount.as_deref()).map(Value::from).unwrap_or(Value::Null);
+            let amountBase: String = self.safe_string_k(&market, "base", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            self.currency_from_precision(amountBase.as_str(), amount.as_deref()).map(Value::from).unwrap_or(Value::Null);
         }
         let mut baseId: Option<String> = self.safe_string_k_opt(&order, "symbol", &[]);
         let mut quoteId: Option<String> = self.safe_string_k_opt(&order, "symbol2", &[]);
@@ -1274,8 +1276,8 @@ impl Cex {
         return Value::from(precise.to_string()).as_str().map(str::to_owned);
 }
 
-    pub fn currency_from_precision(&self, mut currency: Value, amount: Option<&str>) -> Option<String> {
-        let scale: i64 = self.safe_integer((if let Some(__k) = currency.as_str() { self.currencies.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Str("precision".into()), &[Value::Int(0)]).as_i64().unwrap_or(0);
+    pub fn currency_from_precision(&self, currency: &str, amount: Option<&str>) -> Option<String> {
+        let scale: i64 = self.safe_integer((if let Some(__k) = Some(currency) { self.currencies.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Str("precision".into()), &[Value::Int(0)]).as_i64().unwrap_or(0);
         return self.from_precision(amount, Value::from(scale));
 }
 
