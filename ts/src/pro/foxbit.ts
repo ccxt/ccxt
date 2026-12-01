@@ -965,8 +965,7 @@ export default class foxbit extends foxbitRest {
         const type = this.safeString (message, 'type');
         const event = this.safeString (message, 'event');
         const requestParams = this.safeDict (message, 'params', {});
-        const isLoginReply = (type === 'login') || ((event === 'error') && ('api_key' in requestParams));
-        if (isLoginReply) {
+        if (type === 'login') {
             this.handleAuthenticate (client, message);
             return;
         }
