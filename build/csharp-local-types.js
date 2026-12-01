@@ -1984,7 +1984,7 @@ function csharpFunnelFileContent (file) {
     return csharpFunnelFileCache.get (file);
 }
 // the funnel declaration this local had in the last generated output — `<type> <name> = ccxt.BaseExchange.From<Helper>(await this.<core>(` — so the helper (and with it the box) is...
-const CSHARP_FUNNEL_DECLARED_HELPERS = { 'List<Dictionary<string, object>>': 'FromDictList', 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>': 'FromOHLCVDict', };
+const CSHARP_FUNNEL_DECLARED_HELPERS = { 'List<Dictionary<string, object>>': 'FromDictList', };
 const csharpFunnelIndexCache = new Map ();
 const CSHARP_FUNNEL_FROM_RE = /^[ \t]*[A-Za-z][\w<>,. ]* ([A-Za-z_]\w*) = ccxt\.BaseExchange\.(From\w+)\(await this\.([A-Za-z_]\w*)\(/i;
 const CSHARP_FUNNEL_DECL_RE = /^[ \t]*([A-Za-z][\w<>,. ]*) ([A-Za-z_]\w*) = await this\.([A-Za-z_]\w*)\(/i;

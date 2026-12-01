@@ -2123,6 +2123,36 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('string-param', str ('type'), '')
     expect ('string-safestring', str ('this.safeString(account, "id")'), 'this.safeString(account, "id")')
     expect ('string-call-tail', str ('this.safeString(a, "id") + "x"'), '')
+    const ohlcvRunner = Object.create (NewTranspiler.prototype);
+    ohlcvRunner.isPrediction = false;
+    const twoStep = [
+        '    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null)',
+        '    {',
+        '        string timeframeVar = timeframe;',
+        '        object result = ccxt.BaseExchange.FromOHLCVDict(await this.WatchOHLCVForSymbols(s, since, limit, parameters));',
+        '        IDictionary<string, object> symbolResult = this.safeDict(result, symbol, new Dictionary<string, object>() {});',
+        '        return ccxt.BaseExchange.ToOHLCVList(this.safeList(symbolResult, timeframeVar, new List<object>() {}));',
+        '    }',
+    ].join ('\n');
+    const twoStepOut = ohlcvRunner.h28C05OHLCVDictContent (twoStep);
+    expect ('ohlcv-two-step-no-from', twoStepOut.includes ('FromOHLCVDict'), false);
+    expect ('ohlcv-two-step-no-to', twoStepOut.includes ('ToOHLCVList'), false);
+    expect ('ohlcv-two-step-typed', twoStepOut.includes ('Dictionary<string, List<ccxt.OHLCV>> symbolResult = '), true);
+    const twoStepBadKey = ohlcvRunner.h28C05OHLCVDictContent (twoStep.replace ('string symbol', 'object symbol'));
+    expect ('ohlcv-two-step-bad-key-kept', twoStepBadKey.includes ('FromOHLCVDict'), true);
+    const twoStepEscape = ohlcvRunner.h28C05OHLCVDictContent (twoStep.replace ('return ', 'this.log(result);\n        return '));
+    expect ('ohlcv-two-step-escape-kept', twoStepEscape.includes ('FromOHLCVDict'), true);
+    const direct = [
+        '    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null)',
+        '    {',
+        '        string timeframeVar = timeframe;',
+        '        object result = ccxt.BaseExchange.FromOHLCVDict(await this.WatchOHLCVForSymbols(s, since, limit, parameters));',
+        '        return ccxt.BaseExchange.ToOHLCVList(getValue(getValue(result, symbol), timeframeVar));',
+        '    }',
+    ].join ('\n');
+    const directOut = ohlcvRunner.h28C05OHLCVDictContent (direct);
+    expect ('ohlcv-direct-no-from', directOut.includes ('FromOHLCVDict'), false);
+    expect ('ohlcv-direct-no-to', directOut.includes ('ToOHLCVList'), false);
     return problems
 }
 class NewTranspiler {
@@ -2375,7 +2405,7 @@ class NewTranspiler {
     }
     // `Dictionary<string, object> x = FromOHLCVDict(await this.core(...))` -> the core's own typed dictionary when every read of x is a null check, ContainsKey or an indexer read; any...
     declareOHLCVDictLocals (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
-        const declRe = /^(\s*)Dictionary<string, object> (\w+) = ccxt\.BaseExchange\.FromOHLCVDict\((await this\.(\w+)\(.*\))\);$/;
+        const declRe = /^(\s*)(?:object|Dictionary<string, object>) (\w+) = ccxt\.BaseExchange\.FromOHLCVDict\((await this\.(\w+)\(.*\))\);$/;
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const decl = lines[j] === null ? null : declRe.exec (lines[j]);
             if (decl === null || this.typedCoreType (this.pascalName (decl[4], true), predictionTier) !== OHLCV_DICT_TYPE) { continue; }
@@ -4819,14 +4849,15 @@ class NewTranspiler {
     }
     h28C05OHLCVDictReads (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
         const typed = this.qualifyTypedCoreType (OHLCV_DICT_TYPE);
-        const declRe = /^(\s*)(Dictionary<string, object>|Dictionary<string, Dictionary<string, List<ccxt\.OHLCV>>>) (\w+) = (ccxt\.BaseExchange\.FromOHLCVDict\((await this\.(\w+)\(.*\))\)|await this\.(\w+)\(.*\));$/;
+        const declRe = /^(\s*)(object|Dictionary<string, object>|Dictionary<string, Dictionary<string, List<ccxt\.OHLCV>>>) (\w+) = (ccxt\.BaseExchange\.FromOHLCVDict\((await this\.(\w+)\(.*\))\)|await this\.(\w+)\(.*\));$/;
         // a key is admitted only when the body declares it `string` (local or parameter)
         const body = lines.slice (Math.max (0, bodyStart - 2), bodyEnd).filter ((l) => l !== null);
         const keyOf = (name: string): string | undefined => (body.some ((l) => new RegExp ('\\bstring\\?? ' + name + '\\b').test (l)) ? name : undefined);
+        const unwrapReturn = (line: string, expr: string): string => line.replace ('return ccxt.BaseExchange.ToOHLCVList(' + expr + ');', 'return ' + expr + ';');
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const decl = lines[j] === null ? null : declRe.exec (lines[j]);
             if (decl === null) { continue; }
-            const boxed = decl[2] === 'Dictionary<string, object>';
+            const boxed = decl[2] !== typed;
             if (boxed !== (decl[5] !== undefined) || this.typedCoreType (this.pascalName (decl[6] ?? decl[7], true), predictionTier) !== OHLCV_DICT_TYPE) { continue; }
             const r = decl[3];
             const readRe = boxed
@@ -4839,20 +4870,47 @@ class NewTranspiler {
                 const text = lines[k];
                 if (text === null || !nameRe.test (text) || text.trim ().startsWith ('//')) { continue; }
                 let ok = true;
+                let lastExpr = '';
                 const out = text.replace (readRe, (m, key, tf) => {
                     const k1 = keyOf (key);
                     const k2 = keyOf (tf);
                     ok = ok && k1 !== undefined && k2 !== undefined;
-                    return `(${r} != null && ${key} != null && ${r}.ContainsKey(${k1}) && ${r}[${k1}] != null && ${tf} != null && ${r}[${k1}].ContainsKey(${k2}) ? ${r}[${k1}][${k2}] : null)`;
+                    lastExpr = `(${r} != null && ${key} != null && ${r}.ContainsKey(${k1}) && ${r}[${k1}] != null && ${tf} != null && ${r}[${k1}].ContainsKey(${k2}) ? ${r}[${k1}][${k2}] : null)`;
+                    return lastExpr;
                 });
                 // a boxed local is retyped only when every mention is the converted read
                 const rest = out.split (`(${r} != null && `).join ('').replace (new RegExp ('\\b' + r + '(\\.ContainsKey\\(|\\[)', 'g'), '');
                 if (!ok || (boxed && (out === text || nameRe.test (rest)))) { sound = false; continue; }
-                edits.push ([ k, out ]);
+                edits.push ([ k, lastExpr ? unwrapReturn (out, lastExpr) : out ]);
             }
-            if (!sound || edits.length === 0) { continue; }
+            if (sound && edits.length > 0) {
+                if (boxed) { lines[j] = decl[1] + typed + ' ' + r + ' = ' + decl[5] + ';'; }
+                for (const [ k, out ] of edits) { lines[k] = out; }
+                continue;
+            }
+            // two-step `safeDict(r, sym, {})` -> `ToOHLCVList(safeList(sub, tf, []))` over a single-use OHLCV-dict local
+            const mentions = (id: string, from: number): number[] => {
+                const re = new RegExp ('\\b' + id + '\\b');
+                const hits: number[] = [];
+                for (let k = from; k < bodyEnd; k++) { if (lines[k] !== null && !lines[k].trim ().startsWith ('//') && re.test (lines[k])) { hits.push (k); } }
+                return hits;
+            };
+            const rHits = mentions (r, j + 1);
+            if (rHits.length !== 1) { continue; }
+            const subRe = new RegExp ('^(\\s*)(?:I?Dictionary<string, object>|object) (\\w+) = this\\.safeDict\\(' + r + ', (\\w+), new Dictionary<string, object>\\(\\) \\{\\}\\);$');
+            const subM = subRe.exec (lines[rHits[0]]);
+            const k1 = (subM !== null) ? keyOf (subM[3]) : undefined;
+            if (subM === null || k1 === undefined || subM[2] === r) { continue; }
+            const sub = subM[2];
+            const subHits = mentions (sub, rHits[0] + 1);
+            if (subHits.length !== 1) { continue; }
+            const retRe = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToOHLCVList\\(this\\.safeList\\(' + sub + ', (\\w+), new List<object>\\(\\) \\{\\}\\)\\);$');
+            const retM = retRe.exec (lines[subHits[0]]);
+            const k2 = (retM !== null) ? keyOf (retM[2]) : undefined;
+            if (retM === null || k2 === undefined) { continue; }
             if (boxed) { lines[j] = decl[1] + typed + ' ' + r + ' = ' + decl[5] + ';'; }
-            for (const [ k, out ] of edits) { lines[k] = out; }
+            lines[rHits[0]] = `${subM[1]}Dictionary<string, List<ccxt.OHLCV>> ${sub} = (${r} != null && ${k1} != null && ${r}.ContainsKey(${k1}) && ${r}[${k1}] != null ? ${r}[${k1}] : new Dictionary<string, List<ccxt.OHLCV>>());`;
+            lines[subHits[0]] = `${retM[1]}return (${sub} != null && ${k2} != null && ${sub}.ContainsKey(${k2}) && ${sub}[${k2}] != null ? ${sub}[${k2}] : new List<ccxt.OHLCV>());`;
         }
     }
     // ===== end h28-C05

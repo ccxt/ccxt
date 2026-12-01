@@ -316,11 +316,4 @@ public partial class BaseExchange
         }
         return result;
     }
-
-    // the typed funnel twin: FromOHLCVDict is emitted only for the `{ symbol: { timeframe:
-    // OHLCV[] } }` core shape the dictionary's own type names — null passes through as null
-    public static Dictionary<string, object> FromOHLCVDict(Dictionary<string, Dictionary<string, List<OHLCV>>> value)
-    {
-        return (Dictionary<string, object>)FromOHLCVDict((object)value);
-    }
 }
