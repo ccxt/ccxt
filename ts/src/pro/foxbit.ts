@@ -685,7 +685,10 @@ export default class foxbit extends foxbitRest {
             if (previousTimestamp !== undefined) {
                 let timestamp: Str = this.numberToString (previousTimestamp);
                 const createdAt = this.safeString (data, 'created_at');
-                if (createdAt !== undefined) {
+                const previousCreatedAt = this.safeString (this.safeDict (previous, 'info', {}), 'created_at');
+                if ((createdAt !== undefined) && (previousCreatedAt === undefined)) {
+                    timestamp = createdAt;
+                } else if (createdAt !== undefined) {
                     const sameSecond = Precise.stringEq (Precise.stringDiv (timestamp, '1000', 0), Precise.stringDiv (createdAt, '1000', 0));
                     if (sameSecond) {
                         timestamp = Precise.stringMax (timestamp, createdAt);
