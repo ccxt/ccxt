@@ -1343,11 +1343,7 @@ public class BaseExchange {
         return io.github.ccxt.base.Generic.isArray(a);
     }
 
-    // indexBy / indexBySafe
-    public java.util.Map<String, Object> indexBySafe(Object a, Object key) {
-        return io.github.ccxt.base.Generic.indexBySafe(a, key);
-    }
-
+    // indexBy
     public java.util.Map<String, Object> indexBy(Object a, Object key) {
         return io.github.ccxt.base.Generic.indexBy(a, key);
     }

@@ -211,11 +211,6 @@ public partial class BaseExchange
         return list.Contains(elem);
     }
 
-    public Dictionary<string, object> indexBySafe(object a, object key2)
-    {
-        return indexBy(a, key2); // this is needed for go
-    }
-
     public Dictionary<string, object> indexBy(object a, object key2)
     {
         // var key = (string)key2;

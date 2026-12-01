@@ -505,7 +505,6 @@ export class BaseExchange {
     clone = clone;
     unique = unique;
     indexBy = indexBy;
-    indexBySafe = indexBy;
     roundTimeframe = roundTimeframe;
     sortBy = sortBy;
     sortBy2 = sortBy2;
@@ -4826,7 +4825,7 @@ export class BaseExchange {
             }
             this.currencies = this.mapToSafeMap (this.deepExtend (this.currencies, this.indexBy (this.sortBy (resultingCurrencies, 'code'), 'code')));
         }
-        this.currencies_by_id = this.indexBySafe (this.currencies, 'id');
+        this.currencies_by_id = this.indexBy (this.currencies, 'id');
         const currenciesSortedByCode = this.keysort (this.currencies);
         this.codes = Object.keys (currenciesSortedByCode);
         if (this.markets === undefined) {

@@ -2314,10 +2314,6 @@ impl Exchange {
         Arc::new(out)
     }
 
-    pub fn index_by_safe(&self, arr: impl crate::value::Rows, key: Value) -> Value {
-        Value::Dict(self.index_by(arr, key))
-    }
-
     pub fn group_by(&self, arr: impl crate::value::Rows, key: Value, _optional_args: &[Value]) -> crate::value::Dict {
         let k = key_str(&key);
         let mut out: HashMap<String, Vec<Value>> = HashMap::new();

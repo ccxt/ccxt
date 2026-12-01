@@ -299,11 +299,7 @@ public class Generic {
         return (a instanceof List<?>);
     }
 
-    // ---------- indexBy / indexBySafe ----------
-
-    public static Map<String, Object> indexBySafe(Object a, Object key2) {
-        return indexBy(a, key2);
-    }
+    // ---------- indexBy ----------
 
     public static Map<String, Object> indexBy(Object a, Object key2) {
         Map<String, Object> out = new LinkedHashMap<>();

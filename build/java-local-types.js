@@ -19214,7 +19214,7 @@ export function installJavaNullSeedStructureLocals (transpiler) {
 }
 // `const xs: Dict[] = []` whose every push is a value Java declares a Map (a Map local, a TypedMap DTO, a literal), read only by counter index / `.length` / Object-taking base rea...
 const H26J01_ROW_TYPE = 'java.util.List<java.util.Map<String, Object>>';
-const H26J01_OBJECT_ARG_CALLS = new Set ([ 'indexBy', 'indexBySafe' ]);
+const H26J01_OBJECT_ARG_CALLS = new Set ([ 'indexBy' ]);
 const h26j01Decisions = new WeakMap ();
 function h26j01PushIsMap (printer, arg) {
     const value = unwrapParens (arg);
