@@ -1209,6 +1209,132 @@
                     "nonce": 102,
                     "symbol": "BTC/BRL"
                 }
+            },
+            {
+                "description": "an empty snapshot (sequence id 0) is not a ready book: the watch waits and resolves on the next snapshot, with the updates buffered meanwhile",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "options": {
+                    "watchOrderBook": {
+                        "emptySnapshotRetryDelay": 60000
+                    }
+                },
+                "url": "wss://api.foxbit.com.br/ws/v3/public",
+                "messages": [
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 0,
+                            "asks": [],
+                            "bids": []
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "first_sequence_id": 1,
+                            "last_sequence_id": 1,
+                            "asks": [
+                                [
+                                    "327700",
+                                    "0.25"
+                                ]
+                            ],
+                            "bids": [],
+                            "ts": 1796126169000
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 2,
+                            "asks": [
+                                [
+                                    "327644",
+                                    "0.00725836"
+                                ],
+                                [
+                                    "327700",
+                                    "0.25"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "327619",
+                                    "0.0042"
+                                ],
+                                [
+                                    "327600",
+                                    "0.5"
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                327619,
+                                0.0042
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                327644,
+                                0.00725836
+                            ],
+                            [
+                                327700,
+                                0.25
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 2,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             }
         ],
         "watchOHLCV": [
