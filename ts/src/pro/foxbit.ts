@@ -749,7 +749,7 @@ export default class foxbit extends foxbitRest {
             'triggerPrice': this.safeString (order, 'stop_price'),
             'takeProfitPrice': undefined,
             'stopLossPrice': undefined,
-            'cost': this.safeString (order, 'instant_amount_executed'),
+            'cost': undefined,
             'average': average,
             'amount': this.safeString (order, 'quantity'),
             'filled': this.safeString (order, 'quantity_executed'),
