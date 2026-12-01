@@ -3075,7 +3075,7 @@ pub trait ExchangeBase:
             }
             self.currencies = self.deep_extend_t(Value::from(&self.currencies), &[Value::Dict(self.index_by(self.sort_by(Value::from(resultingCurrencies), Value::Str("code".into()), &[]), Value::Str("code".into())))]);
         }
-        { let __t = self.index_by_safe(Value::Dict(self.currencies.clone()), Value::Str("id".into())); self.currencies_by_id = if let Value::Dict(__m) = __t { Some(__m) } else { None }; }
+        { let __t = Value::Dict(self.index_by(Value::Dict(self.currencies.clone()), Value::Str("id".into()))); self.currencies_by_id = if let Value::Dict(__m) = __t { Some(__m) } else { None }; }
         let currenciesSortedByCode: indexmap::IndexMap<String, Value> = self.keysort(Value::Dict(self.currencies.clone()), &[]).as_map().cloned().unwrap_or_default();
         self.codes = Value::Array(currenciesSortedByCode.keys().cloned().map(Value::from).collect());
         if (self.markets.is_none()) {
