@@ -1969,7 +1969,7 @@ export default class okx extends okxRest {
             'instType': 'ANY',
         };
         const channel = 'positions';
-        let newPositions: Position[] | undefined = undefined;
+        let newPositions: Position[] = [];
         if (symbolsNormalized === undefined) {
             const arg: Dict = {
                 'channel': 'positions',
@@ -1986,9 +1986,6 @@ export default class okx extends okxRest {
             newPositions = await this.subscribeMultiple ('private', channel, symbolsNormalized, this.extend (request, params));
         }
         if (this.newUpdates) {
-            if (newPositions === undefined) {
-                return [];
-            }
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);

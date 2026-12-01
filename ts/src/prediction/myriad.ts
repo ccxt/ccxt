@@ -883,7 +883,7 @@ export default class myriad extends Exchange {
         if ((this.safeNumber (parsed, 'price') === undefined) && (price !== undefined)) {
             parsed['price'] = price;
         }
-        if ((this.safeNumber (parsed, 'amount') === undefined) && (amount !== undefined)) {
+        if (this.safeNumber (parsed, 'amount') === undefined) {
             parsed['amount'] = amount;
         }
         if (this.safeString (parsed, 'status') === undefined) {
@@ -2768,8 +2768,7 @@ export default class myriad extends Exchange {
             const chartsDict = this.safeDict (selectedOutcome, 'price_charts', {});
             chart = this.safeDict (chartsDict, bucketKey);
         }
-        const pointsList = this.safeList (chart, 'prices', this.safeList (chart, 'data', chart as any));
-        let points: Dict[] = (pointsList !== undefined) ? pointsList : [];
+        let points: Dict[] = this.safeList (chart, 'prices', this.safeList (chart, 'data', []));
         const pointsLength = points.length;
         if (pointsLength === 0) {
             const priceCharts = this.safeDict (response, 'price_charts', {});
