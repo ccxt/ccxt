@@ -1104,8 +1104,8 @@ impl Bit2me {
             self.throw_broadly_matched_exception(self.exceptions.at("broad"), &errorMessage, &feedback);
             exception = Value::from(crate::exchange_errors::exchange_error(feedback));
          #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            exception = e;
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            exception = Value::from(&e);
         }
         if (event.as_deref() == Some("added-order")) {
             // the error carries no client order id, reject every order of the symbol still waiting for a response

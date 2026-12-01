@@ -1388,8 +1388,8 @@ if _try_result.is_err() {
                 m
             })]);
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            self.on_error(&[client, e]);
+if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
+            self.on_error(&[client, Value::from(&e)]);
         }
 
     Value::Null
