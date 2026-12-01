@@ -7274,11 +7274,10 @@ export default class bingx extends Exchange {
         const sortedParams = this.keysort(params);
         const rawKeys = Object.keys(sortedParams);
         const rawKeysLength = rawKeys.length;
-        let adjustedValue = undefined;
         let result = '';
         for (let i = 0; i < rawKeysLength; i++) {
             const key = rawKeys[i];
-            let value = sortedParams[key];
+            const value = sortedParams[key];
             let pair = this.safeString(sortedParams, key, '');
             const flag = this.safeBool(sortedParams, key);
             if (flag !== undefined) {
@@ -7300,8 +7299,6 @@ export default class bingx extends Exchange {
                         arrStr = '' + piece;
                     }
                 }
-                adjustedValue = '[' + arrStr + ']';
-                value = adjustedValue;
                 pair = '[' + arrStr + ']';
             }
             if (i === 0) {

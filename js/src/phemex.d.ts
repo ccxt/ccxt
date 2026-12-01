@@ -322,7 +322,7 @@ export default class phemex extends Exchange {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     fetchFundingHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingHistory[]>;
-    parseFundingFeeToPrecision(value: any, market?: Market, currencyCode?: Str): any;
+    parseFundingFeeToPrecision(value: Str, market?: Market, currencyCode?: Str): any;
     /**
      * @method
      * @name phemex#fetchFundingRate

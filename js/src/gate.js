@@ -4725,6 +4725,7 @@ export default class gate extends Exchange {
                 }
             }
         }
+        const priceIsUndefined = (price === undefined);
         let priceResolved = price;
         const zeroPrice = isMarketOrder && (contract === true);
         if (zeroPrice) {
@@ -4804,7 +4805,7 @@ export default class gate extends Exchange {
                         quoteAmount = this.costToPrecision(symbol, cost);
                     }
                     else if (createMarketBuyOrderRequiresPrice) {
-                        if (priceResolved === undefined) {
+                        if (priceIsUndefined) {
                             throw new InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                         }
                         else {

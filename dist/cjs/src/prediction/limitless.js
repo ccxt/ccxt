@@ -436,12 +436,12 @@ class limitless extends limitless$1["default"] {
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             const labelLower = outcomeLabel.toLowerCase();
-            let legIndex = i;
-            if (labelLower === 'yes') {
-                legIndex = 0;
-            }
-            else if (labelLower === 'no') {
+            let legIndex = 0;
+            if (labelLower === 'no') {
                 legIndex = 1;
+            }
+            else if (labelLower !== 'yes') {
+                legIndex = i;
             }
             let winnerRaw = undefined;
             let settleFractionRaw = undefined;
@@ -1426,7 +1426,9 @@ class limitless extends limitless$1["default"] {
             let pointTs = rawTs;
             if (rawTs === undefined) {
                 const tsString = this.safeString(point, 'timestamp');
-                pointTs = (tsString !== undefined && tsString !== '') ? this.parse8601(tsString) : undefined;
+                if ((tsString !== undefined) && (tsString !== '')) {
+                    pointTs = this.parse8601(tsString);
+                }
             }
             else if (rawTs < 1000000000000) {
                 // old responses may return unix seconds

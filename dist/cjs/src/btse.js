@@ -1037,7 +1037,7 @@ class btse extends btse$1["default"] {
     async fetchBalance(params = {}) {
         await this.loadMarkets();
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, params, 'spot');
-        let response = undefined;
+        let response = [];
         if (marketType === 'spot') {
             const walletResponse = await this.privateGetPublicApiWalletV1UserAssets(paramsMarketType);
             //

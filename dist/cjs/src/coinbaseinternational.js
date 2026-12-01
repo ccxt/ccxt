@@ -1546,16 +1546,19 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         // }
         //
         const result = this.safeDict(response, 'result', {});
+        const summaries = this.safeList(result, 'summaries');
         if (!this.isNativeDeribitCredentials()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            const summaries = this.safeList(result, 'summaries');
             if (summaries !== undefined) {
                 return this.parseBalanceList(summaries, summaries);
             }
             // a missing summary row has no currency, so the loop skips it
             return this.parseBalanceList(this.safeDict(result, 'summaries', []), [this.safeDict(result, 'summaries', {})]);
         }
-        return this.parseBalanceList(result, this.safeList(result, 'summaries', [result]));
+        if (summaries !== undefined) {
+            return this.parseBalanceList(result, summaries);
+        }
+        return this.parseBalanceList(result, [result]);
     }
     parseBalanceList(response, summaries) {
         const result = {

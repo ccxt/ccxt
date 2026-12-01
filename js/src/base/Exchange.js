@@ -4295,7 +4295,6 @@ export class BaseExchange {
         const parseSymbol = symbol === undefined;
         const parseSide = side === undefined;
         const shouldParseFees = parseFee || parseFees;
-        let fees = this.safeList(orderDict, 'fees', []);
         const tradeFeeCopies = [];
         let trades = [];
         const isTriggerOrSLTpOrder = ((this.safeString(orderDict, 'triggerPrice') !== undefined || (this.safeString(orderDict, 'stopLossPrice') !== undefined)) || (this.safeString(orderDict, 'takeProfitPrice') !== undefined));
@@ -4378,18 +4377,18 @@ export class BaseExchange {
             }
         }
         if (shouldParseFees) {
-            fees = this.arrayConcat(fees, tradeFeeCopies);
+            const fees = this.arrayConcat(this.safeList(orderDict, 'fees', []), tradeFeeCopies);
             let reducedFees = fees;
             if (this.reduceFees) {
                 reducedFees = this.reduceFeesByCurrency(fees);
             }
-            if (reducedFees === undefined) {
-                reducedFees = [];
-            }
             const reducedLength = reducedFees.length;
             const numericFees = [];
-            for (let i = 0; i < reducedLength; i++) {
+            for (let i = 0; i < reducedFees.length; i++) {
                 numericFees.push(this.parseFeeNumeric(reducedFees[i]));
+                if (parseFee && (reducedLength === 1)) {
+                    orderDict['fee'] = this.parseFeeNumeric(reducedFees[i]);
+                }
             }
             if (!parseFee && (reducedLength === 0)) {
                 // copy fee to avoid modification by reference
@@ -4397,9 +4396,6 @@ export class BaseExchange {
             }
             else {
                 orderDict['fees'] = numericFees;
-            }
-            if (parseFee && (reducedLength === 1)) {
-                orderDict['fee'] = this.parseFeeNumeric(reducedFees[0]);
             }
         }
         if (amount === undefined) {

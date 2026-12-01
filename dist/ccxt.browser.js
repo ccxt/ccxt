@@ -182259,7 +182259,6 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const parseSymbol = symbol === undefined;
         const parseSide = side === undefined;
         const shouldParseFees = parseFee || parseFees;
-        let fees = this.safeList(orderDict, 'fees', []);
         const tradeFeeCopies = [];
         let trades = [];
         const isTriggerOrSLTpOrder = this.safeString(orderDict, 'triggerPrice') !== undefined || this.safeString(orderDict, 'stopLossPrice') !== undefined || this.safeString(orderDict, 'takeProfitPrice') !== undefined;
@@ -182340,18 +182339,18 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             }
         }
         if (shouldParseFees) {
-            fees = this.arrayConcat(fees, tradeFeeCopies);
+            const fees = this.arrayConcat(this.safeList(orderDict, 'fees', []), tradeFeeCopies);
             let reducedFees = fees;
             if (this.reduceFees) {
                 reducedFees = this.reduceFeesByCurrency(fees);
             }
-            if (reducedFees === undefined) {
-                reducedFees = [];
-            }
             const reducedLength = reducedFees.length;
             const numericFees = [];
-            for(let i = 0; i < reducedLength; i++){
+            for(let i = 0; i < reducedFees.length; i++){
                 numericFees.push(this.parseFeeNumeric(reducedFees[i]));
+                if (parseFee && reducedLength === 1) {
+                    orderDict['fee'] = this.parseFeeNumeric(reducedFees[i]);
+                }
             }
             if (!parseFee && reducedLength === 0) {
                 // copy fee to avoid modification by reference
@@ -182360,9 +182359,6 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 ];
             } else {
                 orderDict['fees'] = numericFees;
-            }
-            if (parseFee && reducedLength === 1) {
-                orderDict['fee'] = this.parseFeeNumeric(reducedFees[0]);
             }
         }
         if (amount === undefined) {
@@ -228341,11 +228337,10 @@ class bingx extends _abstract_bingx_js__rspack_import_0/* ["default"] */.A {
         const sortedParams = this.keysort(params);
         const rawKeys = Object.keys(sortedParams);
         const rawKeysLength = rawKeys.length;
-        let adjustedValue = undefined;
         let result = '';
         for(let i = 0; i < rawKeysLength; i++){
             const key = rawKeys[i];
-            let value = sortedParams[key];
+            const value = sortedParams[key];
             let pair = this.safeString(sortedParams, key, '');
             const flag = this.safeBool(sortedParams, key);
             if (flag !== undefined) {
@@ -228366,8 +228361,6 @@ class bingx extends _abstract_bingx_js__rspack_import_0/* ["default"] */.A {
                         arrStr = '' + piece;
                     }
                 }
-                adjustedValue = '[' + arrStr + ']';
-                value = adjustedValue;
                 pair = '[' + arrStr + ']';
             }
             if (i === 0) {
@@ -272320,7 +272313,10 @@ class bittrade extends _abstract_bittrade_js__rspack_import_0/* ["default"] */.A
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbolsResolved = symbols === undefined ? this.symbols : symbols;
+        let symbolsResolved = symbols;
+        if (symbolsResolved === undefined) {
+            symbolsResolved = this.symbols;
+        }
         if (symbolsResolved === undefined) {
             throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' markets not loaded');
         }
@@ -287071,7 +287067,7 @@ class btse extends _abstract_btse_js__rspack_import_0/* ["default"] */.A {
      */ async fetchBalance(params = {}) {
         await this.loadMarkets();
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, params, 'spot');
-        let response = undefined;
+        let response = [];
         if (marketType === 'spot') {
             const walletResponse = await this.privateGetPublicApiWalletV1UserAssets(paramsMarketType);
             //
@@ -316307,9 +316303,9 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         // }
         //
         const result = this.safeDict(response, 'result', {});
+        const summaries = this.safeList(result, 'summaries');
         if (!this.isNativeDeribitCredentials()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            const summaries = this.safeList(result, 'summaries');
             if (summaries !== undefined) {
                 return this.parseBalanceList(summaries, summaries);
             }
@@ -316318,9 +316314,12 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
                 this.safeDict(result, 'summaries', {})
             ]);
         }
-        return this.parseBalanceList(result, this.safeList(result, 'summaries', [
+        if (summaries !== undefined) {
+            return this.parseBalanceList(result, summaries);
+        }
+        return this.parseBalanceList(result, [
             result
-        ]));
+        ]);
     }
     parseBalanceList(response, summaries) {
         const result = {
@@ -367154,6 +367153,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 }
             }
         }
+        const priceIsUndefined = price === undefined;
         let priceResolved = price;
         const zeroPrice = isMarketOrder && contract === true;
         if (zeroPrice) {
@@ -367220,7 +367220,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     if (cost !== undefined) {
                         quoteAmount = this.costToPrecision(symbol, cost);
                     } else if (createMarketBuyOrderRequiresPrice) {
-                        if (priceResolved === undefined) {
+                        if (priceIsUndefined) {
                             throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                         } else {
                             const amountString = this.numberToString(amountResolved);
@@ -513625,11 +513625,11 @@ class limitless extends _abstract_prediction_limitless_js__rspack_import_0/* ["d
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             const labelLower = outcomeLabel.toLowerCase();
-            let legIndex = i;
-            if (labelLower === 'yes') {
-                legIndex = 0;
-            } else if (labelLower === 'no') {
+            let legIndex = 0;
+            if (labelLower === 'no') {
                 legIndex = 1;
+            } else if (labelLower !== 'yes') {
+                legIndex = i;
             }
             let winnerRaw = undefined;
             let settleFractionRaw = undefined;
@@ -514645,7 +514645,9 @@ class limitless extends _abstract_prediction_limitless_js__rspack_import_0/* ["d
             let pointTs = rawTs;
             if (rawTs === undefined) {
                 const tsString = this.safeString(point, 'timestamp');
-                pointTs = tsString !== undefined && tsString !== '' ? this.parse8601(tsString) : undefined;
+                if (tsString !== undefined && tsString !== '') {
+                    pointTs = this.parse8601(tsString);
+                }
             } else if (rawTs < 1000000000000) {
                 // old responses may return unix seconds
                 pointTs = rawTs * 1000;
@@ -561677,7 +561679,9 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
             'op': 'unsubscribe',
             'args': topics
         };
-        const url = this.safeString(this.urls['api']['ws'][marketType], 'public', '');
+        const wsUrls = this.safeDict(this.urls['api'], 'ws');
+        const typeUrls = this.safeDict(wsUrls, 'swap');
+        const url = this.safeString(typeUrls, 'public', '');
         return await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
     handleUnsubscription(client, message) {
@@ -566835,14 +566839,16 @@ class cex extends _cex_js__rspack_import_0/* ["default"] */.A {
             if (market === undefined) {
                 return undefined;
             }
-            remaining = this.currencyFromPrecision(market['base'], remainsPrecision);
+            const remainingBase = this.safeString(market, 'base', '');
+            remaining = this.currencyFromPrecision(remainingBase, remainsPrecision);
         }
         const amount = this.safeString(order, 'amount');
         if (!isTransaction) {
             if (market === undefined) {
                 return undefined;
             }
-            this.currencyFromPrecision(market['base'], amount);
+            const amountBase = this.safeString(market, 'base', '');
+            this.currencyFromPrecision(amountBase, amount);
         }
         let baseId = this.safeString(order, 'symbol');
         let quoteId = this.safeString(order, 'symbol2');
@@ -594883,18 +594889,17 @@ class kraken extends _kraken_js__rspack_import_0/* ["default"] */.A {
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.orderbooks[symbol];
             orderbook.reset({});
-            const keys = [
-                'asks',
-                'bids'
-            ];
-            for(let i = 0; i < keys.length; i++){
-                const key = keys[i];
-                const bookside = orderbook[key];
-                const deltas = this.safeList(first, key, []);
-                const deltasLength = deltas.length;
-                if (deltasLength > 0) {
-                    this.customHandleDeltas(bookside, deltas);
-                }
+            const snapshotStoredAsks = orderbook['asks'];
+            const snapshotStoredBids = orderbook['bids'];
+            const snapshotAsks = this.safeList(first, 'asks', []);
+            const snapshotAsksLength = snapshotAsks.length;
+            if (snapshotAsksLength > 0) {
+                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            }
+            const snapshotBids = this.safeList(first, 'bids', []);
+            const snapshotBidsLength = snapshotBids.length;
+            if (snapshotBidsLength > 0) {
+                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
             }
             orderbook['symbol'] = symbol;
         }
