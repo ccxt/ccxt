@@ -2220,12 +2220,12 @@ class blofin extends Exchange {
 
     public function fetch_currencies($params = array()): array {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
-         * @see https://docs.blofin.com/index.html#get-$currencies
+         * @see https://docs.blofin.com/index.html#get-currencies
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         // GET /asset/currencies is a private endpoint, while fetchCurrencies
         // is invoked from loadMarkets - skip it when no credentials are set
@@ -2261,63 +2261,67 @@ class blofin extends Exchange {
         // one row per currency + chain pair, group them per currency
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'currency');
-        $currencies = is_array($dataByCurrencyId) ? array_values($dataByCurrencyId) : array();
-        return $this->parse_currencies($currencies);
-    }
-
-    public function parse_currency(array $chains): array {
-        $firstChain = $this->safe_dict($chains, 0, array());
-        $currencyId = $this->safe_string($firstChain, 'currency');
-        $code = $this->safe_currency_code($currencyId);
-        $networks = array();
-        $chainsLength = count($chains);
-        for ($i = 0; $i < $chainsLength; $i++) {
-            $chain = $this->safe_dict($chains, $i);
-            $networkId = $this->safe_string($chain, 'chain');
-            $networkCode = $this->chain_id_to_network_code($networkId);
-            if ($networkCode === null) {
-                continue;
+        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $dataByCurrencyId[$key];
+            $firstChain = $this->safe_dict($chains, 0, array());
+            $currencyId = $this->safe_string($firstChain, 'currency');
+            $code = $this->safe_currency_code($currencyId);
+            $networks = array();
+            $chainsLength = count($chains);
+            for ($j = 0; $j < $chainsLength; $j++) {
+                $chain = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($chain, 'chain');
+                $networkCode = $this->chain_id_to_network_code($networkId);
+                if ($networkCode === null) {
+                    continue;
+                }
+                $networks[$networkCode] = array(
+                    'id' => $networkId,
+                    'network' => $networkCode,
+                    'active' => null,
+                    'deposit' => $this->safe_integer($chain, 'isDepositAvailable') === 1,
+                    'withdraw' => $this->safe_integer($chain, 'isWithdrawAvailable') === 1,
+                    'fee' => $this->safe_number($chain, 'withdrawFee'),
+                    'precision' => $this->parse_number($this->parse_precision($this->safe_string($chain, 'withdrawPrecision'))),
+                    'limits' => array(
+                        'deposit' => array(
+                            'min' => $this->safe_number($chain, 'depositMinAmount'),
+                            'max' => null,
+                        ),
+                        'withdraw' => array(
+                            'min' => $this->safe_number($chain, 'withdrawMinAmount'),
+                            'max' => null,
+                        ),
+                    ),
+                    'info' => $chain,
+                );
             }
-            $networks[$networkCode] = array(
-                'id' => $networkId,
-                'network' => $networkCode,
-                'active' => null,
-                'deposit' => $this->safe_integer($chain, 'isDepositAvailable') === 1,
-                'withdraw' => $this->safe_integer($chain, 'isWithdrawAvailable') === 1,
-                'fee' => $this->safe_number($chain, 'withdrawFee'),
-                'precision' => $this->parse_number($this->parse_precision($this->safe_string($chain, 'withdrawPrecision'))),
-                'limits' => array(
-                    'deposit' => array(
-                        'min' => $this->safe_number($chain, 'depositMinAmount'),
-                        'max' => null,
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'info' => $chains,
+                    'code' => $code,
+                    'id' => $currencyId,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
+                    'precision' => null,
+                    'limits' => array(
+                        'amount' => array(
+                            'min' => null,
+                            'max' => null,
+                        ),
                     ),
-                    'withdraw' => array(
-                        'min' => $this->safe_number($chain, 'withdrawMinAmount'),
-                        'max' => null,
-                    ),
-                ),
-                'info' => $chain,
-            );
+                    'type' => 'crypto',
+                    'networks' => $networks,
+                ));
+            }
         }
-        return $this->safe_currency_structure(array(
-            'info' => $chains,
-            'code' => $code,
-            'id' => $currencyId,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'precision' => null,
-            'limits' => array(
-                'amount' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'type' => 'crypto',
-            'networks' => $networks,
-        ));
+        return $result;
     }
 
     public function fetch_deposit_address(string $code, $params = array()): array {
@@ -2405,7 +2409,7 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-currencies
          *
-         * @param {string[]} [$codes] list of unified currency $codes
+         * @param {string[]} [$codes] list of unified $currency $codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a list of ~@link https://docs.ccxt.com/#/?id=fee-structure fee structures~
          */
@@ -2413,45 +2417,50 @@ class blofin extends Exchange {
         $response = $this->privateGetAssetCurrencies($params);
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'currency');
-        return $this->parse_deposit_withdraw_fees($dataByCurrencyId, $codes);
-    }
-
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
-        //
-        // a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        //
-        $result = $this->deposit_withdraw_fee($fee);
-        $chainsLength = count($fee);
-        $networkFees = array();
-        for ($i = 0; $i < $chainsLength; $i++) {
-            $chain = $this->safe_dict($fee, $i);
-            $networkCode = $this->chain_id_to_network_code($this->safe_string($chain, 'chain'));
-            if ($networkCode === null) {
-                continue;
+        $codesValue = $this->market_codes($codes);
+        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $depositWithdrawFees = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
+            $currency = $this->safe_currency($currencyId);
+            $code = $this->safe_string($currency, 'code');
+            if (($codesValue === null) || ($this->in_array($code, $codesValue))) {
+                $chains = $dataByCurrencyId[$currencyId];
+                $chainsLength = count($chains);
+                $networkFees = array();
+                for ($j = 0; $j < $chainsLength; $j++) {
+                    $chain = $this->safe_dict($chains, $j);
+                    $networkCode = $this->chain_id_to_network_code($this->safe_string($chain, 'chain'));
+                    if ($networkCode === null) {
+                        continue;
+                    }
+                    $networkFees[$networkCode] = array(
+                        'withdraw' => array(
+                            'fee' => $this->safe_number($chain, 'withdrawFee'),
+                            'percentage' => false,
+                        ),
+                        'deposit' => array(
+                            'fee' => null,
+                            'percentage' => null,
+                        ),
+                    );
+                }
+                $feeResult = $this->deposit_withdraw_fee($chains);
+                $feeResult['networks'] = $networkFees;
+                if ($chainsLength === 1) {
+                    // a single network means the currency-level fee is unambiguous
+                    $networks = $this->safe_dict($feeResult, 'networks', array());
+                    $networkKeys = is_array($networks) ? array_keys($networks) : array();
+                    $onlyNetwork = $this->safe_string($networkKeys, 0);
+                    if ($onlyNetwork !== null) {
+                        $networkResolved = $this->safe_dict($networks, $onlyNetwork, array());
+                        $feeResult['withdraw'] = $networkResolved['withdraw'];
+                    }
+                }
+                $depositWithdrawFees[$code] = $feeResult;
             }
-            $networkFees[$networkCode] = array(
-                'withdraw' => array(
-                    'fee' => $this->safe_number($chain, 'withdrawFee'),
-                    'percentage' => false,
-                ),
-                'deposit' => array(
-                    'fee' => null,
-                    'percentage' => null,
-                ),
-            );
         }
-        $result['networks'] = $networkFees;
-        if ($chainsLength === 1) {
-            // a single network means the currency-level fee is unambiguous
-            $networks = $this->safe_dict($result, 'networks', array());
-            $networkKeys = is_array($networks) ? array_keys($networks) : array();
-            $onlyNetwork = $this->safe_string($networkKeys, 0);
-            if ($onlyNetwork !== null) {
-                $networkResolved = $this->safe_dict($networks, $onlyNetwork, array());
-                $result['withdraw'] = $networkResolved['withdraw'];
-            }
-        }
-        return $result;
+        return $depositWithdrawFees;
     }
 
     public function fetch_deposit(string $id, ?string $code = null, $params = array()): array {

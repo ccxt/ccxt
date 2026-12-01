@@ -604,9 +604,10 @@ class hyperliquid extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market $data
          */
-        $fetchDexes = Async\await($this->publicPostInfo(array(
+        $fetchDexesResponse = Async\await($this->publicPostInfo(array(
             'type' => 'perpDexs',
         )));
+        $fetchDexes = $this->info_list($fetchDexesResponse);
         //
         //     [
         //         null,

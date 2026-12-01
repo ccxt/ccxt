@@ -9310,7 +9310,7 @@ class bybit extends Exchange {
         if ($total > 0) {
             $rows[] = $lastRow;
         }
-        return $this->to_array($rows);
+        return $rows;
     }
 
     public function fetch_leverage_tiers(?array $symbols = null, $params = array()): PromiseInterface {

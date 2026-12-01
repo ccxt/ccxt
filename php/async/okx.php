@@ -2074,12 +2074,12 @@ class okx extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
-         * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-$currencies
+         * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-currencies
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         // this endpoint requires authentication
         // while fetchCurrencies is a public API method by design
@@ -2140,68 +2140,71 @@ class okx extends Exchange {
         //
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'ccy');
-        $currencies = is_array($dataByCurrencyId) ? array_values($dataByCurrencyId) : array();
-        return $this->parse_currencies($currencies);
-    }
-
-    public function parse_currency(array $currency): array {
-        // currencies are grouped by chain entries, so there is at least one entry
-        $firstChain = $this->safe_dict($currency, 0, array());
-        $currencyId = $this->safe_string($firstChain, 'ccy');
-        $code = $this->safe_currency_code($currencyId);
-        $networks = array();
-        $type = 'crypto';
-        $chainsLength = count($currency);
-        for ($j = 0; $j < $chainsLength; $j++) {
-            $chain = $this->safe_dict($currency, $j);
-            // allow empty string for rare fiat-currencies, e.g. TRY
-            $networkId = $this->safe_string($chain, 'chain', ''); // USDT-BEP20, USDT-Avalance-C, etc
-            if ($networkId === '') {
-                // only happens for fiat 'TRY' currency
-                $type = 'fiat';
+        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $dataByCurrencyId[$key];
+            $firstChain = $this->safe_dict($chains, 0, array());
+            $currencyId = $this->safe_string($firstChain, 'ccy');
+            $code = $this->safe_currency_code($currencyId);
+            $networks = array();
+            $currencyType = 'crypto';
+            $chainsLength = count($chains);
+            for ($j = 0; $j < $chainsLength; $j++) {
+                $chain = $this->safe_dict($chains, $j);
+                // allow empty string for rare fiat-currencies, e.g. TRY
+                $networkId = $this->safe_string($chain, 'chain', ''); // USDT-BEP20, USDT-Avalance-C, etc
+                if ($networkId === '') {
+                    // only happens for fiat 'TRY' currency
+                    $currencyType = 'fiat';
+                }
+                $idParts = explode('-', $networkId);
+                $parts = $this->array_slice($idParts, 1);
+                $chainPart = implode('-', $parts);
+                $networkCode = $this->network_id_to_code($chainPart, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'active' => null,
+                        'deposit' => $this->safe_bool($chain, 'canDep'),
+                        'withdraw' => $this->safe_bool($chain, 'canWd'),
+                        'fee' => $this->safe_number($chain, 'fee'),
+                        'precision' => $this->parse_number($this->parse_precision($this->safe_string($chain, 'wdTickSz'))),
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($chain, 'minWd'),
+                                'max' => $this->safe_number($chain, 'maxWd'),
+                            ),
+                        ),
+                        'info' => $chain,
+                    );
+                }
             }
-            $idParts = explode('-', $networkId);
-            $parts = $this->array_slice($idParts, 1);
-            $chainPart = implode('-', $parts);
-            $networkCode = $this->network_id_to_code($chainPart, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'info' => $chains,
+                    'code' => $code,
+                    'id' => $currencyId,
+                    'name' => $this->safe_string($firstChain, 'name'),
                     'active' => null,
-                    'deposit' => $this->safe_bool($chain, 'canDep'),
-                    'withdraw' => $this->safe_bool($chain, 'canWd'),
-                    'fee' => $this->safe_number($chain, 'fee'),
-                    'precision' => $this->parse_number($this->parse_precision($this->safe_string($chain, 'wdTickSz'))),
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
+                    'precision' => null,
                     'limits' => array(
-                        'withdraw' => array(
-                            'min' => $this->safe_number($chain, 'minWd'),
-                            'max' => $this->safe_number($chain, 'maxWd'),
+                        'amount' => array(
+                            'min' => null,
+                            'max' => null,
                         ),
                     ),
-                    'info' => $chain,
-                );
+                    'type' => $currencyType,
+                    'networks' => $networks,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'info' => $currency,
-            'code' => $code,
-            'id' => $currencyId,
-            'name' => $this->safe_string($firstChain, 'name'),
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'precision' => null,
-            'limits' => array(
-                'amount' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'type' => $type,
-            'networks' => $networks,
-        ));
+        return $result;
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {

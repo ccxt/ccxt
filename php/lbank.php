@@ -449,67 +449,71 @@ class lbank extends Exchange {
         //
         $currenciesData = $this->safe_list($response, 'data', array());
         $grouped = $this->group_by($currenciesData, 'assetCode');
-        $values = is_array($grouped) ? array_values($grouped) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $id = $this->safe_string($this->safe_dict($rawCurrency, 0, array()), 'assetCode'); // first member is guaranteed
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($j = 0; $j < count($rawCurrency); $j++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $j);
-            $networkId = $this->safe_string($networkEntry, 'chain');
-            if ($networkId === null) {
-                $networkId = $this->safe_string($networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+        $keys = is_array($grouped) ? array_keys($grouped) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $grouped[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0, array()), 'assetCode'); // first member is guaranteed
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'chain');
+                if ($networkId === null) {
+                    $networkId = $this->safe_string($networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+                }
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($networkEntry, 'min'),
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => $this->safe_number($networkEntry, 'minTransfer'),
+                                'max' => null,
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => null,
+                        'withdraw' => $this->safe_bool($networkEntry, 'canWithDraw'),
+                        'fee' => $this->safe_number($networkEntry, 'fee'),
+                        'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'transferAmtScale'))),
+                        'info' => $networkEntry,
+                    );
+                }
             }
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'precision' => null,
+                    'type' => null,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
                     'limits' => array(
                         'withdraw' => array(
-                            'min' => $this->safe_number($networkEntry, 'min'),
+                            'min' => null,
                             'max' => null,
                         ),
                         'deposit' => array(
-                            'min' => $this->safe_number($networkEntry, 'minTransfer'),
+                            'min' => null,
                             'max' => null,
                         ),
                     ),
-                    'active' => null,
-                    'deposit' => null,
-                    'withdraw' => $this->safe_bool($networkEntry, 'canWithDraw'),
-                    'fee' => $this->safe_number($networkEntry, 'fee'),
-                    'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'transferAmtScale'))),
-                    'info' => $networkEntry,
-                );
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'precision' => null,
-            'type' => null,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'limits' => array(
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): array {

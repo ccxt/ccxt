@@ -473,22 +473,52 @@ class luno extends Exchange {
         //
         $currenciesData = $this->safe_list($response, 'data', array());
         $grouped = $this->group_by($currenciesData, 'native_currency');
-        $values = is_array($grouped) ? array_values($grouped) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $id = $this->safe_string($this->safe_dict($rawCurrency, 0), 'native_currency'); // first item is guaranteed
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($i = 0; $i < count($rawCurrency); $i++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $i);
-            $networkId = $this->safe_string($networkEntry, 'name');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+        $keys = is_array($grouped) ? array_keys($grouped) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $grouped[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0), 'native_currency'); // first item is guaranteed
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'name');
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => null,
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => null,
+                                'max' => null,
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => null,
+                        'withdraw' => null,
+                        'fee' => null,
+                        'precision' => null,
+                        'info' => $networkEntry,
+                    );
+                }
+            }
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'precision' => null,
+                    'type' => null,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
                     'limits' => array(
                         'withdraw' => array(
                             'min' => null,
@@ -499,38 +529,12 @@ class luno extends Exchange {
                             'max' => null,
                         ),
                     ),
-                    'active' => null,
-                    'deposit' => null,
-                    'withdraw' => null,
-                    'fee' => null,
-                    'precision' => null,
-                    'info' => $networkEntry,
-                );
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'precision' => null,
-            'type' => null,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'limits' => array(
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): array {

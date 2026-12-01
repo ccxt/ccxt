@@ -3528,8 +3528,7 @@ class backpack extends Exchange {
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $requestParams = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params))) ? $params : $this->omit($params, array( 'stock', 'defaultStock', 'rfq', 'callerMethodName' ));
-        $sortedParams = (gettype($requestParams) === 'array' && array_keys($requestParams) === array_keys(array_keys($requestParams))) ? $requestParams : $this->keysort($requestParams);
+        $sortedParams = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params))) ? $params : $this->keysort($this->omit($params, array( 'stock', 'defaultStock', 'rfq', 'callerMethodName' )));
         $headersSigned = array();
         $bodySigned = null;
         if ($apiName === 'private') {
@@ -3541,7 +3540,8 @@ class backpack extends Exchange {
             $instruction = $this->safe_string($optionPathInstructions, $method, '');
             $payload = '';
             if (($path === 'api/v1/orders') && ($method === 'POST')) { // for createOrders
-                $payload = $this->generate_batch_payload($sortedParams, $ts, $recvWindow, $instruction);
+                $batchParams = (gettype($sortedParams) === 'array' && array_keys($sortedParams) === array_keys(array_keys($sortedParams))) ? $sortedParams : array();
+                $payload = $this->generate_batch_payload($batchParams, $ts, $recvWindow, $instruction);
             } else {
                 $queryString = $this->urlencode($sortedParams);
                 if (strlen($queryString) > 0) {

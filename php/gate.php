@@ -3239,32 +3239,34 @@ class gate extends Exchange {
             $market = $this->market($symbol);
             $request['currency_pair'] = $market['id'];
         }
+        $isolated = $marginMode === 'margin' && $type === 'spot';
+        $infoBox = array();
+        $data = array();
         if ($isUnifiedAccount) {
-            $response = $this->privateUnifiedGetAccounts($this->extend($request, $paramsUnifiedAccount));
+            $infoBox['dict'] = $this->privateUnifiedGetAccounts($this->extend($request, $paramsUnifiedAccount));
         } elseif ($type === 'spot') {
             if ($marginMode === 'spot') {
-                $response = $this->privateSpotGetAccounts($this->extend($request, $requestQuery));
+                $data = $this->privateSpotGetAccounts($this->extend($request, $requestQuery));
             } elseif ($marginMode === 'margin') {
-                $response = $this->privateMarginGetAccounts($this->extend($request, $requestQuery));
+                $data = $this->privateMarginGetAccounts($this->extend($request, $requestQuery));
             } elseif ($marginMode === 'cross_margin') {
-                $response = $this->privateMarginGetCrossAccounts($this->extend($request, $requestQuery));
+                $infoBox['dict'] = $this->privateMarginGetCrossAccounts($this->extend($request, $requestQuery));
             } else {
                 throw new NotSupported($this->id . ' fetchBalance() not support this marginMode');
             }
         } elseif ($type === 'funding') {
-            $response = $this->privateMarginGetFundingAccounts($this->extend($request, $requestQuery));
+            $data = $this->privateMarginGetFundingAccounts($this->extend($request, $requestQuery));
         } elseif ($type === 'swap') {
             $response = $this->privateFuturesGetSettleAccounts($this->extend($request, $requestQuery));
+            $data = array( $response );
         } elseif ($type === 'future') {
             $response = $this->privateDeliveryGetSettleAccounts($this->extend($request, $requestQuery));
+            $data = array( $response );
         } elseif ($type === 'option') {
             $response = $this->privateOptionsGetAccounts($this->extend($request, $requestQuery));
+            $data = array( $response );
         } else {
             throw new NotSupported($this->id . ' fetchBalance() not support this market type');
-        }
-        $contract = (($type === 'swap') || ($type === 'future') || ($type === 'option'));
-        if ($contract) {
-            $response = array( $response );
         }
         //
         // Spot / margin funding
@@ -3458,25 +3460,26 @@ class gate extends Exchange {
         //         "leverage": "2"
         //     }
         //
-        $result = array(
-            'info' => $response,
-        );
-        $isolated = $marginMode === 'margin' && $type === 'spot';
-        $data = $response;
-        $balances = $this->safe_dict($data, 'balances');
-        if ($balances !== null) { // True for cross_margin and unified
+        $dictInfo = $this->safe_dict($infoBox, 'dict');
+        if ($dictInfo !== null) {
+            $balances = $this->safe_dict($dictInfo, 'balances');
             $flatBalances = array();
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            $keys = is_array($balances) ? array_keys($balances) : array();
-            for ($i = 0; $i < count($keys); $i++) {
-                $currencyId = $keys[$i];
-                $content = $this->extend(array(), $this->safe_dict($balances, $currencyId, array()));
-                $content['currency'] = $currencyId;
-                $flatBalances[] = $content;
+            if ($balances !== null) { // True for cross_margin and unified
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                $keys = is_array($balances) ? array_keys($balances) : array();
+                for ($i = 0; $i < count($keys); $i++) {
+                    $currencyId = $keys[$i];
+                    $content = $this->extend(array(), $this->safe_dict($balances, $currencyId, array()));
+                    $content['currency'] = $currencyId;
+                    $flatBalances[] = $content;
+                }
             }
             $data = $flatBalances;
         }
+        $result = array(
+            'info' => ($dictInfo !== null) ? $dictInfo : $data,
+        );
         for ($i = 0; $i < count($data); $i++) {
             $entry = $this->extend(array(), $this->safe_dict($data, $i));
             if ($isolated) {
