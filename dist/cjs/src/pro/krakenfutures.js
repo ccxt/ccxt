@@ -124,14 +124,13 @@ class krakenfutures extends krakenfutures$1["default"] {
         const marketIds = [];
         const feed = this.safeString(subscribe, 'feed', '');
         let messageHashSuffix = '';
-        const symbolsValue = symbols;
-        for (let i = 0; i < symbolsValue.length; i++) {
-            const symbol = symbolsValue[i];
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = symbols[i];
             marketIds.push(this.marketId(symbol));
         }
-        const length = symbolsValue.length;
+        const length = symbols.length;
         if (length === 1) {
-            const market = this.market(symbolsValue[0]);
+            const market = this.market(symbols[0]);
             const marketSymbol = this.safeString(market, 'symbol', '');
             messageHashSuffix = ':' + marketSymbol;
         }

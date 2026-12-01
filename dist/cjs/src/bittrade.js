@@ -443,9 +443,9 @@ class bittrade extends bittrade$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let symbolsResolved = symbols;
+        let symbolsResolved = this.marketSymbols(symbols);
         if (symbolsResolved === undefined) {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols(this.symbols);
         }
         if (symbolsResolved === undefined) {
             throw new errors.ExchangeError(this.id + ' markets not loaded');

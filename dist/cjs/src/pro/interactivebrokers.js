@@ -740,34 +740,30 @@ class interactivebrokers extends interactivebrokers$1["default"] {
             const duration = this.parseTimeframe(timeframe) * 1000;
             const candleTimestamp = this.parseToInt(timestamp / duration) * duration;
             const length = stored.length;
-            let candle = undefined;
             if (length > 0) {
-                const lastCandle = stored[length - 1];
-                const lastTimestamp = this.safeInteger(lastCandle, 0, 0);
-                if (lastTimestamp === candleTimestamp) {
-                    candle = lastCandle;
+                const candle = stored[length - 1];
+                const lastTimestamp = this.safeInteger(candle, 0, 0);
+                if (lastTimestamp > candleTimestamp) {
+                    continue;
                 }
-                else if (lastTimestamp > candleTimestamp) {
+                if (lastTimestamp === candleTimestamp) {
+                    let high = price;
+                    const prevHigh = this.safeNumber(candle, 2);
+                    if ((prevHigh !== undefined) && (price !== undefined) && (prevHigh > price)) {
+                        high = prevHigh;
+                    }
+                    let low = price;
+                    const prevLow = this.safeNumber(candle, 3);
+                    if ((prevLow !== undefined) && (price !== undefined) && (price > prevLow)) {
+                        low = prevLow;
+                    }
+                    const volume = this.sum(this.safeNumber(candle, 5), size);
+                    stored.append([candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume]);
+                    client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe);
                     continue;
                 }
             }
-            if (candle === undefined) {
-                stored.append([candleTimestamp, price, price, price, price, size]);
-            }
-            else {
-                let high = price;
-                const prevHigh = this.safeNumber(candle, 2);
-                if ((prevHigh !== undefined) && (price !== undefined) && (prevHigh > price)) {
-                    high = prevHigh;
-                }
-                let low = price;
-                const prevLow = this.safeNumber(candle, 3);
-                if ((prevLow !== undefined) && (price !== undefined) && (price > prevLow)) {
-                    low = prevLow;
-                }
-                const volume = this.sum(this.safeNumber(candle, 5), size);
-                stored.append([candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume]);
-            }
+            stored.append([candleTimestamp, price, price, price, price, size]);
             client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe);
         }
     }

@@ -872,7 +872,10 @@ class polymarket extends polymarket$1["default"] {
         // `=== -1` passes through and never matches mb_strpos's false return
         if ((outcomeSymbol.indexOf(':') < 0) && (this.outcomeSearchQuery(outcomeSymbol) === undefined)) {
             const response = await this.gammaPublicGetMarkets({ 'clob_token_ids': outcomeSymbol });
-            const rawMarkets = (response !== undefined) ? response : [];
+            let rawMarkets = [];
+            if (response !== undefined) {
+                rawMarkets = response;
+            }
             const rawMarketsLength = rawMarkets.length;
             if (rawMarketsLength > 0) {
                 if (this.markets === undefined) {

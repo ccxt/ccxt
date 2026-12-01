@@ -2234,27 +2234,26 @@ class binance extends binance$1["default"] {
         // option lookup would consume callerMethodName, so it is resolved once for both lookups below
         const [methodName, paramsMethodName] = this.handleParamString(params, 'callerMethodName', 'watchTickers');
         const [stock, paramsStock] = this.handleOptionBoolAndParams(paramsMethodName, methodName, 'stock', false);
-        let symbolsNormalized = symbols;
         if (stock) {
             if (symbols === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' watchTickers() with stock stream requires symbols');
             }
-            symbolsNormalized = this.marketSymbols(symbols, undefined, false, false, true);
+            const stockSymbols = this.marketSymbols(symbols, undefined, false, false, true);
             const stockResult = await this.watchStockMarketStream(['price'], ['stock:price'], paramsStock);
             if (this.newUpdates) {
                 return stockResult;
             }
-            return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
+            return this.filterByArray(this.tickers, 'symbol', stockSymbols);
         }
         const [channelName, paramsName] = this.handleOptionStringAndParams(paramsStock, methodName, 'name', 'miniTicker');
         if (channelName === 'bookTicker') {
             throw new errors.BadRequest(this.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead');
         }
-        const newTickers = await this.watchMultiTickerHelper('watchTickers', channelName, symbolsNormalized, paramsName);
+        const newTickers = await this.watchMultiTickerHelper('watchTickers', channelName, symbols, paramsName);
         if (this.newUpdates) {
             return newTickers;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
+        return this.filterByArray(this.tickers, 'symbol', symbols);
     }
     /**
      * @method
@@ -5693,7 +5692,7 @@ class binance extends binance$1["default"] {
                                 const orderFee = this.extend({}, fees[i]);
                                 if (insertNewFeeCurrency && this.safeString(orderFee, 'currency') === this.safeString(tradeFee, 'currency')) {
                                     const feeCost = this.sum(tradeFee['cost'], orderFee['cost']);
-                                    let feeCostString = this.currencyToPrecision(tradeFee['currency'], feeCost);
+                                    let feeCostString = this.currencyToPrecision(this.safeString(tradeFee, 'currency'), feeCost);
                                     if (feeCostString === undefined) {
                                         feeCostString = '0';
                                     }
@@ -5710,7 +5709,7 @@ class binance extends binance$1["default"] {
                         else if (fee !== undefined) {
                             if (this.safeString(fee, 'currency') === this.safeString(tradeFee, 'currency')) {
                                 const feeCost = this.sum(fee['cost'], tradeFee['cost']);
-                                let feeCostString = this.currencyToPrecision(tradeFee['currency'], feeCost);
+                                let feeCostString = this.currencyToPrecision(this.safeString(tradeFee, 'currency'), feeCost);
                                 if (feeCostString === undefined) {
                                     feeCostString = '0';
                                 }

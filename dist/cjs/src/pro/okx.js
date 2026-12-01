@@ -126,11 +126,10 @@ class okx extends okx$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let symbolsRequested = symbols;
+        let symbolsNormalized = this.marketSymbols(symbols);
         if (symbols === undefined) {
-            symbolsRequested = this.symbols;
+            symbolsNormalized = this.marketSymbols(this.symbols);
         }
-        const symbolsNormalized = this.marketSymbols(symbolsRequested);
         const url = this.getUrl(channel, access);
         const messageHashes = [];
         const args = [];
@@ -1929,7 +1928,7 @@ class okx extends okx$1["default"] {
             'instType': 'ANY',
         };
         const channel = 'positions';
-        let newPositions = undefined;
+        let newPositions = [];
         if (symbolsNormalized === undefined) {
             const arg = {
                 'channel': 'positions',
@@ -1947,9 +1946,6 @@ class okx extends okx$1["default"] {
             newPositions = await this.subscribeMultiple('private', channel, symbolsNormalized, this.extend(request, params));
         }
         if (this.newUpdates) {
-            if (newPositions === undefined) {
-                return [];
-            }
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);

@@ -1800,7 +1800,6 @@ class kucoin extends kucoin$1["default"] {
         orderbook['timestamp'] = timestamp;
         orderbook['datetime'] = this.iso8601(timestamp);
         const change = this.safeString(delta, 'change');
-        const changes = this.safeDict(delta, 'changes', delta);
         const storedBids = orderbook['bids'];
         const storedAsks = orderbook['asks'];
         if (change !== undefined) {
@@ -1821,15 +1820,9 @@ class kucoin extends kucoin$1["default"] {
                 storedAsks.storeArray(value);
             }
         }
-        else if (changes !== undefined) {
-            const bids = this.safeList(changes, 'bids', []);
-            const asks = this.safeList(changes, 'asks', []);
-            this.handleBidAsks(storedBids, bids);
-            this.handleBidAsks(storedAsks, asks);
-        }
         else {
-            const bids = this.safeList2(delta, 'bids', 'b', []);
-            const asks = this.safeList2(delta, 'asks', 'a', []);
+            const bids = this.safeList(this.safeDict(delta, 'changes', delta), 'bids', []);
+            const asks = this.safeList(this.safeDict(delta, 'changes', delta), 'asks', []);
             this.handleBidAsks(storedBids, bids);
             this.handleBidAsks(storedAsks, asks);
         }

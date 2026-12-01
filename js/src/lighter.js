@@ -3394,9 +3394,10 @@ export default class lighter extends Exchange {
         const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const market = this.market(symbol);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
+        const usdcCode = 'USDC';
         const signRaw = {
             'market_index': this.parseToInt(market['id']),
-            'usdc_amount': this.parseToInt(Precise.stringMul(this.pow('10', '6'), this.currencyToPrecision('USDC', amount))),
+            'usdc_amount': this.parseToInt(Precise.stringMul(this.pow('10', '6'), this.currencyToPrecision(usdcCode, amount))),
             'direction': direction,
             'nonce': nonce,
             'api_key_index': apiKeyIndex,

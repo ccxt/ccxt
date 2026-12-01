@@ -1342,8 +1342,10 @@ class kraken extends kraken$1["default"] {
                 const trade = this.safeDict(allTrades, i, {});
                 const parsed = this.parseWsTrade(trade);
                 stored.append(parsed);
-                const symbol = parsed['symbol'];
-                symbols[symbol] = true;
+                const symbol = this.safeString(parsed, 'symbol');
+                if (symbol !== undefined) {
+                    symbols[symbol] = true;
+                }
             }
             const name = 'myTrades';
             client.resolve(this.myTrades, name);

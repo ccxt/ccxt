@@ -2341,14 +2341,13 @@ export default class extended extends Exchange {
      */
     async fetchPositionsHistory(symbols = undefined, since = undefined, limit = undefined, params = {}) {
         await this.loadMarkets();
-        const symbolsList = symbols;
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchPositionsHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchPositionsHistory', symbolsList, since, limit, paramsPaginate, 'cursor', 'cursor', undefined, 10000);
+            return await this.fetchPaginatedCallCursor('fetchPositionsHistory', symbols, since, limit, paramsPaginate, 'cursor', 'cursor', undefined, 10000);
         }
         const request = {};
-        if (symbolsList !== undefined) {
-            const marketIds = this.marketIds(symbolsList);
+        if (symbols !== undefined) {
+            const marketIds = this.marketIds(symbols);
             request['market'] = marketIds;
         }
         const response = await this.v1PrivateGetUserPositionsHistory(this.extend(request, paramsPaginate));
@@ -2390,7 +2389,7 @@ export default class extended extends Exchange {
             }
             result.push(entry);
         }
-        const positions = this.parsePositions(result, symbolsList);
+        const positions = this.parsePositions(result, symbols);
         return this.filterBySinceLimit(positions, since, limit, 'timestamp');
     }
     parsePosition(position, market = undefined) {

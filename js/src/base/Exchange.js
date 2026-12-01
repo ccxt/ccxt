@@ -4048,19 +4048,19 @@ export class BaseExchange {
             const result = this.extend(cleanStructure, market);
             // set undefined swap/future/etc
             if (this.safeBool(result, 'spot', false)) {
-                if (result['contract'] === undefined) {
+                if (this.safeBool(result, 'contract') === undefined) {
                     result['contract'] = false;
                 }
-                if (result['swap'] === undefined) {
+                if (this.safeBool(result, 'swap') === undefined) {
                     result['swap'] = false;
                 }
-                if (result['future'] === undefined) {
+                if (this.safeBool(result, 'future') === undefined) {
                     result['future'] = false;
                 }
-                if (result['option'] === undefined) {
+                if (this.safeBool(result, 'option') === undefined) {
                     result['option'] = false;
                 }
-                if (result['index'] === undefined) {
+                if (this.safeBool(result, 'index') === undefined) {
                     result['index'] = false;
                 }
             }
@@ -4720,52 +4720,42 @@ export class BaseExchange {
         return undefined;
     }
     parsedFeeAndFees(container) {
+        const parsedFees = [];
         let fee = this.safeDict(container, 'fee');
-        let fees = this.safeList(container, 'fees');
         const feeDefined = fee !== undefined;
-        const feesDefined = fees !== undefined;
+        const feesDefined = this.safeList(container, 'fees') !== undefined;
         // parsing only if at least one of them is defined
-        const shouldParseFees = (feeDefined || feesDefined);
-        if (shouldParseFees) {
+        if (feeDefined || feesDefined) {
+            const feeList = [];
             if (feeDefined) {
                 fee = this.parseFeeNumeric(fee);
+                feeList.push(fee);
             }
-            if (!feesDefined) {
-                // just set it directly, no further processing needed.
-                fees = [fee];
-            }
-            // 'fees' were set, so reparse them
-            let reducedFees = fees;
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            const rawFees = this.arrayConcat(this.safeList(container, 'fees', feeList), []);
+            let reducedFees = rawFees;
             if (this.reduceFees) {
-                reducedFees = this.reduceFeesByCurrency(fees);
-            }
-            if (reducedFees === undefined) {
-                reducedFees = [];
+                reducedFees = this.reduceFeesByCurrency(rawFees);
             }
             const reducedLength = reducedFees.length;
-            const parsedFees = [];
-            for (let i = 0; i < reducedLength; i++) {
+            for (let i = 0; i < reducedFees.length; i++) {
                 parsedFees.push(this.parseFeeNumeric(reducedFees[i]));
+                if (reducedLength === 1) {
+                    fee = this.parseFeeNumeric(reducedFees[i]);
+                }
             }
-            fees = parsedFees;
-            if (reducedLength === 1) {
-                fee = this.parseFeeNumeric(reducedFees[0]);
-            }
-            else if (reducedLength === 0) {
+            if (reducedLength === 0) {
                 fee = undefined;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if (fee === undefined) {
             fee = {
                 'cost': undefined,
                 'currency': undefined,
             };
         }
-        if (fees === undefined) {
-            fees = [];
-        }
-        return [fee, fees];
+        return [this.extend({}, fee), parsedFees];
     }
     parseFeeNumeric(fee) {
         const result = this.extend({}, fee);
@@ -5379,7 +5369,7 @@ export class BaseExchange {
         for (let i = 0; i < aliasKeys.length; i++) {
             const alias = aliasKeys[i];
             if ((this.safeString(aliases, alias) === unifiedCode) && (alias in networkIdsByCodes)) {
-                return networkIdsByCodes[alias];
+                return this.safeString(networkIdsByCodes, alias);
             }
         }
         // fall back to scanning loaded currencies
@@ -7287,7 +7277,7 @@ export class BaseExchange {
     }
     safeCurrencyCode(currencyId, currency = undefined) {
         const currencyResolved = this.safeCurrency(currencyId, currency);
-        return currencyResolved['code'];
+        return this.safeString(currencyResolved, 'code');
     }
     filterBySymbolSinceLimit(array, symbol = undefined, since = undefined, limit = undefined, tail = false) {
         return this.filterByValueSinceLimit(array, 'symbol', symbol, since, limit, 'timestamp', tail);
@@ -7833,38 +7823,29 @@ export class BaseExchange {
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
         const depositWithdrawFees = {};
-        const isArray = Array.isArray(response);
-        let dictResponse = {};
-        let numEntries = 0;
-        if (isArray) {
-            const responseLength = response.length;
-            numEntries = responseLength;
-        }
-        else {
-            dictResponse = this.extend({}, response);
-        }
-        const keys = Object.keys(dictResponse);
-        if (!isArray) {
-            const keysLength = keys.length;
-            numEntries = keysLength;
-        }
-        for (let i = 0; i < numEntries; i++) {
-            let dictionary = undefined;
-            let currencyId = undefined;
-            if (isArray) {
-                dictionary = response[i];
+        if (Array.isArray(response)) {
+            for (let i = 0; i < response.length; i++) {
+                const dictionary = response[i];
+                let currencyId = undefined;
                 if (currencyIdKey !== undefined) {
                     currencyId = this.safeString(dictionary, currencyIdKey);
                 }
+                const currency = this.safeCurrency(currencyId);
+                const code = this.safeString(currency, 'code');
+                if ((codes === undefined) || (this.inArray(code, codes))) {
+                    depositWithdrawFees[code] = this.parseDepositWithdrawFee(dictionary, currency);
+                }
             }
-            else {
-                currencyId = keys[i];
-                dictionary = dictResponse[currencyId];
-            }
+            return depositWithdrawFees;
+        }
+        const dictResponse = this.extend({}, response);
+        const keys = Object.keys(dictResponse);
+        for (let i = 0; i < keys.length; i++) {
+            const currencyId = keys[i];
             const currency = this.safeCurrency(currencyId);
             const code = this.safeString(currency, 'code');
             if ((codes === undefined) || (this.inArray(code, codes))) {
-                depositWithdrawFees[code] = this.parseDepositWithdrawFee(dictionary, currency);
+                depositWithdrawFees[code] = this.parseDepositWithdrawFee(dictResponse[currencyId], currency);
             }
         }
         return depositWithdrawFees;
@@ -8556,16 +8537,13 @@ export class BaseExchange {
         if (currency === undefined) {
             throw new ExchangeError(this.id + ' parseConversions() could not resolve currency');
         }
-        const currencyCode = currency['code'];
+        const currencyCode = this.safeString(currency, 'code');
         const fromConversion = this.filterBy(sorted, 'fromCurrency', currencyCode);
         const toConversion = this.filterBy(sorted, 'toCurrency', currencyCode);
         const both = this.arrayConcat(fromConversion, toConversion);
         return this.filterBySinceLimit(both, since, limit);
     }
     parseConversion(conversion, fromCurrency = undefined, toCurrency = undefined) {
-        if (conversion === undefined) {
-            throw new NotSupported(this.id + ' parseConversion () is not supported yet');
-        }
         throw new NotSupported(this.id + ' parseConversion () is not supported yet');
     }
     convertExpireDate(date) {

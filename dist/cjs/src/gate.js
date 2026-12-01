@@ -1775,7 +1775,7 @@ class gate extends gate$1["default"] {
         const result = [];
         const underlyings = await this.fetchOptionUnderlyings();
         for (let i = 0; i < underlyings.length; i++) {
-            const underlying = underlyings[i];
+            const underlying = this.safeString(underlyings, i, '');
             const query = this.extend({}, params);
             query['underlying'] = underlying;
             const response = await this.publicOptionsGetContracts(query);

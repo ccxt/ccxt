@@ -11029,7 +11029,7 @@ export default class binance extends Exchange {
         if (networkCode !== undefined) {
             request['network'] = this.networkCodeToId(networkCode, this.safeString(currency, 'code'));
         }
-        request['amount'] = this.currencyToPrecision(currency['code'], amount, networkCode);
+        request['amount'] = this.currencyToPrecision(this.safeString(currency, 'code'), amount, networkCode);
         const response = await this.sapiPostCapitalWithdrawApply(this.extend(request, paramsNetworkCode));
         //     { id: '9a67628b16ba4988ae20d329333f16bc' }
         return this.parseTransaction(response, currency);

@@ -732,7 +732,7 @@ export declare class BaseExchange {
     safeLiquidation(liquidation: Dict, market?: Market): Liquidation;
     safeTrade(trade: Dict, market?: Market): Trade;
     createCcxtTradeId(timestamp?: Int, side?: Str, amount?: Str, price?: Str, takerOrMaker?: Str): Str;
-    parsedFeeAndFees(container: any): (any[] | Dictionary<any>)[];
+    parsedFeeAndFees(container: any): [Dict, Dict[]];
     parseFeeNumeric(fee: any): Dict;
     findNearestCeiling(arr: number[], providedValue: number): number;
     addKeyInArrayItems(obj: Dict, keyName: string): Dict[];

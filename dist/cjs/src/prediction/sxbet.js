@@ -344,7 +344,7 @@ class sxbet extends sxbet$1["default"] {
         const outcomeLabels = [outcomeOneName, outcomeTwoName];
         const outcomes = [];
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
-            const label = outcomeLabels[oi];
+            const label = this.safeString(outcomeLabels, oi);
             const outcomeHandle = this.slugToOutcomeSymbol(eventSlug, marketSlug, label);
             let outcomeSuffix = '';
             if (oi > 0) {
@@ -559,8 +559,8 @@ class sxbet extends sxbet$1["default"] {
                 continue;
             }
             for (let fi = 0; fi < fields.length; fi++) {
-                const field = fields[fi];
-                if (field === undefined) {
+                const field = this.safeString(fields, fi, '');
+                if (field === '') {
                     continue;
                 }
                 const fieldLower = field.toLowerCase();
@@ -1867,12 +1867,12 @@ class sxbet extends sxbet$1["default"] {
         if (outcomes === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list');
         }
-        const outcomesList = (outcomes === undefined) ? [] : outcomes;
-        const outcomesLength = outcomesList.length;
+        const outcomesList = [];
+        const outcomesLength = outcomes.length;
         const hashesOrder = [];
         const seenHashes = {};
         for (let i = 0; i < outcomesLength; i++) {
-            const outcomeItem = this.safeString(outcomesList, i, '');
+            const outcomeItem = this.safeString(outcomes, i, '');
             await this.loadOutcome(outcomeItem);
             const outcomeObj = this.outcome(outcomeItem);
             const marketHash = this.safeString(outcomeObj['info'], 'marketHash', '');
@@ -1880,6 +1880,7 @@ class sxbet extends sxbet$1["default"] {
                 seenHashes[marketHash] = true;
                 hashesOrder.push(marketHash);
             }
+            outcomesList.push(outcomeItem);
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market

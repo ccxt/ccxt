@@ -3044,7 +3044,7 @@ class toobit extends toobit$1["default"] {
         const request = {
             'coin': currency['id'],
             'address': address,
-            'quantity': this.currencyToPrecision(currency['code'], amount),
+            'quantity': this.currencyToPrecision(this.safeString(currency, 'code'), amount),
             'chainType': this.networkCodeToId(networkCode, code),
             'clientOrderId': this.milliseconds(),
         };

@@ -1052,12 +1052,12 @@ class gate extends gate$1["default"] {
         const parsedTrades = this.parseTrades(result);
         for (let i = 0; i < parsedTrades.length; i++) {
             const trade = parsedTrades[i];
-            const symbol = trade['symbol'];
+            const symbol = this.safeString(trade, 'symbol', '');
             let cachedTrades = this.safeValue(this.trades, symbol);
             if (cachedTrades === undefined) {
                 const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
                 cachedTrades = new Cache.ArrayCache(limit);
-                if (symbol !== undefined) {
+                if (symbol !== '') {
                     this.trades[symbol] = cachedTrades;
                 }
             }

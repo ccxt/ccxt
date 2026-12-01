@@ -2138,8 +2138,8 @@ export default class poloniex extends Exchange {
             else if (marketType !== marketInnerType) {
                 throw new BadRequest(this.id + ' createOrders() requires all orders to be of the same market type, either spot or swap');
             }
-            const type = rawOrder['type'];
-            const side = rawOrder['side'];
+            const type = this.safeString(rawOrder, 'type', '');
+            const side = this.safeString(rawOrder, 'side', '');
             const amount = this.safeNumber(rawOrder, 'amount');
             const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});

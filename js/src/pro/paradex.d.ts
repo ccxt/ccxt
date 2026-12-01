@@ -47,6 +47,16 @@ export default class paradex extends paradexRest {
      * @returns {object} the first update
      */
     subscribeChannels(url: string, messageHashes: string[], channels: string[], params?: Dict): Promise<any>;
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    firstUnsubscribedChannel(url: string, channels: string[]): string;
     unsubscribedChannels(url: string, channels: string[]): number[];
     /**
      * @ignore
@@ -97,14 +107,14 @@ export default class paradex extends paradexRest {
      * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
      * @param {string} url the websocket url
      * @param {string} topic the cache the reply clears, see cleanCache
-     * @param {string[]} channels the channels of the list
+     * @param {string} channel the channel to unsubscribe from
      * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
      * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
      * @param {int} index the index of the channel to unsubscribe from
      * @param {object} [params] extra parameters merged into the unsubscribe request
      * @returns {boolean} true once unsubscribed
      */
-    unsubscribeChannelAt(url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], index: int, params?: Dict): Promise<any>;
+    unsubscribeChannelAt(url: string, topic: string, channel: string, subMessageHashes: string[], symbols: string[], index: int, params?: Dict): Promise<any>;
     /**
      * @ignore
      * @method

@@ -4113,10 +4113,9 @@ class bitget extends bitget$1["default"] {
             request['productType'] = productType;
             response = await this.publicMixGetV2MixMarketTickers(this.extend(request, paramsUTA));
         }
-        let symbolsResolved = symbols;
+        const symbolsResolved = [];
         if (isStock && (symbols === undefined)) {
             // for returning only tokenized stock symbols
-            symbolsResolved = [];
             const allSymbols = this.symbols;
             for (let i = 0; i < allSymbols.length; i++) {
                 const symbol = allSymbols[i];
@@ -4247,7 +4246,10 @@ class bitget extends bitget$1["default"] {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseTickers(data, symbolsResolved);
+        if (isStock && (symbols === undefined)) {
+            return this.parseTickers(data, symbolsResolved);
+        }
+        return this.parseTickers(data, symbols);
     }
     parseTrade(trade, market = undefined) {
         //
