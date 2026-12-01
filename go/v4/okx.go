@@ -4073,7 +4073,7 @@ func (this *Okx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opt
 	}
 	var limitResolved int64 = this.ParseToInt(100)
 	if limit != nil {
-		limitResolved = this.ParseToInt(mathMin(limit, requestMaxLimit))
+		limitResolved = this.ParseToInt(min(*limit, int64(requestMaxLimit)))
 	}
 	var duration int64 = this.ParseTimeframe(timeframe)
 	var bar *string = this.SafeString(this.Timeframes, timeframe, timeframe)
@@ -6626,7 +6626,7 @@ func (this *Okx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		request["instId"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, maxLimit) // default 100, max 100
+		request["limit"] = min(*limit, int64(maxLimit)) // default 100, max 100
 	}
 	var options, _ = this.Options["fetchOpenOrders"].(map[string]any)
 	var algoOrderTypes, _ = this.Options["algoOrderTypes"].(map[string]any)
@@ -7059,7 +7059,7 @@ func (this *Okx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 	typeVar, query = this.HandleMarketTypeAndParams("fetchClosedOrders", market, paramsPaginate)
 	request["instType"] = this.ConvertToInstrumentType(typeVar)
 	if limit != nil {
-		request["limit"] = mathMin(limit, maxLimit) // default 100, max 100
+		request["limit"] = min(*limit, int64(maxLimit)) // default 100, max 100
 	}
 	var options, _ = this.Options["fetchClosedOrders"].(map[string]any)
 	var algoOrderTypes, _ = this.Options["algoOrderTypes"].(map[string]any)
@@ -11571,9 +11571,10 @@ func (this *Okx) HandleTradingStatisticsWindow(request map[string]any, period st
 	}
 	var until *int64 = this.SafeInteger(params, "until")
 	var paramsOmitted map[string]any = this.OmitDict(params, "until")
-	var end any = nil
+	var end *int64 = nil
 	if until != nil {
-		end = this.ParseToInt(*until + 1)
+		endValue := this.ParseToInt(*until + 1)
+		end = &endValue
 	}
 	if since != nil {
 		// end the window after limit periods, so that the earliest entries from since on come back
@@ -11585,23 +11586,27 @@ func (this *Okx) HandleTradingStatisticsWindow(request map[string]any, period st
 			unitPeriod = period
 		}
 		var unit string = unitPeriod[max(len(unitPeriod)-1, 0):]
-		var windowDuration any = nil
+		var windowDuration *int64 = nil
 		if unit == "M" {
 			// calendar months last 28 to 31 days: the window spans limit of the longest months, but no more than 100 of the shortest,
 			// all entries in it are requested and the caller keeps the earliest limit of them
 			var months int64 = this.ParseToInt(unitPeriod[0 : len(unitPeriod)-1])
 			var day int = 86400000
-			windowDuration = min((effectiveLimit*months)*31*int64(day), (int64(maxLimit)*months)*28*int64(day))
+			windowDurationValue := min((effectiveLimit*months)*31*int64(day), (int64(maxLimit)*months)*28*int64(day))
+			windowDuration = &windowDurationValue
 			request["limit"] = maxLimit
 		} else {
-			windowDuration = effectiveLimit * this.ParseTimeframe(strings.ToLower(unitPeriod)) * 1000
+			windowDurationValue2 := effectiveLimit * this.ParseTimeframe(strings.ToLower(unitPeriod)) * 1000
+			windowDuration = &windowDurationValue2
 		}
-		var windowEnd int64 = this.ParseToInt(this.Sum(since, windowDuration))
+		var windowEnd int64 = this.ParseToInt(*since + *windowDuration)
+		var endValue2 int64
 		if end == nil {
-			end = windowEnd
+			endValue2 = windowEnd
 		} else {
-			end = this.ParseToInt(mathMin(end, windowEnd))
+			endValue2 = this.ParseToInt(min(*end, windowEnd))
 		}
+		end = &endValue2
 	}
 	if end != nil {
 		request["end"] = end

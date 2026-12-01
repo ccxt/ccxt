@@ -5752,7 +5752,7 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	var days any = (*this.SafeInteger(options, "days", 7))
 	if since != nil {
 		var daysPassed float64 = float64(this.Milliseconds()-*since) / 86400000
-		days = mathMin(7, max(1, this.ParseToInt(math.Ceil(daysPassed))))
+		days = min(7, max(1, this.ParseToInt(math.Ceil(daysPassed))))
 	}
 	var request map[string]any = map[string]any{
 		"days": days,

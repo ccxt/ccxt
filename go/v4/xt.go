@@ -1977,7 +1977,7 @@ func (this *Xt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opti
 		var duration int64 = this.ParseTimeframe(timeframe) * 1000
 		request["startTime"] = this.ParseToInt(math.Ceil(float64(*since)/float64(duration))) * duration
 	}
-	var limitResolved any = limit
+	var limitResolved *int64 = limit
 	if limit != nil {
 		var maxLimit int
 		if *this.SafeBool(market, "spot", false) {
@@ -1985,7 +1985,8 @@ func (this *Xt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opti
 		} else {
 			maxLimit = 1500
 		} // spot : derivatives max limit
-		limitResolved = mathMin(limit, maxLimit)
+		limitResolvedValue := min(*limit, int64(maxLimit))
+		limitResolved = &limitResolvedValue
 		request["limit"] = limitResolved
 	} else {
 		request["limit"] = 1000

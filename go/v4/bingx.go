@@ -1811,7 +1811,7 @@ func (this *Bingx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, o
 	request["interval"] = this.SafeString(this.Timeframes, timeframe, timeframe)
 	var requestLimit int64 = 500
 	if limit != nil {
-		requestLimit = this.ParseToInt(mathMin(limit, maxLimit))
+		requestLimit = this.ParseToInt(min(*limit, int64(maxLimit)))
 	}
 	if since != nil {
 		request["startTime"] = max(*since-1, 0)
@@ -2012,7 +2012,7 @@ func (this *Bingx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 		maxLimit = 1000
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, maxLimit)
+		request["limit"] = min(*limit, int64(maxLimit))
 	}
 	if marketType != nil && *marketType == "spot" {
 
@@ -6705,7 +6705,7 @@ func (this *Bingx) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], opti
 		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["pageSize"] = mathMin(limit, maxLimit)
+		request["pageSize"] = min(*limit, int64(maxLimit))
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsOmitted)
 

@@ -2093,7 +2093,7 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 	if limit == nil {
 		limitResolved = nil
 	} else {
-		limitResolved = mathMin(limit, 1000)
+		limitResolved = min(*limit, 1000)
 	}
 	// the recent-klines endpoints ignore startTime and endTime and only ever return the
 	// latest candles, so a request bounded by since or until has to go through the history
@@ -2116,7 +2116,7 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 			// right after since, keep the window at what one call can return
 			var historyLimit int64 = this.ParseToInt(maxHistoricalLimit)
 			if (limit != nil) && (limit == nil || *limit != 0) {
-				historyLimit = this.ParseToInt(mathMin(limit, maxHistoricalLimit))
+				historyLimit = this.ParseToInt(min(*limit, int64(maxHistoricalLimit)))
 			}
 			var timeDelta int64 = historyLimit * duration
 			if (since == nil) && (until == nil) {
@@ -4035,7 +4035,7 @@ func (this *Weex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...
 		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, maxLimit)
+		request["limit"] = min(*limit, int64(maxLimit))
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsPaginate)
 

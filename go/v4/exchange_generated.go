@@ -5322,7 +5322,7 @@ func (this *BaseExchange) BuildOHLCVC(trades any, optionalArgs ...any) any {
 				} else {
 					branchValue2 = prevLow
 				}
-				ohlcvs[candle][i_low] = mathMin(branchValue2, price)
+				ohlcvs[candle][i_low] = math.Min(*branchValue2, *price)
 			}
 			if candle >= 0 && candle < int64(len(ohlcvs)) {
 				if price != nil {

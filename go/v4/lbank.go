@@ -1581,7 +1581,7 @@ func (this *Lbank) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, o
 		if limit == nil {
 			return 100
 		}
-		return mathMin(limit, 2000)
+		return min(*limit, 2000)
 	}())
 	var duration int64 = this.ParseTimeframe(timeframe)
 	var now int64 = this.Milliseconds()

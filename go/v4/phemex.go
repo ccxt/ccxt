@@ -1799,7 +1799,7 @@ func (this *Phemex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	if limit == nil {
 		limitResolved = maxLimit
 	} else {
-		limitResolved = mathMin(limit, maxLimit)
+		limitResolved = min(*limit, int64(maxLimit))
 	}
 	request["limit"] = limitResolved
 	var sinceSeconds any = nil

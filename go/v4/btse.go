@@ -1006,7 +1006,7 @@ func (this *Btse) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 		"resolution": interval,
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, maxLimit)
+		request["limit"] = min(*limit, int64(maxLimit))
 	} else {
 		// the endpoint returns only 10 candles when the limit is omitted
 		request["limit"] = maxLimit

@@ -1423,9 +1423,9 @@ func (this *Coinsph) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if until != nil {
 			request["endTime"] = until
 		} else {
-			var endTimeByLimit any = this.Sum(since, (this.ParseTimeframe(timeframe)*1000)*(limitResolved-1))
+			var endTimeByLimit int64 = *since + (this.ParseTimeframe(timeframe)*1000)*(limitResolved-1)
 			var now int64 = this.Milliseconds()
-			request["endTime"] = mathMin(endTimeByLimit, now)
+			request["endTime"] = min(endTimeByLimit, now)
 		}
 	} else if until != nil {
 		request["endTime"] = until

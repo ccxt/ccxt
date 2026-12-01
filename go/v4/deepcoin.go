@@ -958,7 +958,7 @@ func (this *Deepcoin) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		"bar":    bar,
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, maxLimit)
+		request["limit"] = min(*limit, int64(maxLimit))
 	}
 	var until *int64 = this.SafeInteger(paramsPaginate, "until")
 	if until != nil {

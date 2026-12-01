@@ -7233,7 +7233,7 @@ func (this *Binance) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	var paramsOmitted map[string]any = this.OmitDict(paramsPaginate, []any{"price", "until"})
 	var limitValue int64 = this.ParseToInt(defaultLimit)
 	if limit != nil {
-		limitValue = this.ParseToInt(mathMin(limit, maxLimit))
+		limitValue = this.ParseToInt(min(*limit, int64(maxLimit)))
 	} else if (since != nil) && (until != nil) {
 		limitValue = this.ParseToInt(maxLimit)
 	}
@@ -7796,7 +7796,7 @@ func (this *Binance) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 		}
 		// default = 500, maximum = 1000
 		if isFutureOrSwap {
-			request["limit"] = mathMin(limit, maxLimitForContractHistorical)
+			request["limit"] = min(*limit, int64(maxLimitForContractHistorical))
 		} else {
 			request["limit"] = *limit
 		}
@@ -10646,9 +10646,10 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		request["startTime"] = *since
 	}
 	// max 100
-	var limitResolved any = limit
+	var limitResolved *int64 = limit
 	if (limit != nil) && stock {
-		limitResolved = min(*limit, 100)
+		limitResolvedValue := min(*limit, 100)
+		limitResolved = &limitResolvedValue
 	}
 	if limit != nil {
 		if stock {

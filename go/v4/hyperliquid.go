@@ -926,7 +926,7 @@ func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterf
  * @returns {int} The calculated price precision
  */
 func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision int64, maxDecimals int64) int64 {
-	var pricePrecision any = this.ParseToInt(0)
+	var pricePrecision int64 = this.ParseToInt(0)
 	var priceStr *string = this.NumberToString(price)
 	if priceStr == nil {
 		return 0
@@ -950,7 +950,7 @@ func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision int6
 			leadingZeros = leadingZeros + 1
 		}
 		// Calculate price precision based on leading zeros and significant digits
-		pricePrecision = leadingZeros + significantDigits
+		pricePrecision = int64(leadingZeros + significantDigits)
 	} else {
 		// Count the numbers before the decimal separator
 		var integerPart string = *this.SafeString(priceSplitted, 0, "")
@@ -963,7 +963,7 @@ func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision int6
 		pricePrecision = this.ParseToInt(digitsLeft)
 	}
 	// cap by maxDecimals - szDecimals
-	return this.ParseToInt(mathMin(decimalsLeft, pricePrecision))
+	return this.ParseToInt(min(decimalsLeft, pricePrecision))
 }
 
 /**

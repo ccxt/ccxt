@@ -1775,7 +1775,7 @@ func (this *Tokocrypto) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol stri
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"price", "until"})
 	var limitValue any = defaultLimit
 	if limit != nil {
-		limitValue = mathMin(limit, maxLimit)
+		limitValue = min(*limit, int64(maxLimit))
 	}
 	var request map[string]any = map[string]any{
 		"interval": this.SafeString(this.Timeframes, timeframe, timeframe),

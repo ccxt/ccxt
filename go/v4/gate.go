@@ -9336,7 +9336,7 @@ func (this *Gate) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], opt
 	var requestedLimit *int64 = this.SafeInteger(requestParams, "limit", 100)
 	var limit int64 = 100
 	if requestedLimit != nil {
-		limit = this.ParseToInt(math.Max(1, float64(min(*requestedLimit, 100))))
+		limit = this.ParseToInt(max(1, min(*requestedLimit, 100)))
 	}
 	var offset int64 = *this.SafeInteger(requestParams, "offset", 0)
 	var contract string = *this.SafeString(requestParams, "contract", "")

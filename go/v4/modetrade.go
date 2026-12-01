@@ -3360,7 +3360,7 @@ func (this *Modetrade) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 		request["start_t"] = *since
 	}
 	if limit != nil {
-		request["size"] = mathMin(limit, maxLimit)
+		request["size"] = min(*limit, int64(maxLimit))
 	} else {
 		request["size"] = maxLimit
 	}
