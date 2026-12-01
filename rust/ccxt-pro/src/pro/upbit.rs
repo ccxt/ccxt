@@ -197,7 +197,7 @@ impl Upbit {
             let messageHash: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), symbol).into());
             std::sync::Arc::make_mut(&mut messageHashes).push(messageHash.clone());
             if !(matches!((&subscriptions, &messageHash), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-                add_element_to_object(&mut subscriptions, &messageHash, Value::Map({
+                client.set_subscription_field(&mut subscriptions, &messageHash, Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::from(channel));
         m.insert("codes".to_string(), Value::from(vec![Value::from(marketId)]));
@@ -660,7 +660,7 @@ impl Upbit {
         })]);
         let isNewChannel: bool = !(matches!((&subscriptions, &channelKey), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref())));
         if isNewChannel {
-            add_element_to_object(&mut subscriptions, &channelKey, Value::Map(request));
+            client.set_subscription_field(&mut subscriptions, &channelKey, Value::Map(request));
         }
         // Build subscription message with all requested private channels
         // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]

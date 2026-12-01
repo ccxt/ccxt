@@ -1263,7 +1263,7 @@ impl Whitebit {
             let isSubscribed: bool = self.safe_bool_opt(&subscription, Value::from(marketId.as_deref()), &[Value::Bool(false)]).unwrap_or(false);
             if !isSubscribed {
                 if (marketId.is_some()) {
-                    add_element_to_object(&mut subscription, &Value::from(marketId.as_deref()), Value::Bool(true));
+                    __ch.set_subscription_field(&mut subscription, marketId.as_deref(), Value::Bool(true));
                 }
                 hasSymbolSubscription = false;
             }

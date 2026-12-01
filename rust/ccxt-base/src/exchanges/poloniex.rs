@@ -958,7 +958,7 @@ impl crate::exchange::DerivedExchange for Poloniex {
         let apiName: Option<&str> = api.get(0).and_then(Value::as_str);
         let isArray: bool = matches!(&params, Value::Arr(_));
         if (method.as_str() == Some("GET")) && (matches!(&params, Value::Dict(__d) if __d.contains_key("symbol"))) {
-            { let __be_tmp = self.encode_uri_component(self.safe_string_k(&params, "symbol", &[])); add_element_to_object(&mut params, &Value::Str("symbol".into()), __be_tmp); }; // handle symbols like 索拉拉/USDT'
+            { let __be_tmp = self.encode_uri_component(self.safe_string_k(&params, "symbol", &[])); if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("symbol".into(), __be_tmp); } }; // handle symbols like 索拉拉/USDT'
         }
         let query: Value = self.omit(&params, self.extract_params(Value::from(path)), &[]);
         let implodedPath: String = self.implode_params(Value::from(path), params);

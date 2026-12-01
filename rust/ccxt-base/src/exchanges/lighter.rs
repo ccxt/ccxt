@@ -2317,7 +2317,7 @@ if _try_result.is_err() {
         let mut order: Value = orderRequests.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
         // the nonce could be updated
         if (self.safe_integer_k(&order, "nonce", &[]) == Value::Null) {
-            add_element_to_object(&mut order, &Value::Str("nonce".into()), self.fetch_nonce(accountIndex.clone(), apiKeyIndex.clone(), &[]).await);
+            if let Value::Dict(__d) = &mut order { std::sync::Arc::make_mut(__d).insert("nonce".into(), self.fetch_nonce(accountIndex.clone(), apiKeyIndex.clone(), &[]).await); }
         }
         let mut txType: Option<String> = None;
         let mut txInfo: Value = Value::Null;

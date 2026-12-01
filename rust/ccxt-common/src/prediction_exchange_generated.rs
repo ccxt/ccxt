@@ -829,11 +829,11 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (marketKeys.len() as i64) } {
-            let key: Value = marketKeys.get(i as usize).cloned().unwrap_or(Value::Null);
-            { let __be_tmp = self.omit(self.safe_dict(&stored, key.clone(), &[Value::Map({
+            let key: Option<&str> = marketKeys.get(i as usize).and_then(Value::as_str);
+            { let __be_tmp = self.omit(self.safe_dict(&stored, Value::from(key.as_deref()), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), Value::Str("symbol".into()), &[]); add_element_to_object(&mut stored, &key, __be_tmp); }
+})]), Value::Str("symbol".into()), &[]); if let Value::Dict(__d) = &mut stored { std::sync::Arc::make_mut(__d).insert(key.as_deref().unwrap_or("null").to_string(), __be_tmp); } }
         }
         }
         self.populate_outcomes();

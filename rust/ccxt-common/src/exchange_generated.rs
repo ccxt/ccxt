@@ -2491,7 +2491,7 @@ pub trait ExchangeBase:
     m
 })]); std::sync::Arc::make_mut(&mut createOrder).insert("timeInForce".into(), __be_tmp); }
             }
-            add_element_to_object(&mut featuresObj, &Value::Str("createOrder".into()), Value::Dict(createOrder));
+            if let Value::Dict(__d) = &mut featuresObj { std::sync::Arc::make_mut(__d).insert("createOrder".into(), Value::Dict(createOrder)); }
         }
         // other methods
         let keys: Vec<Value> = Value::Array(featuresObj.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -2504,7 +2504,7 @@ pub trait ExchangeBase:
             if !self.in_array(Value::from(key.as_deref()), Value::from(vec![Value::Str("sandbox".into())])) && (featureBlock != Value::Null) {
                 // default "symbolRequired" to false to all methods (except `createOrder`)
                 if !(featureBlock.as_map().is_some_and(|__m| __m.contains_key("symbolRequired"))) {
-                    add_element_to_object(&mut featureBlock, &Value::Str("symbolRequired".into()), Value::Bool(self.in_array(Value::from(key.as_deref()), Value::from(vec![Value::Str("createOrder".into()), Value::Str("createOrders".into()), Value::Str("fetchOHLCV".into())]))));
+                    if let Value::Dict(__d) = &mut featureBlock { std::sync::Arc::make_mut(__d).insert("symbolRequired".into(), Value::Bool(self.in_array(Value::from(key.as_deref()), Value::from(vec![Value::Str("createOrder".into()), Value::Str("createOrders".into()), Value::Str("fetchOHLCV".into())])))); }
                 }
             }
         }

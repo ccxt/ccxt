@@ -1299,7 +1299,7 @@ impl Bitget {
         }
         }
         if isStockOrUta {
-            add_element_to_object(&mut paramsCursor, &Value::Str("uta".into()), Value::Bool(true));
+            if let Value::Dict(__d) = &mut paramsCursor { std::sync::Arc::make_mut(__d).insert("uta".into(), Value::Bool(true)); }
         }
         let mut orderbook: Value = self.watch_public_multiple((isStockOrUta), &messageHashes, Value::from(topics), &[&paramsCursor]).await;
         if incrementalFeed {
