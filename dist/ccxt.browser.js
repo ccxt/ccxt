@@ -187192,7 +187192,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.94');
+_define_property(BaseExchange, "ccxtVersion", '4.5.95');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -449126,9 +449126,14 @@ class mercado extends _abstract_mercado_js__rspack_import_0/* ["default"] */.A {
         const marketId = this.safeString(order, 'coin_pair');
         const marketResolved = this.safeMarket(marketId, market);
         const timestamp = this.safeTimestamp(order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        let feeCurrency = undefined;
+        if (side !== undefined) {
+            feeCurrency = side === 'buy' ? marketResolved['base'] : marketResolved['quote'];
+        }
         const fee = {
             'cost': this.safeString(order, 'fee'),
-            'currency': marketResolved['quote']
+            'currency': feeCurrency
         };
         const price = this.safeString(order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);

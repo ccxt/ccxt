@@ -168,9 +168,10 @@ fn load_credentials(id: &str) -> HashMap<String, String> {
     }
     for &cred in CRED_KEYS {
         let env_name = format!("{}_{}", id.to_uppercase(), cred.to_uppercase());
-        if let Ok(v) = env::var(&env_name) {
-            if !v.is_empty() { creds.insert(cred.to_string(), v); }
-        }
+        // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+        let value = env::var(format!("CCXT_{env_name}")).ok().filter(|v| !v.is_empty())
+            .or_else(|| env::var(&env_name).ok().filter(|v| !v.is_empty()));
+        if let Some(v) = value { creds.insert(cred.to_string(), v); }
     }
     creds
 }
