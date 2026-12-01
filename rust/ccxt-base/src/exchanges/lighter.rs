@@ -2309,20 +2309,23 @@ if _try_result.is_err() {
         let groupingTypeparamsGroupingTypeVariable = self.handle_option_integer_and_params(params, Value::from(method), Value::Str("groupingType".into()), &[Value::Int(3)]);
         let groupingType: Option<i64> = groupingTypeparamsGroupingTypeVariable.0;
         let paramsGroupingType: crate::value::Dict = groupingTypeparamsGroupingTypeVariable.1; // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
-        let orderRequests: Value = self.create_order_request(symbol, Some(type_var), Some(side), amount, price, &[&Value::Dict(paramsGroupingType)]);
+        let orderRequests: Vec<Value> = self.create_order_request(symbol, Some(type_var), Some(side), amount, price, &[&Value::Dict(paramsGroupingType)]).as_array().cloned().unwrap_or_default();
         let totalOrderRequests: i64 = orderRequests.len() as i64;
         if totalOrderRequests < 1 {
             panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id, " createOrder() built no order request")));
         }
-        let mut order: Value = orderRequests.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+        let mut order: crate::value::Dict = self.extend_t(Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        }), &[orderRequests.get(0).cloned().unwrap_or(Value::Null)]);
         // the nonce could be updated
         if (self.safe_integer_k(&order, "nonce", &[]) == Value::Null) {
-            if let Value::Dict(__d) = &mut order { std::sync::Arc::make_mut(__d).insert("nonce".into(), self.fetch_nonce(accountIndex.clone(), apiKeyIndex.clone(), &[]).await); }
+            std::sync::Arc::make_mut(&mut order).insert("nonce".into(), self.fetch_nonce(accountIndex.clone(), apiKeyIndex.clone(), &[]).await);
         }
         let mut txType: Option<String> = None;
         let mut txInfo: Value = Value::Null;
         if totalOrderRequests < 2 {
-            { let __destr_tmp: Vec<Value> = self.lighter_sign_create_order(signer, order.clone()).as_array().cloned().unwrap_or_default(); txType = __destr_tmp.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned); txInfo = __destr_tmp.get(1).cloned().unwrap_or(Value::Null); }
+            { let __destr_tmp: Vec<Value> = self.lighter_sign_create_order(signer, Value::from(&order)).as_array().cloned().unwrap_or_default(); txType = __destr_tmp.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned); txInfo = __destr_tmp.get(1).cloned().unwrap_or(Value::Null); }
         }  else {
             // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
             // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
@@ -2363,7 +2366,7 @@ if _try_result.is_err() {
             }
             { let __destr_tmp: Vec<Value> = self.lighter_sign_create_grouped_orders(signer, Value::Map(signingPayload)).as_array().cloned().unwrap_or_default(); txType = __destr_tmp.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned); txInfo = __destr_tmp.get(1).cloned().unwrap_or(Value::Null); }
         }
-        return Value::from(vec![txType.map(Value::from).unwrap_or(Value::Null), txInfo, order]);
+        return Value::from(vec![txType.map(Value::from).unwrap_or(Value::Null), txInfo, Value::Dict(order)]);
 
     Value::Null
 }

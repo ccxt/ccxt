@@ -1711,7 +1711,7 @@ impl crate::exchange::DerivedExchange for Htx {
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
-        let mut params = get_arg(optional_args, 2, Value::Map({
+        let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
@@ -1826,17 +1826,26 @@ impl crate::exchange::DerivedExchange for Htx {
                     let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "broker");
                     let id: String = self.safe_string_k(&options, "id", &[Value::Str("AA03022abc".into())]).as_str().unwrap_or("AA03022abc").to_string();
                     if !isArrayParams {
-                        if (!pathString.contains("cancel")) && (pathString.ends_with("order")) {
+                        if (!pathString.contains("cancel")) && (!pathString.contains("batch")) && (pathString.ends_with("order")) {
                             // swap order placement
-                            let channelCode: Option<String> = self.safe_string_k_opt(&params, "channel_code", &[]);
+                            let channelCode: Option<String> = self.safe_string_k_opt(&query, "channel_code", &[]);
                             if (channelCode.is_none()) {
-                                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("channel_code".into(), Value::from(id.as_str())); }
+                                query = self.extend(query, &[Value::Map({
+                                    let mut m = indexmap::IndexMap::new();
+                                        m.insert("channel_code".to_string(), Value::from(id.as_str()));
+                                    m
+                                })]);
                             }
                         }  else if (pathString.ends_with("orders/place")) {
                             // spot order placement
-                            let clientOrderId: Option<String> = self.safe_string_k_opt(&params, "client-order-id", &[]);
+                            let clientOrderId: Option<String> = self.safe_string_k_opt(&query, "client-order-id", &[]);
                             if (clientOrderId.is_none()) {
-                                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("client-order-id".into(), Value::Str(format!("{}{}", id, self.uuid(&[])).into())); }
+                                let __ws_arg_132 = self.uuid(&[]);
+                                query = self.extend(query, &[Value::Map({
+                                    let mut m = indexmap::IndexMap::new();
+                                        m.insert("client-order-id".to_string(), Value::Str(format!("{}{}", id, __ws_arg_132).into()));
+                                    m
+                                })]);
                             }
                         }
                     }
@@ -11431,8 +11440,8 @@ impl Htx {
                 if (limit.is_some()) {
                     linearRequest.insert("limit".into(), Value::from(limit));
                 }
-                let __ws_arg_132 = self.extend(self.extend(&request, &[Value::Map(linearRequest)]), &[&paramsMarginMode]);
-                response = self.contract_private_get_v5_account_bills(&[&__ws_arg_132]).await;
+                let __ws_arg_133 = self.extend(self.extend(&request, &[Value::Map(linearRequest)]), &[&paramsMarginMode]);
+                response = self.contract_private_get_v5_account_bills(&[&__ws_arg_133]).await;
             }  else {
                 std::sync::Arc::make_mut(&mut request).insert("contract".into(), Value::from((market).id.as_deref()));
                 //
@@ -11455,13 +11464,13 @@ impl Htx {
                 //         "ts": 1604312615051
                 //     }
                 //
-                let __ws_arg_133 = self.extend(&request, &[&paramsUntil]);
-                response = self.contract_private_post_swap_api_v3_swap_financial_record_exact(&[&__ws_arg_133]).await;
+                let __ws_arg_134 = self.extend(&request, &[&paramsUntil]);
+                response = self.contract_private_post_swap_api_v3_swap_financial_record_exact(&[&__ws_arg_134]).await;
             }
         }  else {
             std::sync::Arc::make_mut(&mut request).insert("symbol".into(), Value::from((market).id.as_deref()));
-            let __ws_arg_134 = self.extend(request, &[&paramsUntil]);
-            response = self.contract_private_post_api_v3_contract_financial_record_exact(&[&__ws_arg_134]).await;
+            let __ws_arg_135 = self.extend(request, &[&paramsUntil]);
+            response = self.contract_private_post_api_v3_contract_financial_record_exact(&[&__ws_arg_135]).await;
         }
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         return self.parse_incomes(&data, &[(market).raw, Value::from(since), Value::from(limit)]);
@@ -11519,15 +11528,15 @@ impl Htx {
             let marginModeVariable = self.handle_margin_mode_and_params(Value::Str("setLeverage".into()), &[&params, &Value::Str("cross".into())]);
             let marginMode: Option<String> = marginModeVariable.0.as_str().map(str::to_owned);
             request.insert("margin_mode".into(), marginMode.map(Value::from).unwrap_or(Value::Null));
-            let __ws_arg_135 = self.extend(Value::Map(request), &[&query]);
-            response = self.contract_private_post_v5_position_lever(&[&__ws_arg_135]).await;
+            let __ws_arg_136 = self.extend(Value::Map(request), &[&query]);
+            response = self.contract_private_post_v5_position_lever(&[&__ws_arg_136]).await;
         }  else {
             if (marketType.as_deref() == Some("future")) {
-                let __ws_arg_136 = self.extend(Value::Map(request), &[&query]);
-                response = self.contract_private_post_api_v1_contract_switch_lever_rate(&[&__ws_arg_136]).await;
-            }  else if (marketType.as_deref() == Some("swap")) {
                 let __ws_arg_137 = self.extend(Value::Map(request), &[&query]);
-                response = self.contract_private_post_swap_api_v1_swap_switch_lever_rate(&[&__ws_arg_137]).await;
+                response = self.contract_private_post_api_v1_contract_switch_lever_rate(&[&__ws_arg_137]).await;
+            }  else if (marketType.as_deref() == Some("swap")) {
+                let __ws_arg_138 = self.extend(Value::Map(request), &[&query]);
+                response = self.contract_private_post_swap_api_v1_swap_switch_lever_rate(&[&__ws_arg_138]).await;
             }  else {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " setLeverage() not support this market type")));
             }
@@ -11609,11 +11618,11 @@ impl Htx {
             while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (data.len() as i64) } {
             let position: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_position(self, Some(&position), None).unwrap_or_default();
-            let __ws_arg_138 = self.iso8601(timestamp);
+            let __ws_arg_139 = self.iso8601(timestamp);
             result.push(self.extend(parsed, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("timestamp".to_string(), Value::from(timestamp));
-                    m.insert("datetime".to_string(), __ws_arg_138);
+                    m.insert("datetime".to_string(), __ws_arg_139);
                 m
             })]));
         }
@@ -11669,15 +11678,15 @@ impl Htx {
         }
         let mut response: Option<crate::value::Dict> = None;
         if ((market).linear == Some(true)) {
-            let __ws_arg_139 = self.extend(Value::Map(request), &[&query]);
-            response = self.contract_private_get_v5_trade_position_opens(&[&__ws_arg_139]).await;
+            let __ws_arg_140 = self.extend(Value::Map(request), &[&query]);
+            response = self.contract_private_get_v5_trade_position_opens(&[&__ws_arg_140]).await;
         }  else {
             if (marketType.as_deref() == Some("future")) {
-                let __ws_arg_140 = self.extend(Value::Map(request), &[&query]);
-                response = self.contract_private_post_api_v1_contract_account_position_info(&[&__ws_arg_140]).await;
-            }  else if (marketType.as_deref() == Some("swap")) {
                 let __ws_arg_141 = self.extend(Value::Map(request), &[&query]);
-                response = self.contract_private_post_swap_api_v1_swap_account_position_info(&[&__ws_arg_141]).await;
+                response = self.contract_private_post_api_v1_contract_account_position_info(&[&__ws_arg_141]).await;
+            }  else if (marketType.as_deref() == Some("swap")) {
+                let __ws_arg_142 = self.extend(Value::Map(request), &[&query]);
+                response = self.contract_private_post_swap_api_v1_swap_account_position_info(&[&__ws_arg_142]).await;
             }  else {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchPosition() not support this market type")));
             }
@@ -11714,8 +11723,8 @@ impl Htx {
             position = self.safe_dict(&positions, Value::Int(0), &[]);
         }
         let timestamp: Option<i64> = self.safe_integer_k(&response, "ts", &[]).as_i64();
-        let __ws_arg_142 = self.extend(position, &[&omitted]);
-        let mut parsed: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_position(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_142).as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
+        let __ws_arg_143 = self.extend(position, &[&omitted]);
+        let mut parsed: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_position(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_143).as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
         parsed.insert("timestamp".into(), Value::from(timestamp));
         parsed.insert("datetime".into(), self.iso8601(timestamp));
         return Value::Map(parsed);
@@ -11798,8 +11807,8 @@ impl Htx {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_143 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.spot_private_get_v2_account_ledger(&[&__ws_arg_143]).await.unwrap_or_default();
+        let __ws_arg_144 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.spot_private_get_v2_account_ledger(&[&__ws_arg_144]).await.unwrap_or_default();
         //
         //     {
         //         "code": 200,
@@ -11954,20 +11963,20 @@ impl Htx {
             request.insert("contract_type".into(), self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "contract_type", &[]));
             request.insert("symbol".into(), Value::from((market).base_id.as_deref())); // currency code on coin-m futures
             // coin-m futures
-            let __ws_arg_144 = self.extend(Value::Map(request), &[&params]);
-            response = self.contract_public_get_api_v1_contract_his_open_interest(&[&__ws_arg_144]).await;
+            let __ws_arg_145 = self.extend(Value::Map(request), &[&params]);
+            response = self.contract_public_get_api_v1_contract_his_open_interest(&[&__ws_arg_145]).await;
         }  else if ((market).linear == Some(true)) {
             request.insert("contract_type".into(), Value::Str("swap".into()));
             request.insert("contract_code".into(), Value::from((market).id.as_deref()));
             request.insert("contract_code".into(), Value::from((market).id.as_deref()));
             // USDT-M
-            let __ws_arg_145 = self.extend(Value::Map(request), &[&params]);
-            response = self.contract_public_get_linear_swap_api_v1_swap_his_open_interest(&[&__ws_arg_145]).await;
+            let __ws_arg_146 = self.extend(Value::Map(request), &[&params]);
+            response = self.contract_public_get_linear_swap_api_v1_swap_his_open_interest(&[&__ws_arg_146]).await;
         }  else {
             request.insert("contract_code".into(), Value::from((market).id.as_deref()));
             // coin-m swaps
-            let __ws_arg_146 = self.extend(Value::Map(request), &[&params]);
-            response = self.contract_public_get_swap_api_v1_swap_his_open_interest(&[&__ws_arg_146]).await;
+            let __ws_arg_147 = self.extend(Value::Map(request), &[&params]);
+            response = self.contract_public_get_swap_api_v1_swap_his_open_interest(&[&__ws_arg_147]).await;
         }
         //
         //  contractPublicGetlinearSwapApiV1SwapHisOpenInterest
@@ -12081,11 +12090,11 @@ impl Htx {
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
         let mut response: Option<crate::value::Dict> = None;
         if (marketType.as_deref() == Some("future")) {
-            let __ws_arg_147 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.contract_public_get_api_v1_contract_open_interest(&[&__ws_arg_147]).await;
-        }  else if (subType.as_deref() == Some("inverse")) {
             let __ws_arg_148 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.contract_public_get_swap_api_v1_swap_open_interest(&[&__ws_arg_148]).await;
+            response = self.contract_public_get_api_v1_contract_open_interest(&[&__ws_arg_148]).await;
+        }  else if (subType.as_deref() == Some("inverse")) {
+            let __ws_arg_149 = self.extend(Value::Map(request), &[&paramsMarketType]);
+            response = self.contract_public_get_swap_api_v1_swap_open_interest(&[&__ws_arg_149]).await;
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchOpenInterests() does not currently support linear markets")));
         }
@@ -12134,16 +12143,16 @@ impl Htx {
             request.insert("contract_type".into(), self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "contract_type", &[]));
             request.insert("symbol".into(), Value::from((market).base_id.as_deref()));
             // COIN-M futures
-            let __ws_arg_149 = self.extend(Value::Map(request), &[&params]);
-            response = self.contract_public_get_api_v1_contract_open_interest(&[&__ws_arg_149]).await;
+            let __ws_arg_150 = self.extend(Value::Map(request), &[&params]);
+            response = self.contract_public_get_api_v1_contract_open_interest(&[&__ws_arg_150]).await;
         }  else if ((market).linear == Some(true)) {
             // USDT-M swaps
-            let __ws_arg_150 = self.extend(Value::Map(request), &[&params]);
-            response = self.contract_public_get_v5_market_open_interest(&[&__ws_arg_150]).await;
+            let __ws_arg_151 = self.extend(Value::Map(request), &[&params]);
+            response = self.contract_public_get_v5_market_open_interest(&[&__ws_arg_151]).await;
         }  else {
             // COIN-M swaps
-            let __ws_arg_151 = self.extend(Value::Map(request), &[&params]);
-            response = self.contract_public_get_swap_api_v1_swap_open_interest(&[&__ws_arg_151]).await;
+            let __ws_arg_152 = self.extend(Value::Map(request), &[&params]);
+            response = self.contract_public_get_swap_api_v1_swap_open_interest(&[&__ws_arg_152]).await;
         }
         //
         // USDT-M linear swap
@@ -12203,12 +12212,12 @@ impl Htx {
         let timestamp: Option<i64> = self.safe_integer_k(&response, "ts", &[]).as_i64();
         if ((market).linear == Some(true)) {
             let result: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-            let __ws_arg_152 = <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market)).map_or(Value::Null, Value::Dict);
-            let __ws_arg_153 = self.iso8601(timestamp);
-            return self.extend(__ws_arg_152, &[Value::Map({
+            let __ws_arg_153 = <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market)).map_or(Value::Null, Value::Dict);
+            let __ws_arg_154 = self.iso8601(timestamp);
+            return self.extend(__ws_arg_153, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), __ws_arg_153);
+        m.insert("datetime".to_string(), __ws_arg_154);
     m
 })]);
         }
@@ -12256,8 +12265,8 @@ impl Htx {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_154 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_margin_orders(&[&__ws_arg_154]).await.unwrap_or_default();
+        let __ws_arg_155 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_margin_orders(&[&__ws_arg_155]).await.unwrap_or_default();
         //
         // Isolated
         //
@@ -12306,8 +12315,8 @@ impl Htx {
                 m.insert("amount".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
             m
         });
-        let __ws_arg_155 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_cross_margin_orders(&[&__ws_arg_155]).await.unwrap_or_default();
+        let __ws_arg_156 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_cross_margin_orders(&[&__ws_arg_156]).await.unwrap_or_default();
         //
         // Cross
         //
@@ -12359,8 +12368,8 @@ impl Htx {
                 m.insert("accountId".to_string(), accountId.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_156 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.v2_private_post_account_repayment(&[&__ws_arg_156]).await.unwrap_or_default();
+        let __ws_arg_157 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.v2_private_post_account_repayment(&[&__ws_arg_157]).await.unwrap_or_default();
         //
         //     {
         //         "code":200,
@@ -12416,8 +12425,8 @@ impl Htx {
                 m.insert("accountId".to_string(), accountId.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_157 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.v2_private_post_account_repayment(&[&__ws_arg_157]).await.unwrap_or_default();
+        let __ws_arg_158 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.v2_private_post_account_repayment(&[&__ws_arg_158]).await.unwrap_or_default();
         //
         //     {
         //         "code":200,
@@ -12530,15 +12539,15 @@ impl Htx {
         let mut response: Option<crate::value::Dict> = None;
         if (market).swap {
             if ((market).linear == Some(true)) {
-                let __ws_arg_158 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.contract_public_get_v5_market_settlement_history(&[&__ws_arg_158]).await;
-            }  else {
                 let __ws_arg_159 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.contract_public_get_swap_api_v1_swap_settlement_records(&[&__ws_arg_159]).await;
+                response = self.contract_public_get_v5_market_settlement_history(&[&__ws_arg_159]).await;
+            }  else {
+                let __ws_arg_160 = self.extend(&requestUntil, &[&paramsUntil]);
+                response = self.contract_public_get_swap_api_v1_swap_settlement_records(&[&__ws_arg_160]).await;
             }
         }  else {
-            let __ws_arg_160 = self.extend(requestUntil, &[&paramsUntil]);
-            response = self.contract_public_get_api_v1_contract_settlement_records(&[&__ws_arg_160]).await;
+            let __ws_arg_161 = self.extend(requestUntil, &[&paramsUntil]);
+            response = self.contract_public_get_api_v1_contract_settlement_records(&[&__ws_arg_161]).await;
         }
         //
         // coin-m swap
@@ -12874,17 +12883,17 @@ impl Htx {
                 if (limit.is_some()) {
                     std::sync::Arc::make_mut(&mut requestUntil).insert("limit".into(), Value::from(limit));
                 }
-                let __ws_arg_161 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.contract_public_get_v5_market_liquidation_orders(&[&__ws_arg_161]).await;
+                let __ws_arg_162 = self.extend(&requestUntil, &[&paramsUntil]);
+                response = self.contract_public_get_v5_market_liquidation_orders(&[&__ws_arg_162]).await;
             }  else {
                 std::sync::Arc::make_mut(&mut requestUntil).insert("contract".into(), Value::from((market).id.as_deref()));
-                let __ws_arg_162 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.contract_public_get_swap_api_v3_swap_liquidation_orders(&[&__ws_arg_162]).await;
+                let __ws_arg_163 = self.extend(&requestUntil, &[&paramsUntil]);
+                response = self.contract_public_get_swap_api_v3_swap_liquidation_orders(&[&__ws_arg_163]).await;
             }
         }  else if (market).future {
             std::sync::Arc::make_mut(&mut requestUntil).insert("symbol".into(), Value::from((market).id.as_deref()));
-            let __ws_arg_163 = self.extend(requestUntil, &[&paramsUntil]);
-            response = self.contract_public_get_api_v3_contract_liquidation_orders(&[&__ws_arg_163]).await;
+            let __ws_arg_164 = self.extend(requestUntil, &[&paramsUntil]);
+            response = self.contract_public_get_api_v3_contract_liquidation_orders(&[&__ws_arg_164]).await;
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchLiquidations() does not support ").into()), self.safe_string_k(&market, "type", &[Value::Str("".into())])).into()), " orders")));
         }
@@ -12969,8 +12978,8 @@ impl Htx {
             let marginMode: Option<String> = marginModeparamsMarginModeVariable.0.as_str().map(str::to_owned);
             let paramsMarginMode: crate::value::Dict = marginModeparamsMarginModeVariable.1;
             request.insert("margin_mode".into(), marginMode.map(Value::from).unwrap_or(Value::Null));
-            let __ws_arg_164 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-            response = self.contract_private_post_v5_trade_position(&[&__ws_arg_164]).await;
+            let __ws_arg_165 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+            response = self.contract_private_post_v5_trade_position(&[&__ws_arg_165]).await;
         }  else {
             self.check_required_argument(Value::Str("closePosition".into()), &side, Value::Str("side".into()), &[]);
             let amount: Option<String> = self.safe_string2_opt(Value::from(&paramsOmitted), Value::Str("volume".into()), Value::Str("amount".into()), &[]);
@@ -12981,11 +12990,11 @@ impl Htx {
             request.insert("direction".into(), side);
             let paramsVolume: crate::value::Dict = self.omit_t(&paramsOmitted, &["volume", "amount"], &[]);
             if (market).swap {
-                let __ws_arg_165 = self.extend(Value::Map(request), &[&paramsVolume]);
-                response = self.contract_private_post_swap_api_v1_swap_lightning_close_position(&[&__ws_arg_165]).await;
-            }  else {
                 let __ws_arg_166 = self.extend(Value::Map(request), &[&paramsVolume]);
-                response = self.contract_private_post_api_v1_lightning_close_position(&[&__ws_arg_166]).await;
+                response = self.contract_private_post_swap_api_v1_swap_lightning_close_position(&[&__ws_arg_166]).await;
+            }  else {
+                let __ws_arg_167 = self.extend(Value::Map(request), &[&paramsVolume]);
+                response = self.contract_private_post_api_v1_lightning_close_position(&[&__ws_arg_167]).await;
             }
         }
         if ((market).linear == Some(true)) {
@@ -13039,8 +13048,8 @@ impl Htx {
         if (market.is_some()) && matches!((self.safe_bool_k(&market, "inverse", &[Value::Bool(false)])), Value::Bool(true)) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " setPositionMode can only be used for linear markets")));
         }
-        let __ws_arg_167 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.contract_private_post_v5_position_mode(&[&__ws_arg_167]).await.unwrap_or_default();
+        let __ws_arg_168 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.contract_private_post_v5_position_mode(&[&__ws_arg_168]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))

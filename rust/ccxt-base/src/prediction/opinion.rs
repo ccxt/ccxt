@@ -2232,18 +2232,33 @@ impl Opinion {
         let response: crate::value::Dict = self.opinion_private_get_user_balance(&[&__ws_arg_27]).await.unwrap_or_default();
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let rawBalances: crate::value::List = self.safe_list_k_t(&result, "balances");
+        let mut enrichedBalances: Vec<Value> = Vec::new();
         let rawBalancesLength: i64 = rawBalances.len() as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_15: bool = true;
             while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < rawBalancesLength } {
-            let mut rawBalance: Option<crate::value::Dict> = (match rawBalances.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
+            let mut rawBalance: crate::value::Dict = self.extend_t(Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            }), &[rawBalances.get(i as usize).cloned().unwrap_or(Value::Null)]);
             let quoteTokenAddress: Option<String> = self.safe_string_k_opt(&rawBalance, "quoteToken", &[]);
             let quoteToken: crate::value::Dict = self.load_quote_token(quoteTokenAddress.as_deref()).await;
-            if let Some(__d) = &mut rawBalance { std::sync::Arc::make_mut(__d).insert("symbol".into(), self.safe_string_k(&quoteToken, "symbol", &[Value::Str("USDT".into())])); }
+            std::sync::Arc::make_mut(&mut rawBalance).insert("symbol".into(), self.safe_string_k(&quoteToken, "symbol", &[Value::Str("USDT".into())]));
+            enrichedBalances.push(Value::Dict(rawBalance));
         }
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_balance(self, Some(&response)).map_or(Value::Null, Value::Dict);
+        let enrichedResult: crate::value::Dict = self.extend_t(result, &[Value::Map({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("balances".to_string(), Value::from(enrichedBalances));
+            m
+        })]);
+        let __ws_arg_28 = self.extend(response, &[Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("result".to_string(), Value::Dict(enrichedResult));
+    m
+})]);
+        return <Self as crate::exchange::DerivedExchange>::parse_balance(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_28).as_ref()).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -2288,8 +2303,8 @@ impl Opinion {
                 m.insert("walletAddress".to_string(), self.walletAddress.clone());
             m
         });
-        let __ws_arg_28 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.opinion_private_get_positions_user_wallet_address(&[&__ws_arg_28]).await.unwrap_or_default();
+        let __ws_arg_29 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.opinion_private_get_positions_user_wallet_address(&[&__ws_arg_29]).await.unwrap_or_default();
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let positions: crate::value::List = self.safe_list_k_t(&result, "list");
         if (outcomesLength == 0) {

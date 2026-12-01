@@ -1821,7 +1821,7 @@ impl crate::exchange::DerivedExchange for Okx {
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
-        let mut params = get_arg(optional_args, 2, Value::Map({
+        let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
@@ -1873,10 +1873,15 @@ impl crate::exchange::DerivedExchange for Okx {
                     }
                     batchBody = json_stringify(&Value::from(taggedOrders)).as_str().map(str::to_owned);
                 }  else {
-                    let clientOrderId: Option<String> = self.safe_string_k_opt(&params, "clOrdId", &[]);
+                    let clientOrderId: Option<String> = self.safe_string_k_opt(params, "clOrdId", &[]);
                     if (clientOrderId.is_none()) {
-                        if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("clOrdId".into(), Value::Str(format!("{}{}", brokerId, self.uuid16(&[])).into())); }
-                        if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("tag".into(), Value::from(brokerId)); }
+                        let mut taggedOrder: crate::value::Dict = self.extend_t(Value::Map({
+                            let m = indexmap::IndexMap::new();
+                            m
+                        }), &[&query]);
+                        std::sync::Arc::make_mut(&mut taggedOrder).insert("clOrdId".into(), Value::Str(format!("{}{}", brokerId, self.uuid16(&[])).into()));
+                        std::sync::Arc::make_mut(&mut taggedOrder).insert("tag".into(), Value::from(brokerId));
+                        batchBody = json_stringify(&taggedOrder).as_str().map(str::to_owned);
                     }
                 }
             }

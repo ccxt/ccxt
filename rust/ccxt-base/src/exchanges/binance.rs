@@ -3102,26 +3102,25 @@ impl crate::exchange::DerivedExchange for Binance {
             if (url.contains("testnet.binancefuture.com")) && self.isSandboxModeEnabled.as_bool() == Some(true) && (!matches!(self.safe_bool_k(&self.options, "disableFuturesSandboxWarning", &[Value::Bool(false)]), Value::Bool(true))) {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.")));
             }
-            let mut requestParams: indexmap::IndexMap<String, Value> = self.handle_client_order_id(params, apiName.as_deref().unwrap_or_default(), path.as_str().unwrap_or_default(), method.as_str().unwrap_or_default()).as_map().cloned().unwrap_or_default();
             let mut query: Value = Value::Str("".into());
-            // handle batchOrders
-            if (path.as_str() == Some("batchOrders")) && ((method.as_str() == Some("POST")) || (method.as_str() == Some("PUT"))) {
-                let batchOrders: crate::value::List = self.safe_list_k_t(&requestParams, "batchOrders");
-                let queryBatch: Option<String> = json_stringify(&batchOrders).as_str().map(str::to_owned);
-                requestParams.insert("batchOrders".into(), queryBatch.map(Value::from).unwrap_or(Value::Null));
-            }
             let defaultRecvWindow: Option<i64> = self.safe_integer_k(&self.options, "recvWindow", &[]).as_i64();
+            let __ws_arg_192 = self.handle_client_order_id(params, apiName.as_deref().unwrap_or_default(), path.as_str().unwrap_or_default(), method.as_str().unwrap_or_default());
             let mut extendedParams: Value = self.extend(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("timestamp".to_string(), Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
                 m
-            }), &[&requestParams]);
-            if (defaultRecvWindow.is_some()) {
-                if let Value::Dict(__d) = &mut extendedParams { std::sync::Arc::make_mut(__d).insert("recvWindow".into(), Value::from(defaultRecvWindow)); }
+            }), &[__ws_arg_192]);
+            // handle batchOrders
+            if (path.as_str() == Some("batchOrders")) && ((method.as_str() == Some("POST")) || (method.as_str() == Some("PUT"))) {
+                let batchOrders: crate::value::List = self.safe_list_k_t(&extendedParams, "batchOrders");
+                let queryBatch: Option<String> = json_stringify(&batchOrders).as_str().map(str::to_owned);
+                if let Value::Dict(__rda) = &mut extendedParams { std::sync::Arc::make_mut(__rda).insert("batchOrders".to_string(), queryBatch.map(Value::from).unwrap_or(Value::Null)); }
             }
-            let recvWindow: Option<i64> = self.safe_integer_k(&requestParams, "recvWindow", &[]).as_i64();
+            let recvWindow: Option<i64> = self.safe_integer_k(&extendedParams, "recvWindow", &[]).as_i64();
             if (recvWindow.is_some()) {
-                if let Value::Dict(__d) = &mut extendedParams { std::sync::Arc::make_mut(__d).insert("recvWindow".into(), Value::from(recvWindow)); }
+                if let Value::Dict(__rda) = &mut extendedParams { std::sync::Arc::make_mut(__rda).insert("recvWindow".to_string(), Value::from(recvWindow)); }
+            }  else if (defaultRecvWindow.is_some()) {
+                if let Value::Dict(__rda) = &mut extendedParams { std::sync::Arc::make_mut(__rda).insert("recvWindow".to_string(), Value::from(defaultRecvWindow)); }
             }
             if (apiName.as_deref() == Some("sapi")) && (path.as_str() == Some("asset/dust")) {
                 query = Value::from(self.urlencode_with_array_repeat(extendedParams));
@@ -3132,7 +3131,7 @@ impl crate::exchange::DerivedExchange for Binance {
                     extendedParams = self.omit(extendedParams, &["orderidlist", "origclientorderidlist", "origClientOrderIdList"], &[]);
                     if (matches!(&extendedParams, Value::Dict(__d) if __d.contains_key("symbol"))) {
                         let encodedSymbol: Option<String> = self.encode_uri_component(self.safe_string_k(&extendedParams, "symbol", &[Value::Str("".into())])).as_str().map(str::to_owned);
-                        if let Value::Dict(__d) = &mut extendedParams { std::sync::Arc::make_mut(__d).insert("symbol".into(), encodedSymbol.map(Value::from).unwrap_or(Value::Null)); }
+                        if let Value::Dict(__rda) = &mut extendedParams { std::sync::Arc::make_mut(__rda).insert("symbol".to_string(), encodedSymbol.map(Value::from).unwrap_or(Value::Null)); }
                     }
                     query = Value::from(self.rawencode(extendedParams, &[]));
                     let orderidlistLength: i64 = orderidlist.len() as i64;
@@ -12409,7 +12408,8 @@ impl Binance {
  * @param {string} method HTTP method
  * @returns {object} params with the injected client order id
  */
-    pub fn handle_client_order_id(&self, mut params: Value, api: &str, path: &str, method: &str) -> Value {
+    pub fn handle_client_order_id(&self, params: impl Into<crate::Value>, api: &str, path: &str, method: &str) -> Value {
+        let params: Value = params.into();
         if (method != "POST") {
             return params;
         }
@@ -12484,7 +12484,7 @@ impl Binance {
                     std::sync::Arc::make_mut(&mut checkedBatchOrders).push(batchOrder);
                 }
                 }
-                if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("batchOrders".into(), Value::Arr(checkedBatchOrders)); }
+                generated.insert("batchOrders".into(), Value::Arr(checkedBatchOrders));
             }
         }
         let withIds: crate::value::Dict = self.extend_t(params, &[Value::Map(generated)]);
@@ -18417,12 +18417,12 @@ if _try_result.is_err() {
         let mut code: Option<String> = None;
         if ((market).linear == Some(true)) {
             code = Some((market).quote.clone());
-            let __ws_arg_192 = self.extend(Value::Map(request), &[&params]);
-            response = self.fapi_private_post_position_margin(&[&__ws_arg_192]).await;
+            let __ws_arg_193 = self.extend(Value::Map(request), &[&params]);
+            response = self.fapi_private_post_position_margin(&[&__ws_arg_193]).await;
         }  else {
             code = Some((market).base.clone());
-            let __ws_arg_193 = self.extend(Value::Map(request), &[params]);
-            response = self.dapi_private_post_position_margin(&[&__ws_arg_193]).await;
+            let __ws_arg_194 = self.extend(Value::Map(request), &[params]);
+            response = self.dapi_private_post_position_margin(&[&__ws_arg_194]).await;
         }
         //
         //     {
@@ -18519,8 +18519,8 @@ if _try_result.is_err() {
                 m.insert("asset".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
             m
         });
-        let __ws_arg_194 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.sapi_get_margin_interest_rate_history(&[&__ws_arg_194]).await.unwrap_or_default();
+        let __ws_arg_195 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.sapi_get_margin_interest_rate_history(&[&__ws_arg_195]).await.unwrap_or_default();
         //
         //     [
         //         {
@@ -18562,8 +18562,8 @@ if _try_result.is_err() {
                 m.insert("symbol".to_string(), symbol.clone());
             m
         });
-        let __ws_arg_195 = self.extend(Value::Map(request), &[&params]);
-        let borrowRates: crate::types::IsolatedBorrowRates = (match self.fetch_isolated_borrow_rates(__ws_arg_195).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let __ws_arg_196 = self.extend(Value::Map(request), &[&params]);
+        let borrowRates: crate::types::IsolatedBorrowRates = (match self.fetch_isolated_borrow_rates(__ws_arg_196).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut rate: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&borrowRates, &symbol);
         return rate.map_or(Value::Null, Value::Dict);
         Value::Null
@@ -18602,8 +18602,8 @@ if _try_result.is_err() {
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
         }
-        let __ws_arg_196 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::List = self.sapi_get_margin_isolated_margin_data(&[&__ws_arg_196]).await.unwrap_or_default();
+        let __ws_arg_197 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::List = self.sapi_get_margin_isolated_margin_data(&[&__ws_arg_197]).await.unwrap_or_default();
         return self.parse_isolated_borrow_rates(&response);
         Value::Null
         }).await?))
@@ -18646,8 +18646,8 @@ if _try_result.is_err() {
             let now: i64 = self.milliseconds();
             request.insert("endTime".into(), Value::from((if let Some(__m0) = endTime { Some(i64::min(__m0, now)) } else { None }))); // cannot have an endTime later than current time
         }
-        let __ws_arg_197 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::List = self.sapi_get_margin_interest_rate_history(&[&__ws_arg_197]).await.unwrap_or_default();
+        let __ws_arg_198 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::List = self.sapi_get_margin_interest_rate_history(&[&__ws_arg_198]).await.unwrap_or_default();
         return self.parse_borrow_rate_history(&response, Value::from(code), Value::from(since), Value::from(limitResolved));
 }
 
@@ -18720,8 +18720,8 @@ if _try_result.is_err() {
                 m.insert("amount".to_string(), amount.clone());
             m
         });
-        let __ws_arg_198 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.sapi_post_giftcard_create_code(&[&__ws_arg_198]).await.unwrap_or_default();
+        let __ws_arg_199 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.sapi_post_giftcard_create_code(&[&__ws_arg_199]).await.unwrap_or_default();
         //
         //     {
         //         "code": "000000",
@@ -18763,8 +18763,8 @@ if _try_result.is_err() {
                 m.insert("code".to_string(), Value::from(giftcardCode));
             m
         });
-        let __ws_arg_199 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.sapi_post_giftcard_redeem_code(&[&__ws_arg_199]).await.unwrap_or_default();
+        let __ws_arg_200 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.sapi_post_giftcard_redeem_code(&[&__ws_arg_200]).await.unwrap_or_default();
         return response;
 }
 
@@ -18787,8 +18787,8 @@ if _try_result.is_err() {
                 m.insert("referenceNo".to_string(), Value::from(id));
             m
         });
-        let __ws_arg_200 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.sapi_get_giftcard_verify(&[&__ws_arg_200]).await.unwrap_or_default();
+        let __ws_arg_201 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.sapi_get_giftcard_verify(&[&__ws_arg_201]).await.unwrap_or_default();
         return response;
 }
 
@@ -18843,15 +18843,15 @@ if _try_result.is_err() {
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::Dict> = None;
         if isPortfolioMargin {
-            let __ws_arg_201 = self.extend(&requestUntil, &[&paramsUntil]);
-            response = self.papi_get_margin_margin_interest_history(&[&__ws_arg_201]).await;
+            let __ws_arg_202 = self.extend(&requestUntil, &[&paramsUntil]);
+            response = self.papi_get_margin_margin_interest_history(&[&__ws_arg_202]).await;
         }  else {
             if (symbol != Value::Null) {
                 market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 std::sync::Arc::make_mut(&mut requestUntil).insert("isolatedSymbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
             }
-            let __ws_arg_202 = self.extend(requestUntil, &[&paramsUntil]);
-            response = self.sapi_get_margin_interest_history(&[&__ws_arg_202]).await;
+            let __ws_arg_203 = self.extend(requestUntil, &[&paramsUntil]);
+            response = self.sapi_get_margin_interest_history(&[&__ws_arg_203]).await;
         }
         //
         // spot margin
@@ -18939,17 +18939,17 @@ if _try_result.is_err() {
             let mut method: Option<String> = None;
             { let __destr_tmp = self.handle_option_string_and_params2(&paramsPapi, Value::Str("repayCrossMargin".into()), Value::Str("repayCrossMarginMethod".into()), Value::Str("method".into()), &[]); method = __destr_tmp.0.as_str().map(str::to_owned); paramsPapi = __destr_tmp.1; }
             if (method.as_deref() == Some("papiPostMarginRepayDebt")) {
-                let __ws_arg_203 = self.extend(Value::Map(request), &[&paramsPapi]);
-                response = self.papi_post_margin_repay_debt(&[&__ws_arg_203]).await;
-            }  else {
                 let __ws_arg_204 = self.extend(Value::Map(request), &[&paramsPapi]);
-                response = self.papi_post_repay_loan(&[&__ws_arg_204]).await;
+                response = self.papi_post_margin_repay_debt(&[&__ws_arg_204]).await;
+            }  else {
+                let __ws_arg_205 = self.extend(Value::Map(request), &[&paramsPapi]);
+                response = self.papi_post_repay_loan(&[&__ws_arg_205]).await;
             }
         }  else {
             request.insert("isIsolated".into(), Value::Str("FALSE".into()));
             request.insert("type".into(), Value::Str("REPAY".into()));
-            let __ws_arg_205 = self.extend(Value::Map(request), &[&paramsPapi]);
-            response = self.sapi_post_margin_borrow_repay(&[&__ws_arg_205]).await;
+            let __ws_arg_206 = self.extend(Value::Map(request), &[&paramsPapi]);
+            response = self.sapi_post_margin_borrow_repay(&[&__ws_arg_206]).await;
         }
         return Value::Dict(self.parse_margin_loan(&response, Some(&currency)));
         Value::Null
@@ -18991,8 +18991,8 @@ if _try_result.is_err() {
                 m.insert("type".to_string(), Value::Str("REPAY".into()));
             m
         });
-        let __ws_arg_206 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.sapi_post_margin_borrow_repay(&[&__ws_arg_206]).await.unwrap_or_default();
+        let __ws_arg_207 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.sapi_post_margin_borrow_repay(&[&__ws_arg_207]).await.unwrap_or_default();
         return Value::Dict(self.parse_margin_loan(&response, Some(&currency)));
         Value::Null
         }).await?))
@@ -19034,13 +19034,13 @@ if _try_result.is_err() {
         let isPortfolioMargin: bool = isPortfolioMarginparamsPapiVariable.0 == Some(true);
         let paramsPapi: crate::value::Dict = isPortfolioMarginparamsPapiVariable.1;
         if isPortfolioMargin {
-            let __ws_arg_207 = self.extend(Value::Map(request), &[&paramsPapi]);
-            response = self.papi_post_margin_loan(&[&__ws_arg_207]).await;
+            let __ws_arg_208 = self.extend(Value::Map(request), &[&paramsPapi]);
+            response = self.papi_post_margin_loan(&[&__ws_arg_208]).await;
         }  else {
             request.insert("isIsolated".into(), Value::Str("FALSE".into()));
             request.insert("type".into(), Value::Str("BORROW".into()));
-            let __ws_arg_208 = self.extend(Value::Map(request), &[&paramsPapi]);
-            response = self.sapi_post_margin_borrow_repay(&[&__ws_arg_208]).await;
+            let __ws_arg_209 = self.extend(Value::Map(request), &[&paramsPapi]);
+            response = self.sapi_post_margin_borrow_repay(&[&__ws_arg_209]).await;
         }
         return Value::Dict(self.parse_margin_loan(&response, Some(&currency)));
         Value::Null
@@ -19082,8 +19082,8 @@ if _try_result.is_err() {
                 m.insert("type".to_string(), Value::Str("BORROW".into()));
             m
         });
-        let __ws_arg_209 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.sapi_post_margin_borrow_repay(&[&__ws_arg_209]).await.unwrap_or_default();
+        let __ws_arg_210 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.sapi_post_margin_borrow_repay(&[&__ws_arg_210]).await.unwrap_or_default();
         return Value::Dict(self.parse_margin_loan(&response, Some(&currency)));
         Value::Null
         }).await?))
@@ -19196,11 +19196,11 @@ if _try_result.is_err() {
         }
         let mut response: Option<crate::value::List> = None;
         if ((market).inverse == Some(true)) {
-            let __ws_arg_210 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.dapi_data_get_open_interest_hist(&[&__ws_arg_210]).await;
-        }  else {
             let __ws_arg_211 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.fapi_data_get_open_interest_hist(&[&__ws_arg_211]).await;
+            response = self.dapi_data_get_open_interest_hist(&[&__ws_arg_211]).await;
+        }  else {
+            let __ws_arg_212 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.fapi_data_get_open_interest_hist(&[&__ws_arg_212]).await;
         }
         return self.parse_open_interests_history(&response, Some(&market), &[since, Value::from(limit)]);
         Value::Null
@@ -19245,8 +19245,8 @@ if _try_result.is_err() {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
         }
         if (market).option {
-            let __ws_arg_212 = self.extend(&request, &[&params]);
-            let optionResponse: crate::value::List = self.eapi_public_get_open_interest(&[&__ws_arg_212]).await.unwrap_or_default();
+            let __ws_arg_213 = self.extend(&request, &[&params]);
+            let optionResponse: crate::value::List = self.eapi_public_get_open_interest(&[&__ws_arg_213]).await.unwrap_or_default();
             let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let result: Vec<Value> = self.parse_open_interests_history(&optionResponse, Some(&market), &[]).as_array().cloned().unwrap_or_default();
             {
@@ -19263,11 +19263,11 @@ if _try_result.is_err() {
         }
         let mut response: Option<crate::value::Dict> = None;
         if ((market).inverse == Some(true)) {
-            let __ws_arg_213 = self.extend(Value::Map(request), &[&params]);
-            response = self.dapi_public_get_open_interest(&[&__ws_arg_213]).await;
-        }  else {
             let __ws_arg_214 = self.extend(Value::Map(request), &[&params]);
-            response = self.fapi_public_get_open_interest(&[&__ws_arg_214]).await;
+            response = self.dapi_public_get_open_interest(&[&__ws_arg_214]).await;
+        }  else {
+            let __ws_arg_215 = self.extend(Value::Map(request), &[&params]);
+            response = self.fapi_public_get_open_interest(&[&__ws_arg_215]).await;
         }
         return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &response, Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
@@ -19360,27 +19360,27 @@ if _try_result.is_err() {
         let mut response: Value = Value::Null;
         if (type_var.as_deref() == Some("spot")) {
             if isPortfolioMargin {
-                let __ws_arg_215 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.papi_get_margin_force_orders(&[&__ws_arg_215]).await;
-            }  else {
                 let __ws_arg_216 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.sapi_get_margin_force_liquidation_rec(&[&__ws_arg_216]).await;
+                response = self.papi_get_margin_force_orders(&[&__ws_arg_216]).await;
+            }  else {
+                let __ws_arg_217 = self.extend(&requestUntil, &[&paramsUntil]);
+                response = self.sapi_get_margin_force_liquidation_rec(&[&__ws_arg_217]).await;
             }
         }  else if (subType.as_deref() == Some("linear")) {
             if isPortfolioMargin {
-                let __ws_arg_217 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.papi_get_um_force_orders(&[&__ws_arg_217]).await;
-            }  else {
                 let __ws_arg_218 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.fapi_private_get_force_orders(&[&__ws_arg_218]).await;
+                response = self.papi_get_um_force_orders(&[&__ws_arg_218]).await;
+            }  else {
+                let __ws_arg_219 = self.extend(&requestUntil, &[&paramsUntil]);
+                response = self.fapi_private_get_force_orders(&[&__ws_arg_219]).await;
             }
         }  else if (subType.as_deref() == Some("inverse")) {
             if isPortfolioMargin {
-                let __ws_arg_219 = self.extend(&requestUntil, &[&paramsUntil]);
-                response = self.papi_get_cm_force_orders(&[&__ws_arg_219]).await;
+                let __ws_arg_220 = self.extend(&requestUntil, &[&paramsUntil]);
+                response = self.papi_get_cm_force_orders(&[&__ws_arg_220]).await;
             }  else {
-                let __ws_arg_220 = self.extend(requestUntil, &[&paramsUntil]);
-                response = self.dapi_private_get_force_orders(&[&__ws_arg_220]).await;
+                let __ws_arg_221 = self.extend(requestUntil, &[&paramsUntil]);
+                response = self.dapi_private_get_force_orders(&[&__ws_arg_221]).await;
             }
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchMyLiquidations() does not support ").into()), self.safe_string_k(&market, "type", &[Value::Str("".into())])).into()), " markets")));
@@ -19502,8 +19502,8 @@ if _try_result.is_err() {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_221 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.eapi_public_get_mark(&[&__ws_arg_221]).await.unwrap_or_default();
+        let __ws_arg_222 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.eapi_public_get_mark(&[&__ws_arg_222]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_greeks(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.safe_dict(&response, Value::Int(0), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -19545,8 +19545,8 @@ if _try_result.is_err() {
                 request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
             }
         }
-        let __ws_arg_222 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.eapi_public_get_mark(&[&__ws_arg_222]).await.unwrap_or_default();
+        let __ws_arg_223 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.eapi_public_get_mark(&[&__ws_arg_223]).await.unwrap_or_default();
         return self.parse_all_greeks(&response, &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))
@@ -19729,8 +19729,8 @@ if _try_result.is_err() {
                     m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
                 m
             });
-            let __ws_arg_223 = self.extend(Value::Map(request), &[&paramsSubType]);
-            let response: Option<crate::value::List> = self.fapi_private_get_symbol_config(&[&__ws_arg_223]).await;
+            let __ws_arg_224 = self.extend(Value::Map(request), &[&paramsSubType]);
+            let response: Option<crate::value::List> = self.fapi_private_get_symbol_config(&[&__ws_arg_224]).await;
             //
             // [
             //     {
@@ -19787,8 +19787,8 @@ if _try_result.is_err() {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_224 = self.extend(Value::Map(request), &[&params]);
-        let response: Vec<crate::value::Dict> = crate::value::dict_rows(self.eapi_public_get_ticker(&[&__ws_arg_224]).await.unwrap_or_default());
+        let __ws_arg_225 = self.extend(Value::Map(request), &[&params]);
+        let response: Vec<crate::value::Dict> = crate::value::dict_rows(self.eapi_public_get_ticker(&[&__ws_arg_225]).await.unwrap_or_default());
         //
         //     [
         //         {
@@ -19923,11 +19923,11 @@ if _try_result.is_err() {
         }
         let mut response: Option<crate::value::List> = None;
         if ((market).linear == Some(true)) {
-            let __ws_arg_225 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.fapi_private_get_position_margin_history(&[&__ws_arg_225]).await;
-        }  else if ((market).inverse == Some(true)) {
             let __ws_arg_226 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.dapi_private_get_position_margin_history(&[&__ws_arg_226]).await;
+            response = self.fapi_private_get_position_margin_history(&[&__ws_arg_226]).await;
+        }  else if ((market).inverse == Some(true)) {
+            let __ws_arg_227 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.dapi_private_get_position_margin_history(&[&__ws_arg_227]).await;
         }  else {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchMarginAdjustmentHistory () is not supported for markets of type ").into()), self.safe_string_k(&market, "type", &[Value::Str("".into())]))));
         }
@@ -20078,8 +20078,8 @@ if _try_result.is_err() {
                 m.insert("fromAmount".to_string(), Value::from(amount));
             m
         });
-        let __ws_arg_227 = self.extend(Value::Map(request), &[&params]);
-        let response: Option<crate::value::Dict> = self.sapi_post_convert_get_quote(&[&__ws_arg_227]).await;
+        let __ws_arg_228 = self.extend(Value::Map(request), &[&params]);
+        let response: Option<crate::value::Dict> = self.sapi_post_convert_get_quote(&[&__ws_arg_228]).await;
         //
         //     {
         //         "quoteId":"12415572564",
@@ -20138,12 +20138,12 @@ if _try_result.is_err() {
             request.insert("asset".into(), fromCode.clone());
             request.insert("targetAsset".into(), toCode.clone());
             request.insert("amount".into(), Value::from(amount));
-            let __ws_arg_228 = self.extend(Value::Map(request), &[&params]);
-            response = self.sapi_post_asset_convert_transfer(&[&__ws_arg_228]).await;
+            let __ws_arg_229 = self.extend(Value::Map(request), &[&params]);
+            response = self.sapi_post_asset_convert_transfer(&[&__ws_arg_229]).await;
         }  else {
             request.insert("quoteId".into(), id);
-            let __ws_arg_229 = self.extend(Value::Map(request), &[&params]);
-            response = self.sapi_post_convert_accept_quote(&[&__ws_arg_229]).await;
+            let __ws_arg_230 = self.extend(Value::Map(request), &[&params]);
+            response = self.sapi_post_convert_accept_quote(&[&__ws_arg_230]).await;
         }
         let fromCurrency: crate::types::Currency = self.currency(fromCode.as_str());
         let toCurrency: crate::types::Currency = self.currency(toCode.as_str());
@@ -20192,12 +20192,12 @@ if _try_result.is_err() {
             request.insert("tranId".into(), id);
             request.insert("startTime".into(), Value::Int((now - msInDay)));
             request.insert("endTime".into(), Value::from(now));
-            let __ws_arg_230 = self.extend(Value::Map(request), &[&params]);
-            response = self.sapi_get_asset_convert_transfer_query_by_page(&[&__ws_arg_230]).await;
+            let __ws_arg_231 = self.extend(Value::Map(request), &[&params]);
+            response = self.sapi_get_asset_convert_transfer_query_by_page(&[&__ws_arg_231]).await;
         }  else {
             request.insert("orderId".into(), id);
-            let __ws_arg_231 = self.extend(Value::Map(request), &[&params]);
-            response = self.sapi_get_convert_order_status(&[&__ws_arg_231]).await;
+            let __ws_arg_232 = self.extend(Value::Map(request), &[&params]);
+            response = self.sapi_get_convert_order_status(&[&__ws_arg_232]).await;
         }
         if (code.as_str() == Some("BUSD")) {
             let rows: crate::value::List = self.safe_list_k_t(&response, "rows");
@@ -20274,8 +20274,8 @@ if _try_result.is_err() {
             fromCurrencyKey = Some("deductedAsset".to_string());
             toCurrencyKey = Some("targetAsset".to_string());
             responseQuery = Some("rows".to_string());
-            let __ws_arg_232 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.sapi_get_asset_convert_transfer_query_by_page(&[&__ws_arg_232]).await;
+            let __ws_arg_233 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.sapi_get_asset_convert_transfer_query_by_page(&[&__ws_arg_233]).await;
         }  else {
             if ((if let Some(__r) = startTime { Some(endTimeResolved - __r) } else { None })) > Some(msInThirtyDays) {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchConvertTradeHistory () the max interval between startTime and endTime is 30 days.")));
@@ -20286,8 +20286,8 @@ if _try_result.is_err() {
             fromCurrencyKey = Some("fromAsset".to_string());
             toCurrencyKey = Some("toAsset".to_string());
             responseQuery = Some("list".to_string());
-            let __ws_arg_233 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.sapi_get_convert_trade_flow(&[&__ws_arg_233]).await;
+            let __ws_arg_234 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.sapi_get_convert_trade_flow(&[&__ws_arg_234]).await;
         }
         let rows: crate::value::List = self.safe_list_t(&response, responseQuery.map(Value::from).unwrap_or(Value::Null));
         return self.parse_conversions(&rows, &[code, fromCurrencyKey.map(Value::from).unwrap_or(Value::Null), toCurrencyKey.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
@@ -20399,12 +20399,12 @@ if _try_result.is_err() {
         let mut response: Value = Value::Null;
         if (subType.as_deref() == Some("linear")) {
             std::sync::Arc::make_mut(&mut requestUntil).insert("symbol".into(), Value::from((market).id.as_deref()));
-            let __ws_arg_234 = self.extend(&requestUntil, &[&paramsSubType]);
-            response = self.call_method(Value::Str("fapi_data_get_global_long_short_account_ratio".into()), &[&__ws_arg_234]).await;
+            let __ws_arg_235 = self.extend(&requestUntil, &[&paramsSubType]);
+            response = self.call_method(Value::Str("fapi_data_get_global_long_short_account_ratio".into()), &[&__ws_arg_235]).await;
         }  else if (subType.as_deref() == Some("inverse")) {
             std::sync::Arc::make_mut(&mut requestUntil).insert("pair".into(), self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "pair", &[]));
-            let __ws_arg_235 = self.extend(requestUntil, &[&paramsSubType]);
-            response = self.call_method(Value::Str("dapi_data_get_global_long_short_account_ratio".into()), &[&__ws_arg_235]).await;
+            let __ws_arg_236 = self.extend(requestUntil, &[&paramsSubType]);
+            response = self.call_method(Value::Str("dapi_data_get_global_long_short_account_ratio".into()), &[&__ws_arg_236]).await;
         }  else {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchLongShortRatioHistory() supports linear and inverse subTypes only")));
         }
@@ -20485,8 +20485,8 @@ if _try_result.is_err() {
         let paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.1;
         let mut response: Option<crate::value::Dict> = None;
         if (subType.as_deref() == Some("linear")) {
-            let __ws_arg_236 = self.extend(Value::Map(request), &[&paramsSubType]);
-            response = self.fapi_public_get_symbol_adl_risk(&[&__ws_arg_236]).await;
+            let __ws_arg_237 = self.extend(Value::Map(request), &[&paramsSubType]);
+            response = self.fapi_public_get_symbol_adl_risk(&[&__ws_arg_237]).await;
         }  else {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchADLRank() supports linear subTypes only")));
         }
