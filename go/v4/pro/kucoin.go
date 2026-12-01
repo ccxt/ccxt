@@ -2678,7 +2678,6 @@ func (this *Kucoin) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
 	var change *string = this.SafeString(delta, "change")
-	var changes any = this.SafeDict(delta, "changes", delta)
 	var storedBids ccxt.IOrderBookSide = orderbook.GetBids()
 	var storedAsks ccxt.IOrderBookSide = orderbook.GetAsks()
 	if change != nil {
@@ -2697,14 +2696,9 @@ func (this *Kucoin) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any
 		} else {
 			storedAsks.StoreArray(value)
 		}
-	} else if !ccxt.IsEqual(changes, nil) {
-		var bids []any = this.SafeListSlice(changes, "bids", []any{})
-		var asks []any = this.SafeListSlice(changes, "asks", []any{})
-		this.HandleBidAsks(storedBids, bids)
-		this.HandleBidAsks(storedAsks, asks)
 	} else {
-		var bids []any = ccxt.SafeList2Typed(delta, "bids", "b", []any{})
-		var asks []any = ccxt.SafeList2Typed(delta, "asks", "a", []any{})
+		var bids []any = this.SafeListSlice(this.SafeDict(delta, "changes", delta), "bids", []any{})
+		var asks []any = this.SafeListSlice(this.SafeDict(delta, "changes", delta), "asks", []any{})
 		this.HandleBidAsks(storedBids, bids)
 		this.HandleBidAsks(storedAsks, asks)
 	}

@@ -4131,7 +4131,7 @@ func (this *Blofin) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var toId *string = this.SafeString(this.Options["accountsByType"], toAccount, toAccount)
 	var request map[string]any = map[string]any{
 		"currency":    currency["id"],
-		"amount":      this.CurrencyToPrecision(code, amount),
+		"amount":      this.CurrencyToPrecision(&code, amount),
 		"fromAccount": fromId,
 		"toAccount":   toId,
 	}

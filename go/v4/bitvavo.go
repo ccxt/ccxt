@@ -1683,7 +1683,7 @@ func (this *Bitvavo) transferBody(ch chan AsyncResult[TransferEntry], code strin
 		"subaccountId": nil,
 		"direction":    direction,
 		"symbol":       currency["id"],
-		"amount":       this.CurrencyToPrecision(code, amount),
+		"amount":       this.CurrencyToPrecision(&code, amount),
 	}
 	if subaccountId != nil {
 		request["subaccountId"] = *subaccountId

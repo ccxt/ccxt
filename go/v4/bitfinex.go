@@ -1437,7 +1437,7 @@ func (this *Bitfinex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	var currency map[string]any = this.Currency(&code)
 	var fromCurrencyId *string = this.ConvertDerivativesId(currency, fromAccount)
 	var toCurrencyId *string = this.ConvertDerivativesId(currency, toAccount)
-	var requestedAmount *string = this.CurrencyToPrecision(code, amount)
+	var requestedAmount *string = this.CurrencyToPrecision(&code, amount)
 	// this request is slightly different from v1 fromAccount -> from
 	var request map[string]any = map[string]any{
 		"amount":      requestedAmount,
@@ -1639,7 +1639,7 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(result)}
 	return nil
 }
-func (this *Bitfinex) ParseTickerList(ticker any, optionalArgs ...any) Ticker {
+func (this *Bitfinex) ParseTickerList(ticker []any, optionalArgs ...any) Ticker {
 	//
 	// on trading pairs (ex. tBTCUSD)
 	//
@@ -1682,7 +1682,7 @@ func (this *Bitfinex) ParseTickerList(ticker any, optionalArgs ...any) Ticker {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var length int = GetArrayLength(ticker)
+	var length int = len(ticker)
 	// the list shapes (fetchTickers) carry the market id in slot 0, the singular
 	// shapes (fetchTicker) do not. safeNumber is not a portable discriminator here:
 	// in PHP a non numeric string casts to 0.0 instead of undefined, so 'fUSD' would
@@ -1872,7 +1872,11 @@ func (this *Bitfinex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	//
 	var results []any = []any{}
 	for i := 0; i < len(tickers); i++ {
-		results = append(results, TickerToMap(this.ParseTickerList(this.SafeList(tickers, i, []any{}))))
+		tickersList138348, _ := tickers[i].([]any)
+		if tickersList138348 == nil {
+			tickersList138348 = []any{}
+		}
+		results = append(results, TickerToMap(this.ParseTickerList(tickersList138348)))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(results, "symbol", symbolsNormalized))}

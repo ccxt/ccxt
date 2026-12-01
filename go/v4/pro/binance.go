@@ -2996,12 +2996,11 @@ func (this *Binance) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	methodNamePtr, paramsMethodName := this.HandleParamString(params, "callerMethodName", "watchTickers")
 	methodName := *methodNamePtr
 	stock, paramsStock := this.HandleOptionBoolAndParams(paramsMethodName, methodName, "stock", false)
-	var symbolsNormalized any = symbols
 	if stock {
 		if symbols == nil {
 			panic(ccxt.ArgumentsRequired(this.Id + " watchTickers() with stock stream requires symbols"))
 		}
-		symbolsNormalized = this.MarketSymbols(symbols, nil, false, false, true)
+		var stockSymbols []string = this.MarketSymbols(symbols, nil, false, false, true)
 
 		r := <-this.WatchStockMarketStreamAsync([]string{"price"}, []any{"stock:price"}, paramsStock)
 		if r.Err != nil {
@@ -3014,7 +3013,7 @@ func (this *Binance) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 			return nil
 		}
 
-		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
+		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, stockSymbols)}
 		return nil
 	}
 	channelName, paramsName := this.HandleOptionStringAndParams(paramsStock, methodName, "name", "miniTicker")
@@ -3022,7 +3021,7 @@ func (this *Binance) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		panic(ccxt.BadRequest(this.Id + " deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead"))
 	}
 
-	r1 := <-this.WatchMultiTickerHelperAsync("watchTickers", *channelName, symbolsNormalized, paramsName)
+	r1 := <-this.WatchMultiTickerHelperAsync("watchTickers", *channelName, symbols, paramsName)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -3033,7 +3032,7 @@ func (this *Binance) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbols)}
 	return nil
 }
 
@@ -3249,8 +3248,8 @@ func (this *Binance) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol st
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes238415 bool = r.Value
-	ch <- ccxt.AsyncResult[bool]{Value: retRes238415}
+	var retRes238315 bool = r.Value
+	ch <- ccxt.AsyncResult[bool]{Value: retRes238315}
 	return nil
 }
 
@@ -3495,12 +3494,12 @@ func (this *Binance) watchMultiTickerHelperBody(ch chan ccxt.AsyncResult[any], m
 	streamHashStr := streamHash
 	var url string = this.GetWsUrl(rawMarketType, this.GetFutureWsCategory(*channel)) + "/" + this.Stream(rawMarketType, &streamHashStr)
 	var requestId int64 = this.RequestId(url)
-	var ternaryStr256822 string = "SUBSCRIBE"
+	var ternaryStr256722 string = "SUBSCRIBE"
 	if isUnsubscribe == true {
-		ternaryStr256822 = "UNSUBSCRIBE"
+		ternaryStr256722 = "UNSUBSCRIBE"
 	}
 	var request map[string]any = map[string]any{
-		"method": ternaryStr256822,
+		"method": ternaryStr256722,
 		"params": subscriptionArgs,
 		"id":     requestId,
 	}
@@ -4802,11 +4801,11 @@ func (this *Binance) fetchPositionWsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes353215 []any = ccxt.PositionsToList(r.Value)
-	if retRes353215 == nil {
+	var retRes353115 []any = ccxt.PositionsToList(r.Value)
+	if retRes353115 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(retRes353215)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(retRes353115)}
 	}
 	return nil
 }
@@ -5486,13 +5485,13 @@ func (this *Binance) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id st
 	var payloadWithLimits map[string]any = this.Extend(payload, map[string]any{
 		"returnRateLimits": returnRateLimits,
 	})
-	var ternaryStr407522 string = "order.cancelReplace"
+	var ternaryStr407422 string = "order.cancelReplace"
 	if isSwap {
-		ternaryStr407522 = "order.modify"
+		ternaryStr407422 = "order.modify"
 	}
 	var message map[string]any = map[string]any{
 		"id":     messageHash,
-		"method": ternaryStr407522,
+		"method": ternaryStr407422,
 		"params": this.SignParams(this.Extend(payloadWithLimits, paramsReturnRateLimits)),
 	}
 	var subscription map[string]any = map[string]any{
@@ -6381,7 +6380,7 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 		}
 		var stockTimestamp *int64 = this.SafeInteger(order, "T")
 		var stockLastUpdateTimestamp *int64 = this.SafeInteger(order, "U", stockTimestamp)
-		var literal475635 map[string]any = map[string]any{
+		var literal475535 map[string]any = map[string]any{
 			"info":                order,
 			"symbol":              stockSymbol,
 			"id":                  this.SafeString(order, "i"),
@@ -6406,9 +6405,9 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 			"trades":              nil,
 		}
 		if stockRemaining != nil {
-			literal475635["remaining"] = *stockRemaining
+			literal475535["remaining"] = *stockRemaining
 		}
-		return ccxt.OrderToMap(this.SafeOrder(literal475635))
+		return ccxt.OrderToMap(this.SafeOrder(literal475535))
 	}
 	var executionType *string = this.SafeString(order, "x")
 	var marketId *string = this.SafeString(order, "s")
@@ -7191,7 +7190,7 @@ func (this *Binance) ParseWsOptionsPosition(position map[string]any, optionalArg
 			side = &sideStr2
 		}
 	}
-	var literal544534 map[string]any = map[string]any{
+	var literal544434 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      this.SafeSymbol(marketId, market, nil, "option"),
@@ -7217,9 +7216,9 @@ func (this *Binance) ParseWsOptionsPosition(position map[string]any, optionalArg
 		"marginRatio":                 nil,
 	}
 	if side != nil {
-		literal544534["side"] = *side
+		literal544434["side"] = *side
 	}
-	return ccxt.PositionToMap(this.SafePosition(literal544534))
+	return ccxt.PositionToMap(this.SafePosition(literal544434))
 }
 
 /**
@@ -7575,7 +7574,7 @@ func (this *Binance) HandleMyTrade(client ccxt.ClientInterface, message any) {
 							var orderFee map[string]any = this.Extend(map[string]any{}, fees[i])
 							if insertNewFeeCurrency && (this.SafeString(orderFee, "currency") == this.SafeString(tradeFee, "currency") || (this.SafeString(orderFee, "currency") != nil && this.SafeString(tradeFee, "currency") != nil && *this.SafeString(orderFee, "currency") == *this.SafeString(tradeFee, "currency"))) {
 								var feeCost any = this.Sum(tradeFee["cost"], orderFee["cost"])
-								var feeCostString *string = this.CurrencyToPrecision(tradeFee["currency"], feeCost)
+								var feeCostString *string = this.CurrencyToPrecision(this.SafeString(tradeFee, "currency"), feeCost)
 								if feeCostString == nil {
 									feeCostStringValue := "0"
 									feeCostString = &feeCostStringValue
@@ -7602,7 +7601,7 @@ func (this *Binance) HandleMyTrade(client ccxt.ClientInterface, message any) {
 					} else if fee != nil {
 						if this.SafeString(fee, "currency") == this.SafeString(tradeFee, "currency") || (this.SafeString(fee, "currency") != nil && this.SafeString(tradeFee, "currency") != nil && *this.SafeString(fee, "currency") == *this.SafeString(tradeFee, "currency")) {
 							var feeCost any = this.Sum(fee["cost"], tradeFee["cost"])
-							var feeCostString *string = this.CurrencyToPrecision(tradeFee["currency"], feeCost)
+							var feeCostString *string = this.CurrencyToPrecision(this.SafeString(tradeFee, "currency"), feeCost)
 							if feeCostString == nil {
 								feeCostStringValue := "0"
 								feeCostString = &feeCostStringValue

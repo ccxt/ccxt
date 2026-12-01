@@ -683,9 +683,9 @@ func (this *Bittrade) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]
 			panic(r.Err)
 		}
 	}
-	var symbolsResolved []string = symbols
+	var symbolsResolved []string = this.MarketSymbols(symbols)
 	if symbolsResolved == nil {
-		symbolsResolved = this.Symbols
+		symbolsResolved = this.MarketSymbols(this.Symbols)
 	}
 	if symbolsResolved == nil {
 		panic(ExchangeError(this.Id + " markets not loaded"))

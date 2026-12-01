@@ -1727,9 +1727,27 @@ func (this *Bingx) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 		panic(r.Err)
 	}
 	var promises []any = r.Value
-	var linearSwapMarkets []any = this.SafeListSlice(promises, 0, []any{})
-	var inverseSwapMarkets []any = this.SafeListSlice(promises, 1, []any{})
-	var spotMarkets []any = this.SafeListSlice(promises, 2, []any{})
+	var linearSwapMarkets []any
+	if 0 < len(promises) {
+		linearSwapMarkets, _ = promises[0].([]any)
+	}
+	if linearSwapMarkets == nil {
+		linearSwapMarkets = []any{}
+	}
+	var inverseSwapMarkets []any
+	if 1 < len(promises) {
+		inverseSwapMarkets, _ = promises[1].([]any)
+	}
+	if inverseSwapMarkets == nil {
+		inverseSwapMarkets = []any{}
+	}
+	var spotMarkets []any
+	if 2 < len(promises) {
+		spotMarkets, _ = promises[2].([]any)
+	}
+	if spotMarkets == nil {
+		spotMarkets = []any{}
+	}
 	var swapMarkets []any = this.ArrayConcat(linearSwapMarkets, inverseSwapMarkets)
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(spotMarkets, swapMarkets))}
@@ -6581,7 +6599,7 @@ func (this *Bingx) transferBody(ch chan AsyncResult[TransferEntry], code string,
 	}
 	var request map[string]any = map[string]any{
 		"asset":  nil,
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 	if currency.Id != nil {
 		request["asset"] = *currency.Id
@@ -7422,7 +7440,7 @@ func (this *Bingx) setMarginBody(ch chan AsyncResult[MarginModification], symbol
 	}
 	var amountString *string = nil
 	if market["inverse"] == true {
-		amountString = this.CurrencyToPrecision(market["settle"], amount)
+		amountString = this.CurrencyToPrecision(this.SafeString(market, "settle"), amount)
 	} else {
 		amountString = this.AmountToPrecision(&precisionSymbol, amount)
 	}
@@ -7936,7 +7954,7 @@ func (this *Bingx) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	var request map[string]any = map[string]any{
 		"coin":       currency["id"],
 		"address":    address,
-		"amount":     this.CurrencyToPrecision(code, amount),
+		"amount":     this.CurrencyToPrecision(&code, amount),
 		"walletType": walletType,
 	}
 	var network *string = this.SafeStringUpper(paramsWalletType, "network")

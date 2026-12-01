@@ -2651,7 +2651,7 @@ func (this *Extended) withdrawBody(ch chan AsyncResult[Transaction], code string
 	if r1.Value != nil {
 		account = r1.Value
 	}
-	var amountString *string = this.CurrencyToPrecision(code, amount)
+	var amountString *string = this.CurrencyToPrecision(&code, amount)
 	var accountId *string = this.SafeString(account, "accountId")
 	var settlement map[string]any = this.CreateWithdrawalSettlementData(address, amountString, currency, account, paramsWithdrawTag)
 	var request map[string]any = map[string]any{
@@ -2838,7 +2838,7 @@ func (this *Extended) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	if (toVault == nil) || (toL2Key == nil) {
 		panic(ArgumentsRequired(this.Id + " transfer() requires a toAccount argument and params[\"toVault\"] and params[\"toL2Key\"]"))
 	}
-	var amountString *string = this.CurrencyToPrecision(code, amount)
+	var amountString *string = this.CurrencyToPrecision(&code, amount)
 	var settlement map[string]any = this.CreateTransferSettlementData(amountString, currency, account, *toVault, *toL2Key, params)
 	var request map[string]any = map[string]any{
 		"fromAccount":      currentAccountId,
@@ -3463,25 +3463,24 @@ func (this *Extended) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position],
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsList any = symbols
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchPositionsHistory", "paginate", false)
 	if paginate {
 
-		r1 := <-this.FetchPaginatedCallCursorAsync("fetchPositionsHistory", symbolsList, since, limit, paramsPaginate, "cursor", "cursor", nil, 10000)
+		r1 := <-this.FetchPaginatedCallCursorAsync("fetchPositionsHistory", symbols, since, limit, paramsPaginate, "cursor", "cursor", nil, 10000)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes239119 []any = r1.Value
-		if retRes239119 == nil {
+		var retRes239019 []any = r1.Value
+		if retRes239019 == nil {
 			ch <- AsyncResult[[]Position]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Position]{Value: PositionsFromList(retRes239119)}
+			ch <- AsyncResult[[]Position]{Value: PositionsFromList(retRes239019)}
 		}
 		return nil
 	}
 	var request map[string]any = map[string]any{}
-	if symbolsList != nil {
-		var marketIds []string = this.MarketIds(symbolsList)
+	if symbols != nil {
+		var marketIds []string = this.MarketIds(symbols)
 		request["market"] = StringSliceToList(marketIds)
 	}
 
@@ -3534,7 +3533,7 @@ func (this *Extended) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position],
 		}
 		result = append(result, entry)
 	}
-	var positions []any = this.ParsePositions(result, symbolsList)
+	var positions []any = this.ParsePositions(result, symbols)
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterBySinceLimit(positions, since, limit, "timestamp"))}
 	return nil
@@ -4519,14 +4518,14 @@ func (this *Extended) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 		var data []any
 		data, _ = response["data"].([]any)
 
-		var dataDict315036 map[string]any
+		var dataDict314936 map[string]any
 		if len(data) > 0 {
-			dataDict315036, _ = data[0].(map[string]any)
+			dataDict314936, _ = data[0].(map[string]any)
 		}
-		if dataDict315036 == nil {
-			dataDict315036 = map[string]any{}
+		if dataDict314936 == nil {
+			dataDict314936 = map[string]any{}
 		}
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict315036, market)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict314936, market)}
 		return nil
 	} else {
 		if false {
@@ -4674,11 +4673,11 @@ func (this *Extended) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes323219 []any = r1.Value
-		if retRes323219 == nil {
+		var retRes323119 []any = r1.Value
+		if retRes323119 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes323219)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes323119)}
 		}
 		return nil
 	}
@@ -5068,16 +5067,16 @@ func (this *Extended) Sign(path string, optionalArgs ...any) map[string]any {
 	if queryMap, _ := query.(map[string]any); ((method == "GET") || (method == "DELETE") || queryPost) && (len(queryMap) > 0) {
 		url += "?" + this.UrlencodeWithArrayRepeat(query)
 	}
-	var literal361615 map[string]any = map[string]any{
+	var literal361515 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal361615["body"] = *requestBody
+		literal361515["body"] = *requestBody
 	}
-	return literal361615
+	return literal361515
 }
 
 func NewExtended(userConfig map[string]any) *Extended {

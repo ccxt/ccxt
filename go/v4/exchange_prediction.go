@@ -545,7 +545,7 @@ func (this *PredictionExchange) SafeOutcomeSymbol(outcomeIdOrSymbol *string, opt
 		return this.SafeString(outcomeObj, "outcome")
 	}
 	var outcomeObjValue map[string]any = this.SafeOutcome(outcomeIdOrSymbol)
-	return SafeStringPtr(outcomeObjValue["outcome"])
+	return this.SafeString(outcomeObjValue, "outcome")
 }
 func (this *PredictionExchange) ShortenSlug(slug *string) string {
 	var replacements map[string]any = map[string]any{

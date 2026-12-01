@@ -219,7 +219,7 @@ func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url st
 		if pendingLength < 2 {
 			break
 		}
-		var channel *string = ccxt.SafeStringPtr(ccxt.GetValue(channels, pending[0]))
+		var channel string = this.FirstUnsubscribedChannel(url, channels)
 		var pendingRequest map[string]any = this.SubscribeRequest(channel)
 
 		r1 := <-this.SendRequestAsync(url, this.DeepExtend(pendingRequest, params), channel)
@@ -253,6 +253,25 @@ func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url st
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r3.Value}
 	return nil
+}
+
+/**
+ * @ignore
+ * @method
+ * @name paradex#firstUnsubscribedChannel
+ * @description the first of the channels the client is not subscribed to
+ * @param {string} url the websocket url
+ * @param {string[]} channels the channels to look up
+ * @returns {string} the channel, an empty string when the client is subscribed to all of them
+ */
+func (this *Paradex) FirstUnsubscribedChannel(url string, channels []string) string {
+	var client ccxt.ClientInterface = this.Client(url)
+	for i := 0; i < len(channels); i++ {
+		if !(client.SubscriptionHas(channels[i])) {
+			return channels[i]
+		}
+	}
+	return ""
 }
 func (this *Paradex) UnsubscribedChannels(url string, channels []string) []any {
 	var client ccxt.ClientInterface = this.Client(url)
@@ -332,6 +351,7 @@ func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url 
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	for i := 0; i < len(channels); i++ {
+		var channel string = channels[i]
 
 		{
 			func(this *Paradex) (ret_ any) {
@@ -352,7 +372,7 @@ func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url 
 					}
 				}()
 
-				r1 := <-this.UnsubscribeChannelAtAsync(url, topic, channels, subMessageHashes, symbols, i, params)
+				r1 := <-this.UnsubscribeChannelAtAsync(url, topic, channel, subMessageHashes, symbols, i, params)
 				if r1.Err != nil {
 					panic(r1.Err)
 				}
@@ -393,6 +413,7 @@ func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], 
 	var refused int = 0
 	for i := 0; i < len(channels); i++ {
 		if i >= start {
+			var channel string = channels[i]
 
 			{
 				func(this *Paradex) (ret_ any) {
@@ -410,7 +431,7 @@ func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], 
 					}()
 					// try block:
 
-					r := <-this.UnsubscribeChannelAtAsync(url, topic, channels, subMessageHashes, symbols, i, params)
+					r := <-this.UnsubscribeChannelAtAsync(url, topic, channel, subMessageHashes, symbols, i, params)
 					if r.Err != nil {
 						panic(r.Err)
 					}
@@ -432,24 +453,23 @@ func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], 
  * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
  * @param {string} url the websocket url
  * @param {string} topic the cache the reply clears, see cleanCache
- * @param {string[]} channels the channels of the list
+ * @param {string} channel the channel to unsubscribe from
  * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
  * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
  * @param {int} index the index of the channel to unsubscribe from
  * @param {object} [params] extra parameters merged into the unsubscribe request
  * @returns {boolean} true once unsubscribed
  */
-func (this *Paradex) UnsubscribeChannelAtAsync(url string, topic string, channels []string, subMessageHashes any, symbols any, index any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Paradex) UnsubscribeChannelAtAsync(url string, topic string, channel string, subMessageHashes any, symbols any, index any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.unsubscribeChannelAtBody(ch, url, topic, channels, subMessageHashes, symbols, index, optionalArgs...)
+	go this.unsubscribeChannelAtBody(ch, url, topic, channel, subMessageHashes, symbols, index, optionalArgs...)
 	return ch
 }
-func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url string, topic string, channels []string, subMessageHashes any, symbols any, index any, optionalArgs ...any) any {
+func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url string, topic string, channel string, subMessageHashes any, symbols any, index any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var channel *string = ccxt.SafeStringPtr(ccxt.GetValue(channels, index))
 	var symbol *string = this.SafeString(symbols, index)
 	var hashes []any = []any{ccxt.GetValue(subMessageHashes, index)}
 	var channelSymbols []any = []any{}
@@ -466,9 +486,9 @@ func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url
 		"subMessageHashes": hashes,
 		"symbols":          channelSymbols,
 	}
-	var request map[string]any = this.UnsubscribeRequest(*channel)
+	var request map[string]any = this.UnsubscribeRequest(channel)
 
-	r := <-this.SendUnsubscribeAsync(url, "unsubscribe:"+*channel, request, subscription, params)
+	r := <-this.SendUnsubscribeAsync(url, "unsubscribe:"+channel, request, subscription, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3344,15 +3364,15 @@ func (this *Paradex) ParseSbeOrderBook(frameHex string, blockLength int64, frame
 		return nil
 	}
 	var isSnapshot bool = (pkgType == 0)
-	var ternaryStr230627 string = "d"
+	var ternaryStr232627 string = "d"
 	if isSnapshot {
-		ternaryStr230627 = "s"
+		ternaryStr232627 = "s"
 	}
 	var result map[string]any = map[string]any{
 		"seq_no":          this.SbeReadInt64(frameHex, 16),
 		"market":          this.SafeString(strings, 0),
 		"last_updated_at": this.SbeReadTimestamp(frameHex, 8),
-		"update_type":     ternaryStr230627,
+		"update_type":     ternaryStr232627,
 		"inserts":         []any{},
 		"updates":         []any{},
 		"deletes":         []any{},
@@ -3394,7 +3414,7 @@ func (this *Paradex) ParseSbeMarketSummary(client ccxt.ClientInterface, frameHex
 	if blockSize >= 248 {
 		settlementTwapEstimate = this.SbeReadDecimal(frameHex, 248)
 	}
-	var literal235015 map[string]any = map[string]any{
+	var literal237015 map[string]any = map[string]any{
 		"symbol":                   marketId,
 		"mark_price":               this.SbeReadDecimal(frameHex, 24),
 		"last_traded_price":        this.SbeReadDecimal(frameHex, 40),
@@ -3409,9 +3429,9 @@ func (this *Paradex) ParseSbeMarketSummary(client ccxt.ClientInterface, frameHex
 		"settlement_twap_estimate": nil,
 	}
 	if settlementTwapEstimate != nil {
-		literal235015["settlement_twap_estimate"] = *settlementTwapEstimate
+		literal237015["settlement_twap_estimate"] = *settlementTwapEstimate
 	}
-	return literal235015
+	return literal237015
 }
 func (this *Paradex) ParseSbeFundingData(frameHex string, blockLength int64, frameLength int64) map[string]any {
 	var blockSize int64 = this.ParseToInt(blockLength)

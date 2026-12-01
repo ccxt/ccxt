@@ -934,7 +934,7 @@ func (this *Blofin) HandleBalance(client ccxt.ClientInterface, message map[strin
 	// as issue #26773); the free/used/total aggregates are rebuilt from
 	// the merged currencies by safeBalance
 	this.Balance[marketType] = this.SafeDict(this.Balance, marketType, map[string]any{})
-	var parsed map[string]any = ccxt.MapTyped(this.ParseWsBalance(message))
+	var parsed map[string]any = this.ParseWsBalance(message)
 	var marketBalance map[string]any
 	marketBalance, _ = this.Balance[marketType].(map[string]any)
 	if marketBalance == nil {
@@ -960,7 +960,7 @@ func (this *Blofin) HandleBalance(client ccxt.ClientInterface, message map[strin
 	var messageHash string = marketType + ":balance"
 	client.Resolve(this.Balance[marketType], messageHash)
 }
-func (this *Blofin) ParseWsBalance(message map[string]any) any {
+func (this *Blofin) ParseWsBalance(message map[string]any) map[string]any {
 	return this.ParseBalance(message)
 }
 

@@ -3590,7 +3590,7 @@ func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	} else {
 		amountDecimals = "8"
 	}
-	var amountScaled int64 = this.ParseToInt(Precise.StringMul(this.Pow("10", amountDecimals), this.CurrencyToPrecision(code, amount)))
+	var amountScaled int64 = this.ParseToInt(Precise.StringMul(this.Pow("10", amountDecimals), this.CurrencyToPrecision(&code, amount)))
 	var fromRouteType int
 	if fromAccount == "perp" {
 		fromRouteType = 0
@@ -4171,7 +4171,7 @@ func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string,
 	} else {
 		amountDecimals = "8"
 	}
-	var amountScaled int64 = this.ParseToInt(Precise.StringMul(this.Pow("10", amountDecimals), this.CurrencyToPrecision(code, amount)))
+	var amountScaled int64 = this.ParseToInt(Precise.StringMul(this.Pow("10", amountDecimals), this.CurrencyToPrecision(&code, amount)))
 	var routeType *int64 = this.SafeInteger(paramsAccountIndex, "routeType", 0) // 0: perp, 1: spot
 	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, "routeType")
 
@@ -5123,9 +5123,10 @@ func (this *Lighter) setMarginBody(ch chan AsyncResult[MarginModification], symb
 		panic(r2.Err)
 	}
 	var nonce *int64 = &r2.Value
+	var usdcCode string = "USDC"
 	var signRaw map[string]any = map[string]any{
 		"market_index":  this.ParseToInt(market["id"]),
-		"usdc_amount":   this.ParseToInt(Precise.StringMul(this.Pow("10", "6"), this.CurrencyToPrecision("USDC", amount))),
+		"usdc_amount":   this.ParseToInt(Precise.StringMul(this.Pow("10", "6"), this.CurrencyToPrecision(&usdcCode, amount))),
 		"direction":     direction,
 		"nonce":         nonce,
 		"api_key_index": apiKeyIndex,

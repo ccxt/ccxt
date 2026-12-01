@@ -491,8 +491,20 @@ func (this *Zebpay) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 		panic(r.Err)
 	}
 	var promises []any = r.Value
-	var spotMarkets []any = this.SafeListSlice(promises, 0, []any{})
-	var futureMarkets []any = this.SafeListSlice(promises, 1, []any{})
+	var spotMarkets []any
+	if 0 < len(promises) {
+		spotMarkets, _ = promises[0].([]any)
+	}
+	if spotMarkets == nil {
+		spotMarkets = []any{}
+	}
+	var futureMarkets []any
+	if 1 < len(promises) {
+		futureMarkets, _ = promises[1].([]any)
+	}
+	if futureMarkets == nil {
+		futureMarkets = []any{}
+	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(spotMarkets, futureMarkets))}
 	return nil

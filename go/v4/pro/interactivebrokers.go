@@ -1200,37 +1200,35 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 		var duration int64 = this.ParseTimeframe(timeframe) * 1000
 		var candleTimestamp int64 = this.ParseToInt(float64(*timestamp)/float64(duration)) * duration
 		var length int = len(stored.ToArray())
-		var candle any = nil
 		if length > 0 {
-			var lastCandle any
+			var candle any
 			if stored != nil {
-				if lastCandleRows := stored.ToArray(); length-1 >= 0 && length-1 < len(lastCandleRows) {
-					lastCandle = lastCandleRows[length-1]
+				if candleRows := stored.ToArray(); length-1 >= 0 && length-1 < len(candleRows) {
+					candle = candleRows[length-1]
 				}
 			}
-			var lastTimestamp int64 = *this.SafeInteger(lastCandle, 0, 0)
+			var lastTimestamp int64 = *this.SafeInteger(candle, 0, 0)
+			if lastTimestamp > candleTimestamp {
+				continue
+			}
 			if lastTimestamp == candleTimestamp {
-				candle = lastCandle
-			} else if lastTimestamp > candleTimestamp {
+				var high *float64 = price
+				var prevHigh *float64 = this.SafeNumber(candle, 2)
+				if (prevHigh != nil) && (price != nil) && (*prevHigh > *price) {
+					high = prevHigh
+				}
+				var low *float64 = price
+				var prevLow *float64 = this.SafeNumber(candle, 3)
+				if (prevLow != nil) && (price != nil) && (*price > *prevLow) {
+					low = prevLow
+				}
+				var volume any = this.Sum(this.SafeNumber(candle, 5), size)
+				stored.Append([]any{candleTimestamp, this.SafeNumber(candle, 1), high, low, price, volume})
+				client.Resolve(stored, "ohlcv::"+symbol+"::"+timeframe)
 				continue
 			}
 		}
-		if ccxt.IsEqual(candle, nil) {
-			stored.Append([]any{candleTimestamp, price, price, price, price, size})
-		} else {
-			var high *float64 = price
-			var prevHigh *float64 = this.SafeNumber(candle, 2)
-			if (prevHigh != nil) && (price != nil) && (*prevHigh > *price) {
-				high = prevHigh
-			}
-			var low *float64 = price
-			var prevLow *float64 = this.SafeNumber(candle, 3)
-			if (prevLow != nil) && (price != nil) && (*price > *prevLow) {
-				low = prevLow
-			}
-			var volume any = this.Sum(this.SafeNumber(candle, 5), size)
-			stored.Append([]any{candleTimestamp, this.SafeNumber(candle, 1), high, low, price, volume})
-		}
+		stored.Append([]any{candleTimestamp, price, price, price, price, size})
 		client.Resolve(stored, "ohlcv::"+symbol+"::"+timeframe)
 	}
 }
@@ -1439,7 +1437,7 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		}
 	}
 	for i := 0; i < len(rowIds); i++ {
-		var row map[string]any = ccxt.MapTyped(ladder[rowIds[i]])
+		var row, _ = ladder[rowIds[i]].(map[string]any)
 		var rawPrice *string = this.SafeString(row, "price")
 		if rawPrice == nil {
 			continue
@@ -1662,9 +1660,9 @@ func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes104315 := r1.Value
+	retRes104115 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes104315.(type) {
+	switch resolvedBox := retRes104115.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:
@@ -1870,9 +1868,9 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes117015 := r1.Value
+	retRes116815 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes117015.(type) {
+	switch resolvedBox := retRes116815.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:

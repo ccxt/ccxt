@@ -800,7 +800,7 @@ func (this *Paymium) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	}
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 		"email":    toAccount,
 	}
 

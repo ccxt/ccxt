@@ -3144,7 +3144,7 @@ func (this *Toobit) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
 	var request map[string]any = map[string]any{
 		"asset":           currency["id"],
-		"quantity":        this.CurrencyToPrecision(code, amount),
+		"quantity":        this.CurrencyToPrecision(&code, amount),
 		"fromAccountType": fromId,
 		"toAccountType":   toId,
 	}
@@ -3787,7 +3787,7 @@ func (this *Toobit) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	var request map[string]any = map[string]any{
 		"coin":          currency["id"],
 		"address":       address,
-		"quantity":      this.CurrencyToPrecision(currency["code"], amount),
+		"quantity":      this.CurrencyToPrecision(this.SafeString(currency, "code"), amount),
 		"chainType":     this.NetworkCodeToId(networkCode, code),
 		"clientOrderId": this.Milliseconds(),
 	}

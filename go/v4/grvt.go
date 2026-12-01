@@ -2549,7 +2549,7 @@ func (this *Grvt) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 		"to_account_id":       this.SafeString(paramsFundingAccountId, "to_account_id", defaultFromAccountId),
 		"to_sub_account_id":   this.SafeString(paramsFundingAccountId, "to_sub_account_id", toSubAccount),
 		"currency":            currency["id"],
-		"num_tokens":          this.CurrencyToPrecision(code, amount),
+		"num_tokens":          this.CurrencyToPrecision(&code, amount),
 		"signature":           this.DefaultSignature(),
 		"transfer_type":       "STANDARD",
 		"transfer_metadata":   nil,
@@ -2777,7 +2777,7 @@ func (this *Grvt) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 		"to_eth_address":  address,
 		"from_account_id": defaultFromAccountId,
 		"currency":        currency["id"],
-		"num_tokens":      this.CurrencyToPrecision(code, amount),
+		"num_tokens":      this.CurrencyToPrecision(&code, amount),
 		"signature":       withdrawSignature,
 	}
 

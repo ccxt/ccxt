@@ -2717,8 +2717,16 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	var responses []any = r.Value
 	var data map[string]any = SafeMapTyped(responses[0], "data")
 	var contractData map[string]any = SafeMapTyped(responses[1], "data")
-	var spotData []any = this.SafeListSlice(data, "list", []any{})
-	var contractSymbolsData []any = this.SafeListSlice(contractData, "list", []any{})
+	var spotData []any
+	spotData, _ = data["list"].([]any)
+	if spotData == nil {
+		spotData = []any{}
+	}
+	var contractSymbolsData []any
+	contractSymbolsData, _ = contractData["list"].([]any)
+	if contractSymbolsData == nil {
+		contractSymbolsData = []any{}
+	}
 	var symbolsData []any = this.ArrayConcat(spotData, contractSymbolsData)
 	var result []any = []any{}
 	for i := 0; i < len(symbolsData); i++ {
@@ -10464,7 +10472,7 @@ func (this *Kucoin) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 			request["chain"] = strings.ToLower(*_netIdTmp)
 		}
 	}
-	var amountString *string = this.CurrencyToPrecision(code, amount, networkCode)
+	var amountString *string = this.CurrencyToPrecision(&code, amount, networkCode)
 	if amountString != nil {
 		if parsedFloat, parseErr := strconv.ParseFloat(*amountString, 64); parseErr == nil {
 			request["amount"] = parsedFloat
@@ -11775,7 +11783,7 @@ func (this *Kucoin) transferUtaBody(ch chan AsyncResult[TransferEntry], code str
 		}
 	}
 	var currency map[string]any = this.Currency(&code)
-	var requestedAmount *string = this.CurrencyToPrecision(code, amount)
+	var requestedAmount *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"amount":   requestedAmount,
@@ -11892,7 +11900,7 @@ func (this *Kucoin) transferClassicBody(ch chan AsyncResult[TransferEntry], code
 		}
 	}
 	var currency map[string]any = this.Currency(&code)
-	var requestedAmount *string = this.CurrencyToPrecision(code, amount)
+	var requestedAmount *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"amount":   requestedAmount,
@@ -13223,7 +13231,7 @@ func (this *Kucoin) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code 
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency":    currency["id"],
-		"size":        this.CurrencyToPrecision(code, amount),
+		"size":        this.CurrencyToPrecision(&code, amount),
 		"timeInForce": "FOK",
 	}
 
@@ -13287,7 +13295,7 @@ func (this *Kucoin) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], sy
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency":    currency["id"],
-		"size":        this.CurrencyToPrecision(code, amount),
+		"size":        this.CurrencyToPrecision(&code, amount),
 		"symbol":      nil,
 		"timeInForce": "FOK",
 		"isIsolated":  true,
@@ -13353,7 +13361,7 @@ func (this *Kucoin) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code s
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
-		"size":     this.CurrencyToPrecision(code, amount),
+		"size":     this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.PrivatePostMarginRepay(this.Extend(request, params))
@@ -13415,7 +13423,7 @@ func (this *Kucoin) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], sym
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency":   currency["id"],
-		"size":       this.CurrencyToPrecision(code, amount),
+		"size":       this.CurrencyToPrecision(&code, amount),
 		"symbol":     nil,
 		"isIsolated": true,
 	}

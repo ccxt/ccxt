@@ -894,7 +894,7 @@ func (this *Coinbaseinternational) watchFundingRatesBody(ch chan ccxt.AsyncResul
 	var tickerSymbolsLength int = len(tickerSymbols)
 	for i := 0; i < tickerSymbolsLength; i++ {
 		var symbol string = tickerSymbols[i]
-		var ticker map[string]any = ccxt.MapTyped(tickers[symbol])
+		var ticker, _ = tickers[symbol].(map[string]any)
 		result[symbol] = ccxt.FundingRateToMap(this.ParseFundingRate(this.Extend(map[string]any{}, ticker["info"]), this.Market(&symbol)))
 	}
 

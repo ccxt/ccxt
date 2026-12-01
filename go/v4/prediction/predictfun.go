@@ -2506,15 +2506,16 @@ func (this *Predictfun) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	_ = outcomes
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var outcomesLength int = 0
+	var wantedOutcomes []any = []any{}
 	if outcomes != nil {
-		outcomesLength = ccxt.GetArrayLength(outcomes)
 
 		r := <-this.LoadOutcomesAsync(outcomes)
 		if r.Err != nil {
 			panic(r.Err)
 		}
+		wantedOutcomes = this.ToArray(outcomes)
 	}
+	var outcomesLength int = len(wantedOutcomes)
 	var address *string = this.SafeString(params, "address")
 	var response map[string]any = nil
 	if address != nil {
@@ -2580,7 +2581,6 @@ func (this *Predictfun) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	var parsed []any = this.ParsePredictionPositions(rows)
 	// the venue filters by marketId only, so a set of outcome handles is applied here
 	var wanted map[string]any = map[string]any{}
-	var wantedOutcomes []any = this.ToArray(outcomes)
 	for i := 0; i < outcomesLength; i++ {
 		var outcomeObj map[string]any = this.Outcome(this.SafeString(wantedOutcomes, i))
 		var wantedId string = *this.SafeString(outcomeObj, "outcomeId", "")

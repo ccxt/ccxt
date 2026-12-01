@@ -1225,7 +1225,7 @@ func (this *Coinbaseexchange) ParseTicker(ticker map[string]any, optionalArgs ..
 	}
 	return this.SafeTicker(literal91932, market)
 }
-func (this *Coinbaseexchange) ParseTickerList(ticker any, optionalArgs ...any) Ticker {
+func (this *Coinbaseexchange) ParseTickerList(ticker []any, optionalArgs ...any) Ticker {
 	//
 	//      [
 	//         1639472400, // timestamp
@@ -1331,7 +1331,14 @@ func (this *Coinbaseexchange) fetchTickersBody(ch chan AsyncResult[map[string]Ti
 		var entry []any = SafeListTyped(response, marketId)
 		var market map[string]any = this.SafeMarket(marketId, nil, delimiter)
 		var symbol string = *this.SafeString(market, "symbol", "")
-		result[symbol] = TickerToMap(this.ParseTickerList(this.SafeList(entry, 0, []any{}), market))
+		var entryList102151 []any
+		if len(entry) > 0 {
+			entryList102151, _ = entry[0].([]any)
+		}
+		if entryList102151 == nil {
+			entryList102151 = []any{}
+		}
+		result[symbol] = TickerToMap(this.ParseTickerList(entryList102151, market))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}

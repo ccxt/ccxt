@@ -2673,7 +2673,7 @@ func (this *Gate) fetchOptionMarketsBody(ch chan AsyncResult[[]MarketInterface],
 	underlyingsRecv, _ := StringSliceToList(r.Value), r.Value != nil
 	var underlyings []any = underlyingsRecv
 	for i := 0; i < len(underlyings); i++ {
-		var underlying *string = SafeStringPtr(underlyings[i])
+		var underlying *string = this.SafeString(underlyings, i, "")
 		var query map[string]any = this.Extend(map[string]any{}, params)
 		query["underlying"] = underlying
 
@@ -6070,7 +6070,7 @@ func (this *Gate) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"address":  address,
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 	if tagWithdrawTag != nil {
 		request["memo"] = *tagWithdrawTag
@@ -8660,7 +8660,7 @@ func (this *Gate) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 	var currency map[string]any = this.Currency(&code)
 	var fromId string = this.ConvertTypeToAccount(fromAccount)
 	var toId string = this.ConvertTypeToAccount(toAccount)
-	var truncated *string = this.CurrencyToPrecision(code, amount)
+	var truncated *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"amount":   truncated,
@@ -9555,7 +9555,7 @@ func (this *Gate) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbo
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	request["currency_pair"] = nil
@@ -9616,7 +9616,7 @@ func (this *Gate) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code str
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 	isUnifiedAccount, paramsUnifiedAccount := this.HandleOptionBoolAndParams(params, "repayCrossMargin", "unifiedAccount", false)
 	var response any = nil
@@ -9676,7 +9676,7 @@ func (this *Gate) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symb
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	request["currency_pair"] = nil
@@ -9752,7 +9752,7 @@ func (this *Gate) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code st
 	var currencyId string = *this.SafeString(currency, "id", "")
 	var request map[string]any = map[string]any{
 		"currency": strings.ToUpper(currencyId),
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 	isUnifiedAccount, paramsUnifiedAccount := this.HandleOptionBoolAndParams(params, "borrowCrossMargin", "unifiedAccount", false)
 	var response map[string]any = nil

@@ -484,8 +484,18 @@ func (this *Woo) fetchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[bool], clie
 }
 func (this *Woo) HandleOrderBookMessage(client ccxt.ClientInterface, message map[string]any, orderbook ccxt.OrderBookInterface) any {
 	var data, _ = message["data"].(map[string]any)
-	this.HandleDeltas(orderbook.GetAsks(), this.SafeListSlice(data, "asks", []any{}))
-	this.HandleDeltas(orderbook.GetBids(), this.SafeListSlice(data, "bids", []any{}))
+	var deltas3368 []any
+	deltas3368, _ = data["asks"].([]any)
+	if deltas3368 == nil {
+		deltas3368 = []any{}
+	}
+	this.HandleDeltas(orderbook.GetAsks(), deltas3368)
+	var deltas3378 []any
+	deltas3378, _ = data["bids"].([]any)
+	if deltas3378 == nil {
+		deltas3378 = []any{}
+	}
+	this.HandleDeltas(orderbook.GetBids(), deltas3378)
 	var timestamp *int64 = this.SafeInteger(message, "ts")
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))

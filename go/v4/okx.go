@@ -3022,7 +3022,11 @@ func (this *Okx) fetchMarketsByTypeBody(ch chan AsyncResult[[]MarketInterface], 
 		var markets []any = []any{}
 		for i := 0; i < len(promisesResult); i++ {
 			var res map[string]any = promisesResult[i]
-			var options []any = this.SafeListSlice(res, "data", []any{})
+			var options []any
+			options, _ = res["data"].([]any)
+			if options == nil {
+				options = []any{}
+			}
 			markets = this.ArrayConcat(markets, options)
 		}
 
@@ -9132,7 +9136,7 @@ func (this *Okx) transferBody(ch chan AsyncResult[TransferEntry], code string, a
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
 	var request map[string]any = map[string]any{
 		"ccy":  currency["id"],
-		"amt":  this.CurrencyToPrecision(code, amount),
+		"amt":  this.CurrencyToPrecision(&code, amount),
 		"type": "0",
 		"from": fromId,
 		"to":   toId,
@@ -11039,7 +11043,7 @@ func (this *Okx) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code str
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"ccy":  currency["id"],
-		"amt":  this.CurrencyToPrecision(code, amount),
+		"amt":  this.CurrencyToPrecision(&code, amount),
 		"side": "borrow",
 	}
 
@@ -11113,7 +11117,7 @@ func (this *Okx) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code stri
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"ccy":   currency["id"],
-		"amt":   this.CurrencyToPrecision(code, amount),
+		"amt":   this.CurrencyToPrecision(&code, amount),
 		"side":  "repay",
 		"ordId": id,
 	}
@@ -11435,7 +11439,11 @@ func (this *Okx) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest
 		instrumentData, _ = response["data"].([]any)
 		var instrumentInterests []any = []any{}
 		for i := 0; i < len(instrumentData); i++ {
-			instrumentInterests = append(instrumentInterests, OpenInterestToMap(this.ParseOpenInterestRow(this.SafeList(instrumentData, i, []any{}), market)))
+			instrumentDataList836469, _ := instrumentData[i].([]any)
+			if instrumentDataList836469 == nil {
+				instrumentDataList836469 = []any{}
+			}
+			instrumentInterests = append(instrumentInterests, OpenInterestToMap(this.ParseOpenInterestRow(instrumentDataList836469, market)))
 		}
 
 		ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(this.FilterBySymbolSinceLimit(this.SortBy(instrumentInterests, "timestamp"), this.SafeString(market, "symbol"), since, limit))}
@@ -11487,13 +11495,17 @@ func (this *Okx) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest
 	data, _ = response["data"].([]any)
 	var interests []any = []any{}
 	for i := 0; i < len(data); i++ {
-		interests = append(interests, OpenInterestToMap(this.ParseOpenInterestRow(this.SafeList(data, i, []any{}), nil)))
+		dataList839855, _ := data[i].([]any)
+		if dataList839855 == nil {
+			dataList839855 = []any{}
+		}
+		interests = append(interests, OpenInterestToMap(this.ParseOpenInterestRow(dataList839855, nil)))
 	}
 
 	ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(this.FilterBySymbolSinceLimit(this.SortBy(interests, "timestamp"), nil, since, limit))}
 	return nil
 }
-func (this *Okx) ParseOpenInterestRow(interest any, optionalArgs ...any) OpenInterest {
+func (this *Okx) ParseOpenInterestRow(interest []any, optionalArgs ...any) OpenInterest {
 	//
 	// fetchOpenInterestHistory
 	//
@@ -11521,7 +11533,7 @@ func (this *Okx) ParseOpenInterestRow(interest any, optionalArgs ...any) OpenInt
 	var openInterestAmount *float64 = nil
 	var openInterestValue *float64 = nil
 	var typeVar *string = this.SafeString(this.Options, "defaultType")
-	var numFields int = GetArrayLength(interest)
+	var numFields int = len(interest)
 	if numFields > 3 {
 		openInterestAmount = this.SafeNumber(interest, 1)
 		baseVolume = this.SafeNumber(interest, 2)

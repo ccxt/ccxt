@@ -2737,8 +2737,8 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		} else if marketType != marketInnerType && (marketType == nil || marketInnerType == nil || *marketType != *marketInnerType) {
 			panic(BadRequest(this.Id + " createOrders() requires all orders to be of the same market type, either spot or swap"))
 		}
-		var typeVar *string = SafeStringPtr(rawOrder["type"])
-		var side *string = SafeStringPtr(rawOrder["side"])
+		var typeVar *string = this.SafeString(rawOrder, "type", "")
+		var side *string = this.SafeString(rawOrder, "side", "")
 		var amount *float64 = this.SafeNumber(rawOrder, "amount")
 		var price *float64 = this.SafeNumber(rawOrder, "price")
 		var orderParams map[string]any
@@ -4137,7 +4137,7 @@ func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
-	var amountToPrecision *string = this.CurrencyToPrecision(code, amount)
+	var amountToPrecision *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"amount":      amountToPrecision,
 		"currency":    currency["id"],
@@ -4360,7 +4360,7 @@ func (this *Poloniex) withdrawBody(ch chan AsyncResult[Transaction], code string
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":    currency["id"],
-		"amount":  this.CurrencyToPrecision(code, amount),
+		"amount":  this.CurrencyToPrecision(&code, amount),
 		"address": address,
 	}
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(paramsWithdrawTag)

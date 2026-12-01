@@ -3910,7 +3910,7 @@ func (this *Bitrue) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var toId *string = this.SafeString(accountTypes, toAccount, toAccount)
 	var request map[string]any = map[string]any{
 		"coinSymbol":   currency["id"],
-		"amount":       this.CurrencyToPrecision(code, amount),
+		"amount":       this.CurrencyToPrecision(&code, amount),
 		"transferType": *fromId + "_to_" + *toId,
 	}
 

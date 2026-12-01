@@ -3116,7 +3116,7 @@ func (this *Bullish) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			"commandType":   "V1Withdraw",
 			"destinationId": address,
 			"symbol":        currency["id"],
-			"quantity":      this.CurrencyToPrecision(code, amount),
+			"quantity":      this.CurrencyToPrecision(&code, amount),
 		},
 	}
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(params)
@@ -3911,7 +3911,7 @@ func (this *Bullish) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	var request map[string]any = map[string]any{
 		"commandType":          "V2TransferAsset",
 		"assetSymbol":          currency["id"],
-		"quantity":             this.CurrencyToPrecision(code, amount),
+		"quantity":             this.CurrencyToPrecision(&code, amount),
 		"fromTradingAccountId": fromAccount,
 		"toTradingAccountId":   toAccount,
 	}

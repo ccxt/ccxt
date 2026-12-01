@@ -633,11 +633,15 @@ func (this *Bit2me) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 		var asset map[string]any = this.SafeDictMap(assets, id, map[string]any{})
 		var assetSettings, _ = settingsById[id].(map[string]any)
 		// an operation that is not listed for an asset is not available for it
-		var actions []any = this.SafeListSlice(assetSettings, "actions", []any{})
+		var actions []any
+		actions, _ = assetSettings["actions"].([]any)
+		if actions == nil {
+			actions = []any{}
+		}
 		var currency map[string]any = this.ParseCurrency(this.Extend(asset, map[string]any{
 			"actions": actions,
 		}))
-		var code *string = SafeStringPtr(currency["code"])
+		var code *string = this.SafeString(currency, "code")
 		if code != nil {
 			result[*code] = currency
 		}
@@ -689,9 +693,9 @@ func (this *Bit2me) ParseCurrency(rawCurrency any) map[string]any {
 			},
 		}
 	}
-	var ternaryStr61120 string = "crypto"
+	var ternaryStr61320 string = "crypto"
 	if assetType != nil && *assetType == "fiat" {
-		ternaryStr61120 = "fiat"
+		ternaryStr61320 = "fiat"
 	}
 	return this.SafeCurrencyStructure(map[string]any{
 		"info":      rawCurrency,
@@ -704,7 +708,7 @@ func (this *Bit2me) ParseCurrency(rawCurrency any) map[string]any {
 		"networks":  networks,
 		"fee":       nil,
 		"precision": precision,
-		"type":      ternaryStr61120,
+		"type":      ternaryStr61320,
 		"limits": map[string]any{
 			"amount": map[string]any{
 				"min": nil,
@@ -1141,11 +1145,11 @@ func (this *Bit2me) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes91919 []any = r1.Value
-		if retRes91919 == nil {
+		var retRes92119 []any = r1.Value
+		if retRes92119 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes91919)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes92119)}
 		}
 		return nil
 	}
@@ -1828,11 +1832,11 @@ func (this *Bit2me) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes140415 []any = OrdersToList(r.Value)
-	if retRes140415 == nil {
+	var retRes140615 []any = OrdersToList(r.Value)
+	if retRes140615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes140415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes140615)}
 	}
 	return nil
 }
@@ -1873,11 +1877,11 @@ func (this *Bit2me) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optional
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes142315 []any = OrdersToList(r.Value)
-	if retRes142315 == nil {
+	var retRes142515 []any = OrdersToList(r.Value)
+	if retRes142515 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes142315)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes142515)}
 	}
 	return nil
 }
@@ -1918,11 +1922,11 @@ func (this *Bit2me) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes144215 []any = OrdersToList(r.Value)
-	if retRes144215 == nil {
+	var retRes144415 []any = OrdersToList(r.Value)
+	if retRes144415 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes144215)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes144415)}
 	}
 	return nil
 }
@@ -1963,11 +1967,11 @@ func (this *Bit2me) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes146115 []any = OrdersToList(r.Value)
-	if retRes146115 == nil {
+	var retRes146315 []any = OrdersToList(r.Value)
+	if retRes146315 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes146115)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes146315)}
 	}
 	return nil
 }
@@ -2267,7 +2271,7 @@ func (this *Bit2me) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 	var response map[string]any = nil
 	if (fromId != nil && *fromId == "wallet") && (toId != nil && *toId == "trading") {
@@ -2442,7 +2446,7 @@ func (this *Bit2me) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 		statusStr := "ok"
 		status = &statusStr
 	}
-	var literal181415 map[string]any = map[string]any{
+	var literal181615 map[string]any = map[string]any{
 		"info":        transfer,
 		"id":          nil,
 		"timestamp":   timestamp,
@@ -2454,12 +2458,12 @@ func (this *Bit2me) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 		"status":      nil,
 	}
 	if id != nil {
-		literal181415["id"] = *id
+		literal181615["id"] = *id
 	}
 	if status != nil {
-		literal181415["status"] = *status
+		literal181615["status"] = *status
 	}
-	return TransferEntryFromMap(literal181415)
+	return TransferEntryFromMap(literal181615)
 }
 func (this *Bit2me) ParseTransferStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{

@@ -2406,9 +2406,9 @@ func (this *Htx) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any], opt
 			panic(r.Err)
 		}
 	}
-	var symbolsValue []string = symbols
+	var symbolsValue []string = this.MarketSymbols(symbols)
 	if symbols == nil {
-		symbolsValue = this.Symbols
+		symbolsValue = this.MarketSymbols(this.Symbols)
 	}
 	if symbolsValue == nil {
 		panic(ExchangeError(this.Id + " markets not loaded"))
@@ -9305,7 +9305,7 @@ func (this *Htx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 	if networkCode != nil {
 		request["chain"] = this.NetworkCodeToId(networkCode, code)
 	}
-	var amountPrecision *string = this.CurrencyToPrecision(code, amount, networkCode)
+	var amountPrecision *string = this.CurrencyToPrecision(&code, amount, networkCode)
 	if amountPrecision == nil {
 		amountPrecisionValue := "0"
 		amountPrecision = &amountPrecisionValue
@@ -9337,7 +9337,7 @@ func (this *Htx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 			}
 		}
 		// fee needs to be deducted from whole amount
-		var feeString *string = this.CurrencyToPrecision(code, fee, networkCode)
+		var feeString *string = this.CurrencyToPrecision(&code, fee, networkCode)
 		var amountString *string = this.NumberToString(amountValue)
 		var amountSubtractedString *string = Precise.StringSub(amountString, feeString)
 		var amountSubtractedParsed *string = amountSubtractedString
@@ -9351,7 +9351,7 @@ func (this *Htx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 			feeParsed = &feeParsedValue
 		}
 		request["fee"] = this.ParseNumber(feeParsed)
-		var amountAfterFee *string = this.CurrencyToPrecision(code, this.ParseNumber(amountSubtractedParsed), networkCode)
+		var amountAfterFee *string = this.CurrencyToPrecision(&code, this.ParseNumber(amountSubtractedParsed), networkCode)
 		if amountAfterFee == nil {
 			amountAfterFeeValue := "0"
 			amountAfterFee = &amountAfterFeeValue
@@ -9478,7 +9478,7 @@ func (this *Htx) transferBody(ch chan AsyncResult[TransferEntry], code string, a
 		}
 	}
 	var currency map[string]any = this.Currency(&code)
-	var transferAmount *string = this.CurrencyToPrecision(code, amount)
+	var transferAmount *string = this.CurrencyToPrecision(&code, amount)
 	if transferAmount == nil {
 		transferAmountValue := "0"
 		transferAmount = &transferAmountValue
@@ -11939,7 +11939,7 @@ func (this *Htx) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbo
 	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 		"symbol":   nil,
 	}
 	if market.Id != nil {
@@ -11998,7 +11998,7 @@ func (this *Htx) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code str
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.PrivatePostCrossMarginOrders(this.Extend(request, params))
@@ -12059,7 +12059,7 @@ func (this *Htx) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbol
 	var accountId *string = r1.Value
 	var request map[string]any = map[string]any{
 		"currency":  currency["id"],
-		"amount":    this.CurrencyToPrecision(code, amount),
+		"amount":    this.CurrencyToPrecision(&code, amount),
 		"accountId": accountId,
 	}
 
@@ -12130,7 +12130,7 @@ func (this *Htx) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code stri
 	var accountId *string = r1.Value
 	var request map[string]any = map[string]any{
 		"currency":  currency["id"],
-		"amount":    this.CurrencyToPrecision(code, amount),
+		"amount":    this.CurrencyToPrecision(&code, amount),
 		"accountId": accountId,
 	}
 

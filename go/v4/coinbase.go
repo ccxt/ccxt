@@ -6799,7 +6799,7 @@ func (this *Coinbase) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"funds": map[string]any{
-			"value":    this.CurrencyToPrecision(code, amount),
+			"value":    this.CurrencyToPrecision(&code, amount),
 			"currency": currency["id"],
 		},
 		"source_portfolio_uuid": fromAccount,

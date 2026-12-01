@@ -4480,7 +4480,7 @@ func (this *Whitebit) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	var currency map[string]any = this.Currency(&code)
 	var fromAccountId *string = this.SafeString(this.Options["accountsByType"], fromAccount, fromAccount)
 	var toAccountId *string = this.SafeString(this.Options["accountsByType"], toAccount, toAccount)
-	var amountString *string = this.CurrencyToPrecision(code, amount)
+	var amountString *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"ticker": currency["id"],
 		"amount": amountString,
@@ -4554,7 +4554,7 @@ func (this *Whitebit) withdrawBody(ch chan AsyncResult[Transaction], code string
 	var currency map[string]any = this.Currency(&code) // check if it has canDeposit
 	var request map[string]any = map[string]any{
 		"ticker":  currency["id"],
-		"amount":  this.CurrencyToPrecision(code, amount),
+		"amount":  this.CurrencyToPrecision(&code, amount),
 		"address": address,
 	}
 	var uniqueIdParam any = this.SafeValue(paramsWithdrawTag, "uniqueId")

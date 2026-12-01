@@ -1575,21 +1575,17 @@ func (this *Gate) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	var parsedTrades []any = this.ParseTrades(result)
 	for i := 0; i < len(parsedTrades); i++ {
 		var trade any = parsedTrades[i]
-		var symbol *string = ccxt.SafeStringPtr(ccxt.GetValue(trade, "symbol"))
-		var cachedTrades ccxt.WsArrayCache = this.Trades[*symbol]
+		var symbol string = *this.SafeString(trade, "symbol", "")
+		var cachedTrades ccxt.WsArrayCache = this.Trades[symbol]
 		if cachedTrades == nil {
 			var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 			cachedTrades = ccxt.NewArrayCache(limit)
-			if symbol != nil {
-				this.Trades[*symbol] = cachedTrades
+			if symbol != "" {
+				this.Trades[symbol] = cachedTrades
 			}
 		}
 		cachedTrades.Append(trade)
-		var hash *string = nil
-		if symbol != nil {
-			hashValue := "trades:" + *symbol
-			hash = &hashValue
-		}
+		var hash string = "trades:" + symbol
 		client.Resolve(cachedTrades, hash)
 	}
 }

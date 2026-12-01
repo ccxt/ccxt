@@ -10636,7 +10636,7 @@ func (this *Bybit) transferBody(ch chan AsyncResult[TransferEntry], code string,
 	var fromId *string = this.SafeString(accountTypes, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountTypes, toAccount, toAccount)
 	var currency map[string]any = this.Currency(&code)
-	var amountToPrecision *string = this.CurrencyToPrecision(code, amount)
+	var amountToPrecision *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"transferId":      transferId,
 		"fromAccountType": fromId,
@@ -10809,7 +10809,7 @@ func (this *Bybit) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code s
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":   currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.PrivatePostV5AccountBorrow(this.Extend(request, params))

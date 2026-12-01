@@ -4586,7 +4586,7 @@ func (this *Woo) repayMarginBody(ch chan AsyncResult[MarginLoan], code string, a
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"token":  currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.V1PrivatePostInterestRepay(this.Extend(request, params))

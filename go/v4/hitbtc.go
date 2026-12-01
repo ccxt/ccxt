@@ -3708,7 +3708,7 @@ func (this *Hitbtc) transferBody(ch chan AsyncResult[TransferEntry], code string
 		}
 	}
 	var currency map[string]any = this.Currency(&code)
-	var requestAmount *string = this.CurrencyToPrecision(code, amount)
+	var requestAmount *string = this.CurrencyToPrecision(&code, amount)
 	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	var fromAccountValue string = strings.ToLower(fromAccount)
 	var toAccountValue string = strings.ToLower(toAccount)
@@ -3806,7 +3806,7 @@ func (this *Hitbtc) convertCurrencyNetworkBody(ch chan AsyncResult[map[string]an
 	var request map[string]any = map[string]any{
 		"from_currency": fromNetworkValue2,
 		"to_currency":   toNetworkValue2,
-		"amount":        this.CurrencyToPrecision(code, amount),
+		"amount":        this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.PrivatePostWalletConvert(this.Extend(request, params))

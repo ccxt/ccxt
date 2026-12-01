@@ -1282,7 +1282,7 @@ func (this *Myriad) createOrderbookOrderBody(ch chan ccxt.AsyncResult[ccxt.Predi
 	if (this.SafeNumber(parsed, "price") == nil) && (price != nil) {
 		parsed["price"] = *price
 	}
-	if (this.SafeNumber(parsed, "amount") == nil) && (!ccxt.IsEqual(amount, nil)) {
+	if this.SafeNumber(parsed, "amount") == nil {
 		parsed["amount"] = amount
 	}
 	if this.SafeString(parsed, "status") == nil {
@@ -3865,13 +3865,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 		var chartsDict map[string]any = ccxt.SafeMapTyped(selectedOutcome, "price_charts")
 		chart = this.SafeDict(chartsDict, bucketKey)
 	}
-	var pointsList any = this.SafeList(chart, "prices", this.SafeList(chart, "data", chart))
-	var points any
-	if !ccxt.IsEqual(pointsList, nil) {
-		points = pointsList
-	} else {
-		points = []any{}
-	}
+	var points any = this.SafeList(chart, "prices", this.SafeList(chart, "data", []any{}))
 	var pointsLength int = ccxt.GetArrayLength(points)
 	if pointsLength == 0 {
 		var priceCharts, _ = response["price_charts"].(map[string]any)
@@ -4372,7 +4366,7 @@ func (this *Myriad) ParseEvent(rawEvent map[string]any) map[string]any {
 		marketsList = append(marketsList, this.ParseMyriadMarket(rawMarket, questionSlug))
 	}
 	var endDate *string = this.SafeString(rawEvent, "expiresAt", this.SafeString(rawEvent, "endDate"))
-	var literal313738 map[string]any = map[string]any{
+	var literal313638 map[string]any = map[string]any{
 		"id":               this.SafeString(rawEvent, "id"),
 		"slug":             questionSlug,
 		"title":            this.SafeString(rawEvent, "title"),
@@ -4394,16 +4388,16 @@ func (this *Myriad) ParseEvent(rawEvent map[string]any) map[string]any {
 		"info":             rawEvent,
 	}
 	if (questionSlug != nil) && (questionSlug == nil || *questionSlug != "") {
-		literal313738["event"] = this.ShortenSlug(questionSlug)
+		literal313638["event"] = this.ShortenSlug(questionSlug)
 	} else {
-		literal313738["event"] = nil
+		literal313638["event"] = nil
 	}
 	if (endDate != nil) && (endDate == nil || *endDate != "") {
-		literal313738["end"] = this.Parse8601(endDate)
+		literal313638["end"] = this.Parse8601(endDate)
 	} else {
-		literal313738["end"] = nil
+		literal313638["end"] = nil
 	}
-	return this.Extend(rawEvent, literal313738)
+	return this.Extend(rawEvent, literal313638)
 }
 func (this *Myriad) RequestId(url *string) int64 {
 	var existing any = this.SafeValue(this.Options, "requestId")
@@ -5153,11 +5147,11 @@ func (this *Myriad) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	if r.Value != nil {
 		trades = ccxt.PredictionTradesToList(r.Value)
 	}
-	var ohlcvc []any = ccxt.ArrayTyped(this.BuildOHLCVC(trades, timeframe, 0, 2147483647))
+	var ohlcvc [][]any = this.BuildOHLCVC(trades, timeframe, 0, 2147483647)
 	var result []any = []any{}
 	var ohlcvcLength int = len(ohlcvc)
 	for i := 0; i < ohlcvcLength; i++ {
-		var candle []any = ccxt.ArrayTyped(ohlcvc[i])
+		var candle []any = ohlcvc[i]
 		result = append(result, []any{candle[0], candle[1], candle[2], candle[3], candle[4], candle[5]})
 	}
 
@@ -5287,9 +5281,9 @@ func (this *Myriad) HandleOrder(client ccxt.ClientInterface, data map[string]any
 	var tif *string = this.SafeStringUpper(data, "timeInForce")
 	var isMarketTif bool = (tif != nil && *tif == "FOK") || (tif != nil && *tif == "FAK")
 	var timestamp *int64 = this.Parse8601(this.SafeString2(data, "updatedAt", "createdAt"))
-	var ternaryStr371820 string = "limit"
+	var ternaryStr371720 string = "limit"
 	if isMarketTif {
-		ternaryStr371820 = "market"
+		ternaryStr371720 = "market"
 	}
 	var parsed map[string]any = this.SafePredictionOrder(map[string]any{
 		"id":            this.SafeString(data, "orderHash"),
@@ -5301,7 +5295,7 @@ func (this *Myriad) HandleOrder(client ccxt.ClientInterface, data map[string]any
 		"outcomeId":     this.SafeString2(outcomeObj, "outcomeId", "id"),
 		"label":         this.SafeString(outcomeObj, "label"),
 		"market":        this.SafeString(outcomeObj, "market"),
-		"type":          ternaryStr371820,
+		"type":          ternaryStr371720,
 		"timeInForce":   tif,
 		"side":          this.SafeStringLower(data, "side"),
 		"price":         price,
@@ -5607,16 +5601,16 @@ func (this *Myriad) Sign(path string, optionalArgs ...any) map[string]any {
 		headersKey[headerKey] = this.ApiKey
 		headersValue = this.Extend(headersValue, headersKey)
 	}
-	var literal392115 map[string]any = map[string]any{
+	var literal392015 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersValue,
 	}
 	if bodyValue != nil {
-		literal392115["body"] = *bodyValue
+		literal392015["body"] = *bodyValue
 	}
-	return literal392115
+	return literal392015
 }
 
 func NewMyriad(userConfig map[string]any) *Myriad {

@@ -5639,7 +5639,7 @@ func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	}
 	request["fee"] = fee
 	var paramsOmitted map[string]any = this.OmitDict(paramsWithdrawTag, []any{"chainId", "network", "fee"})
-	request["amount"] = this.CurrencyToPrecision(code, amount, network)
+	request["amount"] = this.CurrencyToPrecision(&code, amount, network)
 	request["userSignature"] = this.SignWithdrawPayload(request, network)
 
 	r1 := <-this.SapiPrivatePostV3AsterUserWithdraw(this.Extend(request, paramsOmitted))
@@ -5715,7 +5715,7 @@ func (this *Aster) transferBody(ch chan AsyncResult[TransferEntry], code string,
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"asset":  currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 	var typeVar *string = nil
 	var fromId string = strings.ToUpper(this.ConvertTypeToAccount(fromAccount))

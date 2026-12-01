@@ -145,11 +145,10 @@ func (this *Okx) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], access str
 			panic(r.Err)
 		}
 	}
-	var symbolsRequested any = symbols
+	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	if symbols == nil {
-		symbolsRequested = this.Symbols
+		symbolsNormalized = this.MarketSymbols(this.Symbols)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbolsRequested)
 	var url string = this.GetUrl(channel, access)
 	var messageHashes []any = []any{}
 	var args []any = []any{}
@@ -1065,11 +1064,11 @@ func (this *Okx) HandleTicker(client ccxt.ClientInterface, message map[string]an
 	var data, _ = message["data"].([]any)
 	var newTickers map[string]any = map[string]any{}
 	for i := 0; i < len(data); i++ {
-		dataDict68845, _ := data[i].(map[string]any)
-		if dataDict68845 == nil {
-			dataDict68845 = map[string]any{}
+		dataDict68745, _ := data[i].(map[string]any)
+		if dataDict68745 == nil {
+			dataDict68745 = map[string]any{}
 		}
-		var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict68845))
+		var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict68745))
 		if symbol != nil {
 			this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
 		}
@@ -1379,11 +1378,11 @@ func (this *Okx) HandleLiquidation(client ccxt.ClientInterface, message map[stri
 	//
 	var rawLiquidations, _ = message["data"].([]any)
 	for i := 0; i < len(rawLiquidations); i++ {
-		rawLiquidationsDict91757, _ := rawLiquidations[i].(map[string]any)
-		if rawLiquidationsDict91757 == nil {
-			rawLiquidationsDict91757 = map[string]any{}
+		rawLiquidationsDict91657, _ := rawLiquidations[i].(map[string]any)
+		if rawLiquidationsDict91657 == nil {
+			rawLiquidationsDict91657 = map[string]any{}
 		}
-		var liquidation map[string]any = this.ParseWsLiquidation(rawLiquidationsDict91757)
+		var liquidation map[string]any = this.ParseWsLiquidation(rawLiquidationsDict91657)
 		var symbol string = *this.SafeString(liquidation, "symbol", "")
 		if this.Liquidations == nil {
 			var limit *int64 = this.SafeInteger(this.Options, "liquidationsLimit", 1000)
@@ -2659,9 +2658,9 @@ func (this *Okx) OrderToTrade(order any, optionalArgs ...any) map[string]any {
 	var timestamp *int64 = this.SafeInteger(info, "fillTime")
 	var feeMarketId *string = this.SafeString(info, "fillFeeCcy")
 	var isTaker bool = (this.SafeString(info, "execType", "") != nil && *this.SafeString(info, "execType", "") == "T")
-	var ternaryStr187428 string = "maker"
+	var ternaryStr187328 string = "maker"
 	if isTaker {
-		ternaryStr187428 = "taker"
+		ternaryStr187328 = "taker"
 	}
 	return ccxt.TradeToMap(this.SafeTrade(map[string]any{
 		"info":         info,
@@ -2671,7 +2670,7 @@ func (this *Okx) OrderToTrade(order any, optionalArgs ...any) map[string]any {
 		"id":           this.SafeString(info, "tradeId"),
 		"order":        this.SafeString(order, "id"),
 		"type":         this.SafeString(order, "type"),
-		"takerOrMaker": ternaryStr187428,
+		"takerOrMaker": ternaryStr187328,
 		"side":         this.SafeString(order, "side"),
 		"price":        this.SafeNumber(info, "fillPx"),
 		"amount":       this.SafeNumber(info, "fillSz"),
@@ -2825,7 +2824,7 @@ func (this *Okx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 		"instType": "ANY",
 	}
 	var channel string = "positions"
-	var newPositions any = nil
+	var newPositions any = []any{}
 	if symbolsNormalized == nil {
 		var arg map[string]any = map[string]any{
 			"channel":  "positions",
@@ -2852,11 +2851,6 @@ func (this *Okx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 		newPositions = r3.Value
 	}
 	if this.NewUpdates {
-		if ccxt.IsEqual(newPositions, nil) {
-
-			ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList([]any{})}
-			return nil
-		}
 
 		var resolved []any
 		switch resolvedBox := newPositions.(type) {

@@ -5926,7 +5926,7 @@ func (this *Xt) withdrawBody(ch chan AsyncResult[Transaction], code string, amou
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 		"chain":    networkId,
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 		"address":  address,
 	}
 	if tagWithdrawTag != nil {
@@ -7646,7 +7646,7 @@ func (this *Xt) transferBody(ch chan AsyncResult[TransferEntry], code string, am
 	var accountsByType, _ = this.Options["accountsById"].(map[string]any)
 	var fromAccountId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toAccountId *string = this.SafeString(accountsByType, toAccount, toAccount)
-	var amountString *string = this.CurrencyToPrecision(code, amount)
+	var amountString *string = this.CurrencyToPrecision(&code, amount)
 	var request map[string]any = map[string]any{
 		"bizId":    this.Uuid(),
 		"currency": currency["id"],

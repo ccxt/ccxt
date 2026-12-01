@@ -1531,7 +1531,7 @@ func (this *Independentreserve) withdrawBody(ch chan AsyncResult[Transaction], c
 	var request map[string]any = map[string]any{
 		"primaryCurrencyCode": currency["id"],
 		"withdrawalAddress":   address,
-		"amount":              this.CurrencyToPrecision(code, amount),
+		"amount":              this.CurrencyToPrecision(&code, amount),
 	}
 	if tagWithdrawTag != nil {
 		request["destinationTag"] = *tagWithdrawTag

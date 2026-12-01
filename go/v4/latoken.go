@@ -2581,7 +2581,7 @@ func (this *Latoken) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	var request map[string]any = map[string]any{
 		"currency":  nil,
 		"recipient": toAccount,
-		"value":     this.CurrencyToPrecision(code, amount),
+		"value":     this.CurrencyToPrecision(&code, amount),
 	}
 	if currency.Id != nil {
 		request["currency"] = *currency.Id

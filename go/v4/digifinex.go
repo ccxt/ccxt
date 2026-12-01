@@ -4398,7 +4398,7 @@ func (this *Digifinex) transferBody(ch chan AsyncResult[TransferEntry], code str
 	var fromSwap bool = (fromAccount == "swap")
 	var toSwap bool = (toAccount == "swap")
 	var response map[string]any = nil
-	var amountString *string = this.CurrencyToPrecision(code, amount)
+	var amountString *string = this.CurrencyToPrecision(&code, amount)
 	if fromSwap || toSwap {
 		if (fromId == nil || *fromId != "1") && (toId == nil || *toId != "1") {
 			panic(ExchangeError(this.Id + " transfer() supports transferring between spot and swap, spot and margin, spot and OTC only"))
@@ -4485,7 +4485,7 @@ func (this *Digifinex) withdrawBody(ch chan AsyncResult[Transaction], code strin
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"address":  address,
-		"amount":   this.CurrencyToPrecision(code, amount),
+		"amount":   this.CurrencyToPrecision(&code, amount),
 		"currency": currency["id"],
 	}
 	if tagWithdrawTag != nil {

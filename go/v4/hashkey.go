@@ -2762,7 +2762,7 @@ func (this *Hashkey) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":          currency["id"],
-		"quantity":      this.CurrencyToPrecision(code, amount),
+		"quantity":      this.CurrencyToPrecision(&code, amount),
 		"fromAccountId": fromAccount,
 		"toAccountId":   toAccount,
 	}

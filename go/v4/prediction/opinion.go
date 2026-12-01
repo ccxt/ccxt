@@ -2219,18 +2219,13 @@ func (this *Opinion) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	}
 	var parsed []any = this.ParsePredictionPositions(positions)
 	var wantedTokenIds map[string]any = map[string]any{}
-	// copy to a plain list so the strict null checks see one shape
-	var outcomesList []string
-	if outcomes == nil {
-		outcomesList = []string{}
-	} else {
-		outcomesList = outcomes
-	}
-	for i := 0; i < len(outcomesList); i++ {
-		var outcomeObj map[string]any = this.Outcome(&outcomesList[i])
-		var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
-		if tokenId != nil {
-			wantedTokenIds[*tokenId] = true
+	if outcomes != nil {
+		for i := 0; i < len(outcomes); i++ {
+			var outcomeObj map[string]any = this.Outcome(&outcomes[i])
+			var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
+			if tokenId != nil {
+				wantedTokenIds[*tokenId] = true
+			}
 		}
 	}
 	var filtered []any = []any{}
@@ -3298,13 +3293,14 @@ func (this *Opinion) Sign(path string, optionalArgs ...any) map[string]any {
 			// an empty this.apiKey counts as absent - deleteApiKey clears it to '' (the
 			// strict base types the credential as string, undefined can not be assigned)
 			var hasDirectApiKey bool = !this.IsEmptyString(this.ApiKey)
-			var apiKey any
+			var apiKey *string
 			if hasDirectApiKey {
-				apiKey = this.ApiKey
+				apiKeyValue := this.ApiKey
+				apiKey = &apiKeyValue
 			} else {
 				apiKey = this.SafeString(this.Options, "apiKey")
 			}
-			if ccxt.IsEqual(apiKey, nil) {
+			if apiKey == nil {
 				panic(ccxt.AuthenticationError(this.Id + " " + path + " requires an apiKey - set it directly or call createApiKey()/fetchApiKey() first"))
 			}
 			headersExtended["apikey"] = apiKey

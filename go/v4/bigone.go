@@ -1129,7 +1129,10 @@ func (this *Bigone) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 		//        ]
 		//    }
 		//
-		data = this.SafeListSlice(response, "data", []any{})
+		data, _ = response["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
 	} else {
 
 		instrumentsRecv := <-this.ContractPublicGetInstruments(paramsMarketType)
@@ -2966,7 +2969,7 @@ func (this *Bigone) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var guid *string = this.SafeString(params, "guid", this.Uuid())
 	var request map[string]any = map[string]any{
 		"symbol": currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 		"from":   fromId,
 		"to":     toId,
 		"guid":   guid,
@@ -3060,7 +3063,7 @@ func (this *Bigone) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	var request map[string]any = map[string]any{
 		"symbol":         currency["id"],
 		"target_address": address,
-		"amount":         this.CurrencyToPrecision(code, amount),
+		"amount":         this.CurrencyToPrecision(&code, amount),
 	}
 	if tagWithdrawTag != nil {
 		request["memo"] = *tagWithdrawTag

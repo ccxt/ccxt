@@ -2316,7 +2316,7 @@ func (this *Cex) transferBetweenMainAndSubAccountBody(ch chan AsyncResult[Transf
 	var guid *string = this.SafeString(params, "guid", this.Uuid())
 	var request map[string]any = map[string]any{
 		"currency":   currency["id"],
-		"amount":     this.CurrencyToPrecision(code, amount),
+		"amount":     this.CurrencyToPrecision(&code, amount),
 		"accountId":  targetAccount,
 		"clientTxId": guid,
 	}
@@ -2378,7 +2378,7 @@ func (this *Cex) transferBetweenSubAccountsBody(ch chan AsyncResult[TransferEntr
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency":      currency["id"],
-		"amount":        this.CurrencyToPrecision(code, amount),
+		"amount":        this.CurrencyToPrecision(&code, amount),
 		"fromAccountId": fromAccount,
 		"toAccountId":   toAccount,
 	}

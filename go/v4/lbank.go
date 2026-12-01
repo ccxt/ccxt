@@ -695,8 +695,20 @@ func (this *Lbank) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 		panic(r.Err)
 	}
 	var resolvedMarkets []any = r.Value
-	var spotMarkets []any = this.SafeListSlice(resolvedMarkets, 0, []any{})
-	var swapMarkets []any = this.SafeListSlice(resolvedMarkets, 1, []any{})
+	var spotMarkets []any
+	if 0 < len(resolvedMarkets) {
+		spotMarkets, _ = resolvedMarkets[0].([]any)
+	}
+	if spotMarkets == nil {
+		spotMarkets = []any{}
+	}
+	var swapMarkets []any
+	if 1 < len(resolvedMarkets) {
+		swapMarkets, _ = resolvedMarkets[1].([]any)
+	}
+	if swapMarkets == nil {
+		swapMarkets = []any{}
+	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(spotMarkets, swapMarkets))}
 	return nil

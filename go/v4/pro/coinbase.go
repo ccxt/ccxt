@@ -503,9 +503,9 @@ func (this *Coinbase) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 			panic(r.Err)
 		}
 	}
-	var symbolsResolved []string = symbols
+	var symbolsResolved []string = this.MarketSymbols(symbols)
 	if symbols == nil {
-		symbolsResolved = this.Symbols
+		symbolsResolved = this.MarketSymbols(this.Symbols)
 	}
 	var name string = "ticker_batch"
 

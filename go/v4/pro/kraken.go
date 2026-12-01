@@ -1938,7 +1938,7 @@ func (this *Kraken) HandleMyTrades(client ccxt.ClientInterface, message map[stri
 			}
 			var parsed map[string]any = this.ParseWsTrade(trade)
 			stored.Append(parsed)
-			var symbol *string = ccxt.SafeStringPtr(parsed["symbol"])
+			var symbol *string = this.SafeString(parsed, "symbol")
 			if symbol != nil {
 				symbols[*symbol] = true
 			}
@@ -2058,8 +2058,8 @@ func (this *Kraken) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes144815 []any = r.Value
-	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes144815)}
+	var retRes145015 []any = r.Value
+	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes145015)}
 	return nil
 }
 func (this *Kraken) HandleOrders(client ccxt.ClientInterface, message map[string]any, optionalArgs ...any) {

@@ -425,7 +425,7 @@ func (this *Sxbet) ParseSxbetMarket(raw any) map[string]any {
 	}
 	var outcomes []any = []any{}
 	for oi := 0; oi < len(outcomeLabels); oi++ {
-		var label *string = ccxt.SafeStringPtr(outcomeLabels[oi])
+		var label *string = this.SafeString(outcomeLabels, oi)
 		var outcomeHandle string = this.SlugToOutcomeSymbol(&eventSlug, &marketSlug, label)
 		var outcomeSuffix string = ""
 		if oi > 0 {
@@ -716,11 +716,11 @@ func (this *Sxbet) MatchesEventQuery(raw any, queries []string) bool {
 			continue
 		}
 		for fi := 0; fi < len(fields); fi++ {
-			var field *string = ccxt.SafeStringPtr(fields[fi])
-			if field == nil {
+			var field string = *this.SafeString(fields, fi, "")
+			if field == "" {
 				continue
 			}
-			var fieldLower string = strings.ToLower(*field)
+			var fieldLower string = strings.ToLower(field)
 			if (strings.Index(query, fieldLower) >= 0) || (strings.Index(fieldLower, query) >= 0) {
 				return true
 			}
@@ -2712,17 +2712,12 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 	if outcomes == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list"))
 	}
-	var outcomesList []string
-	if outcomes == nil {
-		outcomesList = []string{}
-	} else {
-		outcomesList = outcomes
-	}
-	var outcomesLength int = len(outcomesList)
+	var outcomesList []string = []string{}
+	var outcomesLength int = len(outcomes)
 	var hashesOrder []string = []string{}
 	var seenHashes map[string]any = map[string]any{}
 	for i := 0; i < outcomesLength; i++ {
-		var outcomeItem string = outcomesList[i]
+		var outcomeItem string = outcomes[i]
 
 		r := <-this.LoadOutcomeAsync(&outcomeItem)
 		if r.Err != nil {
@@ -2736,6 +2731,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 			}
 			hashesOrder = append(hashesOrder, *marketHash)
 		}
+		outcomesList = append(outcomesList, outcomeItem)
 	}
 	// both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
 	// the batched route is apiKey-authenticated, so fall back to the public per-market

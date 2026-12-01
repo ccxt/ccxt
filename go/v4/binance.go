@@ -10778,7 +10778,10 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 				panic(r2.Err)
 			}
 			var equityResponse map[string]any = r2.Value
-			response = this.SafeListSlice(equityResponse, "rows", []any{})
+			response, _ = equityResponse["rows"].([]any)
+			if response == nil {
+				response = []any{}
+			}
 		} else {
 
 			responseRecv := <-this.PrivateGetAllOrders(this.Extend(request, paramsPaginate))
@@ -12926,7 +12929,10 @@ func (this *Binance) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 			panic(r2.Err)
 		}
 		var raw map[string]any = r2.Value
-		response = this.SafeListSlice(raw, "data", []any{})
+		response, _ = raw["data"].([]any)
+		if response == nil {
+			response = []any{}
+		}
 	} else {
 		if code != nil {
 			currency = this.Currency(code)
@@ -13465,7 +13471,7 @@ func (this *Binance) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"asset":  currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 	var requestType *string = this.SafeString(params, "type")
 	request["type"] = requestType
@@ -14135,7 +14141,7 @@ func (this *Binance) withdrawBody(ch chan AsyncResult[Transaction], code string,
 	if networkCode != nil {
 		request["network"] = this.NetworkCodeToId(networkCode, this.SafeString(currency, "code"))
 	}
-	request["amount"] = this.CurrencyToPrecision(currency["code"], amount, networkCode)
+	request["amount"] = this.CurrencyToPrecision(this.SafeString(currency, "code"), amount, networkCode)
 
 	r1 := <-this.SapiPostCapitalWithdrawApply(this.Extend(request, paramsNetworkCode))
 	if r1.Err != nil {
@@ -18672,7 +18678,7 @@ func (this *Binance) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code 
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"asset":  currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 	var response map[string]any = nil
 	var isPortfolioMargin bool
@@ -18743,7 +18749,7 @@ func (this *Binance) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], sy
 	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
 		"asset":      currency["id"],
-		"amount":     this.CurrencyToPrecision(code, amount),
+		"amount":     this.CurrencyToPrecision(&code, amount),
 		"symbol":     nil,
 		"isIsolated": "TRUE",
 		"type":       "REPAY",
@@ -18800,7 +18806,7 @@ func (this *Binance) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"asset":  currency["id"],
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 	}
 	var response map[string]any = nil
 	isPortfolioMargin, paramsPapi := this.HandleOptionBoolAndParams2(params, "borrowCrossMargin", "papi", "portfolioMargin", false)
@@ -18864,7 +18870,7 @@ func (this *Binance) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], s
 	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
 		"asset":      currency["id"],
-		"amount":     this.CurrencyToPrecision(code, amount),
+		"amount":     this.CurrencyToPrecision(&code, amount),
 		"symbol":     nil,
 		"isIsolated": "TRUE",
 		"type":       "BORROW",

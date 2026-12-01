@@ -3600,7 +3600,7 @@ func (this *Bitget) HandleProductTypeAndParams(optionalArgs ...any) (*string, ma
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var subType *string = nil
-	var paramsSubType any = nil
+	var paramsSubType map[string]any = nil
 	subType, paramsSubType = this.HandleSubTypeAndParams("handleProductTypeAndParams", nil, params)
 	var defaultProductType any = nil
 	if (subType != nil) && (market == nil) {
@@ -3651,8 +3651,8 @@ func (this *Bitget) HandleProductTypeAndParams(optionalArgs ...any) (*string, ma
 	if productType == nil {
 		panic(ArgumentsRequired(this.Id + " requires a productType param, one of \"USDT-FUTURES\", \"USDC-FUTURES\", \"COIN-FUTURES\", \"SUSDT-FUTURES\", \"SUSDC-FUTURES\", \"SCOIN-FUTURES\" or for uta only \"SPOT\""))
 	}
-	paramsSubType = this.Omit(paramsSubType, []any{"productType", "category"})
-	return productType, MapTyped(paramsSubType)
+	paramsSubType = this.OmitDict(paramsSubType, []any{"productType", "category"})
+	return productType, paramsSubType
 }
 func (this *Bitget) HandleUTAAndParamsAsync(params any, methodName *string, optionalArgs ...any) <-chan AsyncResult[MapPair[bool]] {
 	ch := make(chan AsyncResult[MapPair[bool]], 1)
@@ -3887,7 +3887,11 @@ func (this *Bitget) fetchDefaultMarketsBody(ch chan AsyncResult[[]MarketInterfac
 			continue
 		}
 		var res map[string]any = results[i]
-		var data []any = this.SafeListSlice(res, "data", []any{})
+		var data []any
+		data, _ = res["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
 		var firstData map[string]any
 		if 0 < len(data) {
 			firstData, _ = data[0].(map[string]any)
@@ -4248,7 +4252,11 @@ func (this *Bitget) fetchUtaMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	var markets []any = []any{}
 	for i := 0; i < len(results); i++ {
 		var res map[string]any = results[i]
-		var data []any = this.SafeListSlice(res, "data", []any{})
+		var data []any
+		data, _ = res["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
 		markets = this.ArrayConcat(markets, data)
 	}
 	//
@@ -5234,7 +5242,7 @@ func (this *Bitget) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 		"coin":         currency["id"],
 		"address":      address,
 		"chain":        networkId,
-		"size":         this.CurrencyToPrecision(code, amount, networkCode),
+		"size":         this.CurrencyToPrecision(&code, amount, networkCode),
 		"transferType": "on_chain",
 	}
 	if tag != nil {
@@ -6369,10 +6377,9 @@ func (this *Bitget) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 		}
 		response = r3.Value
 	}
-	var symbolsResolved []string = symbols
+	var symbolsResolved []string = []string{}
 	if isStock && (symbols == nil) {
 		// for returning only tokenized stock symbols
-		symbolsResolved = []string{}
 		var allSymbols []string = this.Symbols
 		for i := 0; i < len(allSymbols); i++ {
 			var symbol string = allSymbols[i]
@@ -6507,8 +6514,13 @@ func (this *Bitget) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	if data == nil {
 		data = []any{}
 	}
+	if isStock && (symbols == nil) {
 
-	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(data, symbolsResolved))}
+		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(data, symbolsResolved))}
+		return nil
+	}
+
+	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(data, symbols))}
 	return nil
 }
 func (this *Bitget) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -6730,11 +6742,11 @@ func (this *Bitget) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes443419 []any = r1.Value
-		if retRes443419 == nil {
+		var retRes443619 []any = r1.Value
+		if retRes443619 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes443419)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes443619)}
 		}
 		return nil
 	}
@@ -7366,11 +7378,11 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes488419 []any = r1.Value
-		if retRes488419 == nil {
+		var retRes488619 []any = r1.Value
+		if retRes488619 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes488419)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes488619)}
 		}
 		return nil
 	}
@@ -8339,7 +8351,7 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		// as noted in top comment, for 'buy market' the 'size' field is COST, not AMOUNT
 		size = this.SafeString(order, "baseVolume")
 	}
-	var literal572231 map[string]any = map[string]any{
+	var literal572431 map[string]any = map[string]any{
 		"info":                order,
 		"id":                  this.SafeString2(order, "orderId", "data"),
 		"clientOrderId":       this.SafeString2(order, "clientOrderId", "clientOid"),
@@ -8367,18 +8379,18 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		"trades":              nil,
 	}
 	if price != nil {
-		literal572231["price"] = *price
+		literal572431["price"] = *price
 	}
 	if size != nil {
-		literal572231["amount"] = *size
+		literal572431["amount"] = *size
 	}
 	if average != nil {
-		literal572231["average"] = *average
+		literal572431["average"] = *average
 	}
 	if filled != nil {
-		literal572231["filled"] = *filled
+		literal572431["filled"] = *filled
 	}
-	return this.SafeOrder(literal572231, marketResolved)
+	return this.SafeOrder(literal572431, marketResolved)
 }
 
 /**
@@ -9160,11 +9172,11 @@ func (this *Bitget) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes635619 []any = OrdersToList(r1.Value)
-		if retRes635619 == nil {
+		var retRes635819 []any = OrdersToList(r1.Value)
+		if retRes635819 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes635619)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes635819)}
 		}
 		return nil
 	}
@@ -9957,11 +9969,11 @@ func (this *Bitget) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes692219 []any = OrdersToList(r1.Value)
-		if retRes692219 == nil {
+		var retRes692419 []any = OrdersToList(r1.Value)
+		if retRes692419 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes692219)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes692419)}
 		}
 		return nil
 	}
@@ -10531,11 +10543,11 @@ func (this *Bitget) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes735719 []any = r1.Value
-		if retRes735719 == nil {
+		var retRes735919 []any = r1.Value
+		if retRes735919 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes735719)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes735919)}
 		}
 		return nil
 	}
@@ -11113,11 +11125,11 @@ func (this *Bitget) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes779519 []any = OrdersToList(r.Value)
-		if retRes779519 == nil {
+		var retRes779719 []any = OrdersToList(r.Value)
+		if retRes779719 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes779519)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes779719)}
 		}
 		return nil
 	}
@@ -11156,11 +11168,11 @@ func (this *Bitget) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes782119 []any = r2.Value
-		if retRes782119 == nil {
+		var retRes782319 []any = r2.Value
+		if retRes782319 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes782119)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes782319)}
 		}
 		return nil
 	}
@@ -11522,11 +11534,11 @@ func (this *Bitget) fetchUtaCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Or
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes810919 []any = r1.Value
-		if retRes810919 == nil {
+		var retRes811119 []any = r1.Value
+		if retRes811119 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes810919)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes811119)}
 		}
 		return nil
 	}
@@ -11728,11 +11740,11 @@ func (this *Bitget) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes825823 []any = r1.Value
-			if retRes825823 == nil {
+			var retRes826023 []any = r1.Value
+			if retRes826023 == nil {
 				ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 			} else {
-				ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes825823)}
+				ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes826023)}
 			}
 			return nil
 		}
@@ -11754,11 +11766,11 @@ func (this *Bitget) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes826819 []any = r2.Value
-		if retRes826819 == nil {
+		var retRes827019 []any = r2.Value
+		if retRes827019 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes826819)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes827019)}
 		}
 		return nil
 	}
@@ -12286,11 +12298,11 @@ func (this *Bitget) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes876919 []any = r1.Value
-		if retRes876919 == nil {
+		var retRes877119 []any = r1.Value
+		if retRes877119 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes876919)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes877119)}
 		}
 		return nil
 	}
@@ -12588,14 +12600,14 @@ func (this *Bitget) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
 		var utaPositionRows []any
 		utaPositionRows, _ = data["list"].([]any)
 
-		var utaPositionRowsDict900639 map[string]any
+		var utaPositionRowsDict900839 map[string]any
 		if len(utaPositionRows) > 0 {
-			utaPositionRowsDict900639, _ = utaPositionRows[0].(map[string]any)
+			utaPositionRowsDict900839, _ = utaPositionRows[0].(map[string]any)
 		}
-		if utaPositionRowsDict900639 == nil {
-			utaPositionRowsDict900639 = map[string]any{}
+		if utaPositionRowsDict900839 == nil {
+			utaPositionRowsDict900839 = map[string]any{}
 		}
-		ch <- AsyncResult[Position]{Value: this.ParsePosition(utaPositionRowsDict900639, market)}
+		ch <- AsyncResult[Position]{Value: this.ParsePosition(utaPositionRowsDict900839, market)}
 		return nil
 	} else {
 		request["marginCoin"] = market["settleId"]
@@ -12639,14 +12651,14 @@ func (this *Bitget) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
 		var singlePositionRows []any
 		singlePositionRows, _ = response["data"].([]any)
 
-		var singlePositionRowsDict904239 map[string]any
+		var singlePositionRowsDict904439 map[string]any
 		if len(singlePositionRows) > 0 {
-			singlePositionRowsDict904239, _ = singlePositionRows[0].(map[string]any)
+			singlePositionRowsDict904439, _ = singlePositionRows[0].(map[string]any)
 		}
-		if singlePositionRowsDict904239 == nil {
-			singlePositionRowsDict904239 = map[string]any{}
+		if singlePositionRowsDict904439 == nil {
+			singlePositionRowsDict904439 = map[string]any{}
 		}
-		ch <- AsyncResult[Position]{Value: this.ParsePosition(singlePositionRowsDict904239, market)}
+		ch <- AsyncResult[Position]{Value: this.ParsePosition(singlePositionRowsDict904439, market)}
 		return nil
 	}
 }
@@ -12696,11 +12708,11 @@ func (this *Bitget) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes907119 []any = r1.Value
-		if retRes907119 == nil {
+		var retRes907319 []any = r1.Value
+		if retRes907319 == nil {
 			ch <- AsyncResult[[]Position]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Position]{Value: PositionsFromList(retRes907119)}
+			ch <- AsyncResult[[]Position]{Value: PositionsFromList(retRes907319)}
 		}
 		return nil
 	}
@@ -12899,11 +12911,11 @@ func (this *Bitget) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 	}
 	var result []any = []any{}
 	for i := 0; i < len(position); i++ {
-		positionDict923655, _ := position[i].(map[string]any)
-		if positionDict923655 == nil {
-			positionDict923655 = map[string]any{}
+		positionDict923855, _ := position[i].(map[string]any)
+		if positionDict923855 == nil {
+			positionDict923855 = map[string]any{}
 		}
-		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(positionDict923655, market))
+		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(positionDict923855, market))
 		result = append(result, parsedPosition)
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
@@ -13253,11 +13265,11 @@ func (this *Bitget) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			var retRes954023 []any = r2.Value
-			if retRes954023 == nil {
+			var retRes954223 []any = r2.Value
+			if retRes954223 == nil {
 				ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 			} else {
-				ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes954023)}
+				ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes954223)}
 			}
 			return nil
 		}
@@ -13390,14 +13402,14 @@ func (this *Bitget) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 	var data []any
 	data, _ = response["data"].([]any)
 
-	var dataDict967338 map[string]any
+	var dataDict967538 map[string]any
 	if len(data) > 0 {
-		dataDict967338, _ = data[0].(map[string]any)
+		dataDict967538, _ = data[0].(map[string]any)
 	}
-	if dataDict967338 == nil {
-		dataDict967338 = map[string]any{}
+	if dataDict967538 == nil {
+		dataDict967538 = map[string]any{}
 	}
-	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(dataDict967338, market)}
+	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(dataDict967538, market)}
 	return nil
 }
 
@@ -13734,11 +13746,11 @@ func (this *Bitget) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes990723 []any = r1.Value
-			if retRes990723 == nil {
+			var retRes990923 []any = r1.Value
+			if retRes990923 == nil {
 				ch <- AsyncResult[[]FundingHistory]{Value: nil}
 			} else {
-				ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes990723)}
+				ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes990923)}
 			}
 			return nil
 		}
@@ -13747,11 +13759,11 @@ func (this *Bitget) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes990919 []any = r2.Value
-		if retRes990919 == nil {
+		var retRes991119 []any = r2.Value
+		if retRes991119 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes990919)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes991119)}
 		}
 		return nil
 	}
@@ -14113,14 +14125,14 @@ func (this *Bitget) ParseLeverage(leverage map[string]any, optionalArgs ...any) 
 	if isCrossMarginMode {
 		shortLevKey = "crossedMarginLeverage"
 	}
-	var ternaryStr1021626 string = "isolated"
+	var ternaryStr1021826 string = "isolated"
 	if isCrossMarginMode {
-		ternaryStr1021626 = "cross"
+		ternaryStr1021826 = "cross"
 	}
 	return LeverageFromMap(map[string]any{
 		"info":          leverage,
 		"symbol":        this.SafeString(market, "symbol"),
-		"marginMode":    ternaryStr1021626,
+		"marginMode":    ternaryStr1021826,
 		"longLeverage":  this.SafeInteger(leverage, longLevKey),
 		"shortLeverage": this.SafeInteger(leverage, shortLevKey),
 	})
@@ -14901,7 +14913,7 @@ func (this *Bitget) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code 
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":         currency["id"],
-		"borrowAmount": this.CurrencyToPrecision(code, amount),
+		"borrowAmount": this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.PrivateMarginPostV2MarginCrossedAccountBorrow(this.Extend(request, params))
@@ -14963,7 +14975,7 @@ func (this *Bitget) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], sy
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"coin":         currency["id"],
-		"borrowAmount": this.CurrencyToPrecision(code, amount),
+		"borrowAmount": this.CurrencyToPrecision(&code, amount),
 		"symbol":       market["id"],
 	}
 
@@ -15027,7 +15039,7 @@ func (this *Bitget) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], sym
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"coin":        currency["id"],
-		"repayAmount": this.CurrencyToPrecision(code, amount),
+		"repayAmount": this.CurrencyToPrecision(&code, amount),
 		"symbol":      market["id"],
 	}
 
@@ -15090,7 +15102,7 @@ func (this *Bitget) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code s
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"coin":        currency["id"],
-		"repayAmount": this.CurrencyToPrecision(code, amount),
+		"repayAmount": this.CurrencyToPrecision(&code, amount),
 	}
 
 	r1 := <-this.PrivateMarginPostV2MarginCrossedAccountRepay(this.Extend(request, params))
@@ -15168,7 +15180,7 @@ func (this *Bitget) ParseMarginLoan(info map[string]any, optionalArgs ...any) ma
 	if marketId != nil {
 		symbol = this.SafeSymbol(marketId, market, nil, "spot")
 	}
-	var literal1099115 map[string]any = map[string]any{
+	var literal1099315 map[string]any = map[string]any{
 		"id":        this.SafeString2(info, "loanId", "repayId"),
 		"currency":  this.SafeCurrencyCode(currencyId, currency),
 		"amount":    this.SafeNumber2(info, "borrowAmount", "repayAmount"),
@@ -15178,9 +15190,9 @@ func (this *Bitget) ParseMarginLoan(info map[string]any, optionalArgs ...any) ma
 		"info":      info,
 	}
 	if symbol != nil {
-		literal1099115["symbol"] = *symbol
+		literal1099315["symbol"] = *symbol
 	}
-	return literal1099115
+	return literal1099315
 }
 
 /**
@@ -15228,11 +15240,11 @@ func (this *Bitget) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1102319 []any = r1.Value
-		if retRes1102319 == nil {
+		var retRes1102519 []any = r1.Value
+		if retRes1102519 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes1102319)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes1102519)}
 		}
 		return nil
 	}
@@ -15738,11 +15750,11 @@ func (this *Bitget) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInterest
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1141519 []any = r1.Value
-		if retRes1141519 == nil {
+		var retRes1141719 []any = r1.Value
+		if retRes1141719 == nil {
 			ch <- AsyncResult[[]BorrowInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]BorrowInterest]{Value: BorrowInterestsFromList(retRes1141519)}
+			ch <- AsyncResult[[]BorrowInterest]{Value: BorrowInterestsFromList(retRes1141719)}
 		}
 		return nil
 	}

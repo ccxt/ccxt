@@ -4942,7 +4942,7 @@ func (this *Kraken) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var fromAccountParsed *string = this.ParseAccountType(fromAccount)
 	var toAccountParsed *string = this.ParseAccountType(toAccount)
 	var request map[string]any = map[string]any{
-		"amount": this.CurrencyToPrecision(code, amount),
+		"amount": this.CurrencyToPrecision(&code, amount),
 		"from":   fromAccountParsed,
 		"to":     toAccountParsed,
 		"asset":  currency["id"],

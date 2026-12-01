@@ -3179,7 +3179,7 @@ func (this *Kalshi) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 		var parsedEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawEvents[di]))
 		result = append(result, parsedEvent)
 		// register the parsed markets so populateOutcomes can index their outcomes
-		var parsedMarkets []any = ccxt.ArrayTyped(parsedEvent["markets"])
+		var parsedMarkets, _ = parsedEvent["markets"].([]any)
 		var parsedMarketsLength int = len(parsedMarkets)
 		for mi := 0; mi < parsedMarketsLength; mi++ {
 			var marketKey *string = this.SafeString(parsedMarkets[mi], "market")

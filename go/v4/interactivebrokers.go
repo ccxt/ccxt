@@ -3724,24 +3724,27 @@ func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[any], 
 	return nil
 }
 func (this *Interactivebrokers) IbkrSnapshotReady(response any, fieldIds []string) bool {
-	var numItems int = GetArrayLength(response)
-	if numItems == 0 {
-		return false
-	}
 	var numFields int = len(fieldIds)
-	for i := 0; i < numItems; i++ {
-		var found bool = false
-		for j := 0; j < numFields; j++ {
-			if this.SafeString(GetValue(response, i), fieldIds[j]) != nil {
-				found = true
-				break
-			}
-		}
-		if !found {
+	if responseList, isArr := response.([]any); isArr {
+		var numItems int = len(responseList)
+		if numItems == 0 {
 			return false
 		}
+		for i := 0; i < numItems; i++ {
+			var found bool = false
+			for j := 0; j < numFields; j++ {
+				if this.SafeString(responseList[i], fieldIds[j]) != nil {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		}
+		return true
 	}
-	return true
+	return false
 }
 
 /**
@@ -4530,17 +4533,17 @@ func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the raw response from the exchange
  */
-func (this *Interactivebrokers) SwitchToAccountAsync(accountId any, optionalArgs ...any) <-chan AsyncResult[any] {
+func (this *Interactivebrokers) SwitchToAccountAsync(accountId string, optionalArgs ...any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
 	go this.switchToAccountBody(ch, accountId, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[any], accountId any, optionalArgs ...any) any {
+func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[any], accountId string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if IsEqual(accountId, nil) {
+	if false {
 		panic(ArgumentsRequired(this.Id + " switchToAccount() requires an accountId argument"))
 	}
 	var request map[string]any = map[string]any{
@@ -5649,7 +5652,7 @@ func (this *Interactivebrokers) ParseOrder(order map[string]any, optionalArgs ..
 		sideStr2 := "sell"
 		side = &sideStr2
 	}
-	var literal396331 map[string]any = map[string]any{
+	var literal396631 map[string]any = map[string]any{
 		"id":                  this.SafeString2(order, "order_id", "orderId"),
 		"clientOrderId":       this.SafeString2(order, "order_ref", "cOID"),
 		"timestamp":           timestamp,
@@ -5675,9 +5678,9 @@ func (this *Interactivebrokers) ParseOrder(order map[string]any, optionalArgs ..
 		"info":                order,
 	}
 	if side != nil {
-		literal396331["side"] = *side
+		literal396631["side"] = *side
 	}
-	return this.SafeOrder(literal396331, resolved)
+	return this.SafeOrder(literal396631, resolved)
 }
 
 /**
@@ -5998,7 +6001,7 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 			"currency": resolved["quote"],
 		}
 	}
-	var literal423331 map[string]any = map[string]any{
+	var literal423631 map[string]any = map[string]any{
 		"id":           this.SafeString(trade, "execution_id"),
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -6014,9 +6017,9 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 		"fee":          fee,
 	}
 	if side != nil {
-		literal423331["side"] = *side
+		literal423631["side"] = *side
 	}
-	return this.SafeTrade(literal423331, resolved)
+	return this.SafeTrade(literal423631, resolved)
 }
 
 /**
@@ -6171,11 +6174,11 @@ func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[
 	}
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		positionsDict434049, _ := positions[i].(map[string]any)
-		if positionsDict434049 == nil {
-			positionsDict434049 = map[string]any{}
+		positionsDict434349, _ := positions[i].(map[string]any)
+		if positionsDict434349 == nil {
+			positionsDict434349 = map[string]any{}
 		}
-		var position map[string]any = PositionToMap(this.ParsePosition(positionsDict434049, market))
+		var position map[string]any = PositionToMap(this.ParsePosition(positionsDict434349, market))
 		if Precise.StringGt(this.SafeString(position, "contracts", "0"), "0") {
 			result = append(result, position)
 		}
@@ -6199,7 +6202,7 @@ func (this *Interactivebrokers) ParsePosition(position map[string]any, optionalA
 		sideStr2 := "short"
 		side = &sideStr2
 	}
-	var literal435934 map[string]any = map[string]any{
+	var literal436234 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      resolved["symbol"],
@@ -6230,9 +6233,9 @@ func (this *Interactivebrokers) ParsePosition(position map[string]any, optionalA
 		"lastUpdateTimestamp":         nil,
 	}
 	if side != nil {
-		literal435934["side"] = *side
+		literal436234["side"] = *side
 	}
-	return this.SafePosition(literal435934)
+	return this.SafePosition(literal436234)
 }
 func (this *Interactivebrokers) IbkrEncrypt(value string) string {
 	// RFC 3986 percent-encoding (also escapes !'()*), as required by the oauth 1.0a signature base string

@@ -1958,7 +1958,7 @@ func (this *Btcmarkets) withdrawBody(ch chan AsyncResult[Transaction], code stri
 	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"assetName": currency["id"],
-		"amount":    this.CurrencyToPrecision(code, amount),
+		"amount":    this.CurrencyToPrecision(&code, amount),
 	}
 	if code != "AUD" {
 		this.CheckAddress(address, code, tagWithdrawTag)

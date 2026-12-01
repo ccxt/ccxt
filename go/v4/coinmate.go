@@ -1096,7 +1096,7 @@ func (this *Coinmate) withdrawBody(ch chan AsyncResult[Transaction], code string
 		panic(ExchangeError(this.Id + " withdraw() only allows withdrawing the following currencies: " + strings.Join(allowedCurrencies, ", ")))
 	}
 	var request map[string]any = map[string]any{
-		"amount":  this.CurrencyToPrecision(code, amount),
+		"amount":  this.CurrencyToPrecision(&code, amount),
 		"address": address,
 	}
 	if tagWithdrawTag != nil {
