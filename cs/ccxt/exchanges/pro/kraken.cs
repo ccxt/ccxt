@@ -857,15 +857,15 @@ public partial class kraken : ccxt.kraken
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object trades = await this.watchMultiHelper("trade", "trade", symbols, null, parameters);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchMultiHelper("trade", "trade", symbols, null, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
             IDictionary<string, object> first = this.safeDict(trades, 0);
             string? tradeSymbol = this.safeString(first, "symbol");
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit);
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     /**
@@ -1212,17 +1212,19 @@ public partial class kraken : ccxt.kraken
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.getOrderBook(this.orderbooks, symbol);
             (orderbook as IOrderBook).reset(new Dictionary<string, object>() {});
-            List<object> keys = new List<object>() {"asks", "bids"};
-            for (int i = 0; i < (keys?.Count ?? 0); i++)
+            ccxt.pro.IAsks snapshotStoredAsks = orderbook?.asks;
+            ccxt.pro.IBids snapshotStoredBids = orderbook?.bids;
+            List<object> snapshotAsks = this.safeList(first, "asks", new List<object>() {});
+            int snapshotAsksLength = snapshotAsks.Count;
+            if (snapshotAsksLength > 0)
             {
-                string? key = ((string)keys[i]);
-                object bookside = (orderbook != null && key != null && orderbook.ContainsKey(key) ? orderbook[key] : null);
-                List<object> deltas = this.safeList(first, key, new List<object>() {});
-                int deltasLength = deltas.Count;
-                if (deltasLength > 0)
-                {
-                    this.customHandleDeltas(bookside, deltas);
-                }
+                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            }
+            List<object> snapshotBids = this.safeList(first, "bids", new List<object>() {});
+            int snapshotBidsLength = snapshotBids.Count;
+            if (snapshotBidsLength > 0)
+            {
+                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
             }
             ((IDictionary<string,object>)orderbook)["symbol"] = symbol;
         }

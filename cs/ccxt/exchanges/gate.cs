@@ -5841,6 +5841,7 @@ public partial class gate : Exchange
                 }
             }
         }
+        bool priceIsUndefined = ((price == null));
         object priceResolved = price;
         bool zeroPrice = isMarketOrder && ((contract == true));
         if (zeroPrice)
@@ -5926,7 +5927,7 @@ public partial class gate : Exchange
                         quoteAmount = this.costToPrecision(((string)symbol), cost);
                     } else if ((createMarketBuyOrderRequiresPrice == true))
                     {
-                        if ((priceResolved == null))
+                        if (priceIsUndefined)
                         {
                             throw new InvalidOrder ((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument")) ;
                         } else
@@ -8302,13 +8303,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen338949))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339003))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < hxLen338949.Count; i++)
+        for (int i = 0; i < hxLen339003.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");

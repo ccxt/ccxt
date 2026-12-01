@@ -568,13 +568,13 @@ public partial class limitless : PredictionExchange
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             string labelLower = outcomeLabel.ToLower();
-            int legIndex = i;
-            if (labelLower == "yes")
-            {
-                legIndex = 0;
-            } else if (labelLower == "no")
+            int legIndex = 0;
+            if (labelLower == "no")
             {
                 legIndex = 1;
+            } else if (labelLower != "yes")
+            {
+                legIndex = i;
             }
             bool? winnerRaw = null;
             int? settleFractionRaw = null;
@@ -1662,7 +1662,10 @@ public partial class limitless : PredictionExchange
             if ((rawTs == null))
             {
                 string? tsString = this.safeString(point, "timestamp");
-                pointTs = ((tsString != null) && tsString != "") ? this.parse8601(tsString) : null;
+                if (((tsString != null)) && (tsString != ""))
+                {
+                    pointTs = this.parse8601(tsString);
+                }
             } else if ((rawTs < 1000000000000))
             {
                 // old responses may return unix seconds

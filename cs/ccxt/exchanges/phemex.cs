@@ -4886,7 +4886,7 @@ public partial class phemex : Exchange
         return ccxt.BaseExchange.ToFundingHistoryList(result);
     }
 
-    public virtual object parseFundingFeeToPrecision(object value, IDictionary<string, object>? market = null, string? currencyCode = null)
+    public virtual object parseFundingFeeToPrecision(string? value, IDictionary<string, object>? market = null, string? currencyCode = null)
     {
         if ((value == null) || (currencyCode == null) || (market == null))
         {

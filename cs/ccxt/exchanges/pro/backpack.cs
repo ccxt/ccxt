@@ -1031,15 +1031,15 @@ public partial class backpack : ccxt.backpack
             topics.Add(("trade." + this.safeString(market, "id", "")));
             messageHashes.Add(("trades:" + symbol));
         }
-        object trades = await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() {"stock", "source"}));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() {"stock", "source"})));
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit);
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        IList<object> result = this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true);
+        IList<object> result = this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
         return ccxt.BaseExchange.ToTradeList(this.sortBy(result, "timestamp"));  // needed bcz of https://github.com/ccxt/ccxt/actions/runs/20755599389/job/59597208008?pr=27624#step:10:537
     }
 
@@ -1451,13 +1451,13 @@ public partial class backpack : ccxt.backpack
         {
             topics.Add("account.rfqUpdate");
         }
-        object orders = await this.watchPrivate(topics, new List<object>() {messageHash}, this.omit(query, "stock"));
+        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.watchPrivate(topics, new List<object>() {messageHash}, this.omit(query, "stock")));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit);
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        IList<object> filtered = this.filterBySymbolSinceLimit(this.toArray(orders), symbolResolved, since, limitResolved, true);
+        IList<object> filtered = this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
         if ((this.safeBool(query, "stock", false) == true))
         {
             return ccxt.BaseExchange.ToOrderList(this.filterStockStructures(filtered));

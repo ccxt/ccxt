@@ -650,7 +650,11 @@ public partial class bittrade : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = ((symbols == null)) ? this.symbols : symbols;
+        IList<object> symbolsResolved = symbols;
+        if ((symbolsResolved == null))
+        {
+            symbolsResolved = this.symbols;
+        }
         if ((symbolsResolved == null))
         {
             throw new ExchangeError ((this.id + " markets not loaded")) ;

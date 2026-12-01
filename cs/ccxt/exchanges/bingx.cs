@@ -7345,7 +7345,6 @@ public partial class bingx : Exchange
         Dictionary<string, object> sortedParams = this.keysort(parameters);
         List<object> rawKeys = new List<object>(sortedParams.Keys);
         int rawKeysLength = rawKeys.Count;
-        string? adjustedValue = null;
         string result = "";
         for (int i = 0; i < rawKeysLength; i++)
         {
@@ -7357,12 +7356,12 @@ public partial class bingx : Exchange
             {
                 pair = flag == true ? "true" : "false";
             }
-            if ((value is System.Collections.IList hxList345866 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList345824 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string? arrStr = null;
-                for (int j = 0; j < hxList345866.Count; j++)
+                for (int j = 0; j < hxList345824.Count; j++)
                 {
-                    object arrayElement = (j < hxList345866.Count ? hxList345866[j] : null);
+                    object arrayElement = (j < hxList345824.Count ? hxList345824[j] : null);
                     bool isString = ((arrayElement is string));
                     string? piece = this.safeString(value, j, "");
                     if (isString)
@@ -7377,8 +7376,6 @@ public partial class bingx : Exchange
                         arrStr = ("" + piece);
                     }
                 }
-                adjustedValue = (("[" + arrStr) + "]");
-                value = adjustedValue;
                 pair = (("[" + arrStr) + "]");
             }
             if ((i == 0))

@@ -1067,7 +1067,9 @@ public partial class blofin : ccxt.blofin
             { "op", "unsubscribe" },
             { "args", topics },
         };
-        string? url = this.safeString((this.urlsApiSections.ContainsKey("ws") && marketType != null && this.urlsApiSections["ws"].ContainsKey(marketType) ? this.urlsApiSections["ws"][marketType] : null), "public", "");
+        IDictionary<string, object> wsUrls = this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        IDictionary<string, object> typeUrls = this.safeDict(wsUrls, "swap");
+        string? url = this.safeString(typeUrls, "public", "");
         return await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
 

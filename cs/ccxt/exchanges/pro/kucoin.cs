@@ -1261,15 +1261,15 @@ public partial class kucoin : ccxt.kucoin
             string? symbolResolved = this.safeString(market, "symbol", "");
             string messageHash = ("uta:trades:" + symbolResolved);
             string channel = "trade";
-            object trades = await this.subscribePublicUta<object>(messageHash, channel, symbolResolved, paramsUta);
+            ccxt.pro.ArrayCache trades = await this.subscribePublicUta<ccxt.pro.ArrayCache>(messageHash, channel, symbolResolved, paramsUta);
             IDictionary<string, object> first = this.safeDict(trades, 0);
             string? tradeSymbol = this.safeString(first, "symbol");
             Int64? limitResolved = limit;
             if (this.newUpdates)
             {
-                limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit);
+                limitResolved = trades.getLimit(tradeSymbol, limit);
             }
-            return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+            return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
         }
         return await this.WatchTradesForSymbols(new List<object>() {symbol}, since, limit, paramsUta);
     }
@@ -1318,15 +1318,15 @@ public partial class kucoin : ccxt.kucoin
             string? marketId = this.safeString(marketIds, i, "");
             subscriptionHashes.Add((channelName + marketId));
         }
-        object trades = await this.subscribeMultiple<object>(url, messageHashes, topic, subscriptionHashes, parameters);
+        ccxt.pro.ArrayCache trades = await this.subscribeMultiple<ccxt.pro.ArrayCache>(url, messageHashes, topic, subscriptionHashes, parameters);
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit);
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     /**

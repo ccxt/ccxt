@@ -1840,10 +1840,10 @@ public partial class coinbaseinternational : Exchange
         // }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
+        List<object> summaries = this.safeList(result, "summaries");
         if (!this.isNativeDeribitCredentials())
         {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            List<object> summaries = this.safeList(result, "summaries");
             if ((summaries != null))
             {
                 return ccxt.BaseExchange.ToBalances(this.parseBalanceList(summaries, summaries));
@@ -1851,7 +1851,11 @@ public partial class coinbaseinternational : Exchange
             // a missing summary row has no currency, so the loop skips it
             return ccxt.BaseExchange.ToBalances(this.parseBalanceList(this.safeDict(result, "summaries", new List<object>() {}), new List<object> {this.safeDict(result, "summaries", new Dictionary<string, object>() {})}));
         }
-        return ccxt.BaseExchange.ToBalances(this.parseBalanceList(result, this.safeList(result, "summaries", new List<object>() {result})));
+        if ((summaries != null))
+        {
+            return ccxt.BaseExchange.ToBalances(this.parseBalanceList(result, summaries));
+        }
+        return ccxt.BaseExchange.ToBalances(this.parseBalanceList(result, new List<object>() {result}));
     }
 
     public virtual Dictionary<string, object> parseBalanceList(object response, IList<object> summaries)

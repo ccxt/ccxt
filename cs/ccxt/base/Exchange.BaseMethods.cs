@@ -2418,7 +2418,6 @@ public partial class BaseExchange
         bool parseSymbol = (symbol == null);
         bool parseSide = (side == null);
         bool shouldParseFees = parseFee || parseFees;
-        List<object> fees = this.safeList(orderDict, "fees", new List<object>() {});
         List<object> tradeFeeCopies = new List<object>() {};
         IList<object> trades = new List<object>() {};
         bool isTriggerOrSLTpOrder = (((this.safeString(orderDict, "triggerPrice") != null) || ((this.safeString(orderDict, "stopLossPrice") != null))) || ((this.safeString(orderDict, "takeProfitPrice") != null)));
@@ -2523,21 +2522,21 @@ public partial class BaseExchange
         }
         if (shouldParseFees)
         {
-            fees = this.arrayConcat(fees, tradeFeeCopies);
+            List<object> fees = this.arrayConcat(this.safeList(orderDict, "fees", new List<object>() {}), tradeFeeCopies);
             List<object> reducedFees = fees;
             if (this.reduceFees)
             {
                 reducedFees = this.reduceFeesByCurrency(fees);
             }
-            if ((reducedFees == null))
-            {
-                reducedFees = new List<object>() {};
-            }
             int reducedLength = (reducedFees?.Count ?? 0);
             List<object> numericFees = new List<object>() {};
-            for (int i = 0; i < reducedLength; i++)
+            for (int i = 0; i < (reducedFees?.Count ?? 0); i++)
             {
-                numericFees.Add(this.parseFeeNumeric((reducedFees != null && i < reducedFees.Count ? reducedFees[i] : null)));
+                numericFees.Add(this.parseFeeNumeric(reducedFees[i]));
+                if (parseFee && ((reducedLength == 1)))
+                {
+                    ((IDictionary<string,object>)orderDict)["fee"] = this.parseFeeNumeric(reducedFees[i]);
+                }
             }
             if (!parseFee && ((reducedLength == 0)))
             {
@@ -2546,10 +2545,6 @@ public partial class BaseExchange
             } else
             {
                 ((IDictionary<string,object>)orderDict)["fees"] = numericFees;
-            }
-            if (parseFee && ((reducedLength == 1)))
-            {
-                ((IDictionary<string,object>)orderDict)["fee"] = this.parseFeeNumeric((reducedFees != null && 0 < reducedFees.Count ? reducedFees[0] : null));
             }
         }
         if ((amount == null))
@@ -2756,9 +2751,9 @@ public partial class BaseExchange
             return ccxt.BaseExchange.ToOrderList(new List<object>() {});
         }
         List<object> results = new List<object>() {};
-        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238609))
+        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238530))
         {
-            for (int i = 0; i < hxLen238609.Count; i++)
+            for (int i = 0; i < hxLen238530.Count; i++)
             {
                 ccxt.Order parsed = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}), market); // don't inline this call
                 Dictionary<string, object> order = this.extend(ccxt.BaseExchange.FromOrder(parsed), parameters);
@@ -3945,9 +3940,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285182))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285103))
         {
-            for (int i = 0; i < hxLen285182.Count; i++)
+            for (int i = 0; i < hxLen285103.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -4776,10 +4771,10 @@ public partial class BaseExchange
         return results;
     }
 
-    public virtual object filterOutByArray(object objects, string key, object values = null, bool? indexed = null)
+    public virtual object filterOutByArray(IList<object> objects, string key, object values = null, bool? indexed = null)
     {
         indexed ??= true;
-        IList<object> objectsValue = this.toArray(objects);
+        IList<object> objectsValue = objects;
         // return all of them if no values were passed
         if (((values == null)) || ((values == null)) || ((values is false)) || ((values is "")))
         {
@@ -7063,9 +7058,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen409376))
+        if ((isArray && response is System.Collections.IList hxLen409297))
         {
-            int responseLength = hxLen409376.Count;
+            int responseLength = hxLen409297.Count;
             numEntries = responseLength;
         } else
         {
@@ -7081,9 +7076,9 @@ public partial class BaseExchange
         {
             object dictionary = null;
             string? currencyId = null;
-            if ((isArray && response is System.Collections.IList hxLen409870))
+            if ((isArray && response is System.Collections.IList hxLen409791))
             {
-                dictionary = (i < hxLen409870.Count ? hxLen409870[i] : null);
+                dictionary = (i < hxLen409791.Count ? hxLen409791[i] : null);
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);
@@ -7243,7 +7238,7 @@ public partial class BaseExchange
          * @method
          * @description Typed wrapper for filterByArray that returns a list of positions
          */
-        return this.toArray(this.filterByArray(objects,key, values, false));
+        return this.filterByArray(objects,key, values, false);
     }
 
     public virtual object filterByArrayTickers(object objects, string key, object values = null)

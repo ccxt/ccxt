@@ -421,7 +421,7 @@ public partial class myriad : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         if (id.IndexOf(":", StringComparison.Ordinal) < 0)
         {
-            Dictionary<string, object> rawQuestion = await this.FetchRawQuestionById(id, parameters);
+            IDictionary<string, object> rawQuestion = await this.FetchRawQuestionById(id, parameters);
             Dictionary<string, object> orderBookEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawQuestion));
             this.indexEventOutcomes(orderBookEvent);
             return ccxt.BaseExchange.ToPredictionEvent(orderBookEvent);
@@ -469,7 +469,7 @@ public partial class myriad : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw question object
      */
-    public async virtual Task<Dictionary<string, object>> FetchRawQuestionById(string? id, IDictionary<string, object> parameters = null)
+    public async virtual Task<IDictionary<string, object>> FetchRawQuestionById(string? id, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -502,7 +502,7 @@ public partial class myriad : PredictionExchange
                 string qHandle = this.shortenSlug(qSlug);
                 if (((qId.ToLower() == idLower)) || ((qSlug.ToLower() == idLower)) || ((qTitle.ToLower() == idLower)) || (((qHandle != null)) && ((qHandle.ToLower() == idLower))))
                 {
-                    return ccxt.BaseExchange.ToDict(q);
+                    return q;
                 }
             }
             throw e;
@@ -3413,7 +3413,7 @@ public partial class myriad : PredictionExchange
                 rawMarkets = new List<object>() {rawMarket};
             } else
             {
-                Dictionary<string, object> rawQuestion = await this.FetchRawQuestionById(eventId, rest);
+                IDictionary<string, object> rawQuestion = await this.FetchRawQuestionById(eventId, rest);
                 rawQuestions = new List<object>() {rawQuestion};
             }
         } else

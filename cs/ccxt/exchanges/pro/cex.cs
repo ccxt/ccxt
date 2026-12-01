@@ -927,7 +927,8 @@ public partial class cex : ccxt.cex
             {
                 return ((Dictionary<string, object>)((object)(null)));
             }
-            remaining = this.currencyFromPrecision((market != null && market.ContainsKey("base") ? market["base"] : null), remainsPrecision);
+            string? remainingBase = this.safeString(market, "base", "");
+            remaining = this.currencyFromPrecision(remainingBase, remainsPrecision);
         }
         string? amount = this.safeString(order, "amount");
         if (!isTransaction)
@@ -936,7 +937,8 @@ public partial class cex : ccxt.cex
             {
                 return ((Dictionary<string, object>)((object)(null)));
             }
-            this.currencyFromPrecision((market != null && market.ContainsKey("base") ? market["base"] : null), amount);
+            string? amountBase = this.safeString(market, "base", "");
+            this.currencyFromPrecision(amountBase, amount);
         }
         string? baseId = this.safeString(order, "symbol");
         string? quoteId = this.safeString(order, "symbol2");
@@ -1016,9 +1018,9 @@ public partial class cex : ccxt.cex
         return ((object)precise).ToString();
     }
 
-    public virtual string? currencyFromPrecision(object currency, string? amount)
+    public virtual string? currencyFromPrecision(string currency, string? amount)
     {
-        Int64? scale = this.safeInteger((this.currenciesDict != null && currency != null && this.currenciesDict.ContainsKey((string)currency) ? this.currenciesDict[(string)currency] : null), "precision", 0);
+        Int64? scale = this.safeInteger((this.currenciesDict != null && currency != null && this.currenciesDict.ContainsKey(currency) ? this.currenciesDict[currency] : null), "precision", 0);
         return this.fromPrecision(amount, scale);
     }
 
