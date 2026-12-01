@@ -490,7 +490,6 @@ impl Value {
     pub fn store_array(&mut self, delta: Value) {
         if side_kind(self).is_some() { side_store_array(self, delta); }
     }
-    pub fn append_to_array(&self, _v: Value) {}
 
     // ── conversion to / from serde_json ───────────────────────────────────────
 
@@ -2757,8 +2756,9 @@ mod value_len_tests {
 mod list_alias_parity_tests {
     // Typed list-alias forms (ral-tf / ral-uf printers) against the `Value` forms they replace; each source is built twice.
     use super::*;
-    // the runtime push the boxed form printed, called under a local name (no generated call site)
-    use crate::runtime::append_to_array as boxed_push;
+    fn boxed_push(arr: &mut Value, v: Value) {
+        if let Value::Arr(a) = arr { Arc::make_mut(a).push(v); }
+    }
 
     fn rows() -> Vec<Value> { vec![Value::Int(1), Value::Str("a".into()), Value::Null] }
     fn opt(k: u8) -> Option<List> { match k { 0 => Some(Arc::new(rows())), 1 => Some(Arc::new(Vec::new())), _ => None } }

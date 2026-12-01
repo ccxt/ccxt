@@ -856,6 +856,13 @@ pub fn is_instance(value: &Value, class: &Value) -> bool {
     }
 }
 
+/// Test-only `arr.push(v)` helper for transpiled tests.
+pub fn append_to_array(arr: &mut Value, v: Value) {
+    if let Value::Arr(a) = arr {
+        std::sync::Arc::make_mut(a).push(v);
+    }
+}
+
 pub fn date_now() -> Value {
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

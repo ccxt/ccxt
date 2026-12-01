@@ -280,13 +280,6 @@ pub fn get_arg_dict<T: std::borrow::Borrow<Value>>(args: &[T], idx: usize) -> cr
     match args.get(idx).map(std::borrow::Borrow::borrow) { Some(Value::Dict(m)) => Arc::clone(m), _ => crate::value::Dict::default() }
 }
 
-pub fn append_to_array(arr: &mut Value, v: Value) {
-    if crate::value::try_book_cache_push(arr, &v) { return; }
-    if let Value::Arr(a) = arr {
-        Arc::make_mut(a).push(v);
-    }
-}
-
 /// Recursively deep-extend `base` with `over` (CCXT `deepExtend` semantics):
 /// nested dicts are merged key-by-key rather than wholesale-replaced, and
 /// `over`'s leaves win on conflict. Used by generated init() to merge a pro

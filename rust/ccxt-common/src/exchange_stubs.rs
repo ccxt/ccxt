@@ -1294,20 +1294,20 @@ impl Exchange {
     }
 
     pub fn get_fetch_cache(&self) -> Value {
-        self.fetchHistoryCache.clone()
+        Value::Arr(Arc::clone(&self.fetchHistoryCache))
     }
 
     pub fn add_fetch_cache(&self, data: Value) {
         let me = unsafe { coerce_to_mut_unsafe(self) };
-        // the size is only ever an Int / Float and the cache a list (constructor + apply_config)
         let size = me.fetchHistoryCacheSize.as_f64().unwrap_or(f64::NAN);
         if size <= 0.0 {
             return;
         }
-        while (me.fetchHistoryCache.len() as f64) >= size {
-            if let Value::Arr(a) = &mut me.fetchHistoryCache { Arc::make_mut(a).remove(0); }
+        let list = Arc::make_mut(&mut me.fetchHistoryCache);
+        while (list.len() as f64) >= size {
+            list.remove(0);
         }
-        crate::runtime::append_to_array(&mut me.fetchHistoryCache, data);
+        list.push(data);
     }
 
     // ── WS (pro) stubs ─────────────────────────────────────────────────────

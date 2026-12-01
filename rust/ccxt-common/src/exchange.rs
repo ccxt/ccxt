@@ -464,7 +464,7 @@ pub struct Exchange {
     /// Rolling cache of recent fetch results, capped at
     /// `fetchHistoryCacheSize`. Mirrors `Exchange.ts` `fetchHistoryCache`
     /// / `fetchHistoryCacheSize` (hand-written, above the transpile marker).
-    pub fetchHistoryCache:      Value,
+    pub fetchHistoryCache:      crate::value::List,
     pub fetchHistoryCacheSize:  Value,
 
     // misc
@@ -806,7 +806,7 @@ impl Exchange {
             mock_response_by_url:       Value::Null,
             last_json_response:         Value::Null,
             lastRestRequestTimestamp:   Value::Int(0),
-            fetchHistoryCache:          Value::List(vec![]),
+            fetchHistoryCache:          std::sync::Arc::new(Vec::new()),
             fetchHistoryCacheSize:      Value::Int(0),
 
             paddingMode:                       Value::Null,
