@@ -772,6 +772,37 @@ pub fn get_array_length(v: &Value) -> Value {
 pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
     key.with_key(|k| ccxt::value::KeyRead::read(obj, k))
 }
+/// Test-only element assignment target (`Value`, `Dict`, `Option<Dict>`, `List`).
+pub trait TestAddTarget { fn add_element(&mut self, key: &Value, val: Value); }
+impl TestAddTarget for Value {
+    fn add_element(&mut self, key: &Value, val: Value) {
+        match (self, key) {
+            (Value::Dict(_), Value::Str(_)) => ccxt::set_value(self, key, val),
+            (Value::Dict(m), other) => { std::sync::Arc::make_mut(m).insert(ccxt::runtime::stringify_param(other), val); }
+            (Value::Arr(a), Value::Int(i)) => { let idx = *i as usize; let a = std::sync::Arc::make_mut(a); while a.len() <= idx { a.push(Value::Null); } a[idx] = val; }
+            _ => {}
+        }
+    }
+}
+impl TestAddTarget for ccxt::value::Dict {
+    fn add_element(&mut self, key: &Value, val: Value) {
+        let k = match key { Value::Str(s) => s.to_string(), other => ccxt::runtime::stringify_param(other) };
+        std::sync::Arc::make_mut(self).insert(k, val);
+    }
+}
+impl TestAddTarget for Option<ccxt::value::Dict> {
+    fn add_element(&mut self, key: &Value, val: Value) { if let Some(m) = self { m.add_element(key, val); } }
+}
+impl TestAddTarget for ccxt::value::List {
+    fn add_element(&mut self, key: &Value, val: Value) {
+        if let Value::Int(i) = key { let idx = *i as usize; let a = std::sync::Arc::make_mut(self); while a.len() <= idx { a.push(Value::Null); } a[idx] = val; }
+    }
+}
+/// Test-only dynamic element write.
+pub fn add_element_to_object(obj: &mut impl TestAddTarget, key: impl ccxt::value::ValueKey, val: impl Into<Value>) {
+    let val = val.into();
+    key.with_key(|k| obj.add_element(k, val));
+}
 pub fn object_values(v: &Value) -> Value {
     match v {
         Value::Dict(m) => Value::Array(

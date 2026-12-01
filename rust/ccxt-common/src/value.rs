@@ -361,8 +361,7 @@ impl Value {
             // (the JS reference write) persists through to the store — see
             // try_cache_hashmap_write.
             if let Some(id) = cache_id_of(self) {
-                let hm = with_cache_cell(id, |m| m.get("hashmap").cloned().unwrap_or(Value::Null));
-                return tag_cache_hashmap_buckets(hm, id);
+                return with_cache_cell(id, |m| m.get("hashmap").cloned().unwrap_or(Value::Null));
             }
             if let Some(v) = d.get("hashmap") { return v.clone(); }
         }
@@ -469,9 +468,12 @@ impl Value {
             }
             let mut ex = crate::exchange::BaseCore::new(self.snapshot_as_exchange());
             let result = ex.set_markets(markets, &[]);
-            crate::runtime::add_element_to_object(self, &Value::Str("markets".into()), Value::from(&ex.markets));
-            crate::runtime::add_element_to_object(self, &Value::Str("markets_by_id".into()), Value::from(&ex.markets_by_id));
-            crate::runtime::add_element_to_object(self, &Value::Str("symbols".into()), Value::Arr(ex.symbols.clone()));
+            if let Value::Dict(m) = self {
+                let map = Arc::make_mut(m);
+                map.insert("markets".to_string(), Value::from(&ex.markets));
+                map.insert("markets_by_id".to_string(), Value::from(&ex.markets_by_id));
+                map.insert("symbols".to_string(), Value::Arr(ex.symbols.clone()));
+            }
             return result;
         }
         #[cfg(not(feature = "engine"))]
@@ -1232,47 +1234,12 @@ fn cache_str_field(item: &Value, key: &str) -> Option<String> {
 }
 
 /// Tag every symbol bucket of a cache hashmap copy with a `__cache_backref`
-/// = [cache_id, symbol] so a later `bucket[id] = order` write can be routed
-/// back into the shared WS state store (see `try_cache_hashmap_write`). Mirrors
-/// the JS reference semantics where `cache.hashmap[symbol]` is the live row.
-fn tag_cache_hashmap_buckets(hm: Value, id: i64) -> Value {
-    if let Value::Dict(d) = &hm {
-        let mut out: HashMap<String, Value> = HashMap::new();
-        for (sym, bucket) in d.iter() {
-            if let Value::Dict(bd) = bucket {
-                let mut nb: HashMap<String, Value> = (**bd).clone();
-                nb.insert(
-                    "__cache_backref".to_string(),
-                    Value::Arr(std::sync::Arc::new(vec![Value::Int(id), Value::Str(sym.clone().into())])),
-                );
-                out.insert(sym.clone(), Value::Dict(std::sync::Arc::new(nb)));
-            } else {
-                out.insert(sym.clone(), bucket.clone());
-            }
-        }
-        return Value::Dict(std::sync::Arc::new(out));
-    }
-    hm
-}
-
-/// When a transpiled `bucket[key] = item` write lands on a cache-hashmap bucket
-/// tagged by `tag_cache_hashmap_buckets`, persist `item` into the shared
-/// store: update `hashmap[symbol][key]` and the matching `_data` row.
-/// This is how cross-handler mutations of a cached order (fee/trades
-/// accumulation in handleMyTrade, later read by handleOrder) survive Rust's
-/// copy-on-write `Value` semantics. Returns true if a write-through happened.
-pub(crate) fn try_cache_hashmap_write(bucket: &HashMap<String, Value>, key: &str, item: &Value) -> bool {
-    let (id, sym) = match bucket.get("__cache_backref") {
-        Some(Value::Arr(a)) => match (a.first(), a.get(1)) {
-            (Some(Value::Int(id)), Some(Value::Str(s))) => (*id, s.to_string()),
-            _ => return false,
-        },
-        _ => return false,
-    };
+/// Persist `cache.hashmap[sym][key] = item` into the shared store and update the matching `_data` row.
+pub(crate) fn cache_hashmap_put(cache: &Value, sym: &str, key: &str, item: Value) {
+    let Some(id) = cache_id_of(cache) else { return; };
+    let sym = sym.to_string();
     let key = key.to_string();
-    let item = item.clone();
     with_cache_cell(id, move |m| {
-        // hashmap[sym][key] = item
         {
             let hm = cache_dict_field_mut(m, "hashmap");
             let b = hm.entry(sym.clone()).or_insert_with(|| Value::Map(HashMap::new()));
@@ -1280,7 +1247,6 @@ pub(crate) fn try_cache_hashmap_write(bucket: &HashMap<String, Value>, key: &str
                 Arc::make_mut(bd).insert(key.clone(), item.clone());
             }
         }
-        // update the matching _data row (matched by symbol + id/side == key)
         let data = cache_data_mut(m);
         for x in data.iter_mut() {
             if cache_str_field(x, "symbol").as_deref() == Some(sym.as_str())
@@ -1292,7 +1258,6 @@ pub(crate) fn try_cache_hashmap_write(bucket: &HashMap<String, Value>, key: &str
             }
         }
     });
-    true
 }
 
 pub(crate) fn cache_kind_of(v: &Value) -> bool { cache_kind(v).is_some() }
@@ -2066,6 +2031,19 @@ pub(crate) fn try_ws_sub_field_write(m: &HashMap<String, Value>, key: &str, val:
     false
 }
 
+/// Persist `sub[key] = val` on a tagged subscription dict to the live WS client and update `sub`.
+pub(crate) fn ws_sub_field_insert(sub: &mut Value, key: &Value, val: Value) {
+    if let Value::Dict(m) = sub {
+        match key {
+            Value::Str(k) => {
+                try_ws_sub_field_write(m, k, &val);
+                Arc::make_mut(m).insert(k.to_string(), val);
+            }
+            other => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
+        }
+    }
+}
+
 /// If `m` is a tagged live-subscriptions snapshot, apply `delete
 /// client.subscriptions[key]` to the live WS client and return true.
 pub(crate) fn try_ws_subs_remove(m: &HashMap<String, Value>, key: &str) -> bool {
@@ -2590,7 +2568,9 @@ impl Value {
         if let Value::Dict(m) = &*self {
             if try_book_meta_write(m, k, &v) { return; }
         }
-        crate::runtime::add_element_to_object(self, &Value::Str(k.to_string().into()), v);
+        if let Value::Dict(m) = self {
+            Arc::make_mut(m).insert(k.to_string(), v);
+        }
     }
 
     /// `book['bids'|'asks'|'nonce'|...]` read on an order-book-typed local: the same
@@ -2826,7 +2806,7 @@ mod self_write_read_parity_tests {
     // ral-wf: the native read of a literal map at a proven-string key (`m.get(k).cloned()`) against the runtime read.
     use super::*;
     use super::get_value_boxed as boxed_read;
-    use crate::runtime::add_element_to_object as boxed_write;
+    use super::set_value as boxed_write;
 
     fn literal() -> HashMap<String, Value> {
         let mut m = HashMap::new();
@@ -2908,7 +2888,7 @@ mod typed_counter_write_back_tests {
     // ral-zf: an `i64` loop counter keys the bind and the ccxt write-back as `&Value::Int(i)`; the `Value` counter held
     // that same `Int`. Same helpers, same key: identical for in-range, out-of-range and negative indexes.
     use super::*;
-    use crate::runtime::add_element_to_object as boxed_write;
+    use super::set_value as boxed_write;
 
     fn rows() -> Value {
         let mut m = HashMap::new();
@@ -2942,7 +2922,8 @@ mod nested_slot_insert_tests {
     // `add_element_to_object(get_value_mut(&mut p, "params"), "k", v)`. Same map for a missing inner key, a `Null`
     // inner, a wrong-kind inner and a map inner.
     use super::*;
-    use crate::runtime::{add_element_to_object as boxed_write, get_value_mut as boxed_hop};
+    use super::set_value as boxed_write;
+    use crate::runtime::get_value_mut as boxed_hop;
 
     fn slot(inner: Option<Value>) -> Dict {
         let mut m = HashMap::new();

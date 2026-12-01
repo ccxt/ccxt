@@ -1198,8 +1198,7 @@ impl ClientHandle {
         }
     }
 
-    /// `client.subscriptions[key] = val`: writes the live client and the
-    /// handle's snapshot (what `add_element_to_object(&mut subscriptions, ..)` did).
+    /// `client.subscriptions[key] = val`: writes the live client and the handle's snapshot.
     /// ral-51s: the key is `impl ValueKey` (a boxed `&Value`, or a typed `&str` / `Option<&str>` boxed to the same key).
     pub fn add_subscription(&mut self, key: impl crate::value::ValueKey, val: Value) {
         key.with_key(|key| match (&mut self.subscriptions, key) {
@@ -1216,6 +1215,10 @@ impl ClientHandle {
             (Value::Dict(m), other) => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
             _ => {}
         })
+    }
+    /// `sub[key] = val` on a subscription dict read from `client.subscriptions`: persists to the live client and updates `sub`.
+    pub fn set_subscription_field(&self, sub: &mut Value, key: impl crate::value::ValueKey, val: Value) {
+        key.with_key(|k| crate::value::ws_sub_field_insert(sub, k, val));
     }
     /// `client.subscriptions|futures` as the live registry serves it now (what `get_value(&client, ..)` reads),
     /// so a key test after another writer touched the client sees that write; the snapshot without a url.

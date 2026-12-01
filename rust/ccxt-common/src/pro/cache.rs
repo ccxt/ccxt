@@ -68,8 +68,12 @@ impl Cache {
     pub fn append(&mut self, item: impl Into<Value>) { self.0.append(item) }
     pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { self.0.get_limit(symbol, limit) }
     pub fn clear(&mut self) { self.0.clear() }
-    /// The bucket index snapshot: always a map (symbol buckets keep their write-back tag).
+    /// The bucket index snapshot: always a map.
     pub fn hashmap(&self) -> crate::value::Dict { if let Value::Dict(m) = self.0.hashmap() { m } else { Default::default() } }
+    /// `cache.hashmap[symbol][key] = item`: persist an updated row back into the shared cache store.
+    pub fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>) {
+        if let (Some(sym), Some(k)) = (symbol, key) { crate::value::cache_hashmap_put(&self.0, sym, k, item.into()); }
+    }
     /// `cache.length`: the rolling buffer's size (`Value::len` unwraps the marker).
     pub fn size(&self) -> i64 { self.0.len() as i64 }
     /// `cache[i]`: the i-th row of the rolling buffer; a negative or out-of-range index reads `Null`.
@@ -110,6 +114,7 @@ pub trait CacheSlot {
     fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64>;
     fn clear(&mut self);
     fn hashmap(&self) -> crate::value::Dict;
+    fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>);
     fn size(&self) -> i64;
     fn row(&self, i: i64) -> Value;
 }
@@ -121,6 +126,7 @@ impl CacheSlot for Option<Cache> {
     }
     fn clear(&mut self) { if let Some(c) = self { c.clear() } }
     fn hashmap(&self) -> crate::value::Dict { self.as_ref().map(Cache::hashmap).unwrap_or_default() }
+    fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>) { if let Some(c) = self { c.put_hashmap(symbol, key, item) } }
     /// An absent cache has length 0, as `get_array_length(&Value::Null)` did.
     fn size(&self) -> i64 { self.as_ref().map_or(0, Cache::size) }
     /// An absent cache has no rows.
