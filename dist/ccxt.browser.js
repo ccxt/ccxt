@@ -182138,7 +182138,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             }
             this.currencies = this.mapToSafeMap(this.deepExtend(this.currencies, this.indexBy(this.sortBy(resultingCurrencies, 'code'), 'code')));
         }
-        this.currencies_by_id = this.indexBySafe(this.currencies, 'id');
+        this.currencies_by_id = this.indexBy(this.currencies, 'id');
         const currenciesSortedByCode = this.keysort(this.currencies);
         this.codes = Object.keys(currenciesSortedByCode);
         if (this.markets === undefined) {
@@ -187109,7 +187109,6 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         _define_property(this, "clone", clone);
         _define_property(this, "unique", unique);
         _define_property(this, "indexBy", indexBy);
-        _define_property(this, "indexBySafe", indexBy);
         _define_property(this, "roundTimeframe", roundTimeframe);
         _define_property(this, "sortBy", sortBy);
         _define_property(this, "sortBy2", sortBy2);

@@ -223,7 +223,6 @@ export declare class BaseExchange {
     clone: typeof functions.clone;
     unique: typeof functions.unique;
     indexBy: typeof functions.indexBy;
-    indexBySafe: typeof functions.indexBy;
     roundTimeframe: typeof functions.roundTimeframe;
     sortBy: typeof functions.sortBy;
     sortBy2: typeof functions.sortBy2;
