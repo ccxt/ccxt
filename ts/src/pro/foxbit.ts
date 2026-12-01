@@ -267,7 +267,7 @@ export default class foxbit extends foxbitRest {
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.foxbit.com.br/ws/v3/#tag/orderbook
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] not used by foxbit watchOrderBook, the snapshot carries the top 300 levels of each side and the updates keep them
+     * @param {int} [limit] not used by foxbit watchOrderBook, the book keeps the snapshot levels and the updates at any depth, so levels below the snapshot depth may be incomplete
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.interval] the update interval of the orderbook channel in milliseconds, one of 100, 250, 500 or 1000, default is 100
      * @returns {object} an [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
@@ -609,7 +609,7 @@ export default class foxbit extends foxbitRest {
     /**
      * @method
      * @name foxbit#watchBalance
-     * @description watch balance and get the amount of funds available for trading or funds locked in orders
+     * @description watch balance and get the amount of funds available for trading or funds locked in orders, each update carries one currency, so the first call returns the REST balance unless options.watchBalance.fetchBalanceSnapshot is false, or unless options.watchBalance.awaitBalanceSnapshot is false and an update arrives first, then holding only the currencies updated so far
      * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
@@ -629,6 +629,15 @@ export default class foxbit extends foxbitRest {
         return await this.watchPrivate ('BALANCE', 'balance', params);
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#loadBalanceSnapshot
+     * @description fetches the REST balance for the private connection and merges the updates received meanwhile over it
+     * @param {object} client the private websocket client
+     * @param {int} snapshotId the id of the balance subscription that asked for it, an answer of a previous one is discarded
+     * @returns {undefined}
+     */
     async loadBalanceSnapshot (client: Client, snapshotId: Int) {
         let response = undefined;
         try {
@@ -680,7 +689,7 @@ export default class foxbit extends foxbitRest {
     /**
      * @method
      * @name foxbit#watchOrders
-     * @description watches information on multiple orders made by the user
+     * @description watches information on multiple orders made by the user, an order rejected before it was saved carries no id and is not returned
      * @see https://docs.foxbit.com.br/ws/v3/#tag/accountEvents
      * @param {string} [symbol] unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
