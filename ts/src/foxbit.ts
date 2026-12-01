@@ -1898,7 +1898,7 @@ export default class foxbit extends Exchange {
             'lastTradeTimestamp': undefined,
             'status': this.parseOrderStatus (this.safeString (order, 'state')),
             'symbol': this.safeString (marketResolved, 'symbol'),
-            'type': this.safeString (order, 'type'),
+            'type': this.safeStringLower (order, 'type'),
             'timeInForce': this.safeString (order, 'time_in_force'),
             'postOnly': this.safeBool (order, 'post_only'),
             'reduceOnly': undefined,
