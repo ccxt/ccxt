@@ -233,33 +233,6 @@ func ExtendMap(aa any, bb ...any) map[string]any {
 	return outDict
 }
 
-// DeepExtend2 always returns the merged dict (a non-map obj panics on the assertion below, so no
-// other type can escape), hence the concrete map[string]any return instead of `any`.
-func (this *BaseExchange) DeepExtend2(objs ...any) map[string]any {
-	outDict := make(map[string]any)
-	for _, obj := range objs {
-		if derefScalar(obj) == nil {
-			obj = make(map[string]any)
-		}
-		if reflect.TypeOf(obj).Kind() == reflect.Map {
-			for key, value := range obj.(map[string]any) {
-				if derefScalar(value) != nil && reflect.TypeOf(value).Kind() == reflect.Map {
-					if _, exists := outDict[key]; exists {
-						outDict[key] = this.DeepExtend2(outDict[key], value)
-					} else {
-						outDict[key] = this.DeepExtend2(value)
-					}
-				} else {
-					outDict[key] = value
-				}
-			}
-		} else {
-			outDict = obj.(map[string]any)
-		}
-	}
-	return outDict
-}
-
 func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 	var outObj any
 
