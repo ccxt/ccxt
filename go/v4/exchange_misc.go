@@ -186,3 +186,15 @@ func (this *BaseExchange) RoundTimeframe(timeframe any, timestamp any, direction
 
 	return roundedTs
 }
+
+func (this *BaseExchange) CreateOHLCVObject(symbol any, timeframe any, data any) any {
+	res := map[string]any{}
+	inner := map[string]any{}
+	if tf, ok := derefScalar(timeframe).(string); ok {
+		inner[tf] = derefScalar(data)
+	}
+	if sym, ok := derefScalar(symbol).(string); ok {
+		res[sym] = inner
+	}
+	return res
+}

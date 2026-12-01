@@ -1412,15 +1412,17 @@ export default class opinion extends Exchange {
         const response = await this.opinionPrivateGetUserBalance (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
         const rawBalances: Dict[] = this.safeList (result, 'balances', []);
+        const enrichedBalances: Dict[] = [];
         const rawBalancesLength = rawBalances.length;
         for (let i = 0; i < rawBalancesLength; i++) {
             const rawBalance: Dict = this.extend ({}, rawBalances[i]);
             const quoteTokenAddress = this.safeString (rawBalance, 'quoteToken');
             const quoteToken = await this.loadQuoteToken (quoteTokenAddress);
             rawBalance['symbol'] = this.safeString (quoteToken, 'symbol', 'USDT');
-            rawBalances[i] = rawBalance;
+            enrichedBalances.push (rawBalance);
         }
-        return this.parseBalance (response);
+        const enrichedResult: Dict = this.extend (result, { 'balances': enrichedBalances });
+        return this.parseBalance (this.extend (response, { 'result': enrichedResult }));
     }
 
     /**

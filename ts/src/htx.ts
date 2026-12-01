@@ -7721,7 +7721,7 @@ export default class htx extends Exchange {
                     const options = this.safeDict (this.options, 'broker', {});
                     const id = this.safeString (options, 'id', 'AA03022abc');
                     if (!isArrayParams) {
-                        if ((pathString.indexOf ('cancel') < 0) && pathString.endsWith ('order')) {
+                        if ((pathString.indexOf ('cancel') < 0) && (pathString.indexOf ('batch') < 0) && pathString.endsWith ('order')) {
                             // swap order placement
                             const channelCode = this.safeString (query, 'channel_code');
                             if (channelCode === undefined) {

@@ -2717,7 +2717,7 @@ export default class coinbase extends Exchange {
                 const lastInfo = this.safeDict (last, 'info', {});
                 lastInfo['next_starting_after'] = cursor;
                 last['info'] = lastInfo;
-                ledger[lastIndex] = last;
+                ledger[lastIndex] = last as LedgerEntry;
             }
         }
         return this.toArray (ledger);

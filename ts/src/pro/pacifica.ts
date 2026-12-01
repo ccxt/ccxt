@@ -112,7 +112,9 @@ export default class pacifica extends pacificaRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ request, operationType ] = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const request = this.safeDict (orderRequest, 0, {});
+        const operationType = this.safeString (orderRequest, 1, '');
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey: string = 'api';
         if (isTestnet) {
@@ -1553,14 +1555,14 @@ export default class pacifica extends pacificaRest {
         return this.parseToInt (ts + randomPart);
     }
 
-    wrapAsPostAction (operationType: Str, request: Dict): Dict {
-        if (operationType === undefined) {
+    wrapAsPostAction (operationType: string, request: Dict): Dict {
+        if (operationType === '') {
             throw new ArgumentsRequired (this.id + 'postAction() requires a "operationType" argument!');
         }
         // the venue requires a full uuid v4 request id
         const requestId = this.uuid ();
         const postParams: Dict = {};
-        postParams[operationType] = request;
+        postParams[operationType] = this.extend ({}, request);
         const payload: Dict = {
             'id': requestId,
             'params': postParams,

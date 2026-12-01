@@ -5706,7 +5706,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
         + ' createConvertTrade' ],
     [ [0,1], 'createLimitOrder createLimitOrderWs createMarketOrder createMarketOrderWs createMarketOrderWithCost createMarketOrderWithCostWs'
         + ' createStopLimitOrder createStopLimitOrderWs createStopMarketOrder createStopMarketOrderWs createTwapOrder editLimitBuyOrder'
-        + ' editLimitSellOrder repayIsolatedMargin borrowIsolatedMargin fetchConvertQuote createOHLCVObject' ],
+        + ' editLimitSellOrder repayIsolatedMargin borrowIsolatedMargin fetchConvertQuote' ],
     [ [0,2], 'checkRequiredArgument withdraw withdrawWs deposit' ],
     [ [1], 'handleTextMessage ethRpc signEvmTransaction mergeBalanceAccount findMessageHashes' ],
     [ [0,1,2,3], 'editOrderWithClientOrderId editOrderWs editOrder' ],
@@ -5715,7 +5715,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [0,2,3], 'transfer' ],
     [ [0], 'selectNetworkKeyFromNetworks' ],
     [ [1], 'featuresMapper' ],
-    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
+    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome wrapAsPostAction' ],
     [ [1], 'addKeyInArrayItems' ],
 ]);
 const RF_GO_6_B_NATIVE_STORE_FIELDS: { [tsName: string]: any } = {
@@ -7753,8 +7753,10 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         valueOut = value; // a recovered panic payload is an error value or a string, never a scalar pointer
     } else if ((valueOut === undefined) && !nilReceiverGuard && (keyOut !== undefined) && /^\w+\[\w+\]$/.test (value)) {
         const slotM = /^(\w+)\[(\w+)\]$/.exec (value);
-        if ((slotM !== null) && (typeAt (slotM[1], k) === 'map[string]any') && (typeAt (slotM[2], k) === 'string')) {
-            valueOut = (head[0].includes ('ccxt.') ? 'ccxt.DerefScalar(' : 'DerefScalar(') + value + ')';
+        const srcDecl = (slotM !== null) ? declOf (slotM[1]) : undefined;
+        if ((slotM !== null) && (typeAt (slotM[1], k) === 'map[string]any') && (typeAt (slotM[2], k) === 'string')
+            && (srcDecl !== undefined) && (typeof srcDecl.line === 'string') && /this\.(?:ParseWsBalance|ParseBalance|SafeBalance)\(/.test (srcDecl.line)) {
+            valueOut = value;
         }
     }
     if ((valueOut === undefined) && (lastLine === k) && (goDerefPointerValue (lines, value, valueMasked, typeAt (value, k)) !== undefined)) {
@@ -10397,7 +10399,7 @@ class NewTranspiler {
                     "deribit.watchMultipleWrapper": [ 1 ], "waitForTransactionReceipt": [ 1 ],
                     "outcome": [ 0 ], "hasOutcome": [ 0 ], "safeOutcome": [ 0 ], "safeOutcomeSymbol": [ 0 ], "amountToPredictionPrecision": [ 0 ], "priceToPredictionPrecision": [ 0 ], "costToPredictionPrecision": [ 0 ],
                     "currency": [ 0 ],
-                    "htx.subscribePrivate": [ 2, 3 ], "htx.getOrderChannelAndMessageHash": [ 0, 1 ], "htx.getUrlByMarketType": [ 0 ], "alpaca.authenticate": [ 0 ], "paradex.expirePendingUnsubscribe": [ 2 ], "pacifica.wrapAsPostAction": [ 0 ] },
+                    "htx.subscribePrivate": [ 2, 3 ], "htx.getOrderChannelAndMessageHash": [ 0, 1 ], "htx.getUrlByMarketType": [ 0 ], "alpaca.authenticate": [ 0 ], "paradex.expirePendingUnsubscribe": [ 2 ] },
                 // Prediction-tier only required string/float64 params (separate from BaseExchange)
                 "predictionUnifiedStringParams": { "watchTrades": [ 0 ] },
                 "predictionUnifiedFloat64Params": { "createOrder": [ 3 ] },
@@ -11139,7 +11141,7 @@ ${constStatements.join('\n')}
             // hand-written in go/v4 (exchange_safe.go *float64 SafeNumber*, exchange_market_type.go
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
-                'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
+                'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds', 'CreateOHLCVObject' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
             // forceString is hand-written in exchange_number.go with its *string answer: drop the copy
             [/func\s+\(this \*BaseExchange\)\s+ForceString\([^{]*\{[\s\S]*?\n\}\n/g, ''],
             // safeStringList is hand-written in exchange_safe.go with its []string answer: drop the copy
