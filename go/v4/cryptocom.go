@@ -4684,7 +4684,7 @@ func (this *Cryptocom) ParamsToString(object any, level int64) string {
 				if itemString != "" {
 					returnString += itemString
 				} else {
-					returnString += this.ParamsToString(GetValue(value, j), depth+1)
+					returnString += this.ParamsToString(valueList[j], depth+1)
 				}
 			}
 		} else {

@@ -780,7 +780,11 @@ func (this *Opinion) ParseEvent(rawEvent map[string]any) map[string]any {
 		end = this.SafeTimestamp(rawEvent, "cutoffAt")
 	}
 	var created *int64 = this.SafeTimestamp(rawEvent, "createdAt")
-	var labels []any = this.SafeListSlice(rawEvent, "labels", []any{})
+	var labels []any
+	labels, _ = rawEvent["labels"].([]any)
+	if labels == nil {
+		labels = []any{}
+	}
 	return this.Extend(map[string]any{
 		"id":              eventId,
 		"event":           eventHandle,

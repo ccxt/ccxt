@@ -1392,7 +1392,10 @@ func (this *Coinbaseinternational) HandleTicker(client ccxt.ClientInterface, mes
 	}
 	var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(data))
 	var channel *string = this.SafeString(params, "channel")
-	var symbol *string = ccxt.SafeStringPtr(ticker["symbol"])
+	var symbol *string = nil
+	if s, ok := ticker["symbol"].(string); ok {
+		symbol = &s
+	}
 	if symbol != nil {
 		this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
 	}

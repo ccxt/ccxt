@@ -1211,7 +1211,10 @@ func (this *Cryptocom) HandleOHLCV(client ccxt.ClientInterface, message map[stri
 	var messageHash *string = this.SafeString(message, "subscription")
 	var marketId *string = this.SafeString(message, "instrument_name")
 	var market map[string]any = this.SafeMarket(marketId)
-	var symbol *string = ccxt.SafeStringPtr(market["symbol"])
+	var symbol *string = nil
+	if s, ok := market["symbol"].(string); ok {
+		symbol = &s
+	}
 	var interval *string = this.SafeString(message, "interval")
 	var timeframe *string = this.FindTimeframe(interval)
 	if symbol != nil && this.Ohlcvs[*symbol] == nil {

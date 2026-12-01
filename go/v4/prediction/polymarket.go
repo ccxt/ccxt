@@ -2306,7 +2306,11 @@ func (this *Polymarket) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	if responseList, isArr := response.([]any); isArr {
 		rawTrades = responseList
 	} else {
-		rawTrades = ccxt.ArrayTyped(this.SafeList(response, "data", []any{}))
+		responseDict, _ := response.(map[string]any)
+		rawTrades, _ = responseDict["data"].([]any)
+		if rawTrades == nil {
+			rawTrades = []any{}
+		}
 	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.ParsePredictionTrades(rawTrades, outcomeObj, since, limit))}
@@ -3984,9 +3988,9 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 	// an empty params container must not become a body: in PHP an empty array is
 	// indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
 	var isArrayBody bool = false
-	if _, isArr := params.([]any); isArr {
-		var paramsList any = params
-		var paramsListLength int = ccxt.GetArrayLength(paramsList)
+	if paramsRows, isArr := params.([]any); isArr {
+		var paramsList []any = paramsRows
+		var paramsListLength int = len(paramsList)
 		isArrayBody = (paramsListLength > 0)
 	}
 	var query map[string]any = map[string]any{}

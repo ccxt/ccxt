@@ -445,7 +445,7 @@ func (this *Gemini) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var changes, _ = message["changes"].([]any)
-	var timeframe *string = this.FindTimeframe(timeframeId)
+	var timeframe *string = this.FindTimeframe(&timeframeId)
 	if _, ok := this.Ohlcvs[*symbol]; !ok {
 		if symbol != nil {
 			this.Ohlcvs[*symbol] = map[string]any{}
@@ -676,7 +676,7 @@ func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawB
 	//
 	var firstBidAsk map[string]any = nil
 	if 0 >= 0 && 0 < len(rawBidAskChanges) {
-		firstBidAsk = ccxt.MapTyped(rawBidAskChanges[0])
+		firstBidAsk, _ = rawBidAskChanges[0].(map[string]any)
 	}
 	var marketId string = strings.ToLower(*this.SafeString(firstBidAsk, "symbol", ""))
 	var market map[string]any = this.SafeMarket(marketId)
@@ -798,7 +798,7 @@ func (this *Gemini) HandleOrderBookForMultidata(client ccxt.ClientInterface, raw
 	//
 	var firstChange map[string]any = nil
 	if 0 >= 0 && 0 < len(rawOrderBookChanges) {
-		firstChange = ccxt.MapTyped(rawOrderBookChanges[0])
+		firstChange, _ = rawOrderBookChanges[0].(map[string]any)
 	}
 	var marketId string = strings.ToLower(*this.SafeString(firstChange, "symbol", ""))
 	var market map[string]any = this.SafeMarket(marketId)

@@ -1764,12 +1764,10 @@ func (this *Myriad) SignCancelAll(message map[string]any, networkId string) stri
  * @returns {object} the typed-data message
  */
 func (this *Myriad) ClobOrderMessage(rawOrder map[string]any) map[string]any {
-	var signer any
-	if derefPtr := this.SafeString2(rawOrder, "trader", "user"); derefPtr != nil {
-		signer = *derefPtr
-	}
+	var signer *string = this.SafeString2(rawOrder, "trader", "user")
 	if this.PrivateKey != "" {
-		signer = this.EthGetAddressFromPrivateKey(this.PrivateKey)
+		ethGetAddressFromPrivateKeyText := this.EthGetAddressFromPrivateKey(this.PrivateKey)
+		signer = &ethGetAddressFromPrivateKeyText
 	} else {
 		signer = this.WalletAddressOrUndefined()
 	}
@@ -4026,7 +4024,7 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 		var response map[string]any = this.SafeDictMap(responses, i, map[string]any{})
 		var grouped, _ = outcomesByMarket[key].([]any)
 		for j := 0; j < len(grouped); j++ {
-			var outcomeObj any = ccxt.GetValue(grouped, j)
+			var outcomeObj any = grouped[j]
 			var ticker map[string]any = this.ParsePredictionTicker(response, outcomeObj)
 			var symbolKey *string = this.SafeString(ticker, "outcome")
 			if symbolKey != nil {
@@ -4218,8 +4216,14 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 			panic(r.Err)
 		}
 		responses := r.Value
-		rawMarkets = ccxt.ArrayTyped(this.SafeList(responses, 0, []any{}))
-		rawQuestions = ccxt.ArrayTyped(this.SafeList(responses, 1, []any{}))
+		rawMarkets, _ = responses[0].([]any)
+		if rawMarkets == nil {
+			rawMarkets = []any{}
+		}
+		rawQuestions, _ = responses[1].([]any)
+		if rawQuestions == nil {
+			rawQuestions = []any{}
+		}
 	} else if eventId != nil {
 		if strings.Index(*eventId, ":") > -1 {
 
@@ -4255,8 +4259,14 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 				panic(r3.Err)
 			}
 			var listResponses []any = r3.Value
-			rawMarkets = ccxt.ArrayTyped(this.SafeList(listResponses, 0, []any{}))
-			rawQuestions = ccxt.ArrayTyped(this.SafeList(listResponses, 1, []any{}))
+			rawMarkets, _ = listResponses[0].([]any)
+			if rawMarkets == nil {
+				rawMarkets = []any{}
+			}
+			rawQuestions, _ = listResponses[1].([]any)
+			if rawQuestions == nil {
+				rawQuestions = []any{}
+			}
 		} else {
 			var tagQueries []string = []string{}
 			for i := 0; i < requestedTagsLength; i++ {
@@ -4272,8 +4282,14 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 				panic(r4.Err)
 			}
 			responses := r4.Value
-			rawMarkets = ccxt.ArrayTyped(this.SafeList(responses, 0, []any{}))
-			rawQuestions = ccxt.ArrayTyped(this.SafeList(responses, 1, []any{}))
+			rawMarkets, _ = responses[0].([]any)
+			if rawMarkets == nil {
+				rawMarkets = []any{}
+			}
+			rawQuestions, _ = responses[1].([]any)
+			if rawQuestions == nil {
+				rawQuestions = []any{}
+			}
 		}
 	}
 	if this.Markets == nil {
@@ -4867,13 +4883,15 @@ func (this *Myriad) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true))}
 	return nil
 }
-func (this *Myriad) WalletAddressOrUndefined() any {
+func (this *Myriad) WalletAddressOrUndefined() *string {
 	// like walletAddressFromKeys but returns undefined instead of throwing when no wallet is configured
 	if this.WalletAddress != "" {
-		return strings.ToLower(this.WalletAddress)
+		retStrVal := strings.ToLower(this.WalletAddress)
+		return &retStrVal
 	}
 	if this.PrivateKey != "" {
-		return strings.ToLower(this.EthGetAddressFromPrivateKey(this.PrivateKey))
+		retStrVal := strings.ToLower(this.EthGetAddressFromPrivateKey(this.PrivateKey))
+		return &retStrVal
 	}
 	return nil
 }
@@ -4925,11 +4943,11 @@ func (this *Myriad) HandleTrades(client ccxt.ClientInterface, data map[string]an
 	stored.Append(trade)
 	client.Resolve(stored, "trades::"+*sym)
 	// also surface the wallet's own fills (taker or maker leg) with their real execution prices
-	var myWallet any = this.WalletAddressOrUndefined()
+	var myWallet *string = this.WalletAddressOrUndefined()
 	if myWallet != nil {
 		var myLegs []any = []any{}
 		var takerTrader *string = this.SafeStringLower(taker, "trader")
-		if ccxt.IsEqual(takerTrader, myWallet) {
+		if takerTrader == myWallet || (takerTrader != nil && myWallet != nil && *takerTrader == *myWallet) {
 			myLegs = append(myLegs, trade)
 		}
 		var makers []map[string]any = this.SafeListMapsTyped(data, "makers")
@@ -4937,7 +4955,7 @@ func (this *Myriad) HandleTrades(client ccxt.ClientInterface, data map[string]an
 		for i := 0; i < makersLength; i++ {
 			var maker map[string]any = makers[i]
 			var makerTrader *string = this.SafeStringLower(maker, "trader")
-			if ccxt.IsEqual(makerTrader, myWallet) {
+			if makerTrader == myWallet || (makerTrader != nil && myWallet != nil && *makerTrader == *myWallet) {
 				var makerSym *string = this.MarketOutcomeToSymbol(networkId, marketId, this.SafeString(maker, "outcome"))
 				var makerMarket map[string]any = this.SafeMarket(makerSym)
 				var makerOutcomeObj map[string]any = this.SafeOutcome(makerSym)

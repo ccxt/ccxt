@@ -620,16 +620,16 @@ func (this *Limitless) ParseMarket(raw any) map[string]any {
 		// languages (Go randomizes map iteration), so map the leg to its canonical index by
 		// label rather than by loop position — otherwise Go/Java flag the wrong winner
 		var labelLower string = strings.ToLower(outcomeLabel)
-		var legIndex any = i
-		if labelLower == "yes" {
-			legIndex = 0
-		} else if labelLower == "no" {
+		var legIndex int = 0
+		if labelLower == "no" {
 			legIndex = 1
+		} else if labelLower != "yes" {
+			legIndex = i
 		}
 		var winnerRaw any = nil
 		var settleFractionRaw any = nil
 		if marketResolved {
-			winnerRaw = (ccxt.IsEqual(legIndex, winningOutcomeIndex))
+			winnerRaw = (winningOutcomeIndex != nil && *winningOutcomeIndex == int64(legIndex))
 			settleFractionRaw = func() int {
 				if winnerRaw == true {
 					return 1
@@ -1799,23 +1799,18 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 		var point map[string]any = ccxt.SafeMapTyped(history, i)
 		var pointPrice *float64 = this.SafeNumber(point, "price")
 		var rawTs *int64 = this.SafeInteger(point, "timestamp")
-		var pointTs any = rawTs
+		var pointTs *int64 = rawTs
 		if rawTs == nil {
 			var tsString *string = this.SafeString(point, "timestamp")
 			if (tsString != nil) && (tsString == nil || *tsString != "") {
-				if derefPtr := this.Parse8601(tsString); derefPtr != nil {
-					pointTs = *derefPtr
-				} else {
-					pointTs = nil
-				}
-			} else {
-				pointTs = nil
+				pointTs = this.Parse8601(tsString)
 			}
 		} else if rawTs == nil || *rawTs < 1000000000000 {
 			// old responses may return unix seconds
-			pointTs = *rawTs * 1000
+			pointTsValue := *rawTs * 1000
+			pointTs = &pointTsValue
 		}
-		if (pointPrice != nil) && (!ccxt.IsEqual(pointTs, nil)) {
+		if (pointPrice != nil) && (pointTs != nil) {
 			pseudoTrades = append(pseudoTrades, map[string]any{
 				"timestamp": pointTs,
 				"price":     pointPrice,
@@ -1990,11 +1985,11 @@ func (this *Limitless) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes156915 []any = ccxt.PredictionOrdersToList(r1.Value)
-	if retRes156915 == nil {
+	var retRes157115 []any = ccxt.PredictionOrdersToList(r1.Value)
+	if retRes157115 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes156915)}
+		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes157115)}
 	}
 	return nil
 }
@@ -2042,11 +2037,11 @@ func (this *Limitless) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes159115 []any = ccxt.PredictionOrdersToList(r1.Value)
-	if retRes159115 == nil {
+	var retRes159315 []any = ccxt.PredictionOrdersToList(r1.Value)
+	if retRes159315 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes159115)}
+		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes159315)}
 	}
 	return nil
 }
@@ -2443,7 +2438,7 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 			"currency": feeCurrency,
 		}
 	}
-	var literal192441 map[string]any = map[string]any{
+	var literal192641 map[string]any = map[string]any{
 		"id":                 id,
 		"clientOrderId":      nil,
 		"info":               order,
@@ -2471,9 +2466,9 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 		"trades":             []any{},
 	}
 	if typeVar != nil {
-		literal192441["type"] = *typeVar
+		literal192641["type"] = *typeVar
 	}
-	return this.SafePredictionOrder(literal192441)
+	return this.SafePredictionOrder(literal192641)
 }
 
 /**
@@ -3273,11 +3268,11 @@ func (this *Limitless) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes248819 []any = r1.Value
-		if retRes248819 == nil {
+		var retRes249019 []any = r1.Value
+		if retRes249019 == nil {
 			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: nil}
 		} else {
-			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(retRes248819)}
+			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(retRes249019)}
 		}
 		return nil
 	}
@@ -3406,7 +3401,7 @@ func (this *Limitless) ParsePredictionTrade(trade map[string]any, optionalArgs .
 			costStr = ccxt.Precise.StringMul(priceStr, amountStr)
 		}
 		var feedOutcome *string = this.SafeOutcomeSymbol(nil, market)
-		var literal260445 map[string]any = map[string]any{
+		var literal260645 map[string]any = map[string]any{
 			"id":           this.SafeString(trade, "txHash"),
 			"info":         trade,
 			"timestamp":    ts,
@@ -3425,9 +3420,9 @@ func (this *Limitless) ParsePredictionTrade(trade map[string]any, optionalArgs .
 			"fee":          nil,
 		}
 		if feedSide != nil {
-			literal260445["side"] = *feedSide
+			literal260645["side"] = *feedSide
 		}
-		return this.SafePredictionTrade(literal260445)
+		return this.SafePredictionTrade(literal260645)
 	}
 	//
 	//     {
@@ -3503,7 +3498,7 @@ func (this *Limitless) ParsePredictionTrade(trade map[string]any, optionalArgs .
 	labelStr := label
 	var outcome any = this.GetOutcomeBySlugAndLabel(slug, &labelStr, market)
 	var tradeOutcome *string = this.SafeString(outcome, "outcome")
-	var literal269241 map[string]any = map[string]any{
+	var literal269441 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -3522,12 +3517,12 @@ func (this *Limitless) ParsePredictionTrade(trade map[string]any, optionalArgs .
 		"fee":          nil,
 	}
 	if typeVar != nil {
-		literal269241["type"] = *typeVar
+		literal269441["type"] = *typeVar
 	}
 	if takerOrMaker != nil {
-		literal269241["takerOrMaker"] = *takerOrMaker
+		literal269441["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafePredictionTrade(literal269241)
+	return this.SafePredictionTrade(literal269441)
 }
 func (this *Limitless) GetOutcomeBySlugAndLabel(slug *string, label *string, optionalArgs ...any) any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
@@ -3670,11 +3665,11 @@ func (this *Limitless) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	for i := 0; i < len(clob); i++ {
 		for j := 0; j < len(labels); j++ {
 			var label *string = this.SafeString(labels, j)
-			clobDict283171, _ := clob[i].(map[string]any)
-			if clobDict283171 == nil {
-				clobDict283171 = map[string]any{}
+			clobDict283371, _ := clob[i].(map[string]any)
+			if clobDict283371 == nil {
+				clobDict283371 = map[string]any{}
 			}
-			var position any = this.GetPositionFromClobEntry(label, clobDict283171)
+			var position any = this.GetPositionFromClobEntry(label, clobDict283371)
 			if position != nil {
 				result = append(result, position)
 			}
@@ -3909,11 +3904,11 @@ func (this *Limitless) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	}
 	var eventKeysLength int = len(eventKeys)
 	for i := 0; i < eventKeysLength; i++ {
-		eventGroupsDict301740, _ := eventGroups[eventKeys[i]].(map[string]any)
-		if eventGroupsDict301740 == nil {
-			eventGroupsDict301740 = map[string]any{}
+		eventGroupsDict301940, _ := eventGroups[eventKeys[i]].(map[string]any)
+		if eventGroupsDict301940 == nil {
+			eventGroupsDict301940 = map[string]any{}
 		}
-		var ev map[string]any = this.ParseEvent(eventGroupsDict301740)
+		var ev map[string]any = this.ParseEvent(eventGroupsDict301940)
 		result = append(result, ev)
 	}
 	// setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache

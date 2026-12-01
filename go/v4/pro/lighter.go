@@ -442,7 +442,10 @@ func (this *Lighter) HandleTicker(client ccxt.ClientInterface, message map[strin
 		for i := 0; i < len(marketIds); i++ {
 			var marketId string = marketIds[i]
 			var market map[string]any = this.SafeMarket(marketId)
-			var symbol *string = ccxt.SafeStringPtr(market["symbol"])
+			var symbol *string = nil
+			if s, ok := market["symbol"].(string); ok {
+				symbol = &s
+			}
 			dataDict29849, _ := data[marketId].(map[string]any)
 			if dataDict29849 == nil {
 				dataDict29849 = map[string]any{}
@@ -457,7 +460,10 @@ func (this *Lighter) HandleTicker(client ccxt.ClientInterface, message map[strin
 	} else {
 		var marketId *string = this.SafeString(data, "market_id")
 		var market map[string]any = this.SafeMarket(marketId)
-		var symbol *string = ccxt.SafeStringPtr(market["symbol"])
+		var symbol *string = nil
+		if s, ok := market["symbol"].(string); ok {
+			symbol = &s
+		}
 		var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(data, market))
 		if symbol != nil {
 			this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)

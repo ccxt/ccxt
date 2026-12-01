@@ -581,7 +581,11 @@ func (this *Mudrex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	}
 	var rowsLength int = len(rows)
 	if rowsLength == 0 {
-		rows = ArrayTyped(this.SafeList(this.SafeDict(response, "data", map[string]any{}), "items", []any{}))
+		dataDict, _ := response["data"].(map[string]any)
+		rows, _ = dataDict["items"].([]any)
+		if rows == nil {
+			rows = []any{}
+		}
 	}
 	var resultTickers map[string]any = map[string]any{}
 	for i := 0; i < len(rows); i++ {

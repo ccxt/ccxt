@@ -1894,7 +1894,11 @@ func (this *Poloniex) HandleOrderBook(client ccxt.ClientInterface, message map[s
 		if asks == nil {
 			asks = []any{}
 		}
-		var bids []any = this.SafeListSlice(item, "bids", []any{})
+		var bids []any
+		bids, _ = item["bids"].([]any)
+		if bids == nil {
+			bids = []any{}
+		}
 		if snapshot || update {
 			var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
 			if snapshot && (orderbook == nil) {

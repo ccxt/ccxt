@@ -1888,7 +1888,7 @@ func (this *Kraken) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var orderId *string = nil
 	var fee map[string]any = nil
 	var symbol *string = nil
-	_, tradeIsList := trade.([]any)
+	tradeList, tradeIsList := trade.([]any)
 	_, tradeIsString := trade.(string)
 	var isOrderTrade bool = (!tradeIsList) && (!tradeIsString) && (this.SafeString(trade, "ordertxid") != nil)
 	var marketResolved any = market
@@ -1913,7 +1913,7 @@ func (this *Kraken) ParseTrade(trade any, optionalArgs ...any) Trade {
 		typeVar = &typeVarStr
 		price = this.SafeString(trade, 0)
 		amount = this.SafeString(trade, 1)
-		var tradeLength int = GetArrayLength(trade)
+		var tradeLength int = len(tradeList)
 		if tradeLength > 6 {
 			if derefPtr := this.SafeString(trade, 6); derefPtr != nil { // artificially added as per #1794
 				id = *derefPtr

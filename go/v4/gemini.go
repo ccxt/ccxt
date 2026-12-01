@@ -1051,7 +1051,7 @@ func (this *Gemini) fetchMarketsFromAPIBody(ch chan AsyncResult[[]MarketInterfac
 	var marketIds []any = []any{}
 	var allMarketIds []any = []any{}
 	if marketIdsRaw != nil {
-		allMarketIds = ArrayTyped(marketIdsRaw)
+		allMarketIds, _ = marketIdsRaw.([]any)
 	}
 	for i := 0; i < len(allMarketIds); i++ {
 		if !this.InArray(allMarketIds[i], brokenPairs) {

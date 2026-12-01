@@ -625,8 +625,16 @@ func (this *Bittrade) HandleOrderBookMessage(client ccxt.ClientInterface, messag
 	}
 	var nonce *int64 = this.SafeInteger(orderbook, "nonce")
 	if (nonce != nil) && (*prevSeqNum <= *nonce) && (*seqNum > *nonce) {
-		var asks []any = this.SafeListSlice(tick, "asks", []any{})
-		var bids []any = this.SafeListSlice(tick, "bids", []any{})
+		var asks []any
+		asks, _ = tick["asks"].([]any)
+		if asks == nil {
+			asks = []any{}
+		}
+		var bids []any
+		bids, _ = tick["bids"].([]any)
+		if bids == nil {
+			bids = []any{}
+		}
 		this.HandleDeltas(orderbook.GetAsks(), asks)
 		this.HandleDeltas(orderbook.GetBids(), bids)
 		orderbook.SetNonce(seqNum)

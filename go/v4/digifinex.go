@@ -1255,7 +1255,11 @@ func (this *Digifinex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalA
 	if !isMargin && (marketType != nil && *marketType == "swap") {
 		balanceRequest = "data"
 	}
-	var balances []any = this.SafeListSlice(response, balanceRequest, []any{})
+	var balances []any
+	balances, _ = response[balanceRequest].([]any)
+	if balances == nil {
+		balances = []any{}
+	}
 
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(balances))}
 	return nil
@@ -3751,7 +3755,11 @@ func (this *Digifinex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalA
 	if !isMargin && (marketType != nil && *marketType == "swap") {
 		responseRequest = "data"
 	}
-	var data []any = this.SafeListSlice(response, responseRequest, []any{})
+	var data []any
+	data, _ = response[responseRequest].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
 	return nil

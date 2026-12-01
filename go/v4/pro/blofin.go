@@ -842,7 +842,7 @@ func (this *Blofin) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var interval string = strings.Replace(*channelName, "candle", "", 1)
-	var unifiedTimeframe *string = this.FindTimeframe(interval)
+	var unifiedTimeframe *string = this.FindTimeframe(&interval)
 	if this.Ohlcvs[symbol] == nil {
 		this.Ohlcvs[symbol] = map[string]any{}
 	}
@@ -1470,7 +1470,9 @@ func (this *Blofin) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[any]
 		"op":   "unsubscribe",
 		"args": topics,
 	}
-	var url *string = this.SafeString(ccxt.GetValue(this.UrlsApi["ws"], marketType), "public", "")
+	var wsUrls map[string]any = this.UrlsApiSections["ws"]
+	var typeUrls, _ = wsUrls["swap"].(map[string]any)
+	var url *string = this.SafeString(typeUrls, "public", "")
 
 	r1 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, paramsMarketType), messageHashes)
 	if r1.Err != nil {
@@ -1506,7 +1508,7 @@ func (this *Blofin) HandleUnsubscription(client ccxt.ClientInterface, message ma
 		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
 	} else if strings.HasPrefix(channel, "candle") {
 		var interval string = strings.Replace(channel, "candle", "", 1)
-		var timeframe *string = this.FindTimeframe(interval)
+		var timeframe *string = this.FindTimeframe(&interval)
 		if timeframe != nil {
 			this.CleanCache(map[string]any{
 				"topic":                "ohlcv",

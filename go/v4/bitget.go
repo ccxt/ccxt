@@ -7624,7 +7624,11 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	if responseList, isArr := response.([]any); isArr {
 		candles = responseList
 	} else {
-		candles = ArrayTyped(this.SafeList(response, "data", []any{}))
+		responseDict, _ := response.(map[string]any)
+		candles, _ = responseDict["data"].([]any)
+		if candles == nil {
+			candles = []any{}
+		}
 	}
 
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limitResolved))}

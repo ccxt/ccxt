@@ -1472,7 +1472,10 @@ func (this *Bullish) HandlePositions(client ccxt.ClientInterface, message map[st
 		}
 		rawPositions = append(rawPositions, data)
 	} else {
-		rawPositions = ccxt.ArrayTyped(this.SafeList(message, "data", []any{}))
+		rawPositions, _ = message["data"].([]any)
+		if rawPositions == nil {
+			rawPositions = []any{}
+		}
 	}
 	if this.Positions == nil {
 		this.Positions = ccxt.NewArrayCacheBySymbolBySide()

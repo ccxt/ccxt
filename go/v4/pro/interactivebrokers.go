@@ -1171,7 +1171,7 @@ func (this *Interactivebrokers) ibkrCancelHistoryBody(ch chan ccxt.AsyncResult[a
  * @param {object} delta the raw smd message
  */
 func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, symbol string, delta map[string]any) {
-	var lastString any = this.IbkrParseValue(this.SafeString(delta, "31"))
+	var lastString *string = this.IbkrParseValue(this.SafeString(delta, "31"))
 	if lastString == nil {
 		return
 	}
@@ -1180,7 +1180,7 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 		return
 	}
 	var price *float64 = this.ParseNumber(lastString)
-	var sizeString any = this.IbkrParseValue(this.SafeString(delta, "7059"))
+	var sizeString *string = this.IbkrParseValue(this.SafeString(delta, "7059"))
 	var size any = 0
 	if sizeString != nil {
 		size = this.ParseNumber(sizeString)
@@ -1202,7 +1202,12 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 		var length int = len(stored.ToArray())
 		var candle any = nil
 		if length > 0 {
-			var lastCandle any = ccxt.GetValue(stored, length-1)
+			var lastCandle any
+			if stored != nil {
+				if lastCandleRows := stored.ToArray(); length-1 >= 0 && length-1 < len(lastCandleRows) {
+					lastCandle = lastCandleRows[length-1]
+				}
+			}
 			var lastTimestamp int64 = *this.SafeInteger(lastCandle, 0, 0)
 			if lastTimestamp == candleTimestamp {
 				candle = lastCandle
@@ -1210,7 +1215,7 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 				continue
 			}
 		}
-		if candle == nil {
+		if ccxt.IsEqual(candle, nil) {
 			stored.Append([]any{candleTimestamp, price, price, price, price, size})
 		} else {
 			var high *float64 = price
@@ -1450,12 +1455,12 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 			rawPriceStr := strings.Join(priceWords, "")
 			rawPrice = &rawPriceStr
 		}
-		var price any = this.IbkrParseValue(rawPrice)
-		if ccxt.IsEqual(price, nil) {
+		var price *string = this.IbkrParseValue(rawPrice)
+		if price == nil {
 			continue
 		}
-		var bid any = this.IbkrParseValue(this.SafeString(row, "bid"))
-		var ask any = this.IbkrParseValue(this.SafeString(row, "ask"))
+		var bid *string = this.IbkrParseValue(this.SafeString(row, "bid"))
+		var ask *string = this.IbkrParseValue(this.SafeString(row, "ask"))
 		if bid != nil {
 			bids = append(bids, []any{price, bid})
 		}

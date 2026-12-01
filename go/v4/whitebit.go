@@ -1016,8 +1016,16 @@ func (this *Whitebit) ParseCurrency(rawCurrency any) map[string]any {
 	var hasProvider bool = has1
 	var networks map[string]any = map[string]any{}
 	var rawNetworks map[string]any = SafeMapTyped(rawCurrency, "networks")
-	var depositsNetworks []any = this.SafeListSlice(rawNetworks, "deposits", []any{})
-	var withdrawsNetworks []any = this.SafeListSlice(rawNetworks, "withdraws", []any{})
+	var depositsNetworks []any
+	depositsNetworks, _ = rawNetworks["deposits"].([]any)
+	if depositsNetworks == nil {
+		depositsNetworks = []any{}
+	}
+	var withdrawsNetworks []any
+	withdrawsNetworks, _ = rawNetworks["withdraws"].([]any)
+	if withdrawsNetworks == nil {
+		withdrawsNetworks = []any{}
+	}
 	var networkLimits map[string]any = SafeMapTyped(rawCurrency, "limits")
 	var depositLimits, _ = networkLimits["deposit"].(map[string]any)
 	var withdrawLimits, _ = networkLimits["withdraw"].(map[string]any)

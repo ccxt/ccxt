@@ -293,8 +293,16 @@ func (this *Whitebit) HandleOrderBook(client ccxt.ClientInterface, message map[s
 		var snapshot map[string]any = this.ParseOrderBook(data, symbol)
 		orderbook.Reset(snapshot)
 	} else {
-		var asks []any = this.SafeListSlice(data, "asks", []any{})
-		var bids []any = this.SafeListSlice(data, "bids", []any{})
+		var asks []any
+		asks, _ = data["asks"].([]any)
+		if asks == nil {
+			asks = []any{}
+		}
+		var bids []any
+		bids, _ = data["bids"].([]any)
+		if bids == nil {
+			bids = []any{}
+		}
 		this.HandleDeltas(orderbook.GetAsks(), asks)
 		this.HandleDeltas(orderbook.GetBids(), bids)
 	}

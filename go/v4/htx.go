@@ -4694,13 +4694,9 @@ func (this *Htx) fetchAccountIdByTypeBody(ch chan AsyncResult[*string], typeVar 
 			accountType = "margin"
 		}
 	}
-	var marketId any = nil
+	var marketId *string = nil
 	if symbol != nil {
-		if derefPtr := this.MarketId(symbol); derefPtr != nil {
-			marketId = *derefPtr
-		} else {
-			marketId = nil
-		}
+		marketId = this.MarketId(symbol)
 	}
 	for i := 0; i < len(accounts); i++ {
 		var account, _ = accounts[i].(map[string]any)
@@ -4708,7 +4704,7 @@ func (this *Htx) fetchAccountIdByTypeBody(ch chan AsyncResult[*string], typeVar 
 		var subtype *string = this.SafeString(info, "subtype")
 		var typeFromAccount *string = this.SafeString(account, "type")
 		if accountType == "margin" {
-			if IsEqual(subtype, marketId) {
+			if subtype == marketId || (subtype != nil && marketId != nil && *subtype == *marketId) {
 
 				ch <- AsyncResult[*string]{Value: this.SafeString(account, "id")}
 				return nil

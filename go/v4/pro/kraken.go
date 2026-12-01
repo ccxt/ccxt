@@ -1568,19 +1568,25 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		// updates after a reconnect snapshot (a new object would orphan them)
 		orderbook = this.Orderbooks[*symbol]
 		orderbook.Reset(map[string]any{})
-		var keys []string = []string{"asks", "bids"}
-		for i := 0; i < len(keys); i++ {
-			var key string = keys[i]
-			var bookside any = ccxt.GetValue(orderbook, key)
-			var deltas []any
-			deltas, _ = first[key].([]any)
-			if deltas == nil {
-				deltas = []any{}
-			}
-			var deltasLength int = len(deltas)
-			if deltasLength > 0 {
-				this.CustomHandleDeltas(bookside, deltas)
-			}
+		var snapshotStoredAsks ccxt.IOrderBookSide = orderbook.GetAsks()
+		var snapshotStoredBids ccxt.IOrderBookSide = orderbook.GetBids()
+		var snapshotAsks []any
+		snapshotAsks, _ = first["asks"].([]any)
+		if snapshotAsks == nil {
+			snapshotAsks = []any{}
+		}
+		var snapshotAsksLength int = len(snapshotAsks)
+		if snapshotAsksLength > 0 {
+			this.CustomHandleDeltas(snapshotStoredAsks, snapshotAsks)
+		}
+		var snapshotBids []any
+		snapshotBids, _ = first["bids"].([]any)
+		if snapshotBids == nil {
+			snapshotBids = []any{}
+		}
+		var snapshotBidsLength int = len(snapshotBids)
+		if snapshotBidsLength > 0 {
+			this.CustomHandleDeltas(snapshotStoredBids, snapshotBids)
 		}
 		orderbook.SetSymbol(symbol)
 	}
@@ -2052,8 +2058,8 @@ func (this *Kraken) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes144615 []any = r.Value
-	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes144615)}
+	var retRes144815 []any = r.Value
+	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes144815)}
 	return nil
 }
 func (this *Kraken) HandleOrders(client ccxt.ClientInterface, message map[string]any, optionalArgs ...any) {

@@ -2095,7 +2095,11 @@ func (this *Tokocrypto) ParseOrder(order map[string]any, optionalArgs ...any) Or
 		sideStr2 := "sell"
 		side = &sideStr2
 	}
-	var fills []any = this.SafeListSlice(order, "fills", []any{})
+	var fills []any
+	fills, _ = order["fills"].([]any)
+	if fills == nil {
+		fills = []any{}
+	}
 	var clientOrderId *string = this.SafeString2(order, "clientOrderId", "clientId")
 	var timeInForce *string = this.ParseTimeInForce(this.SafeString(order, "timeInForce"))
 	// the order type carries the post only flag on its own, 7 on the open/v1

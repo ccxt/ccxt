@@ -661,7 +661,7 @@ func (this *Gate) fetchOrdersByStatusWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		}
 	}
 	request, requestParams := this.PrepareOrdersByStatusRequest(&status, symbolResolved, since, limit, params)
-	var newRequest map[string]any = ccxt.MapTyped(this.Omit(request, []any{"settle"}))
+	var newRequest map[string]any = this.OmitDict(request, []any{"settle"})
 	var messageType string = this.GetTypeByMarket(market)
 	var channel string = messageType + ".order_list"
 	var url string = this.GetUrlByMarket(market)
@@ -1338,7 +1338,10 @@ func (this *Gate) HandleTickerAndBidAsk(objectName string, client ccxt.ClientInt
 			resultsDict93249 = map[string]any{}
 		}
 		var parsedItem map[string]any = ccxt.TickerToMap(this.ParseTicker(resultsDict93249, market))
-		var symbol *string = ccxt.SafeStringPtr(parsedItem["symbol"])
+		var symbol *string = nil
+		if s, ok := parsedItem["symbol"].(string); ok {
+			symbol = &s
+		}
 		if isTicker {
 			if symbol != nil {
 				this.Tickers[*symbol] = ccxt.TickerFromMap(parsedItem)

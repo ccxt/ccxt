@@ -398,7 +398,7 @@ func (this *Lbank) HandleOHLCV(client ccxt.ClientInterface, message map[string]a
 			return
 		}
 	}
-	var timeframe *string = this.FindTimeframe(timeframeId, timeframes)
+	var timeframe *string = this.FindTimeframe(&timeframeId, timeframes)
 	if symbol != nil && this.Ohlcvs[*symbol] == nil {
 		this.Ohlcvs[*symbol] = map[string]any{}
 	}
@@ -812,7 +812,11 @@ func (this *Lbank) HandleTrades(client ccxt.ClientInterface, message map[string]
 			this.Trades[*symbol] = stored
 		}
 	}
-	var rawTrades []any = this.SafeListSlice(message, "trades", []any{rawTrade})
+	var rawTrades []any
+	rawTrades, _ = message["trades"].([]any)
+	if rawTrades == nil {
+		rawTrades = []any{rawTrade}
+	}
 	for i := 0; i < len(rawTrades); i++ {
 		var trade map[string]any = this.ParseWsTrade(rawTrades[i], market)
 		trade["symbol"] = symbol

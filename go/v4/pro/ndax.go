@@ -646,7 +646,11 @@ func (this *Ndax) HandleOrderBookSubscription(client ccxt.ClientInterface, messa
 	//         "o": [[1,1,1608204295901,0,20782.49,1,18200,8,1,0]]
 	//     }
 	//
-	var payload []any = this.SafeListSlice(message, "o", []any{})
+	var payload []any
+	payload, _ = message["o"].([]any)
+	if payload == nil {
+		payload = []any{}
+	}
 	//
 	//     [
 	//         [

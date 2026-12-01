@@ -5203,7 +5203,7 @@ func (this *Pacifica) HandleOriginAndSingleAddress(methodName string, params any
 	}
 	var address1 any = this.WalletAddress
 	if address1 != nil {
-		return SafeStringPtr(address1), paramsAccount
+		return &this.WalletAddress, paramsAccount
 	}
 	panic(ArgumentsRequired(this.Id + " " + methodName + "() requires address either as \"exchange.walletAddress = ...\" or as parameter or \"address\" in params"))
 }
@@ -5324,7 +5324,7 @@ func (this *Pacifica) SortJsonKeys(value any) any {
 	} else if valueList, isArr := value.([]any); isArr {
 		var sortedList []any = []any{}
 		for i := 0; i < len(valueList); i++ {
-			sortedList = append(sortedList, this.SortJsonKeys(GetValue(value, i)))
+			sortedList = append(sortedList, this.SortJsonKeys(valueList[i]))
 		}
 		return sortedList
 	} else {

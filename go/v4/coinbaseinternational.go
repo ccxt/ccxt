@@ -2045,10 +2045,10 @@ func (this *Coinbaseinternational) fetchBalanceBody(ch chan AsyncResult[Balances
 	if result == nil {
 		result = map[string]any{}
 	}
+	var summaries []any
+	summaries, _ = result["summaries"].([]any)
 	if !this.IsNativeDeribitCredentials() {
 		// Account summaries are arrays; retain the gateway info shape without dropping balances.
-		var summaries []any
-		summaries, _ = result["summaries"].([]any)
 		if summaries != nil {
 
 			ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(summaries, summaries))}
@@ -2059,16 +2059,21 @@ func (this *Coinbaseinternational) fetchBalanceBody(ch chan AsyncResult[Balances
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(this.SafeDict(result, "summaries", []any{}), []any{this.SafeDict(result, "summaries", map[string]any{})}))}
 		return nil
 	}
+	if summaries != nil {
 
-	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(result, this.SafeList(result, "summaries", []any{result})))}
+		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(result, summaries))}
+		return nil
+	}
+
+	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(result, []any{result}))}
 	return nil
 }
-func (this *Coinbaseinternational) ParseBalanceList(response any, summaries any) map[string]any {
+func (this *Coinbaseinternational) ParseBalanceList(response any, summaries []any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	for i := 0; i < GetArrayLength(summaries); i++ {
-		var data map[string]any = SafeMapTyped(summaries, i)
+	for i := 0; i < len(summaries); i++ {
+		var data, _ = summaries[i].(map[string]any)
 		var currencyId *string = this.SafeString(data, "currency")
 		var currencyCode *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -2404,7 +2409,7 @@ func (this *Coinbaseinternational) ParsePosition(position map[string]any, option
 		notional = this.SafeString(position, "size_currency")
 	}
 	var contractsString *string = Precise.StringDiv(amount, this.SafeString(marketResolved, "contractSize"))
-	var literal183834 map[string]any = map[string]any{
+	var literal184134 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      marketResolved["symbol"],
@@ -2430,9 +2435,9 @@ func (this *Coinbaseinternational) ParsePosition(position map[string]any, option
 		"percentage":                  nil,
 	}
 	if side != nil {
-		literal183834["side"] = *side
+		literal184134["side"] = *side
 	}
-	return this.SafePosition(literal183834)
+	return this.SafePosition(literal184134)
 }
 
 /**
@@ -2711,11 +2716,11 @@ func (this *Coinbaseinternational) fetchWithdrawalsBody(ch chan AsyncResult[[]Tr
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes204115 []any = TransactionsToList(r1.Value)
-	if retRes204115 == nil {
+	var retRes204415 []any = TransactionsToList(r1.Value)
+	if retRes204415 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes204115)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes204415)}
 	}
 	return nil
 }
@@ -2766,11 +2771,11 @@ func (this *Coinbaseinternational) fetchDepositsBody(ch chan AsyncResult[[]Trans
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes206415 []any = TransactionsToList(r1.Value)
-	if retRes206415 == nil {
+	var retRes206715 []any = TransactionsToList(r1.Value)
+	if retRes206715 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes206415)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes206715)}
 	}
 	return nil
 }
@@ -3986,7 +3991,7 @@ func (this *Coinbaseinternational) ParseTrade(trade any, optionalArgs ...any) Tr
 		}
 		takerOrMaker = this.SafeString(liquidities, this.SafeString(trade, "liquidity"))
 	}
-	var literal304031 map[string]any = map[string]any{
+	var literal304331 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           this.SafeString(trade, "trade_id"),
 		"order":        this.SafeString(trade, "order_id"),
@@ -4002,9 +4007,9 @@ func (this *Coinbaseinternational) ParseTrade(trade any, optionalArgs ...any) Tr
 		"fee":          fee,
 	}
 	if takerOrMaker != nil {
-		literal304031["takerOrMaker"] = *takerOrMaker
+		literal304331["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafeTrade(literal304031, marketResolved)
+	return this.SafeTrade(literal304331, marketResolved)
 }
 
 /**

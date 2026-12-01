@@ -683,17 +683,15 @@ func (this *Bittrade) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]
 			panic(r.Err)
 		}
 	}
-	var symbolsResolved any
-	if symbols == nil {
+	var symbolsResolved []string = symbols
+	if symbolsResolved == nil {
 		symbolsResolved = this.Symbols
-	} else {
-		symbolsResolved = symbols
 	}
-	if IsEqual(symbolsResolved, nil) {
+	if symbolsResolved == nil {
 		panic(ExchangeError(this.Id + " markets not loaded"))
 	}
 	var result map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(symbolsResolved); i++ {
+	for i := 0; i < len(symbolsResolved); i++ {
 		var symbol *string = this.SafeString(symbolsResolved, i)
 
 		r1 := <-this.FetchTradingLimitsByIdAsync(this.MarketId(symbol), params)
@@ -748,11 +746,11 @@ func (this *Bittrade) fetchTradingLimitsByIdBody(ch chan AsyncResult[map[string]
 	//                 "market-sell-order-rate-must-less-than":  0.1,
 	//                  "market-buy-order-rate-must-less-than":  0.1        } }
 	//
-	responseDict48340, _ := response["data"].(map[string]any)
-	if responseDict48340 == nil {
-		responseDict48340 = map[string]any{}
+	responseDict48640, _ := response["data"].(map[string]any)
+	if responseDict48640 == nil {
+		responseDict48640 = map[string]any{}
 	}
-	ch <- AsyncResult[map[string]any]{Value: this.ParseTradingLimits(responseDict48340)}
+	ch <- AsyncResult[map[string]any]{Value: this.ParseTradingLimits(responseDict48640)}
 	return nil
 }
 func (this *Bittrade) ParseTradingLimits(limits map[string]any, optionalArgs ...any) map[string]any {
@@ -1011,7 +1009,7 @@ func (this *Bittrade) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 	var close *string = this.SafeString(ticker, "close")
 	var baseVolume *string = this.SafeString(ticker, "amount")
 	var quoteVolume *string = this.SafeString(ticker, "vol")
-	var literal71232 map[string]any = map[string]any{
+	var literal71532 map[string]any = map[string]any{
 		"symbol":        symbol,
 		"timestamp":     timestamp,
 		"datetime":      this.Iso8601(timestamp),
@@ -1034,18 +1032,18 @@ func (this *Bittrade) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 		"info":          ticker,
 	}
 	if bid != nil {
-		literal71232["bid"] = *bid
+		literal71532["bid"] = *bid
 	}
 	if bidVolume != nil {
-		literal71232["bidVolume"] = *bidVolume
+		literal71532["bidVolume"] = *bidVolume
 	}
 	if ask != nil {
-		literal71232["ask"] = *ask
+		literal71532["ask"] = *ask
 	}
 	if askVolume != nil {
-		literal71232["askVolume"] = *askVolume
+		literal71532["askVolume"] = *askVolume
 	}
-	return this.SafeTicker(literal71232, market)
+	return this.SafeTicker(literal71532, market)
 }
 
 /**
@@ -1239,11 +1237,11 @@ func (this *Bittrade) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 		var marketId *string = this.SafeString(tickers[i], "symbol")
 		var market map[string]any = this.SafeMarket(marketId)
 		var symbol string = *this.SafeString(market, "symbol", "")
-		tickersDict85545, _ := tickers[i].(map[string]any)
-		if tickersDict85545 == nil {
-			tickersDict85545 = map[string]any{}
+		tickersDict85845, _ := tickers[i].(map[string]any)
+		if tickersDict85845 == nil {
+			tickersDict85845 = map[string]any{}
 		}
-		var ticker map[string]any = TickerToMap(this.ParseTicker(tickersDict85545, market))
+		var ticker map[string]any = TickerToMap(this.ParseTicker(tickersDict85845, market))
 		ticker["timestamp"] = timestamp
 		ticker["datetime"] = this.Iso8601(timestamp)
 		result[symbol] = ticker
@@ -1321,7 +1319,7 @@ func (this *Bittrade) ParseTrade(trade any, optionalArgs ...any) Trade {
 	}
 	var tradeId *string = this.SafeString2(trade, "trade-id", "tradeId")
 	var id *string = this.SafeString(trade, "id", tradeId)
-	var literal93031 map[string]any = map[string]any{
+	var literal93331 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           id,
 		"symbol":       symbol,
@@ -1337,9 +1335,9 @@ func (this *Bittrade) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          fee,
 	}
 	if typeVar != nil {
-		literal93031["type"] = *typeVar
+		literal93331["type"] = *typeVar
 	}
-	return this.SafeTrade(literal93031)
+	return this.SafeTrade(literal93331)
 }
 
 /**
@@ -2005,11 +2003,11 @@ func (this *Bittrade) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes135715 []any = OrdersToList(r.Value)
-	if retRes135715 == nil {
+	var retRes136015 []any = OrdersToList(r.Value)
+	if retRes136015 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes135715)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes136015)}
 	}
 	return nil
 }
@@ -2047,11 +2045,11 @@ func (this *Bittrade) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes137319 []any = OrdersToList(r.Value)
-		if retRes137319 == nil {
+		var retRes137619 []any = OrdersToList(r.Value)
+		if retRes137619 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes137319)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes137619)}
 		}
 		return nil
 	}
@@ -2060,12 +2058,12 @@ func (this *Bittrade) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes137515Recv, _ := OrdersToList(r1.Value), r1.Value != nil
-	var retRes137515 []any = retRes137515Recv
-	if retRes137515 == nil {
+	retRes137815Recv, _ := OrdersToList(r1.Value), r1.Value != nil
+	var retRes137815 []any = retRes137815Recv
+	if retRes137815 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes137515)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes137815)}
 	}
 	return nil
 }
@@ -2093,11 +2091,11 @@ func (this *Bittrade) fetchOpenOrdersV1Body(ch chan AsyncResult[[]Order], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes138215 []any = OrdersToList(r.Value)
-	if retRes138215 == nil {
+	var retRes138515 []any = OrdersToList(r.Value)
+	if retRes138515 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes138215)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes138515)}
 	}
 	return nil
 }
@@ -2133,11 +2131,11 @@ func (this *Bittrade) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes139615 []any = OrdersToList(r.Value)
-	if retRes139615 == nil {
+	var retRes139915 []any = OrdersToList(r.Value)
+	if retRes139915 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes139615)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes139915)}
 	}
 	return nil
 }
@@ -2306,7 +2304,7 @@ func (this *Bittrade) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 			"currency": feeCurrency,
 		}
 	}
-	var literal153031 map[string]any = map[string]any{
+	var literal153331 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
@@ -2330,15 +2328,15 @@ func (this *Bittrade) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 		"trades":             nil,
 	}
 	if typeVar != nil {
-		literal153031["type"] = *typeVar
+		literal153331["type"] = *typeVar
 	}
 	if side != nil {
-		literal153031["side"] = *side
+		literal153331["side"] = *side
 	}
 	if status != nil {
-		literal153031["status"] = *status
+		literal153331["status"] = *status
 	}
-	return this.SafeOrder(literal153031, marketResolved)
+	return this.SafeOrder(literal153331, marketResolved)
 }
 
 /**

@@ -3423,7 +3423,11 @@ func (this *Modetrade) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 	if data == nil {
 		data = response
 	}
-	var orders []any = this.SafeListSlice(data, "rows", []any{})
+	var orders []any
+	orders, _ = data["rows"].([]any)
+	if orders == nil {
+		orders = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
 	return nil

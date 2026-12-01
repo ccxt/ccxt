@@ -1888,10 +1888,13 @@ func (this *Okx) HandleOHLCV(client ccxt.ClientInterface, message map[string]any
 	var data, _ = message["data"].([]any)
 	var marketId *string = this.SafeString(arg, "instId")
 	var market map[string]any = this.SafeMarket(marketId)
-	var symbol *string = ccxt.SafeStringPtr(market["symbol"])
+	var symbol *string = nil
+	if s, ok := market["symbol"].(string); ok {
+		symbol = &s
+	}
 	var interval string = strings.Replace(*channel, "candle", "", 1)
 	// use a reverse lookup in a static map instead
-	var timeframe *string = this.FindTimeframe(interval)
+	var timeframe *string = this.FindTimeframe(&interval)
 	for i := 0; i < len(data); i++ {
 		var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(data[i], market))
 		if symbol != nil && this.Ohlcvs[*symbol] == nil {
@@ -3911,7 +3914,7 @@ func (this *Okx) HandleUnsubscriptionOrderBook(client ccxt.ClientInterface, symb
 }
 func (this *Okx) HandleUnsubscriptionOHLCV(client ccxt.ClientInterface, symbol string, channel string) {
 	var tf string = strings.Replace(channel, "candle", "", 1)
-	var timeframe *string = this.FindTimeframe(tf)
+	var timeframe *string = this.FindTimeframe(&tf)
 	if timeframe == nil {
 		return
 	}

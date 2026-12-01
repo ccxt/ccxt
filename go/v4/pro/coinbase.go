@@ -1473,7 +1473,11 @@ func (this *Coinbase) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	var datetime *string = this.SafeString(message, "timestamp")
 	for i := 0; i < len(events); i++ {
 		var event, _ = events[i].(map[string]any)
-		var updates []any = this.SafeListSlice(event, "updates", []any{})
+		var updates []any
+		updates, _ = event["updates"].([]any)
+		if updates == nil {
+			updates = []any{}
+		}
 		var marketId *string = this.SafeString(event, "product_id")
 		// sometimes we subscribe to BTC/USDC and coinbase returns BTC/USD, as they are aliases
 		var market map[string]any = this.SafeMarket(marketId)

@@ -919,8 +919,16 @@ func (this *Bit2c) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 	}
 	var response map[string]any = r1.Value
 	var orders map[string]any = SafeMapTyped(response, market["id"])
-	var asks []any = this.SafeListSlice(orders, "ask", []any{})
-	var bids []any = this.SafeListSlice(orders, "bid", []any{})
+	var asks []any
+	asks, _ = orders["ask"].([]any)
+	if asks == nil {
+		asks = []any{}
+	}
+	var bids []any
+	bids, _ = orders["bid"].([]any)
+	if bids == nil {
+		bids = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(this.ArrayConcat(asks, bids), market, since, limit))}
 	return nil

@@ -2278,7 +2278,14 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	var responses []any = r1.Value
 	var symbolsData []any = []any{}
 	if fetchSpotMarkets {
-		symbolsData = ArrayTyped(this.SafeList(this.SafeDict(responses, 0, map[string]any{}), "data", []any{}))
+		var responsesDict map[string]any
+		if len(responses) > 0 {
+			responsesDict, _ = responses[0].(map[string]any)
+		}
+		symbolsData, _ = responsesDict["data"].([]any)
+		if symbolsData == nil {
+			symbolsData = []any{}
+		}
 	}
 	var crossIndex int = 0
 	var isolatedIndex int = 0
@@ -13680,12 +13687,8 @@ func (this *Kucoin) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 			panic(NotSupported(this.Id + " unified trading account does not support isolated margin"))
 		}
 		request["accountMode"] = "unified"
-		var code any = nil
-		var codePtr *string = nil
-		codePtr, paramsRequest = this.HandleOptionStringAndParams2(paramsRequest, "setLeverage", "currency", "code")
-		if codePtr != nil {
-			code = *codePtr
-		}
+		var code *string = nil
+		code, paramsRequest = this.HandleOptionStringAndParams2(paramsRequest, "setLeverage", "currency", "code")
 		if code == nil {
 			panic(ArgumentsRequired(this.Id + " setLeverage requires a currency code in the params[\"code\"] for unified trading account"))
 		}

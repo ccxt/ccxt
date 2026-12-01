@@ -653,7 +653,7 @@ func (this *Grvt) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	var symbol *string = this.SafeString(market, "symbol", "")
 	var secondPart string = *this.SafeString(parts, 1, "")
 	var timeframeId string = strings.Replace(secondPart, "-TRADE", "", 1)
-	var timeframe *string = this.FindTimeframe(timeframeId)
+	var timeframe *string = this.FindTimeframe(&timeframeId)
 	if timeframe == nil {
 		return
 	}

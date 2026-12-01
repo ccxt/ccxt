@@ -1313,7 +1313,7 @@ func (this *Btse) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 		panic(r.Err)
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchBalance", nil, params, "spot")
-	var response any = nil
+	var response []any = []any{}
 	if marketType != nil && *marketType == "spot" {
 
 		r1 := <-this.PrivateGetPublicApiWalletV1UserAssets(paramsMarketType)
@@ -1339,32 +1339,35 @@ func (this *Btse) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 		//         "time": 1624989977940
 		//     }
 		//
-		response = this.SafeList(walletResponse, "data", []any{})
+		response, _ = walletResponse["data"].([]any)
+		if response == nil {
+			response = []any{}
+		}
 	} else {
 		wallet, paramsWallet := this.HandleOptionStringAndParams(paramsMarketType, "fetchBalance", "wallet", "CROSS@")
 		var request map[string]any = map[string]any{
 			"wallet": wallet,
 		}
 
-		r2 := <-this.PrivateGetFuturesApiV23UserWallet(this.Extend(request, paramsWallet))
-		if r2.Err != nil {
-			panic(r2.Err)
+		responseRecv := <-this.PrivateGetFuturesApiV23UserWallet(this.Extend(request, paramsWallet))
+		if responseRecv.Err != nil {
+			panic(responseRecv.Err)
 		}
-		response = r2.Raw
+		response = responseRecv.Value
 	}
 
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(response))}
 	return nil
 }
-func (this *Btse) ParseBalanceList(response any) map[string]any {
+func (this *Btse) ParseBalanceList(response []any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
 	var totals map[string]any = map[string]any{}
 	var frees map[string]any = map[string]any{}
 	var useds map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(response); i++ {
-		var row map[string]any = SafeMapTyped(response, i)
+	for i := 0; i < len(response); i++ {
+		var row, _ = response[i].(map[string]any)
 		var assets []any = SafeListTyped(row, "assets")
 		if assets != nil {
 			// futures wallet row: per-currency totals in assets, locked amounts in assetsInUse
@@ -1498,7 +1501,11 @@ func (this *Btse) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], opt
 	if single == nil {
 		single = map[string]any{}
 	}
-	var data []any = this.SafeListSlice(response, "data", []any{single})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{single}
+	}
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(data); i++ {
 		var entry, _ = data[i].(map[string]any)

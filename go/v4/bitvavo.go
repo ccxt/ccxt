@@ -2830,7 +2830,11 @@ func (this *Bitvavo) ParseOrder(order map[string]any, optionalArgs ...any) Order
 			"currency": feeCurrencyCode,
 		}
 	}
-	var rawTrades []any = this.SafeListSlice(order, "fills", []any{})
+	var rawTrades []any
+	rawTrades, _ = order["fills"].([]any)
+	if rawTrades == nil {
+		rawTrades = []any{}
+	}
 	var timeInForce *string = this.SafeString(order, "timeInForce")
 	var postOnly *bool = this.SafeBool(order, "postOnly")
 	// https://github.com/ccxt/ccxt/issues/8489

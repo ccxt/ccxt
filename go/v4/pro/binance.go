@@ -4705,12 +4705,20 @@ func (this *Binance) HandleBalanceWs(client ccxt.ClientInterface, message map[st
 	var result, _ = message["result"].(map[string]any)
 	if result == nil {
 		// account.balance
-		var rawBalance []any = this.SafeListSlice(message, "result", []any{})
+		var rawBalance []any
+		rawBalance, _ = message["result"].([]any)
+		if rawBalance == nil {
+			rawBalance = []any{}
+		}
 		client.Resolve(this.ParseBalanceList(rawBalance), messageHash)
 		return
 	}
 	// account.status
-	var assets []any = this.SafeListSlice(result, "assets", []any{})
+	var assets []any
+	assets, _ = result["assets"].([]any)
+	if assets == nil {
+		assets = []any{}
+	}
 	client.Resolve(this.ParseBalanceList(assets), messageHash)
 }
 func (this *Binance) HandleAccountStatusWs(client ccxt.ClientInterface, message map[string]any) {
@@ -5407,7 +5415,11 @@ func (this *Binance) HandleOrdersWs(client ccxt.ClientInterface, message map[str
 	//    }
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	var result []any = this.SafeListSlice(message, "result", []any{})
+	var result []any
+	result, _ = message["result"].([]any)
+	if result == nil {
+		result = []any{}
+	}
 	var orders []any = this.ParseOrders(result)
 	client.Resolve(orders, messageHash)
 }
@@ -7427,7 +7439,11 @@ func (this *Binance) HandleTradesWs(client ccxt.ClientInterface, message map[str
 	//    }
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	var result []any = this.SafeListSlice(message, "result", []any{})
+	var result []any
+	result, _ = message["result"].([]any)
+	if result == nil {
+		result = []any{}
+	}
 	var trades []any = this.ParseTrades(result)
 	client.Resolve(trades, messageHash)
 }

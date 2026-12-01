@@ -2311,7 +2311,11 @@ func (this *Bitrue) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var id *string = this.SafeString(order, "orderId")
 	var typeVar *string = this.SafeStringLower(order, "type")
 	var side *string = this.SafeStringLower(order, "side")
-	var fills []any = this.SafeListSlice(order, "fills", []any{})
+	var fills []any
+	fills, _ = order["fills"].([]any)
+	if fills == nil {
+		fills = []any{}
+	}
 	var clientOrderId *string = this.SafeString(order, "clientOrderId")
 	var timeInForce *string = this.SafeString(order, "timeInForce")
 	var postOnly bool = (typeVar != nil && *typeVar == "limit_maker") || (timeInForce != nil && *timeInForce == "GTX") || (typeVar != nil && *typeVar == "post_only")

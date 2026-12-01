@@ -685,7 +685,10 @@ func (this *Toobit) HandleTickers(client ccxt.ClientInterface, message map[strin
 			ticker = map[string]any{}
 		}
 		var parsed map[string]any = this.ParseWsTicker(ticker)
-		var symbol *string = ccxt.SafeStringPtr(parsed["symbol"])
+		var symbol *string = nil
+		if s, ok := parsed["symbol"].(string); ok {
+			symbol = &s
+		}
 		if symbol != nil {
 			this.Tickers[*symbol] = ccxt.TickerFromMap(parsed)
 		}
@@ -842,7 +845,11 @@ func (this *Toobit) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		if bids == nil {
 			bids = []any{}
 		}
-		var asks []any = this.SafeListSlice(entry, "a", []any{})
+		var asks []any
+		asks, _ = entry["a"].([]any)
+		if asks == nil {
+			asks = []any{}
+		}
 		this.HandleDeltas(orderBook.GetAsks(), asks)
 		this.HandleDeltas(orderBook.GetBids(), bids)
 		orderBook.SetTimestamp(timestamp)

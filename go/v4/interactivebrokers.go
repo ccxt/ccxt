@@ -3978,8 +3978,8 @@ func (this *Interactivebrokers) ParseOpenInterest(interest any, optionalArgs ...
 	var marketId *string = this.SafeString(interest, "conid")
 	var resolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeInteger(interest, "_updated")
-	var openInterest any = this.IbkrParseValue(this.SafeString2(interest, "7697", "7638"))
-	var last any = this.IbkrParseValue(this.SafeString(interest, "31"))
+	var openInterest *string = this.IbkrParseValue(this.SafeString2(interest, "7697", "7638"))
+	var last *string = this.IbkrParseValue(this.SafeString(interest, "31"))
 	var contractSize *string = this.SafeString(resolved, "contractSize")
 	var openInterestValue *string = nil
 	if (openInterest != nil) && (last != nil) && (contractSize != nil) {
@@ -4053,7 +4053,7 @@ func (this *Interactivebrokers) fetchStatusBody(ch chan AsyncResult[Status], opt
 	})}
 	return nil
 }
-func (this *Interactivebrokers) IbkrParseValue(value *string) any {
+func (this *Interactivebrokers) IbkrParseValue(value *string) *string {
 	// snapshot values are formatted strings: "C82838.50" (prior close), "H1.2" (halted), "+1.04", "1.5%", "1M", "1,234", "$11,000K" (bond sizes, the principal amount)
 	if (value == nil) || (value != nil && *value == "") || (value != nil && *value == "N/A") {
 		return nil
@@ -4083,7 +4083,7 @@ func (this *Interactivebrokers) IbkrParseValue(value *string) any {
 	if result == "" {
 		return nil
 	}
-	return result
+	return &result
 }
 func (this *Interactivebrokers) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -4091,7 +4091,7 @@ func (this *Interactivebrokers) ParseTicker(ticker map[string]any, optionalArgs 
 	var marketId *string = this.SafeString(ticker, "conid")
 	var resolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeInteger(ticker, "_updated")
-	var last any = this.IbkrParseValue(this.SafeString(ticker, "7296")) // 31 might contain symbol
+	var last *string = this.IbkrParseValue(this.SafeString(ticker, "7296")) // 31 might contain symbol
 	if last == nil {
 		// if precise fields are not provided, use generic "last price" field
 		last = this.IbkrParseValue(this.SafeString(ticker, "31"))

@@ -1718,7 +1718,11 @@ func (this *Onetrading) ParseOrder(order map[string]any, optionalArgs ...any) Or
 	var typeVar *string = this.SafeStringLower(rawOrder, "type")
 	var timeInForce *string = this.ParseTimeInForce(this.SafeString(rawOrder, "time_in_force"))
 	var postOnly *bool = this.SafeBool(rawOrder, "is_post_only")
-	var rawTrades []any = this.SafeListSlice(order, "trades", []any{})
+	var rawTrades []any
+	rawTrades, _ = order["trades"].([]any)
+	if rawTrades == nil {
+		rawTrades = []any{}
+	}
 	return this.SafeOrder(map[string]any{
 		"id":                 id,
 		"clientOrderId":      clientOrderId,

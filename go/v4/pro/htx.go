@@ -1021,8 +1021,16 @@ func (this *Htx) HandleOrderBookMessage(client ccxt.ClientInterface, message map
 	var spotConditon bool = (market.Spot == true) && (prevSeqNum == currentNonce || (prevSeqNum != nil && currentNonce != nil && *prevSeqNum == *currentNonce))
 	var nonSpotCondition bool = (market.Contract == true) && (version != nil) && (currentNonce != nil && *currentNonce == *version-1)
 	if (spotConditon) || (nonSpotCondition) {
-		var asks []any = this.SafeListSlice(tick, "asks", []any{})
-		var bids []any = this.SafeListSlice(tick, "bids", []any{})
+		var asks []any
+		asks, _ = tick["asks"].([]any)
+		if asks == nil {
+			asks = []any{}
+		}
+		var bids []any
+		bids, _ = tick["bids"].([]any)
+		if bids == nil {
+			bids = []any{}
+		}
 		this.HandleDeltas(orderbook.GetAsks(), asks)
 		this.HandleDeltas(orderbook.GetBids(), bids)
 		var nonceKey string = "version"
@@ -1235,8 +1243,8 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	trades := r1.Value
-	if ccxt.IsEqual(trades, nil) {
+	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1.Value)
+	if trades == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchMyTrades() trades is required"))
 	}
 	var limitResolved *int64 = limit

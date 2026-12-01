@@ -57,8 +57,8 @@ func (this *Phemex) Describe() map[string]any {
 		},
 	})
 }
-func (this *Phemex) FromEn(en any, scale any) any {
-	if ccxt.IsEqual(en, nil) {
+func (this *Phemex) FromEn(en *string, scale any) any {
+	if en == nil {
 		return nil
 	}
 	precise := ccxt.NewPrecise(en)
@@ -1159,8 +1159,16 @@ func (this *Phemex) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		if this.Orderbooks[symbol] != nil {
 			var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
 			var changes map[string]any = ccxt.SafeDict2Typed(message, "book", "orderbook_p")
-			var asks []any = this.SafeListSlice(changes, "asks", []any{})
-			var bids []any = this.SafeListSlice(changes, "bids", []any{})
+			var asks []any
+			asks, _ = changes["asks"].([]any)
+			if asks == nil {
+				asks = []any{}
+			}
+			var bids []any
+			bids, _ = changes["bids"].([]any)
+			if bids == nil {
+				bids = []any{}
+			}
 			this.CustomHandleDeltas(orderbook.GetAsks(), asks, market)
 			this.CustomHandleDeltas(orderbook.GetBids(), bids, market)
 			orderbook.SetNonce(nonce)
@@ -1638,14 +1646,25 @@ func (this *Phemex) HandleOrders(client ccxt.ClientInterface, message map[string
 	_, has2 := ordersDict["fills"]
 	_, has3 := ordersDict["open"]
 	if has1 || has2 || has3 {
-		var closed []any = this.SafeListSlice(ordersDict, "closed", []any{})
-		var open []any = this.SafeListSlice(ordersDict, "open", []any{})
+		var closed []any
+		closed, _ = ordersDict["closed"].([]any)
+		if closed == nil {
+			closed = []any{}
+		}
+		var open []any
+		open, _ = ordersDict["open"].([]any)
+		if open == nil {
+			open = []any{}
+		}
 		var orders []any = this.ArrayConcat(open, closed)
 		var ordersLength int = len(orders)
 		if ordersLength == 0 {
 			return
 		}
-		trades = ccxt.ArrayTyped(this.SafeList(ordersDict, "fills", []any{}))
+		trades, _ = ordersDict["fills"].([]any)
+		if trades == nil {
+			trades = []any{}
+		}
 		for i := 0; i < len(orders); i++ {
 			ordersDict132053, _ := orders[i].(map[string]any)
 			if ordersDict132053 == nil {

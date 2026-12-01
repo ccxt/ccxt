@@ -1008,7 +1008,7 @@ func (this *Cex) HandleOrderUpdate(client ccxt.ClientInterface, message map[stri
 	}
 	var symbol string = *base + "/" + *quote
 	var market map[string]any = this.SafeMarket(symbol)
-	var remains any = this.CurrencyFromPrecision(base, remainsPrecision)
+	var remains any = this.CurrencyFromPrecision(*base, remainsPrecision)
 	if this.Orders == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "ordersLimit", 1000)
 		this.Orders = ccxt.NewArrayCacheBySymbolById(limit)
@@ -1091,14 +1091,16 @@ func (this *Cex) ParseWsOrderUpdate(order map[string]any, optionalArgs ...any) a
 		if market == nil {
 			return nil
 		}
-		remaining = this.CurrencyFromPrecision(market["base"], remainsPrecision)
+		var remainingBase string = *this.SafeString(market, "base", "")
+		remaining = this.CurrencyFromPrecision(remainingBase, remainsPrecision)
 	}
 	var amount *string = this.SafeString(order, "amount")
 	if !isTransaction {
 		if market == nil {
 			return nil
 		}
-		this.CurrencyFromPrecision(market["base"], amount)
+		var amountBase string = *this.SafeString(market, "base", "")
+		this.CurrencyFromPrecision(amountBase, amount)
 	}
 	var baseId *string = this.SafeString(order, "symbol")
 	var quoteId *string = this.SafeString(order, "symbol2")
@@ -1172,8 +1174,8 @@ func (this *Cex) FromPrecision(amount *string, scale *int64) any {
 	precise.Reduce()
 	return precise.String()
 }
-func (this *Cex) CurrencyFromPrecision(currency any, amount *string) any {
-	var scale *int64 = this.SafeInteger(ccxt.GetValue(this.Currencies, currency), "precision", 0)
+func (this *Cex) CurrencyFromPrecision(currency string, amount *string) any {
+	var scale *int64 = this.SafeInteger(this.Currencies[currency], "precision", 0)
 	return this.FromPrecision(amount, scale)
 }
 func (this *Cex) HandleOrdersSnapshot(client ccxt.ClientInterface, message map[string]any) {
@@ -1201,11 +1203,11 @@ func (this *Cex) HandleOrdersSnapshot(client ccxt.ClientInterface, message map[s
 	var myOrders ccxt.WsArrayCache = this.Orders
 	for i := 0; i < len(rawOrders); i++ {
 		var market map[string]any = this.SafeMarket(symbol)
-		rawOrdersDict98143, _ := rawOrders[i].(map[string]any)
-		if rawOrdersDict98143 == nil {
-			rawOrdersDict98143 = map[string]any{}
+		rawOrdersDict98343, _ := rawOrders[i].(map[string]any)
+		if rawOrdersDict98343 == nil {
+			rawOrdersDict98343 = map[string]any{}
 		}
-		var order map[string]any = ccxt.OrderToMap(this.ParseOrder(rawOrdersDict98143, market))
+		var order map[string]any = ccxt.OrderToMap(this.ParseOrder(rawOrdersDict98343, market))
 		order["status"] = "open"
 		myOrders.Append(order)
 	}

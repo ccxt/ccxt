@@ -3150,7 +3150,7 @@ func (this *Paradex) SbeReadUint(frameHex string, offset any, length int64) int6
 	// an exact integer below 2^32, parseToInt keeps it and types the return as an integer
 	return this.ParseToInt(result)
 }
-func (this *Paradex) SbeReadInt64(frameHex string, offset int64) any {
+func (this *Paradex) SbeReadInt64(frameHex string, offset int64) *string {
 	// a signed int64 as a decimal string, undefined for INT64_MIN which the schema uses as null
 	var low int64 = this.ParseToInt(this.SbeReadUint(frameHex, offset, 4))
 	var high int64 = this.ParseToInt(this.SbeReadUint(frameHex, offset+4, 4))
@@ -3166,9 +3166,9 @@ func (this *Paradex) SbeReadInt64(frameHex string, offset int64) any {
 	}
 	return result
 }
-func (this *Paradex) SbeReadDecimal(frameHex string, offset int64) any {
+func (this *Paradex) SbeReadDecimal(frameHex string, offset int64) *string {
 	// prices, sizes and rates are int64 mantissas with a fixed exponent of -8
-	var mantissa any = this.SbeReadInt64(frameHex, offset)
+	var mantissa *string = this.SbeReadInt64(frameHex, offset)
 	if mantissa == nil {
 		return nil
 	}
@@ -3177,7 +3177,7 @@ func (this *Paradex) SbeReadDecimal(frameHex string, offset int64) any {
 func (this *Paradex) SbeReadTimestamp(frameHex string, offset int64) *int64 {
 	// timestamps are microseconds, truncated to milliseconds with ccxt.Precise: a float
 	// quotient like 1791906071000.999 is rounded up when php converts it to an int
-	var microseconds any = this.SbeReadInt64(frameHex, offset)
+	var microseconds *string = this.SbeReadInt64(frameHex, offset)
 	if microseconds == nil {
 		return nil
 	}
@@ -3390,11 +3390,11 @@ func (this *Paradex) ParseSbeMarketSummary(client ccxt.ClientInterface, frameHex
 		return nil
 	}
 	// appended in 1:3: null outside the pre-expiry settlement window and for undated markets
-	var settlementTwapEstimate any = nil
+	var settlementTwapEstimate *string = nil
 	if blockSize >= 248 {
 		settlementTwapEstimate = this.SbeReadDecimal(frameHex, 248)
 	}
-	return map[string]any{
+	var literal235015 map[string]any = map[string]any{
 		"symbol":                   marketId,
 		"mark_price":               this.SbeReadDecimal(frameHex, 24),
 		"last_traded_price":        this.SbeReadDecimal(frameHex, 40),
@@ -3406,8 +3406,12 @@ func (this *Paradex) ParseSbeMarketSummary(client ccxt.ClientInterface, frameHex
 		"open_interest":            this.SbeReadDecimal(frameHex, 56),
 		"funding_rate":             this.SbeReadDecimal(frameHex, 64),
 		"price_change_rate_24h":    this.SbeReadDecimal(frameHex, 96),
-		"settlement_twap_estimate": settlementTwapEstimate,
+		"settlement_twap_estimate": nil,
 	}
+	if settlementTwapEstimate != nil {
+		literal235015["settlement_twap_estimate"] = *settlementTwapEstimate
+	}
+	return literal235015
 }
 func (this *Paradex) ParseSbeFundingData(frameHex string, blockLength int64, frameLength int64) map[string]any {
 	var blockSize int64 = this.ParseToInt(blockLength)
@@ -3619,8 +3623,8 @@ func (this *Paradex) ParseSbePosition(frameHex string, blockLength int64, frameL
 	var side *string = this.SbeReadEnum(frameHex, 24, sides)
 	var account string = this.SbeReadAddress(frameHex, 89)
 	// the frame carries the size unsigned, the JSON channel signs it negative for a short
-	var size any = this.SbeReadDecimal(frameHex, 25)
-	if (side != nil && *side == "SHORT") && (!ccxt.IsEqual(size, "0")) {
+	var size *string = this.SbeReadDecimal(frameHex, 25)
+	if (side != nil && *side == "SHORT") && (size == nil || *size != "0") {
 		size = ccxt.Precise.StringNeg(size)
 	}
 	return map[string]any{

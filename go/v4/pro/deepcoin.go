@@ -1192,7 +1192,11 @@ func (this *Deepcoin) HandleOrderBookMessage(client ccxt.ClientInterface, messag
 	var timestamp *int64 = this.SafeInteger(message, "mt", 0)
 	var currentTimestamp *int64 = this.SafeInteger(orderbook, "timestamp")
 	if (currentTimestamp != nil) && (timestamp != nil && *timestamp > *currentTimestamp) {
-		var response []any = this.SafeListSlice(message, "r", []any{})
+		var response []any
+		response, _ = message["r"].([]any)
+		if response == nil {
+			response = []any{}
+		}
 		this.HandleBookDeltas(orderbook, response)
 		if orderbook != nil {
 			orderbook.SetTimestamp(timestamp)

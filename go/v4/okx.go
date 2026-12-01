@@ -9477,7 +9477,7 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 			if paramsList, isArr := params.([]any); isArr {
 				var taggedOrders []any = []any{}
 				for i := 0; i < len(paramsList); i++ {
-					var entry any = GetValue(params, i)
+					var entry any = paramsList[i]
 					var clientOrderId *string = this.SafeString(entry, "clOrdId")
 					if clientOrderId == nil {
 						var taggedEntry map[string]any = this.Extend(map[string]any{}, entry)

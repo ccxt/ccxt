@@ -5505,12 +5505,12 @@ func (this *Phemex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(result)}
 	return nil
 }
-func (this *Phemex) ParseFundingFeeToPrecision(value any, optionalArgs ...any) any {
+func (this *Phemex) ParseFundingFeeToPrecision(value *string, optionalArgs ...any) any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var currencyCode *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = currencyCode
-	if IsEqual(value, nil) || (currencyCode == nil) || (market == nil) {
+	if (value == nil) || (currencyCode == nil) || (market == nil) {
 		return value
 	}
 	// it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'

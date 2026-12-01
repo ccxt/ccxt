@@ -8713,7 +8713,6 @@ func (this *Bingx) CustomEncode(params map[string]any) string {
 		}
 	}
 	var rawKeysLength int = len(rawKeys)
-	var adjustedValue string
 	var result string = ""
 	for i := 0; i < rawKeysLength; i++ {
 		var key string = rawKeys[i]
@@ -8727,10 +8726,10 @@ func (this *Bingx) CustomEncode(params map[string]any) string {
 				pair = "false"
 			}
 		}
-		if _, isArr := value.([]any); isArr {
+		if valueList, isArr := value.([]any); isArr {
 			var arrStr string
-			for j := 0; j < GetArrayLength(value); j++ {
-				var arrayElement any = GetValue(value, j)
+			for j := 0; j < len(valueList); j++ {
+				var arrayElement any = valueList[j]
 				_, isString := arrayElement.(string)
 				var piece string = *this.SafeString(value, j, "")
 				if isString {
@@ -8742,8 +8741,6 @@ func (this *Bingx) CustomEncode(params map[string]any) string {
 					arrStr = "" + piece
 				}
 			}
-			adjustedValue = "[" + arrStr + "]"
-			value = adjustedValue
 			pair = "[" + arrStr + "]"
 		}
 		if i == 0 {
@@ -8937,16 +8934,16 @@ func (this *Bingx) Sign(path string, optionalArgs ...any) map[string]any {
 			url += "?" + query + "&" + "signature=" + signature
 		}
 	}
-	var literal744715 map[string]any = map[string]any{
+	var literal744415 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal744715["body"] = *requestBody
+		literal744415["body"] = *requestBody
 	}
-	return literal744715
+	return literal744415
 }
 func (this *Bingx) Nonce() int64 {
 	return this.Milliseconds()

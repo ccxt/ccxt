@@ -261,7 +261,10 @@ func (this *Coinone) HandleTicker(client ccxt.ClientInterface, message map[strin
 		data = map[string]any{}
 	}
 	var ticker map[string]any = this.ParseWsTicker(data)
-	var symbol *string = ccxt.SafeStringPtr(ticker["symbol"])
+	var symbol *string = nil
+	if s, ok := ticker["symbol"].(string); ok {
+		symbol = &s
+	}
 	if symbol == nil {
 		return
 	}
