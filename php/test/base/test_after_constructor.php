@@ -138,7 +138,7 @@ function helper_test_properties() {
     assert(($exchange->twofa === null) || ($exchange->twofa === ''), 'twofa should be undefined');
     assert((exchange_prop($exchange, 'privateKey') === null) || (exchange_prop($exchange, 'privateKey') === ''), 'privateKey should be empty string');
     assert((exchange_prop($exchange, 'walletAddress') === null) || (exchange_prop($exchange, 'walletAddress') === ''), 'walletAddress should be empty string');
-    assert($exchange->token === null, 'token should be empty string');
+    assert(($exchange->token === null) || ($exchange->token === ''), 'token should be empty string');
     $required_credentials = array(
         'apiKey' => true,
         'secret' => true,

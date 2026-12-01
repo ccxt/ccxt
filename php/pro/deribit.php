@@ -628,15 +628,12 @@ class deribit extends \ccxt\async\deribit {
         list($useDepthEndpoint, $paramsUseDepthEndpoint) = $this->handle_option_bool_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
         list($group, $paramsGroup) = $this->handle_option_string_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
-        $descriptor = $interval;
         if ($useDepthEndpoint) {
-            $descriptor = $group . '.' . $depth . '.' . $interval;
+            $depthDescriptor = $group . '.' . $depth . '.' . $interval;
+            $depthOrderbook = Async\await($this->watch_multiple_wrapper('book', $depthDescriptor, $symbols, $paramsGroup));
+            return $depthOrderbook->limit();
         }
-        $paramsResolved = $paramsUseDepthEndpoint;
-        if ($useDepthEndpoint) {
-            $paramsResolved = $paramsGroup;
-        }
-        $orderbook = Async\await($this->watch_multiple_wrapper('book', $descriptor, $symbols, $paramsResolved));
+        $orderbook = Async\await($this->watch_multiple_wrapper('book', $interval, $symbols, $paramsUseDepthEndpoint));
         return $orderbook->limit();
     }
 
@@ -1004,10 +1001,15 @@ class deribit extends \ccxt\async\deribit {
                 $currentPair = $this->safe_list($symbolsArray, $i, array());
                 $market = $this->market($this->safe_string($currentPair, 0));
                 $unifiedTf = $this->safe_string($currentPair, 1);
-                $currentDescriptor = $this->safe_string($this->timeframes, $unifiedTf, $unifiedTf);
+                $exchangeTf = $this->safe_string($this->timeframes, $unifiedTf, $unifiedTf);
+                if ($exchangeTf !== null) {
+                    $currentDescriptor = $exchangeTf;
+                }
             } else {
                 $market = $this->market($this->safe_string($symbolsArray, $i));
-                $currentDescriptor = $channelDescriptor;
+                if ($channelDescriptor !== null) {
+                    $currentDescriptor = $channelDescriptor;
+                }
             }
             $message = $channelName . '.' . $this->safe_string($market, 'id', '') . '.' . $currentDescriptor;
             $rawSubscriptions[] = $message;

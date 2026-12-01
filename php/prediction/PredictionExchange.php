@@ -1791,6 +1791,9 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
     }
 
     private function do_wait_for_transaction_receipt(?string $rpcUrl, ?string $txHash, ?int $timeout = 60000) {
+        if ($txHash === null) {
+            throw new ArgumentsRequired($this->id . ' waitForTransactionReceipt() requires a txHash argument');
+        }
         $start = $this->milliseconds();
         while (($this->milliseconds() - $start) < $timeout) {
             $receipt = Async\await($this->eth_rpc($rpcUrl, 'eth_getTransactionReceipt', array( $txHash )));

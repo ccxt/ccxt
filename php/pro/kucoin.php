@@ -7,6 +7,7 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
+use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
@@ -284,6 +285,9 @@ class kucoin extends \ccxt\async\kucoin {
         $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' getUtaUrl() has no private websocket url');
+        }
+        if ($utaToken === null) {
+            throw new AuthenticationError($this->id . ' getUtaUrl() could not obtain a private websocket token');
         }
         return $wsUrl . '?token=' . $utaToken;
     }

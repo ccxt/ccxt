@@ -1483,7 +1483,8 @@ class dydx extends Exchange {
         $clientOrderIdString = $this->number_to_string($clientOrderId);
         $clobPairIdString = $this->number_to_string($clobPairId);
         $orderFlagsString = $this->number_to_string($orderFlags);
-        return $this->uuid5($nameSp, $this->uuid5($nameSp, $address . '-' . $this->number_to_string($subAccountNumber)) . '-' . $clientOrderIdString . '-' . $clobPairIdString . '-' . $orderFlagsString);
+        $subAccountString = $this->number_to_string($subAccountNumber);
+        return $this->uuid5($nameSp, $this->uuid5($nameSp, $address . '-' . $subAccountString) . '-' . $clientOrderIdString . '-' . $clobPairIdString . '-' . $orderFlagsString);
     }
 
     public function fetch_latest_block_height($params = array()): int {
@@ -2526,8 +2527,8 @@ class dydx extends Exchange {
         $dydxAccount = $this->safe_dict($this->options, 'dydxAccount');
         if ($dydxAccount !== null) {
             // return dydxAccount;
-            $wallet = $this->safe_string($dydxAccount, 'address');
-            if ($wallet !== null) {
+            $wallet = $this->safe_string($dydxAccount, 'address', '');
+            if ($wallet !== '') {
                 return $wallet;
             }
         }

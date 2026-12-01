@@ -1129,16 +1129,17 @@ class myriad extends Exchange {
             Async\await($this->ensure_erc20_allowance($rpcUrl, $networkId, $tokenAddress, $fromAddress, $predictionMarket));
         }
         $skipWaitForReceipt = $this->safe_bool($params, 'skipWaitForReceipt', $hasPreBroadcastTxHash);
-        $txHash = null;
         if ($txHashParam !== null) {
-            $txHash = $txHashParam;
-        } else {
-            $txHash = Async\await($this->send_evm_transaction($rpcUrl, $this->parse_to_int($networkId), $fromAddress, $predictionMarket, '0x0', $calldata, $gasLimit));
+            if (!$skipWaitForReceipt) {
+                Async\await($this->wait_for_transaction_receipt($rpcUrl, $txHashParam));
+            }
+            return $this->parse_trade_tx($txHashParam, $quote, $outcomeObj, $sideStr);
         }
+        $sentHash = Async\await($this->send_evm_transaction($rpcUrl, $this->parse_to_int($networkId), $fromAddress, $predictionMarket, '0x0', $calldata, $gasLimit));
         if (!$skipWaitForReceipt) {
-            Async\await($this->wait_for_transaction_receipt($rpcUrl, $txHash));
+            Async\await($this->wait_for_transaction_receipt($rpcUrl, $sentHash));
         }
-        return $this->parse_trade_tx($txHash, $quote, $outcomeObj, $sideStr);
+        return $this->parse_trade_tx($sentHash, $quote, $outcomeObj, $sideStr);
     }
 
     public function create_market_buy_order_with_cost(string $outcome, float $cost, $params = array()): PromiseInterface {

@@ -3186,11 +3186,10 @@ class bullish extends Exchange {
             if ($path === 'v1/users/hmac/login') {
                 $headers['BX-PUBLIC-KEY'] = $this->apiKey;
             } else {
-                $token = $this->token;
-                if (($token === null)) {
+                if (($this->token === null) || ($this->token === '')) {
                     throw new AuthenticationError($this->id . ' requires a token, please call signIn() first');
                 }
-                $headers['Authorization'] = 'Bearer ' . $token;
+                $headers['Authorization'] = 'Bearer ' . $this->token;
                 // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
             $requestHeaders = $headers;
@@ -3227,7 +3226,11 @@ class bullish extends Exchange {
         //
         $token = $this->safe_string($response, 'token');
         $this->options['authorizer'] = $this->safe_string($response, 'authorizer');
-        $this->token = $token;
+        if ($token !== null) {
+            $this->token = $token;
+        } else {
+            $this->token = '';
+        }
         $this->options['tokenExpires'] = $this->sum($this->milliseconds(), 1000 * 60 * 60 * 24); // token expires in 24 hours
         return $token;
     }
@@ -3238,9 +3241,8 @@ class bullish extends Exchange {
 
     private function do_handle_token($params = array()) {
         $now = $this->milliseconds();
-        $token = $this->token;
         $tokenExpires = $this->safe_integer($this->options, 'tokenExpires');
-        if (($token === null) || ($tokenExpires === null) || ($now > $tokenExpires)) {
+        if (($this->token === null) || ($this->token === '') || ($tokenExpires === null) || ($now > $tokenExpires)) {
             return Async\await($this->sign_in());
         } else {
             return $this->token;

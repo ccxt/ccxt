@@ -3023,7 +3023,7 @@ class bitfinex extends Exchange {
         //
         $statusMessage = $this->safe_string($response, 0);
         if ($statusMessage === 'error') {
-            $feedback = $this->id . ' ' . $response;
+            $feedback = $this->id . ' ' . $this->json($response);
             $message = $this->safe_string($response, 2, '');
             // same message as in v1
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);

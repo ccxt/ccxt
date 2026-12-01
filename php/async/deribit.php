@@ -563,8 +563,12 @@ class deribit extends Exchange {
         $strike = $this->safe_string($optionParts, 2, '');
         $optionType = $this->safe_string($optionParts, 3, '');
         $datetime = $this->convert_expire_date($expiry);
+        $idDate = $this->convert_expire_date_to_market_id_date($expiry);
+        if ($idDate === null) {
+            throw new ExchangeError($this->id . ' createExpiredOptionMarket() could not convert the expiry');
+        }
         return array(
-            'id' => $baseResolved . '-' . $this->convert_expire_date_to_market_id_date($expiry) . ('-' . $strike . '-' . $optionType),
+            'id' => $baseResolved . '-' . $idDate . ('-' . $strike . '-' . $optionType),
             'symbol' => $splitBase . '/' . $quote . ':' . $settle . '-' . $expiry . ('-' . $strike . '-' . $optionType),
             'base' => $baseResolved,
             'quote' => $quote,
