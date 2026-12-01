@@ -2269,27 +2269,26 @@ export default class binance extends binanceRest {
         // option lookup would consume callerMethodName, so it is resolved once for both lookups below
         const [ methodName, paramsMethodName ] = this.handleParamString (params, 'callerMethodName', 'watchTickers');
         const [ stock, paramsStock ] = this.handleOptionBoolAndParams (paramsMethodName, methodName, 'stock', false);
-        let symbolsNormalized: Strings = symbols;
         if (stock) {
             if (symbols === undefined) {
                 throw new ArgumentsRequired (this.id + ' watchTickers() with stock stream requires symbols');
             }
-            symbolsNormalized = this.marketSymbols (symbols, undefined, false, false, true);
+            const stockSymbols: string[] = this.marketSymbols (symbols, undefined, false, false, true);
             const stockResult = await this.watchStockMarketStream ([ 'price' ], [ 'stock:price' ], paramsStock);
             if (this.newUpdates) {
                 return stockResult;
             }
-            return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
+            return this.filterByArray (this.tickers, 'symbol', stockSymbols);
         }
         const [ channelName, paramsName ] = this.handleOptionStringAndParams (paramsStock, methodName, 'name', 'miniTicker');
         if (channelName === 'bookTicker') {
             throw new BadRequest (this.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead');
         }
-        const newTickers = await this.watchMultiTickerHelper ('watchTickers', channelName, symbolsNormalized, paramsName);
+        const newTickers = await this.watchMultiTickerHelper ('watchTickers', channelName, symbols, paramsName);
         if (this.newUpdates) {
             return newTickers;
         }
-        return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
+        return this.filterByArray (this.tickers, 'symbol', symbols);
     }
 
     /**

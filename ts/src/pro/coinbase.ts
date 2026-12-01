@@ -329,9 +329,9 @@ export default class coinbase extends coinbaseRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let symbolsResolved: Strings = symbols;
+        let symbolsResolved: Strings = this.marketSymbols (symbols);
         if (symbols === undefined) {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols (this.symbols);
         }
         const name = 'ticker_batch';
         const ticker = await this.subscribeMultiple (name, false, symbolsResolved, params);

@@ -4105,10 +4105,9 @@ export default class bitget extends Exchange {
             request['productType'] = productType;
             response = await this.publicMixGetV2MixMarketTickers (this.extend (request, paramsUTA));
         }
-        let symbolsResolved: Strings = symbols;
+        const symbolsResolved: string[] = [];
         if (isStock && (symbols === undefined)) {
             // for returning only tokenized stock symbols
-            symbolsResolved = [];
             const allSymbols: string[] = this.symbols;
             for (let i = 0; i < allSymbols.length; i++) {
                 const symbol = allSymbols[i];
@@ -4239,7 +4238,10 @@ export default class bitget extends Exchange {
         //     }
         //
         const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTickers (data, symbolsResolved);
+        if (isStock && (symbols === undefined)) {
+            return this.parseTickers (data, symbolsResolved);
+        }
+        return this.parseTickers (data, symbols);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {

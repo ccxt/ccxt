@@ -1459,9 +1459,9 @@ export default class htx extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let symbolsValue: Strings = symbols;
+        let symbolsValue: Strings = this.marketSymbols (symbols);
         if (symbols === undefined) {
-            symbolsValue = this.symbols;
+            symbolsValue = this.marketSymbols (this.symbols);
         }
         if (symbolsValue === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');

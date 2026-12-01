@@ -445,9 +445,9 @@ export default class bittrade extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let symbolsResolved: Strings = symbols;
+        let symbolsResolved: Strings = this.marketSymbols (symbols);
         if (symbolsResolved === undefined) {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols (this.symbols);
         }
         if (symbolsResolved === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');

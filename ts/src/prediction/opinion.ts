@@ -1478,13 +1478,13 @@ export default class opinion extends Exchange {
         }
         const parsed = this.parsePredictionPositions (positions);
         const wantedTokenIds: Dict = {};
-        // copy to a plain list so the strict null checks see one shape
-        const outcomesList: string[] = (outcomes === undefined) ? [] : outcomes;
-        for (let i = 0; i < outcomesList.length; i++) {
-            const outcomeObj = this.outcome (outcomesList[i]);
-            const tokenId = this.safeString (outcomeObj, 'outcomeId');
-            if (tokenId !== undefined) {
-                wantedTokenIds[tokenId] = true;
+        if (outcomes !== undefined) {
+            for (let i = 0; i < outcomes.length; i++) {
+                const outcomeObj = this.outcome (outcomes[i]);
+                const tokenId = this.safeString (outcomeObj, 'outcomeId');
+                if (tokenId !== undefined) {
+                    wantedTokenIds[tokenId] = true;
+                }
             }
         }
         const filtered: any[] = [];

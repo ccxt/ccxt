@@ -1892,12 +1892,12 @@ export default class sxbet extends Exchange {
         if (outcomes === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list');
         }
-        const outcomesList: string[] = (outcomes === undefined) ? [] : outcomes;
-        const outcomesLength = outcomesList.length;
+        const outcomesList: string[] = [];
+        const outcomesLength = outcomes.length;
         const hashesOrder: string[] = [];
         const seenHashes: Dict = {};
         for (let i = 0; i < outcomesLength; i++) {
-            const outcomeItem = this.safeString (outcomesList, i, '');
+            const outcomeItem = this.safeString (outcomes, i, '');
             await this.loadOutcome (outcomeItem);
             const outcomeObj = this.outcome (outcomeItem);
             const marketHash = this.safeString (outcomeObj['info'], 'marketHash', '');
@@ -1905,6 +1905,7 @@ export default class sxbet extends Exchange {
                 seenHashes[marketHash] = true;
                 hashesOrder.push (marketHash);
             }
+            outcomesList.push (outcomeItem);
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market

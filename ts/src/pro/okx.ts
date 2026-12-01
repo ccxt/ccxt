@@ -129,11 +129,10 @@ export default class okx extends okxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let symbolsRequested: Strings = symbols;
+        let symbolsNormalized: Strings = this.marketSymbols (symbols);
         if (symbols === undefined) {
-            symbolsRequested = this.symbols;
+            symbolsNormalized = this.marketSymbols (this.symbols);
         }
-        const symbolsNormalized: Strings = this.marketSymbols (symbolsRequested);
         const url = this.getUrl (channel, access);
         const messageHashes: List = [];
         const args: List = [];
