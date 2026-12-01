@@ -3118,31 +3118,33 @@ class gate(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['currency_pair'] = market['id']
-        response: dict
+        isolated = marginMode == 'margin' and type == 'spot'
+        infoBox = {}
+        data = []
         if isUnifiedAccount:
-            response = self.privateUnifiedGetAccounts(self.extend(request, paramsUnifiedAccount))
+            infoBox['dict'] = self.privateUnifiedGetAccounts(self.extend(request, paramsUnifiedAccount))
         elif type == 'spot':
             if marginMode == 'spot':
-                response = self.privateSpotGetAccounts(self.extend(request, requestQuery))
+                data = self.privateSpotGetAccounts(self.extend(request, requestQuery))
             elif marginMode == 'margin':
-                response = self.privateMarginGetAccounts(self.extend(request, requestQuery))
+                data = self.privateMarginGetAccounts(self.extend(request, requestQuery))
             elif marginMode == 'cross_margin':
-                response = self.privateMarginGetCrossAccounts(self.extend(request, requestQuery))
+                infoBox['dict'] = self.privateMarginGetCrossAccounts(self.extend(request, requestQuery))
             else:
                 raise NotSupported(self.id + ' fetchBalance() not support self marginMode')
         elif type == 'funding':
-            response = self.privateMarginGetFundingAccounts(self.extend(request, requestQuery))
+            data = self.privateMarginGetFundingAccounts(self.extend(request, requestQuery))
         elif type == 'swap':
             response = self.privateFuturesGetSettleAccounts(self.extend(request, requestQuery))
+            data = [response]
         elif type == 'future':
             response = self.privateDeliveryGetSettleAccounts(self.extend(request, requestQuery))
+            data = [response]
         elif type == 'option':
             response = self.privateOptionsGetAccounts(self.extend(request, requestQuery))
+            data = [response]
         else:
             raise NotSupported(self.id + ' fetchBalance() not support self market type')
-        contract = ((type == 'swap') or (type == 'future') or (type == 'option'))
-        if contract:
-            response = [response]
         #
         # Spot / margin funding
         #
@@ -3335,23 +3337,23 @@ class gate(Exchange, ImplicitAPI):
         #         "leverage": "2"
         #     }
         #
-        result = {
-            'info': response,
-        }
-        isolated = marginMode == 'margin' and type == 'spot'
-        data = response
-        balances = self.safe_dict(data, 'balances')
-        if balances is not None:  # True for cross_margin and unified
+        dictInfo = self.safe_dict(infoBox, 'dict')
+        if dictInfo is not None:
+            balances = self.safe_dict(dictInfo, 'balances')
             flatBalances = []
-            # inject currency and create an artificial balance object
-            # so it can follow the existent flow
-            keys = list(balances.keys())
-            for i in range(0, len(keys)):
-                currencyId = keys[i]
-                content = self.extend({}, self.safe_dict(balances, currencyId, {}))
-                content['currency'] = currencyId
-                flatBalances.append(content)
+            if balances is not None:  # True for cross_margin and unified
+                # inject currency and create an artificial balance object
+                # so it can follow the existent flow
+                keys = list(balances.keys())
+                for i in range(0, len(keys)):
+                    currencyId = keys[i]
+                    content = self.extend({}, self.safe_dict(balances, currencyId, {}))
+                    content['currency'] = currencyId
+                    flatBalances.append(content)
             data = flatBalances
+        result = {
+            'info': dictInfo if (dictInfo is not None) else data,
+        }
         for i in range(0, len(data)):
             entry = self.extend({}, self.safe_dict(data, i))
             if isolated:

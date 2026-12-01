@@ -8465,7 +8465,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
             rows.append(self.safe_dict(result, i, {}))
         if total > 0:
             rows.append(lastRow)
-        return self.to_array(rows)
+        return rows
 
     def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
         """

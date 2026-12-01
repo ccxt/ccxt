@@ -561,9 +561,10 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        fetchDexes = self.publicPostInfo({
+        fetchDexesResponse = self.publicPostInfo({
             'type': 'perpDexs',
         })
+        fetchDexes = self.info_list(fetchDexesResponse)
         #
         #     [
         #         null,

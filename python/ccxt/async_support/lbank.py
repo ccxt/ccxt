@@ -7,7 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.lbank import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -466,63 +466,66 @@ class lbank(Exchange, ImplicitAPI):
         #
         currenciesData = self.safe_list(response, 'data', [])
         grouped = self.group_by(currenciesData, 'assetCode')
-        values = list(grouped.values())
-        return self.parse_currencies(values)
-
-    def parse_currency(self, rawCurrency: list[dict]) -> CurrencyInterface:
-        id = self.safe_string(self.safe_dict(rawCurrency, 0, {}), 'assetCode')  # first member is guaranteed
-        code = self.safe_currency_code(id)
-        networks = {}
-        for j in range(0, len(rawCurrency)):
-            networkEntry = self.safe_dict(rawCurrency, j)
-            networkId = self.safe_string(networkEntry, 'chain')
-            if networkId is None:
-                networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(grouped.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = grouped[key]
+            id = self.safe_string(self.safe_dict(chains, 0, {}), 'assetCode')  # first member is guaranteed
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(chains)):
+                networkEntry = self.safe_dict(chains, j)
+                networkId = self.safe_string(networkEntry, 'chain')
+                if networkId is None:
+                    networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(networkEntry, 'min'),
+                                'max': None,
+                            },
+                            'deposit': {
+                                'min': self.safe_number(networkEntry, 'minTransfer'),
+                                'max': None,
+                            },
+                        },
+                        'active': None,
+                        'deposit': None,
+                        'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
+                        'fee': self.safe_number(networkEntry, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'id': id,
+                    'code': code,
+                    'precision': None,
+                    'type': None,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
                     'limits': {
                         'withdraw': {
-                            'min': self.safe_number(networkEntry, 'min'),
+                            'min': None,
                             'max': None,
                         },
                         'deposit': {
-                            'min': self.safe_number(networkEntry, 'minTransfer'),
+                            'min': None,
                             'max': None,
                         },
                     },
-                    'active': None,
-                    'deposit': None,
-                    'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
-                    'fee': self.safe_number(networkEntry, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'precision': None,
-            'type': None,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'limits': {
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        })
+                    'networks': networks,
+                    'info': chains,
+                })
+        return result
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """

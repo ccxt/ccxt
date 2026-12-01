@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.blofin import ImplicitAPI
 import hashlib
-from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Leverage, Leverages, LeverageTier, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Leverage, Leverages, LeverageTier, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -2131,60 +2131,63 @@ class blofin(Exchange, ImplicitAPI):
         # one row per currency + chain pair, group them per currency
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'currency')
-        currencies = list(dataByCurrencyId.values())
-        return self.parse_currencies(currencies)
-
-    def parse_currency(self, chains: dict) -> CurrencyInterface:
-        firstChain = self.safe_dict(chains, 0, {})
-        currencyId = self.safe_string(firstChain, 'currency')
-        code = self.safe_currency_code(currencyId)
-        networks = {}
-        chainsLength = len(chains)
-        for i in range(0, chainsLength):
-            chain = self.safe_dict(chains, i)
-            networkId = self.safe_string(chain, 'chain')
-            networkCode = self.chain_id_to_network_code(networkId)
-            if networkCode is None:
-                continue
-            networks[networkCode] = {
-                'id': networkId,
-                'network': networkCode,
-                'active': None,
-                'deposit': self.safe_integer(chain, 'isDepositAvailable') == 1,
-                'withdraw': self.safe_integer(chain, 'isWithdrawAvailable') == 1,
-                'fee': self.safe_number(chain, 'withdrawFee'),
-                'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'withdrawPrecision'))),
-                'limits': {
-                    'deposit': {
-                        'min': self.safe_number(chain, 'depositMinAmount'),
-                        'max': None,
+        keys = list(dataByCurrencyId.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = dataByCurrencyId[key]
+            firstChain = self.safe_dict(chains, 0, {})
+            currencyId = self.safe_string(firstChain, 'currency')
+            code = self.safe_currency_code(currencyId)
+            networks = {}
+            chainsLength = len(chains)
+            for j in range(0, chainsLength):
+                chain = self.safe_dict(chains, j)
+                networkId = self.safe_string(chain, 'chain')
+                networkCode = self.chain_id_to_network_code(networkId)
+                if networkCode is None:
+                    continue
+                networks[networkCode] = {
+                    'id': networkId,
+                    'network': networkCode,
+                    'active': None,
+                    'deposit': self.safe_integer(chain, 'isDepositAvailable') == 1,
+                    'withdraw': self.safe_integer(chain, 'isWithdrawAvailable') == 1,
+                    'fee': self.safe_number(chain, 'withdrawFee'),
+                    'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'withdrawPrecision'))),
+                    'limits': {
+                        'deposit': {
+                            'min': self.safe_number(chain, 'depositMinAmount'),
+                            'max': None,
+                        },
+                        'withdraw': {
+                            'min': self.safe_number(chain, 'withdrawMinAmount'),
+                            'max': None,
+                        },
                     },
-                    'withdraw': {
-                        'min': self.safe_number(chain, 'withdrawMinAmount'),
-                        'max': None,
+                    'info': chain,
+                }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
+                    'precision': None,
+                    'limits': {
+                        'amount': {
+                            'min': None,
+                            'max': None,
+                        },
                     },
-                },
-                'info': chain,
-            }
-        return self.safe_currency_structure({
-            'info': chains,
-            'code': code,
-            'id': currencyId,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'precision': None,
-            'limits': {
-                'amount': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'type': 'crypto',
-            'networks': networks,
-        })
+                    'type': 'crypto',
+                    'networks': networks,
+                })
+        return result
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
@@ -2271,40 +2274,44 @@ class blofin(Exchange, ImplicitAPI):
         response = self.privateGetAssetCurrencies(params)
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'currency')
-        return self.parse_deposit_withdraw_fees(dataByCurrencyId, codes)
-
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
-        #
-        # a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        #
-        result = self.deposit_withdraw_fee(fee)
-        chainsLength = len(fee)
-        networkFees = {}
-        for i in range(0, chainsLength):
-            chain = self.safe_dict(fee, i)
-            networkCode = self.chain_id_to_network_code(self.safe_string(chain, 'chain'))
-            if networkCode is None:
-                continue
-            networkFees[networkCode] = {
-                'withdraw': {
-                    'fee': self.safe_number(chain, 'withdrawFee'),
-                    'percentage': False,
-                },
-                'deposit': {
-                    'fee': None,
-                    'percentage': None,
-                },
-            }
-        result['networks'] = networkFees
-        if chainsLength == 1:
-            # a single network means the currency-level fee is unambiguous
-            networks = self.safe_dict(result, 'networks', {})
-            networkKeys = list(networks.keys())
-            onlyNetwork = self.safe_string(networkKeys, 0)
-            if onlyNetwork is not None:
-                networkResolved = self.safe_dict(networks, onlyNetwork, {})
-                result['withdraw'] = networkResolved['withdraw']
-        return result
+        codesValue = self.market_codes(codes)
+        keys = list(dataByCurrencyId.keys())
+        depositWithdrawFees = {}
+        for i in range(0, len(keys)):
+            currencyId = keys[i]
+            currency = self.safe_currency(currencyId)
+            code = self.safe_string(currency, 'code')
+            if (codesValue is None) or (self.in_array(code, codesValue)):
+                chains = dataByCurrencyId[currencyId]
+                chainsLength = len(chains)
+                networkFees = {}
+                for j in range(0, chainsLength):
+                    chain = self.safe_dict(chains, j)
+                    networkCode = self.chain_id_to_network_code(self.safe_string(chain, 'chain'))
+                    if networkCode is None:
+                        continue
+                    networkFees[networkCode] = {
+                        'withdraw': {
+                            'fee': self.safe_number(chain, 'withdrawFee'),
+                            'percentage': False,
+                        },
+                        'deposit': {
+                            'fee': None,
+                            'percentage': None,
+                        },
+                    }
+                feeResult = self.deposit_withdraw_fee(chains)
+                feeResult['networks'] = networkFees
+                if chainsLength == 1:
+                    # a single network means the currency-level fee is unambiguous
+                    networks = self.safe_dict(feeResult, 'networks', {})
+                    networkKeys = list(networks.keys())
+                    onlyNetwork = self.safe_string(networkKeys, 0)
+                    if onlyNetwork is not None:
+                        networkResolved = self.safe_dict(networks, onlyNetwork, {})
+                        feeResult['withdraw'] = networkResolved['withdraw']
+                depositWithdrawFees[code] = feeResult
+        return depositWithdrawFees
 
     def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """

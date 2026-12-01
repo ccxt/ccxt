@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.okx import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, BorrowInterest, Bool, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Greeks, AllGreeks, Int, LedgerEntry, Leverage, LeverageTier, LongShortRatio, MarginModification, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Account, Balances, BorrowInterest, Bool, Conversion, CrossBorrowRate, Currencies, Currency, DepositAddress, DepositAddresses, FundingHistory, Greeks, AllGreeks, Int, LedgerEntry, Leverage, LeverageTier, LongShortRatio, MarginModification, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -2090,64 +2090,66 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'ccy')
-        currencies = list(dataByCurrencyId.values())
-        return self.parse_currencies(currencies)
-
-    def parse_currency(self, currency: dict) -> CurrencyInterface:
-        # currencies are grouped by chain entries, so there is at least one entry
-        firstChain = self.safe_dict(currency, 0, {})
-        currencyId = self.safe_string(firstChain, 'ccy')
-        code = self.safe_currency_code(currencyId)
-        networks = {}
-        type = 'crypto'
-        chainsLength = len(currency)
-        for j in range(0, chainsLength):
-            chain = self.safe_dict(currency, j)
-            # allow empty string for rare fiat-currencies, e.g. TRY
-            networkId = self.safe_string(chain, 'chain', '')  # USDT-BEP20, USDT-Avalance-C, etc
-            if networkId == '':
-                # only happens for fiat 'TRY' currency
-                type = 'fiat'
-            idParts = networkId.split('-')
-            parts = self.array_slice(idParts, 1)
-            chainPart = '-'.join(parts)
-            networkCode = self.network_id_to_code(chainPart, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(dataByCurrencyId.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = dataByCurrencyId[key]
+            firstChain = self.safe_dict(chains, 0, {})
+            currencyId = self.safe_string(firstChain, 'ccy')
+            code = self.safe_currency_code(currencyId)
+            networks = {}
+            currencyType = 'crypto'
+            chainsLength = len(chains)
+            for j in range(0, chainsLength):
+                chain = self.safe_dict(chains, j)
+                # allow empty string for rare fiat-currencies, e.g. TRY
+                networkId = self.safe_string(chain, 'chain', '')  # USDT-BEP20, USDT-Avalance-C, etc
+                if networkId == '':
+                    # only happens for fiat 'TRY' currency
+                    currencyType = 'fiat'
+                idParts = networkId.split('-')
+                parts = self.array_slice(idParts, 1)
+                chainPart = '-'.join(parts)
+                networkCode = self.network_id_to_code(chainPart, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': None,
+                        'deposit': self.safe_bool(chain, 'canDep'),
+                        'withdraw': self.safe_bool(chain, 'canWd'),
+                        'fee': self.safe_number(chain, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'wdTickSz'))),
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(chain, 'minWd'),
+                                'max': self.safe_number(chain, 'maxWd'),
+                            },
+                        },
+                        'info': chain,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': self.safe_string(firstChain, 'name'),
                     'active': None,
-                    'deposit': self.safe_bool(chain, 'canDep'),
-                    'withdraw': self.safe_bool(chain, 'canWd'),
-                    'fee': self.safe_number(chain, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'wdTickSz'))),
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
+                    'precision': None,
                     'limits': {
-                        'withdraw': {
-                            'min': self.safe_number(chain, 'minWd'),
-                            'max': self.safe_number(chain, 'maxWd'),
+                        'amount': {
+                            'min': None,
+                            'max': None,
                         },
                     },
-                    'info': chain,
-                }
-        return self.safe_currency_structure({
-            'info': currency,
-            'code': code,
-            'id': currencyId,
-            'name': self.safe_string(firstChain, 'name'),
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'precision': None,
-            'limits': {
-                'amount': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'type': type,
-            'networks': networks,
-        })
+                    'type': currencyType,
+                    'networks': networks,
+                })
+        return result
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """

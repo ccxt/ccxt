@@ -3088,8 +3088,7 @@ class backpack(Exchange, ImplicitAPI):
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        requestParams = params if isinstance(params, list) else self.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName'])
-        sortedParams = requestParams if isinstance(requestParams, list) else self.keysort(requestParams)
+        sortedParams = params if isinstance(params, list) else self.keysort(self.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName']))
         headersSigned = {}
         bodySigned = None
         if apiName == 'private':
@@ -3101,7 +3100,8 @@ class backpack(Exchange, ImplicitAPI):
             instruction = self.safe_string(optionPathInstructions, method, '')
             payload = ''
             if (path == 'api/v1/orders') and (method == 'POST'):  # for createOrders
-                payload = self.generate_batch_payload(sortedParams, ts, recvWindow, instruction)
+                batchParams = sortedParams if isinstance(sortedParams, list) else []
+                payload = self.generate_batch_payload(batchParams, ts, recvWindow, instruction)
             else:
                 queryString = self.urlencode(sortedParams)
                 if len(queryString) > 0:
