@@ -6915,8 +6915,10 @@ class okx extends Exchange {
                 } else {
                     $clientOrderId = $this->safe_string($params, 'clOrdId');
                     if ($clientOrderId === null) {
-                        $params['clOrdId'] = $brokerId . $this->uuid16();
-                        $params['tag'] = $brokerId;
+                        $taggedOrder = $this->extend(array(), $query);
+                        $taggedOrder['clOrdId'] = $brokerId . $this->uuid16();
+                        $taggedOrder['tag'] = $brokerId;
+                        $batchBody = $this->json($taggedOrder);
                     }
                 }
             }

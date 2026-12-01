@@ -7932,17 +7932,17 @@ class htx extends Exchange {
                     $options = $this->safe_dict($this->options, 'broker', array());
                     $id = $this->safe_string($options, 'id', 'AA03022abc');
                     if (!$isArrayParams) {
-                        if ((mb_strpos($pathString, 'cancel') === false) && str_ends_with($pathString, 'order')) {
+                        if ((mb_strpos($pathString, 'cancel') === false) && (mb_strpos($pathString, 'batch') === false) && str_ends_with($pathString, 'order')) {
                             // swap order placement
-                            $channelCode = $this->safe_string($params, 'channel_code');
+                            $channelCode = $this->safe_string($query, 'channel_code');
                             if ($channelCode === null) {
-                                $params['channel_code'] = $id;
+                                $query = $this->extend($query, array( 'channel_code' => $id ));
                             }
                         } elseif (str_ends_with($pathString, 'orders/place')) {
                             // spot order placement
-                            $clientOrderId = $this->safe_string($params, 'client-order-id');
+                            $clientOrderId = $this->safe_string($query, 'client-order-id');
                             if ($clientOrderId === null) {
-                                $params['client-order-id'] = $id . $this->uuid();
+                                $query = $this->extend($query, array( 'client-order-id' => $id . $this->uuid() ));
                             }
                         }
                     }

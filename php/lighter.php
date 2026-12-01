@@ -967,7 +967,7 @@ class lighter extends Exchange {
         if ($totalOrderRequests < 1) {
             throw new InvalidOrder($this->id . ' createOrder() built no order request');
         }
-        $order = $orderRequests[0];
+        $order = $this->extend(array(), $orderRequests[0]);
         // the nonce could be updated
         if ($this->safe_integer($order, 'nonce') === null) {
             $order['nonce'] = $this->fetch_nonce($accountIndex, $apiKeyIndex);

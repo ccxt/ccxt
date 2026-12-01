@@ -7375,7 +7375,7 @@ class binance extends Exchange {
                     }
                     $checkedBatchOrders[] = $batchOrder;
                 }
-                $params['batchOrders'] = $checkedBatchOrders;
+                $generated['batchOrders'] = $checkedBatchOrders;
             }
         }
         $withIds = $this->extend($params, $generated);
@@ -13692,24 +13692,22 @@ class binance extends Exchange {
             if ((mb_strpos($url, 'testnet.binancefuture.com') > -1) && $this->isSandboxModeEnabled && (!$this->safe_bool($this->options, 'disableFuturesSandboxWarning', false))) {
                 throw new NotSupported($this->id . ' testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.');
             }
-            $requestParams = $this->handle_client_order_id($params, $apiName, $path, $method);
             $query = '';
-            // handle batchOrders
-            if (($path === 'batchOrders') && (($method === 'POST') || ($method === 'PUT'))) {
-                $batchOrders = $this->safe_list($requestParams, 'batchOrders', array());
-                $queryBatch = ($this->json($batchOrders));
-                $requestParams['batchOrders'] = $queryBatch;
-            }
             $defaultRecvWindow = $this->safe_integer($this->options, 'recvWindow');
             $extendedParams = $this->extend(array(
                 'timestamp' => $this->nonce(),
-            ), $requestParams);
-            if ($defaultRecvWindow !== null) {
-                $extendedParams['recvWindow'] = $defaultRecvWindow;
+            ), $this->handle_client_order_id($params, $apiName, $path, $method));
+            // handle batchOrders
+            if (($path === 'batchOrders') && (($method === 'POST') || ($method === 'PUT'))) {
+                $batchOrders = $this->safe_list($extendedParams, 'batchOrders', array());
+                $queryBatch = ($this->json($batchOrders));
+                $extendedParams['batchOrders'] = $queryBatch;
             }
-            $recvWindow = $this->safe_integer($requestParams, 'recvWindow');
+            $recvWindow = $this->safe_integer($extendedParams, 'recvWindow');
             if ($recvWindow !== null) {
                 $extendedParams['recvWindow'] = $recvWindow;
+            } elseif ($defaultRecvWindow !== null) {
+                $extendedParams['recvWindow'] = $defaultRecvWindow;
             }
             if (($apiName === 'sapi') && ($path === 'asset/dust')) {
                 $query = $this->urlencode_with_array_repeat($extendedParams);

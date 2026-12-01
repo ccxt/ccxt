@@ -1631,14 +1631,14 @@ class pacifica extends \ccxt\async\pacifica {
         return $this->parse_to_int($ts . $randomPart);
     }
 
-    public function wrap_as_post_action(?string $operationType, array $request): array {
-        if ($operationType === null) {
+    public function wrap_as_post_action(string $operationType, array $request): array {
+        if ($operationType === '') {
             throw new ArgumentsRequired($this->id . 'postAction() requires a "operationType" argument!');
         }
         // the venue requires a full uuid v4 request id
         $requestId = $this->uuid();
         $postParams = array();
-        $postParams[$operationType] = $request;
+        $postParams[$operationType] = $this->extend(array(), $request);
         $payload = array(
             'id' => $requestId,
             'params' => $postParams,

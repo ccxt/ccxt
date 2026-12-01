@@ -2686,7 +2686,7 @@ class coinbase extends Exchange {
         $length = count($ledger);
         if ($length > 0) {
             $lastIndex = $length - 1;
-            $last = $this->safe_dict($ledger, $lastIndex);
+            $last = $this->extend(array(), $this->safe_dict($ledger, $lastIndex));
             $pagination = $this->safe_dict($response, 'pagination', array());
             $cursor = $this->safe_string($pagination, 'next_starting_after');
             if (($cursor !== null) && ($cursor !== '')) {

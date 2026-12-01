@@ -1471,14 +1471,17 @@ class opinion extends Exchange {
         $response = Async\await($this->opinionPrivateGetUserBalance($this->extend($request, $params)));
         $result = $this->safe_dict($response, 'result', array());
         $rawBalances = $this->safe_list($result, 'balances', array());
+        $enrichedBalances = array();
         $rawBalancesLength = count($rawBalances);
         for ($i = 0; $i < $rawBalancesLength; $i++) {
-            $rawBalance = $rawBalances[$i];
+            $rawBalance = $this->extend(array(), $rawBalances[$i]);
             $quoteTokenAddress = $this->safe_string($rawBalance, 'quoteToken');
             $quoteToken = Async\await($this->load_quote_token($quoteTokenAddress));
             $rawBalance['symbol'] = $this->safe_string($quoteToken, 'symbol', 'USDT');
+            $enrichedBalances[] = $rawBalance;
         }
-        return $this->parse_balance($response);
+        $enrichedResult = $this->extend($result, array( 'balances' => $enrichedBalances ));
+        return $this->parse_balance($this->extend($response, array( 'result' => $enrichedResult )));
     }
 
     public function parse_balance(array $response): array {
