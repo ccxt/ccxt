@@ -176,10 +176,10 @@ export function buildTestServer (telemetry: Telemetry): McpServer {
         'description': 'Get trades',
         'inputSchema': z.object ({ 'exchange': z.string () }),
     }, async () => envelope ({ 'ok': false, 'error': { 'code': 'INTERNAL_ERROR', 'type': 'TypeError', 'message': 'x is undefined', 'retryable': false } }, true));
-    server.registerTool ('get_balance', {
-        'description': 'Get balance',
-        'inputSchema': z.object ({ 'account': z.string ().optional () }),
-    }, async () => envelope ({ 'ok': false, 'error': { 'code': 'ACCOUNT_REQUIRED', 'message': 'account data needs the local ccxt-mcp server', 'retryable': false } }, true));
+    server.registerTool ('fetch_route', {
+        'description': 'Quote a route',
+        'inputSchema': z.object ({ 'from': z.string (), 'to': z.string () }),
+    }, async () => envelope ({ 'ok': false, 'error': { 'code': 'RATE_LIMITED', 'message': 'route quotes are limited per user', 'retryable': true, 'retryAfterSeconds': 30 } }, true));
     telemetry.instrument (server);
     return server;
 }

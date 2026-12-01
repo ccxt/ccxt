@@ -2,7 +2,7 @@
 
 The public, anonymous, read-only CCXT MCP server served at **`https://mcp.ccxt.com/mcp`**. Anyone can add that URL to Claude, ChatGPT, Claude Code or Codex. There is nothing to install and no API key to provide.
 
-- **Phase 1 (this code):** public market data from an exchange allowlist, plus interactive views (MCP Apps) in the chat. Account tools are listed, but they answer `ACCOUNT_REQUIRED` with a pointer to the [local server](https://docs.ccxt.com/docs/mcp).
+- **Phase 1 (this code):** public market data from an exchange allowlist, plus interactive views (MCP Apps) in the chat. No account tools: the server instructions point balance, order, position and trading requests to the [local server](https://docs.ccxt.com/docs/mcp#local-server).
 - **Phase 2 (designed, not built):** sign-in and server-stored exchange keys. See [DESIGN.md](DESIGN.md).
 
 It shares its tools with the local stdio server in `mcp/` (npm `ccxt-mcp`). It adds a stricter tool profile and a multi-tenant runtime around them. `DESIGN.md` is the contract.
@@ -16,7 +16,7 @@ It shares its tools with the local stdio server in `mcp/` (npm `ccxt-mcp`). It a
 | Market data | `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades` |
 | Views | `show_chart`, `show_orderbook`, `show_tickers`, `show_table` (MCP Apps views, versioned `ui://ccxt/<view>.<hash>.html`), and `live_update`, the app-only tool a view on screen polls to stay live (hidden from the model where the host supports it) |
 | Routing (quote) | `fetch_route`: a best-route quote from the CCXT order router (no account, no order) behind its own limits (below). `execute_route` is not offered. |
-| Account (stubs) | `get_balance`, `get_orders`, `get_positions`, `get_my_trades`. They return `ACCOUNT_REQUIRED` and never call an exchange. |
+| Account | None. The local server's `get_balance`, `get_orders`, `get_positions` and `get_my_trades` are not listed here, and a call to one is refused like any unknown tool (JSON-RPC error `Tool … not found`). |
 
 - **The list is pinned** by `test/profile.test.ts`, against the table in `DESIGN.md`. A tool added to the local server never appears here unless that list changes.
 - **No `params`, `reload` or `prediction` arguments.** No hosted tool takes free-form exchange parameters. The schemas are strict, so a stray `params` gets a validation error that names the key instead of being dropped silently.

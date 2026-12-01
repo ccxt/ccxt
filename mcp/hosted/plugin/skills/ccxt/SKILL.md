@@ -39,7 +39,7 @@ The CCXT connector reads **public** market data from a curated set of major exch
 
 ## Accounts and trading
 
-`get_balance`, `get_orders`, `get_positions` and `get_my_trades` exist but return `ACCOUNT_REQUIRED`: this hosted server has no accounts. When the user asks for balances, orders, positions, their trades, or to trade or withdraw:
+This hosted server has no accounts and no account tools. When the user asks for their balances, open or past orders, positions or own trades, or to trade or withdraw:
 
 1. Say that this connector serves public market data only. Do not stop at a refusal.
 2. Offer the local CCXT MCP server, which does these things from the user's own computer: https://docs.ccxt.com/docs/mcp#local-server

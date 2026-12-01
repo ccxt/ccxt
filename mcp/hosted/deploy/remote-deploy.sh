@@ -111,7 +111,7 @@ smoke () {
     out=$(mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"deploy-smoke","version":"1"}}}') || return 1
     echo "$out" | grep -q '"protocolVersion"' || { echo "smoke: initialize failed: ${out:0:300}"; return 1; }
     out=$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}') || return 1
-    for tool in list_exchanges get_tickers show_chart live_update get_balance; do
+    for tool in list_exchanges get_tickers show_chart live_update fetch_route; do
         echo "$out" | grep -q "\"name\":\"$tool\"" || { echo "smoke: tools/list lacks $tool"; return 1; }
     done
     out=$(mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_exchanges","arguments":{}}}') || return 1

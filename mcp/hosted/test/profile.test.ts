@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { buildServer } from '../../ts/factory.js';
 import { TOOL_ACCESS } from '../../ts/tools/access.js';
-import { HOSTED_TOOLS, HOSTED_INSTRUCTIONS, HostedToolProfile, LOCAL_SERVER_DOCS, LOCAL_SERVER_INSTALL, accountRequiredResult } from '../src/profile.js';
+import { HOSTED_TOOLS, HOSTED_INSTRUCTIONS, HostedToolProfile, LOCAL_SERVER_DOCS, LOCAL_SERVER_INSTALL } from '../src/profile.js';
 import { createRuntime } from '../src/runtime.js';
 import { loadConfig } from '../src/config.js';
 import { recordingTelemetry } from './helpers/harness.js';
@@ -19,12 +19,14 @@ import { createVenue } from './helpers/venue.js';
 const here = path.dirname (fileURLToPath (import.meta.url));
 
 const PINNED = [
-    'describe_exchange', 'fetch_route', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders',
-    'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets',
-    'show_chart', 'show_orderbook', 'show_table', 'show_tickers',
+    'describe_exchange', 'fetch_route', 'get_ohlcv', 'get_orderbook', 'get_tickers', 'get_trades',
+    'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers',
 ];
 
-async function hostedTools (profile = new HostedToolProfile ()) {
+// the local server's account reads: this server has no accounts, so it does not list them
+const ACCOUNT_TOOLS = [ 'get_balance', 'get_orders', 'get_positions', 'get_my_trades' ];
+
+async function hostedClient (profile = new HostedToolProfile ()) {
     const config = loadConfig ({ 'EXCHANGES': 'alpha,beta' }, 'test');
     const runtime = createRuntime (config, createVenue ().module, recordingTelemetry ());
     const { server } = buildServer (runtime.shared, { profile, 'hosted': true, 'instructions': HOSTED_INSTRUCTIONS });
@@ -32,6 +34,11 @@ async function hostedTools (profile = new HostedToolProfile ()) {
     await server.connect (serverTransport);
     const client = new Client ({ 'name': 'profile-test', 'version': '0' }, { 'versionNegotiation': { 'mode': 'legacy' } });
     await client.connect (clientTransport);
+    return client;
+}
+
+async function hostedTools (profile = new HostedToolProfile ()) {
+    const client = await hostedClient (profile);
     const { tools } = await client.listTools ();
     await client.close ();
     return tools;
@@ -50,10 +57,10 @@ test ('profile: the pinned list matches the tool table in DESIGN.md', () => {
     assert.deepEqual (named.sort (), PINNED);
 });
 
-test ('profile: only public and account classes, and the route quote; no write, funds, stream, executor or meta tool', () => {
+test ('profile: only public tools and the route quote; no account, write, funds, stream, executor or meta tool', () => {
     for (const tool of PINNED) {
         // fetch_route is the one routing tool: a quote. execute_route places orders
-        assert.ok ([ 'public', 'account' ].includes (TOOL_ACCESS[tool]) || (tool === 'fetch_route' && TOOL_ACCESS[tool] === 'routing'), tool);
+        assert.ok (TOOL_ACCESS[tool] === 'public' || (tool === 'fetch_route' && TOOL_ACCESS[tool] === 'routing'), tool);
     }
     assert.equal (TOOL_ACCESS['execute_route'], 'routing');
     assert.equal (new HostedToolProfile ().allows ('execute_route', 'routing'), false);
@@ -69,27 +76,37 @@ test ('profile: no hosted definition points at a tool, argument or feature that 
     const tools = await hostedTools ();
     // property keys, not values: "prediction" stays a valid value of the shared marketType enum
     const text = JSON.stringify (tools);
-    for (const absent of [ 'describe_method', 'search_events', 'call_read_method', 'call_implicit_get', 'list_accounts', 'get_safety_status', 'watch_', 'execute_route', 'create_order', 'params.', '"params":', '"reload":', '"prediction":', 'prediction-market' ]) {
+    for (const absent of [ 'describe_method', 'search_events', 'call_read_method', 'call_implicit_get', 'list_accounts', 'get_safety_status', 'watch_', 'execute_route', 'create_order', ...ACCOUNT_TOOLS, 'ACCOUNT_REQUIRED', 'params.', '"params":', '"reload":', '"prediction":', 'prediction-market' ]) {
         assert.ok (!text.includes (absent), 'hosted tool definitions mention ' + absent);
     }
     for (const tool of tools) {
         assert.equal (tool.name.length <= 64, true);
         assert.match (tool.name, /^[A-Za-z0-9_.-]+$/);
-        if (HOSTED_TOOLS[tool.name] === 'account') {
-            assert.match (tool.description ?? '', /^Not available on this hosted server/);
-            assert.equal (tool.annotations?.readOnlyHint, true);
-        }
     }
 });
 
-test ('profile: account tools keep the local properties, minus the arguments no hosted tool takes, and require nothing', async () => {
-    const tools = await hostedTools ();
-    const balance: any = tools.find ((tool) => tool.name === 'get_balance');
-    assert.deepEqual (Object.keys (balance.inputSchema.properties).sort (), [ 'account', 'marketType', 'nonzeroOnly' ]);
-    // the stub answers ACCOUNT_REQUIRED whatever it is given, so the schema must not stop a
-    // call ({} or {"exchange": ...}) before it gets there
-    assert.ok (!(balance.inputSchema.required?.length > 0), JSON.stringify (balance.inputSchema.required));
-    assert.notEqual (balance.inputSchema.additionalProperties, false);
+test ('profile: the local server\'s account tools are not listed, and a call to one is refused like any unknown tool', async () => {
+    const profile = new HostedToolProfile ();
+    for (const tool of ACCOUNT_TOOLS) {
+        assert.equal (TOOL_ACCESS[tool], 'account', tool + ' stays an account tool on the local server');
+        assert.equal (profile.allows (tool, 'account'), false, tool);
+        assert.ok (!(tool in HOSTED_TOOLS), tool);
+    }
+    const client = await hostedClient (profile);
+    try {
+        const { tools } = await client.listTools ();
+        const listed = tools.map ((tool) => tool.name);
+        for (const tool of ACCOUNT_TOOLS) {
+            assert.ok (!listed.includes (tool), tool + ' is listed');
+            // the SDK's answer for a name the server does not have: a JSON-RPC error, no tool
+            // result, and nothing reaches an exchange
+            await assert.rejects (client.callTool ({ 'name': tool, 'arguments': { 'exchange': 'alpha' } }), new RegExp ('Tool ' + tool + ' not found'), tool);
+        }
+        // the same answer as any other tool this server does not have
+        await assert.rejects (client.callTool ({ 'name': 'create_order', 'arguments': { 'exchange': 'alpha' } }), /Tool create_order not found/);
+    } finally {
+        await client.close ();
+    }
 });
 
 test ('profile: public tools accept an optional context only when analytics will not inject one', async () => {
@@ -140,9 +157,16 @@ test ('profile: a trade request gets the local server offered, not a bare refusa
         assert.ok (HOSTED_INSTRUCTIONS.includes (needle), 'instructions say: ' + needle);
     }
     assert.ok (LOCAL_SERVER_INSTALL.startsWith (LOCAL_SERVER_DOCS + '#'));
-    // the account stubs' hint covers trading too
-    const result: any = accountRequiredResult ('get_orders');
-    const hint = JSON.parse (result.content[0].text).error.hint;
-    assert.match (hint, /trading/);
-    assert.ok (hint.includes ('npx -y ccxt-mcp') && hint.includes (LOCAL_SERVER_INSTALL));
+});
+
+test ('profile: an account read (balances, orders, positions, own trades) gets the local server offered too', () => {
+    // no hosted tool answers "what is my balance?": the trading-and-account paragraph names
+    // each kind of account data, and nothing points the model at a tool that is not here
+    const paragraph = HOSTED_INSTRUCTIONS.split ('\n\n').find ((part) => part.startsWith ('Trading and account requests')) ?? '';
+    for (const needle of [ 'balances', 'open or past orders', 'positions', 'their own trades', 'no tool here does them', 'do not just decline', 'local CCXT MCP server', LOCAL_SERVER_INSTALL ]) {
+        assert.ok (paragraph.includes (needle), 'the account paragraph says: ' + needle);
+    }
+    for (const absent of [ 'ACCOUNT_REQUIRED', ...ACCOUNT_TOOLS ]) {
+        assert.ok (!HOSTED_INSTRUCTIONS.includes (absent), 'instructions mention ' + absent);
+    }
 });

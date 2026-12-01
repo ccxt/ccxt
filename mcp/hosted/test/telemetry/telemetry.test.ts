@@ -47,7 +47,14 @@ async function drive (h: Harness, mode: 'legacy' | 'auto', calls: { id: string, 
     const client = await connectClient (mcp.url, mode, () => ({ 'x-test-request-id': current, 'x-forwarded-for': CLIENT_IP, 'user-agent': TEST_USER_AGENT }));
     for (const call of calls) {
         current = call.id;
-        await client.callTool ({ 'name': call.name, 'arguments': call.args });
+        try {
+            await client.callTool ({ 'name': call.name, 'arguments': call.args });
+        } catch (e) {
+            // only a tool the server does not list is answered with a protocol error
+            if (!String (e).includes ('Tool ' + call.name + ' not found')) {
+                throw e;
+            }
+        }
     }
     await client.close ();
     await mcp.close ();
@@ -86,7 +93,9 @@ const CALLS = [
     { 'id': 'call-thrown', 'name': 'get_ohlcv', 'args': { 'exchange': 'kraken', 'symbol': 'BTC/USD' } },
     { 'id': 'call-internal', 'name': 'get_trades', 'args': { 'exchange': 'kraken' } },
     { 'id': 'call-validation', 'name': 'get_orderbook', 'args': { 'exchange': 42, 'symbol': 'BTC/USD' } },
-    { 'id': 'call-account', 'name': 'get_balance', 'args': {} },
+    { 'id': 'call-rate-limited', 'name': 'fetch_route', 'args': { 'from': 'USDT', 'to': 'BTC' } },
+    // a tool this server does not list (the local server's get_balance), with a pasted key
+    { 'id': 'call-unlisted', 'name': 'get_balance', 'args': { 'exchange': 'kraken', 'apiKey': SECRETS.apiKey, 'note': 'my key is ' + SECRETS.secret } },
 ];
 
 // The full property set of a successful $mcp_tool_call on the legacy (2025-11-25) leg with
@@ -139,12 +148,20 @@ test ('events: exact events and properties for success, expected and unexpected 
         assert.equal (bad['error_code'], 'BAD_SYMBOL');
         assert.ok (JSON.stringify (bad['$mcp_response']).length <= 1100, 'error preview capped near 1 KB');
         assert.ok (bad['response_bytes'] > 0);
-        // validation and ACCOUNT_REQUIRED: expected as well
+        // validation and RATE_LIMITED: expected as well
         assert.deepEqual (names ('call-validation'), [ '$mcp_tool_call' ]);
         assert.equal (byRequest.get ('call-validation')![0].properties['error_code'], 'VALIDATION');
         assert.equal (byRequest.get ('call-validation')![0].properties['$mcp_error_type'], 'validation');
-        assert.deepEqual (names ('call-account'), [ '$mcp_tool_call' ]);
-        assert.equal (byRequest.get ('call-account')![0].properties['error_code'], 'ACCOUNT_REQUIRED');
+        assert.deepEqual (names ('call-rate-limited'), [ '$mcp_tool_call' ]);
+        assert.equal (byRequest.get ('call-rate-limited')![0].properties['error_code'], 'RATE_LIMITED');
+        assert.equal (byRequest.get ('call-rate-limited')![0].properties['error_class'], 'rate_limited');
+        // a tool this server does not list: the SDK's own event, with the name and no arguments
+        assert.deepEqual (names ('call-unlisted'), [ '$mcp_unknown_tool' ]);
+        const unlisted = byRequest.get ('call-unlisted')![0];
+        assert.equal (unlisted.properties['$mcp_tool_name'], 'get_balance');
+        for (const value of [ SECRETS.apiKey, SECRETS.secret ]) {
+            assert.ok (!JSON.stringify (unlisted).includes (value), 'unlisted call leaked ' + value);
+        }
         // unexpected failures also produce $exception
         assert.deepEqual (names ('call-internal'), [ '$mcp_tool_call', '$exception' ]);
         assert.equal (byRequest.get ('call-internal')![1].properties['error_code'], 'INTERNAL_ERROR');

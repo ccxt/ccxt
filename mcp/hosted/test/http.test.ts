@@ -220,8 +220,17 @@ test ('http: the request summary carries method, tool, exchange, outcome, cache 
     assert.equal (summary.status, 200);
     assert.equal (summary.protocolEra, 'legacy');
     assert.ok ([ 'miss', 'hit' ].includes (String (summary.cache)));
-    const stub = await callTool (harness.url, 'get_balance', { 'account': 'x' });
-    assert.equal (stub.envelope.error.code, 'ACCOUNT_REQUIRED');
-    assert.equal (harness.telemetry.summaries.at (-1)!.errorCode, 'ACCOUNT_REQUIRED');
+    // a tool error: the summary carries the envelope's code
+    const failed = await callTool (harness.url, 'get_tickers', { 'exchange': 'binance', 'symbols': [ 'BTC/USDT' ] });
+    assert.equal (failed.envelope.error.code, 'UNKNOWN_EXCHANGE');
+    assert.equal (harness.telemetry.summaries.at (-1)!.errorCode, 'UNKNOWN_EXCHANGE');
     assert.equal (harness.telemetry.summaries.at (-1)!.ok, false);
+    // a tool this server does not list (the local server's get_balance): a JSON-RPC error,
+    // and the summary does not echo the caller's tool name
+    const unlisted = await callTool (harness.url, 'get_balance', { 'account': 'x' });
+    assert.equal (unlisted.result, undefined);
+    const summary2 = harness.telemetry.summaries.at (-1)!;
+    assert.equal (summary2.toolName, 'unknown');
+    assert.equal (summary2.errorCode, 'JSONRPC_-32602');
+    assert.equal (summary2.ok, false);
 });

@@ -62,7 +62,6 @@ export const DEFAULT_HOST = 'https://eu.i.posthog.com';
 // pseudo-code for an input-schema rejection by the SDK.
 export const DEFAULT_EXPECTED_ERROR_CODES: readonly string[] = Object.freeze ([
     'VALIDATION',
-    'ACCOUNT_REQUIRED',
     'RATE_LIMITED',
     'BAD_SYMBOL',
     'BAD_TIMEFRAME',

@@ -52,12 +52,7 @@ for (const mode of [ 'legacy', 'auto' ] as const) {
             for (const removed of [ 'params', 'reload', 'prediction' ]) {
                 assert.ok (!properties.includes (removed), tool.name + ' must not take ' + removed);
             }
-            if (HOSTED_TOOLS[tool.name] === 'account') {
-                // the stubs accept anything, so any call reaches ACCOUNT_REQUIRED and its hint
-                assert.notEqual ((tool.inputSchema as any).additionalProperties, false, tool.name + ' stub schema must accept any arguments');
-            } else {
-                assert.equal ((tool.inputSchema as any).additionalProperties, false, tool.name + ' schema must be strict');
-            }
+            assert.equal ((tool.inputSchema as any).additionalProperties, false, tool.name + ' schema must be strict');
         }
         // a deterministic order: the same list twice
         const again = await client.listTools ();
@@ -124,8 +119,9 @@ for (const mode of [ 'legacy', 'auto' ] as const) {
         await client.close ();
     });
 
-    test ('protocol (' + mode + '): account tools are listed and answer ACCOUNT_REQUIRED without calling an exchange', async () => {
+    test ('protocol (' + mode + '): the local server\'s account tools are not listed, and a call to one is refused without calling an exchange', async () => {
         const client = await connect (mode);
+        const { tools } = await client.listTools ();
         const before = harness.venue.control.calls.length;
         for (const [ name, args ] of [
             [ 'get_balance', { 'account': 'main' } ],
@@ -133,11 +129,9 @@ for (const mode of [ 'legacy', 'auto' ] as const) {
             [ 'get_positions', { 'account': 'main' } ],
             [ 'get_my_trades', { 'account': 'main' } ],
         ] as const) {
-            const result: any = await client.callTool ({ 'name': name, 'arguments': args });
-            assert.equal (result.isError, true, name);
-            const error = envelope (result).error;
-            assert.equal (error.code, 'ACCOUNT_REQUIRED', name);
-            assert.match (error.hint, /https:\/\/docs\.ccxt\.com\/docs\/mcp/);
+            assert.ok (!tools.some ((tool) => tool.name === name), name + ' is listed');
+            // refused like any tool this server does not have: a JSON-RPC error, not a tool result
+            await assert.rejects (client.callTool ({ 'name': name, 'arguments': args }), new RegExp ('Tool ' + name + ' not found'), name);
         }
         assert.equal (harness.venue.control.calls.length, before);
         await client.close ();

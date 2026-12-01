@@ -103,7 +103,7 @@ function context (overrides: Partial<EventContext> = {}): EventContext {
 
 test ('prepareEvent: expected exceptions dropped, unexpected kept, success response dropped', () => {
     const exception = (code: string) => ({ 'event': '$exception', 'distinct_id': 'd', 'properties': { '$exception_list': [ { 'value': '{"ok":false,"error":{"code":"' + code + '"}}' } ] } });
-    for (const code of [ 'RATE_LIMITED', 'BAD_SYMBOL', 'ACCOUNT_REQUIRED', 'VALIDATION' ]) {
+    for (const code of [ 'RATE_LIMITED', 'BAD_SYMBOL', 'UNKNOWN_EXCHANGE', 'VALIDATION' ]) {
         assert.equal (prepareEvent (exception (code), context ()), null, code);
     }
     for (const code of [ 'INTERNAL_ERROR', 'EXCHANGE_ERROR', 'UNKNOWN_OUTCOME', 'SOMETHING_NEW' ]) {
@@ -194,7 +194,6 @@ test ('dimensions: client family from the declared name, else the User-Agent', (
 });
 
 test ('dimensions: error class, and the view status of a show_* result', () => {
-    assert.equal (errorClass ('ACCOUNT_REQUIRED'), 'account_required');
     for (const code of [ 'BAD_SYMBOL', 'BAD_TIMEFRAME', 'BAD_REQUEST', 'VALIDATION', 'UNKNOWN_EXCHANGE', 'NOT_SUPPORTED' ]) {
         assert.equal (errorClass (code), 'invalid_input', code);
     }
@@ -210,8 +209,8 @@ test ('dimensions: error class, and the view status of a show_* result', () => {
     assert.equal (show ({ 'content': [ { 'type': 'text', 'text': JSON.stringify ({ 'ok': true, 'meta': { 'ui': 'attached' } }) } ] }).ui_status, 'attached');
     assert.equal (show ({ 'content': [ { 'type': 'text', 'text': 'not json' } ] }).ui_status, undefined);
     assert.equal (show ({ 'structuredContent': { 'ui': 'displayed' } }, 'get_tickers').ui_status, undefined, 'only views');
-    const failed: any = prepareEvent ({ 'event': '$mcp_tool_call', 'distinct_id': 'd', 'properties': { '$mcp_tool_name': 'get_balance', '$mcp_is_error': true, '$mcp_response': { 'content': [ { 'type': 'text', 'text': '{"ok":false,"error":{"code":"ACCOUNT_REQUIRED"}}' } ] } } }, context ());
-    assert.equal (failed.properties.error_class, 'account_required');
+    const failed: any = prepareEvent ({ 'event': '$mcp_tool_call', 'distinct_id': 'd', 'properties': { '$mcp_tool_name': 'get_orderbook', '$mcp_is_error': true, '$mcp_response': { 'content': [ { 'type': 'text', 'text': '{"ok":false,"error":{"code":"BAD_SYMBOL"}}' } ] } } }, context ());
+    assert.equal (failed.properties.error_class, 'invalid_input');
     const ok: any = prepareEvent ({ 'event': '$mcp_tool_call', 'distinct_id': 'd', 'properties': { '$mcp_is_error': false } }, context ());
     assert.equal (ok.properties.error_class, undefined, 'no class on a success');
 });

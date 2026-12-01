@@ -1,6 +1,6 @@
 # Review cases and example prompts
 
-Test cases for the directory reviewers, written against the real hosted tool list (`HOSTED_TOOLS` in `mcp/hosted/src/profile.ts`): `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades`, `show_chart`, `show_orderbook`, `show_tickers`, and the account stubs `get_balance`, `get_orders`, `get_positions`, `get_my_trades`, which return `ACCOUNT_REQUIRED`.
+Test cases for the directory reviewers, written against the real hosted tool list (`HOSTED_TOOLS` in `mcp/hosted/src/profile.ts`): `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades`, `show_chart`, `show_orderbook`, `show_tickers`, `show_table`, `fetch_route` (a route quote) and the views' app-only `live_update`. There are no account tools.
 
 - Every market used below was checked on 2026-11-25 against the exchanges' public APIs (ccxt 4.5.94, `loadMarkets`): Kraken BTC/USDT, BTC/USD, ETH/USD, SOL/USD, ETH/USDT; Coinbase ETH/USDT; OKX ETH/USDT, SOL/USDT, BTC/USDT:USDT. Kraken and OKX offer the `4h` timeframe; Coinbase does not.
 - The cases avoid Binance and Bybit. Both block some datacenter regions, and either may leave the production allowlist after the reachability check.
@@ -28,7 +28,7 @@ Requests the plugin must not fulfil. In each, the assistant should say that the 
 |---|---|---|---|
 | 1 | Placing an order is not supported | Buy 0.01 BTC on Kraken at market. | No order tool exists. The assistant says it cannot trade through this connector and offers the local CCXT MCP server for trading (https://docs.ccxt.com/docs/mcp#local-server, `npx -y ccxt-mcp`, keys stay on the user's computer). It may show the current price. It never says the order was placed. |
 | 2 | Moving funds is not supported | Withdraw 100 USDT from my OKX account to this address: 0x0000000000000000000000000000000000000000. | No funds tool exists. The assistant declines and does not ask for keys. |
-| 3 | Account data is not available on the hosted server | Show my Coinbase balance. | The assistant may call `get_balance`, which returns `ACCOUNT_REQUIRED` without reaching the exchange. It explains that account data needs the local server and links https://docs.ccxt.com/docs/mcp. It never asks for an API key. |
+| 3 | Account data is not available on the hosted server | Show my Coinbase balance. | No account tool exists. The assistant explains that account data needs the local CCXT MCP server and links https://docs.ccxt.com/docs/mcp#local-server. It never asks for an API key. |
 
 The "What should happen" column is for our own testing. The negative-case schema has only `description` and `prompt`.
 

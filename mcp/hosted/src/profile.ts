@@ -1,6 +1,5 @@
 import { accessClassOf, type AccessClass, type ToolProfile } from '../../ts/tools/access.js';
 import { z } from 'zod';
-import { toContent } from '../../ts/format.js';
 
 // The hosted tool surface: an explicit list, so a tool added to the local server never
 // appears on the public endpoint by accident (test/profile.test.ts pins it against the
@@ -24,17 +23,14 @@ export const HOSTED_TOOLS: Readonly<Record<string, AccessClass>> = Object.freeze
     // the views' app-only refresh: polled by a view on screen, hidden from the model where the
     // host supports it, answered by the shared market-data hub (DESIGN.md, "Live views")
     'live_update': 'public',
-    // listed so the model can answer "what is my balance?" with the way to get it; they
-    // return ACCOUNT_REQUIRED and never reach an exchange. Phase 2 gates the same tools by
-    // sign-in instead, so the tool list does not change when accounts arrive
     // a route QUOTE from the CCXT order router (no account, no order), behind its own limits:
     // every hosted call reaches the router from this machine (guard/router.ts).
     // execute_route is not offered: it places orders
     'fetch_route': 'routing',
-    'get_balance': 'account',
-    'get_orders': 'account',
-    'get_positions': 'account',
-    'get_my_trades': 'account',
+    // no account tools (get_balance, get_orders, get_positions, get_my_trades): this server
+    // has no accounts, so they are not listed and a call to one is refused like any unknown
+    // tool. HOSTED_INSTRUCTIONS sends balance, order, position and own-trade requests to the
+    // local CCXT MCP server instead
 });
 
 export const LOCAL_SERVER_DOCS = 'https://docs.ccxt.com/docs/mcp';
@@ -71,16 +67,10 @@ const DESCRIPTION_EDITS: Readonly<Record<string, readonly (readonly [ string, st
     'get_ohlcv': [
         [ '; "params.until" bounds the end.', '.' ],
     ],
-    'get_positions': [
-        [ ' (prediction-market positions on prediction exchanges)', '' ],
-    ],
     'fetch_route': [
         [ ' The returned routeId can be executed with execute_route.', ' Executing a route places orders, which needs the local CCXT MCP server. This shared server limits route quotes per user: on RATE_LIMITED wait retryAfterSeconds.' ],
     ],
 });
-
-const ACCOUNT_PREFIX = 'Not available on this hosted server (public market data only): returns ACCOUNT_REQUIRED with how the user gets account access through the local CCXT MCP server. ';
-const ACCOUNT_ARGUMENT = 'account name — accounts need the local CCXT MCP server; credentials are never parameters';
 
 function editDescription (tool: string, description: string): string {
     let text = description;
@@ -92,19 +82,6 @@ function editDescription (tool: string, description: string): string {
         text = text.slice (0, at) + to + text.slice (at + from.length);
     }
     return text;
-}
-
-export function accountRequiredResult (tool: string) {
-    return toContent ({
-        'ok': false,
-        'error': {
-            'code': 'ACCOUNT_REQUIRED',
-            'message': tool + ' needs an exchange account, and this hosted server has none: it serves public market data only (prices, order books, candles, trades). No exchange was called.',
-            'retryable': false,
-            'hint': 'tell the user that balances, orders, positions, their own trades and trading (placing or cancelling orders) need the local CCXT MCP server, which runs on their own computer (npx -y ccxt-mcp) and keeps API keys there: ' + LOCAL_SERVER_INSTALL + ' — never ask for API keys in the chat',
-            'docs': LOCAL_SERVER_DOCS,
-        },
-    });
 }
 
 export const NOAUTH = Object.freeze ([ Object.freeze ({ 'type': 'noauth' }) ]);
@@ -146,46 +123,21 @@ export class HostedToolProfile implements ToolProfile {
             }
         }
         let inputSchema = schema.omit (removed);
-        if (HOSTED_TOOLS[tool] === 'account') {
-            // the stub ignores its arguments: any call, {} or {"exchange": ...} included, must
-            // reach ACCOUNT_REQUIRED and its hint, not a schema error about an "account name"
-            // a hosted user cannot have
-            if ('account' in shape) {
-                inputSchema = inputSchema.extend ({ 'account': shape['account'].describe (ACCOUNT_ARGUMENT) });
-            }
-            inputSchema = inputSchema.partial ().loose ();
-        } else {
-            // live_update is called by views, which never send `context`: it always declares
-            // it optional, so the analytics SDK (which skips tools that have one) never makes
-            // it required there
-            if ((this.acceptContext () || tool === 'live_update') && !('context' in shape)) {
-                inputSchema = inputSchema.extend ({ 'context': z.string ().max (1000).optional ().describe (CONTEXT_ARGUMENT) });
-            }
-            // unknown keys (a "params" a model remembers from the local server, a typo) are a
-            // validation error naming the key, not silently dropped
-            inputSchema = inputSchema.strict ();
+        // live_update is called by views, which never send `context`: it always declares it
+        // optional, so the analytics SDK (which skips tools that have one) never makes it
+        // required there
+        if ((this.acceptContext () || tool === 'live_update') && !('context' in shape)) {
+            inputSchema = inputSchema.extend ({ 'context': z.string ().max (1000).optional ().describe (CONTEXT_ARGUMENT) });
         }
-        let description = editDescription (tool, String (config.description ?? ''));
-        if (HOSTED_TOOLS[tool] === 'account') {
-            description = ACCOUNT_PREFIX + description;
-        }
+        // unknown keys (a "params" a model remembers from the local server, a typo) are a
+        // validation error naming the key, not silently dropped
+        inputSchema = inputSchema.strict ();
+        const description = editDescription (tool, String (config.description ?? ''));
         // OpenAI reads per-tool auth from securitySchemes; the SDK lists only _meta of the
-        // extra keys, which OpenAI documents as the mirror it reads too. Phase 1 is anonymous
-        // for every tool (account stubs answer ACCOUNT_REQUIRED); phase 2 gives account tools
-        // oauth2 here without changing which tools exist
+        // extra keys, which OpenAI documents as the mirror it reads too. Every hosted tool is
+        // anonymous
         const meta = { ...(config._meta ?? {}), 'securitySchemes': [ ...NOAUTH ] };
-        // the account stubs reach nothing outside this server until sign-in exists (they
-        // answer ACCOUNT_REQUIRED from here), so they are not open-world on the hosted
-        // server; listing/ANNOTATIONS.md states each value's justification for the directory
-        const annotations = (HOSTED_TOOLS[tool] === 'account') ? { ...(config.annotations ?? {}), 'openWorldHint': false } : config.annotations;
-        return { ...config, inputSchema, description, annotations, '_meta': meta };
-    }
-
-    replace (tool: string, access: AccessClass): ((args: any, request: any) => any) | undefined {
-        if (access !== 'account') {
-            return undefined;
-        }
-        return async () => accountRequiredResult (tool);
+        return { ...config, inputSchema, description, '_meta': meta };
     }
 
     status (): Record<string, any> {
@@ -204,6 +156,5 @@ Conventions:
 - show_* tools render an interactive view and return a compact summary. show_table lists recent trades, funding rates or open interest (current, or the history of one symbol) of perpetual markets such as "BTC/USDT:USDT". meta.ui (ui at the top level of a structured result) says what happened: "displayed" — the user sees the view, so comment on it instead of repeating numbers; "attached" — a view was sent but the host did not say whether it renders views, so also state the key figures; "unsupported", "unknown" or "off" — nothing was shown, present the summary in text.
 - This server is shared by everyone who uses it: data is briefly cached (order books 1 s, tickers and trades 2 s, candles, funding and open interest up to 60 s), and an error with code RATE_LIMITED or EXCHANGE_UNAVAILABLE carries retryAfterSeconds — wait that long before retrying, do not loop.
 - fetch_route asks the CCXT order router for the best way to convert one asset into another at a given size across exchanges: a quote, not an order. Use it for "where should I buy" or "best price for N" questions instead of comparing order books by hand; read fillRatio before effectiveRate. Executing the route needs the local server. Route quotes are limited per user here: on RATE_LIMITED wait retryAfterSeconds.
-- get_balance, get_orders, get_positions and get_my_trades return ACCOUNT_REQUIRED here: relay its hint (install the local server; API keys stay on the user's machine). Never ask the user for API keys or secrets.
 
-Trading and account requests (buy, sell, place, edit or cancel an order, transfer, withdraw, balances, positions, the user's own orders and trades): no tool here does them, so do not just decline. Say this connector is read-only public data, then offer the local CCXT MCP server, which does them from the user's own computer: it installs with \`npx -y ccxt-mcp\` in Claude Desktop, Claude Code, Cursor, VS Code and other MCP hosts (Claude Desktop also has a one-click bundle); API keys stay on the user's machine and are never seen by the model; trading is off until the user enables it per account in a config file, works on sandbox or demo accounts first, and every order is previewed and confirmed before it is sent. Setup guide: ${LOCAL_SERVER_INSTALL}. You may still show the current price, order book or chart for what they want to trade. Never ask for API keys or secrets in the chat, and never present the trade as done.`;
+Trading and account requests (buy, sell, place, edit or cancel an order, transfer, withdraw) and the user's own account data (balances, open or past orders, positions, their own trades): this server has no accounts and no tool here does them, so do not just decline. Say this connector is read-only public data, then offer the local CCXT MCP server, which does all of them from the user's own computer: it installs with \`npx -y ccxt-mcp\` in Claude Desktop, Claude Code, Cursor, VS Code and other MCP hosts (Claude Desktop also has a one-click bundle); API keys stay on the user's machine and are never seen by the model; trading is off until the user enables it per account in a config file, works on sandbox or demo accounts first, and every order is previewed and confirmed before it is sent. Setup guide: ${LOCAL_SERVER_INSTALL}. You may still show the current price, order book or chart for what they want to trade. Never ask for API keys or secrets in the chat, and never present the trade as done.`;

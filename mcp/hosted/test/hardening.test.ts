@@ -224,14 +224,17 @@ test ('hardening: a client that trickles its request body is cut off at the read
     }
 });
 
-test ('hardening: account stubs answer ACCOUNT_REQUIRED for any arguments, not a schema error', async () => {
+test ('hardening: the local server\'s account tools are refused for any arguments and never reach an exchange', async () => {
     const harness = await startHarness (GENEROUS);
     try {
         for (const tool of [ 'get_balance', 'get_orders', 'get_positions', 'get_my_trades' ]) {
-            for (const args of [ {}, { 'exchange': 'coinbase' }, { 'account': 'main', 'symbol': 'BTC/USDT', 'context': 'user asked' } ]) {
-                const { result, envelope } = await callTool (harness.url, tool, args);
-                assert.equal (result.isError, true);
-                assert.equal (envelope?.error?.code, 'ACCOUNT_REQUIRED', tool + ' ' + JSON.stringify (args) + ': ' + result.content[0].text.slice (0, 120));
+            for (const args of [ {}, { 'exchange': 'coinbase' }, { 'account': 'main', 'symbol': 'BTC/USDT', 'context': 'user asked' }, { 'exchange': 'alpha', 'apiKey': 'pasted-key', 'secret': 'pasted-secret' } ]) {
+                const response = await rpc (harness.url, 'tools/call', { 'name': tool, 'arguments': args });
+                assert.equal (response.status, 200);
+                assert.equal (response.body?.result, undefined, tool + ' ' + JSON.stringify (args) + ' answered a result');
+                assert.equal (response.body?.error?.code, -32602, tool + ' ' + JSON.stringify (args));
+                assert.equal (response.body?.error?.message, 'Tool ' + tool + ' not found');
+                assert.ok (!response.text.includes ('pasted-'), 'the arguments are not echoed');
             }
         }
         assert.equal (harness.venue.upstreamCalls (), 0);

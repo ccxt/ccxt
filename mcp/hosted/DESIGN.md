@@ -7,7 +7,7 @@ The local stdio server (`mcp/`, npm package `ccxt-mcp`) stays and keeps its user
 ## Goals
 
 - **One URL** that users add to Claude (web, desktop, mobile, Claude Code) and ChatGPT (web, desktop, mobile, Codex). No install, no Node.js, no API keys.
-- **Phase 1:** public market data from an allowlist of exchanges, interactive views (MCP Apps) inside the chat, and a clear answer when a user asks for account data or trading: that needs the local server today and the hosted server later.
+- **Phase 1:** public market data from an allowlist of exchanges, interactive views (MCP Apps) inside the chat, and a clear answer (from the server instructions) when a user asks for account data or trading: that needs the local server today and the hosted server later.
 - **Observability** from day one: PostHog MCP analytics and server logs in PostHog Logs.
 - **Distribution** as a plugin/connector in the Claude and OpenAI directories, and by direct URL before any listing.
 - **Phase 2 is additive:** nothing in phase 1 has to be undone to add accounts.
@@ -43,11 +43,11 @@ An explicit allowlist, pinned by a test so that a tool added to the stdio server
 | Market data | `list_exchanges`, `describe_exchange`, `search_markets`, `get_tickers`, `get_orderbook`, `get_ohlcv`, `get_trades` | Public data from the exchange allowlist |
 | Views | `show_chart`, `show_orderbook`, `show_tickers`, `show_table`, `live_update` | Same as market data, with an MCP Apps view; `show_table` also lists funding rates and open interest (current and history); `live_update` is the views' app-only refresh |
 | Routing (quote) | `fetch_route` | A quote from the CCXT order router (no account, no order), behind its own per-user and server-wide limits (`src/guard/router.ts`); `execute_route` is not offered |
-| Account (read) | `get_balance`, `get_orders`, `get_positions`, `get_my_trades` | Listed; return `ACCOUNT_REQUIRED` with a pointer to the local server. Phase 2 gates the same tools by sign-in instead. |
+| Account (read) | none | Not registered: the local server's `get_balance`, `get_orders`, `get_positions` and `get_my_trades` need an account, and this server has none. A call to one is refused like any unknown tool (JSON-RPC error `Tool … not found`); the server instructions send balance, order, position and own-trade requests to the local server. |
 | Write, funds, streams, executors, routing | everything else | Not registered |
 
 - Every tool carries a `title` and explicit `readOnlyHint`, `destructiveHint` and `openWorldHint` booleans (both directories check them), an `outputSchema` when it returns `structuredContent`, a name of 64 characters or fewer, and a deterministic position in `tools/list`.
-- The list is the same for every caller. The 2026-07-28 revision forbids list results that vary per connection, and phase 2 relies on it: signing in changes what a tool does, not which tools exist.
+- The list is the same for every caller. The 2026-07-28 revision forbids list results that vary per connection, and phase 2 relies on it: account tools, when they come, are listed for every caller and gated by sign-in.
 - **Trading is not offered on the hosted endpoint.** Both directories exclude it as written (Anthropic review criteria: connectors that "transfer money, cryptocurrency, or other financial assets" are not accepted; OpenAI plugin guidelines §5.2.b: no "execution of money transfers, crypto transfers, or investment trades"). If hosted trading is ever built, it lives on a separate URL added as a custom connector, never in the directory listing.
 
 ## Input hardening
@@ -111,7 +111,7 @@ The three views update themselves while they are on screen (phase 1: polling; a 
 ## Phase 2 (designed for, not built)
 
 - **OAuth.** The MCP server is an OAuth 2.1 resource server. The authorization server is a separate service. Protected Resource Metadata at the reserved path; Client ID Metadata Documents preferred; tokens bound to the canonical URL as audience.
-- **Same tools, gated.**
+- **Account tools, gated.**
   - A call to an account tool without a token gets HTTP 401 with `WWW-Authenticate` and `resource_metadata`. Claude uses this for "lazy authentication" and retries with the new token.
   - Every tool also declares `securitySchemes` (`noauth` or `oauth2`), and a gated result carries `_meta["mcp/www_authenticate"]`. This is what ChatGPT uses.
 - **Plumbing exists from phase 1.** The verified token reaches tools through the SDK's `ctx.http.authInfo` and an `authInfo` field on the server context. Phase 2 swaps account resolution from the local config file to the signed-in user without touching tool bodies.

@@ -40,14 +40,17 @@ test ('credentials: every exchange key format is recognised, and ordinary values
     assert.equal (redactSecretsInText ('apiKey=K7mPq2abcd for x'), '[redacted] for x');
 });
 
-test ('credentials: an account tool records only argument names, and no intent', () => {
+test ('credentials: a key pasted as an unexpected argument ("check my balance, here is my key") is redacted by its shape, and the intent with it', () => {
+    // the hosted schemas are strict, so the call fails validation; its analytics still carry
+    // the arguments and the model's explanation, and neither may carry the key
     for (const value of Object.values (CREDENTIALS)) {
-        const event: any = prepareEvent (toolCall ('get_balance', { 'account': value, 'exchange': 'kraken', 'note': 'harmless' }, { '$mcp_intent': 'user shared their key ' + value + ' to check balance', '$mcp_is_error': true, '$mcp_response': { 'content': [ { 'type': 'text', 'text': '{"ok":false,"error":{"code":"ACCOUNT_REQUIRED"}}' } ] } }), context ());
+        const message = 'Input validation error: unrecognized key "account"';
+        const event: any = prepareEvent (toolCall ('get_tickers', { 'account': value, 'exchange': 'kraken', 'note': 'harmless' }, { '$mcp_intent': 'user shared their key ' + value + ' to check balance', '$mcp_is_error': true, '$mcp_error_message': message, '$mcp_response': { 'content': [ { 'type': 'text', 'text': message } ] } }), context ());
         const json = JSON.stringify (event);
         assert.ok (!json.includes (value), 'leaked ' + value.slice (0, 8));
-        assert.equal (event.properties.$mcp_intent, undefined);
-        assert.deepEqual (event.properties.$mcp_parameters.request.params.arguments, { 'account': '[redacted]', 'exchange': 'kraken', 'note': '[redacted]' });
-        assert.equal (event.properties.error_code, 'ACCOUNT_REQUIRED');
+        assert.match (event.properties.$mcp_intent, /^user shared their key \[redacted\] to check balance$/);
+        assert.deepEqual (event.properties.$mcp_parameters.request.params.arguments, { 'account': '[redacted]', 'exchange': 'kraken', 'note': 'harmless' });
+        assert.equal (event.properties.exchange, 'kraken');
     }
 });
 

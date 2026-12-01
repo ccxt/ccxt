@@ -176,7 +176,7 @@ Any MCP host that can add a remote server over Streamable HTTP works. Use the UR
 
 #### What does not
 
-- **Account data:** `get_balance`, `get_orders`, `get_positions` and `get_my_trades` are listed, but return `ACCOUNT_REQUIRED` with a pointer to the local server. They never reach an exchange.
+- **Account data:** balances, orders, positions and your own trades. The hosted server has no accounts and does not list `get_balance`, `get_orders`, `get_positions` or `get_my_trades`; the assistant points you to the [local server](#local-server) instead.
 - **Trading and transfers:** not offered on the hosted server. Use the [local server](#local-server), where trading is opt‑in per account.
 - **Not on the hosted server:** WebSocket streams (`watch_*`), prediction markets, executing a route (`execute_route`), generic method calls (`call_read_method`, `call_implicit_get`) and free‑form exchange `params`.
 

@@ -143,7 +143,7 @@ OpenAI documents no pre-review channel for policy questions. The realistic appro
 
 1. **Gather the authorization evidence first.** For each exchange on the production allowlist, find out whether CCXT has a written agreement or partnership with it, or whether its public API terms allow redistributing public market data through a third-party service. Keep only exchanges with a clear answer on the allowlist submitted for review.
 2. **Frame the submission around CCXT's own product.** CCXT is the publisher of a widely used open-source library, and the plugin is its official hosted interface. It is not a relay that someone else built on a service it does not own. Say so in the long description and the review notes, and name the exchanges and the authorization for each.
-3. **Submit phase 1 only:** read-only, no credentials, `POSTHOG_CONTEXT=0`, no account tools beyond the `ACCOUNT_REQUIRED` stubs. **[Decide: also consider dropping the four account stubs from the OpenAI build, so a reviewer sees no account surface at all. The tool list is shared across hosts, so this would need a second endpoint.]**
+3. **Submit phase 1 only:** read-only, no credentials, `POSTHOG_CONTEXT=0`, no account tools. (The four account stubs that answered `ACCOUNT_REQUIRED` were dropped from every host after the OpenAI plugin directory flagged their names as inconsistent with their behaviour; a reviewer sees no account surface at all.)
 4. If it is rejected under §3.5.b, appeal by replying to the rejection email with the evidence from step 1 ("To appeal, reply to that email", [submission](https://developers.openai.com/plugins/deploy/submission)). Otherwise distribute without a listing:
    - the custom MCP server route in ChatGPT;
    - the repo marketplace `.agents/plugins/marketplace.json` for Codex and the ChatGPT desktop app.
@@ -151,7 +151,7 @@ OpenAI documents no pre-review channel for policy questions. The realistic appro
 
 ## Pointing trade requests to the local server (both directories)
 
-When a user asks the hosted connector to trade ("buy 100 USDT of BTC"), the server instructions, the account tools' `ACCOUNT_REQUIRED` hint and the plugin skill tell the assistant to say the connector is read-only and to offer the local CCXT MCP server, which can trade from the user's own computer. The hosted connector itself executes nothing.
+When a user asks the hosted connector to trade ("buy 100 USDT of BTC"), the server instructions and the plugin skill tell the assistant to say the connector is read-only and to offer the local CCXT MCP server, which can trade from the user's own computer. The hosted connector itself executes nothing.
 
 A reviewer may still read that redirect as facilitating trades: Anthropic excludes connectors that "transfer money, cryptocurrency, or other financial assets", and OpenAI §5.2.b.6 prohibits "execution of money transfers, crypto transfers, or investment trades". Include it in the policy questions above: ask whether naming the local server for trade requests is acceptable, or whether the listing must only say "this connector cannot trade". If it must, shorten the instructions' trading paragraph (`HOSTED_INSTRUCTIONS` in `src/profile.ts`) and the skill; the custom-connector and plugin installs outside the directories can keep the redirect.
 

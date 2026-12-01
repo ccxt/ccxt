@@ -40,6 +40,7 @@ The events come from [`@posthog/mcp`](https://posthog.com/docs/mcp-analytics), p
 | `$mcp_initialize` | A 2025-era client's `initialize` handshake. |
 | `$mcp_tools_list` | A `tools/list` request. Set `POSTHOG_TOOLS_LIST_EVENT=0` to stop it. |
 | `$mcp_tool_call` | Every tool call, successful or not. |
+| `$mcp_unknown_tool` | A call to a tool this server does not list (for example `get_balance` from a host that remembers the local server's tools). The SDK answers it with a JSON-RPC error; the event carries the requested name and no arguments. |
 | `$exception` | An *unexpected* tool failure only, for PostHog Error Tracking. See "Errors" below. |
 
 ### Properties on every event
@@ -61,7 +62,7 @@ The events come from [`@posthog/mcp`](https://posthog.com/docs/mcp-analytics), p
 | `session_scope` | `client` or `request`: whether this call's session groups a client's calls (above). |
 | `client_identity` | What `client_hash` is derived from: `openai_subject` (one ChatGPT user), `address` (the caller's own address, e.g. Claude Code calling directly) or `host_shared` (an address of Claude's or ChatGPT's servers, shared by many users and rotating, so it does not count people). Count active clients as distinct `client_hash` per day over `openai_subject` and `address` only, without `internal_test`. |
 | `internal_test` | `true` for this repository's own smoke checks (User-Agent `ccxt-mcp-smoke/...`), so dashboards can leave them out. |
-| `error_class` | Failed calls only: `account_required` (the account stubs), `invalid_input`, `rate_limited`, `upstream` or `server`. Error rates that matter: `server` and `upstream`. |
+| `error_class` | Failed calls only: `invalid_input`, `rate_limited`, `upstream` or `server`. Error rates that matter: `server` and `upstream`. |
 | `ui_status` | Successful `show_*` calls: `displayed`, `attached`, `unsupported`, `unknown` or `off`, as the tool reported it. |
 | `$mcp_parameters` | The JSON-RPC request, after the cleanup below. |
 
@@ -72,12 +73,11 @@ The events come from [`@posthog/mcp`](https://posthog.com/docs/mcp-analytics), p
 | `$mcp_tool_name`, `$mcp_resource_name`, `$mcp_tool_description` | The tool called. |
 | `$mcp_input_keys` | Argument *names*. The SDK records names the tool's schema declares; any other name becomes `[redacted]`. |
 | `exchange` | The `exchange` argument, only when it is a ccxt id: lower case, at most 32 characters. |
-| `$mcp_parameters` of an account tool | `get_balance`, `get_orders`, `get_positions`, `get_my_trades`: argument **names** only (each value is `[redacted]`, except a ccxt-shaped `exchange`). These stubs never use their arguments, and they are where a user who has just pasted a key ends up. |
 | `cache` | `hit`, `miss` or `coalesced`, when the response cache answered. |
 | `response_bytes` | The size of the tool result. The result itself is not sent on success. |
-| `$mcp_is_error`, and on failure `$mcp_error_type`, `$mcp_error_message`, `error_code` | `error_code` is the code of the tool's error envelope (`BAD_SYMBOL`, `RATE_LIMITED`, `ACCOUNT_REQUIRED`, ...), or `VALIDATION` when the SDK rejected the arguments. |
+| `$mcp_is_error`, and on failure `$mcp_error_type`, `$mcp_error_message`, `error_code` | `error_code` is the code of the tool's error envelope (`BAD_SYMBOL`, `RATE_LIMITED`, ...), or `VALIDATION` when the SDK rejected the arguments. |
 | `$mcp_response` | **Errors only:** a preview of the error result, at most 1 KB. |
-| `$mcp_intent`, `$mcp_intent_source` | The model's one-line reason for the call. See "Options". This is free text written by the model and may paraphrase what the user asked. It is capped at 1,024 characters, and every part shaped like a credential (rule 3 below) is replaced by `[redacted]`. It is **not recorded at all** for the account tools. |
+| `$mcp_intent`, `$mcp_intent_source` | The model's one-line reason for the call. See "Options". This is free text written by the model and may paraphrase what the user asked. It is capped at 1,024 characters, and every part shaped like a credential (rule 3 below) is replaced by `[redacted]`. |
 
 `$mcp_tools_list` also carries `$mcp_listed_tool_names`.
 
@@ -109,7 +109,7 @@ The hosted server also rejects unknown arguments, so a credential sent as an arg
 ### Errors
 
 - **Expected errors produce no `$exception`.** They stay visible on `$mcp_tool_call` through `$mcp_is_error` and `error_code`. These are tool results where the server worked as designed:
-  - `VALIDATION`, `ACCOUNT_REQUIRED`, `RATE_LIMITED`;
+  - `VALIDATION`, `RATE_LIMITED`;
   - `BAD_SYMBOL`, `BAD_TIMEFRAME`, `BAD_REQUEST`, `NOT_SUPPORTED`;
   - `UNKNOWN_EXCHANGE`, `UNKNOWN_ACCOUNT`, `UNKNOWN_METHOD`;
   - `TIER_DISABLED`, `USE_GET_TOOL`, `USE_WATCH_TOOLS`;

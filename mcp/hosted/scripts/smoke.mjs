@@ -9,7 +9,7 @@
 //
 // Without --url it starts the bundle with EXCHANGES (default "kraken", or "kraken,coinbase,okx"
 // with --live: the live checks call those). The default checks
-// (health, tools/list, an account stub, a view resource) need no exchange at all, so CI can
+// (health, tools/list, an unlisted account tool refused, a view resource) need no exchange at all, so CI can
 // run them anywhere; --live and --require-ready need the exchanges to be reachable.
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -25,7 +25,9 @@ const option = (name) => {
     return (index === -1) ? undefined : args[index + 1];
 };
 
-const EXPECTED = [ 'describe_exchange', 'fetch_route', 'get_balance', 'get_my_trades', 'get_ohlcv', 'get_orderbook', 'get_orders', 'get_positions', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers' ];
+const EXPECTED = [ 'describe_exchange', 'fetch_route', 'get_ohlcv', 'get_orderbook', 'get_tickers', 'get_trades', 'list_exchanges', 'live_update', 'search_markets', 'show_chart', 'show_orderbook', 'show_table', 'show_tickers' ];
+// the local server's account tools: not on the hosted server, so a call is refused like any unknown tool
+const ACCOUNT_TOOLS = [ 'get_balance', 'get_orders', 'get_positions', 'get_my_trades' ];
 const UI = { 'extensions': { 'io.modelcontextprotocol/ui': { 'mimeTypes': [ 'text/html;profile=mcp-app' ] } } };
 
 function freePort () {
@@ -99,9 +101,9 @@ try {
         console.log ('  negotiated ' + client.getNegotiatedProtocolVersion ());
         const { tools } = await client.listTools ();
         check (JSON.stringify (tools.map ((tool) => tool.name).sort ()) === JSON.stringify (EXPECTED), 'tools/list is the ' + EXPECTED.length + ' hosted tools');
-        for (const stubArgs of [ { 'account': 'main' }, {}, { 'exchange': 'coinbase' } ]) {
-            const stub = await client.callTool ({ 'name': 'get_balance', 'arguments': stubArgs });
-            check (stub.isError === true && envelope (stub)?.error?.code === 'ACCOUNT_REQUIRED', 'get_balance ' + JSON.stringify (stubArgs) + ' answers ACCOUNT_REQUIRED');
+        for (const name of ACCOUNT_TOOLS) {
+            const refusal = await client.callTool ({ 'name': name, 'arguments': { 'account': 'main' } }).then (() => 'a tool result', (e) => String (e?.message ?? e));
+            check (refusal.includes ('Tool ' + name + ' not found'), name + ' is not offered (' + refusal + ')');
         }
         const chartUri = tools.find ((tool) => tool.name === 'show_chart')._meta.ui.resourceUri;
         const view = await client.readResource ({ 'uri': chartUri });

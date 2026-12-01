@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateString, stripPathsInText, stripPathsDeep, redactSecretsInText, REDACTED } from './redact.js';
-import { HOSTED_TOOLS } from '../profile.js';
+import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateString, stripPathsInText, stripPathsDeep, redactSecretsInText } from './redact.js';
 
 // What beforeSend does to every event @posthog/mcp builds, as a function of the event and
 // the request it belongs to, so it can be tested without a server. It runs after the SDK's
@@ -93,27 +92,6 @@ function toolNameOf (props: Record<string, unknown>): string | undefined {
     const fromParameters = (props['$mcp_parameters'] as any)?.request?.params?.name;
     const name = (typeof fromParameters === 'string') ? fromParameters : props['$mcp_tool_name'];
     return (typeof name === 'string') ? name : undefined;
-}
-
-// the account stubs never use their arguments on the hosted server, and their arguments are
-// where pasted credentials land: only the argument names are kept (and a ccxt-shaped exchange id)
-function isAccountTool (props: Record<string, unknown>): boolean {
-    const name = toolNameOf (props);
-    return name !== undefined && Object.prototype.hasOwnProperty.call (HOSTED_TOOLS, name) && HOSTED_TOOLS[name] === 'account';
-}
-
-function withoutArgumentValues (parameters: unknown): unknown {
-    const request: any = (parameters as any)?.request;
-    const args = request?.params?.arguments;
-    if (args === null || typeof args !== 'object') {
-        return parameters;
-    }
-    const exchange = exchangeOf (parameters);
-    const names: Record<string, unknown> = {};
-    for (const key of Object.keys (args).slice (0, 50)) {
-        names[key] = (key === 'exchange' && exchange !== undefined) ? exchange : REDACTED;
-    }
-    return { ...(parameters as object), 'request': { ...request, 'params': { ...request.params, 'arguments': names } } };
 }
 
 function sampleKey (event: CaptureEvent): string {
@@ -213,9 +191,8 @@ export function isInternalTest (userAgent: unknown): boolean {
 }
 
 // one coarse class per error code, so an error rate can leave out the expected answers
-// (an account stub, a mistyped symbol) and show what needs attention
+// (a mistyped symbol, a throttled exchange) and show what needs attention
 const ERROR_CLASSES: Record<string, string> = {
-    'ACCOUNT_REQUIRED': 'account_required',
     'VALIDATION': 'invalid_input',
     'BAD_SYMBOL': 'invalid_input',
     'BAD_TIMEFRAME': 'invalid_input',
@@ -288,14 +265,12 @@ export function prepareEvent (event: CaptureEvent, context: EventContext): Captu
     // event was kept at (1 for errors, which are never sampled) — weight by its inverse
     props['sample_rate'] = rate;
     props['effective_sample_rate'] = isError ? 1 : rate;
-    const accountTool = isAccountTool (props);
     if ('$mcp_parameters' in props) {
         const exchange = exchangeOf (props['$mcp_parameters']);
         if (exchange !== undefined) {
             props['exchange'] = exchange;
         }
-        const parameters = accountTool ? withoutArgumentValues (props['$mcp_parameters']) : props['$mcp_parameters'];
-        props['$mcp_parameters'] = sanitizeParameters (parameters, MAX_PARAMETERS_BYTES);
+        props['$mcp_parameters'] = sanitizeParameters (props['$mcp_parameters'], MAX_PARAMETERS_BYTES);
     }
     if (props['exchange'] === undefined && context.exchange !== undefined) {
         props['exchange'] = context.exchange;
@@ -324,11 +299,7 @@ export function prepareEvent (event: CaptureEvent, context: EventContext): Captu
         // the tool's error text echoes the caller's arguments (BAD_SYMBOL names the symbol)
         props['$mcp_error_message'] = truncateString (redactSecretsInText (stripPathsInText (props['$mcp_error_message'] as string)), MAX_ERROR_PREVIEW_BYTES);
     }
-    if (accountTool) {
-        // the path a user who just pasted keys ends up on ("check my balance, here is my
-        // key"): the model's explanation of the call is not recorded at all
-        delete props['$mcp_intent'];
-    } else if (typeof props['$mcp_intent'] === 'string') {
+    if (typeof props['$mcp_intent'] === 'string') {
         props['$mcp_intent'] = truncateString (redactSecretsInText (props['$mcp_intent'] as string), MAX_INTENT_CHARS);
     }
     if ('$exception_list' in props) {
