@@ -989,9 +989,20 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 		if byKey := orders.(*ccxt.ArrayCache).Hashmap; symbol != nil {
 			previousOrders = byKey[*symbol]
 		}
-		var previousOrder map[string]any = this.SafeDictMap(previousOrders, orderId)
+		var previousOrder map[string]any
+		if orderId != nil {
+			previousOrder, _ = previousOrders[*orderId].(map[string]any)
+		}
 		if previousOrder == nil {
-			previousOrder = this.SafeDictNMap(previousOrders, []any{makerOrderId, takerOrderId})
+			for _, k := range []*string{makerOrderId, takerOrderId} {
+				if k == nil {
+					continue
+				}
+				if v, ok := previousOrders[*k]; ok && v != nil && v != "" {
+					previousOrder, _ = v.(map[string]any)
+					break
+				}
+			}
 		}
 		if previousOrder == nil {
 			var parsed map[string]any = this.ParseWsOrder(message)
