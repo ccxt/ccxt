@@ -5717,6 +5717,8 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [1], 'addKeyInArrayItems' ],
 ]);
 GO_UNIFIED_STRING_PARAMS['pacifica.wrapAsPostAction'] = [ 0 ];
+// declared `accountId: string`; dynamic callers go through StringArg, which throws ArgumentsRequired on nil
+GO_UNIFIED_STRING_PARAMS['interactivebrokers.switchToAccount'] = [ 0 ];
 const RF_GO_6_B_NATIVE_STORE_FIELDS: { [tsName: string]: any } = {
     'balance': {
         'type': 'map[string]any', 'freshMapCalls': [ 'extend', 'deepExtend', 'createSafeDictionary', 'indexBy' ], 'selfCalls': [ 'safeBalance' ],
