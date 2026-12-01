@@ -625,7 +625,7 @@ public partial class xt : ccxt.xt
         {
             name = ((("depth@" + marketId) + ",") + levels);
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe<object>(name, "public", "watchOrderBook", market, null, paramsOmitted));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(name, "public", "watchOrderBook", market, null, paramsOmitted);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

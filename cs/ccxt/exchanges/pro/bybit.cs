@@ -1063,7 +1063,7 @@ public partial class bybit : ccxt.bybit
             string messageHash = ("orderbook:" + symbol);
             messageHashes.Add(messageHash);
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchTopics<object>(url, messageHashes, topics, paramsValue));
+        ccxt.pro.IOrderBook orderbook = await this.watchTopics<ccxt.pro.IOrderBook>(url, messageHashes, topics, paramsValue);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

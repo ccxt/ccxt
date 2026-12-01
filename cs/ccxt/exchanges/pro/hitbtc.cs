@@ -308,7 +308,7 @@ public partial class hitbtc : ccxt.hitbtc
                 { "symbols", new List<object>() {(market.ContainsKey("id") ? market["id"] : null)} },
             } },
         };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublic<object>(name, "orderbooks", new List<object>() {symbol}, this.deepExtend(request, paramsOmitted)));
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(name, "orderbooks", new List<object>() {symbol}, this.deepExtend(request, paramsOmitted));
         return (orderbook as IOrderBook).limit().Copy();
     }
 

@@ -641,10 +641,10 @@ public partial class deribit : ccxt.deribit
         if ((useDepthEndpoint == true))
         {
             string depthDescriptor = ((((group + ".") + depth) + ".") + interval);
-            ccxt.pro.IOrderBook depthOrderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper<object>("book", depthDescriptor, symbols, paramsGroup));
+            ccxt.pro.IOrderBook depthOrderbook = await this.watchMultipleWrapper<ccxt.pro.IOrderBook>("book", depthDescriptor, symbols, paramsGroup);
             return (depthOrderbook as IOrderBook).limit().Copy();
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper<object>("book", interval, symbols, paramsUseDepthEndpoint));
+        ccxt.pro.IOrderBook orderbook = await this.watchMultipleWrapper<ccxt.pro.IOrderBook>("book", interval, symbols, paramsUseDepthEndpoint);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

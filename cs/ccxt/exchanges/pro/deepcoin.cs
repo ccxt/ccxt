@@ -133,7 +133,7 @@ public partial class deepcoin : ccxt.deepcoin
         return request;
     }
 
-    public async virtual Task<object> watchPublic(IDictionary<string, object> market, string messageHash, string topicID, IDictionary<string, object>? parameters = null, object suffix = null)
+    public async virtual Task<T> watchPublic<T>(IDictionary<string, object> market, string messageHash, string topicID, IDictionary<string, object>? parameters = null, object suffix = null)
     {
         parameters ??= new Dictionary<string, object>();
         suffix ??= "";
@@ -145,7 +145,7 @@ public partial class deepcoin : ccxt.deepcoin
             { "subHash", messageHash },
             { "id", requestId },
         };
-        return await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription);
+        return await this.watch<T>(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription);
     }
 
     public async virtual Task<object> unWatchPublic(IDictionary<string, object> market, string messageHash, string topicID, IDictionary<string, object>? parameters = null, IDictionary<string, object>? subscription = null, object suffix = null)
@@ -273,7 +273,7 @@ public partial class deepcoin : ccxt.deepcoin
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = (("ticker" + "::") + this.safeString(market, "symbol", ""));
-        return ccxt.BaseExchange.ToTicker(await this.watchPublic(market, messageHash, "7", parameters));
+        return ccxt.BaseExchange.ToTicker(await this.watchPublic<object>(market, messageHash, "7", parameters));
     }
 
     /**
@@ -427,7 +427,7 @@ public partial class deepcoin : ccxt.deepcoin
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = (("trades" + "::") + this.safeString(market, "symbol", ""));
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic(market, messageHash, "2", parameters));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>(market, messageHash, "2", parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -612,7 +612,7 @@ public partial class deepcoin : ccxt.deepcoin
         string? interval = this.safeString(timeframes, timeframeVar, timeframeVar);
         string messageHash = (((("ohlcv" + "::") + symbolValue) + "::") + (timeframeVar));
         string suffix = ("_" + interval);
-        ccxt.pro.ArrayCacheByTimestamp ohlcv = ((ccxt.pro.ArrayCacheByTimestamp)await this.watchPublic(market, messageHash, "11", parameters, suffix));
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = ((ccxt.pro.ArrayCacheByTimestamp)await this.watchPublic<object>(market, messageHash, "11", parameters, suffix));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -746,7 +746,7 @@ public partial class deepcoin : ccxt.deepcoin
         var suffixparamsValueVariable = this.orderBookSuffix(market, "watchOrderBook", parameters);
         var suffix = suffixparamsValueVariable[0];
         IDictionary<string, object> paramsValue = ((IDictionary<string, object>)suffixparamsValueVariable[1]);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic(market, messageHash, "25", paramsValue, suffix));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(market, messageHash, "25", paramsValue, suffix);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

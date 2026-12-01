@@ -1040,13 +1040,13 @@ public partial class bitget : ccxt.bitget
         {
             paramsCursor["uta"] = true;
         }
-        object orderbook = await this.watchPublicMultiple<object>(isStockOrUta, messageHashes, topics, paramsCursor);
+        ccxt.pro.IOrderBook orderbook = await this.watchPublicMultiple<ccxt.pro.IOrderBook>(isStockOrUta, messageHashes, topics, paramsCursor);
         if (incrementalFeed)
         {
             return (orderbook as IOrderBook).limit().Copy();
         } else
         {
-            return ccxt.BaseExchange.ToOrderBookSnapshot(orderbook);
+            return orderbook?.Copy();
         }
     }
 

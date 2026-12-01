@@ -833,7 +833,7 @@ public partial class coinbase : ccxt.coinbase
         string name = "level2";
         Dictionary<string, object> market = this.market(symbol);
         string? symbolValue = this.safeString(market, "symbol", "");
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe<object>(name, false, symbolValue, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(name, false, symbolValue, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -876,7 +876,7 @@ public partial class coinbase : ccxt.coinbase
             await this.loadMarkets();
         }
         string name = "level2";
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribeMultiple<object>(name, false, symbols, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.subscribeMultiple<ccxt.pro.IOrderBook>(name, false, symbols, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

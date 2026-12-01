@@ -1408,7 +1408,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbols, i, ""));
             channels.Add((("book." + this.safeString(market, "id", "")) + descriptor));
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe<object>(channels, channels, isPrivate, paramsChannel));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(channels, channels, isPrivate, paramsChannel);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

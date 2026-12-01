@@ -49,7 +49,7 @@ public partial class bit2me : ccxt.bit2me
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    public async virtual Task<object> subscribePublic(string name, object symbol, string messageHash, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> subscribePublic<T>(string name, object symbol, string messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -62,7 +62,7 @@ public partial class bit2me : ccxt.bit2me
                 { "name", name },
             } },
         };
-        return await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
+        return await this.watch<T>(url, messageHash, this.extend(request, parameters), messageHash);
     }
 
     /**
@@ -106,7 +106,7 @@ public partial class bit2me : ccxt.bit2me
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublic("order-book", symbol, messageHash, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>("order-book", symbol, messageHash, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -159,7 +159,7 @@ public partial class bit2me : ccxt.bit2me
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("trades:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribePublic("public-trades", symbol, messageHash, parameters));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribePublic<object>("public-trades", symbol, messageHash, parameters));
         Int64? finalLimit = limit;
         if (this.newUpdates)
         {

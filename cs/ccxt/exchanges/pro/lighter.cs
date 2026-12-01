@@ -231,7 +231,7 @@ public partial class lighter : ccxt.lighter
             { "channel", ("order_book/" + this.safeString(market, "id", "")) },
         };
         string? messageHash = this.getMessageHash("orderbook", symbolValue);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublic<object>(messageHash, this.extend(request, parameters)));
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(messageHash, this.extend(request, parameters));
         return (orderbook as IOrderBook).limit().Copy();
     }
 

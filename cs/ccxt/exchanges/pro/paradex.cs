@@ -913,7 +913,7 @@ public partial class paradex : ccxt.paradex
             channels.Add(channel);
             messageHashes.Add(("orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribeChannels<object>(url, messageHashes, channels, paramsDeltas));
+        ccxt.pro.IOrderBook orderbook = await this.subscribeChannels<ccxt.pro.IOrderBook>(url, messageHashes, channels, paramsDeltas);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

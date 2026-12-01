@@ -169,7 +169,7 @@ public partial class cryptocom : ccxt.cryptocom
             messageHashes.Add(("orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
             topics.Add(((("book." + this.safeString(market, "id", "")) + ".") + limitString));
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublicMultiple<object>(messageHashes, topics, paramsWithFrequency));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublicMultiple<ccxt.pro.IOrderBook>(messageHashes, topics, paramsWithFrequency);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

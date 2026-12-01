@@ -548,7 +548,7 @@ public partial class htx : ccxt.htx
         {
             method = null;
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublic<object>(url, symbolValue, messageHash, method, paramsExtended));
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(url, symbolValue, messageHash, method, paramsExtended);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

@@ -113,7 +113,7 @@ public partial class grvt : ccxt.grvt
         }
     }
 
-    public async virtual Task<object> subscribeMultiple(IList<object> messageHashes, IDictionary<string, object> request, IList<object> rawHashes, bool? publicOrPrivate = null)
+    public async virtual Task<T> subscribeMultiple<T>(IList<object> messageHashes, IDictionary<string, object> request, IList<object> rawHashes, bool? publicOrPrivate = null)
     {
         publicOrPrivate ??= true;
         Dictionary<string, object> payload = new Dictionary<string, object>() {
@@ -127,7 +127,7 @@ public partial class grvt : ccxt.grvt
         {
             apiPart = "publicMarket";
         }
-        return await this.watchMultiple(this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), apiPart), messageHashes, payload, rawHashes);
+        return await this.watchMultiple<T>(this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), apiPart), messageHashes, payload, rawHashes);
     }
 
     public override Int64 requestId()
@@ -200,7 +200,7 @@ public partial class grvt : ccxt.grvt
             { "stream", channel },
             { "selectors", rawHashes },
         };
-        object ticker = await this.subscribeMultiple(messageHashes, this.extend(paramsInterval, request), rawHashes);
+        object ticker = await this.subscribeMultiple<object>(messageHashes, this.extend(paramsInterval, request), rawHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -360,7 +360,7 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.trade" },
             { "selectors", rawHashes },
         };
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribeMultiple(messageHashes, this.extend(parameters, request), rawHashes));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribeMultiple<object>(messageHashes, this.extend(parameters, request), rawHashes));
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
@@ -480,7 +480,7 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.candle" },
             { "selectors", rawHashes },
         };
-        var symboltimeframestoredVariable = await this.subscribeMultiple(messageHashes, this.extend(parameters, request), rawHashes);
+        var symboltimeframestoredVariable = await this.subscribeMultiple<object>(messageHashes, this.extend(parameters, request), rawHashes);
         var symbol = ((IList<object>) symboltimeframestoredVariable)[0];
         var timeframe = ((IList<object>) symboltimeframestoredVariable)[1];
         var stored = ((IList<object>) symboltimeframestoredVariable)[2];
@@ -632,7 +632,7 @@ public partial class grvt : ccxt.grvt
             { "stream", channel },
             { "selectors", rawHashes },
         };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribeMultiple(messageHashes, this.extend(request, paramsInterval), rawHashes));
+        ccxt.pro.IOrderBook orderbook = await this.subscribeMultiple<ccxt.pro.IOrderBook>(messageHashes, this.extend(request, paramsInterval), rawHashes);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -774,7 +774,7 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.fill" },
             { "selectors", rawHashes },
         };
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribeMultiple(messageHashes, this.extend(request, parameters), messageHashes, false));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribeMultiple<object>(messageHashes, this.extend(request, parameters), messageHashes, false));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -878,7 +878,7 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.position" },
             { "selectors", rawHashes },
         };
-        object newPositions = await this.subscribeMultiple(messageHashes, this.extend(request, parameters), rawHashes, false);
+        object newPositions = await this.subscribeMultiple<object>(messageHashes, this.extend(request, parameters), rawHashes, false);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -965,7 +965,7 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.order" },
             { "selectors", rawHashes },
         };
-        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.subscribeMultiple(messageHashes, this.extend(request, parameters), rawHashes, false));
+        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.subscribeMultiple<object>(messageHashes, this.extend(request, parameters), rawHashes, false));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {

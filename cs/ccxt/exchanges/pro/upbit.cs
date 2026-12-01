@@ -33,7 +33,7 @@ public partial class upbit : ccxt.upbit
         });
     }
 
-    public async virtual Task<object> watchPublicMultiple(IList<object> symbols, string? channel, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> watchPublicMultiple<T>(IList<object> symbols, string? channel, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -76,13 +76,13 @@ public partial class upbit : ccxt.upbit
     { "ticket", this.uuid() },
 }};
         Dictionary<string, object> channelsByHash = this.extend(new Dictionary<string, object>() {}, subscriptions);
-        List<object> channelKeys = new List<object>(channelsByHash.Keys);
+        List<object> channelKeys = new List<object>(((IDictionary<string,object>)channelsByHash).Keys);
         for (int i = 0; i < channelKeys.Count; i++)
         {
             string? key = ((string)channelKeys[i]);
             finalMessage.Add((key != null && subscriptions.ContainsKey(key) ? subscriptions[key] : null));
         }
-        return await this.watchMultiple(url, messageHashes, finalMessage, messageHashes);
+        return await this.watchMultiple<T>(url, messageHashes, finalMessage, messageHashes);
     }
 
     /**
@@ -97,7 +97,7 @@ public partial class upbit : ccxt.upbit
     public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToTicker(await this.watchPublicMultiple(new List<object>() {symbol}, "ticker"));
+        return ccxt.BaseExchange.ToTicker(await this.watchPublicMultiple<object>(new List<object>() {symbol}, "ticker"));
     }
 
     /**
@@ -112,7 +112,7 @@ public partial class upbit : ccxt.upbit
     public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object newTickers = await this.watchPublicMultiple(symbols, "ticker");
+        object newTickers = await this.watchPublicMultiple<object>(symbols, "ticker");
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -157,7 +157,7 @@ public partial class upbit : ccxt.upbit
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublicMultiple(symbols, "trade"));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublicMultiple<object>(symbols, "trade"));
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
@@ -181,7 +181,7 @@ public partial class upbit : ccxt.upbit
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublicMultiple(new List<object>() {symbol}, "orderbook"));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublicMultiple<ccxt.pro.IOrderBook>(new List<object>() {symbol}, "orderbook");
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -208,7 +208,7 @@ public partial class upbit : ccxt.upbit
             throw new NotSupported ((((this.id + " watchOHLCV does not support") + (timeframeVar)) + " candle.")) ;
         }
         string timeFrameOHLCV = ("candle." + (timeframeVar));
-        return ccxt.BaseExchange.ToOHLCVList(await this.watchPublicMultiple(new List<object>() {symbol}, timeFrameOHLCV));
+        return ccxt.BaseExchange.ToOHLCVList(await this.watchPublicMultiple<object>(new List<object>() {symbol}, timeFrameOHLCV));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)

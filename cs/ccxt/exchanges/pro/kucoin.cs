@@ -191,7 +191,7 @@ public partial class kucoin : ccxt.kucoin
         return await this.watch(url, messageHash, message, subscriptionHash, subscription);
     }
 
-    public async virtual Task<object> subscribePublicUta(string? messageHash, string? channel, string? symbol, IDictionary<string, object>? parameters = null, object subscription = null)
+    public async virtual Task<T> subscribePublicUta<T>(string? messageHash, string? channel, string? symbol, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         string requestId = this.requestId().ToString();
@@ -222,7 +222,7 @@ public partial class kucoin : ccxt.kucoin
         {
             ((IDictionary<string,object>)client.subscriptions)[requestId] = messageHash;
         }
-        return await this.watch(url, messageHash, message, messageHash, subscription);
+        return await this.watch<T>(url, messageHash, message, messageHash, subscription);
     }
 
     public async virtual Task<object> subscribePrivateUta(IList<object> messageHashes, object subscribeHash, string channel, object symbol = null, IDictionary<string, object>? parameters = null, object subscription = null)
@@ -318,7 +318,7 @@ public partial class kucoin : ccxt.kucoin
         return await this.unSubscribeMultiple(url, new List<object>() {messageHash}, topic, new List<object>() {subscriptionHash}, parameters, subscription);
     }
 
-    public async virtual Task<object> subscribeMultiple(object url, IList<object> messageHashes, object topic, IList<object> subscriptionHashes, IDictionary<string, object>? parameters = null, object subscription = null)
+    public async virtual Task<T> subscribeMultiple<T>(object url, IList<object> messageHashes, object topic, IList<object> subscriptionHashes, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         string requestId = this.requestId().ToString();
@@ -338,7 +338,7 @@ public partial class kucoin : ccxt.kucoin
                 ((IDictionary<string,object>)client.subscriptions)[requestId] = subscriptionHash;
             }
         }
-        return await this.watchMultiple(url, messageHashes, message, subscriptionHashes, subscription);
+        return await this.watchMultiple<T>(url, messageHashes, message, subscriptionHashes, subscription);
     }
 
     public async virtual Task<object> unSubscribeMultiple(object url, IList<object> messageHashes, string topic, IList<object> subscriptionHashes, IDictionary<string, object>? parameters = null, object subscription = null)
@@ -397,7 +397,7 @@ public partial class kucoin : ccxt.kucoin
         {
             messageHash = ("uta:" + messageHash);
             string channel = "ticker";
-            return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta(messageHash, channel, symbolValue, paramsUta));
+            return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta<object>(messageHash, channel, symbolValue, paramsUta));
         }
         bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
         string? url = await this.negotiate(false, isFuturesMethod);
@@ -451,7 +451,7 @@ public partial class kucoin : ccxt.kucoin
             subscription["subMessageHashes"] = new List<object>() {subMessageHash};
             string utaMessageHash = ("unsubscribe:" + subMessageHash);
             subscription["messageHashes"] = new List<object>() {utaMessageHash};
-            return await this.subscribePublicUta(utaMessageHash, "ticker", symbolValue, paramsUta, subscription);
+            return await this.subscribePublicUta<object>(utaMessageHash, "ticker", symbolValue, paramsUta, subscription);
         } else
         {
             string? url = await this.negotiate(false, isFuturesMethod);
@@ -546,7 +546,7 @@ public partial class kucoin : ccxt.kucoin
         {
             IList<object> marketIds = this.marketIds(symbolsNormalized);
             string? symbolsTopic = ((string)((method + ":") + String.Join(",", marketIds.ToArray())));
-            tickers = await this.subscribeMultiple(url, messageHashes, symbolsTopic, topics, query);
+            tickers = await this.subscribeMultiple<object>(url, messageHashes, symbolsTopic, topics, query);
             if (this.newUpdates)
             {
                 Dictionary<string, object> newDict = new Dictionary<string, object>() {};
@@ -1032,7 +1032,7 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> extendedParams = new Dictionary<string, object>() {
                 { "interval", period },
             };
-            ohlcv = await this.subscribePublicUta(messageHash, channel, symbolValue, this.extend(extendedParams, paramsUta));
+            ohlcv = await this.subscribePublicUta<object>(messageHash, channel, symbolValue, this.extend(extendedParams, paramsUta));
         } else
         {
             bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
@@ -1099,7 +1099,7 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> extendedParams = new Dictionary<string, object>() {
                 { "interval", period },
             };
-            return await this.subscribePublicUta(utaMessageHash, "kline", symbolValue, this.extend(extendedParams, paramsUta), subscription);
+            return await this.subscribePublicUta<object>(utaMessageHash, "kline", symbolValue, this.extend(extendedParams, paramsUta), subscription);
         } else
         {
             bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
@@ -1261,7 +1261,7 @@ public partial class kucoin : ccxt.kucoin
             string? symbolResolved = this.safeString(market, "symbol", "");
             string messageHash = ("uta:trades:" + symbolResolved);
             string channel = "trade";
-            object trades = await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta);
+            object trades = await this.subscribePublicUta<object>(messageHash, channel, symbolResolved, paramsUta);
             IDictionary<string, object> first = this.safeDict(trades, 0);
             string? tradeSymbol = this.safeString(first, "symbol");
             Int64? limitResolved = limit;
@@ -1318,7 +1318,7 @@ public partial class kucoin : ccxt.kucoin
             string? marketId = this.safeString(marketIds, i, "");
             subscriptionHashes.Add((channelName + marketId));
         }
-        object trades = await this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, parameters);
+        object trades = await this.subscribeMultiple<object>(url, messageHashes, topic, subscriptionHashes, parameters);
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
@@ -1414,7 +1414,7 @@ public partial class kucoin : ccxt.kucoin
                 { "unsubscribe", true },
                 { "symbols", new List<object>() {symbolResolved} },
             };
-            return await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta, subscription);
+            return await this.subscribePublicUta<object>(messageHash, channel, symbolResolved, paramsUta, subscription);
         }
         return await this.unWatchTradesForSymbols(new List<object>() {symbol}, paramsUta);
     }
@@ -1600,7 +1600,7 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> paramsExtended = this.extend(paramsDepth, new Dictionary<string, object>() {
                 { "depth", depth },
             });
-            ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsExtended, subscription));
+            ccxt.pro.IOrderBook orderbook = await this.subscribePublicUta<ccxt.pro.IOrderBook>(messageHash, channel, symbolResolved, paramsExtended, subscription);
             return (orderbook as IOrderBook).limit().Copy();
         }
         return await this.WatchOrderBookForSymbols(new List<object>() {symbol}, limit, paramsUta);
@@ -1651,7 +1651,7 @@ public partial class kucoin : ccxt.kucoin
                 { "unsubscribe", true },
                 { "symbols", new List<object>() {symbolResolved} },
             };
-            return await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsExtended, subscription);
+            return await this.subscribePublicUta<object>(messageHash, channel, symbolResolved, paramsExtended, subscription);
         }
         return await this.unWatchOrderBookForSymbols(new List<object>() {symbol}, paramsUta);
     }
@@ -1740,7 +1740,7 @@ public partial class kucoin : ccxt.kucoin
                 { "limit", limit },
             };
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription));
+        ccxt.pro.IOrderBook orderbook = await this.subscribeMultiple<ccxt.pro.IOrderBook>(url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -3662,7 +3662,7 @@ public partial class kucoin : ccxt.kucoin
         string? symbolValue = this.safeSymbol(symbol);
         string channel = "funding-fee";
         string messageHash = ("fundingRate:" + symbolValue);
-        return ccxt.BaseExchange.ToFundingRate(await this.subscribePublicUta(messageHash, channel, symbolValue, parameters));
+        return ccxt.BaseExchange.ToFundingRate(await this.subscribePublicUta<object>(messageHash, channel, symbolValue, parameters));
     }
 
     /**
@@ -3692,7 +3692,7 @@ public partial class kucoin : ccxt.kucoin
             { "subMessageHashes", new List<object>() {subMessageHash} },
             { "messageHashes", new List<object>() {unSubMessageHash} },
         };
-        return await this.subscribePublicUta(unSubMessageHash, channel, symbolValue, parameters, subscription);
+        return await this.subscribePublicUta<object>(unSubMessageHash, channel, symbolValue, parameters, subscription);
     }
 
     public virtual void handleUtaFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -3781,7 +3781,7 @@ public partial class kucoin : ccxt.kucoin
         string? symbolValue = this.safeSymbol(symbol);
         string channel = "mark-price";
         string messageHash = ("uta:ticker:" + symbolValue);
-        return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta(messageHash, channel, symbolValue, parameters));
+        return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta<object>(messageHash, channel, symbolValue, parameters));
     }
 
     /**
@@ -3811,7 +3811,7 @@ public partial class kucoin : ccxt.kucoin
             { "subMessageHashes", new List<object>() {subMessageHash} },
             { "messageHashes", new List<object>() {unSubMessageHash} },
         };
-        return await this.subscribePublicUta(unSubMessageHash, channel, symbolValue, parameters, subscription);
+        return await this.subscribePublicUta<object>(unSubMessageHash, channel, symbolValue, parameters, subscription);
     }
 
     public virtual void handleSubject(WebSocketClient client, Dictionary<string, object> message)

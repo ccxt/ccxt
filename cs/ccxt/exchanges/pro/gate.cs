@@ -552,7 +552,7 @@ public partial class gate : ccxt.gate
             { "symbol", symbolValue },
             { "limit", limitResolved },
         };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublic<object>(url, messageHash, payload, channel, query, subscription));
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(url, messageHash, payload, channel, query, subscription);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

@@ -382,7 +382,7 @@ public partial class bitrue : ccxt.bitrue
             } },
         };
         Dictionary<string, object> request = this.deepExtend(message, parameters);
-        return ccxt.BaseExchange.ToOrderBookSnapshot(await this.watch(url, messageHash, request, messageHash));
+        return (await this.watch<ccxt.pro.IOrderBook>(url, messageHash, request, messageHash))?.Copy();
     }
 
     public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)

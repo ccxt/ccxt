@@ -744,7 +744,7 @@ public partial class bitfinex : ccxt.bitfinex
         {
             request["len"] = limit; // string, number of price points, '25', '100', default = '25'
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe<object>("book", symbol, this.deepExtend(request, parameters)));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>("book", symbol, this.deepExtend(request, parameters));
         return (orderbook as IOrderBook).limit().Copy();
     }
 

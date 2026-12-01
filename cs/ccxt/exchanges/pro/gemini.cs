@@ -513,7 +513,7 @@ public partial class gemini : ccxt.gemini
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.helperForWatchMultipleConstruct<object>("orderbook", symbols, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.helperForWatchMultipleConstruct<ccxt.pro.IOrderBook>("orderbook", symbols, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

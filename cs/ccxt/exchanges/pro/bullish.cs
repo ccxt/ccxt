@@ -91,7 +91,7 @@ public partial class bullish : ccxt.bullish
         return message;  // current line is for transpilation compatibility
     }
 
-    public async virtual Task<object> watchPublic(string url, string messageHash, object request = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> watchPublic<T>(string url, string messageHash, object request = null, IDictionary<string, object>? parameters = null)
     {
         request ??= new Dictionary<string, object>();
         parameters ??= new Dictionary<string, object>();
@@ -108,7 +108,7 @@ public partial class bullish : ccxt.bullish
         {
             throw new ExchangeError ((this.id + " watchPublic() has no public websocket url")) ;
         }
-        return await this.watch((wsUrl == null ? null : wsUrl + (string)(object)(url)), messageHash, this.deepExtend(message, parameters), messageHash);
+        return await this.watch<T>((wsUrl == null ? null : wsUrl + (string)(object)(url)), messageHash, this.deepExtend(message, parameters), messageHash);
     }
 
     /**
@@ -285,7 +285,7 @@ public partial class bullish : ccxt.bullish
             { "topic", "anonymousTrades" },
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic(url, messageHash, request, parameters));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>(url, messageHash, request, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -488,7 +488,7 @@ public partial class bullish : ccxt.bullish
             { "topic", "l2Orderbook" },
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic(url, messageHash, request, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(url, messageHash, request, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

@@ -956,7 +956,7 @@ public partial class weex : ccxt.weex
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "limit", limit },
         };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublic<object>(messageHashes, channels, isContract, paramsDepth, subscription));
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(messageHashes, channels, isContract, paramsDepth, subscription);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

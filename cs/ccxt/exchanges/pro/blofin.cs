@@ -243,7 +243,7 @@ public partial class blofin : ccxt.blofin
         {
             throw new NotSupported ((((((this.id + " ") + callerMethodName) + "() at this moment ") + channelName) + " is not supported, coming soon")) ;
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper<object>(true, channelName, callerMethodName, symbols, paramsChannel));
+        ccxt.pro.IOrderBook orderbook = await this.watchMultipleWrapper<ccxt.pro.IOrderBook>(true, channelName, callerMethodName, symbols, paramsChannel);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

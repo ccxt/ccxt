@@ -356,7 +356,7 @@ public partial class hashkey : ccxt.hashkey
         string? symbolValue = this.safeString(market, "symbol", "");
         string topic = "depth";
         string messageHash = ("orderbook:" + symbolValue);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.wathPublic<object>(market, topic, messageHash, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.wathPublic<ccxt.pro.IOrderBook>(market, topic, messageHash, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

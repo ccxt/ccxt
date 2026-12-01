@@ -105,7 +105,7 @@ public partial class derive : ccxt.derive
             { "limit", limitResolved },
             { "params", parameters },
         };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic<object>(topic, request, subscription));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(topic, request, subscription);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

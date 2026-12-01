@@ -103,9 +103,9 @@ public partial class krakenfutures : ccxt.krakenfutures
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultiHelper("orderbook", "book", symbols, new Dictionary<string, object>() {
+        ccxt.pro.IOrderBook orderbook = await this.watchMultiHelper<ccxt.pro.IOrderBook>("orderbook", "book", symbols, new Dictionary<string, object>() {
             { "limit", limit },
-        }, parameters));
+        }, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -219,7 +219,7 @@ public partial class krakenfutures : ccxt.krakenfutures
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        object ticker = await this.watchMultiHelper("ticker", "ticker", symbolsNormalized, null, parameters);
+        object ticker = await this.watchMultiHelper<object>("ticker", "ticker", symbolsNormalized, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -245,7 +245,7 @@ public partial class krakenfutures : ccxt.krakenfutures
     public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object ticker = await this.watchMultiHelper("bidask", "ticker_lite", symbols, null, parameters);
+        object ticker = await this.watchMultiHelper<object>("bidask", "ticker_lite", symbols, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -290,7 +290,7 @@ public partial class krakenfutures : ccxt.krakenfutures
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object trades = await this.watchMultiHelper("trade", "trade", symbols, null, parameters);
+        object trades = await this.watchMultiHelper<object>("trade", "trade", symbols, null, parameters);
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
@@ -1816,7 +1816,7 @@ public partial class krakenfutures : ccxt.krakenfutures
         }));
     }
 
-    public async virtual Task<object> watchMultiHelper(string unifiedName, string channelName, IList<object>? symbols = null, object subscriptionArgs = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> watchMultiHelper<T>(string unifiedName, string channelName, IList<object>? symbols = null, object subscriptionArgs = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1848,7 +1848,7 @@ public partial class krakenfutures : ccxt.krakenfutures
                 { "product_ids", rawSubs },
             };
         }
-        return await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscriptionArgs);
+        return await this.watchMultiple<T>(url, messageHashes, this.extend(request, parameters), messageHashes, subscriptionArgs);
     }
 
     public virtual bool subscriptionExistsForHash(string? url, string? hash)

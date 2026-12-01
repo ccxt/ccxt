@@ -660,7 +660,7 @@ public partial class poloniex : ccxt.poloniex
         (string?, IDictionary<string, object>) nameOptionparamsNameVariable = this.handleOptionStringAndParams(parameters, "watchOrderBook", "name", name);
         string? nameOption = nameOptionparamsNameVariable.Item1;
         IDictionary<string, object> paramsName = (nameOptionparamsNameVariable.Item2);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe<object>(nameOption, nameOption, false, new List<object>() {symbol}, paramsName));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(nameOption, nameOption, false, new List<object>() {symbol}, paramsName);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

@@ -45,7 +45,7 @@ public partial class bitopro : ccxt.bitopro
         });
     }
 
-    public async virtual Task<object> watchPublic(string path, string messageHash, object marketId)
+    public async virtual Task<T> watchPublic<T>(string path, string messageHash, object marketId)
     {
         string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("ws") ? this.urls["ws"] : null), "public");
         if ((wsUrl == null))
@@ -53,7 +53,7 @@ public partial class bitopro : ccxt.bitopro
             throw new ExchangeError ((this.id + " watchPublic() has no public websocket url")) ;
         }
         string url = ((((wsUrl + "/") + path) + "/") + (marketId));
-        return await this.watch(url, messageHash, null, messageHash);
+        return await this.watch<T>(url, messageHash, null, messageHash);
     }
 
     /**
@@ -94,7 +94,7 @@ public partial class bitopro : ccxt.bitopro
             }
         }
         string endPart = (marketIdValue + limitSuffix);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic("order-books", messageHash, endPart));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>("order-books", messageHash, endPart);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -162,7 +162,7 @@ public partial class bitopro : ccxt.bitopro
         string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = (("TRADE" + ":") + symbolValue);
         string? marketIdValue = this.safeString(market, "id", "");
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic("trades", messageHash, marketIdValue));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>("trades", messageHash, marketIdValue));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -419,7 +419,7 @@ public partial class bitopro : ccxt.bitopro
         string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = (("TICKER" + ":") + symbolValue);
         string? marketIdValue = this.safeString(market, "id", "");
-        return ccxt.BaseExchange.ToTicker(await this.watchPublic("tickers", messageHash, marketIdValue));
+        return ccxt.BaseExchange.ToTicker(await this.watchPublic<object>("tickers", messageHash, marketIdValue));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)

@@ -212,7 +212,7 @@ public partial class nado : ccxt.nado
             Dictionary<string, object> snapshot = ccxt.BaseExchange.FromOrderBook(await this.FetchOrderBook(symbol, limit));
             ((IDictionary<string,object>)this.orderbooks)[(string)(market.ContainsKey("symbol") ? market["symbol"] : null)] = this.orderBook(snapshot, limit);
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic<object>("book_depth", market, messageHash, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>("book_depth", market, messageHash, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -267,7 +267,7 @@ public partial class nado : ccxt.nado
                 ((IDictionary<string,object>)this.orderbooks)[(string)(market.ContainsKey("symbol") ? market["symbol"] : null)] = this.orderBook(snapshot, limit);
             }
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublicMultiple<object>("book_depth", markets, messageHashes, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublicMultiple<ccxt.pro.IOrderBook>("book_depth", markets, messageHashes, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 

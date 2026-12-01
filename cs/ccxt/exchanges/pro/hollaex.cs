@@ -68,7 +68,7 @@ public partial class hollaex : ccxt.hollaex
         Dictionary<string, object> market = this.market(symbol);
         string? marketId = this.safeString(market, "id", "");
         string messageHash = (("orderbook" + ":") + marketId);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic(messageHash, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(messageHash, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -150,7 +150,7 @@ public partial class hollaex : ccxt.hollaex
         string? symbolValue = this.safeString(market, "symbol", "");
         string? marketId = this.safeString(market, "id", "");
         string messageHash = (("trade" + ":") + marketId);
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic(messageHash, parameters));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>(messageHash, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -506,7 +506,7 @@ public partial class hollaex : ccxt.hollaex
         client.resolve(this.balance, messageHash);
     }
 
-    public async virtual Task<object> watchPublic(string messageHash, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> watchPublic<T>(string messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
@@ -515,7 +515,7 @@ public partial class hollaex : ccxt.hollaex
             { "args", new List<object>() {messageHash} },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return await this.watch(url, messageHash, message, messageHash);
+        return await this.watch<T>(url, messageHash, message, messageHash);
     }
 
     public async virtual Task<object> watchPrivate(string messageHash, IDictionary<string, object>? parameters = null)

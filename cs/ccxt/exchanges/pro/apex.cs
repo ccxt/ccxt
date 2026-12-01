@@ -105,7 +105,7 @@ public partial class apex : ccxt.apex
             string messageHash = ("trade:" + symbol);
             messageHashes.Add(messageHash);
         }
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchTopics(url, messageHashes, topics, parameters));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchTopics<object>(url, messageHashes, topics, parameters));
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
@@ -254,11 +254,11 @@ public partial class apex : ccxt.apex
             string messageHash = ("orderbook:" + symbol);
             messageHashes.Add(messageHash);
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchTopics(url, messageHashes, topics, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.watchTopics<ccxt.pro.IOrderBook>(url, messageHashes, topics, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
-    public async virtual Task<object> watchTopics(object url, IList<object> messageHashes, IList<object> topics, IDictionary<string, object>? parameters = null)
+    public async virtual Task<T> watchTopics<T>(object url, IList<object> messageHashes, IList<object> topics, IDictionary<string, object>? parameters = null)
     {
         // apex's server rejects a subscribe whose args include any
         // already-subscribed topic ("topic:already subscribed ..."). Since the
@@ -286,7 +286,7 @@ public partial class apex : ccxt.apex
             };
             message = this.extend(request, parameters);
         }
-        return await this.watchMultiple(url, messageHashes, message, messageHashes);
+        return await this.watchMultiple<T>(url, messageHashes, message, messageHashes);
     }
 
     public virtual string? getWsPublicUrl()
@@ -420,7 +420,7 @@ public partial class apex : ccxt.apex
         string messageHash = ("ticker:" + symbolValue);
         string? marketId = this.safeString(market, "id2", "");
         List<object> topics = new List<object>() {(("instrumentInfo" + ".H.") + marketId)};
-        return ccxt.BaseExchange.ToTicker(await this.watchTopics(url, new List<object>() {messageHash}, topics, parameters));
+        return ccxt.BaseExchange.ToTicker(await this.watchTopics<object>(url, new List<object>() {messageHash}, topics, parameters));
     }
 
     /**
@@ -452,7 +452,7 @@ public partial class apex : ccxt.apex
             string messageHash = ("ticker:" + symbol);
             messageHashes.Add(messageHash);
         }
-        object ticker = await this.watchTopics(url, messageHashes, topics, parameters);
+        object ticker = await this.watchTopics<object>(url, messageHashes, topics, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -576,7 +576,7 @@ public partial class apex : ccxt.apex
             rawHashes.Add(((("candle." + timeframeId) + ".") + marketId));
             messageHashes.Add(((("ohlcv::" + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + "::") + unfiedTimeframe));
         }
-        var symboltimeframestoredVariable = await this.watchTopics(url, messageHashes, rawHashes, parameters);
+        var symboltimeframestoredVariable = await this.watchTopics<object>(url, messageHashes, rawHashes, parameters);
         var symbol = ((IList<object>) symboltimeframestoredVariable)[0];
         var timeframe = ((IList<object>) symboltimeframestoredVariable)[1];
         var stored = ((IList<object>) symboltimeframestoredVariable)[2];
@@ -694,7 +694,7 @@ public partial class apex : ccxt.apex
         }
         string? url = this.getWsPrivateUrl();
         await this.authenticate(url);
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchTopics(url, new List<object>() {messageHash}, new List<object>() {"myTrades"}, parameters));
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchTopics<object>(url, new List<object>() {messageHash}, new List<object>() {"myTrades"}, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -739,7 +739,7 @@ public partial class apex : ccxt.apex
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized2, since, limit, true));
         }
         List<object> topics = new List<object>() {"positions"};
-        object newPositions = await this.watchTopics(url, new List<object>() {messageHash}, topics, parameters);
+        object newPositions = await this.watchTopics<object>(url, new List<object>() {messageHash}, topics, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -775,7 +775,7 @@ public partial class apex : ccxt.apex
         string? url = this.getWsPrivateUrl();
         await this.authenticate(url);
         List<object> topics = new List<object>() {"orders"};
-        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.watchTopics(url, new List<object>() {messageHash}, topics, parameters));
+        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.watchTopics<object>(url, new List<object>() {messageHash}, topics, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {

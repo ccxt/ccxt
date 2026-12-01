@@ -125,7 +125,7 @@ public partial class modetrade : ccxt.modetrade
             { "topic", topic },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic<object>(topic, message));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(topic, message);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
