@@ -678,9 +678,13 @@ class mercado(Exchange, ImplicitAPI):
         marketId = self.safe_string(order, 'coin_pair')
         marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_timestamp(order, 'created_timestamp')
+        # the order fee is charged in the base currency on buys and in the quote currency on sells
+        feeCurrency = None
+        if side is not None:
+            feeCurrency = marketResolved['base'] if (side == 'buy') else marketResolved['quote']
         fee = {
             'cost': self.safe_string(order, 'fee'),
-            'currency': marketResolved['quote'],
+            'currency': feeCurrency,
         }
         price = self.safe_string(order, 'limit_price')
         # price = this.safeNumber (order, 'executed_price_avg', price);
