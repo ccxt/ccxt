@@ -1207,7 +1207,7 @@ function goChan3LocalJoin (name: string, fnMasked: string, bodyStart: number, ta
             types.add ('map[string]any');
             continue;
         }
-        const safeDictInit = /^ any = (this\.SafeDict(2|N)?\(.*\))\s*$/.exec (after);
+        const safeDictInit = /^ any = (this\.SafeDict(2)?\(.*\))\s*$/.exec (after);
         if (/^\t+var $/.test (lead) && (safeDictInit !== null) && (goChanClose (safeDictInit[1], safeDictInit[1].indexOf ('(')) === safeDictInit[1].length)) {
             decls++;
             types.add ('map[string]any');
@@ -1456,7 +1456,7 @@ function goChan3Cores (content: string, masked: string, table: Map<string, strin
                 } else {
                     let proof: { type?: string, nil?: boolean, reason?: string } = goChanSendType (expr.replace (/^ccxt\./, ''), fnMasked, signature, methodReturn);
                     // `this.SafeDict(..)` under a map carrier: its typed twin SafeDictMap (exchange_safe.go) is the same read as a map (absent -> nil map)
-                    const safeDict = /^this\.SafeDict(2|N)?\(/.exec (expr);
+                    const safeDict = /^this\.SafeDict(2)?\(/.exec (expr);
                     if ((proof.reason !== undefined) && (want === 'map[string]any') && (safeDict !== null) && (goChanClose (expr, safeDict[0].length - 1) === expr.length)) {
                         const nameAt = open + 1 + 'Value: this.'.length;
                         edits.push ({ 'start': bodyStart + nameAt, 'end': bodyStart + nameAt + safeDict[0].length - 'this.('.length, 'text': 'SafeDict' + (safeDict[1] || '') + 'Map' });
@@ -7775,7 +7775,7 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         return;
     }
     // a SafeDict*Map local rebound only to typed map reads: the guard tests the map the store sees
-    const typedRebinds = (typeAt (name, k) === 'map[string]any') && /^\s*var \w+ map\[string\]any = this\.SafeDict(?:2|N)?Map\(/.test (declOf (name)?.line ?? '')
+    const typedRebinds = (typeAt (name, k) === 'map[string]any') && /^\s*var \w+ map\[string\]any = this\.SafeDict2?Map\(/.test (declOf (name)?.line ?? '')
         && !goMapLocalRebound (maskedFunc, goAccessEscape (name));
     // the guards test the map and the key the store itself sees: a pointer-value store may guard a rebound map local too
     const pointerStore = (valueOut !== undefined) && valueOut.startsWith ('*');
@@ -13132,7 +13132,7 @@ function goNearestLocalType (lines: string[], funcStart: number, at: number, nam
 
 // `MapTyped(this.SafeDict{,2,N}(..))` is the typed sibling `this.SafeDict{,2,N}Map(..)` (exchange_safe.go)
 function goSafeDictMapReads (content: string): string {
-    const call = /\b(?:ccxt\.)?MapTyped\(this\.(SafeDict(?:2|N)?)\(/g;
+    const call = /\b(?:ccxt\.)?MapTyped\(this\.(SafeDict2?)\(/g;
     let out = '';
     let cursor = 0;
     for (let m = call.exec (content); m !== null; m = call.exec (content)) {
@@ -14742,7 +14742,7 @@ function goTypedAddElemMapWrite (rhs: string, n: string, nilOk = false): string 
     const r = rhs.trim ();
     if (/^(?:map\[string\]any\{|this\.(?:Extend|DeepExtend)\()/.test (r) || (r === 'this.Account()')) { return r; }
     // SafeDict* with a fresh-map default (or x itself) never answers nil: its typed twin reads the same map
-    const sd = /^this\.SafeDict(2|N)?\(/.exec (r);
+    const sd = /^this\.SafeDict(2)?\(/.exec (r);
     if ((sd !== null) && (goMapWriteGroupEnd (r, sd[0].length - 1) === r.length)) {
         const args = goMapWriteTopLevelParts (r.substring (sd[0].length, r.length - 1), ',').map ((a) => a.trim ());
         const last = args[args.length - 1];
@@ -14844,8 +14844,8 @@ function goTypedAddElemRetypeCheck (ok: SelfTestOk): void {
     ok (r.includes ('var a any = nil') && r.includes ('var b any = nil'), 'read before the guard or nested guard keeps the box: ' + r);
     r = nativeTypedContainerAccess (f ('\tvar a any = this.SafeDict(p, code)\n\tif a == nil {\n\t\ta = this.Account()\n\t}\n\tAddElementToObject(a, "free", nil)\n'));
     ok (r.includes ('var a map[string]any = this.SafeDictMap(p, code)') && r.includes ('if a != nil {\n\t\ta["free"] = nil'), 'nil-tested SafeDict receiver rebound to a fresh map is typed: ' + r);
-    r = f ('\tvar a any = this.SafeDict(p, code)\n\tif a == nil {\n\t\ta = this.SafeDictN(p, []any{code})\n\t}\n\tif ccxt.IsEqual(a, nil) {\n\t\treturn nil\n\t}\n\tAddElementToObject(a, "x", 1)\n');
-    ok (r.includes ('a = this.SafeDictNMap(p, []any{code})') && r.includes ('\tif a == nil {\n\t\treturn nil'), 're-read then leave: ' + r);
+    r = f ('\tvar a any = this.SafeDict(p, code)\n\tif a == nil {\n\t\ta = this.SafeDict2(p, code, "k")\n\t}\n\tif ccxt.IsEqual(a, nil) {\n\t\treturn nil\n\t}\n\tAddElementToObject(a, "x", 1)\n');
+    ok (r.includes ('a = this.SafeDict2Map(p, code, "k")') && r.includes ('\tif a == nil {\n\t\treturn nil'), 're-read then leave: ' + r);
     r = f ('\tvar a any = this.SafeDict(p, code)\n\tthis.Use(a)\n\tif a == nil {\n\t\ta = this.Account()\n\t}\n\tAddElementToObject(a, "x", 1)\n');
     r += f ('\tvar b any = this.SafeDict(p, code)\n\tif b == nil {\n\t\tthis.Use(b)\n\t}\n\tAddElementToObject(b, "x", 1)\n');
     r += f ('\tvar c any = this.SafeDict(p, code)\n\tif c == nil {\n\t\tc = this.Account()\n\t}\n\tc = p\n\tAddElementToObject(c, "x", 1)\n');
@@ -14896,13 +14896,13 @@ function goTypedAddElemNilGuardedFunc (lines: string[], masked: string[], start:
         const decl = goAccessSingleDeclaration (maskedFunc, lines[start], name);
         if ((decl === undefined) || (decl.type !== 'any') || (decl.index === undefined) || goMapLocalRebound (maskedFunc, name)) { continue; }
         const d = start + maskedFunc.substring (0, decl.index).split ('\n').length - 1;
-        const sd = new RegExp ('^(\\s*var ' + name + ' )any = this\\.SafeDict(2|N)?\\((.*)\\)$').exec (lines[d]);
+        const sd = new RegExp ('^(\\s*var ' + name + ' )any = this\\.SafeDict(2)?\\((.*)\\)$').exec (lines[d]);
         const arity = (sd === null) ? 0 : ((sd[2] === '2') ? 3 : 2);
         if ((sd === null) || (goMapWriteGroupEnd (masked[d], masked[d].indexOf ('(')) !== masked[d].length) || (goMapWriteTopLevelParts (sd[3], ',').length !== arity)) { continue; }
         const mention = new RegExp ('(?<![\\w.])' + name + '(?!\\w)');
         const nilTest = new RegExp ('^(\\s*if )(?:\\(' + name + ' == nil\\)|' + name + ' == nil|(?:ccxt\\.)?IsEqual\\(' + name + ', nil\\))( \\{)$');
         const fresh = new RegExp ('^\\s*' + name + ' = (?:this\\.Account\\(\\)$|(?:ccxt\\.)?PositionToMap\\(|this\\.SafePosition\\()');
-        const reread = new RegExp ('^(\\s*' + name + ' = )this\\.SafeDict(2|N)?\\((.*)\\)$');
+        const reread = new RegExp ('^(\\s*' + name + ' = )this\\.SafeDict(2)?\\((.*)\\)$');
         const edits: [number, string][] = [ [ d, sd[1] + 'map[string]any = this.SafeDict' + (sd[2] ?? '') + 'Map(' + sd[3] + ')' ] ];
         let k = d + 1;
         let proven = false; // x is non-nil from line k on, or never read again
