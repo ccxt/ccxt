@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
-use crate::get_value;
 use crate::runtime::*;
 // Base methods are now trait methods (review #1: static dispatch). Bring the
 // traits into scope so `self.market(...)`, `self.safe_market(...)`,
@@ -610,7 +609,7 @@ impl Backpack {
     m
 }));
         let tickers: Value = self.subscribe_ws_tickers("watchTicker", &[&Value::from(vec![symbol.clone()]), &params]).await;
-        return get_value(&tickers, &Value::from(self.symbol(symbol.as_str())));
+        return (if let Some(__m) = tickers.as_map() { __m.get(self.symbol(symbol.as_str()).as_str()).cloned().unwrap_or(Value::Null) } else { Value::Null });
         Value::Null
         }).await?))
     }

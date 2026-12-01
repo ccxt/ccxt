@@ -2500,7 +2500,7 @@ pub trait ExchangeBase:
             let mut __for_first_85: bool = true;
             while { if !__for_first_85 { i += 1; } __for_first_85 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let mut featureBlock: Value = get_value(&featuresObj, key.as_deref());
+            let mut featureBlock: Value = (if let (Some(__m), Some(__k)) = (featuresObj.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             if !self.in_array(Value::from(key.as_deref()), Value::from(vec![Value::Str("sandbox".into())])) && (featureBlock != Value::Null) {
                 // default "symbolRequired" to false to all methods (except `createOrder`)
                 if !(featureBlock.as_map().is_some_and(|__m| __m.contains_key("symbolRequired"))) {
@@ -3943,7 +3943,7 @@ pub trait ExchangeBase:
                 }
                 let rateKey: Value = (if (rate.is_none()) { Value::Str("".into()) } else { Value::from(rate.as_deref()) });
                 if (reduced.get(feeCurrencyCode.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null).as_map().is_some_and(|__m| rateKey.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-                    let previousCost: Option<String> = self.safe_string_k_opt(get_value(&reduced.get(feeCurrencyCode.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null), &rateKey), "cost", &[]);
+                    let previousCost: Option<String> = self.safe_string_k_opt(reduced.get(feeCurrencyCode.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| rateKey.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), "cost", &[]);
                     let mut summedRateFee: indexmap::IndexMap<String, Value> = ({
                         let mut m = indexmap::IndexMap::new();
                             m.insert("currency".to_string(), Value::from(code.as_deref()));
@@ -5011,7 +5011,7 @@ pub trait ExchangeBase:
                     let mut __for_first_121: bool = true;
                     while { if !__for_first_121 { i += 1; } __for_first_121 = false; i < (symbols.len() as i64) } {
                     let symbol: Value = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                    { let __be_tmp = self.deep_extend(get_value(&markets, &symbol), &[get_value(&response, &symbol), Value::Map({
+                    { let __be_tmp = self.deep_extend((if let (Some(__m), Some(__k)) = (markets.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), &[(if let (Some(__m), Some(__k)) = (response.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]); if let Value::Dict(__rda) = &mut markets { std::sync::Arc::make_mut(__rda).insert(crate::runtime::stringify_param(&symbol), __be_tmp); } }
@@ -5723,7 +5723,7 @@ pub trait ExchangeBase:
                         let mut i: i64 = 0;
             let mut __for_first_129: bool = true;
             while { if !__for_first_129 { i += 1; } __for_first_129 = false; i < (newArray.len() as i64) } {
-            results.push(get_value(&newArray.get(i as usize).cloned().unwrap_or(Value::Null), &key));
+            results.push(newArray.get(i as usize).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null));
         }
         }
         return std::sync::Arc::new(results);
@@ -5786,7 +5786,7 @@ pub trait ExchangeBase:
                         let mut i: i64 = 0;
             let mut __for_first_131: bool = true;
             while { if !__for_first_131 { i += 1; } __for_first_131 = false; i < (objectsValue.len() as i64) } {
-            if self.in_array(get_value(&crate::value::KeyRead::read(&&objectsValue, &Value::Int(i)), &key), values.clone()) {
+            if self.in_array(crate::value::KeyRead::read(&&objectsValue, &Value::Int(i)).as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), values.clone()) {
                 results.push(crate::value::KeyRead::read(&&objectsValue, &Value::Int(i)));
             }
         }
@@ -5818,7 +5818,7 @@ pub trait ExchangeBase:
                         let mut i: i64 = 0;
             let mut __for_first_132: bool = true;
             while { if !__for_first_132 { i += 1; } __for_first_132 = false; i < (objectsValue.len() as i64) } {
-            if !self.in_array(get_value(&crate::value::KeyRead::read(&&objectsValue, &Value::Int(i)), &key), values.clone()) {
+            if !self.in_array(crate::value::KeyRead::read(&&objectsValue, &Value::Int(i)).as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), values.clone()) {
                 results.push(crate::value::KeyRead::read(&&objectsValue, &Value::Int(i)));
             }
         }
@@ -9030,7 +9030,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
             }  else {
                 currencyId = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-                dictionary = get_value(&dictResponse, &currencyId);
+                dictionary = (if let (Some(__m), Some(__k)) = (dictResponse.as_map(), currencyId.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             }
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_str(), &[]);
             let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);

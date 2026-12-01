@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
-use crate::get_value;
 use crate::runtime::*;
 // Base methods are now trait methods (review #1: static dispatch). Bring the
 // traits into scope so `self.market(...)`, `self.safe_market(...)`,
@@ -410,7 +409,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
                                 let mut i: i64 = 0;
                 let mut __for_first_44: bool = true;
                 while { if !__for_first_44 { i += 1; } __for_first_44 = false; i < (queryKeys.len() as i64) } {
-                if (matches!(&get_value(&query, &queryKeys.get(i as usize).cloned().unwrap_or(Value::Null)), Value::Arr(_))) {
+                if (matches!(&(if let (Some(__m), Some(__k)) = (query.as_map(), queryKeys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Arr(_))) {
                     hasArrayParam = true;
                 }
             }

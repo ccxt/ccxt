@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
-use crate::get_value;
 use crate::runtime::*;
 // Base methods are now trait methods (review #1: static dispatch). Bring the
 // traits into scope so `self.market(...)`, `self.safe_market(...)`,
@@ -1368,7 +1367,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < hexLength } {
-            let ch: Value = get_value(&lowerHex, &Value::Int(i));
+            let ch: Value = (if i >= 0 { if let Some(__s) = lowerHex.as_str() { if let Some(__c) = __s.chars().nth(i as usize) { Value::Str(__c.to_string().into()) } else { Value::Null } } else { Value::Null } } else { Value::Null });
             let digitValue: Option<i64> = self.parse_to_int(Value::Int((if let (Some(__h), Some(__n)) = (Some(digits.as_str()), (ch).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })));
             let shifted: Option<i64> = (if let Some(__l) = result { Some(__l * 16) } else { None });
             result = self.parse_to_int(Value::from((if let (Some(__m0), Some(__m1)) = (shifted, digitValue) { Some((__m0 + __m1)) } else { None })));

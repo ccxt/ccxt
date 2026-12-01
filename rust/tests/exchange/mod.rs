@@ -3,7 +3,7 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
+use crate::test_helpers::get_value;
 
 #[path = "test.account.rs"] pub mod test_account;
 pub use test_account::testAccount;

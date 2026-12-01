@@ -3,7 +3,7 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
+use crate::test_helpers::get_value;
 // The watch* tests validate results with the REST base validators —
 // re-export them so the sibling modules resolve them via `use super::*`.
 pub use crate::exchange_transpiled::{
