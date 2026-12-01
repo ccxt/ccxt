@@ -1588,7 +1588,7 @@ impl Coinone {
             m
         });
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(200)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 200)) } else { None })));
         }
         let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v2_public_get_trades_quote_currency_target_currency(&[&__ws_arg_4]).await.unwrap_or_default();

@@ -2491,7 +2491,7 @@ impl Bitrue {
                 m
             });
             if (limit.is_some()) {
-                std::sync::Arc::make_mut(&mut request).insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100))); // default 100, max 100, see https://www.bitrue.com/api-docs#order-book
+                std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None }))); // default 100, max 100, see https://www.bitrue.com/api-docs#order-book
             }
             if ((market).linear == Some(true)) {
                 let __ws_arg_0 = self.extend(&request, &[&params]);
@@ -2507,7 +2507,7 @@ impl Bitrue {
                 m
             });
             if (limit.is_some()) {
-                request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // default 100, max 1000, see https://github.com/Bitrue-exchange/bitrue-official-api-docs#order-book
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // default 100, max 1000, see https://github.com/Bitrue-exchange/bitrue-official-api-docs#order-book
             }
             let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
             response = self.spot_v1_public_get_depth(&[&__ws_arg_2]).await;

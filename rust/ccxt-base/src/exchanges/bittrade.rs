@@ -2188,7 +2188,7 @@ impl Bittrade {
             m
         });
         if (limit != Value::Null) {
-            request.insert("size".into(), crate::runtime::Math::min(&limit, &Value::Int(2000)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 2000)) } else { None })));
         }
         let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.market_get_history_trade(&[&__ws_arg_5]).await.unwrap_or_default();
@@ -2276,7 +2276,7 @@ impl Bittrade {
             m
         });
         if (limit != Value::Null) {
-            request.insert("size".into(), crate::runtime::Math::min(&limit, &Value::Int(2000)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 2000)) } else { None })));
         }
         let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.market_get_history_kline(&[&__ws_arg_6]).await.unwrap_or_default();

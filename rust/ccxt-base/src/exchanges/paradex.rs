@@ -3061,7 +3061,7 @@ impl Paradex {
             m
         });
         if (limit.is_some()) {
-            request.insert("depth".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("depth".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_orderbook_market(&[&__ws_arg_6]).await.unwrap_or_default();
@@ -3131,7 +3131,7 @@ impl Paradex {
             m
         });
         if (limit.is_some()) {
-            request.insert("page_size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("page_size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
@@ -5585,7 +5585,7 @@ impl Paradex {
             m
         });
         if (limit.is_some()) {
-            request.insert("page_size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(5000)));
+            request.insert("page_size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 5000)) } else { None })));
         }  else {
             request.insert("page_size".into(), Value::Int(100));
         }

@@ -2031,7 +2031,7 @@ impl Btse {
             m
         });
         if (limit.is_some()) {
-            request.insert("depth".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(50))); // the endpoint supports a maximum depth of 50
+            request.insert("depth".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 50)) } else { None }))); // the endpoint supports a maximum depth of 50
         }
         let __ws_arg_1 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_public_api_market_v1_orderbook(&[&__ws_arg_1]).await.unwrap_or_default();
@@ -2727,7 +2727,7 @@ impl Btse {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500))); // the endpoint supports a maximum of 500 trades
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None }))); // the endpoint supports a maximum of 500 trades
         }
         // the unified trades endpoint has no server-side time filtering, since and until are applied client-side below
         let untilparamsUntilVariable = self.handle_option_integer_and_params(params, Value::Str("fetchTrades".into()), Value::Str("until".into()), &[]);

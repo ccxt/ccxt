@@ -1257,7 +1257,7 @@ impl Zaif {
             request.insert("since".into(), Value::from(self.parse_to_int((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))));
         }
         if (limit.is_some()) {
-            request.insert("count".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("count".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.private_post_trade_history(&[&__ws_arg_6]).await.unwrap_or_default();

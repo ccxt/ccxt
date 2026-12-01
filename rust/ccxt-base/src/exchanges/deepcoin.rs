@@ -2070,7 +2070,7 @@ impl Deepcoin {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let productGroup: Option<String> = self.get_product_group_from_market(Some(&market));
         request.insert("productGroup".into(), productGroup.map(Value::from).unwrap_or(Value::Null));

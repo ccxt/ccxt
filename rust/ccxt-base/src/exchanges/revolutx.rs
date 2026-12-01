@@ -1355,7 +1355,7 @@ impl Revolutx {
             request.insert("end_date".into(), Value::Int(self.milliseconds()));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let cursor: Option<String> = self.safe_string_k_opt(&params, "cursor", &[]);
         if (cursor.is_some()) {

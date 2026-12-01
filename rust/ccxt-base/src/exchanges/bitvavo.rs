@@ -1767,7 +1767,7 @@ impl Bitvavo {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         if (since.is_some()) {
             request.insert("start".into(), Value::from(since));
@@ -3002,7 +3002,7 @@ impl Bitvavo {
             request.insert("fromDate".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("maxItems".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("maxItems".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("toDate".into()), Value::Map(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;

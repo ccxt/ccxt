@@ -3048,7 +3048,7 @@ impl Woofipro {
             request.insert("end_t".into(), Value::from(until));
         }
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let __ws_arg_6 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.v1_private_get_funding_fee_history(&[&__ws_arg_6]).await.unwrap_or_default();
@@ -3190,7 +3190,7 @@ impl Woofipro {
             m
         });
         if (limit.is_some()) {
-            request.insert("max_level".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("max_level".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         let __ws_arg_7 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v1_private_get_orderbook_symbol(&[&__ws_arg_7]).await.unwrap_or_default();
@@ -3253,7 +3253,7 @@ impl Woofipro {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v1_private_get_kline(&[&__ws_arg_8]).await.unwrap_or_default();

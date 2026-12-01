@@ -2774,7 +2774,7 @@ impl Bitfinex {
             sort = "1".to_string();
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(10000))); // default 120, max 10000
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 10000)) } else { None }))); // default 120, max 10000
         }
         request.insert("sort".into(), Value::from(sort));
         let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Map(request), &paramsPaginate, &[]);

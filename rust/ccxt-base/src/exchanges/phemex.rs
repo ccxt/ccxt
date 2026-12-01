@@ -3821,7 +3821,7 @@ impl Phemex {
         //         ]
         //     }
         //
-        let mut timestamp: Value = Value::Null;
+        let mut timestamp: Option<i64> = None;
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("info".to_string(), response.clone());
@@ -3846,17 +3846,17 @@ impl Phemex {
             let lockedWithdraw: Option<String> = self.from_en(lockedWithdrawEv.as_deref(), Value::from(scale));
             let used: Option<String> = crate::precise::Precise::stringAdd(&lockedTradingBalance, &lockedWithdraw).as_str().map(str::to_owned);
             let lastUpdateTimeNs: Option<i64> = self.safe_integer_product_k(&balance, "lastUpdateTimeNs", Value::Float(0.000001), &[]).as_i64();
-            if (timestamp == Value::Null) || (lastUpdateTimeNs.is_none()) {
-                timestamp = Value::from(lastUpdateTimeNs);
+            if (timestamp.is_none()) || (lastUpdateTimeNs.is_none()) {
+                timestamp = lastUpdateTimeNs;
             }  else {
-                timestamp = crate::runtime::Math::max(&timestamp, &Value::from(lastUpdateTimeNs));
+                timestamp = (if let (Some(__m0), Some(__m1)) = (timestamp, lastUpdateTimeNs) { Some(i64::max(__m0, __m1)) } else { None });
             }
             account.insert("total".into(), total.map(Value::from).unwrap_or(Value::Null));
             account.insert("used".into(), used.map(Value::from).unwrap_or(Value::Null));
             result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
         }
         }
-        result.insert("timestamp".into(), timestamp.clone());
+        result.insert("timestamp".into(), Value::from(timestamp));
         result.insert("datetime".into(), self.iso8601(timestamp));
         return Value::Dict(self.safe_balance(Value::Map(result)));
 
@@ -5405,7 +5405,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::Int(200), &Value::from(limit)));
+            request.insert("limit".into(), Value::from((if let Some(__m1) = limit { Some(i64::min(200, __m1)) } else { None })));
         }
         let limitResolved: Option<i64> = self.safe_integer_k(&request, "limit", &[]).as_i64();
         let isUSDTSettled: bool = (type_var.as_deref() != Some("spot")) && ((symbol == Value::Null) || (self.safe_string_k(&market, "settle", &[]).as_str() == Some("USDT")));
@@ -5958,7 +5958,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::Int(200), &Value::from(limit)));
+            request.insert("limit".into(), Value::from((if let Some(__m1) = limit { Some(i64::min(200, __m1)) } else { None })));
         }
         let __ws_arg_51 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.private_get_api_data_g_futures_closed_position(&[&__ws_arg_51]).await.unwrap_or_default();

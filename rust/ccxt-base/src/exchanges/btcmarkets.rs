@@ -1346,7 +1346,7 @@ impl Btcmarkets {
             request.insert("from".into(), self.iso8601(&Value::from(since)));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(200))); // default is 10, max 200
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 200)) } else { None }))); // default is 10, max 200
         }
         let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.public_get_markets_market_id_candles(&[&__ws_arg_3]).await.unwrap_or_default();

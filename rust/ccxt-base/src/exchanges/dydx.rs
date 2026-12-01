@@ -1526,7 +1526,7 @@ impl Dydx {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         let __ws_arg_1 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.indexer_get_trades_perpetual_market_market(&[&__ws_arg_1]).await.unwrap_or_default();
@@ -1587,7 +1587,7 @@ impl Dydx {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         if (since.is_some()) {
             request.insert("fromISO".into(), self.iso8601(&Value::from(since)));

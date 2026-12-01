@@ -2867,7 +2867,7 @@ if _try_result.is_err() {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(250)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 250)) } else { None })));
         }
         let __ws_arg_14 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_order_book_orders(&[&__ws_arg_14]).await.unwrap_or_default();
@@ -3677,7 +3677,7 @@ if _try_result.is_err() {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsApiKeyIndex]);
         let response: crate::value::Dict = self.private_get_account_inactive_orders(&[&__ws_arg_26]).await.unwrap_or_default();
@@ -4276,7 +4276,7 @@ if _try_result.is_err() {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let __ws_arg_32 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.public_get_recent_trades(&[&__ws_arg_32]).await.unwrap_or_default();
@@ -4357,7 +4357,7 @@ if _try_result.is_err() {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let untilparamsUntilVariable = self.handle_option_integer_and_params2(&paramsApiKeyIndex, Value::Str("fetchMyTrades".into()), Value::Str("until".into()), Value::Str("from".into()), &[]);
         let until: Option<i64> = untilparamsUntilVariable.0;

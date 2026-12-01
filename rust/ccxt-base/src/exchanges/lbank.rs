@@ -2344,7 +2344,7 @@ impl Lbank {
             request.insert("time".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(600)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 600)) } else { None })));
         }  else {
             request.insert("size".into(), Value::Int(600)); // max
         }
@@ -2411,7 +2411,7 @@ impl Lbank {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let limitResolved: Option<i64> = self.parse_to_int((if (limit.is_none()) { Value::Int(100) } else { crate::runtime::Math::min(&Value::from(limit), &Value::Int(2000)) }));
+        let limitResolved: Option<i64> = self.parse_to_int((if (limit.is_none()) { Value::Int(100) } else { Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 2000)) } else { None })) }));
         let duration: i64 = self.parse_timeframe(&timeframe);
         let now: i64 = self.milliseconds();
         let defaultSince: Option<i64> = (if let Some(__r) = ((if let Some(__r) = limitResolved { Some(((duration * 1000)) * __r) } else { None })) { Some(now - __r) } else { None });

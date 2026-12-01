@@ -11464,7 +11464,7 @@ impl Binance {
                 request.insert("startTime".into(), Value::from(since));
                 // https://github.com/ccxt/ccxt/issues/6400
                 // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-                request.insert("endTime".into(), self.sum(&[Value::from(since), Value::Int(3600000)]));
+                request.insert("endTime".into(), Value::from((if let Some(__m0) = since { Some((__m0 + 3600000)) } else { None })));
             }
             let until: Option<i64> = self.safe_integer_k(&paramsPaginate, "until", &[]).as_i64();
             if (until.is_some()) {
@@ -14665,7 +14665,7 @@ impl Binance {
         });
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
-            request.insert("endTime".into(), self.sum(&[Value::from(since), Value::Int(7776000000)]));
+            request.insert("endTime".into(), Value::from((if let Some(__m0) = since { Some((__m0 + 7776000000)) } else { None })));
         }
         let accountType: Option<String> = self.safe_string_upper_k_opt(&params, "type", &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("type".into()), &[]);
@@ -14973,7 +14973,7 @@ impl Binance {
             if (since.is_some()) {
                 request.insert("startTime".into(), Value::from(since));
                 // max 3 months range https://github.com/ccxt/ccxt/issues/6495
-                request.insert("endTime".into(), self.sum(&[Value::from(since), Value::Int(7776000000)]));
+                request.insert("endTime".into(), Value::from((if let Some(__m0) = since { Some((__m0 + 7776000000)) } else { None })));
             }
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));

@@ -7512,7 +7512,7 @@ if _try_result.is_err() {
             std::sync::Arc::make_mut(&mut request).insert("to".into(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })))));
         }
         if (limit.is_some()) {
-            std::sync::Arc::make_mut(&mut request).insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // default 100, max 1000
+            std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // default 100, max 1000
         }
         if (since.is_some()) && (market).contract {
             std::sync::Arc::make_mut(&mut request).insert("from".into(), Value::from(self.parse_to_int((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))));
@@ -9743,7 +9743,7 @@ if _try_result.is_err() {
         let requestedLimit: i64 = self.safe_integer_k(&requestParams, "limit", &[Value::Int(100)]).as_i64().unwrap_or(100);
         let mut limit: Option<i64> = Some(100);
         if (true) {
-            limit = self.parse_to_int(crate::runtime::Math::max(&Value::Int(1), &Value::Int(i64::min(requestedLimit, 100))));
+            limit = self.parse_to_int(Value::Int(i64::max(1, (i64::min(requestedLimit, 100)))));
         }
         let mut offset: Option<i64> = self.safe_integer_k(&requestParams, "offset", &[Value::Int(0)]).as_i64();
         let contract: String = self.safe_string_k(&requestParams, "contract", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

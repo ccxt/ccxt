@@ -2738,7 +2738,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (since.is_some()) {
             request.insert("start_ts".into(), Value::from((if let Some(__l) = since { Some(__l - ((duration * 1000))) } else { None })));
             if (limit != Value::Null) {
-                let countLimit: Option<i64> = self.parse_to_int(crate::runtime::Math::min(&limit, &Value::Int(300)));
+                let countLimit: Option<i64> = self.parse_to_int(Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 300)) } else { None })));
                 request.insert("end_ts".into(), Value::from((if let (Some(__m0), Some(__m1)) = (since, ((if let Some(__l) = ((if let Some(__r) = countLimit { Some(duration * __r) } else { None })) { Some(__l * 1000) } else { None }))) { Some((__m0 + __m1)) } else { None })));
             }  else {
                 request.insert("end_ts".into(), Value::from(until));
@@ -2805,7 +2805,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         if (limit != Value::Null) && (limit.as_f64() != Some(0.0)) {
-            request.insert("depth".into(), crate::runtime::Math::min(&limit, &Value::Int(50))); // max 50
+            request.insert("depth".into(), Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 50)) } else { None }))); // max 50
         }
         let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.v1_public_get_public_get_book(&[&__ws_arg_4]).await.unwrap_or_default();

@@ -2321,7 +2321,7 @@ impl Coinbaseexchange {
         // https://docs.pro.coinbase.com/#get-historic-rates max = 300
         let mut cappedLimit: Option<i64> = Some(300);
         if (limit.is_some()) {
-            cappedLimit = self.parse_to_int(crate::runtime::Math::min(&Value::from(limit), &Value::Int(300)));
+            cappedLimit = self.parse_to_int(Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 300)) } else { None })));
         }
         let limitResolved: Option<i64> = (if (since.is_some()) { cappedLimit } else { limit });
         if (since.is_some()) {

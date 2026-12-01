@@ -3080,9 +3080,9 @@ impl Poloniex {
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
         if (limit.is_some()) {
             if (marketType.as_deref() == Some("spot")) {
-                request.insert("limit".into(), crate::runtime::Math::max(&Value::from(limit), &Value::Int(2000)));
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::max(__m0, 2000)) } else { None })));
             }  else {
-                request.insert("limit".into(), crate::runtime::Math::max(&Value::from(limit), &Value::Int(100)));
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::max(__m0, 100)) } else { None })));
             }
         }
         let isTrigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsMarketType), Value::Str("trigger".into()), Value::Str("stop".into()), &[]);
@@ -3213,7 +3213,7 @@ impl Poloniex {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchClosedOrders() is not supported for spot markets yet")));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::Int(200), &Value::from(limit)));
+            request.insert("limit".into(), Value::from((if let Some(__m1) = limit { Some(i64::min(200, __m1)) } else { None })));
         }
         if (since.is_some()) {
             request.insert("sTime".into(), Value::from(since));

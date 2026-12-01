@@ -1446,7 +1446,7 @@ impl Cex {
             request.insert("toDateISO".into(), self.iso8601(until));
         }
         if (limit.is_some()) {
-            request.insert("pageSize".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(10000))); // has a bug, still returns more trades
+            request.insert("pageSize".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 10000)) } else { None }))); // has a bug, still returns more trades
         }
         let __ws_arg_1 = self.extend(Value::Map(request), &[&paramsUntil]);
         let response: crate::value::Dict = self.public_post_get_trade_history(&[&__ws_arg_1]).await.unwrap_or_default();

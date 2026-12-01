@@ -3242,7 +3242,7 @@ impl Deribit {
             request.insert("start_timestamp".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("count".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // default 10
+            request.insert("count".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // default 10
         }
         let until: Option<i64> = self.safe_integer2(&params, Value::Str("until".into()), Value::Str("end_timestamp".into()), &[]).as_i64();
         let mut paramsOmitted: crate::value::Dict = self.omit_t(&params, Value::from(vec![]), &[]);

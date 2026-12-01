@@ -4280,8 +4280,7 @@ impl Bingx {
             requestLimit = self.parse_to_int(Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, maxLimit)) } else { None })));
         }
         if (since.is_some()) {
-            request.insert("startTime".into(), crate::runtime::Math::max(&(match (&(Value::from(since)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-                Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &Value::Int(0)));
+            request.insert("startTime".into(), Value::from((if let Some(__m0) = ((if let Some(__l) = since { Some(__l - 1) } else { None })) { Some(i64::max(__m0, 0)) } else { None })));
         }
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(requestLimit));
@@ -4502,7 +4501,7 @@ impl Bingx {
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
         if (limit.is_some()) {
             if (marketType.as_deref() == Some("spot")) {
-                request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
             }  else {
                 request.insert("limit".into(), self.find_nearest_ceiling(Value::from(vec![Value::Int(5), Value::Int(10), Value::Int(20), Value::Int(50), Value::Int(100), Value::Int(500), Value::Int(1000)]), Value::from(limit)));
             }
@@ -4764,7 +4763,7 @@ impl Bingx {
             request.insert("startTime".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
@@ -7270,7 +7269,7 @@ impl Bingx {
             let mut paramsOmitted: crate::value::Dict = self.omit_t(&paramsStandard, Value::Str("twap".into()), &[]);
             if !isTwapOrder {
                 if (limit.is_some()) {
-                    request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+                    request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
                 }
                 if (since.is_some()) {
                     request.insert("startTime".into(), Value::from(since));
@@ -7612,7 +7611,7 @@ impl Bingx {
             request.insert("startTime".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
@@ -7665,7 +7664,7 @@ impl Bingx {
             request.insert("startTime".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
@@ -8077,7 +8076,7 @@ impl Bingx {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires an orderId argument for inverse swap trades")));
             }
             if (limit.is_some()) {
-                request.insert("pageSize".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+                request.insert("pageSize".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
             }
             let __ws_arg_69 = self.extend(Value::Map(request), &[&paramsSubType]);
             response = self.cswap_v1_private_get_trade_all_fill_orders(&[&__ws_arg_69]).await;
@@ -8329,7 +8328,7 @@ impl Bingx {
             std::sync::Arc::make_mut(&mut requestUntil).insert("startTime".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            std::sync::Arc::make_mut(&mut requestUntil).insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100))); // api maximum 100
+            std::sync::Arc::make_mut(&mut requestUntil).insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None }))); // api maximum 100
         }
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("fetchMyLiquidations".into()), market.as_ref(), &[&Value::from(&paramsUntil)]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);

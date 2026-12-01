@@ -6754,8 +6754,7 @@ impl Okx {
             m
         });
         if (since.is_some()) {
-            request.insert("before".into(), crate::runtime::Math::max(&(match (&(Value::from(since)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-                Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &Value::Int(0)));
+            request.insert("before".into(), Value::from((if let Some(__m0) = ((if let Some(__l) = since { Some(__l - 1) } else { None })) { Some(i64::max(__m0, 0)) } else { None })));
         }
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
@@ -9498,8 +9497,7 @@ impl Okx {
             request.insert("ccy".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
         if (since.is_some()) {
-            request.insert("before".into(), crate::runtime::Math::max(&(match (&(Value::from(since)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-                Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &Value::Int(0)));
+            request.insert("before".into(), Value::from((if let Some(__m0) = ((if let Some(__l) = since { Some(__l - 1) } else { None })) { Some(i64::max(__m0, 0)) } else { None })));
         }
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // default 100, max 100
@@ -9636,8 +9634,7 @@ impl Okx {
             request.insert("ccy".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
         if (since.is_some()) {
-            request.insert("before".into(), crate::runtime::Math::max(&(match (&(Value::from(since)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-                Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &Value::Int(0)));
+            request.insert("before".into(), Value::from((if let Some(__m0) = ((if let Some(__l) = since { Some(__l - 1) } else { None })) { Some(i64::max(__m0, 0)) } else { None })));
         }
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // default 100, max 100

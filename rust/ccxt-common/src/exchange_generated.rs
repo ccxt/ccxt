@@ -5991,8 +5991,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     m
 })]).as_map().cloned().unwrap_or_default();
             let mut ts: Option<i64> = self.safe_integer_k(&trade, "timestamp", &[]).as_i64();
-            let mut price: Value = self.safe_number_k(&trade, "price", &[]);
-            if (ts.is_none()) || (price == Value::Null) {
+            let mut price: Option<f64> = self.safe_number_k(&trade, "price", &[]).as_f64();
+            if (ts.is_none()) || (price.is_none()) {
                 continue;
             }
             if matches!(ts, Some(__p) if (__p as f64) < since.as_f64().unwrap_or(f64::NAN)) {
@@ -6008,10 +6008,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
             let ohlcv_length: i64 = ohlcvs.len() as i64;
             let candle: Value = Value::Int((ohlcv_length - 1));
-            if (price == Value::Null) {
+            if (price.is_none()) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " buildOHLCVC() requires a price argument")));
             }
-            if skipZeroPrices && !(price.as_f64().unwrap_or(f64::NAN) > ((0i64) as f64)) && !(price.as_f64().unwrap_or(f64::NAN) < ((0i64) as f64)) {
+            if skipZeroPrices && !(price > Some(0.0)) && !((price.is_some() && price < Some(0.0))) {
                 continue;
             }
             let mut isNewCandle: bool = candle.as_f64() == Value::Int(-1).as_f64();
@@ -6029,14 +6029,14 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
             if isNewCandle {
                 // moved to a new timeframe -> create a new candle from opening trade
-                if let Value::Arr(__a) = &mut ohlcvs { std::sync::Arc::make_mut(__a).push(Value::from(vec![openingTime, price.clone(), price.clone(), price.clone(), price.clone(), trade.get("amount").cloned().unwrap_or(Value::Null), Value::Int(1)])); }
+                if let Value::Arr(__a) = &mut ohlcvs { std::sync::Arc::make_mut(__a).push(Value::from(vec![openingTime, Value::from(price), Value::from(price), Value::from(price), Value::from(price), trade.get("amount").cloned().unwrap_or(Value::Null), Value::Int(1)])); }
             }  else {
                 // still processing the same timeframe -> update opening trade
                 let prevCandle: crate::value::List = self.safe_list_t(&ohlcvs, &candle);
-                let prevHigh: Value = self.safe_number(&prevCandle, Value::Int(2), &[]);
-                let prevLow: Value = self.safe_number(&prevCandle, Value::Int(3), &[]);
-                if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[2] = Value::from(crate::runtime::Math::max(&(if (prevHigh == Value::Null) { price.clone() } else { prevHigh }), &price)); } }
-                if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[3] = Value::from(crate::runtime::Math::min(&(if (prevLow == Value::Null) { price.clone() } else { prevLow }), &price)); } }
+                let prevHigh: Option<f64> = self.safe_number(&prevCandle, Value::Int(2), &[]).as_f64();
+                let prevLow: Option<f64> = self.safe_number(&prevCandle, Value::Int(3), &[]).as_f64();
+                if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[2] = Value::from((if let (Some(__m0), Some(__m1)) = (((if (prevHigh.is_none()) { price } else { prevHigh })), price) { Some(f64::max(__m0, __m1)) } else { None })); } }
+                if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[3] = Value::from((if let (Some(__m0), Some(__m1)) = (((if (prevLow.is_none()) { price } else { prevLow })), price) { Some(f64::min(__m0, __m1)) } else { None })); } }
                 if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[4] = Value::from(price); } }
                 if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[5] = Value::from(self.sum(&[self.safe_value(&prevCandle, &i_volume, &[]), trade.get("amount").cloned().unwrap_or(Value::Null)])); } }
                 if let (Value::Arr(__a), Value::Int(__c)) = (&mut ohlcvs, &candle) { if let Some(Value::Arr(__r)) = std::sync::Arc::make_mut(__a).get_mut(*__c as usize) { std::sync::Arc::make_mut(__r)[6] = Value::from(self.sum(&[self.safe_value(&prevCandle, &i_count, &[]), Value::Int(1)])); } }

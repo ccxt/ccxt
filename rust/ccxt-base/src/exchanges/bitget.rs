@@ -9854,9 +9854,9 @@ if _try_result.is_err() {
         let isStockOrUta: bool = isStockSpot || (uta == true);
         if (limit.is_some()) {
             if isStockOrUta {
-                std::sync::Arc::make_mut(&mut request).insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+                std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
             }  else if (market).contract {
-                std::sync::Arc::make_mut(&mut request).insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+                std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
             }  else {
                 std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from(limit));
             }

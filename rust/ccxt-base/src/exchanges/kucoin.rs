@@ -10758,7 +10758,7 @@ impl Kucoin {
             request.insert("startAt".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("pageSize".into(), crate::runtime::Math::min(&Value::Int(1000), &Value::from(limit)));
+            request.insert("pageSize".into(), Value::from((if let Some(__m1) = limit { Some(i64::min(1000, __m1)) } else { None })));
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("endAt".into()), Value::Map(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;

@@ -1435,7 +1435,7 @@ impl Bit2me {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(50)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 50)) } else { None })));
         }
         let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
         let response: Option<crate::value::List> = self.public_get_v1_trading_trade_last(&[&__ws_arg_4]).await;
@@ -1932,7 +1932,7 @@ impl Bit2me {
             request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let untilqueryVariable = self.handle_param_integer(params, Value::Str("until".into()), &[]);
         let until: Option<i64> = untilqueryVariable.0;
@@ -2147,7 +2147,7 @@ impl Bit2me {
             request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(50)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 50)) } else { None })));
         }
         let untilqueryVariable = self.handle_param_integer(params, Value::Str("until".into()), &[]);
         let until: Option<i64> = untilqueryVariable.0;
@@ -2342,7 +2342,7 @@ impl Bit2me {
             request.insert("from".into(), self.iso8601(&Value::from(since)));
         }
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let untilqueryVariable = self.handle_param_integer(params, Value::Str("until".into()), &[]);
         let until: Option<i64> = untilqueryVariable.0;

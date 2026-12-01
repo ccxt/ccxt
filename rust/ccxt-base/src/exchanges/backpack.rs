@@ -3200,7 +3200,7 @@ impl Backpack {
         let paramsUntil: crate::value::Dict = untilparamsUntilVariable.1;
         let mut windowLimit: Option<i64> = Some(100);
         if (limit.is_some()) {
-            windowLimit = self.parse_to_int(crate::runtime::Math::min(&Value::from(limit), &Value::Int(2000)));
+            windowLimit = self.parse_to_int(Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 2000)) } else { None })));
         }
         let mut limitResolved: Option<i64> = None;
         if (limit.is_some()) {
@@ -3346,7 +3346,7 @@ impl Backpack {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
         let __ws_arg_9 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.public_get_api_v1_funding_rates(&[&__ws_arg_9]).await.unwrap_or_default();
@@ -3427,7 +3427,7 @@ impl Backpack {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000))); // api maximum 1000
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
         let mut response: Option<crate::value::List> = None;
         let offset: Option<i64> = self.safe_integer_k(&query, "offset", &[]).as_i64();
@@ -3508,7 +3508,7 @@ impl Backpack {
                 rfqRequest.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
             }
             if (limit.is_some()) {
-                rfqRequest.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+                rfqRequest.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
             }
             let rfqParams: crate::value::Dict = self.omit_t(&accountParams, &["assetClass", "marketType", "from", "to"], &[]);
             let __ws_arg_12 = self.extend(Value::Map(rfqRequest), &[&rfqParams]);

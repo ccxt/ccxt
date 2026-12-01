@@ -3914,7 +3914,7 @@ impl Woo {
             request.insert("endTime".into(), Value::from(until));
         }
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let mut response: Option<crate::value::Dict> = None;
         if (trigger == Some(true)) {
@@ -4301,7 +4301,7 @@ impl Woo {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         if (since.is_some()) {
             request.insert("after".into(), (match (&(Value::from(since)), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })); // #27793
@@ -4727,7 +4727,7 @@ impl Woo {
             request.insert("startTime".into(), Value::from(since));
         }
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
         let transactionType: Option<String> = self.safe_string_k_opt(&paramsNetworkCode, "type", &[]);
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsNetworkCode, Value::Str("type".into()), &[]);
@@ -5322,7 +5322,7 @@ impl Woo {
             request.insert("endTime".into(), Value::from(until));
         }
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let __ws_arg_35 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.v3_private_get_futures_funding_fee_history(&[&__ws_arg_35]).await.unwrap_or_default();

@@ -3802,13 +3802,13 @@ impl Xt {
         let mut response: Option<crate::value::Dict> = None;
         if (market).spot {
             if (limit.is_some()) {
-                request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
             }
             let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
             response = self.public_spot_get_depth(&[&__ws_arg_3]).await;
         }  else {
             if (limit.is_some()) {
-                request.insert("level".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(50)));
+                request.insert("level".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 50)) } else { None })));
             }  else {
                 request.insert("level".into(), Value::Int(50));
             }
@@ -4262,13 +4262,13 @@ impl Xt {
         let mut response: Option<crate::value::Dict> = None;
         if (market).spot {
             if (limit.is_some()) {
-                request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
             }
             let __ws_arg_15 = self.extend(Value::Map(request), &[&params]);
             response = self.public_spot_get_trade_recent(&[&__ws_arg_15]).await;
         }  else {
             if (limit.is_some()) {
-                request.insert("num".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(1000)));
+                request.insert("num".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
             }
             if ((market).linear == Some(true)) {
                 let __ws_arg_16 = self.extend(Value::Map(request), &[&params]);

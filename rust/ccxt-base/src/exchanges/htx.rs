@@ -6806,7 +6806,7 @@ impl Htx {
             m
         });
         if (limit != Value::Null) {
-            request.insert("size".into(), crate::runtime::Math::min(&limit, &Value::Int(2000))); // max 2000
+            request.insert("size".into(), Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 2000)) } else { None }))); // max 2000
         }
         let mut response: Option<crate::value::Dict> = None;
         if (market).future {
@@ -6944,7 +6944,7 @@ impl Htx {
         }
         if isContract {
             if (limit.is_some()) {
-                request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(2000))); // when using limit: from & to are ignored
+                request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 2000)) } else { None }))); // when using limit: from & to are ignored
             }
             if (priceType.is_none()) {
                 let duration: i64 = self.parse_timeframe(&timeframe);
@@ -7028,7 +7028,7 @@ impl Htx {
             let paramsHistorical: crate::value::Dict = useHistoricalparamsHistoricalVariable.1;
             if !useHistorical {
                 if (limit.is_some()) {
-                    request.insert("size".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(2000))); // max 2000
+                    request.insert("size".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 2000)) } else { None }))); // max 2000
                 }
                 let __ws_arg_40 = self.extend(Value::Map(request), &[&paramsHistorical]);
                 response = self.spot_public_get_market_history_kline(&[&__ws_arg_40]).await;
@@ -7041,7 +7041,7 @@ impl Htx {
                     request.insert("to".into(), Value::from(untilSeconds));
                 }
                 if (limit.is_some()) {
-                    request.insert("size".into(), crate::runtime::Math::min(&Value::Int(1000), &Value::from(limit))); // max 1000, otherwise default returns 150
+                    request.insert("size".into(), Value::from((if let Some(__m1) = limit { Some(i64::min(1000, __m1)) } else { None }))); // max 1000, otherwise default returns 150
                 }
                 let __ws_arg_41 = self.extend(Value::Map(request), &[&paramsHistorical]);
                 response = self.spot_public_get_market_history_candles(&[&__ws_arg_41]).await;
@@ -7863,7 +7863,6 @@ impl Htx {
 }
 
     pub async fn fetch_spot_orders_by_states(&mut self, states: Option<&str>, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, optional_args: &[&Value]) -> Value {
-        let since: Value = since.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -7887,11 +7886,9 @@ impl Htx {
             market = Some(match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
         }
-        if (since != Value::Null) {
-            request.insert("start-time".into(), since.clone()); // a window of 48 hours within 180 days
-            request.insert("end-time".into(), self.sum(&[since.clone(), (match (&((match (&((match (&(Value::Int(48)), &(Value::Int(60))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
-                Value::Float(y)) => Value::Float(x * y), _ => Value::Null })), &(Value::Int(60))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
-                _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })]));
+        if (since.is_some()) {
+            request.insert("start-time".into(), Value::from(since)); // a window of 48 hours within 180 days
+            request.insert("end-time".into(), Value::from((if let Some(__m0) = since { Some((__m0 + ((((((48 * 60)) * 60)) * 1000)))) } else { None })));
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("end-time".into()), Value::Map(request), params, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
@@ -7934,7 +7931,7 @@ impl Htx {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return Value::Arr(self.parse_orders(&data, market.as_ref(), &[&since, &Value::from(limit)]));
+        return Value::Arr(self.parse_orders(&data, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
 
     Value::Null
 }
@@ -11022,7 +11019,7 @@ impl Htx {
         });
         if ((market).linear == Some(true)) {
             if (limit.is_some()) {
-                request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100))); // max 100
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None }))); // max 100
             }
             if (since.is_some()) {
                 request.insert("start_time".into(), Value::from(since));

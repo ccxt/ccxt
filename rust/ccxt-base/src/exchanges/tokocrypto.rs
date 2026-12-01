@@ -2055,7 +2055,7 @@ impl Tokocrypto {
             request.insert("startTime".into(), Value::from(since));
             // https://github.com/ccxt/ccxt/issues/6400
             // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            request.insert("endTime".into(), self.sum(&[Value::from(since), Value::Int(3600000)]));
+            request.insert("endTime".into(), Value::from((if let Some(__m0) = since { Some((__m0 + 3600000)) } else { None })));
             let __ws_arg_3 = self.extend(Value::Map(request), &[&params]);
             response = self.binance_get_agg_trades(&[&__ws_arg_3]).await;
         }  else {
@@ -3264,7 +3264,7 @@ impl Tokocrypto {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
             // max 3 months range https://github.com/ccxt/ccxt/issues/6495
-            request.insert("endTime".into(), self.sum(&[Value::from(since), Value::Int(7776000000)]));
+            request.insert("endTime".into(), Value::from((if let Some(__m0) = since { Some((__m0 + 7776000000)) } else { None })));
         }
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));

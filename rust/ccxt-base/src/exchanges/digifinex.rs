@@ -3086,7 +3086,7 @@ impl Digifinex {
         });
         if (limit.is_some()) {
             if (market).swap {
-                request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
             }  else {
                 request.insert("limit".into(), Value::from(limit));
             }
@@ -3187,7 +3187,7 @@ impl Digifinex {
             request.insert("instrument_id".into(), Value::from((market).id.as_deref()));
             request.insert("granularity".into(), timeframe.clone());
             if (limit != Value::Null) {
-                request.insert("limit".into(), crate::runtime::Math::min(&limit, &Value::Int(100)));
+                request.insert("limit".into(), Value::from((if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, 100)) } else { None })));
             }
             let __ws_arg_10 = self.extend(Value::Map(request), &[&params]);
             response = self.public_swap_get_public_candles(&[&__ws_arg_10]).await;
@@ -4705,7 +4705,7 @@ impl Digifinex {
             request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
         if (limit.is_some()) {
-            request.insert("size".into(), crate::runtime::Math::min(&Value::Int(500), &Value::from(limit)));
+            request.insert("size".into(), Value::from((if let Some(__m1) = limit { Some(i64::min(500, __m1)) } else { None })));
         }
         let mut response: Option<crate::value::Dict> = None;
         if (type_var == Some("deposit")) {

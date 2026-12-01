@@ -2223,7 +2223,7 @@ impl Nado {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let contracts: crate::value::Dict = self.query_contracts(&[]).await;
         let chainId: Option<String> = self.safe_string_k_opt(&contracts, "chain_id", &[]);
@@ -2415,7 +2415,7 @@ impl Nado {
             ordersRequest.insert("product_ids".into(), Value::from(vec![Value::from(self.parse_to_int(self.safe_string_k(&market, "id", &[])))]));
         }
         if (limit.is_some()) {
-            ordersRequest.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            ordersRequest.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), Value::Map(ordersRequest), &paramsSubaccount, &[Value::Float(0.001)]);
         let ordersRequestUntil: crate::value::Dict = __until0;
@@ -2579,7 +2579,7 @@ impl Nado {
             matchesRequest.insert("product_ids".into(), Value::from(vec![Value::from(self.parse_to_int(self.safe_string_k(&market, "id", &[])))]));
         }
         if (limit.is_some()) {
-            matchesRequest.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            matchesRequest.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), Value::Map(matchesRequest), &paramsSubaccount, &[Value::Float(0.001)]);
         let matchesRequestUntil: crate::value::Dict = __until0;
@@ -2771,7 +2771,7 @@ impl Nado {
             m
         });
         if (limit.is_some()) {
-            limitRequest.insert("raw".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            limitRequest.insert("raw".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let mut eventsRequest: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3480,7 +3480,7 @@ impl Nado {
             m
         });
         if (limit.is_some()) {
-            fundingRequest.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            fundingRequest.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3789,7 +3789,7 @@ impl Nado {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         let __ws_arg_18 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.archive_v2_public_get_trades(&[&__ws_arg_18]).await.unwrap_or_default();
@@ -3833,7 +3833,7 @@ impl Nado {
             m
         });
         if (limit.is_some()) {
-            candlesticks.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(500)));
+            candlesticks.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
         if (until.is_some()) {
             candlesticks.insert("max_time".into(), Value::from(self.parse_to_int(Value::from((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })))));

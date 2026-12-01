@@ -1513,7 +1513,7 @@ impl Bitopro {
         // supports slightly more than 75k candles atm, but limit here to avoid errors
         let mut limitResolved: Option<i64> = Some(500);
         if (limit.is_some()) {
-            limitResolved = self.parse_to_int(crate::runtime::Math::min(&Value::from(limit), &Value::Int(75000)));
+            limitResolved = self.parse_to_int(Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 75000)) } else { None })));
         }
         let timeframeInSeconds: i64 = self.parse_timeframe(&timeframe);
         let timeframeInMilliseconds: i64 = (timeframeInSeconds * 1000);

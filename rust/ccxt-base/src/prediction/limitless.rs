@@ -2294,7 +2294,7 @@ impl Limitless {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let __ws_arg_19 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.limitless_public_get_markets_slug_events(&[&__ws_arg_19]).await.unwrap_or_default();
@@ -3652,7 +3652,7 @@ if _try_result.is_err() {
             m
         });
         if (limit.is_some()) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::from(limit), &Value::Int(100)));
+            request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 100)) } else { None })));
         }
         let __ws_arg_29 = self.extend(Value::Map(request), &[&paramsValue]);
         let response: crate::value::Dict = self.limitless_private_get_portfolio_history(&[&__ws_arg_29]).await.unwrap_or_default();
