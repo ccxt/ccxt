@@ -769,14 +769,7 @@ exchange.apiKey = 'YOUR_API_KEY'
 exchange.secret = 'YOUR_SECRET'
 ```
 
-### Environment Variables (Recommended)
-```typescript
-const exchange = new ccxt.binance({
-    apiKey: 'YOUR_API_KEY',
-    secret: 'YOUR_SECRET',
-    enableRateLimit: true
-})
-```
+Keep real keys out of source code and version control: load them at runtime from a secrets manager or your deployment's configuration.
 
 ### Testing Authentication
 ```typescript
