@@ -1816,14 +1816,19 @@ function csharpNativeCoreConversion (helper: string, value: string, content: str
     if (name === 'ToStringList') {
         return (operand === 'List<string>') ? value : ''
     }
-    const declared = (csharpRuntimeDeclarations ().get (name) ?? []).filter ((d) => d.params.length === 1 && d.params[0].type === 'object')
-    if (declared.length !== 1) { return '' }
-    const ret = declared[0].ret
-    const body = declared[0].body
-    if (ret === 'ccxt.pro.IOrderBook') {
-        // `(value is IOrderBook book) ? book.Copy() : null` on a `limit()` read of a proven IOrderBook
-        const limit = /^\(([A-Za-z_]\w*) as (?:ccxt\.pro\.)?IOrderBook\)\.limit\(\)$/.exec (value)
-        return (limit !== null) && /\(value is ccxt\.pro\.IOrderBook (\w+)\) \? \1\.Copy\(\) : null; \}$/.test (body) && csharpBookLimitReturnsSelf () ? value + '.Copy()' : ''
+    if (name === 'ToOrderBookSnapshot') {
+        const limit = /^(?:\(([A-Za-z_]\w*) as (?:ccxt\.pro\.)?IOrderBook\)|([A-Za-z_]\w*))\.limit\(\)$/.exec (value)
+        if (limit !== null && csharpBookLimitReturnsSelf ()) {
+            if (limit[1] !== undefined) { return value + '.Copy()' }
+            const recv = csharpDeclaredOperandType (limit[2], content, methodLines)
+            if (recv === 'ccxt.pro.IOrderBook' || recv === 'IOrderBook') { return value + '.Copy()' }
+        }
+        if (operand === 'ccxt.pro.IOrderBook' || operand === 'IOrderBook') { return value + '?.Copy()' }
+        const typedWatch = /^await this\.(?:watch|watchMultiple)<(?:ccxt\.pro\.)?IOrderBook>\(/.exec (value)
+        if (typedWatch !== null && csharpMatchingClose (value, typedWatch[0].length - 1, '(', ')', '"') === value.length - 1) {
+            return '(' + value + ')?.Copy()'
+        }
+        return ''
     }
     return ''
 }
@@ -2056,9 +2061,14 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('identity FromDictList reboxes', csharpHelperIsIdentity ('ccxt.BaseExchange.FromDictList', 'List<Dictionary<string, object>>'), false)
     expect ('identity FromOHLCVDict converts', csharpHelperIsIdentity ('ccxt.BaseExchange.FromOHLCVDict', 'Dictionary<string, Dictionary<string, List<OHLCV>>>'), false)
     const snapshot = 'ccxt.BaseExchange.ToOrderBookSnapshot'
+    const obBody = [ 'public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, Dictionary<string, object> parameters = null)', '{', '    ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, hash, req, hash);', '    object untyped = null;', '}' ]
     expect ('snapshot-limit', csharpNativeCoreConversion (snapshot, '(orderbook as IOrderBook).limit()', '', []), '(orderbook as IOrderBook).limit().Copy()')
     expect ('snapshot-qualified', csharpNativeCoreConversion (snapshot, '(orderbook as ccxt.pro.IOrderBook).limit()', '', []), '(orderbook as ccxt.pro.IOrderBook).limit().Copy()')
+    expect ('snapshot-typed-limit', csharpNativeCoreConversion (snapshot, 'orderbook.limit()', '', obBody), 'orderbook.limit().Copy()')
+    expect ('snapshot-typed-local', csharpNativeCoreConversion (snapshot, 'orderbook', '', obBody), 'orderbook?.Copy()')
+    expect ('snapshot-typed-watch', csharpNativeCoreConversion (snapshot, 'await this.watch<ccxt.pro.IOrderBook>(url, hash, req, hash)', '', obBody), '(await this.watch<ccxt.pro.IOrderBook>(url, hash, req, hash))?.Copy()')
     expect ('snapshot-bare', csharpNativeCoreConversion (snapshot, 'orderbook', '', []), '')
+    expect ('snapshot-untyped', csharpNativeCoreConversion (snapshot, 'untyped', '', obBody), '')
     expect ('snapshot-copy', csharpNativeCoreConversion (snapshot, '(orderbook as IOrderBook).Copy()', '', []), '')
     expect ('snapshot-prediction', csharpNativeCoreConversion ('ccxt.BaseExchange.ToPredictionOrderBookSnapshot', '(orderbook as IOrderBook).limit()', '', []), '')
     const body = [

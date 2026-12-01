@@ -15063,11 +15063,13 @@ function h28c01CallerCacheType (csharp, declaration) {
     if (csharp !== undefined) { h28c01DeclarationCache.set (declaration, result); }
     return result;
 }
-// `const xs: <cache class> = await this.<wrapper> (...)`: the annotated ws cache class, else undefined
+// `const xs: <cache class> = await this.<wrapper> (...)`: the annotated ws cache class (or WsOrderBook -> IOrderBook), else undefined
 function h28c01AnnotatedCache (declaration) {
     const type = declaration?.type;
     if (type?.kind !== ts.SyntaxKind.TypeReference || type.typeName?.kind !== ts.SyntaxKind.Identifier || type.typeArguments !== undefined) { return undefined; }
-    return csharpWsCacheAnnotation (String (type.typeName.text))?.slice ('ccxt.pro.'.length);
+    const annotated = String (type.typeName.text);
+    if (annotated === 'WsOrderBook') { return 'IOrderBook'; }
+    return csharpWsCacheAnnotation (annotated)?.slice ('ccxt.pro.'.length);
 }
 // a venue method name other venue classes also declare: C# binds every `this.<name>` call to the receiver's own class, so the wrapper may turn generic when no base / hand-written ...
 function h28c01LineageOwnsName (source, name, handWritten) {
@@ -15178,6 +15180,48 @@ function h28c01WrapperCacheDeclaration (csharp, declaration, printed, identation
     retypedDeclarationTypes.set (declaration, type);
     return csharp.getIden (identation) + type + printed.slice (csharp.getIden (identation).length + csharp.VAR_TOKEN.length);
 }
+function h86IsOrderBookExpr (value, depth) {
+    let v = value;
+    while (v?.kind === ts.SyntaxKind.ParenthesizedExpression || v?.kind === ts.SyntaxKind.AsExpression) { v = v.expression; }
+    if (v === undefined || depth > 3) { return false; }
+    if (v.kind === ts.SyntaxKind.ElementAccessExpression && v.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && v.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && v.expression.name?.text === 'orderbooks') {
+        return true;
+    }
+    if (v.kind === ts.SyntaxKind.CallExpression && v.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && v.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+            && (v.expression.name?.text === 'orderBook' || v.expression.name?.text === 'indexedOrderBook' || v.expression.name?.text === 'countedOrderBook')) {
+        return true;
+    }
+    if (v.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (v, enclosingFunction (v));
+        return writes !== undefined && writes.length > 0 && writes.every ((w) => h86IsOrderBookExpr (w, depth + 1));
+    }
+    return false;
+}
+function h86WatchReturnIsOrderBook (csharp, call, owner) {
+    const source = call.getSourceFile?.();
+    const fileName = (source?.fileName ?? '').replace (/\\/g, '/');
+    if (!fileName.includes ('ts/src/') || fileName.includes ('ts/src/test/') || fileName.includes ('ts/src/prediction/')) { return false; }
+    const watched = wsWrapperWatchedPrefixes (call, owner, undefined, 0);
+    if (watched === undefined) { return false; }
+    let meets = 0;
+    for (const rel of wsHandlerFiles (source)) {
+        if (!wsResolveProofCache.has (rel)) {
+            const full = path.join (process.cwd (), rel);
+            const file = (path.resolve (full) === path.resolve (source.fileName)) ? source : tupleDictSourceFile (full);
+            wsResolveProofCache.set (rel, (file === undefined) ? undefined : wsFileSettles (csharp, file));
+        }
+        const settles = wsResolveProofCache.get (rel);
+        if (settles === undefined) { return false; }
+        for (const settle of settles) {
+            if (!settle.hashes.some ((h) => watched.some ((w) => wsPrefixesMeet (h, w)))) { continue; }
+            meets++;
+            if (settle.value === undefined || !h86IsOrderBookExpr (settle.value, 0)) { return false; }
+        }
+    }
+    return meets > 0;
+}
 function installH28c01GenericWatchWrappers (csharp) {
     if (csharp._h28c01Patched || typeof csharp.printMethodDefinition !== 'function' || typeof csharp.printCallExpression !== 'function') { return; }
     csharp._h28c01Patched = true;
@@ -15197,13 +15241,19 @@ function installH28c01GenericWatchWrappers (csharp) {
         const head = 'this.' + name + '(';
         if (!printed.startsWith (head)) { return printed; }
         if (WS_RESOLVE_WATCH_CORES.includes (name)) {
-            // the core watch a generic wrapper returns
+            // the core watch a generic wrapper returns, or a watchOrderBook* return proven to resolve an IOrderBook
             const owner = ts.findAncestor (node.parent, isFunctionScope);
             const ret = node.parent?.parent;
             const inWrapper = owner?.kind === ts.SyntaxKind.MethodDeclaration && h28c01IsWrapper (owner)
                 && node.parent?.kind === ts.SyntaxKind.AwaitExpression && (ret?.kind === ts.SyntaxKind.ReturnStatement
                     || (ret?.kind === ts.SyntaxKind.VariableDeclaration && h28c01WatchLocal (owner, ret.name) === ret));
-            return inWrapper ? 'this.' + name + '<T>(' + printed.slice (head.length) : printed;
+            if (inWrapper) { return 'this.' + name + '<T>(' + printed.slice (head.length); }
+            if (owner?.kind === ts.SyntaxKind.MethodDeclaration && (owner.name?.text === 'watchOrderBook' || owner.name?.text === 'watchOrderBookForSymbols')
+                    && node.parent?.kind === ts.SyntaxKind.AwaitExpression && ret?.kind === ts.SyntaxKind.ReturnStatement
+                    && h86WatchReturnIsOrderBook (csharp, node, owner)) {
+                return 'this.' + name + '<ccxt.pro.IOrderBook>(' + printed.slice (head.length);
+            }
+            return printed;
         }
         if (h28c01WrapperOf (node) === undefined) { return printed; }
         // a wrapper returning another generic wrapper hands its own T on
