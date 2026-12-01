@@ -17280,6 +17280,9 @@ function r93j2ListUse (printer, n) {
         const slot = types?.[parent.arguments.indexOf (n)];
         return slot === undefined || r77j2Normalize (slot) === 'Object' ? 'arg' : undefined;
     }
+    if (ts.isPropertyAssignment (parent) && parent.initializer === n) {
+        return 'arg';
+    }
     if (ts.isBinaryExpression (parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
         const right = unwrapParens (parent.right);
         return right !== undefined && ts.isAsExpression (right) && right.type.kind === ts.SyntaxKind.ArrayType

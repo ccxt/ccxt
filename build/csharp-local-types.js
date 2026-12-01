@@ -1430,6 +1430,7 @@ export const CSHARP_LOCAL_AWAIT_RETURN_TYPES = {
     'completeRawTopics': 'List<object>',
     'fetchRawTopicsByQueries': 'List<object>',
     'subscribeWsTickers': 'Dictionary<string, object>',
+    'getLeverageTiersPaginated': 'IList<object>',
 };
 // ===== h29-C03: options-cache cores retyped IDictionary (csharpTranspiler VENUE_TYPED_CORES, sole declarations)
 CSHARP_LOCAL_AWAIT_RETURN_TYPES['fetchDydxAccount'] = 'IDictionary<string, object>';
@@ -6282,6 +6283,7 @@ const OPTIONS_LITERAL_DEFAULT_CAST_KINDS = {
     'createOrder/quoteOrderQty': 'bool',
     'fetchMarkets/loadAllOptions': 'bool',
     'fetchMarkets/usePrivateInstrumentsInfo': 'bool',
+    'fetchMarketsFromAPI/quoteCurrencies': 'List<object>',
     'fetchOrderBook/precision': 'string',
     'postActionRequest/builderFee': 'bool',
     'setMarginMode/throwMarginModeAlreadySet': 'bool',
@@ -6319,6 +6321,7 @@ function optionsLiteralDefaultParts (initializer) {
 function optionsLiteralDefaultKind (node) {
     if (node?.kind === ts.SyntaxKind.TrueKeyword || node?.kind === ts.SyntaxKind.FalseKeyword) { return 'bool'; }
     if (node?.kind === ts.SyntaxKind.StringLiteral && node.text.length > 0) { return 'string'; }
+    if (node?.kind === ts.SyntaxKind.ArrayLiteralExpression) { return 'List<object>'; }
     return undefined;
 }
 // the C# box of a call whose option key's writers all store the site's own default literal kind, named behind the exact cast back (the call's C# type is `object`)
@@ -6637,7 +6640,7 @@ export function csharpLocalDeclaration (csharp, declaration, context) {
     }
     classifyInProgress.add (declaration);
     try {
-        return csharpLocalTypeOf (csharp, declaration, context) ?? integerLiteralArithmeticLocal (csharp, declaration, context) ?? int64CounterLocal (csharp, declaration, context) ?? omitParamsLocal (csharp, declaration, context) ?? nullSeedParamsSlotLocal (csharp, declaration, context) ?? calleeDeclaredResultLocal (csharp, declaration, context) ?? literalRightAddChainLocal (csharp, declaration, context) ?? castProvenArmConditionalLocal (csharp, declaration, context) ?? nullGuardStringConcatLocal (csharp, declaration, context) ?? nonNullStringCallLocal84c7 (csharp, declaration, context) ?? passThroughHelperLocal84c7 (csharp, declaration, context) ?? int64SumComparedLocal87c7 (csharp, declaration, context) ?? listBucketMapReadLocal87c7 (csharp, declaration, context) ?? jsonParseDictLocal92c7 (csharp, declaration, context) ?? literalDictHelperLocal93c7 (csharp, declaration, context) ?? outcomesMapLocal93c7 (csharp, declaration, context) ?? currenciesViewLocal93c7 (csharp, declaration, context) ?? int64ChainLocal (csharp, declaration, context) ?? arrayGuardedConditionalListLocal (csharp, declaration, context) ?? int64IndexGroupLocal (csharp, declaration, context);
+        return csharpLocalTypeOf (csharp, declaration, context) ?? integerLiteralArithmeticLocal (csharp, declaration, context) ?? int64CounterLocal (csharp, declaration, context) ?? omitParamsLocal (csharp, declaration, context) ?? nullSeedParamsSlotLocal (csharp, declaration, context) ?? calleeDeclaredResultLocal (csharp, declaration, context) ?? literalRightAddChainLocal (csharp, declaration, context) ?? castProvenArmConditionalLocal (csharp, declaration, context) ?? nullGuardStringConcatLocal (csharp, declaration, context) ?? nonNullStringCallLocal84c7 (csharp, declaration, context) ?? passThroughHelperLocal84c7 (csharp, declaration, context) ?? int64SumComparedLocal87c7 (csharp, declaration, context) ?? listBucketMapReadLocal87c7 (csharp, declaration, context) ?? jsonParseDictLocal92c7 (csharp, declaration, context) ?? jsonParseListLocal (csharp, declaration, context) ?? literalDictHelperLocal93c7 (csharp, declaration, context) ?? outcomesMapLocal93c7 (csharp, declaration, context) ?? currenciesViewLocal93c7 (csharp, declaration, context) ?? int64ChainLocal (csharp, declaration, context) ?? arrayGuardedConditionalListLocal (csharp, declaration, context) ?? int64IndexGroupLocal (csharp, declaration, context);
     } finally {
         classifyInProgress.delete (declaration);
     }
@@ -7770,6 +7773,7 @@ function narrowedCopyWriteType (declaration, node) {
 // the two write shapes this family proves on top of csharpTypeOfValue (see the two comments)
 function nullInitWriteValueType (csharp, declaration, node) {
     return rowReadWriteType (csharp, declaration, node) ?? narrowedCopyWriteType (declaration, node) ?? nullSeedNativeStringCallWriteType (csharp, declaration, node) ?? arrayGuardedListWriteType (csharp, declaration, node)
+        ?? filterByArrayListWriteType (declaration, node)
         ?? boolLiteralRowWriteType (csharp, declaration, node) ?? stringLiteralElementWriteType (csharp, declaration, node)
         ?? stringLiteralCalleeWriteType (csharp, declaration, node);
 }
@@ -7905,6 +7909,29 @@ function installArrayGuardedListWriteCasts (csharp) {
         return (target !== undefined && retypedDeclarationTypes.get (target) === 'List<object>') ? '((List<object>)' + printed + ')' : printed;
     };
     csharp._arrayGuardedListWriteCastsPatched = true;
+}
+const filterByArrayListWrites = new WeakSet ();
+function filterByArrayListWriteType (declaration, node) {
+    if (declaration.parent?.declarations?.length !== 1 || declaration.name?.kind !== ts.SyntaxKind.Identifier
+            || filterByArrayBoxType (node) !== 'IList<object>'
+            || node.parent?.kind !== ts.SyntaxKind.BinaryExpression || node.parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken
+            || node.parent.right !== node || node.parent.left?.kind !== ts.SyntaxKind.Identifier
+            || node.parent.left.text !== declaration.name.text) {
+        return undefined;
+    }
+    filterByArrayListWrites.add (node);
+    return 'IList<object>';
+}
+function installFilterByArrayListWriteCasts (csharp) {
+    if (typeof csharp.printCallExpression !== 'function' || csharp._filterByArrayListWriteCastsPatched) { return; }
+    const upstream = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        const printed = upstream (node, identation);
+        if (typeof printed !== 'string' || !filterByArrayListWrites.has (node)) { return printed; }
+        const target = resolveReference (csharp, node.parent.left);
+        return (target !== undefined && retypedDeclarationTypes.get (target) === 'IList<object>') ? '((IList<object>)' + printed + ')' : printed;
+    };
+    csharp._filterByArrayListWriteCastsPatched = true;
 }
 function installBoolLiteralRowWriteCasts (csharp) {
     if (typeof csharp.printElementAccessExpression !== 'function' || csharp._boolLiteralRowWriteCastsPatched) { return; }
@@ -9382,6 +9409,7 @@ export function installCsharpLocalTypes (transpiler) {
     installCsharpDictionaryIndexWriteCastElision (csharp);
     installNullInitRowReadWriteCasts (csharp);
     installArrayGuardedListWriteCasts (csharp);
+    installFilterByArrayListWriteCasts (csharp);
     installBoolLiteralRowWriteCasts (csharp);
     installStringLiteralElementWriteCasts (csharp);
 }
@@ -9851,6 +9879,7 @@ export const CSHARP_AWAITED_CORE_RETURNS = {
     'completeRawTopics': 'List<object>',
     'fetchRawTopicsByQueries': 'List<object>',
     'subscribeWsTickers': 'Dictionary<string, object>',
+    'getLeverageTiersPaginated': 'IList<object>',
 };
 // cores whose Dictionary and IDictionary return arms join to the interface (collectionArmWidening)
 const awaitedCoreProofs = new WeakMap ();
@@ -9860,7 +9889,7 @@ function awaitedCoreReturnIsAlreadyTyped (value, mapped, name) {
     if (/^[A-Za-z_]\w*$/.test (value)) {
         return true; // a bare local read: the proof resolved it to `mapped` (a param would not prove)
     }
-    if (mapped === 'List<object>' || mapped === 'IList<object>') { return value.startsWith ('new List<object>'); }
+    if (mapped === 'List<object>' || mapped === 'IList<object>') { return value.startsWith ('new List<object>') || (mapped === 'IList<object>' && /^await this\.fetchPaginatedCallCursor\s*\(/.test (value)); }
     if (mapped === 'Dictionary<string, object>' || mapped === 'IDictionary<string, object>') {
         return value.startsWith ('new Dictionary<string, object>') || /^this\.safeDict2?N?\s*\(/.test (value) || (AWAITED_CORE_ARM_WIDENING.has (name) && /^this\.extend\s*\(/.test (value)) || (mapped === 'IDictionary<string, object>' && /^await this\.createProxyCredentials\s*\(/.test (value));
     }
@@ -9869,7 +9898,7 @@ function awaitedCoreReturnIsAlreadyTyped (value, mapped, name) {
     return false;
 }
 // every `return` of the method proves one type: a return with no expression boxes null, an unprovable or conflicting path fails the whole proof (the conservative direction)
-const AWAITED_CORE_ARM_WIDENING = new Set ([ 'prepareWsStockParams', 'loadProxyCredentials' ]); // Dictionary + IDictionary returns -> IDictionary
+const AWAITED_CORE_ARM_WIDENING = new Set ([ 'prepareWsStockParams', 'loadProxyCredentials', 'getLeverageTiersPaginated' ]); // Dictionary + IDictionary / List + IList returns
 function awaitedCoreBoxType (csharp, declaration) {
     if (!declaration.body) { return undefined; }
     const context = { scope: declaration, stack: new Set (), depth: 0 };
@@ -13034,14 +13063,26 @@ export const VENUE_LIST_ARGS = {
     'pro:backpack': { 'watchPublic': [ 1 ], 'watchPrivate': [ 1 ], 'handleUnsubscriptions': [ 1 ] },
     // every caller passes its own IList<object> symbols parameter and the body never rebinds it
     'pro:blofin': { 'watchMultipleWrapper': [ 3 ] },
+    // list-accepting parser overrides backed by BaseExchange virtual IList<object> overloads (Exchange.Options.cs)
+    'bingx': { 'parseMarketLeverageTiers': [ 0 ] },
+    'bitget': { 'parseMarketLeverageTiers': [ 0 ] },
+    'blofin': { 'parseMarketLeverageTiers': [ 0 ] },
+    'bybit': { 'parseMarketLeverageTiers': [ 0 ] },
+    'kucoin': { 'parseMarketLeverageTiers': [ 0 ] },
+    'okx': { 'parseMarketLeverageTiers': [ 0 ], 'parseDepositWithdrawFees': [ 0 ] },
+    'xt': { 'parseLeverageTiers': [ 0 ] },
+    'ndax': { 'parseOrderBook': [ 0 ] },
 };
-// a pro venue parameter that typeVenueListArgs prints `IList<object>` after printing, read unwritten
+// a venue parameter that typeVenueListArgs prints `IList<object>` after printing, read unwritten
 function venueListParameterArmType (csharp, arm) {
     const reference = resolveReference (csharp, arm);
     const owner = reference?.parent;
     if (reference?.kind !== ts.SyntaxKind.Parameter || owner?.kind !== ts.SyntaxKind.MethodDeclaration || owner.name?.kind !== ts.SyntaxKind.Identifier || csharpParameterIsWritten (csharp, owner, reference)) return undefined;
-    const venue = /(?:^|\/)pro\/(\w+)(?:\.nooverloads\.\d+)?\.ts$/.exec ((owner.getSourceFile ()?.fileName ?? '').replace (/\\/g, '/'))?.[1];
-    const positions = (venue === undefined) ? undefined : VENUE_LIST_ARGS['pro:' + venue]?.[owner.name.text];
+    const file = (owner.getSourceFile ()?.fileName ?? '').replace (/\\/g, '/');
+    const proMatch = /(?:^|\/)pro\/(\w+)(?:\.nooverloads\.\d+)?\.ts$/.exec (file);
+    const restMatch = (proMatch === null) ? /(?:^|\/)ts\/src\/(\w+)(?:\.nooverloads\.\d+)?\.ts$/.exec (file) : null;
+    const key = (proMatch !== null) ? ('pro:' + proMatch[1]) : (restMatch !== null ? restMatch[1] : undefined);
+    const positions = (key === undefined) ? undefined : VENUE_LIST_ARGS[key]?.[owner.name.text];
     return (Array.isArray (positions) && positions.includes (owner.parameters.indexOf (reference))) ? 'IList<object>' : undefined;
 }
 // a read of an unwritten parameter whose printed signature is a list (`IList<object>` / `IList<object>?`) in its own method body: the read is that reference, so a copy local can n...
@@ -13651,7 +13692,7 @@ function sumCounterLocal87c7 (csharp, node, context) {
 }
 // `const byKey: Dict = {}` (printed `Dictionary<string, object>`) whose every element write is `byKey[k] = []` or `byKey[k] = <local printed List<object>>`, and which never escape...
 function listBucketMapReadLocal87c7 (csharp, declaration, context) {
-    if (declaration.name?.kind !== ts.SyntaxKind.Identifier || declaration.parent?.declarations?.length !== 1 || declaration.type !== undefined) { return undefined; }
+    if (declaration.name?.kind !== ts.SyntaxKind.Identifier || declaration.parent?.declarations?.length !== 1 || (declaration.type !== undefined && declaration.type.getText?. () !== 'Dict[]' && declaration.type.getText?. () !== 'List')) { return undefined; }
     const read = stripParens (declaration.initializer);
     if (read?.kind !== ts.SyntaxKind.ElementAccessExpression || stripParens (read.expression)?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
     const scope = context?.scope ?? ((typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (declaration) : enclosingFunction (declaration));
@@ -13680,7 +13721,10 @@ function listBucketMap87c7 (csharp, scope, map, ctx) {
     const mapName = map.name.text;
     if ((index.declarations.get (mapName) ?? []).length !== 1 || index.parameterNames.has (mapName) || map.parent?.declarations?.length !== 1) { return false; }
     const mapInit = stripParens (map.initializer);
-    if (mapInit?.kind !== ts.SyntaxKind.ObjectLiteralExpression || mapInit.properties.length !== 0) { return false; }
+    const isGroupBy = mapInit?.kind === ts.SyntaxKind.CallExpression && (mapInit.arguments ?? []).length === 2
+        && mapInit.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+        && mapInit.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && mapInit.expression.name?.text === 'groupBy';
+    if (!isGroupBy && (mapInit?.kind !== ts.SyntaxKind.ObjectLiteralExpression || mapInit.properties.length !== 0)) { return false; }
     const listValue = (value) => {
         const v = stripParens (value);
         if (v?.kind === ts.SyntaxKind.ArrayLiteralExpression) { return v.elements.length === 0; }
@@ -13712,6 +13756,10 @@ function listBucketMap87c7 (csharp, scope, map, ctx) {
                 && parent.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && parent.expression.name?.text === 'mapToSafeMap') {
             continue;
         }
+        if (isGroupBy && parent?.kind === ts.SyntaxKind.CallExpression && parent.arguments.length === 1 && parent.arguments[0] === node && parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && parent.expression.expression?.kind === ts.SyntaxKind.Identifier && parent.expression.expression.text === 'Object' && parent.expression.name?.text === 'keys') {
+            continue;
+        }
         return false;
     }
     return true;
@@ -13722,7 +13770,8 @@ function listBucketMapIsRetyped90c7 (csharp, scope, map) {
     if (listBucketMapRetyped90c7.has (map)) { return listBucketMapRetyped90c7.get (map); }
     listBucketMapRetyped90c7.set (map, false); // re-entrancy: answer false while deciding
     const ctx = { scope, stack: new Set (), depth: 0 };
-    let ok = listBucketMap87c7 (csharp, scope, map, ctx);
+    const mapInit = stripParens (map?.initializer);
+    let ok = (mapInit?.kind === ts.SyntaxKind.ObjectLiteralExpression && mapInit.properties.length === 0) && listBucketMap87c7 (csharp, scope, map, ctx);
     if (ok) {
         const index = indexScope (csharp, scope);
         for (const use of index.identifiers.get (map.name.text) ?? []) {
@@ -14354,6 +14403,23 @@ function jsonParseDictLocal92c7 (csharp, declaration, context) {
     const ctx = context ?? { scope, stack: new Set (), depth: 0 };
     return csharpLocalIsSafeToRetype (csharp, scope, declaration, name, type, ctx) ? { type, cast: type } : undefined;
 }
+// `const x: List = JSON.parse (s)`: JsonHelper.ToObject builds List<object> for a JSON array, so an explicitly list-annotated JSON.parse local names that box
+function jsonParseListLocal (csharp, declaration, context) {
+    if (declaration.name?.kind !== ts.SyntaxKind.Identifier || declaration.parent?.declarations?.length !== 1 || declaration.type === undefined || isPredictionSource (declaration)) { return undefined; }
+    const typeText = declaration.type.getText?. ();
+    if (typeText !== 'List' && typeText !== 'any[]' && typeText !== 'Dict[]') { return undefined; }
+    const call = stripParens (declaration.initializer);
+    const callee = call?.expression;
+    const isParse = call?.kind === ts.SyntaxKind.CallExpression && (call.arguments ?? []).length === 1 && callee?.kind === ts.SyntaxKind.PropertyAccessExpression
+        && ((callee.expression?.kind === ts.SyntaxKind.Identifier && callee.expression.text === 'JSON' && callee.name?.text === 'parse')
+            || (callee.expression?.kind === ts.SyntaxKind.ThisKeyword && callee.name?.text === 'parseJson' && tsSourceMethodDeclarationCount ('parseJson') === 0));
+    if (!isParse) { return undefined; }
+    const scope = context?.scope ?? ((typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (declaration) : enclosingFunction (declaration));
+    if (scope === undefined) { return undefined; }
+    const type = 'List<object>';
+    const ctx = context ?? { scope, stack: new Set (), depth: 0 };
+    return csharpLocalIsSafeToRetype (csharp, scope, declaration, declaration.name.text, type, ctx) ? { type, cast: type } : undefined;
+}
 // (D1) `const m = c ? 'lit' : s` where each arm is a string literal or a local the printer declares `string` / `string?`, and every use of m is the left operand of an effect-free ...
 function c93StringArm (csharp, arm) {
     const node = stripParens (arm);
@@ -14651,7 +14717,7 @@ function arrayGuardedConditionalListLocal (csharp, declaration, context) {
     const falseIsList = whenFalse?.kind === ts.SyntaxKind.ArrayLiteralExpression
         || (whenFalse?.kind === ts.SyntaxKind.CallExpression && whenFalse.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
             && whenFalse.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && whenFalse.expression.name?.text === 'safeList');
-    if (!falseIsList || !arrayGuardedListLocalHasNativeUse (csharp, declaration)) { return undefined; }
+    if (!falseIsList || !arrayGuardedListLocalHasNativeUse (csharp, declaration, true)) { return undefined; }
     const type = 'List<object>';
     const ctx = context ?? { scope, stack: new Set (), depth: 0 };
     // a typed Dictionary guard target never passes the IList test: the conditional is then boxed whole

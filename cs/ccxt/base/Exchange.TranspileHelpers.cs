@@ -16,69 +16,6 @@ public partial class BaseExchange
         return JsonHelper.Deserialize((string)json);
     }
 
-    // S58 identity twins: a variable statically typed List<object>/IList<object> holds only such
-    // a list or null, so this is exactly the object overload's IList<object> branch (null -> 0).
-    public static int getArrayLength(List<object> value)
-    {
-        return (value == null) ? 0 : value.Count;
-    }
-
-    public static int getArrayLength(IList<object> value)
-    {
-        return (value == null) ? 0 : value.Count;
-    }
-
-    public static int getArrayLength(object value)
-    {
-        if (value == null)
-        {
-            return 0;
-        }
-
-        if (value is byte[] byteArray)
-        {
-            return byteArray.Length;
-        }
-        else if (value is (IList<object>))
-        {
-            return ((IList<object>)value).Count;
-        }
-        else if (value is (IList<string>))
-        {
-            return ((IList<string>)value).Count;
-        }
-        else if (value is (List<dict>))
-        {
-            return ((List<dict>)value).Count;
-        }
-        else if (value is IList<IList<object>>)
-        {
-            return ((IList<IList<object>>)value).Count;
-        }
-        else if (value is List<List<object>>)
-        {
-            return ((List<List<object>>)value).Count;
-        }
-        else if (value is List<List<string>>)
-        {
-            return ((List<List<string>>)value).Count;
-        }
-        else if (value is (string))
-        {
-            return ((string)value).Length; // fallback that should not be used
-        }
-        else if (value is System.Collections.ICollection)
-        {
-            // typed core results (List<Order>, List<OHLCV>, ...) are not IList<object>;
-            // without this they silently measured as length 0
-            return ((System.Collections.ICollection)value).Count;
-        }
-        else
-        {
-            return 0;
-        }
-    }
-
     public async Task<List<object>> promiseAll(object promisesObj) => await PromiseAll(promisesObj);
 
     // A generated implicit API method declares the shape its api leaf promised,

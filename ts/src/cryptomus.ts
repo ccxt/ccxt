@@ -6,7 +6,7 @@ import Exchange from './abstract/cryptomus.js';
 import { ArgumentsRequired, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Dict, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, CurrencyInterface, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
+import type{ Balances, Currencies, Dict, Dictionary, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -429,54 +429,52 @@ export default class cryptomus extends Exchange {
         //     }
         //
         const coins = this.safeList (response, 'result');
-        const groupedById = this.groupBy (coins, 'currency_code');
-        const groupedArray = Object.values (groupedById);
-        return this.parseCurrencies (groupedArray);
-    }
-
-    override parseCurrency (rawCurrency: List): CurrencyInterface {
-        // currency here is array of networks
-        let id: Str = undefined; // all entries have same id, as they were grouped by
-        let code: Str = undefined;
-        const networks: Dict = {};
-        for (let i = 0; i < rawCurrency.length; i++) {
-            const networkEntry = this.safeDict (rawCurrency, i);
-            // set ID on first loop
-            if (id === undefined) {
-                id = this.safeString (networkEntry, 'currency_code');
-                code = this.safeCurrencyCode (id);
+        const groupedById: Dictionary<Dict[]> = this.groupBy (coins, 'currency_code');
+        const keys = Object.keys (groupedById);
+        const result: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains: Dict[] = groupedById[key];
+            const id = this.safeString (this.safeDict (chains, 0), 'currency_code'); // all entries have same id, as they were grouped by
+            const code = this.safeCurrencyCode (id);
+            const networks: Dict = {};
+            for (let j = 0; j < chains.length; j++) {
+                const networkEntry = this.safeDict (chains, j);
+                const networkId = this.safeString (networkEntry, 'network_code');
+                const networkCode = this.networkIdToCode (networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber (networkEntry, 'min_withdraw'),
+                                'max': this.safeNumber (networkEntry, 'max_withdraw'),
+                            },
+                            'deposit': {
+                                'min': this.safeNumber (networkEntry, 'min_deposit'),
+                                'max': this.safeNumber (networkEntry, 'max_deposit'),
+                            },
+                        },
+                        'active': undefined,
+                        'deposit': this.safeBool (networkEntry, 'can_deposit'),
+                        'withdraw': this.safeBool (networkEntry, 'can_withdraw'),
+                        'fee': undefined,
+                        'precision': undefined,
+                        'info': networkEntry,
+                    };
+                }
             }
-            const networkId = this.safeString (networkEntry, 'network_code');
-            const networkCode = this.networkIdToCode (networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber (networkEntry, 'min_withdraw'),
-                            'max': this.safeNumber (networkEntry, 'max_withdraw'),
-                        },
-                        'deposit': {
-                            'min': this.safeNumber (networkEntry, 'min_deposit'),
-                            'max': this.safeNumber (networkEntry, 'max_deposit'),
-                        },
-                    },
-                    'active': undefined,
-                    'deposit': this.safeBool (networkEntry, 'can_deposit'),
-                    'withdraw': this.safeBool (networkEntry, 'can_withdraw'),
-                    'fee': undefined,
-                    'precision': undefined,
-                    'info': networkEntry,
-                };
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure ({
+                    'id': id,
+                    'code': code,
+                    'networks': networks,
+                    'info': chains,
+                });
             }
         }
-        return this.safeCurrencyStructure ({
-            'id': id,
-            'code': code,
-            'networks': networks,
-            'info': rawCurrency,
-        });
+        return result as Currencies;
     }
 
     /**

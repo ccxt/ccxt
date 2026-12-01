@@ -161,11 +161,18 @@ public partial class BaseTest
     }
 
     public static bool inOp(Dictionary<string, object> a, string b) => a != null && b != null && a.ContainsKey(b);
-    public static int getArrayLength(object a) => Exchange.getArrayLength(a);
-    // typed twins mirroring Exchange.TranspileHelpers.cs (S58): a generated test operand that is
-    // statically List<object>/IList<object> must resolve to the library's own list branch
-    public static int getArrayLength(List<object> a) => Exchange.getArrayLength(a);
-    public static int getArrayLength(IList<object> a) => Exchange.getArrayLength(a);
+    public static int getArrayLength(List<object> a) => (a == null) ? 0 : a.Count;
+    public static int getArrayLength(IList<object> a) => (a == null) ? 0 : a.Count;
+    public static int getArrayLength(object a)
+    {
+        if (a == null) return 0;
+        if (a is byte[] byteArray) return byteArray.Length;
+        if (a is IList<object> listObj) return listObj.Count;
+        if (a is IList<string> listStr) return listStr.Count;
+        if (a is string s) return s.Length;
+        if (a is System.Collections.ICollection col) return col.Count;
+        return 0;
+    }
     private static object normalizeIntIfNeeded(object a)
     {
         if (a == null) return null;

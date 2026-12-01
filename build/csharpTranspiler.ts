@@ -5487,6 +5487,7 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallDeterministic(object method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
             .replace ('tasks.Add(this.safeDeterministicCall(method,', 'tasks.Add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint,')
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallCursor(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallCursorCore<T>(\n        string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,\n        AccountsEndpoint<T>? acctEp, ')
+            .replace ('object response = null;\n                if ((method == "fetchAccounts"))', 'IList<object> response = null;\n                if ((method == "fetchAccounts"))')
             .replace (
                 /if \(\(method == "fetchAccounts"\)\)[\s\S]*?response = await \(\(Task<object>\)callDynamically\(this, method, new object\[\] \{ symbol, since, maxEntriesPerRequestOption, paramsOmitted \}\)\);\n                \}/,
                 [
@@ -5527,7 +5528,8 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
             )
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallIncremental(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(string method, PagedEndpoint<T> methodEndpoint, ')
             .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);\n                object response = FromTyped(typedResponse);')
-            .replace (/(List<T> typedResponse = [^\n]*\n[^\n]*\n(?:[ \t]*errors = 0;\n)?[ \t]*int responseLength = )getArrayLength\((?:response|forwardResponse)\);/g, '$1(typedResponse?.Count ?? 0);');
+            .replace (/(List<T> typedResponse = [^\n]*\n[^\n]*\n(?:[ \t]*errors = 0;\n)?[ \t]*int responseLength = )getArrayLength\((?:response|forwardResponse)\);/g, '$1(typedResponse?.Count ?? 0);')
+            .replace ('throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;\n                }\n                int responseLength = getArrayLength(response);', 'throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;\n                }\n                int responseLength = (response?.Count ?? 0);');
         return content;
     }
     content = content.replace ('public async override Task<object> safeDeterministicCall(object method, ', 'public async override Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ');

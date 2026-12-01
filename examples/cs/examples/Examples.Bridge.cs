@@ -26,11 +26,18 @@ partial class Examples
     // takes InOp's IDictionary branch (a Dictionary is not an IList), ContainsKey behind null guards
     public static bool inOp(Dictionary<string, object> a, string b) => Exchange.InOp(a, b);
     public static int getIndexOf(object a, object b) => Exchange.getIndexOf(a, b);
-    public static int getArrayLength(object a) => Exchange.getArrayLength(a);
-    // typed twins mirroring Exchange.TranspileHelpers.cs (S58): an example operand that is
-    // statically List<object>/IList<object> must resolve to the library's own list branch
-    public static int getArrayLength(List<object> a) => Exchange.getArrayLength(a);
-    public static int getArrayLength(IList<object> a) => Exchange.getArrayLength(a);
+    public static int getArrayLength(List<object> a) => (a == null) ? 0 : a.Count;
+    public static int getArrayLength(IList<object> a) => (a == null) ? 0 : a.Count;
+    public static int getArrayLength(object a)
+    {
+        if (a == null) return 0;
+        if (a is byte[] byteArray) return byteArray.Length;
+        if (a is IList<object> listObj) return listObj.Count;
+        if (a is IList<string> listStr) return listStr.Count;
+        if (a is string s) return s.Length;
+        if (a is System.Collections.ICollection col) return col.Count;
+        return 0;
+    }
     public static bool isLessThan(object a, object b) => Exchange.isLessThan(a, b);
     public static bool isGreaterThan(object a, object b) => Exchange.isGreaterThan(a, b);
     public static bool isGreaterThanOrEqual(object a, object b) => Exchange.isGreaterThanOrEqual(a, b);

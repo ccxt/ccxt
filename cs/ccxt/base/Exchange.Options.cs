@@ -507,8 +507,20 @@ public partial class BaseExchange
     public delegate Task<List<T>> TimeframeEndpoint<T>(string symbol, string timeframe, Int64? since, Int64? limit, IDictionary<string, object> parameters);
     public delegate Task<List<T>> SymbolsEndpoint<T>(IList<object> symbols, IDictionary<string, object> parameters);
     public delegate Task<List<T>> SymbolsPagedEndpoint<T>(IList<object> symbols, Int64? since, Int64? limit, IDictionary<string, object> parameters);
-    public delegate Task<object> SymbolObjectEndpoint(string? symbol, IDictionary<string, object>? parameters);
+    public delegate Task<IList<object>> SymbolObjectEndpoint(string? symbol, IDictionary<string, object>? parameters);
     public delegate Task<List<T>> AccountsEndpoint<T>(IDictionary<string, object> parameters);
+
+    public static List<object> FromTyped<T>(List<T> value) => (List<object>)FromTyped((object)value);
+
+    // Typed list overloads for list-accepting parser overrides (forward to object virtual when not overridden)
+    public virtual List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
+        => this.parseMarketLeverageTiers((object)info, market);
+    public virtual Dictionary<string, object> parseDepositWithdrawFees(IList<object> response, IList<object> codes = null, string? currencyIdKey = null)
+        => this.parseDepositWithdrawFees((object)response, codes, currencyIdKey);
+    public virtual Dictionary<string, object> parseLeverageTiers(IList<object> response, IList<object> symbols = null, string marketIdKey = null)
+        => this.parseLeverageTiers((object)response, symbols, marketIdKey);
+    public virtual ccxt.OrderBook parseOrderBook(IList<object> orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
+        => this.parseOrderBook((object)orderbook, symbol, timestamp, bidsKey, asksKey, priceKey, amountKey, countOrIdKey);
 
     public virtual Task<IList<object>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
         => this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, null, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
