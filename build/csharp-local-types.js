@@ -11277,6 +11277,8 @@ CORE_LIST_ARGS['parseWsTrades'] = Object.assign ({}, CORE_LIST_ARGS['parseWsTrad
 CORE_LIST_ARGS['getListFromArrayIndex'] = Object.assign ({}, CORE_LIST_ARGS['getListFromArrayIndex'] ?? {}, { 0: 'IList<object>' });
 // base parseOHLCVs: every caller passes a list (btcturk override only)
 CORE_LIST_ARGS['parseOHLCVs'] = Object.assign ({}, CORE_LIST_ARGS['parseOHLCVs'] ?? {}, { 0: 'IList<object>' });
+// base filterOutByArray: its only caller (kucoin fetchCurrencies) passes a safeList result; no override
+CORE_LIST_ARGS['filterOutByArray'] = Object.assign ({}, CORE_LIST_ARGS['filterOutByArray'] ?? {}, { 0: 'IList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }
