@@ -126,7 +126,7 @@ mod error_hierarchy_tests {
 /// `catch_unwind`), kept as the raw `[Kind] message` text the panic carried so
 /// re-throwing it (`panic!("{}", e)`), rejecting a ws future with it, or boxing
 /// it into a `Value` gives byte-for-byte the same string the old `Value::Str`
-/// binding did. Class tests walk the same hierarchy as `runtime::is_instance`.
+/// binding did. Class tests walk the CCXT error hierarchy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaughtError {
     raw: String,
@@ -145,9 +145,23 @@ impl CaughtError {
     pub fn message(&self) -> &str { &self.raw }
     /// `e instanceof <Class>` for a class with no subclass: `[Class]` appears in the text.
     pub fn names(&self, class: &str) -> bool { self.raw.contains(&format!("[{class}]")) }
-    /// `e instanceof <Class>` with the error hierarchy walk (`runtime::is_instance`).
+    /// `e instanceof <Class>` with the error hierarchy walk.
     pub fn is_instance_of(&self, class: &str) -> bool {
-        crate::runtime::is_instance(&crate::Value::from(self), &crate::Value::from(class))
+        if self.names(class) {
+            return true;
+        }
+        if let Some(start) = self.raw.find('[') {
+            if let Some(end) = self.raw[start + 1..].find(']') {
+                let mut cur = error_parent(&self.raw[start + 1..start + 1 + end]);
+                while let Some(c) = cur {
+                    if c == class {
+                        return true;
+                    }
+                    cur = error_parent(c);
+                }
+            }
+        }
+        false
     }
     /// The typed `ExchangeError` the text encodes (`runtime::panic_msg_to_error`).
     pub fn to_exchange_error(&self) -> ExchangeError { crate::runtime::panic_msg_to_error(&self.raw) }
@@ -192,8 +206,15 @@ mod caught_error_tests {
     fn class_tests_match_the_value_helpers() {
         let e = caught(Box::new(String::from("[RateLimitExceeded] slow down")));
         let v = Value::from(&e);
-        for cls in ["RateLimitExceeded", "NetworkError", "OperationFailed", "BadSymbol", "AuthenticationError"] {
-            assert_eq!(e.is_instance_of(cls), crate::runtime::is_instance(&v, &Value::from(cls)), "{cls}");
+        for (cls, expected) in [
+            ("RateLimitExceeded", true),
+            ("NetworkError", true),
+            ("OperationFailed", true),
+            ("BaseError", true),
+            ("BadSymbol", false),
+            ("AuthenticationError", false),
+        ] {
+            assert_eq!(e.is_instance_of(cls), expected, "{cls}");
             assert_eq!(e.names(cls), matches!(&v, Value::Str(__s) if __s.contains(&format!("[{cls}]"))), "{cls}");
         }
         assert!(e.is_instance_of("NetworkError") && !e.names("NetworkError"));

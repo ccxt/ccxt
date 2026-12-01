@@ -101,8 +101,8 @@ pub mod shared {
     /// OnMaintenance)`; panic payloads stringify as `[Kind] message`, so
     /// `is_instance` walks the error hierarchy.
     pub fn is_temporary_failure(e: Value) -> Value {
-        let op_failed = ccxt::runtime::is_instance(&e, &Value::Str("OperationFailed".into()));
-        let on_maint = ccxt::runtime::is_instance(&e, &Value::Str("OnMaintenance".into()));
+        let op_failed = crate::test_helpers::is_instance(&e, &Value::Str("OperationFailed".into()));
+        let on_maint = crate::test_helpers::is_instance(&e, &Value::Str("OnMaintenance".into()));
         Value::Bool(op_failed && !on_maint)
     }
 

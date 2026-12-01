@@ -11580,8 +11580,6 @@ impl std::ops::DerefMut for ${coreName} {
                 rustContent = arrOnlyVecPush(rustContent);
                 // append_to_array on a marker-free local receiver is a plain Vec push.
                 rustContent = rustVecPushInline(rustContent);
-                // And `instanceof <errorClass>` whose class has no subclass.
-                rustContent = this.rewriteNativeErrorClassChecks(rustContent);
                 // Last: a `.clone()` in a by-value slot whose local is dead afterwards moves instead of copying (B-32).
                 rustContent = this.dropDeadValueSlotClones(rustContent);
                 rustContent = this.rustNativeTruthAndEquality(rustContent);
@@ -12077,7 +12075,6 @@ impl std::ops::DerefMut for ${coreName} {
         // `append_to_array` on an Arr-only local is a plain `Vec` push.
         finalFile = arrOnlyVecPush(finalFile);
         finalFile = rustVecPushInline(finalFile);
-        finalFile = this.rewriteNativeErrorClassChecks(finalFile);
         // Last: the same dead-slot clone drop as the exchange pipeline (B-32).
         finalFile = this.dropDeadValueSlotClones(finalFile);
         finalFile = this.rustNativeTruthAndEquality(finalFile);

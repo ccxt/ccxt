@@ -846,6 +846,16 @@ pub fn replace_all_str(s: &Value, old: &Value, new_val: &Value) -> Value {
     Value::Str(sv.replace(ov.as_ref(), nv.as_ref()).into())
 }
 
+/// Test-only `e instanceof <Class>` helper for transpiled tests.
+pub fn is_instance(value: &Value, class: &Value) -> bool {
+    match (value, class) {
+        (Value::Str(s), Value::Str(c)) => {
+            ccxt::error::CaughtError::from_panic(Box::new(s.to_string())).is_instance_of(c)
+        }
+        _ => false,
+    }
+}
+
 pub fn date_now() -> Value {
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
