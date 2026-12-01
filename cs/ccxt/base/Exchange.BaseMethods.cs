@@ -1527,7 +1527,7 @@ public partial class BaseExchange
         {
             return JsParse.parseFloat(stringVersion);
         }
-        return JsParse.parseInt(stringVersion);
+        return (Int64.TryParse(stringVersion, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 __parsedInt6) ? (Int64?)__parsedInt6 : null);
     }
 
     public virtual bool isRoundNumber(double? value)
@@ -6235,7 +6235,7 @@ public partial class BaseExchange
         {
             return ((string?)((object)(null)));
         }
-        Int64? precisionNumber = JsParse.parseInt(precision);
+        Int64? precisionNumber = (Int64.TryParse(precision, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 __parsedInt7) ? (Int64?)__parsedInt7 : null);
         if ((precisionNumber == null))
         {
             return ((string?)((object)(null)));
@@ -6286,7 +6286,7 @@ public partial class BaseExchange
             {
                 return null;
             }
-            Int64? positivePrecision = JsParse.parseInt(positivePrecisionString);
+            Int64? positivePrecision = (Int64.TryParse(positivePrecisionString, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 __parsedInt8) ? (Int64?)__parsedInt8 : null);
             if ((positivePrecision == null))
             {
                 return null;

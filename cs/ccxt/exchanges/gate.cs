@@ -5859,7 +5859,7 @@ public partial class gate : Exchange
                 useGateFuturesDecimalSize = this.isGateFuturesContractWithDecimalSize(market);
                 if (!useGateFuturesDecimalSize)
                 {
-                    contractAmount = JsParse.parseInt(signedAmount);
+                    contractAmount = (Int64.TryParse(signedAmount, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 __parsedInt0) ? (Int64?)__parsedInt0 : null);
                 }
             }
         }
