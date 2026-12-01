@@ -3041,21 +3041,30 @@ func (this *Krakenfutures) ParseOrder(order map[string]any, optionalArgs ...any)
 	if orderEventsLength > 0 {
 		var executions []any = []any{}
 		for i := 0; i < len(orderEvents); i++ {
-			var item any = orderEvents[i]
+			var item, _ = orderEvents[i].(map[string]any)
 			if this.SafeString(item, "type") != nil && *this.SafeString(item, "type") == "EXECUTION" {
 				executions = append(executions, item)
 			}
 			// Final order (after placement / editing / execution / canceling)
-			var orderTrigger map[string]any = SafeMapTyped(item, "orderTrigger")
+			var orderTrigger, _ = item["orderTrigger"].(map[string]any)
 			if details == nil {
-				details = this.SafeDict2Map(item, "new", "order", orderTrigger)
+				details, _ = item["new"].(map[string]any)
+				if details == nil {
+					details, _ = item["order"].(map[string]any)
+				}
+				if details == nil {
+					details = orderTrigger
+				}
 				if details != nil {
 					isPrior = false
 					fixed = true
 				} else if !fixed {
 					var executedPrice *string = this.SafeString(item, "price")
-					var orderPriorExecution map[string]any = SafeMapTyped(item, "orderPriorExecution")
-					details = this.SafeDict2Map(item, "orderPriorExecution", "orderPriorEdit")
+					var orderPriorExecution, _ = item["orderPriorExecution"].(map[string]any)
+					details, _ = item["orderPriorExecution"].(map[string]any)
+					if details == nil {
+						details, _ = item["orderPriorEdit"].(map[string]any)
+					}
 					if executedPrice == nil {
 						price = this.SafeString(orderPriorExecution, "limitPrice")
 					} else {
@@ -3089,12 +3098,12 @@ func (this *Krakenfutures) ParseOrder(order map[string]any, optionalArgs ...any)
 	var filled *string = this.SafeString2(details, "filledSize", "filled", "0.0")
 	var remaining *string = this.SafeString(details, "unfilledSize")
 	var average *string = nil
-	filled2Lit406 := "0.0"
-	var filled2 *string = &filled2Lit406
+	filled2Lit415 := "0.0"
+	var filled2 *string = &filled2Lit415
 	var tradesLength int = len(trades)
 	if tradesLength > 0 {
-		vwapSumLit409 := "0.0"
-		var vwapSum *string = &vwapSumLit409
+		vwapSumLit418 := "0.0"
+		var vwapSum *string = &vwapSumLit418
 		for i := 0; i < len(trades); i++ {
 			var trade, _ = trades[i].(map[string]any)
 			var tradeAmount *string = this.SafeString(trade, "amount")

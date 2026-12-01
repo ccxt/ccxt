@@ -711,7 +711,16 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 		}
 		symbol = *base + "/" + *quote + ":" + *settle
 	}
-	var fees map[string]any = this.SafeDict2Map(this.Fees, typeVar, "trading", map[string]any{})
+	var fees map[string]any
+	if typeVar != nil {
+		fees, _ = this.Fees[*typeVar].(map[string]any)
+	}
+	if fees == nil {
+		fees, _ = this.Fees["trading"].(map[string]any)
+	}
+	if fees == nil {
+		fees = map[string]any{}
+	}
 	var maxLeverage *string = this.SafeString(market, "lever", "1")
 	maxLeverage = Precise.StringMax(maxLeverage, "1")
 	var maxMarketSize *string = this.SafeString(market, "maxMktSz")

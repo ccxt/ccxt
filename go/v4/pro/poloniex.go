@@ -1574,7 +1574,13 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 				orders.Append(parsed)
 			} else {
 				var previousOrders map[string]any = ccxt.SafeMapTyped(orders.(*ccxt.ArrayCache).Hashmap, symbol)
-				var previousOrder map[string]any = this.SafeDict2Map(previousOrders, orderId, clientOrderId)
+				var previousOrder map[string]any
+				if orderId != nil {
+					previousOrder, _ = previousOrders[*orderId].(map[string]any)
+				}
+				if previousOrder == nil {
+					previousOrder, _ = previousOrders[clientOrderId].(map[string]any)
+				}
 				var trade map[string]any = this.ParseWsTrade(order)
 				this.HandleMyTrades(client, trade)
 				if previousOrder == nil {
@@ -1597,10 +1603,10 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 						previousOrder["lastTradeTimestamp"] = nil
 					}
 				}
-				totalCostLit77 := "0"
-				var totalCost *string = &totalCostLit77
-				totalAmountLit78 := "0"
-				var totalAmount *string = &totalAmountLit78
+				totalCostLit83 := "0"
+				var totalCost *string = &totalCostLit83
+				totalAmountLit84 := "0"
+				var totalAmount *string = &totalAmountLit84
 				var previousOrderTrades []any = ccxt.SafeListTyped(previousOrder, "trades")
 				for j := 0; j < len(previousOrderTrades); j++ {
 					var previousOrderTrade, _ = previousOrderTrades[j].(map[string]any)

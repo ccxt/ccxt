@@ -464,7 +464,11 @@ func (this *Hitbtc) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	//        }
 	//    }
 	//
-	var snapshot map[string]any = this.SafeDict2Map(message, "snapshot", "data")
+	var snapshot map[string]any
+	snapshot, _ = message["snapshot"].(map[string]any)
+	if snapshot == nil {
+		snapshot, _ = message["data"].(map[string]any)
+	}
 	var data map[string]any
 	data, _ = message["update"].(map[string]any)
 	if data == nil {

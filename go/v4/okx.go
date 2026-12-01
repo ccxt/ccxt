@@ -2910,7 +2910,14 @@ func (this *Okx) ParseMarket(market any) map[string]any {
 	} else {
 		feesType = *typeVar
 	}
-	var fees map[string]any = this.SafeDict2Map(this.Fees, feesType, "trading", map[string]any{})
+	var fees map[string]any
+	fees, _ = this.Fees[feesType].(map[string]any)
+	if fees == nil {
+		fees, _ = this.Fees["trading"].(map[string]any)
+	}
+	if fees == nil {
+		fees = map[string]any{}
+	}
 	var maxLeverage *string = this.SafeString(market, "lever", "1")
 	maxLeverage = Precise.StringMax(maxLeverage, "1")
 	var maxSpotCost *float64 = this.SafeNumber(market, "maxMktSz")

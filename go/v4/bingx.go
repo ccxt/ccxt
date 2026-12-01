@@ -5263,7 +5263,11 @@ func (this *Bingx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var newOrder map[string]any = this.SafeDict2Map(order, "newOrderResponse", "orderOpenResponse")
+	var newOrder map[string]any
+	newOrder, _ = order["newOrderResponse"].(map[string]any)
+	if newOrder == nil {
+		newOrder, _ = order["orderOpenResponse"].(map[string]any)
+	}
 	var orderData map[string]any
 	if newOrder != nil {
 		orderData = newOrder
