@@ -58,10 +58,10 @@ func TestExtend() {
 	// snapshot originals for mutation checks
 	var obj1SnapshotA any = obj1["a"]
 	var obj1SnapshotB0 any = ccxt.GetValue(obj1["b"], 0)
-	var obj1SnapshotOther1 *string = ccxt.SafeStringPtr(obj1["other1"])
+	var obj1SnapshotOther1 *string = SafeStringPtr(obj1["other1"])
 	var obj2SnapshotA any = obj2["a"]
 	var obj2SnapshotB0 any = ccxt.GetValue(obj2["b"], 0)
-	var obj2SnapshotOther2 *string = ccxt.SafeStringPtr(obj2["other2"])
+	var obj2SnapshotOther2 *string = SafeStringPtr(obj2["other2"])
 	// --- test 1: basic extend ---
 	var extended map[string]any = exchange.Extend(obj1, obj2)
 	TbfeCheckExtended(extended, true)

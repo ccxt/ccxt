@@ -85,7 +85,7 @@ func HelperTestHandleTypedOptions() {
 	fromParamsparams4Variable := ccxt.TupleSlice(exchange.HandleOptionStringAndParams(map[string]any{
 		"absentKey": "p",
 	}, "fetchX", "absentKey", "fallback"))
-	var fromParams *string = ccxt.SafeStringPtr(ccxt.GetValue(fromParamsparams4Variable, 0))
+	var fromParams *string = SafeStringPtr(ccxt.GetValue(fromParamsparams4Variable, 0))
 	params4 := ccxt.GetValue(fromParamsparams4Variable, 1)
 	Assert((fromParams != nil && *fromParams == "p"))
 	Assert(!(InOp(params4, "absentKey")))

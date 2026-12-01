@@ -5457,7 +5457,7 @@ const RUST_PARSE_LIST_FNS = [
     'fetch_securities', 'separate_bids_or_asks', 'fetch_hip3_markets', 'get_v5_linear_channel_and_message_hash', 'fetch_raw_events_by_search', 'fetch_raw_events_list', 'fetch_settlement_history', 'fetch_my_settlement_history',
     'fetch_borrow_rate_history', 'parse_borrow_rate_history', 'fetch_orders_by_state', 'fetch_option_markets',
     'parse_ledger', 'arrays_concat', 'fetch_ledger_entries_by_ids',
-    'get_settlement_currencies', 'fetch_orders_by_ids', 'parse_prediction_orders', 'filter_by_outcome_since_limit',
+    'fetch_orders_by_ids', 'parse_prediction_orders', 'filter_by_outcome_since_limit',
     'fetch_paginated_call_cursor', 'fetch_orders_classic',
 ];
 // venue-declared members of the list above: typed only in a file whose own declaration passes the proof
@@ -5487,7 +5487,7 @@ function typeParseListReturns(content: string): string {
             || listLocalRet(l) || new RegExp(String.raw`^\s*return Value::Arr\(${self}.*\)\);$`).test(l)
             || h29r03ValueVecRet(l, sig, body) !== undefined
             || h30r05ArraySliceRet(l) !== undefined
-            || parseNumberVecRet(l) !== undefined || listDefaultReadRet(l, body) !== undefined);
+            || parseNumberVecRet(l) !== undefined);
         if (!ok) { failed.add(name); return whole; }
         typed.add(name);
         const b = body.replace(/^(\s*return )Value::Arr\((self\.filter_by_\w+\(.*\))\);$/gm, '$1$2;')
@@ -5497,7 +5497,7 @@ function typeParseListReturns(content: string): string {
             .replace(new RegExp(String.raw`^(\s*return )Value::from\((${vecs.join('|') || '(?!)'})\);$`, 'gm'), '$1std::sync::Arc::new($2);')
             .replace(/^(\s*return self\.)filter_by_array_positions\((.*), &\[((?:[^,()[\]]|\([^()]*\))+)\]\);$/gm, '$1filter_by_array_list($2, $3);')
             .replace(/^(\s*return self\.filter_by_array_positions\(.*\));$/gm, '$1.into_list();')
-            .split('\n').map((l) => h29r03ValueVecRet(l, sig, body) ?? l).map((l) => h30r05ArraySliceRet(l) ?? l).map((l) => parseNumberVecRet(l) ?? listDefaultReadRet(l, body) ?? l).join('\n');
+            .split('\n').map((l) => h29r03ValueVecRet(l, sig, body) ?? l).map((l) => h30r05ArraySliceRet(l) ?? l).map((l) => parseNumberVecRet(l) ?? l).join('\n');
         return `${sig}crate::value::List${open}${b}\n}`;
     });
     // the base set is declared in exchange_generated.rs; parse_settlements exists only where a venue declares it a member the printer already returns as `List` (declared here, not typ...
@@ -5548,12 +5548,6 @@ function h30r05BoxPinAwait(content: string, at: number, close: number): [string,
 }
 // `return Value::from(vec![self.parse_number(..), ..]);`: a vec whose first element is a `Value` is a `Vec<Value>`
 function parseNumberVecRet(l: string): string | undefined { const r = /^(\s*return )Value::from\((vec!\[self\.parse_number\(.*\])\);$/.exec(l); return r === null ? undefined : `${r[1]}std::sync::Arc::new(${r[2]});`; }
-// `return self.safe_list_k(m, "k", &[d]);` where `d` is declared as a two-armed list literal: the member list, else `d`
-function listDefaultReadRet(l: string, body: string): string | undefined {
-    const r = /^(\s*return self\.)safe_list(_k)?\((.*), &\[&?(\w+)(?:\.clone\(\))?\]\);$/.exec(l);
-    if (r === null || !new RegExp(String.raw`\blet ${r[4]}\b[^\n=]*= [^\n]*\{ Value::from\(vec!\[[^\n]*\} else \{ Value::from\(vec!\[[^\n]*;`).test(body)) return undefined;
-    return `${r[1]}safe_list${r[2] ?? ''}_or(${r[3]}, ${r[4]});`;
-}
 // A venue `Vec<Value>` local (or a parse_prediction_positions result) used only by `push(Value::Dict(x))`, `.len()` and element reads (`.get(i)..into_dict()` or `safe_dict_t(&v, V...
 function typeDictPushLists(content: string): string {
     const decl = /let mut (\w+): Vec<Value> = (Vec::new\(\)|self\.parse_prediction_positions\([^;\n]*\)\.into_iter\(\)\.map\(Value::Dict\)\.collect\(\));/g;
