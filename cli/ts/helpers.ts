@@ -631,8 +631,8 @@ async function loadSettingsAndCreateExchange (
                         exchangeId
             + '_'
             + credential
-                    ).toUpperCase (); // example: KRAKEN_APIKEY
-                    let credentialValue = process.env[credentialEnvName];
+                    ).toUpperCase (); // example: KRAKEN_APIKEY or CCXT_KRAKEN_APIKEY
+                    let credentialValue = process.env['CCXT_' + credentialEnvName] || process.env[credentialEnvName];
                     if (credentialValue) {
                         if (credentialValue.indexOf ('---BEGIN') > -1) {
                             credentialValue = (credentialValue as any).replaceAll (

@@ -118,7 +118,12 @@ public static class Program
                     continue;
                 }
                 var parsedKey = instance.id.ToUpper() + "_" + key.ToUpper();
-                var credentialValue = Environment.GetEnvironmentVariable(parsedKey);
+                // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+                var credentialValue = Environment.GetEnvironmentVariable("CCXT_" + parsedKey);
+                if (string.IsNullOrEmpty(credentialValue))
+                {
+                    credentialValue = Environment.GetEnvironmentVariable(parsedKey);
+                }
                 if (credentialValue != null && credentialValue.StartsWith("-----BEGIN"))
                 {
                     credentialValue = credentialValue.Replace("\\n", "\n");
