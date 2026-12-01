@@ -701,7 +701,7 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
     {
 
         Pair<String, Map<String, Object>> intervalparamsIntervalVariable = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "interval", "100ms");
-        String interval = intervalparamsIntervalVariable.first();
+        var interval = ((List<Object>) intervalparamsIntervalVariable).get(0);
         Map<String, Object> paramsInterval = intervalparamsIntervalVariable.second();
         if (java.util.Objects.equals(interval, "raw"))
         {
@@ -717,17 +717,13 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
         Pair<String, Map<String, Object>> groupparamsGroupVariable = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
         String group = groupparamsGroupVariable.first();
         Map<String, Object> paramsGroup = groupparamsGroupVariable.second();
-        String descriptor = interval;
         if (Boolean.TRUE.equals(useDepthEndpoint))
         {
-            descriptor = ((((group + ".") + depth) + ".") + interval);
+            String depthDescriptor = ((((group + ".") + depth) + ".") + interval);
+            io.github.ccxt.ws.WsOrderBook depthOrderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchMultipleWrapper("book", depthDescriptor, symbols, paramsGroup)).join();
+            return depthOrderbook.limit();
         }
-        Map<String, Object> paramsResolved = paramsUseDepthEndpoint;
-        if (Boolean.TRUE.equals(useDepthEndpoint))
-        {
-            paramsResolved = paramsGroup;
-        }
-        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchMultipleWrapper("book", (String) (descriptor), symbols, paramsResolved)).join();
+        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchMultipleWrapper("book", (String) (interval), symbols, paramsUseDepthEndpoint)).join();
         return orderbook.limit();
 
     }
@@ -1137,11 +1133,18 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit
                 List<Object> currentPair = this.safeList(symbolsArray, i, new ArrayList<Object>(Arrays.asList()));
                 market = this.market(this.safeString(currentPair, 0));
                 String unifiedTf = this.safeString(currentPair, 1);
-                currentDescriptor = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                String exchangeTf = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                if (!java.util.Objects.equals(exchangeTf, null))
+                {
+                    currentDescriptor = exchangeTf;
+                }
             } else
             {
                 market = this.market(this.safeString(symbolsArray, i));
-                currentDescriptor = channelDescriptor;
+                if (!java.util.Objects.equals(channelDescriptor, null))
+                {
+                    currentDescriptor = channelDescriptor;
+                }
             }
             String message = ((((channelName + ".") + this.safeString(market, "id", "")) + ".") + currentDescriptor);
             rawSubscriptions.add(message);

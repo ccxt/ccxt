@@ -875,8 +875,13 @@ public class Deribit extends DeribitApi
         String strike = this.safeString(optionParts, 2, "");
         String optionType = this.safeString(optionParts, 3, "");
         String datetime = (String) this.convertExpireDate(expiry);
+        Object idDate = this.convertExpireDateToMarketIdDate(expiry);
+        if (java.util.Objects.equals(idDate, null))
+        {
+            throw new ExchangeError((this.id + " createExpiredOptionMarket() could not convert the expiry")) ;
+        }
         HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-        mapLiteral1.put("id", (((baseResolved + "-") + this.convertExpireDateToMarketIdDate(expiry)) + (((("-" + strike) + "-") + optionType))));
+        mapLiteral1.put("id", (((baseResolved + "-") + idDate) + (((("-" + strike) + "-") + optionType))));
         mapLiteral1.put("symbol", (((((((splitBase + "/") + quote) + ":") + settle) + "-") + expiry) + (((("-" + strike) + "-") + optionType))));
         mapLiteral1.put("base", baseResolved);
         mapLiteral1.put("quote", quote);

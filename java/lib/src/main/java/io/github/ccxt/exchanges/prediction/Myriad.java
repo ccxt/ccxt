@@ -1374,19 +1374,20 @@ public class Myriad extends MyriadApi
             (this.ensureErc20Allowance(rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket)).join();
         }
         Boolean skipWaitForReceipt = (Boolean) this.safeBool(parameters, "skipWaitForReceipt", hasPreBroadcastTxHash);
-        String txHash = null;
         if (!java.util.Objects.equals(txHashParam, null))
         {
-            txHash = txHashParam;
-        } else
-        {
-            txHash = (this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit)).join();
+            if (!Boolean.TRUE.equals(skipWaitForReceipt))
+            {
+                (this.waitForTransactionReceipt(rpcUrl, txHashParam, 60000L)).join();
+            }
+            return this.parseTradeTx(txHashParam, quote, outcomeObj, sideStr);
         }
+        String sentHash = (this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit)).join();
         if (!Boolean.TRUE.equals(skipWaitForReceipt))
         {
-            (this.waitForTransactionReceipt(rpcUrl, txHash, 60000L)).join();
+            (this.waitForTransactionReceipt(rpcUrl, sentHash, 60000L)).join();
         }
-        return this.parseTradeTx(txHash, quote, outcomeObj, sideStr);
+        return this.parseTradeTx(sentHash, quote, outcomeObj, sideStr);
 
     }
 

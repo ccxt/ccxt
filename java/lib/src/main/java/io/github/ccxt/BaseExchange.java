@@ -12605,7 +12605,7 @@ public Map<String, Object> describe()
         return reconstructedDate;
     }
 
-    public Object convertExpireDateToMarketIdDate(String date)
+    public String convertExpireDateToMarketIdDate(String date)
     {
         if (java.util.Objects.equals(date, null))
         {

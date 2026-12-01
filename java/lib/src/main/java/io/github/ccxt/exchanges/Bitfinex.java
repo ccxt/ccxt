@@ -3601,7 +3601,7 @@ public class Bitfinex extends BitfinexApi
         String statusMessage = this.safeString(response, 0);
         if (java.util.Objects.equals(statusMessage, "error"))
         {
-            String feedback = ((this.id + " ") + response);
+            String feedback = ((this.id + " ") + this.json(response));
             String message = this.safeString(response, 2, "");
             // same message as in v1
             this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), message, feedback);

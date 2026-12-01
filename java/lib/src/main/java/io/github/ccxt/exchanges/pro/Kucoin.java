@@ -322,6 +322,10 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         {
             throw new ExchangeError((this.id + " getUtaUrl() has no private websocket url")) ;
         }
+        if (java.util.Objects.equals(utaToken, null))
+        {
+            throw new AuthenticationError((this.id + " getUtaUrl() could not obtain a private websocket token")) ;
+        }
         return ((wsUrl + "?token=") + utaToken);
 
     }

@@ -2252,6 +2252,10 @@ public Map<String, Object> describe()
     private Object waitForTransactionReceiptCore(String rpcUrl, String txHash, Long timeout)
     {
 
+        if (java.util.Objects.equals(txHash, null))
+        {
+            throw new ArgumentsRequired((this.id + " waitForTransactionReceipt() requires a txHash argument")) ;
+        }
         Long start = this.milliseconds();
         while ((((this.milliseconds() - start)) < java.util.Objects.requireNonNullElse(timeout, 60000L)))
         {

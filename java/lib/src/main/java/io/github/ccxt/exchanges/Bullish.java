@@ -3668,12 +3668,11 @@ public class Bullish extends BullishApi
                 headers.put("BX-PUBLIC-KEY", this.apiKey);
             } else
             {
-                Object token = this.token;
-                if ((java.util.Objects.equals(token, null)))
+                if ((java.util.Objects.equals(this.token, null)) || (java.util.Objects.equals(this.token, "")))
                 {
                     throw new AuthenticationError((this.id + " requires a token, please call signIn() first")) ;
                 }
-                headers.put("Authorization", ("Bearer " + token));
+                headers.put("Authorization", ("Bearer " + this.token));
             }
             requestHeaders = headers;
         }
@@ -3721,7 +3720,13 @@ public class Bullish extends BullishApi
         //
         String token = this.safeString(response, "token");
         this.options.put("authorizer", this.safeString(response, "authorizer"));
-        this.token = token;
+        if (!java.util.Objects.equals(token, null))
+        {
+            this.token = token;
+        } else
+        {
+            this.token = "";
+        }
         this.options.put("tokenExpires", this.sum(this.milliseconds(), (((1000L * 60L) * 60L) * 24L))); // token expires in 24 hours
         return token;
 
@@ -3736,9 +3741,8 @@ public class Bullish extends BullishApi
     {
 
         Long now = this.milliseconds();
-        boolean token = (this.token) != null;
         Long tokenExpires = this.safeInteger(this.options, "tokenExpires");
-        if ((!token) || (java.util.Objects.equals(tokenExpires, null)) || ((now != null && (tokenExpires == null || now > tokenExpires))))
+        if ((java.util.Objects.equals(this.token, null)) || (java.util.Objects.equals(this.token, "")) || (java.util.Objects.equals(tokenExpires, null)) || ((now != null && (tokenExpires == null || now > tokenExpires))))
         {
             return (this.signIn(new HashMap<String, Object>() {{}})).join();
         } else

@@ -1803,7 +1803,8 @@ public class Dydx extends DydxApi
         String clientOrderIdString = this.numberToString(clientOrderId);
         String clobPairIdString = this.numberToString(clobPairId);
         String orderFlagsString = this.numberToString(orderFlags);
-        return this.uuid5(nameSp, ((((((this.uuid5(nameSp, ((address + "-") + this.numberToString(subAccountNumber))) + "-") + clientOrderIdString) + "-") + clobPairIdString) + "-") + orderFlagsString));
+        String subAccountString = this.numberToString(subAccountNumber);
+        return this.uuid5(nameSp, ((((((this.uuid5(nameSp, ((address + "-") + subAccountString)) + "-") + clientOrderIdString) + "-") + clobPairIdString) + "-") + orderFlagsString));
     }
 
     public CompletableFuture<Long> fetchLatestBlockHeight(Map<String, Object> parameters)
@@ -3060,8 +3061,8 @@ public class Dydx extends DydxApi
         if (!java.util.Objects.equals(dydxAccount, null))
         {
             // return dydxAccount;
-            String wallet = this.safeString(dydxAccount, "address");
-            if (!java.util.Objects.equals(wallet, null))
+            String wallet = this.safeString(dydxAccount, "address", "");
+            if (!java.util.Objects.equals(wallet, ""))
             {
                 return wallet;
             }
