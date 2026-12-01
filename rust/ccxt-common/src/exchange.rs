@@ -523,23 +523,14 @@ mod plain_dict_container_proof {
     }
 
     #[test]
-    fn literal_key_entry_matches_get_value_mut() {
-        // `if let Value::Dict(bind) = get_value_mut(&mut f, &Value::Str("k"..))`
-        // against the emitted `entry("k").or_insert(Null)` and the same head test.
+    fn literal_key_entry_inserts_null_only_on_dict() {
         let seeds: [Option<Value>; 3] = [None, Some(Value::Int(7)), Some(Value::Map(HashMap::new()))];
         for start in [Value::Null, Value::Map(HashMap::new())] {
             for seed in &seeds {
-                let mut base = start.clone();
-                if let (Some(v), Value::Dict(m)) = (seed.clone(), &mut base) {
+                let mut native = start.clone();
+                if let (Some(v), Value::Dict(m)) = (seed.clone(), &mut native) {
                     std::sync::Arc::make_mut(m).insert("k".to_string(), v);
                 }
-
-                let mut helper = base.clone();
-                let from_helper = crate::runtime::get_value_mut(&mut helper, &Value::Str("k".into())).clone();
-                // What the emitted `if let Value::Dict(bind)` lets the body see.
-                let seen_helper = if from_helper.as_map().is_some() { from_helper } else { Value::Null };
-
-                let mut native = base;
                 let mut seen_native = Value::Null;
                 if let Value::Dict(m) = &mut native {
                     let entry = std::sync::Arc::make_mut(m).entry("k".to_string()).or_insert(Value::Null);
@@ -547,9 +538,13 @@ mod plain_dict_container_proof {
                         seen_native = Value::Dict(inner.clone());
                     }
                 }
-
-                assert_eq!(seen_helper, seen_native, "head binding diverged (seed {seed:?})");
-                assert_eq!(helper, native, "slot state diverged (seed {seed:?})");
+                let expect_dict = start.as_map().is_some() && seed.as_ref().is_some_and(|v| v.as_map().is_some());
+                assert_eq!(seen_native.as_map().is_some(), expect_dict, "head binding diverged (seed {seed:?})");
+                if let Value::Dict(m) = &native {
+                    assert!(m.contains_key("k"), "missing key should be populated with Null");
+                } else {
+                    assert_eq!(native, Value::Null);
+                }
             }
         }
     }

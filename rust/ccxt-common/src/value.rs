@@ -2923,7 +2923,13 @@ mod nested_slot_insert_tests {
     // inner, a wrong-kind inner and a map inner.
     use super::*;
     use super::set_value as boxed_write;
-    use crate::runtime::get_value_mut as boxed_hop;
+
+    fn boxed_hop<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
+        match (obj, key) {
+            (Value::Dict(m), Value::Str(k)) => Arc::make_mut(m).entry(k.to_string()).or_insert(Value::Null),
+            (other, _) => other,
+        }
+    }
 
     fn slot(inner: Option<Value>) -> Dict {
         let mut m = HashMap::new();

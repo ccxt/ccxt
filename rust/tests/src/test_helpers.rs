@@ -772,6 +772,19 @@ pub fn get_array_length(v: &Value) -> Value {
 pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
     key.with_key(|k| ccxt::value::KeyRead::read(obj, k))
 }
+/// Test-only mutable hop into a boxed `Value` container.
+pub fn get_value_mut<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
+    match (obj, key) {
+        (Value::Dict(m), Value::Str(k)) => std::sync::Arc::make_mut(m).entry(k.to_string()).or_insert(Value::Null),
+        (Value::Arr(a), Value::Int(i)) => {
+            let idx = *i as usize;
+            let a = std::sync::Arc::make_mut(a);
+            while a.len() <= idx { a.push(Value::Null); }
+            &mut a[idx]
+        }
+        (other, _) => other,
+    }
+}
 /// Test-only element assignment target (`Value`, `Dict`, `Option<Dict>`, `List`).
 pub trait TestAddTarget { fn add_element(&mut self, key: &Value, val: Value); }
 impl TestAddTarget for Value {
