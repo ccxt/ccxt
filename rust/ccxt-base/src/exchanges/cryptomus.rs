@@ -337,70 +337,6 @@ impl crate::exchange::DerivedExchange for Cryptomus {
 
     None
 }
-    fn parse_currency(&mut self, rawCurrency: impl Into<crate::Value>) -> Option<crate::value::Dict> {
-        let rawCurrency: Value = rawCurrency.into();
-        // currency here is array of networks
-        let mut id: Option<String> = None; // all entries have same id, as they were grouped by
-        let mut code: Option<String> = None;
-        let mut networks: indexmap::IndexMap<String, Value> = ({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (rawCurrency.len() as i64) } {
-            let mut networkEntry: Option<crate::value::Dict> = self.safe_dict_o(&rawCurrency, Value::Int(i));
-            // set ID on first loop
-            if (id.is_none()) {
-                id = self.safe_string_k_opt(&networkEntry, "currency_code", &[]);
-                code = self.safe_currency_code(id.as_deref(), None);
-            }
-            let networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "network_code", &[]);
-            let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
-            if (networkCode.is_some()) {
-                networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("network".to_string(), Value::from(networkCode.as_deref()));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "min_withdraw", &[]));
-        m.insert("max".to_string(), self.safe_number_k(&networkEntry, "max_withdraw", &[]));
-    m
-}));
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "min_deposit", &[]));
-        m.insert("max".to_string(), self.safe_number_k(&networkEntry, "max_deposit", &[]));
-    m
-}));
-    m
-}));
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), self.safe_bool_k(&networkEntry, "can_deposit", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(&networkEntry, "can_withdraw", &[]));
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("precision".to_string(), Value::Null);
-        m.insert("info".to_string(), networkEntry.map_or(Value::Null, Value::Dict));
-    m
-}));
-            }
-        }
-        }
-        return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("networks".to_string(), Value::Map(networks));
-        m.insert("info".to_string(), rawCurrency);
-    m
-})));
-
-    None
-}
     fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> {
         let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
         let method = get_arg(optional_args, 1, Value::Str("GET".into()));
@@ -492,7 +428,6 @@ impl crate::exchange_generated::ExchangeBase for Cryptomus {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_fee_tiers" => crate::Value::Dict(self.parse_fee_tiers(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1031,12 +966,78 @@ impl Cryptomus {
         //
         let mut coins: Option<crate::value::List> = self.safe_list_k_o(&response, "result");
         let groupedById: crate::value::Dict = self.group_by(coins.map_or(Value::Null, Value::Arr), Value::Str("currency_code".into()), &[]);
-        let groupedArray: crate::value::List = crate::value::List::new(groupedById.values().cloned().collect());
-        return self.parse_currencies(&groupedArray);
+        let mut keys: Vec<Value> = Value::Array(groupedById.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut result: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_1: bool = true;
+            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (keys.len() as i64) } {
+            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let chains: Value = crate::value::KeyRead::read(&&groupedById, &Value::from(key));
+            let id: Option<String> = self.safe_string_k_opt(self.safe_dict(&chains, Value::Int(0), &[]), "currency_code", &[]); // all entries have same id, as they were grouped by
+            let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
+            let mut networks: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            {
+                                let mut j: i64 = 0;
+                let mut __for_first_0: bool = true;
+                while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
+                let mut networkEntry: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+                let networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "network_code", &[]);
+                let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
+                if (networkCode.is_some()) {
+                    networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("network".to_string(), Value::from(networkCode.as_deref()));
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "min_withdraw", &[]));
+        m.insert("max".to_string(), self.safe_number_k(&networkEntry, "max_withdraw", &[]));
+    m
+}));
+        m.insert("deposit".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "min_deposit", &[]));
+        m.insert("max".to_string(), self.safe_number_k(&networkEntry, "max_deposit", &[]));
+    m
+}));
+    m
+}));
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), self.safe_bool_k(&networkEntry, "can_deposit", &[]));
+        m.insert("withdraw".to_string(), self.safe_bool_k(&networkEntry, "can_withdraw", &[]));
+        m.insert("fee".to_string(), Value::Null);
+        m.insert("precision".to_string(), Value::Null);
+        m.insert("info".to_string(), networkEntry.map_or(Value::Null, Value::Dict));
+    m
+}));
+                }
+            }
+            }
+            if (code.is_some()) {
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(self.safe_currency_structure(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
+        m.insert("code".to_string(), Value::from(code.as_deref()));
+        m.insert("networks".to_string(), Value::Map(networks));
+        m.insert("info".to_string(), chains);
+    m
+}))));
+            }
+        }
+        }
+        return Value::Map(result);
         Value::Null
         }).await?))
     }
-
 
 /*
  * @method
@@ -1248,8 +1249,8 @@ impl Cryptomus {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_1: bool = true;
-            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (balance.len() as i64) } {
+            let mut __for_first_2: bool = true;
+            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (balance.len() as i64) } {
             let balanceEntry: crate::value::Dict = self.safe_dict_t(&balance, Value::Int(i));
             let currencyId: Option<String> = self.safe_string_k_opt(&balanceEntry, "ticker", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -1479,8 +1480,8 @@ impl Cryptomus {
         let mut orders: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_2: bool = true;
-            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (result.len() as i64) } {
+            let mut __for_first_3: bool = true;
+            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (result.len() as i64) } {
             orders.push(<Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.safe_dict(&result, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1659,8 +1660,8 @@ impl Cryptomus {
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_3: bool = true;
-            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (symbols.len() as i64) } {
+            let mut __for_first_4: bool = true;
+            while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (symbols.len() as i64) } {
             let symbol: Option<String> = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1688,8 +1689,8 @@ impl Cryptomus {
         let mut makerFees: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_4: bool = true;
-            while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (feeTiers.len() as i64) } {
+            let mut __for_first_5: bool = true;
+            while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (feeTiers.len() as i64) } {
             let tier: crate::value::Dict = self.safe_dict_t(feeTiers, Value::Int(i));
             let turnover: Option<f64> = self.safe_number_k(&tier, "from_turnover", &[]).as_f64();
             let mut taker: Option<String> = self.safe_string_k_opt(&tier, "taker_percent", &[]);

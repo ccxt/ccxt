@@ -477,8 +477,8 @@ impl crate::exchange::DerivedExchange for Lbank {
             let currencies: Vec<Value> = Value::Array(free.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_3: bool = true;
-                while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (currencies.len() as i64) } {
+                let mut __for_first_4: bool = true;
+                while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (currencies.len() as i64) } {
                 let currencyId: Option<&str> = currencies.get(i as usize).and_then(Value::as_str);
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                 let mut account: crate::value::Dict = self.account();
@@ -496,8 +496,8 @@ impl crate::exchange::DerivedExchange for Lbank {
         if (balances.is_some()) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_4: bool = true;
-                while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (balances.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+                let mut __for_first_5: bool = true;
+                while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (balances.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                 let item: crate::value::Dict = self.safe_dict_t(&balances, Value::Int(i));
                 let currencyId: Option<String> = self.safe_string_k_opt(&item, "asset", &[]);
                 let codeInner: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -563,93 +563,6 @@ impl crate::exchange::DerivedExchange for Lbank {
         m.insert("interval".to_string(), intervalString.map(Value::from).unwrap_or(Value::Null));
     m
 }));
-
-    None
-}
-    fn parse_currency(&mut self, rawCurrency: impl Into<crate::Value>) -> Option<crate::value::Dict> {
-        let rawCurrency: Value = rawCurrency.into();
-        let id: Option<String> = self.safe_string_k_opt(self.safe_dict(&rawCurrency, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), "assetCode", &[]); // first member is guaranteed
-        let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
-        let mut networks: indexmap::IndexMap<String, Value> = ({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (rawCurrency.len() as i64) } {
-            let mut networkEntry: Option<crate::value::Dict> = self.safe_dict_o(&rawCurrency, Value::Int(j));
-            let mut networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "chain", &[]);
-            if (networkId.is_none()) {
-                networkId = self.safe_string_k_opt(&networkEntry, "assetCode", &[]); // use type as fallback if networkId is not present
-            }
-            let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
-            if (networkCode.is_some()) {
-                networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("network".to_string(), Value::from(networkCode.as_deref()));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "min", &[]));
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "minTransfer", &[]));
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), Value::Null);
-        m.insert("withdraw".to_string(), self.safe_bool_k(&networkEntry, "canWithDraw", &[]));
-        m.insert("fee".to_string(), self.safe_number_k(&networkEntry, "fee", &[]));
-        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&networkEntry, "transferAmtScale", &[])]), &[]));
-        m.insert("info".to_string(), networkEntry.map_or(Value::Null, Value::Dict));
-    m
-}));
-            }
-        }
-        }
-        return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("precision".to_string(), Value::Null);
-        m.insert("type".to_string(), Value::Null);
-        m.insert("name".to_string(), Value::Null);
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), Value::Null);
-        m.insert("withdraw".to_string(), Value::Null);
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("networks".to_string(), Value::Map(networks));
-        m.insert("info".to_string(), rawCurrency);
-    m
-})));
 
     None
 }
@@ -774,8 +687,8 @@ impl crate::exchange::DerivedExchange for Lbank {
         let networkList: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(fee, "networkList"));
         {
                         let mut j: i64 = 0;
-            let mut __for_first_10: bool = true;
-            while { if !__for_first_10 { j += 1; } __for_first_10 = false; j < (networkList.len() as i64) } {
+            let mut __for_first_11: bool = true;
+            while { if !__for_first_11 { j += 1; } __for_first_11 = false; j < (networkList.len() as i64) } {
             let networkEntry: crate::value::Dict = networkList.get(j as usize).cloned().unwrap_or_default();
             let networkCode: Option<String> = self.network_id_to_code(self.safe_string_k(&networkEntry, "name", &[]).as_str(), code.as_deref());
             let withdrawFee: Option<f64> = self.safe_number_k(&networkEntry, "withdrawFee", &[]).as_f64();
@@ -977,7 +890,6 @@ impl crate::exchange_generated::ExchangeBase for Lbank {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1768,12 +1680,107 @@ impl Lbank {
         //
         let currenciesData: crate::value::List = self.safe_list_k_t(&response, "data");
         let grouped: crate::value::Dict = self.group_by(Value::Arr(currenciesData), Value::Str("assetCode".into()), &[]);
-        let mut values: crate::value::List = crate::value::List::new(grouped.values().cloned().collect());
-        return self.parse_currencies(&values);
+        let mut keys: Vec<Value> = Value::Array(grouped.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut result: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_1: bool = true;
+            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (keys.len() as i64) } {
+            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let chains: Value = crate::value::KeyRead::read(&&grouped, &Value::from(key));
+            let id: Option<String> = self.safe_string_k_opt(self.safe_dict(&chains, Value::Int(0), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]), "assetCode", &[]); // first member is guaranteed
+            let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
+            let mut networks: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            {
+                                let mut j: i64 = 0;
+                let mut __for_first_0: bool = true;
+                while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
+                let mut networkEntry: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+                let mut networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "chain", &[]);
+                if (networkId.is_none()) {
+                    networkId = self.safe_string_k_opt(&networkEntry, "assetCode", &[]); // use type as fallback if networkId is not present
+                }
+                let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
+                if (networkCode.is_some()) {
+                    networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("network".to_string(), Value::from(networkCode.as_deref()));
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "min", &[]));
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+        m.insert("deposit".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&networkEntry, "minTransfer", &[]));
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), Value::Null);
+        m.insert("withdraw".to_string(), self.safe_bool_k(&networkEntry, "canWithDraw", &[]));
+        m.insert("fee".to_string(), self.safe_number_k(&networkEntry, "fee", &[]));
+        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&networkEntry, "transferAmtScale", &[])]), &[]));
+        m.insert("info".to_string(), networkEntry.map_or(Value::Null, Value::Dict));
+    m
+}));
+                }
+            }
+            }
+            if (code.is_some()) {
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(self.safe_currency_structure(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
+        m.insert("code".to_string(), Value::from(code.as_deref()));
+        m.insert("precision".to_string(), Value::Null);
+        m.insert("type".to_string(), Value::Null);
+        m.insert("name".to_string(), Value::Null);
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), Value::Null);
+        m.insert("withdraw".to_string(), Value::Null);
+        m.insert("fee".to_string(), Value::Null);
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), Value::Null);
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+        m.insert("deposit".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), Value::Null);
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+        m.insert("networks".to_string(), Value::Map(networks));
+        m.insert("info".to_string(), chains);
+    m
+}))));
+            }
+        }
+        }
+        return Value::Map(result);
         Value::Null
         }).await?))
     }
-
 
 /*
  * @method
@@ -1825,8 +1832,8 @@ impl Lbank {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_1: bool = true;
-            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (data.len() as i64) } {
+            let mut __for_first_2: bool = true;
+            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (data.len() as i64) } {
             let market: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let marketId: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
             let parts: Vec<Value> = Value::Array(if let Some(__s) = marketId.as_deref() { __s.split("_").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
@@ -1950,8 +1957,8 @@ impl Lbank {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_2: bool = true;
-            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (data.len() as i64) } {
+            let mut __for_first_3: bool = true;
+            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (data.len() as i64) } {
             let market: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let marketId: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
             let baseId: Option<String> = self.safe_string_k_opt(&market, "baseCurrency", &[]);
@@ -2684,8 +2691,8 @@ impl Lbank {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_5: bool = true;
-            while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (fees.len() as i64) } {
+            let mut __for_first_6: bool = true;
+            while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (fees.len() as i64) } {
             let __ws_arg_12 = self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -3827,8 +3834,8 @@ impl Lbank {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (result.len() as i64) } {
+            let mut __for_first_8: bool = true;
+            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (result.len() as i64) } {
             let entry: crate::value::Dict = result.get(i as usize).cloned().unwrap_or_default();
             let code: Option<String> = self.safe_currency_code(self.safe_string_k(&entry, "coin", &[]).as_str(), None);
             let networkList: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&entry, "networkList"));
@@ -3840,8 +3847,8 @@ impl Lbank {
             }
             {
                                 let mut j: i64 = 0;
-                let mut __for_first_6: bool = true;
-                while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < (networkList.len() as i64) } {
+                let mut __for_first_7: bool = true;
+                while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < (networkList.len() as i64) } {
                 let networkEntry: crate::value::Dict = networkList.get(j as usize).cloned().unwrap_or_default();
                 let fee: Option<f64> = self.safe_number_k(&networkEntry, "withdrawFee", &[]).as_f64();
                 if (fee.is_some()) {
@@ -3927,8 +3934,8 @@ impl Lbank {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_8: bool = true;
-            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (result.len() as i64) } {
+            let mut __for_first_9: bool = true;
+            while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (result.len() as i64) } {
             let item: crate::value::Dict = result.get(i as usize).cloned().unwrap_or_default();
             let canWithdraw: Option<String> = self.safe_string_k_opt(&item, "canWithDraw", &[]);
             if (canWithdraw.as_deref() == Some("true")) {
@@ -4121,8 +4128,8 @@ impl Lbank {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_9: bool = true;
-            while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (response.len() as i64) } {
+            let mut __for_first_10: bool = true;
+            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (response.len() as i64) } {
             let fee: crate::value::Dict = response.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
             let canWithdraw: bool = self.safe_bool_k_opt(&fee, "canWithDraw", &[Value::Bool(false)]).unwrap_or(false);
             if canWithdraw {
@@ -4215,8 +4222,8 @@ impl Lbank {
         let mut pem: String = "-----BEGIN PRIVATE KEY-----\n".to_string(); // eslint-disable-line
         {
                         let mut i: i64 = 0;
-            let mut __for_first_11: bool = true;
-            while { if !__for_first_11 { i += 1; } __for_first_11 = false; matches!(fullLines, Some(__b) if (i as f64) <= (__b as f64)) } {
+            let mut __for_first_12: bool = true;
+            while { if !__for_first_12 { i += 1; } __for_first_12 = false; matches!(fullLines, Some(__b) if (i as f64) <= (__b as f64)) } {
             let start: i64 = (i * 64);
             let end: i64 = (start + 64);
             pem.push_str(&format!("{}{}", (match (&(secret), start, Some(end)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,

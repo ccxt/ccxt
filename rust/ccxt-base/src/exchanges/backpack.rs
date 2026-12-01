@@ -1147,8 +1147,7 @@ impl crate::exchange::DerivedExchange for Backpack {
         if (apiUrl.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " sign() has no API URL for this endpoint")));
         }
-        let requestParams: Value = (if (matches!(&params, Value::Arr(_))) { params } else { self.omit(&params, &["stock", "defaultStock", "rfq", "callerMethodName"], &[]) });
-        let sortedParams: Value = (if (matches!(&requestParams, Value::Arr(_))) { requestParams } else { self.keysort(requestParams.clone(), &[]) });
+        let sortedParams: Value = (if (matches!(&params, Value::Arr(_))) { params } else { self.keysort(self.omit(&params, &["stock", "defaultStock", "rfq", "callerMethodName"], &[]), &[]) });
         let mut headersSigned: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1163,7 +1162,8 @@ impl crate::exchange::DerivedExchange for Backpack {
             let mut instruction: String = self.safe_string(&optionPathInstructions, &method, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut payload: Option<String> = Some("".to_string());
             if (path == "api/v1/orders") && (method.as_str() == Some("POST")) {
-                payload = self.generate_batch_payload(sortedParams.clone(), ts.as_deref().unwrap_or_default(), recvWindow.as_str(), instruction.as_str());
+                let batchParams: Value = (if (matches!(&sortedParams, Value::Arr(_))) { sortedParams.clone() } else { Value::from(vec![]) });
+                payload = self.generate_batch_payload(batchParams, ts.as_deref().unwrap_or_default(), recvWindow.as_str(), instruction.as_str());
             }  else {
                 let mut queryString: String = self.urlencode(&sortedParams, &[]);
                 if ((queryString.chars().count() as i64)) > 0 {

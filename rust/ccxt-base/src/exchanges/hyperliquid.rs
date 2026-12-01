@@ -2010,11 +2010,12 @@ impl Hyperliquid {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let fetchDexes: Value = self.public_post_info(&[&Value::Map({
+        let fetchDexesResponse: Value = self.public_post_info(&[&Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("perpDexs".into()));
             m
         })]).await;
+        let fetchDexes: crate::value::List = Self::info_list(fetchDexesResponse);
         //
         //     [
         //         null,
@@ -2037,7 +2038,7 @@ impl Hyperliquid {
             let m = indexmap::IndexMap::new();
             m
         });
-        let dexesCount: i64 = Value::Int(fetchDexes.len() as i64).as_i64().unwrap_or_default();
+        let dexesCount: i64 = fetchDexes.len() as i64;
         {
                         let mut i: i64 = 1;
             let mut __for_first_3: bool = true;
@@ -2060,7 +2061,7 @@ impl Hyperliquid {
                 fetchDexesList = dexesProvided;
             }
         }  else {
-            let fetchDexesLength: i64 = Value::Int(fetchDexes.len() as i64).as_i64().unwrap_or_default();
+            let fetchDexesLength: i64 = fetchDexes.len() as i64;
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
             // python transpiler collapses every for-loop bound to an exclusive

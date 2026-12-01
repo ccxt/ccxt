@@ -1018,8 +1018,8 @@ impl Gate {
     }
 
     /// Auto-generated wrapper for the `privateFuturesGetSettleAccounts` implicit endpoint.
-    pub async fn private_futures_get_settle_accounts(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("private_futures_get_settle_accounts".into()), optional_args).await
+    pub async fn private_futures_get_settle_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_futures_get_settle_accounts", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateFuturesGetSettleAccountBook` implicit endpoint.
@@ -1288,8 +1288,8 @@ impl Gate {
     }
 
     /// Auto-generated wrapper for the `privateDeliveryGetSettleAccounts` implicit endpoint.
-    pub async fn private_delivery_get_settle_accounts(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("private_delivery_get_settle_accounts".into()), optional_args).await
+    pub async fn private_delivery_get_settle_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_delivery_get_settle_accounts", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeliveryGetSettleAccountBook` implicit endpoint.
@@ -1398,8 +1398,8 @@ impl Gate {
     }
 
     /// Auto-generated wrapper for the `privateOptionsGetAccounts` implicit endpoint.
-    pub async fn private_options_get_accounts(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("private_options_get_accounts".into()), optional_args).await
+    pub async fn private_options_get_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_options_get_accounts", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateOptionsGetAccountBook` implicit endpoint.

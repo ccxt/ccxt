@@ -814,84 +814,6 @@ impl crate::exchange::DerivedExchange for Blofin {
 
     None
 }
-    fn parse_currency(&mut self, chains: impl Into<crate::Value>) -> Option<crate::value::Dict> {
-        let chains: Value = chains.into();
-        let firstChain: crate::value::Dict = self.safe_dict_t(&chains, Value::Int(0));
-        let currencyId: Option<String> = self.safe_string_k_opt(&firstChain, "currency", &[]);
-        let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-        let mut networks: indexmap::IndexMap<String, Value> = ({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        let chainsLength: f64 = ((chains.len() as i64) as f64);
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_4: bool = true;
-            while { if !__for_first_4 { i += 1; } __for_first_4 = false; (i as f64) < chainsLength } {
-            let mut chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(i));
-            let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
-            let networkCode: Value = self.chain_id_to_network_code(networkId.as_deref()).map(Value::from).unwrap_or(Value::Null);
-            if (networkCode == Value::Null) {
-                continue;
-            }
-            networks.insert(crate::runtime::stringify_param(&networkCode), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("network".to_string(), networkCode);
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), Value::Bool(self.safe_integer_k(&chain, "isDepositAvailable", &[]).as_f64() == Some(1.0)));
-        m.insert("withdraw".to_string(), Value::Bool(self.safe_integer_k(&chain, "isWithdrawAvailable", &[]).as_f64() == Some(1.0)));
-        m.insert("fee".to_string(), self.safe_number_k(&chain, "withdrawFee", &[]));
-        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&chain, "withdrawPrecision", &[])]), &[]));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&chain, "depositMinAmount", &[]));
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&chain, "withdrawMinAmount", &[]));
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("info".to_string(), chain.map_or(Value::Null, Value::Dict));
-    m
-}));
-        }
-        }
-        return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), chains);
-        m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("name".to_string(), Value::Null);
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), Value::Null);
-        m.insert("withdraw".to_string(), Value::Null);
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("precision".to_string(), Value::Null);
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("type".to_string(), Value::Str("crypto".into()));
-        m.insert("networks".to_string(), Value::Map(networks));
-    m
-})));
-
-    None
-}
     fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //
@@ -1068,8 +990,8 @@ impl crate::exchange::DerivedExchange for Blofin {
         let mut tiers: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_11: bool = true;
-            while { if !__for_first_11 { i += 1; } __for_first_11 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+            let mut __for_first_13: bool = true;
+            while { if !__for_first_13 { i += 1; } __for_first_13 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
             let mut tier: Option<crate::value::Dict> = self.safe_dict_o(&info, Value::Int(i));
             let marketId: Option<String> = self.safe_string_k_opt(&tier, "symbol", &[]);
             tiers.push(Value::Map({
@@ -1087,62 +1009,6 @@ impl crate::exchange::DerivedExchange for Blofin {
         }
         }
         return Some(std::sync::Arc::new(tiers));
-
-    None
-}
-    fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
-        let fee: Value = fee.into();
-        //
-        // a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        //
-        let mut result: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(fee.clone()).as_map().cloned().unwrap_or_default();
-        let chainsLength: f64 = ((fee.len() as i64) as f64);
-        let mut networkFees: indexmap::IndexMap<String, Value> = ({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_5: bool = true;
-            while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < chainsLength } {
-            let chain: crate::value::Dict = self.safe_dict_t(&fee, Value::Int(i));
-            let networkCode: Option<String> = self.chain_id_to_network_code(self.safe_string_k(&chain, "chain", &[]).as_str());
-            if (networkCode.is_none()) {
-                continue;
-            }
-            networkFees.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), self.safe_number_k(&chain, "withdrawFee", &[]));
-        m.insert("percentage".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("percentage".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        }
-        }
-        result.insert("networks".into(), Value::Map(networkFees));
-        if (chainsLength == 1.0) {
-            // a single network means the currency-level fee is unambiguous
-            let networks: crate::value::Dict = self.safe_dict_k_t(&result, "networks");
-            let networkKeys: crate::value::List = crate::value::List::new(networks.keys().cloned().map(Value::from).collect());
-            let onlyNetwork: Option<String> = self.safe_string_opt(&networkKeys, Value::Int(0), &[]);
-            if (onlyNetwork.is_some()) {
-                let networkResolved: indexmap::IndexMap<String, Value> = self.safe_dict(&networks, onlyNetwork.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]).as_map().cloned().unwrap_or_default();
-                result.insert("withdraw".into(), networkResolved.get("withdraw").cloned().unwrap_or(Value::Null));
-            }
-        }
-        return Some(std::sync::Arc::new(result));
 
     None
 }
@@ -1279,9 +1145,7 @@ impl crate::exchange_generated::ExchangeBase for Blofin {
                 "parse_adl_rank" => Value::Dict(self.parse_adl_rank(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_balance_by_type" => self.parse_balance_by_type(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_balance" => self.parse_funding_balance(args.get(0).cloned().unwrap_or(crate::Value::Null)),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ids" => self.parse_ids(args.get(0).cloned().unwrap_or(crate::Value::Null)),
@@ -3936,12 +3800,98 @@ impl Blofin {
         // one row per currency + chain pair, group them per currency
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         let dataByCurrencyId: crate::value::Dict = self.group_by(Value::Arr(data), Value::Str("currency".into()), &[]);
-        let currencies: crate::value::List = crate::value::List::new(dataByCurrencyId.values().cloned().collect());
-        return self.parse_currencies(&currencies);
+        let mut keys: Vec<Value> = Value::Array(dataByCurrencyId.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut result: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_5: bool = true;
+            while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (keys.len() as i64) } {
+            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let chains: Value = crate::value::KeyRead::read(&&dataByCurrencyId, &Value::from(key));
+            let firstChain: crate::value::Dict = self.safe_dict_t(&chains, Value::Int(0));
+            let currencyId: Option<String> = self.safe_string_k_opt(&firstChain, "currency", &[]);
+            let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
+            let mut networks: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            let chainsLength: i64 = chains.len() as i64;
+            {
+                                let mut j: i64 = 0;
+                let mut __for_first_4: bool = true;
+                while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < chainsLength } {
+                let mut chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+                let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
+                let networkCode: Value = self.chain_id_to_network_code(networkId.as_deref()).map(Value::from).unwrap_or(Value::Null);
+                if (networkCode == Value::Null) {
+                    continue;
+                }
+                networks.insert(crate::runtime::stringify_param(&networkCode), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("network".to_string(), networkCode);
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), Value::Bool(self.safe_integer_k(&chain, "isDepositAvailable", &[]).as_f64() == Some(1.0)));
+        m.insert("withdraw".to_string(), Value::Bool(self.safe_integer_k(&chain, "isWithdrawAvailable", &[]).as_f64() == Some(1.0)));
+        m.insert("fee".to_string(), self.safe_number_k(&chain, "withdrawFee", &[]));
+        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&chain, "withdrawPrecision", &[])]), &[]));
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("deposit".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&chain, "depositMinAmount", &[]));
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&chain, "withdrawMinAmount", &[]));
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+        m.insert("info".to_string(), chain.map_or(Value::Null, Value::Dict));
+    m
+}));
+            }
+            }
+            if (code.is_some()) {
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(self.safe_currency_structure(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("info".to_string(), chains);
+        m.insert("code".to_string(), Value::from(code.as_deref()));
+        m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("name".to_string(), Value::Null);
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), Value::Null);
+        m.insert("withdraw".to_string(), Value::Null);
+        m.insert("fee".to_string(), Value::Null);
+        m.insert("precision".to_string(), Value::Null);
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("amount".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), Value::Null);
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+        m.insert("type".to_string(), Value::Str("crypto".into()));
+        m.insert("networks".to_string(), Value::Map(networks));
+    m
+}))));
+            }
+        }
+        }
+        return Value::Map(result);
         Value::Null
         }).await?))
     }
-
 
 /*
  * @method
@@ -4044,11 +3994,76 @@ impl Blofin {
         let response: crate::value::Dict = self.private_get_asset_currencies(&[&params]).await.unwrap_or_default();
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         let dataByCurrencyId: crate::value::Dict = self.group_by(Value::Arr(data), Value::Str("currency".into()), &[]);
-        return self.parse_deposit_withdraw_fees(&dataByCurrencyId, &[Value::from(codes)]);
+        let codesValue: Option<crate::value::List> = self.market_codes(&[Value::from(codes)]);
+        let mut keys: Vec<Value> = Value::Array(dataByCurrencyId.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut depositWithdrawFees: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_7: bool = true;
+            while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (keys.len() as i64) } {
+            let currencyId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
+            let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
+            if (codesValue.is_none()) || (self.in_array(&code, &codesValue)) {
+                let chains: Value = crate::value::KeyRead::read(&&dataByCurrencyId, &Value::from(currencyId));
+                let chainsLength: i64 = chains.len() as i64;
+                let mut networkFees: indexmap::IndexMap<String, Value> = ({
+                    let m = indexmap::IndexMap::new();
+                    m
+                });
+                {
+                                        let mut j: i64 = 0;
+                    let mut __for_first_6: bool = true;
+                    while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < chainsLength } {
+                    let chain: crate::value::Dict = self.safe_dict_t(&chains, Value::Int(j));
+                    let networkCode: Option<String> = self.chain_id_to_network_code(self.safe_string_k(&chain, "chain", &[]).as_str());
+                    if (networkCode.is_none()) {
+                        continue;
+                    }
+                    networkFees.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("fee".to_string(), self.safe_number_k(&chain, "withdrawFee", &[]));
+        m.insert("percentage".to_string(), Value::Bool(false));
+    m
+}));
+        m.insert("deposit".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("fee".to_string(), Value::Null);
+        m.insert("percentage".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+                }
+                }
+                let mut feeResult: indexmap::IndexMap<String, Value> = self.deposit_withdraw_fee(chains).as_map().cloned().unwrap_or_default();
+                feeResult.insert("networks".into(), Value::Map(networkFees));
+                if (chainsLength == 1) {
+                    // a single network means the currency-level fee is unambiguous
+                    let networks: crate::value::Dict = self.safe_dict_k_t(&feeResult, "networks");
+                    let networkKeys: crate::value::List = crate::value::List::new(networks.keys().cloned().map(Value::from).collect());
+                    let onlyNetwork: Option<String> = self.safe_string_opt(&networkKeys, Value::Int(0), &[]);
+                    if (onlyNetwork.is_some()) {
+                        let networkResolved: indexmap::IndexMap<String, Value> = self.safe_dict(&networks, onlyNetwork.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]).as_map().cloned().unwrap_or_default();
+                        feeResult.insert("withdraw".into(), networkResolved.get("withdraw").cloned().unwrap_or(Value::Null));
+                    }
+                }
+                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeResult));
+            }
+        }
+        }
+        return Value::Map(depositWithdrawFees);
         Value::Null
         }).await?))
     }
-
 
 /*
  * @method
@@ -4089,8 +4104,8 @@ impl Blofin {
         let dataLength: f64 = ((data.len() as i64) as f64);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_6: bool = true;
-            while { if !__for_first_6 { i += 1; } __for_first_6 = false; (i as f64) < dataLength } {
+            let mut __for_first_8: bool = true;
+            while { if !__for_first_8 { i += 1; } __for_first_8 = false; (i as f64) < dataLength } {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             if ((Some(depositId.as_str()) == self.safe_string_k(&entry, "depositId", &[]).as_str())) {
                 return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&entry), currency.as_ref()).map_or(Value::Null, Value::Dict);
@@ -4154,8 +4169,8 @@ impl Blofin {
         let dataLength: f64 = ((data.len() as i64) as f64);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { i += 1; } __for_first_7 = false; (i as f64) < dataLength } {
+            let mut __for_first_9: bool = true;
+            while { if !__for_first_9 { i += 1; } __for_first_9 = false; (i as f64) < dataLength } {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let mut matches: bool = false;
             if hasId {
@@ -4437,8 +4452,8 @@ impl Blofin {
             if (tpslIds != Value::Null) {
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_8: bool = true;
-                    while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (tpslIds.len() as i64) } {
+                    let mut __for_first_10: bool = true;
+                    while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (tpslIds.len() as i64) } {
                     request.push(Value::Map({
                         let mut m = indexmap::IndexMap::new();
                             m.insert("tpslId".to_string(), self.safe_string(&tpslIds, Value::Int(i), &[]));
@@ -4450,8 +4465,8 @@ impl Blofin {
             }
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_9: bool = true;
-                while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (ids.len() as i64) } {
+                let mut __for_first_11: bool = true;
+                while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (ids.len() as i64) } {
                 if (trigger == Some(true)) {
                     request.push(Value::Map({
                         let mut m = indexmap::IndexMap::new();
@@ -4472,8 +4487,8 @@ impl Blofin {
         }  else {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_10: bool = true;
-                while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (clientOrderIds.len() as i64) } {
+                let mut __for_first_12: bool = true;
+                while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (clientOrderIds.len() as i64) } {
                 request.push(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("instId".to_string(), Value::from((market).id.as_deref()));

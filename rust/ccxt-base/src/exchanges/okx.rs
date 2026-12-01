@@ -490,8 +490,8 @@ impl crate::exchange::DerivedExchange for Okx {
         let attachAlgoOrds: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&order, "attachAlgoOrds"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_17: bool = true;
-            while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (attachAlgoOrds.len() as i64) } {
+            let mut __for_first_18: bool = true;
+            while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (attachAlgoOrds.len() as i64) } {
             let attached: crate::value::Dict = attachAlgoOrds.get(i as usize).cloned().unwrap_or_default();
             if (stopLossPrice.is_none()) {
                 stopLossPrice = self.safe_number_k(&attached, "slTriggerPx", &[]).as_f64();
@@ -1272,87 +1272,6 @@ impl crate::exchange::DerivedExchange for Okx {
 
     None
 }
-    fn parse_currency(&mut self, currency: impl Into<crate::Value>) -> Option<crate::value::Dict> {
-        let currency: Value = currency.into();
-        // currencies are grouped by chain entries, so there is at least one entry
-        let firstChain: crate::value::Dict = self.safe_dict_t(&currency, Value::Int(0));
-        let currencyId: Option<String> = self.safe_string_k_opt(&firstChain, "ccy", &[]);
-        let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-        let mut networks: indexmap::IndexMap<String, Value> = ({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        let mut type_var: String = "crypto".to_string();
-        let chainsLength: f64 = ((currency.len() as i64) as f64);
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { j += 1; } __for_first_7 = false; (j as f64) < chainsLength } {
-            let mut chain: Option<crate::value::Dict> = self.safe_dict_o(&currency, Value::Int(j));
-            // allow empty string for rare fiat-currencies, e.g. TRY
-            let networkId: String = self.safe_string_k(&chain, "chain", &[Value::Str("".into())]).as_str().unwrap_or("").to_string(); // USDT-BEP20, USDT-Avalance-C, etc
-            if (networkId == "") {
-                // only happens for fiat 'TRY' currency
-                type_var = "fiat".to_string();
-            }
-            let idParts: Value = Value::Array(networkId.split("-").map(Value::from).collect());
-            let parts: crate::value::List = self.array_slice(idParts, Value::Int(1), &[]);
-            let chainPart: String = parts.iter().map(Value::to_string).collect::<Vec<String>>().join("-");
-            let networkCode: Option<String> = self.network_id_to_code(Some(chainPart.as_str()), code.as_deref());
-            if (networkCode.is_some()) {
-                networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::from(networkId));
-        m.insert("network".to_string(), Value::from(networkCode.as_deref()));
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), self.safe_bool_k(&chain, "canDep", &[]));
-        m.insert("withdraw".to_string(), self.safe_bool_k(&chain, "canWd", &[]));
-        m.insert("fee".to_string(), self.safe_number_k(&chain, "fee", &[]));
-        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&chain, "wdTickSz", &[])]), &[]));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.safe_number_k(&chain, "minWd", &[]));
-        m.insert("max".to_string(), self.safe_number_k(&chain, "maxWd", &[]));
-    m
-}));
-    m
-}));
-        m.insert("info".to_string(), chain.map_or(Value::Null, Value::Dict));
-    m
-}));
-            }
-        }
-        }
-        return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), currency);
-        m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("name".to_string(), self.safe_string_k(&firstChain, "name", &[]));
-        m.insert("active".to_string(), Value::Null);
-        m.insert("deposit".to_string(), Value::Null);
-        m.insert("withdraw".to_string(), Value::Null);
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("precision".to_string(), Value::Null);
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("type".to_string(), Value::from(type_var));
-        m.insert("networks".to_string(), Value::Map(networks));
-    m
-})));
-
-    None
-}
     fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let interest: Value = interest.into();
         //
@@ -1803,8 +1722,8 @@ impl crate::exchange::DerivedExchange for Okx {
         let mut tiers: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_28: bool = true;
-            while { if !__for_first_28 { i += 1; } __for_first_28 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+            let mut __for_first_29: bool = true;
+            while { if !__for_first_29 { i += 1; } __for_first_29 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
             let mut tier: Option<crate::value::Dict> = self.safe_dict_o(&info, Value::Int(i));
             let marketId: Option<String> = self.safe_string_k_opt(&tier, "instId", &[]);
             tiers.push(Value::Map({
@@ -1935,8 +1854,8 @@ impl crate::exchange::DerivedExchange for Okx {
                     let mut taggedOrders: Vec<Value> = Vec::new();
                     {
                                                 let mut i: i64 = 0;
-                        let mut __for_first_21: bool = true;
-                        while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (params.len() as i64) } {
+                        let mut __for_first_22: bool = true;
+                        while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (params.len() as i64) } {
                         let entry: Value = params.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                         let clientOrderId: Option<String> = self.safe_string_k_opt(&entry, "clOrdId", &[]);
                         if (clientOrderId.is_none()) {
@@ -2121,7 +2040,6 @@ impl crate::exchange_generated::ExchangeBase for Okx {
                 "parse_borrow_rate" => self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_borrow_rate_histories" => crate::Value::Dict(self.parse_borrow_rate_histories(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64))),
                 "parse_conversion" => self.parse_conversion(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
-                "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_deposit_withdraw_fees" => self.parse_deposit_withdraw_fees(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
                 "parse_funding_balance" => self.parse_funding_balance(args.get(0).cloned().unwrap_or(crate::Value::Null)),
@@ -6115,12 +6033,100 @@ impl Okx {
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         let dataByCurrencyId: crate::value::Dict = self.group_by(Value::Arr(data), Value::Str("ccy".into()), &[]);
-        let currencies: crate::value::List = crate::value::List::new(dataByCurrencyId.values().cloned().collect());
-        return self.parse_currencies(&currencies);
+        let mut keys: Vec<Value> = Value::Array(dataByCurrencyId.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+        let mut result: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_8: bool = true;
+            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (keys.len() as i64) } {
+            let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let chains: Value = crate::value::KeyRead::read(&&dataByCurrencyId, &Value::from(key));
+            let firstChain: crate::value::Dict = self.safe_dict_t(&chains, Value::Int(0));
+            let currencyId: Option<String> = self.safe_string_k_opt(&firstChain, "ccy", &[]);
+            let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
+            let mut networks: indexmap::IndexMap<String, Value> = ({
+                let m = indexmap::IndexMap::new();
+                m
+            });
+            let mut currencyType: String = "crypto".to_string();
+            let chainsLength: i64 = chains.len() as i64;
+            {
+                                let mut j: i64 = 0;
+                let mut __for_first_7: bool = true;
+                while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < chainsLength } {
+                let mut chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+                // allow empty string for rare fiat-currencies, e.g. TRY
+                let networkId: String = self.safe_string_k(&chain, "chain", &[Value::Str("".into())]).as_str().unwrap_or("").to_string(); // USDT-BEP20, USDT-Avalance-C, etc
+                if (networkId == "") {
+                    // only happens for fiat 'TRY' currency
+                    currencyType = "fiat".to_string();
+                }
+                let idParts: Value = Value::Array(networkId.split("-").map(Value::from).collect());
+                let parts: crate::value::List = self.array_slice(idParts, Value::Int(1), &[]);
+                let chainPart: String = parts.iter().map(Value::to_string).collect::<Vec<String>>().join("-");
+                let networkCode: Option<String> = self.network_id_to_code(Some(chainPart.as_str()), code.as_deref());
+                if (networkCode.is_some()) {
+                    networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("id".to_string(), Value::from(networkId));
+        m.insert("network".to_string(), Value::from(networkCode.as_deref()));
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), self.safe_bool_k(&chain, "canDep", &[]));
+        m.insert("withdraw".to_string(), self.safe_bool_k(&chain, "canWd", &[]));
+        m.insert("fee".to_string(), self.safe_number_k(&chain, "fee", &[]));
+        m.insert("precision".to_string(), self.parse_number(self.parse_precision(&[self.safe_string_k(&chain, "wdTickSz", &[])]), &[]));
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("withdraw".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), self.safe_number_k(&chain, "minWd", &[]));
+        m.insert("max".to_string(), self.safe_number_k(&chain, "maxWd", &[]));
+    m
+}));
+    m
+}));
+        m.insert("info".to_string(), chain.map_or(Value::Null, Value::Dict));
+    m
+}));
+                }
+            }
+            }
+            if (code.is_some()) {
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(self.safe_currency_structure(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("info".to_string(), chains);
+        m.insert("code".to_string(), Value::from(code.as_deref()));
+        m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
+        m.insert("name".to_string(), self.safe_string_k(&firstChain, "name", &[]));
+        m.insert("active".to_string(), Value::Null);
+        m.insert("deposit".to_string(), Value::Null);
+        m.insert("withdraw".to_string(), Value::Null);
+        m.insert("fee".to_string(), Value::Null);
+        m.insert("precision".to_string(), Value::Null);
+        m.insert("limits".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("amount".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("min".to_string(), Value::Null);
+        m.insert("max".to_string(), Value::Null);
+    m
+}));
+    m
+}));
+        m.insert("type".to_string(), Value::from(currencyType));
+        m.insert("networks".to_string(), Value::Map(networks));
+    m
+}))));
+            }
+        }
+        }
+        return Value::Map(result);
         Value::Null
         }).await?))
     }
-
 
 /*
  * @method
@@ -6782,8 +6788,8 @@ impl Okx {
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_8: bool = true;
-            while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (data.len() as i64) } {
+            let mut __for_first_9: bool = true;
+            while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (data.len() as i64) } {
             let rate: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let timestamp: Option<i64> = self.safe_integer_k(&rate, "fundingTime", &[]).as_i64();
             rates.push(Value::Map({
@@ -6826,8 +6832,8 @@ impl Okx {
         let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&first, "details"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_9: bool = true;
-            while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (details.len() as i64) } {
+            let mut __for_first_10: bool = true;
+            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (details.len() as i64) } {
             let balance: crate::value::Dict = details.get(i as usize).cloned().unwrap_or_default();
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "ccy", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -6863,8 +6869,8 @@ impl Okx {
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "data"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_10: bool = true;
-            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (data.len() as i64) } {
+            let mut __for_first_11: bool = true;
+            while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (data.len() as i64) } {
             let balance: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "ccy", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -7526,8 +7532,8 @@ impl Okx {
         let mut ordersRequests: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_11: bool = true;
-            while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (orders.len() as i64) } {
+            let mut __for_first_12: bool = true;
+            while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (orders.len() as i64) } {
             let rawOrder: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             let type_var: String = self.safe_string_k(&rawOrder, "type", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -7790,8 +7796,8 @@ impl Okx {
         let mut ordersRequests: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_12: bool = true;
-            while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (orders.len() as i64) } {
+            let mut __for_first_13: bool = true;
+            while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (orders.len() as i64) } {
             let rawOrder: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let symbol: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             if (symbol.is_none()) {
@@ -7967,8 +7973,8 @@ impl Okx {
             if (algoIds != Value::Null) {
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_13: bool = true;
-                    while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (algoIds.len() as i64) } {
+                    let mut __for_first_14: bool = true;
+                    while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (algoIds.len() as i64) } {
                     request.push(Value::Map({
                         let mut m = indexmap::IndexMap::new();
                             m.insert("algoId".to_string(), self.safe_string(&algoIds, Value::Int(i), &[]));
@@ -7981,8 +7987,8 @@ impl Okx {
             if (orderIds != Value::Null) {
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_14: bool = true;
-                    while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (orderIds.len() as i64) } {
+                    let mut __for_first_15: bool = true;
+                    while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (orderIds.len() as i64) } {
                     if trailing || isTrigger {
                         request.push(Value::Map({
                             let mut m = indexmap::IndexMap::new();
@@ -8004,8 +8010,8 @@ impl Okx {
         }  else {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_15: bool = true;
-                while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (clientOrderIds.len() as i64) } {
+                let mut __for_first_16: bool = true;
+                while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (clientOrderIds.len() as i64) } {
                 if trailing || isTrigger {
                     request.push(Value::Map({
                         let mut m = indexmap::IndexMap::new();
@@ -8103,8 +8109,8 @@ impl Okx {
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_16: bool = true;
-            while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (orders.len() as i64) } {
+            let mut __for_first_17: bool = true;
+            while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (orders.len() as i64) } {
             let order: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let id: Option<String> = self.safe_string_k_opt(&order, "id", &[]);
             let clientOrderId: Option<String> = self.safe_string2_opt(&order, Value::Str("clOrdId".into()), Value::Str("clientOrderId".into()), &[]);
@@ -9848,8 +9854,8 @@ impl Okx {
         let mut shortLeverage: Option<i64> = None;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_18: bool = true;
-            while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (data.len() as i64) } {
+            let mut __for_first_19: bool = true;
+            while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (data.len() as i64) } {
             let entry: crate::value::Dict = self.safe_dict_t(&data, Value::Int(i));
             rowMarginMode = self.safe_string_lower_k_opt(&entry, "mgnMode", &[]);
             marketId = self.safe_string_k_opt(&entry, "instId", &[]);
@@ -10001,8 +10007,8 @@ impl Okx {
             let mut marketIds: Vec<Value> = Vec::new();
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_19: bool = true;
-                while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (symbols.len() as i64) } {
+                let mut __for_first_20: bool = true;
+                while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (symbols.len() as i64) } {
                 let entry: Option<String> = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 let mut market: crate::types::Market = (match self.market(entry.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -10074,8 +10080,8 @@ impl Okx {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_20: bool = true;
-            while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (positions.len() as i64) } {
+            let mut __for_first_21: bool = true;
+            while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (positions.len() as i64) } {
             let parsedPosition: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_position(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(self.safe_dict(&positions, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -10460,8 +10466,8 @@ impl Okx {
         if (symbolsNormalized.is_some()) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_22: bool = true;
-                while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+                let mut __for_first_23: bool = true;
+                while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                 let mut market: crate::types::Market = (match self.market((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let marketInfo: crate::value::Dict = self.safe_dict_k_t(&market, "info");
                 let ruleType: Option<String> = self.safe_string_k_opt(&marketInfo, "ruleType", &[]);
@@ -10595,8 +10601,8 @@ impl Okx {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_23: bool = true;
-            while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (data.len() as i64) } {
+            let mut __for_first_24: bool = true;
+            while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < (data.len() as i64) } {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "ts", &[]).as_i64();
             let instId: Option<String> = self.safe_string_k_opt(&entry, "instId", &[]);
@@ -10722,8 +10728,8 @@ impl Okx {
                 let mut accountIds: Vec<Value> = Vec::new();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_24: bool = true;
-                    while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < length } {
+                    let mut __for_first_25: bool = true;
+                    while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < length } {
                     accountIds.push(self.safe_string(self.safe_dict(&accounts, Value::Int(i), &[]), Value::Str("id".into()), &[Value::Str("".into())]));
                 }
                 }
@@ -10883,8 +10889,8 @@ impl Okx {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_25: bool = true;
-            while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (data.len() as i64) } {
+            let mut __for_first_26: bool = true;
+            while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < (data.len() as i64) } {
             let rate: crate::value::Dict = self.parse_borrow_rate(data.get(i as usize).cloned().unwrap_or(Value::Null), None).into_dict();
             let code: Option<String> = self.safe_string_k_opt(&rate, "currency", &[]);
             if (code.is_some()) {
@@ -10967,8 +10973,8 @@ impl Okx {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_26: bool = true;
-            while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < (response.len() as i64) } {
+            let mut __for_first_27: bool = true;
+            while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (response.len() as i64) } {
             let mut item: Option<crate::value::Dict> = self.safe_dict_o(response, Value::Int(i));
             let mut code: Option<String> = self.safe_currency_code(self.safe_string_k(&item, "ccy", &[]).as_str(), None);
             if (code.is_some()) && ((codes == Value::Null) || self.in_array(&code, &codes)) {
@@ -10986,8 +10992,8 @@ impl Okx {
         let mut keys: Vec<Value> = Value::Array(borrowRateHistories.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_27: bool = true;
-            while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (keys.len() as i64) } {
+            let mut __for_first_28: bool = true;
+            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (keys.len() as i64) } {
             let code: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             { let __be_tmp = Value::Arr(self.filter_by_currency_since_limit(borrowRateHistories.get(code.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null), code.as_deref(), since, limit, &[])); borrowRateHistories.insert(code.as_deref().unwrap_or("null").to_string(), __be_tmp); }
         }
@@ -11724,8 +11730,8 @@ impl Okx {
             let mut instrumentInterests: Vec<Value> = Vec::new();
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_29: bool = true;
-                while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (instrumentData.len() as i64) } {
+                let mut __for_first_30: bool = true;
+                while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (instrumentData.len() as i64) } {
                 instrumentInterests.push(Value::Dict(self.parse_open_interest_row(self.safe_list(&instrumentData, Value::Int(i), &[Value::from(vec![])]), market.as_ref())));
             }
             }
@@ -11764,8 +11770,8 @@ impl Okx {
         let mut interests: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_30: bool = true;
-            while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (data.len() as i64) } {
+            let mut __for_first_31: bool = true;
+            while { if !__for_first_31 { i += 1; } __for_first_31 = false; i < (data.len() as i64) } {
             interests.push(Value::Dict(self.parse_open_interest_row(self.safe_list(&data, Value::Int(i), &[Value::from(vec![])]), None)));
         }
         }
@@ -12024,8 +12030,8 @@ impl Okx {
         let codesValue: Option<crate::value::List> = self.market_codes(&[codes]);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_31: bool = true;
-            while { if !__for_first_31 { i += 1; } __for_first_31 = false; (i as f64) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+            let mut __for_first_32: bool = true;
+            while { if !__for_first_32 { i += 1; } __for_first_32 = false; (i as f64) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
             let __ws_arg_86 = self.safe_dict(&response, Value::Int(i), &[]);
             let feeInfo: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
@@ -12094,8 +12100,8 @@ impl Okx {
         let depositWithdrawCodes: Vec<Value> = Value::Array(depositWithdrawFees.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_32: bool = true;
-            while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (depositWithdrawCodes.len() as i64) } {
+            let mut __for_first_33: bool = true;
+            while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (depositWithdrawCodes.len() as i64) } {
             let code: Option<&str> = depositWithdrawCodes.get(i as usize).and_then(Value::as_str);
             let mut currency: crate::types::Currency = self.currency(code.as_deref());
             { let __be_tmp = Value::Dict(self.assign_default_deposit_withdraw_fees(depositWithdrawFees.get(code.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null), &[crate::Value::from(Some(&currency))])); depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), __be_tmp); }
@@ -12237,8 +12243,8 @@ impl Okx {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_33: bool = true;
-            while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (data.len() as i64) } {
+            let mut __for_first_34: bool = true;
+            while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < (data.len() as i64) } {
             let __ws_arg_90 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -12305,15 +12311,15 @@ impl Okx {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_35: bool = true;
-            while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (settlements.len() as i64) } {
+            let mut __for_first_36: bool = true;
+            while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < (settlements.len() as i64) } {
             let entry: crate::value::Dict = self.safe_dict_t(settlements, Value::Int(i));
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "ts", &[]).as_i64();
             let details: crate::value::List = self.safe_list_k_t(&entry, "details");
             {
                                 let mut j: i64 = 0;
-                let mut __for_first_34: bool = true;
-                while { if !__for_first_34 { j += 1; } __for_first_34 = false; j < (details.len() as i64) } {
+                let mut __for_first_35: bool = true;
+                while { if !__for_first_35 { j += 1; } __for_first_35 = false; j < (details.len() as i64) } {
                 let __ws_arg_91 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -12385,8 +12391,8 @@ impl Okx {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_36: bool = true;
-            while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < (first.len() as i64) } {
+            let mut __for_first_37: bool = true;
+            while { if !__for_first_37 { i += 1; } __for_first_37 = false; i < (first.len() as i64) } {
             let item: Option<String> = self.safe_string_opt(&first, Value::Int(i), &[]);
             if (item.is_some()) {
                 result.push(item.map(Value::from).unwrap_or(Value::Null));
@@ -12464,8 +12470,8 @@ impl Okx {
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_37: bool = true;
-            while { if !__for_first_37 { i += 1; } __for_first_37 = false; i < (data.len() as i64) } {
+            let mut __for_first_38: bool = true;
+            while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (data.len() as i64) } {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let entryMarketId: Option<String> = self.safe_string_k_opt(&entry, "instId", &[]);
             if (entryMarketId.as_deref() == Some(marketId.as_str())) {
@@ -13130,8 +13136,8 @@ impl Okx {
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_38: bool = true;
-            while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (data.len() as i64) } {
+            let mut __for_first_39: bool = true;
+            while { if !__for_first_39 { i += 1; } __for_first_39 = false; i < (data.len() as i64) } {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let id: Option<String> = self.safe_string_k_opt(&entry, "ccy", &[]);
             let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
@@ -13212,8 +13218,8 @@ impl Okx {
             let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "data"));
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_39: bool = true;
-                while { if !__for_first_39 { i += 1; } __for_first_39 = false; i < (data.len() as i64) } {
+                let mut __for_first_40: bool = true;
+                while { if !__for_first_40 { i += 1; } __for_first_40 = false; i < (data.len() as i64) } {
                 let error: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
                 let errorCode: Option<String> = self.safe_string_k_opt(&error, "sCode", &[]);
                 let message: Option<String> = self.safe_string_k_opt(&error, "sMsg", &[]);
@@ -13507,8 +13513,8 @@ impl Okx {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_40: bool = true;
-            while { if !__for_first_40 { i += 1; } __for_first_40 = false; i < (data.len() as i64) } {
+            let mut __for_first_41: bool = true;
+            while { if !__for_first_41 { i += 1; } __for_first_41 = false; i < (data.len() as i64) } {
             let entry: crate::value::List = self.safe_list_t(&data, Value::Int(i));
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();

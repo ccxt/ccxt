@@ -12668,7 +12668,7 @@ impl Bybit {
         if total > 0 {
             rows.push(Value::Dict(lastRow));
         }
-        return self.to_array(Value::from(rows));
+        return Value::from(rows);
 
     Value::Null
 }

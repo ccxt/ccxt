@@ -6942,41 +6942,45 @@ if _try_result.is_err() {
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             std::sync::Arc::make_mut(&mut request).insert("currency_pair".into(), Value::from((market).id.as_deref()));
         }
-        let mut response: Value = Value::Null;
+        let isolated: bool = (marginMode.as_deref() == Some("margin")) && (type_var.as_deref() == Some("spot"));
+        let mut infoBox: indexmap::IndexMap<String, Value> = ({
+            let m = indexmap::IndexMap::new();
+            m
+        });
+        let mut data: Value = Value::from(vec![]);
         if isUnifiedAccount {
             let __ws_arg_22 = self.extend(&request, &[&paramsUnifiedAccount]);
-            response = self.private_unified_get_accounts(&[&__ws_arg_22]).await;
+            infoBox.insert("dict".into(), self.private_unified_get_accounts(&[&__ws_arg_22]).await);
         }  else if (type_var.as_deref() == Some("spot")) {
             if (marginMode.as_deref() == Some("spot")) {
                 let __ws_arg_23 = self.extend(&request, &[&requestQuery]);
-                response = self.call_method(Value::Str("private_spot_get_accounts".into()), &[&__ws_arg_23]).await;
+                data = self.call_method(Value::Str("private_spot_get_accounts".into()), &[&__ws_arg_23]).await;
             }  else if (marginMode.as_deref() == Some("margin")) {
                 let __ws_arg_24 = self.extend(&request, &[&requestQuery]);
-                response = self.call_method(Value::Str("private_margin_get_accounts".into()), &[&__ws_arg_24]).await;
+                data = self.call_method(Value::Str("private_margin_get_accounts".into()), &[&__ws_arg_24]).await;
             }  else if (marginMode.as_deref() == Some("cross_margin")) {
                 let __ws_arg_25 = self.extend(&request, &[&requestQuery]);
-                response = self.private_margin_get_cross_accounts(&[&__ws_arg_25]).await;
+                infoBox.insert("dict".into(), self.private_margin_get_cross_accounts(&[&__ws_arg_25]).await);
             }  else {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchBalance() not support this marginMode")));
             }
         }  else if (type_var.as_deref() == Some("funding")) {
             let __ws_arg_26 = self.extend(&request, &[&requestQuery]);
-            response = self.call_method(Value::Str("private_margin_get_funding_accounts".into()), &[&__ws_arg_26]).await;
+            data = self.call_method(Value::Str("private_margin_get_funding_accounts".into()), &[&__ws_arg_26]).await;
         }  else if (type_var.as_deref() == Some("swap")) {
             let __ws_arg_27 = self.extend(&request, &[&requestQuery]);
-            response = self.private_futures_get_settle_accounts(&[&__ws_arg_27]).await;
+            let response: crate::value::Dict = self.private_futures_get_settle_accounts(&[&__ws_arg_27]).await.unwrap_or_default();
+            data = Value::from(vec![Value::Dict(response)]);
         }  else if (type_var.as_deref() == Some("future")) {
             let __ws_arg_28 = self.extend(&request, &[&requestQuery]);
-            response = self.private_delivery_get_settle_accounts(&[&__ws_arg_28]).await;
+            let response: crate::value::Dict = self.private_delivery_get_settle_accounts(&[&__ws_arg_28]).await.unwrap_or_default();
+            data = Value::from(vec![Value::Dict(response)]);
         }  else if (type_var.as_deref() == Some("option")) {
             let __ws_arg_29 = self.extend(request, &[&requestQuery]);
-            response = self.private_options_get_accounts(&[&__ws_arg_29]).await;
+            let response: crate::value::Dict = self.private_options_get_accounts(&[&__ws_arg_29]).await.unwrap_or_default();
+            data = Value::from(vec![Value::Dict(response)]);
         }  else {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " fetchBalance() not support this market type")));
-        }
-        let contract: bool = (type_var.as_deref() == Some("swap")) || (type_var.as_deref() == Some("future")) || (type_var.as_deref() == Some("option"));
-        if contract {
-            response = Value::from(vec![response]);
         }
         //
         // Spot / margin funding
@@ -7170,38 +7174,39 @@ if _try_result.is_err() {
         //         "leverage": "2"
         //     }
         //
-        let mut result: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
-            m
-        });
-        let isolated: bool = (marginMode.as_deref() == Some("margin")) && (type_var.as_deref() == Some("spot"));
-        let mut data: Value = response;
-        let balances: Option<crate::value::Dict> = self.safe_dict_k_o(&data, "balances");
-        if (balances.is_some()) {
+        let dictInfo: Value = self.safe_dict_k(&infoBox, "dict", &[]);
+        if (dictInfo != Value::Null) {
+            let balances: Option<crate::value::Dict> = self.safe_dict_k_o(&dictInfo, "balances");
             let mut flatBalances: crate::value::List = std::sync::Arc::new(Vec::new());
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            let keys: Vec<Value> = Value::Array(balances.as_deref().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_17: bool = true;
-                while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (keys.len() as i64) } {
-                let currencyId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-                let __ws_arg_30 = self.safe_dict(&balances, Value::from(currencyId.as_deref()), &[Value::Map({
+            if (balances.is_some()) {
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                let keys: Vec<Value> = Value::Array(balances.as_deref().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
+                {
+                                        let mut i: i64 = 0;
+                    let mut __for_first_17: bool = true;
+                    while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (keys.len() as i64) } {
+                    let currencyId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+                    let __ws_arg_30 = self.safe_dict(&balances, Value::from(currencyId.as_deref()), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-                let mut content: crate::value::Dict = self.extend_t(Value::Map({
-                    let m = indexmap::IndexMap::new();
-                    m
-                }), &[__ws_arg_30]);
-                std::sync::Arc::make_mut(&mut content).insert("currency".into(), Value::from(currencyId.as_deref()));
-                std::sync::Arc::make_mut(&mut flatBalances).push(Value::Dict(content));
-            }
+                    let mut content: crate::value::Dict = self.extend_t(Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    }), &[__ws_arg_30]);
+                    std::sync::Arc::make_mut(&mut content).insert("currency".into(), Value::from(currencyId.as_deref()));
+                    std::sync::Arc::make_mut(&mut flatBalances).push(Value::Dict(content));
+                }
+                }
             }
             data = Value::Arr(flatBalances);
         }
+        let mut result: crate::value::Dict = std::sync::Arc::new({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("info".to_string(), (if (dictInfo != Value::Null) { dictInfo } else { data.clone() }));
+            m
+        });
         {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
