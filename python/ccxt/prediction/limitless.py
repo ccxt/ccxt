@@ -416,11 +416,11 @@ class limitless(PredictionExchange, ImplicitAPI):
             # languages (Go randomizes map iteration), so map the leg to its canonical index by
             # label rather than by loop position — otherwise Go/Java flag the wrong winner
             labelLower = outcomeLabel.lower()
-            legIndex = i
-            if labelLower == 'yes':
-                legIndex = 0
-            elif labelLower == 'no':
+            legIndex = 0
+            if labelLower == 'no':
                 legIndex = 1
+            elif labelLower != 'yes':
+                legIndex = i
             winnerRaw = None
             settleFractionRaw = None
             if marketResolved:
@@ -1346,7 +1346,8 @@ class limitless(PredictionExchange, ImplicitAPI):
             pointTs = rawTs
             if rawTs is None:
                 tsString = self.safe_string(point, 'timestamp')
-                pointTs = self.parse8601(tsString) if (tsString is not None and tsString != '') else None
+                if (tsString is not None) and (tsString != ''):
+                    pointTs = self.parse8601(tsString)
             elif rawTs < 1000000000000:
                 # old responses may return unix seconds
                 pointTs = rawTs * 1000

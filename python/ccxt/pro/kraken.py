@@ -1016,14 +1016,16 @@ class kraken(ccxt.async_support.kraken):
             # updates after a reconnect snapshot (a new object would orphan them)
             orderbook = self.orderbooks[symbol]
             orderbook.reset({})
-            keys = ['asks', 'bids']
-            for i in range(0, len(keys)):
-                key = keys[i]
-                bookside = orderbook[key]
-                deltas = self.safe_list(first, key, [])
-                deltasLength = len(deltas)
-                if deltasLength > 0:
-                    self.custom_handle_deltas(bookside, deltas)
+            snapshotStoredAsks = orderbook['asks']
+            snapshotStoredBids = orderbook['bids']
+            snapshotAsks = self.safe_list(first, 'asks', [])
+            snapshotAsksLength = len(snapshotAsks)
+            if snapshotAsksLength > 0:
+                self.custom_handle_deltas(snapshotStoredAsks, snapshotAsks)
+            snapshotBids = self.safe_list(first, 'bids', [])
+            snapshotBidsLength = len(snapshotBids)
+            if snapshotBidsLength > 0:
+                self.custom_handle_deltas(snapshotStoredBids, snapshotBids)
             orderbook['symbol'] = symbol
         orderbook.limit()
         # checksum temporarily disabled because the exchange checksum was not reliable

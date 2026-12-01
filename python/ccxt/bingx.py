@@ -6841,7 +6841,6 @@ class bingx(Exchange, ImplicitAPI):
         sortedParams = self.keysort(params)
         rawKeys = list(sortedParams.keys())
         rawKeysLength = len(rawKeys)
-        adjustedValue = None
         result = ''
         for i in range(0, rawKeysLength):
             key = rawKeys[i]
@@ -6862,8 +6861,6 @@ class bingx(Exchange, ImplicitAPI):
                         arrStr += ',' + piece
                     else:
                         arrStr = '' + piece
-                adjustedValue = '[' + arrStr + ']'
-                value = adjustedValue
                 pair = '[' + arrStr + ']'
             if i == 0:
                 result = key + '=' + pair

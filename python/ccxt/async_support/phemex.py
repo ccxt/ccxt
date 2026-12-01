@@ -4106,7 +4106,7 @@ class phemex(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_funding_fee_to_precision(self, value: object, market: Market = None, currencyCode: Str = None):
+    def parse_funding_fee_to_precision(self, value: Str, market: Market = None, currencyCode: Str = None) -> object:
         if value is None or currencyCode is None or market is None:
             return value
         # it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'

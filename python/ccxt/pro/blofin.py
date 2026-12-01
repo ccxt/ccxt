@@ -827,7 +827,9 @@ class blofin(ccxt.async_support.blofin):
             'op': 'unsubscribe',
             'args': topics,
         }
-        url = self.safe_string(self.urls['api']['ws'][marketType], 'public', '')
+        wsUrls = self.safe_dict(self.urls['api'], 'ws')
+        typeUrls = self.safe_dict(wsUrls, 'swap')
+        url = self.safe_string(typeUrls, 'public', '')
         return await self.watch_multiple(url, messageHashes, self.deep_extend(request, paramsMarketType), messageHashes)
 
     def handle_unsubscription(self, client: Client, message: dict):

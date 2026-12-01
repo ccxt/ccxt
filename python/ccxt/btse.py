@@ -1026,7 +1026,7 @@ class btse(Exchange, ImplicitAPI):
         """
         self.load_markets()
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params, 'spot')
-        response = None
+        response = []
         if marketType == 'spot':
             walletResponse = self.privateGetPublicApiWalletV1UserAssets(paramsMarketType)
             #

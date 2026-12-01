@@ -809,12 +809,14 @@ class cex(ccxt.async_support.cex):
         if remainsPrecision is not None:
             if market is None:
                 return None
-            remaining = self.currency_from_precision(market['base'], remainsPrecision)
+            remainingBase = self.safe_string(market, 'base', '')
+            remaining = self.currency_from_precision(remainingBase, remainsPrecision)
         amount = self.safe_string(order, 'amount')
         if not isTransaction:
             if market is None:
                 return None
-            self.currency_from_precision(market['base'], amount)
+            amountBase = self.safe_string(market, 'base', '')
+            self.currency_from_precision(amountBase, amount)
         baseId = self.safe_string(order, 'symbol')
         quoteId = self.safe_string(order, 'symbol2')
         pair = self.safe_dict(order, 'pair')

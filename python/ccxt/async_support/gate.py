@@ -4480,6 +4480,7 @@ class gate(Exchange, ImplicitAPI):
                     defaultTif = self.safe_string(self.options, 'defaultTimeInForce', 'IOC')
                     exchangeSpecificTif = self.safe_string(self.options['timeInForce'], defaultTif, 'ioc')
                     timeInForce = exchangeSpecificTif
+        priceIsUndefined = (price is None)
         priceResolved = price
         zeroPrice = isMarketOrder and (contract is True)
         if zeroPrice:
@@ -4547,7 +4548,7 @@ class gate(Exchange, ImplicitAPI):
                     if cost is not None:
                         quoteAmount = self.cost_to_precision(symbol, cost)
                     elif createMarketBuyOrderRequiresPrice:
-                        if priceResolved is None:
+                        if priceIsUndefined:
                             raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
                         else:
                             amountString = self.number_to_string(amountResolved)

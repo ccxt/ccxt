@@ -4530,7 +4530,6 @@ class BaseExchange(object):
         parseSymbol = symbol is None
         parseSide = side is None
         shouldParseFees = parseFee or parseFees
-        fees = self.safe_list(orderDict, 'fees', [])
         tradeFeeCopies = []
         trades = []
         isTriggerOrSLTpOrder = ((self.safe_string(orderDict, 'triggerPrice') is not None or (self.safe_string(orderDict, 'stopLossPrice') is not None)) or (self.safe_string(orderDict, 'takeProfitPrice') is not None))
@@ -4590,23 +4589,21 @@ class BaseExchange(object):
                             if tradeFee is not None:
                                 tradeFeeCopies.append(self.extend({}, tradeFee))
         if shouldParseFees:
-            fees = self.array_concat(fees, tradeFeeCopies)
+            fees = self.array_concat(self.safe_list(orderDict, 'fees', []), tradeFeeCopies)
             reducedFees = fees
             if self.reduceFees:
                 reducedFees = self.reduce_fees_by_currency(fees)
-            if reducedFees is None:
-                reducedFees = []
             reducedLength = len(reducedFees)
             numericFees = []
-            for i in range(0, reducedLength):
+            for i in range(0, len(reducedFees)):
                 numericFees.append(self.parse_fee_numeric(reducedFees[i]))
+                if parseFee and (reducedLength == 1):
+                    orderDict['fee'] = self.parse_fee_numeric(reducedFees[i])
             if not parseFee and (reducedLength == 0):
                 # copy fee to avoid modification by reference
                 orderDict['fees'] = [self.parse_fee_numeric(fee)]
             else:
                 orderDict['fees'] = numericFees
-            if parseFee and (reducedLength == 1):
-                orderDict['fee'] = self.parse_fee_numeric(reducedFees[0])
         if amount is None:
             # ensure amount = filled + remaining
             if filled is not None and remaining is not None:
