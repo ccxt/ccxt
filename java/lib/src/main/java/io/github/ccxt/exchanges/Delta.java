@@ -1079,7 +1079,7 @@ public class Delta extends DeltaApi
             String symbol = ((base + "/") + quote);
             if (Boolean.TRUE.equals(swap) || Boolean.TRUE.equals(future) || Boolean.TRUE.equals(option))
             {
-                String settleCode = ((String)this.safeCurrencyCode(settleId, null));
+                String settleCode = this.safeCurrencyCode(settleId, null);
                 symbol = ((symbol + ":") + settleCode);
                 if (Boolean.TRUE.equals(future) || Boolean.TRUE.equals(option))
                 {

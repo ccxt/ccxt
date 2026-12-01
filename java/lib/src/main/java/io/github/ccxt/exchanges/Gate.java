@@ -2629,7 +2629,7 @@ public class Gate extends GateApi
         List<Object> underlyings = (this.fetchOptionUnderlyings()).join();
         for (var i = 0; i < underlyings.size(); i++)
         {
-            Object underlying = (underlyings == null || i < 0 || i >= underlyings.size() ? null : underlyings.get(i));
+            String underlying = this.safeString(underlyings, i, "");
             Map<String, Object> query = this.extend(new HashMap<String, Object>() {{}}, parameters);
             query.put("underlying", underlying);
             List<Object> response = (this.publicOptionsGetContracts(query)).join();
@@ -2675,7 +2675,7 @@ public class Gate extends GateApi
             {
                 Map<String, Object> market = this.safeDict(response, j, new HashMap<String, Object>() {{}});
                 String id = this.safeString(market, "name");
-                List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)((String)underlying)).split(java.util.regex.Pattern.quote("_"))));
+                List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)underlying).split(java.util.regex.Pattern.quote("_"))));
                 String baseId = this.safeString(parts, 0);
                 String quoteId = this.safeString(parts, 1);
                 String base = this.safeCurrencyCode(baseId, null);
@@ -3344,7 +3344,7 @@ public class Gate extends GateApi
         Map<String, Object> response = (this.privateWalletGetDepositAddress(this.extend(request, parameters))).join();
         List<Object> addresses = this.safeList(response, "multichain_addresses", new ArrayList<Object>(Arrays.asList()));
         String currencyId = this.safeString(response, "currency");
-        String codeValue = ((String)this.safeCurrencyCode(currencyId, null));
+        String codeValue = this.safeCurrencyCode(currencyId, null);
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; i < addresses.size(); i++)
         {

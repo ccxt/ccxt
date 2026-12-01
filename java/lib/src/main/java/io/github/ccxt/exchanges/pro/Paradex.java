@@ -230,7 +230,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             {
                 break;
             }
-            Object channel = (channels == null || pending == null || 0 >= pending.size() || pending.get(0) == null || pending.get(0).intValue() < 0 || pending.get(0).intValue() >= ((List<?>)channels).size() ? null : ((List<?>)channels).get(pending.get(0).intValue()));
+            Object channel = this.firstUnsubscribedChannel(url, channels);
             Map<String, Object> pendingRequest = this.subscribeRequest((String) (channel));
             (this.sendRequest(url, (Map<String, Object>) (this.deepExtend(pendingRequest, parameters)), java.util.Objects.toString(channel, null))).join();
         }
@@ -250,6 +250,28 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         }};
         return (this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), new ArrayList<Object>(Arrays.asList((channels == null || index == null || index.intValue() < 0 || index.intValue() >= ((List<?>)channels).size() ? null : ((List<?>)channels).get(index.intValue())))), subscription)).join();
 
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    public Object firstUnsubscribedChannel(String url, Object channels)
+    {
+        Client client = this.client(url);
+        for (var i = 0; i < ((List<?>)channels).size(); i++)
+        {
+            if (!(client.subscriptions.containsKey((channels == null || i < 0 || i >= ((List<?>)channels).size() ? null : ((List<?>)channels).get(i)))))
+            {
+                return (channels == null || i < 0 || i >= ((List<?>)channels).size() ? null : ((List<?>)channels).get(i));
+            }
+        }
+        return "";
     }
 
     public List<Long> unsubscribedChannels(String url, Object channels)
@@ -322,9 +344,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
 
         for (var i = 0; i < channels.size(); i++)
         {
+            String channel = (String) (channels == null || i < 0 || i >= channels.size() ? null : channels.get(i));
             try
             {
-                (this.unsubscribeChannelAt(url, topic, channels, subMessageHashes, symbols, ((long) i), parameters)).join();
+                (this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, ((long) i), parameters)).join();
             } catch(Exception e)
             {
                 // a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
@@ -363,9 +386,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         {
             if ((start == null || i >= start))
             {
+                String channel = (String) (channels == null || i < 0 || i >= ((List<?>)channels).size() ? null : ((List<?>)channels).get(i));
                 try
                 {
-                    (this.unsubscribeChannelAt(url, topic, channels, subMessageHashes, symbols, ((long) i), parameters)).join();
+                    (this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, ((long) i), parameters)).join();
                 } catch(Exception e)
                 {
                     refused = (refused + 1L);
@@ -383,22 +407,21 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
      * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
      * @param {string} url the websocket url
      * @param {string} topic the cache the reply clears, see cleanCache
-     * @param {string[]} channels the channels of the list
+     * @param {string} channel the channel to unsubscribe from
      * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
      * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
      * @param {int} index the index of the channel to unsubscribe from
      * @param {object} [params] extra parameters merged into the unsubscribe request
      * @returns {boolean} true once unsubscribed
      */
-    public CompletableFuture<Object> unsubscribeChannelAt(String url, String topic, Object channels, Object subMessageHashes, Object symbols, Long index, Map<String, Object> parameters)
+    public CompletableFuture<Object> unsubscribeChannelAt(String url, String topic, String channel, Object subMessageHashes, Object symbols, Long index, Map<String, Object> parameters)
     {
-        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelAtCore(url, topic, channels, subMessageHashes, symbols, index, parameters));
+        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelAtCore(url, topic, channel, subMessageHashes, symbols, index, parameters));
     }
 
-    private Object unsubscribeChannelAtCore(String url, String topic, Object channels, Object subMessageHashes, Object symbols, Long index, Map<String, Object> parameters)
+    private Object unsubscribeChannelAtCore(String url, String topic, String channel, Object subMessageHashes, Object symbols, Long index, Map<String, Object> parameters)
     {
 
-        Object channel = (channels == null || index == null || index.intValue() < 0 || index.intValue() >= ((List<?>)channels).size() ? null : ((List<?>)channels).get(index.intValue()));
         String symbol = this.safeString(symbols, index);
         List<Object> hashes = new ArrayList<Object>(Arrays.asList((subMessageHashes == null || index == null || index.intValue() < 0 || index.intValue() >= ((List<?>)subMessageHashes).size() ? null : ((List<?>)subMessageHashes).get(index.intValue()))));
         List<String> channelSymbols = new ArrayList<String>(Arrays.asList());
@@ -416,7 +439,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
         subscription.put("subscribeHashes", new ArrayList<Object>(Arrays.asList(channel)));
         subscription.put("subMessageHashes", hashes);
         subscription.put("symbols", channelSymbols);
-        Map<String, Object> request = this.unsubscribeRequest((String) (channel));
+        Map<String, Object> request = this.unsubscribeRequest(channel);
         return (this.sendUnsubscribe(url, ("unsubscribe:" + channel), request, subscription, parameters)).join();
 
     }

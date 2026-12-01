@@ -2215,7 +2215,6 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         orderbook.put("timestamp", timestamp);
         orderbook.put("datetime", this.iso8601(timestamp));
         String change = this.safeString(delta, "change");
-        Object changes = this.safeDict(delta, "changes", delta);
         io.github.ccxt.ws.OrderBookSide storedBids = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("bids"));
         io.github.ccxt.ws.OrderBookSide storedAsks = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("asks"));
         if (!java.util.Objects.equals(change, null))
@@ -2238,16 +2237,10 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
             {
                 storedAsks.storeArray(value);
             }
-        } else if (!java.util.Objects.equals(changes, null))
-        {
-            List<Object> bids = this.safeList(changes, "bids", new ArrayList<Object>(Arrays.asList()));
-            List<Object> asks = this.safeList(changes, "asks", new ArrayList<Object>(Arrays.asList()));
-            this.handleBidAsks(storedBids, bids);
-            this.handleBidAsks(storedAsks, asks);
         } else
         {
-            List<Object> bids = (List<Object>) this.safeList2(delta, "bids", "b", new ArrayList<Object>(Arrays.asList()));
-            List<Object> asks = (List<Object>) this.safeList2(delta, "asks", "a", new ArrayList<Object>(Arrays.asList()));
+            List<Object> bids = this.safeList(this.safeDict(delta, "changes", delta), "bids", new ArrayList<Object>(Arrays.asList()));
+            List<Object> asks = this.safeList(this.safeDict(delta, "changes", delta), "asks", new ArrayList<Object>(Arrays.asList()));
             this.handleBidAsks(storedBids, bids);
             this.handleBidAsks(storedAsks, asks);
         }

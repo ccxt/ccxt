@@ -160,12 +160,11 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<String> symbolsRequested = symbols;
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (java.util.Objects.equals(symbols, null))
         {
-            symbolsRequested = this.symbols;
+            symbolsNormalized = this.marketSymbols(this.symbols, null, true, false, false);
         }
-        List<String> symbolsNormalized = this.marketSymbols(symbolsRequested, null, true, false, false);
         String url = this.getUrl(channel, access);
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
         List<Object> args = new ArrayList<Object>(Arrays.asList());
@@ -2403,7 +2402,7 @@ public class Okx extends io.github.ccxt.exchanges.Okx
             put( "instType", "ANY" );
         }};
         String channel = "positions";
-        Object newPositions = null;
+        Object newPositions = new ArrayList<Object>(Arrays.asList());
         if (java.util.Objects.equals(symbolsNormalized, null))
         {
             Map<String, Object> arg = new HashMap<String, Object>() {{
@@ -2423,10 +2422,6 @@ public class Okx extends io.github.ccxt.exchanges.Okx
         }
         if (this.newUpdates)
         {
-            if (java.util.Objects.equals(newPositions, null))
-            {
-                return new ArrayList<Object>(Arrays.asList());
-            }
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);

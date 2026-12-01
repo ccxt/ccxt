@@ -1662,7 +1662,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             {
                 continue;
             }
-            Object code = ((String)this.safeCurrencyCode(currencyId, null));
+            Object code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
             account.put("total", this.safeString(balance, "cashbalance"));
             result.put((String)code, account);
@@ -3410,29 +3410,33 @@ public class Interactivebrokers extends InteractivebrokersApi
 
     public Boolean ibkrSnapshotReady(Object response, Object fieldIds)
     {
-        Integer numItems = ((List<?>)response).size();
-        if (java.util.Objects.equals(numItems, 0))
-        {
-            return false;
-        }
         Integer numFields = ((List<?>)fieldIds).size();
-        for (var i = 0; (numItems != null && i < numItems); i++)
+        if ((response instanceof List))
         {
-            Boolean found = false;
-            for (var j = 0; (numFields != null && j < numFields); j++)
-            {
-                if (!java.util.Objects.equals(this.safeString((response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), (fieldIds == null || j < 0 || j >= ((List<?>)fieldIds).size() ? null : ((List<?>)fieldIds).get(j))), null))
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if (!Boolean.TRUE.equals(found))
+            Integer numItems = ((List<?>)response).size();
+            if (java.util.Objects.equals(numItems, 0))
             {
                 return false;
             }
+            for (var i = 0; (numItems != null && i < numItems); i++)
+            {
+                Boolean found = false;
+                for (var j = 0; (numFields != null && j < numFields); j++)
+                {
+                    if (!java.util.Objects.equals(this.safeString((response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), (fieldIds == null || j < 0 || j >= ((List<?>)fieldIds).size() ? null : ((List<?>)fieldIds).get(j))), null))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!Boolean.TRUE.equals(found))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
+        return false;
     }
 
     /**

@@ -6779,23 +6779,23 @@ public Map<String, Object> describe()
             // set undefined swap/future/etc
             if (Boolean.TRUE.equals(this.safeBool(result, "spot", false)))
             {
-                if (java.util.Objects.equals(result.get("contract"), null))
+                if (java.util.Objects.equals(this.safeBool(result, "contract", null), null))
                 {
                     result.put("contract", false);
                 }
-                if (java.util.Objects.equals(result.get("swap"), null))
+                if (java.util.Objects.equals(this.safeBool(result, "swap", null), null))
                 {
                     result.put("swap", false);
                 }
-                if (java.util.Objects.equals(result.get("future"), null))
+                if (java.util.Objects.equals(this.safeBool(result, "future", null), null))
                 {
                     result.put("future", false);
                 }
-                if (java.util.Objects.equals(result.get("option"), null))
+                if (java.util.Objects.equals(this.safeBool(result, "option", null), null))
                 {
                     result.put("option", false);
                 }
-                if (java.util.Objects.equals(result.get("index"), null))
+                if (java.util.Objects.equals(this.safeBool(result, "index", null), null))
                 {
                     result.put("index", false);
                 }
@@ -7576,49 +7576,41 @@ public Map<String, Object> describe()
 
     public Object parsedFeeAndFees(Object container)
     {
+        List<Object> parsedFees = new ArrayList<Object>(Arrays.asList());
         Object fee = this.safeDict(container, "fee", null);
-        List<Object> fees = (List<Object>) this.safeList(container, "fees", null);
         Boolean feeDefined = !java.util.Objects.equals(fee, null);
-        Boolean feesDefined = !java.util.Objects.equals(fees, null);
+        Boolean feesDefined = !java.util.Objects.equals(this.safeList(container, "fees", null), null);
         // parsing only if at least one of them is defined
-        Boolean shouldParseFees = (Boolean.TRUE.equals(feeDefined) || Boolean.TRUE.equals(feesDefined));
-        if (Boolean.TRUE.equals(shouldParseFees))
+        if (Boolean.TRUE.equals(feeDefined) || Boolean.TRUE.equals(feesDefined))
         {
+            List<Object> feeList = new ArrayList<Object>(Arrays.asList());
             if (Boolean.TRUE.equals(feeDefined))
             {
                 fee = this.parseFeeNumeric(fee);
+                feeList.add(fee);
             }
-            if (!Boolean.TRUE.equals(feesDefined))
-            {
-                // just set it directly, no further processing needed.
-                fees = new ArrayList<Object>(Arrays.asList(fee));
-            }
-            // 'fees' were set, so reparse them
-            List<Object> reducedFees = fees;
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            List<Object> rawFees = this.arrayConcat(this.safeList(container, "fees", feeList), new ArrayList<Object>(Arrays.asList()));
+            List<Object> reducedFees = rawFees;
             if (this.reduceFees)
             {
-                reducedFees = this.reduceFeesByCurrency(fees);
-            }
-            if (java.util.Objects.equals(reducedFees, null))
-            {
-                reducedFees = new ArrayList<Object>(Arrays.asList());
+                reducedFees = this.reduceFeesByCurrency(rawFees);
             }
             Integer reducedLength = reducedFees.size();
-            List<Object> parsedFees = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; (reducedLength != null && i < reducedLength); i++)
+            for (var i = 0; i < reducedFees.size(); i++)
             {
                 parsedFees.add(this.parseFeeNumeric((reducedFees == null || i < 0 || i >= reducedFees.size() ? null : reducedFees.get(i))));
+                if (java.util.Objects.equals(reducedLength, 1))
+                {
+                    fee = this.parseFeeNumeric((reducedFees == null || i < 0 || i >= reducedFees.size() ? null : reducedFees.get(i)));
+                }
             }
-            fees = parsedFees;
-            if (java.util.Objects.equals(reducedLength, 1))
-            {
-                fee = this.parseFeeNumeric((reducedFees == null || 0 >= ((List<?>)reducedFees).size() ? null : ((List<?>)reducedFees).get(0)));
-            } else if (java.util.Objects.equals(reducedLength, 0))
+            if (java.util.Objects.equals(reducedLength, 0))
             {
                 fee = null;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if (java.util.Objects.equals(fee, null))
         {
             fee = new HashMap<String, Object>() {{
@@ -7626,11 +7618,7 @@ public Map<String, Object> describe()
                 put( "currency", null );
             }};
         }
-        if (java.util.Objects.equals(fees, null))
-        {
-            fees = new ArrayList<Object>(Arrays.asList());
-        }
-        return new ArrayList<Object>(Arrays.asList(fee, fees));
+        return new ArrayList<Object>(Arrays.asList(this.extend(new HashMap<String, Object>() {{}}, fee), parsedFees));
     }
 
     public Object parseFeeNumeric(Object fee)
@@ -8413,7 +8401,7 @@ public Map<String, Object> describe()
             String alias = (aliasKeys == null || i < 0 || i >= aliasKeys.size() ? null : aliasKeys.get(i));
             if ((java.util.Objects.equals(this.safeString(aliases, alias), unifiedCode)) && (networkIdsByCodes.containsKey(alias)))
             {
-                return (String) (networkIdsByCodes == null || alias == null ? null : networkIdsByCodes.get(alias));
+                return this.safeString(networkIdsByCodes, alias);
             }
         }
         // fall back to scanning loaded currencies
@@ -10922,7 +10910,7 @@ public Map<String, Object> describe()
     public String safeCurrencyCode(String currencyId, Map<String, Object> currency)
     {
         Map<String, Object> currencyResolved = this.safeCurrency(currencyId, currency);
-        return (String) currencyResolved.get("code");
+        return this.safeString(currencyResolved, "code");
     }
 
     public List<Object> filterBySymbolSinceLimit(Object array, String symbol, Long since, Long limit, Boolean tail)
@@ -11606,44 +11594,35 @@ public Map<String, Object> describe()
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
         Map<String, Object> depositWithdrawFees = new HashMap<String, Object>() {{}};
-        Boolean isArray = (response instanceof List);
-        Map<String, Object> dictResponse = new HashMap<String, Object>() {{}};
-        Long numEntries = 0L;
-        if (Boolean.TRUE.equals(isArray))
+        if ((response instanceof List))
         {
-            Integer responseLength = ((List<?>)response).size();
-            numEntries = Long.valueOf(responseLength);
-        } else
-        {
-            dictResponse = this.extend(new HashMap<String, Object>() {{}}, response);
-        }
-        List<String> keys = new ArrayList<String>(dictResponse.keySet());
-        if (!Boolean.TRUE.equals(isArray))
-        {
-            Integer keysLength = keys.size();
-            numEntries = Long.valueOf(keysLength);
-        }
-        for (var i = 0; (numEntries != null && i < numEntries); i++)
-        {
-            Object dictionary = null;
-            String currencyId = null;
-            if (Boolean.TRUE.equals(isArray))
+            for (var i = 0; i < ((List<?>)response).size(); i++)
             {
-                dictionary = (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i));
+                Object dictionary = (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i));
+                String currencyId = null;
                 if (!java.util.Objects.equals(currencyIdKey, null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);
                 }
-            } else
-            {
-                currencyId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-                dictionary = (dictResponse == null || currencyId == null ? null : dictResponse.get(currencyId));
+                Map<String, Object> currency = this.safeCurrency(currencyId, null);
+                String code = this.safeString(currency, "code");
+                if ((java.util.Objects.equals(codes, null)) || (this.inArray(code, codes)))
+                {
+                    depositWithdrawFees.put((String)code, this.parseDepositWithdrawFee(dictionary, currency));
+                }
             }
+            return depositWithdrawFees;
+        }
+        Map<String, Object> dictResponse = this.extend(new HashMap<String, Object>() {{}}, response);
+        List<String> keys = new ArrayList<String>(dictResponse.keySet());
+        for (var i = 0; i < keys.size(); i++)
+        {
+            String currencyId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
             Map<String, Object> currency = this.safeCurrency(currencyId, null);
             String code = this.safeString(currency, "code");
             if ((java.util.Objects.equals(codes, null)) || (this.inArray(code, codes)))
             {
-                depositWithdrawFees.put((String)code, this.parseDepositWithdrawFee(dictionary, currency));
+                depositWithdrawFees.put((String)code, this.parseDepositWithdrawFee((dictResponse == null || currencyId == null ? null : dictResponse.get(currencyId)), currency));
             }
         }
         return depositWithdrawFees;
@@ -12564,7 +12543,7 @@ public Map<String, Object> describe()
         {
             throw new ExchangeError((this.id + " parseConversions() could not resolve currency")) ;
         }
-        String currencyCode = (String) currency.get("code");
+        String currencyCode = this.safeString(currency, "code");
         List<Object> fromConversion = this.filterBy(sorted, "fromCurrency", currencyCode);
         List<Object> toConversion = this.filterBy(sorted, "toCurrency", currencyCode);
         List<Object> both = this.arrayConcat(fromConversion, toConversion);
@@ -12573,10 +12552,6 @@ public Map<String, Object> describe()
 
     public Map<String, Object> parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency)
     {
-        if (java.util.Objects.equals(conversion, null))
-        {
-            throw new NotSupported((this.id + " parseConversion () is not supported yet")) ;
-        }
         throw new NotSupported((this.id + " parseConversion () is not supported yet")) ;
     }
 

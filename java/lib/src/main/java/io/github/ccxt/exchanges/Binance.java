@@ -13397,7 +13397,7 @@ public class Binance extends BinanceApi
         {
             request.put("network", this.networkCodeToId(networkCode, this.safeString(currency, "code")));
         }
-        request.put("amount", this.currencyToPrecision((String) (currency.get("code")), amount, networkCode));
+        request.put("amount", this.currencyToPrecision(this.safeString(currency, "code"), amount, networkCode));
         Map<String, Object> response = (this.sapiPostCapitalWithdrawApply(this.extend(request, paramsNetworkCode))).join();
         //     { id: '9a67628b16ba4988ae20d329333f16bc' }
         return this.parseTransaction(response, currency);

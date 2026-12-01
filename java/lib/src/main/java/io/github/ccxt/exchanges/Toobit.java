@@ -3474,7 +3474,7 @@ public class Toobit extends ToobitApi
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", currency.get("id"));
         request.put("address", address);
-        request.put("quantity", this.currencyToPrecision((String) (currency.get("code")), amount, null));
+        request.put("quantity", this.currencyToPrecision(this.safeString(currency, "code"), amount, null));
         request.put("chainType", this.networkCodeToId(networkCode, code));
         request.put("clientOrderId", this.milliseconds());
         if (!java.util.Objects.equals(tag, null))

@@ -628,8 +628,11 @@ public class Bit2me extends Bit2meApi
             Map<String, Object> currency = (Map<String, Object>) this.parseCurrency(this.extend(asset, new HashMap<String, Object>() {{
                 put( "actions", actions );
             }}));
-            String code = (String) currency.get("code");
-            result.put(code, currency);
+            String code = this.safeString(currency, "code");
+            if (!java.util.Objects.equals(code, null))
+            {
+                result.put(code, currency);
+            }
         }
         return result;
 

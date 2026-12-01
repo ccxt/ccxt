@@ -1365,13 +1365,13 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         for (var i = 0; i < parsedTrades.size(); i++)
         {
             Map<String, Object> trade = (Map<String, Object>) (parsedTrades == null || i < 0 || i >= parsedTrades.size() ? null : parsedTrades.get(i));
-            String symbol = (String) trade.get("symbol");
+            String symbol = this.safeString(trade, "symbol", "");
             io.github.ccxt.ws.ArrayCache cachedTrades = (io.github.ccxt.ws.ArrayCache) this.safeValue(this.trades, symbol);
             if (java.util.Objects.equals(cachedTrades, null))
             {
                 Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
                 cachedTrades = new ArrayCache(((Number)limit).intValue());
-                if (!java.util.Objects.equals(symbol, null))
+                if (!java.util.Objects.equals(symbol, ""))
                 {
                     this.trades.put(symbol, cachedTrades);
                 }

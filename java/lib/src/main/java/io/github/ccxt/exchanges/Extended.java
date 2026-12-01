@@ -2921,18 +2921,17 @@ public class Extended extends ExtendedApi
     {
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        List<String> symbolsList = symbols;
         Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchPositionsHistory", "paginate", false);
         Boolean paginate = paginateparamsPaginateVariable.first();
         Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
         if (Boolean.TRUE.equals(paginate))
         {
-            return (this.fetchPaginatedCallCursor("fetchPositionsHistory", this::fetchPositionsHistory, null, null, symbolsList, since, limit, paramsPaginate, "cursor", "cursor", null, 10000L)).join();
+            return (this.fetchPaginatedCallCursor("fetchPositionsHistory", this::fetchPositionsHistory, null, null, symbols, since, limit, paramsPaginate, "cursor", "cursor", null, 10000L)).join();
         }
         Map<String, Object> request = new HashMap<String, Object>() {{}};
-        if (!java.util.Objects.equals(symbolsList, null))
+        if (!java.util.Objects.equals(symbols, null))
         {
-            List<String> marketIds = this.marketIds(symbolsList);
+            List<String> marketIds = this.marketIds(symbols);
             request.put("market", marketIds);
         }
         Map<String, Object> response = (this.v1PrivateGetUserPositionsHistory(this.extend(request, paramsPaginate))).join();
@@ -2978,7 +2977,7 @@ public class Extended extends ExtendedApi
             }
             result.add(entry);
         }
-        List<Object> positions = this.parsePositions(result, symbolsList, new HashMap<String, Object>() {{}});
+        List<Object> positions = this.parsePositions(result, symbols, new HashMap<String, Object>() {{}});
         return this.filterBySinceLimit(positions, since, limit, "timestamp", false);
 
     }

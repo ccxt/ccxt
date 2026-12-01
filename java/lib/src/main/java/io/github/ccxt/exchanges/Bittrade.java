@@ -691,10 +691,10 @@ public class Bittrade extends BittradeApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<String> symbolsResolved = symbols;
+        List<String> symbolsResolved = this.marketSymbols(symbols, null, true, false, false);
         if (java.util.Objects.equals(symbolsResolved, null))
         {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols(this.symbols, null, true, false, false);
         }
         if (java.util.Objects.equals(symbolsResolved, null))
         {

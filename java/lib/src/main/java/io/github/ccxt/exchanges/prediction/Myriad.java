@@ -1137,7 +1137,7 @@ public class Myriad extends MyriadApi
         {
             parsed.put("price", price);
         }
-        if ((java.util.Objects.equals(this.safeNumber(parsed, "amount", null), null)) && (!java.util.Objects.equals(amount, null)))
+        if (java.util.Objects.equals(this.safeNumber(parsed, "amount", null), null))
         {
             parsed.put("amount", amount);
         }
@@ -3364,8 +3364,7 @@ public class Myriad extends MyriadApi
             Map<String, Object> chartsDict = this.safeDict(selectedOutcome, "price_charts", new HashMap<String, Object>() {{}});
             chart = this.safeDict(chartsDict, bucketKey, null);
         }
-        Object pointsList = this.safeList(chart, "prices", this.safeList(chart, "data", ((Object)chart)));
-        List<?> points = (List<?>) ((((!java.util.Objects.equals(pointsList, null)))) ? pointsList : new ArrayList<Object>(Arrays.asList()));
+        List<Object> points = (List<Object>) this.safeList(chart, "prices", this.safeList(chart, "data", new ArrayList<Object>(Arrays.asList())));
         Integer pointsLength = points.size();
         if (java.util.Objects.equals(pointsLength, 0))
         {

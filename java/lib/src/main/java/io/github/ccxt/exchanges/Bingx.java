@@ -6689,7 +6689,7 @@ public class Bingx extends BingxApi
         Object amountString = null;
         if (java.util.Objects.equals(market.get("inverse"), true))
         {
-            amountString = this.currencyToPrecision((String) (market.get("settle")), amount, null);
+            amountString = this.currencyToPrecision(this.safeString(market, "settle"), amount, null);
         } else
         {
             amountString = this.amountToPrecision(precisionSymbol, amount);

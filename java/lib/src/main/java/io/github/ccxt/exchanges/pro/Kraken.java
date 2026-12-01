@@ -1652,8 +1652,11 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
                 Map<String, Object> trade = this.safeDict(allTrades, i, new HashMap<String, Object>() {{}});
                 Map<String, Object> parsed = this.parseWsTrade(trade, null);
                 stored.append(parsed);
-                String symbol = ((String)parsed.get("symbol"));
-                symbols.put(symbol, true);
+                String symbol = this.safeString(parsed, "symbol");
+                if (!java.util.Objects.equals(symbol, null))
+                {
+                    symbols.put(symbol, true);
+                }
             }
             String name = "myTrades";
             client.resolve(this.myTrades, name);

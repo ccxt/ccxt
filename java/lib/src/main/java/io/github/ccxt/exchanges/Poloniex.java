@@ -2557,7 +2557,7 @@ public class Poloniex extends PoloniexApi
         Boolean isContract = false;
         for (var i = 0; i < orders.size(); i++)
         {
-            Map<String, Object> rawOrder = (Map<String, Object>) (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
+            Object rawOrder = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
             String symbol = this.safeString(rawOrder, "symbol", "");
             Map<String, Object> marketInner = this.market(symbol);
             String marketInnerType = this.safeString(marketInner, "type");
@@ -2570,8 +2570,8 @@ public class Poloniex extends PoloniexApi
             {
                 throw new BadRequest((this.id + " createOrders() requires all orders to be of the same market type, either spot or swap")) ;
             }
-            String type = (String) rawOrder.get("type");
-            String side = (String) rawOrder.get("side");
+            String type = this.safeString(rawOrder, "type", "");
+            String side = this.safeString(rawOrder, "side", "");
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>() {{}});

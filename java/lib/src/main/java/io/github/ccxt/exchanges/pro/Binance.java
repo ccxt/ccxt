@@ -2723,20 +2723,19 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Pair<Boolean, Map<String, Object>> stockparamsStockVariable = this.handleOptionBoolAndParams((Map<String, Object>) (paramsMethodName), methodName, "stock", false);
         Boolean stock = stockparamsStockVariable.first();
         Map<String, Object> paramsStock = stockparamsStockVariable.second();
-        List<String> symbolsNormalized = symbols;
         if (Boolean.TRUE.equals(stock))
         {
             if (java.util.Objects.equals(symbols, null))
             {
                 throw new ArgumentsRequired((this.id + " watchTickers() with stock stream requires symbols")) ;
             }
-            symbolsNormalized = this.marketSymbols(symbols, null, false, false, true);
+            List<String> stockSymbols = this.marketSymbols(symbols, null, false, false, true);
             Object stockResult = (this.watchStockMarketStream(new ArrayList<Object>(Arrays.asList("price")), new ArrayList<Object>(Arrays.asList("stock:price")), paramsStock)).join();
             if (this.newUpdates)
             {
                 return stockResult;
             }
-            return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+            return this.filterByArray(this.tickers, "symbol", stockSymbols, true);
         }
         Pair<String, Map<String, Object>> channelNameparamsNameVariable = this.handleOptionStringAndParams(paramsStock, methodName, "name", "miniTicker");
         var channelName = ((List<Object>) channelNameparamsNameVariable).get(0);
@@ -2745,12 +2744,12 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         {
             throw new BadRequest((this.id + " deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead")) ;
         }
-        Object newTickers = (this.watchMultiTickerHelper("watchTickers", (String) (channelName), symbolsNormalized, paramsName, false)).join();
+        Object newTickers = (this.watchMultiTickerHelper("watchTickers", (String) (channelName), symbols, paramsName, false)).join();
         if (this.newUpdates)
         {
             return newTickers;
         }
-        return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+        return this.filterByArray(this.tickers, "symbol", symbols, true);
 
     }
 
@@ -6886,7 +6885,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                                 if (Boolean.TRUE.equals(insertNewFeeCurrency) && java.util.Objects.equals(this.safeString(orderFee, "currency"), this.safeString(tradeFee, "currency")))
                                 {
                                     Object feeCost = this.sum(tradeFee.get("cost"), orderFee.get("cost"));
-                                    String feeCostString = (String) this.currencyToPrecision((String) (tradeFee.get("currency")), feeCost, null);
+                                    String feeCostString = (String) this.currencyToPrecision(this.safeString(tradeFee, "currency"), feeCost, null);
                                     if (java.util.Objects.equals(feeCostString, null))
                                     {
                                         feeCostString = "0";
@@ -6906,7 +6905,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                             if (java.util.Objects.equals(this.safeString(fee, "currency"), this.safeString(tradeFee, "currency")))
                             {
                                 Object feeCost = this.sum(fee.get("cost"), tradeFee.get("cost"));
-                                String feeCostString = (String) this.currencyToPrecision((String) (tradeFee.get("currency")), feeCost, null);
+                                String feeCostString = (String) this.currencyToPrecision(this.safeString(tradeFee, "currency"), feeCost, null);
                                 if (java.util.Objects.equals(feeCostString, null))
                                 {
                                     feeCostString = "0";

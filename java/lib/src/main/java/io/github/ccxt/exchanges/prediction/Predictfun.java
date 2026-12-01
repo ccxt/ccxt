@@ -2395,12 +2395,13 @@ public class Predictfun extends PredictfunApi
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters)
     {
 
-        Integer outcomesLength = 0;
+        List<Object> wantedOutcomes = new ArrayList<Object>(Arrays.asList());
         if (!java.util.Objects.equals(outcomes, null))
         {
-            outcomesLength = outcomes.size();
             (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
+            wantedOutcomes = this.toArray(outcomes);
         }
+        Integer outcomesLength = wantedOutcomes.size();
         String address = this.safeString(parameters, "address");
         Map<String, Object> response = null;
         if (!java.util.Objects.equals(address, null))
@@ -2448,7 +2449,6 @@ public class Predictfun extends PredictfunApi
         List<Object> parsed = this.parsePredictionPositions(rows, new HashMap<String, Object>() {{}});
         // the venue filters by marketId only, so a set of outcome handles is applied here
         Map<String, Object> wanted = new HashMap<String, Object>() {{}};
-        List<Object> wantedOutcomes = this.toArray(outcomes);
         for (var i = 0; (outcomesLength != null && i < outcomesLength); i++)
         {
             Map<String, Object> outcomeObj = this.outcome(this.safeString(wantedOutcomes, i));

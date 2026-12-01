@@ -977,39 +977,35 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             Long duration = (((long) this.parseTimeframe(timeframe)) * 1000L);
             Long candleTimestamp = (this.parseToInt((((double) timestamp) / ((double) duration))) * duration);
             Integer length = stored.size();
-            Object candle = null;
             if ((length != null && length > 0))
             {
-                Object lastCandle = (stored == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= stored.size() ? null : stored.get(((int) (((long) length) - 1L))));
-                Long lastTimestamp = this.safeInteger(lastCandle, 0, 0);
-                if (java.util.Objects.equals(lastTimestamp, candleTimestamp))
-                {
-                    candle = lastCandle;
-                } else if ((lastTimestamp != null && (candleTimestamp == null || lastTimestamp > candleTimestamp)))
+                Object candle = (stored == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= stored.size() ? null : stored.get(((int) (((long) length) - 1L))));
+                Long lastTimestamp = this.safeInteger(candle, 0, 0);
+                if ((lastTimestamp != null && (candleTimestamp == null || lastTimestamp > candleTimestamp)))
                 {
                     continue;
                 }
-            }
-            if (java.util.Objects.equals(candle, null))
-            {
-                stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, price, price, price, price, size)));
-            } else
-            {
-                Double high = price;
-                Double prevHigh = this.safeNumber(candle, 2, null);
-                if ((!java.util.Objects.equals(prevHigh, null)) && (!java.util.Objects.equals(price, null)) && ((prevHigh != null && (price == null || prevHigh > price))))
+                if (java.util.Objects.equals(lastTimestamp, candleTimestamp))
                 {
-                    high = prevHigh;
+                    Double high = price;
+                    Double prevHigh = this.safeNumber(candle, 2, null);
+                    if ((!java.util.Objects.equals(prevHigh, null)) && (!java.util.Objects.equals(price, null)) && ((prevHigh != null && (price == null || prevHigh > price))))
+                    {
+                        high = prevHigh;
+                    }
+                    Double low = price;
+                    Double prevLow = this.safeNumber(candle, 3, null);
+                    if ((!java.util.Objects.equals(prevLow, null)) && (!java.util.Objects.equals(price, null)) && ((price != null && (prevLow == null || price > prevLow))))
+                    {
+                        low = prevLow;
+                    }
+                    Object volume = this.sum(this.safeNumber(candle, 5, null), size);
+                    stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, this.safeNumber(candle, 1, null), high, low, price, volume)));
+                    client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
+                    continue;
                 }
-                Double low = price;
-                Double prevLow = this.safeNumber(candle, 3, null);
-                if ((!java.util.Objects.equals(prevLow, null)) && (!java.util.Objects.equals(price, null)) && ((price != null && (prevLow == null || price > prevLow))))
-                {
-                    low = prevLow;
-                }
-                Object volume = this.sum(this.safeNumber(candle, 5, null), size);
-                stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, this.safeNumber(candle, 1, null), high, low, price, volume)));
             }
+            stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, price, price, price, price, size)));
             client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
         }
     }
@@ -1708,7 +1704,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
             {
                 continue;
             }
-            String code = ((String)this.safeCurrencyCode(currencyId, null));
+            String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = (Map<String, Object>) this.safeDict(this.balance, code, this.account());
             account.put("total", cash);
             account.put("free", null); // recomputed from total - used

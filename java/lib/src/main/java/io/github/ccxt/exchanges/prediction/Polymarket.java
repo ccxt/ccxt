@@ -1245,7 +1245,11 @@ public class Polymarket extends PolymarketApi
             List<Object> response = (this.gammaPublicGetMarkets(new HashMap<String, Object>() {{
                 put( "clob_token_ids", outcomeSymbol );
             }})).join();
-            List<Object> rawMarkets = (((!java.util.Objects.equals(response, null)))) ? response : new ArrayList<Object>(Arrays.asList());
+            List<Object> rawMarkets = new ArrayList<Object>(Arrays.asList());
+            if (!java.util.Objects.equals(response, null))
+            {
+                rawMarkets = response;
+            }
             Integer rawMarketsLength = rawMarkets.size();
             if ((rawMarketsLength != null && rawMarketsLength > 0))
             {
@@ -1253,9 +1257,9 @@ public class Polymarket extends PolymarketApi
                 {
                     this.markets = this.createSafeDictionary();
                 }
-                List<Object> ccxtMarkets = this.parseEventToMarkets(new HashMap<String, Object>() {{
-                    put( "markets", rawMarkets );
-                }});
+                HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+                mapLiteral3.put("markets", rawMarkets);
+                List<Object> ccxtMarkets = this.parseEventToMarkets(mapLiteral3);
                 Integer ccxtMarketsLength = ccxtMarkets.size();
                 for (var i = 0; (ccxtMarketsLength != null && i < ccxtMarketsLength); i++)
                 {
@@ -1490,9 +1494,9 @@ public class Polymarket extends PolymarketApi
             List<Object> bookParams = new ArrayList<Object>(Arrays.asList());
             for (long i = startIndex; i < endIndex; i++)
             {
-                HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-                mapLiteral3.put("token_id", this.safeString(tokenIds, i));
-                bookParams.add(mapLiteral3);
+                HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+                mapLiteral4.put("token_id", this.safeString(tokenIds, i));
+                bookParams.add(mapLiteral4);
             }
             List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)));
             List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
@@ -2203,24 +2207,24 @@ public class Polymarket extends PolymarketApi
                 fee = hx4NewMap0;
             }
         }
-        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
-        mapLiteral4.put("id", id);
-        mapLiteral4.put("info", trade);
-        mapLiteral4.put("timestamp", timestamp);
-        mapLiteral4.put("datetime", this.iso8601(timestamp));
-        mapLiteral4.put("outcome", outcome);
-        mapLiteral4.put("outcomeId", assetId);
-        mapLiteral4.put("label", this.safeString(mkt, "label"));
-        mapLiteral4.put("market", this.safeString(mkt, "market"));
-        mapLiteral4.put("order", this.safeString2(trade, "orderId", "taker_order_id"));
-        mapLiteral4.put("type", null);
-        mapLiteral4.put("side", side);
-        mapLiteral4.put("takerOrMaker", takerOrMaker);
-        mapLiteral4.put("price", price);
-        mapLiteral4.put("amount", amount);
-        mapLiteral4.put("cost", null);
-        mapLiteral4.put("fee", fee);
-        return this.safePredictionTrade(mapLiteral4, mkt);
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("id", id);
+        mapLiteral5.put("info", trade);
+        mapLiteral5.put("timestamp", timestamp);
+        mapLiteral5.put("datetime", this.iso8601(timestamp));
+        mapLiteral5.put("outcome", outcome);
+        mapLiteral5.put("outcomeId", assetId);
+        mapLiteral5.put("label", this.safeString(mkt, "label"));
+        mapLiteral5.put("market", this.safeString(mkt, "market"));
+        mapLiteral5.put("order", this.safeString2(trade, "orderId", "taker_order_id"));
+        mapLiteral5.put("type", null);
+        mapLiteral5.put("side", side);
+        mapLiteral5.put("takerOrMaker", takerOrMaker);
+        mapLiteral5.put("price", price);
+        mapLiteral5.put("amount", amount);
+        mapLiteral5.put("cost", null);
+        mapLiteral5.put("fee", fee);
+        return this.safePredictionTrade(mapLiteral5, mkt);
     }
 
     /**
@@ -2273,11 +2277,11 @@ public class Polymarket extends PolymarketApi
         {
             total = this.parseNumber(Precise.stringDiv(raw, "1000000"));
         }
-        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
-        mapLiteral5.put("free", total);
-        mapLiteral5.put("used", null);
-        mapLiteral5.put("total", total);
-        result.put("USDC", mapLiteral5);
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("free", total);
+        mapLiteral6.put("used", null);
+        mapLiteral6.put("total", total);
+        result.put("USDC", mapLiteral6);
         return this.safeBalance(result);
     }
 
@@ -2391,37 +2395,37 @@ public class Polymarket extends PolymarketApi
         {
             notional = ((size == null || curPrice == null) ? null : (((double) size) * ((double) curPrice)));
         }
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("id", this.safeString(position, "id"));
-        mapLiteral6.put("outcome", this.safeString(marketData, "outcome"));
-        mapLiteral6.put("outcomeId", this.safeString(marketData, "outcomeId"));
-        mapLiteral6.put("market", this.safeString(marketData, "market"));
-        mapLiteral6.put("label", this.safeString(marketData, "label"));
-        mapLiteral6.put("event", this.safeString(marketData, "event"));
-        mapLiteral6.put("timestamp", null);
-        mapLiteral6.put("datetime", null);
-        mapLiteral6.put("contracts", size);
-        mapLiteral6.put("contractSize", 1);
-        mapLiteral6.put("side", "long");
-        mapLiteral6.put("notional", notional);
-        mapLiteral6.put("leverage", 1);
-        mapLiteral6.put("unrealizedPnl", null);
-        mapLiteral6.put("realizedPnl", this.safeNumber(position, "realizedPnl", null));
-        mapLiteral6.put("collateral", null);
-        mapLiteral6.put("entryPrice", entryPrice);
-        mapLiteral6.put("markPrice", curPrice);
-        mapLiteral6.put("liquidationPrice", null);
-        mapLiteral6.put("hedged", false);
-        mapLiteral6.put("maintenanceMargin", null);
-        mapLiteral6.put("maintenanceMarginPercentage", null);
-        mapLiteral6.put("initialMargin", null);
-        mapLiteral6.put("initialMarginPercentage", null);
-        mapLiteral6.put("marginRatio", null);
-        mapLiteral6.put("marginMode", "cross");
-        mapLiteral6.put("marginType", "cross");
-        mapLiteral6.put("percentage", null);
-        mapLiteral6.put("info", position);
-        return this.safePredictionPosition(mapLiteral6);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("id", this.safeString(position, "id"));
+        mapLiteral7.put("outcome", this.safeString(marketData, "outcome"));
+        mapLiteral7.put("outcomeId", this.safeString(marketData, "outcomeId"));
+        mapLiteral7.put("market", this.safeString(marketData, "market"));
+        mapLiteral7.put("label", this.safeString(marketData, "label"));
+        mapLiteral7.put("event", this.safeString(marketData, "event"));
+        mapLiteral7.put("timestamp", null);
+        mapLiteral7.put("datetime", null);
+        mapLiteral7.put("contracts", size);
+        mapLiteral7.put("contractSize", 1);
+        mapLiteral7.put("side", "long");
+        mapLiteral7.put("notional", notional);
+        mapLiteral7.put("leverage", 1);
+        mapLiteral7.put("unrealizedPnl", null);
+        mapLiteral7.put("realizedPnl", this.safeNumber(position, "realizedPnl", null));
+        mapLiteral7.put("collateral", null);
+        mapLiteral7.put("entryPrice", entryPrice);
+        mapLiteral7.put("markPrice", curPrice);
+        mapLiteral7.put("liquidationPrice", null);
+        mapLiteral7.put("hedged", false);
+        mapLiteral7.put("maintenanceMargin", null);
+        mapLiteral7.put("maintenanceMarginPercentage", null);
+        mapLiteral7.put("initialMargin", null);
+        mapLiteral7.put("initialMarginPercentage", null);
+        mapLiteral7.put("marginRatio", null);
+        mapLiteral7.put("marginMode", "cross");
+        mapLiteral7.put("marginType", "cross");
+        mapLiteral7.put("percentage", null);
+        mapLiteral7.put("info", position);
+        return this.safePredictionPosition(mapLiteral7);
     }
 
     /**
@@ -2832,22 +2836,22 @@ public class Polymarket extends PolymarketApi
         Map<String, Object> orderBody = new HashMap<String, Object>();
         orderBody.put("deferExec", false);
         orderBody.put("postOnly", postOnly);
-        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
-        mapLiteral7.put("salt", this.parseToInt(salt));
-        mapLiteral7.put("maker", maker);
-        mapLiteral7.put("signer", signer);
-        mapLiteral7.put("taker", "0x0000000000000000000000000000000000000000");
-        mapLiteral7.put("tokenId", tokenId);
-        mapLiteral7.put("makerAmount", makerAmount);
-        mapLiteral7.put("takerAmount", takerAmount);
-        mapLiteral7.put("side", sideStr);
-        mapLiteral7.put("signatureType", signatureType);
-        mapLiteral7.put("timestamp", timestamp);
-        mapLiteral7.put("expiration", expiration);
-        mapLiteral7.put("metadata", bytes32Zero);
-        mapLiteral7.put("builder", builderBytes32);
-        mapLiteral7.put("signature", signature);
-        orderBody.put("order", mapLiteral7);
+        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+        mapLiteral8.put("salt", this.parseToInt(salt));
+        mapLiteral8.put("maker", maker);
+        mapLiteral8.put("signer", signer);
+        mapLiteral8.put("taker", "0x0000000000000000000000000000000000000000");
+        mapLiteral8.put("tokenId", tokenId);
+        mapLiteral8.put("makerAmount", makerAmount);
+        mapLiteral8.put("takerAmount", takerAmount);
+        mapLiteral8.put("side", sideStr);
+        mapLiteral8.put("signatureType", signatureType);
+        mapLiteral8.put("timestamp", timestamp);
+        mapLiteral8.put("expiration", expiration);
+        mapLiteral8.put("metadata", bytes32Zero);
+        mapLiteral8.put("builder", builderBytes32);
+        mapLiteral8.put("signature", signature);
+        orderBody.put("order", mapLiteral8);
         orderBody.put("owner", owner);
         orderBody.put("orderType", orderTypeStr);
         // the CLOB create response only echoes {orderID, status}; carry the submitted terms
@@ -3113,11 +3117,11 @@ public class Polymarket extends PolymarketApi
         {
             status = "canceled";
         }
-        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
-        mapLiteral8.put("id", id);
-        mapLiteral8.put("status", status);
-        mapLiteral8.put("info", response);
-        return this.safePredictionOrder(mapLiteral8, null);
+        HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+        mapLiteral9.put("id", id);
+        mapLiteral9.put("status", status);
+        mapLiteral9.put("info", response);
+        return this.safePredictionOrder(mapLiteral9, null);
 
     }
 
@@ -3146,11 +3150,11 @@ public class Polymarket extends PolymarketApi
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < canceled.size(); i++)
         {
-            HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
-            mapLiteral9.put("id", this.safeString(canceled, i));
-            mapLiteral9.put("status", "canceled");
-            mapLiteral9.put("info", response);
-            orders.add(this.safePredictionOrder(mapLiteral9, null));
+            HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
+            mapLiteral10.put("id", this.safeString(canceled, i));
+            mapLiteral10.put("status", "canceled");
+            mapLiteral10.put("info", response);
+            orders.add(this.safePredictionOrder(mapLiteral10, null));
         }
         return orders;
 
@@ -3193,11 +3197,11 @@ public class Polymarket extends PolymarketApi
         List<Object> orders = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < canceled.size(); i++)
         {
-            HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
-            mapLiteral10.put("id", this.safeString(canceled, i));
-            mapLiteral10.put("status", "canceled");
-            mapLiteral10.put("info", response);
-            orders.add(this.safePredictionOrder(mapLiteral10, null));
+            HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
+            mapLiteral11.put("id", this.safeString(canceled, i));
+            mapLiteral11.put("status", "canceled");
+            mapLiteral11.put("info", response);
+            orders.add(this.safePredictionOrder(mapLiteral11, null));
         }
         return orders;
 
@@ -3291,14 +3295,14 @@ public class Polymarket extends PolymarketApi
                 Map<String, Object> detailedEvent = null;
                 if (!java.util.Objects.equals(eventId, null))
                 {
-                    HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
-                    mapLiteral11.put("id", eventId);
-                    detailedEvent = (this.gammaPublicGetEventsId(mapLiteral11)).join();
+                    HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
+                    mapLiteral12.put("id", eventId);
+                    detailedEvent = (this.gammaPublicGetEventsId(mapLiteral12)).join();
                 } else if (!java.util.Objects.equals(rawEventSlug, null))
                 {
-                    HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
-                    mapLiteral12.put("slug", rawEventSlug);
-                    detailedEvent = (this.gammaPublicGetEventsSlugSlug(mapLiteral12)).join();
+                    HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
+                    mapLiteral13.put("slug", rawEventSlug);
+                    detailedEvent = (this.gammaPublicGetEventsSlugSlug(mapLiteral13)).join();
                 }
                 if (!java.util.Objects.equals(detailedEvent, null))
                 {
@@ -3470,27 +3474,27 @@ public class Polymarket extends PolymarketApi
                 parsedTags.add(tagLabel);
             }
         }
-        HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
-        mapLiteral13.put("id", this.safeString(rawEvent, "id"));
-        mapLiteral13.put("slug", slug);
-        mapLiteral13.put("event", (((!java.util.Objects.equals(slug, null) && !java.util.Objects.equals(slug, "")))) ? this.shortenSlug(slug) : null);
-        mapLiteral13.put("title", this.safeString(rawEvent, "title"));
-        mapLiteral13.put("tags", parsedTags);
-        mapLiteral13.put("markets", marketsList);
-        mapLiteral13.put("active", active);
-        mapLiteral13.put("url", this.safeString(rawEvent, "url"));
-        mapLiteral13.put("image", this.safeString2(rawEvent, "image", "image_url"));
-        mapLiteral13.put("created", this.parse8601(createdAt));
-        mapLiteral13.put("createdDatetime", createdAt);
-        mapLiteral13.put("end", this.parse8601(endDate));
-        mapLiteral13.put("endDatetime", endDate);
-        mapLiteral13.put("category", this.safeString(rawEvent, "category"));
-        mapLiteral13.put("lastUpdatedAt", this.parse8601(updatedAt));
-        mapLiteral13.put("lastUpdatedAtDatetime", updatedAt);
-        mapLiteral13.put("resolutionSource", this.safeString2(rawEvent, "resolutionSource", "resolution_source"));
-        mapLiteral13.put("resolved", this.safeBool2(rawEvent, "closed", "resolved", null));
-        mapLiteral13.put("info", rawEvent);
-        return ((Map<String, Object>) this.extend(mapLiteral13));
+        HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
+        mapLiteral14.put("id", this.safeString(rawEvent, "id"));
+        mapLiteral14.put("slug", slug);
+        mapLiteral14.put("event", (((!java.util.Objects.equals(slug, null) && !java.util.Objects.equals(slug, "")))) ? this.shortenSlug(slug) : null);
+        mapLiteral14.put("title", this.safeString(rawEvent, "title"));
+        mapLiteral14.put("tags", parsedTags);
+        mapLiteral14.put("markets", marketsList);
+        mapLiteral14.put("active", active);
+        mapLiteral14.put("url", this.safeString(rawEvent, "url"));
+        mapLiteral14.put("image", this.safeString2(rawEvent, "image", "image_url"));
+        mapLiteral14.put("created", this.parse8601(createdAt));
+        mapLiteral14.put("createdDatetime", createdAt);
+        mapLiteral14.put("end", this.parse8601(endDate));
+        mapLiteral14.put("endDatetime", endDate);
+        mapLiteral14.put("category", this.safeString(rawEvent, "category"));
+        mapLiteral14.put("lastUpdatedAt", this.parse8601(updatedAt));
+        mapLiteral14.put("lastUpdatedAtDatetime", updatedAt);
+        mapLiteral14.put("resolutionSource", this.safeString2(rawEvent, "resolutionSource", "resolution_source"));
+        mapLiteral14.put("resolved", this.safeBool2(rawEvent, "closed", "resolved", null));
+        mapLiteral14.put("info", rawEvent);
+        return ((Map<String, Object>) this.extend(mapLiteral14));
     }
 
     /**
@@ -3675,13 +3679,13 @@ public class Polymarket extends PolymarketApi
                 // url-safe base64, preserving '=' padding (matches the reference client)
                 signature = (signature == null ? null : ((String)signature).replace("+", "-"));
                 signature = (signature == null ? null : ((String)signature).replace("/", "_"));
-                HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
-                mapLiteral14.put("POLY_ADDRESS", address);
-                mapLiteral14.put("POLY_API_KEY", apiKey);
-                mapLiteral14.put("POLY_PASSPHRASE", passphrase);
-                mapLiteral14.put("POLY_SIGNATURE", signature);
-                mapLiteral14.put("POLY_TIMESTAMP", timestamp);
-                headersValue = this.extend(headersValue, mapLiteral14);
+                HashMap<String, Object> mapLiteral15 = new HashMap<String, Object>();
+                mapLiteral15.put("POLY_ADDRESS", address);
+                mapLiteral15.put("POLY_API_KEY", apiKey);
+                mapLiteral15.put("POLY_PASSPHRASE", passphrase);
+                mapLiteral15.put("POLY_SIGNATURE", signature);
+                mapLiteral15.put("POLY_TIMESTAMP", timestamp);
+                headersValue = this.extend(headersValue, mapLiteral15);
             }
         }
         {
@@ -3990,15 +3994,15 @@ public class Polymarket extends PolymarketApi
             asks.add(new ArrayList<Object>(Arrays.asList(this.safeNumber(a, "price", null), this.safeNumber(a, "size", null))));
         }
         Map<String, Object> outcomeObj = this.safeOutcome(tokenId, null);
-        HashMap<String, Object> mapLiteral15 = new HashMap<String, Object>();
-        mapLiteral15.put("bids", bids);
-        mapLiteral15.put("asks", asks);
-        mapLiteral15.put("timestamp", timestamp);
-        mapLiteral15.put("datetime", this.iso8601(timestamp));
-        mapLiteral15.put("outcome", outcome);
-        mapLiteral15.put("outcomeId", tokenId);
-        mapLiteral15.put("market", this.safeString(outcomeObj, "market"));
-        orderbook.reset(mapLiteral15);
+        HashMap<String, Object> mapLiteral16 = new HashMap<String, Object>();
+        mapLiteral16.put("bids", bids);
+        mapLiteral16.put("asks", asks);
+        mapLiteral16.put("timestamp", timestamp);
+        mapLiteral16.put("datetime", this.iso8601(timestamp));
+        mapLiteral16.put("outcome", outcome);
+        mapLiteral16.put("outcomeId", tokenId);
+        mapLiteral16.put("market", this.safeString(outcomeObj, "market"));
+        orderbook.reset(mapLiteral16);
         client.resolve(orderbook, ("orderbook::" + outcome));
         client.resolve(orderbook, ("ticker::" + outcome));
     }
@@ -4051,24 +4055,24 @@ public class Polymarket extends PolymarketApi
         Double price = this.safeNumber(eventVar, "price", null);
         Double amount = this.safeNumber(eventVar, "size", null);
         Map<String, Object> market = this.safeOutcome(tokenId, null);
-        HashMap<String, Object> mapLiteral16 = new HashMap<String, Object>();
-        mapLiteral16.put("id", this.safeString(eventVar, "transaction_hash"));
-        mapLiteral16.put("info", eventVar);
-        mapLiteral16.put("timestamp", timestamp);
-        mapLiteral16.put("datetime", this.iso8601(timestamp));
-        mapLiteral16.put("outcome", outcome);
-        mapLiteral16.put("outcomeId", this.safeString(market, "outcomeId"));
-        mapLiteral16.put("label", this.safeString(market, "label"));
-        mapLiteral16.put("market", this.safeString(market, "market"));
-        mapLiteral16.put("order", null);
-        mapLiteral16.put("type", null);
-        mapLiteral16.put("side", this.safeStringLower(eventVar, "side"));
-        mapLiteral16.put("takerOrMaker", "taker");
-        mapLiteral16.put("price", price);
-        mapLiteral16.put("amount", amount);
-        mapLiteral16.put("cost", null);
-        mapLiteral16.put("fee", null);
-        Map<String,Object> trade = this.safePredictionTrade(mapLiteral16, market);
+        HashMap<String, Object> mapLiteral17 = new HashMap<String, Object>();
+        mapLiteral17.put("id", this.safeString(eventVar, "transaction_hash"));
+        mapLiteral17.put("info", eventVar);
+        mapLiteral17.put("timestamp", timestamp);
+        mapLiteral17.put("datetime", this.iso8601(timestamp));
+        mapLiteral17.put("outcome", outcome);
+        mapLiteral17.put("outcomeId", this.safeString(market, "outcomeId"));
+        mapLiteral17.put("label", this.safeString(market, "label"));
+        mapLiteral17.put("market", this.safeString(market, "market"));
+        mapLiteral17.put("order", null);
+        mapLiteral17.put("type", null);
+        mapLiteral17.put("side", this.safeStringLower(eventVar, "side"));
+        mapLiteral17.put("takerOrMaker", "taker");
+        mapLiteral17.put("price", price);
+        mapLiteral17.put("amount", amount);
+        mapLiteral17.put("cost", null);
+        mapLiteral17.put("fee", null);
+        Map<String,Object> trade = this.safePredictionTrade(mapLiteral17, market);
         if (java.util.Objects.equals(this.trades, null))
         {
             this.trades = new HashMap<String, Object>() {{}};
@@ -4221,31 +4225,31 @@ public class Polymarket extends PolymarketApi
             mid = bestAsk;
         }
         Map<String, Object> market = this.safeOutcome(outcomeValue, null);
-        HashMap<String, Object> mapLiteral17 = new HashMap<String, Object>();
-        mapLiteral17.put("outcome", outcomeValue);
-        mapLiteral17.put("outcomeId", this.safeString(market, "outcomeId"));
-        mapLiteral17.put("label", this.safeString(market, "label"));
-        mapLiteral17.put("market", this.safeString(market, "market"));
-        mapLiteral17.put("timestamp", this.safeInteger(orderbook, "timestamp"));
-        mapLiteral17.put("datetime", this.safeString(orderbook, "datetime"));
-        mapLiteral17.put("high", null);
-        mapLiteral17.put("low", null);
-        mapLiteral17.put("bid", bestBid);
-        mapLiteral17.put("bidVolume", bestBidVolume);
-        mapLiteral17.put("ask", bestAsk);
-        mapLiteral17.put("askVolume", bestAskVolume);
-        mapLiteral17.put("vwap", null);
-        mapLiteral17.put("open", null);
-        mapLiteral17.put("close", mid);
-        mapLiteral17.put("last", mid);
-        mapLiteral17.put("previousClose", null);
-        mapLiteral17.put("change", null);
-        mapLiteral17.put("percentage", null);
-        mapLiteral17.put("average", mid);
-        mapLiteral17.put("baseVolume", null);
-        mapLiteral17.put("quoteVolume", null);
-        mapLiteral17.put("info", orderbook);
-        return this.safePredictionTicker(mapLiteral17, market);
+        HashMap<String, Object> mapLiteral18 = new HashMap<String, Object>();
+        mapLiteral18.put("outcome", outcomeValue);
+        mapLiteral18.put("outcomeId", this.safeString(market, "outcomeId"));
+        mapLiteral18.put("label", this.safeString(market, "label"));
+        mapLiteral18.put("market", this.safeString(market, "market"));
+        mapLiteral18.put("timestamp", this.safeInteger(orderbook, "timestamp"));
+        mapLiteral18.put("datetime", this.safeString(orderbook, "datetime"));
+        mapLiteral18.put("high", null);
+        mapLiteral18.put("low", null);
+        mapLiteral18.put("bid", bestBid);
+        mapLiteral18.put("bidVolume", bestBidVolume);
+        mapLiteral18.put("ask", bestAsk);
+        mapLiteral18.put("askVolume", bestAskVolume);
+        mapLiteral18.put("vwap", null);
+        mapLiteral18.put("open", null);
+        mapLiteral18.put("close", mid);
+        mapLiteral18.put("last", mid);
+        mapLiteral18.put("previousClose", null);
+        mapLiteral18.put("change", null);
+        mapLiteral18.put("percentage", null);
+        mapLiteral18.put("average", mid);
+        mapLiteral18.put("baseVolume", null);
+        mapLiteral18.put("quoteVolume", null);
+        mapLiteral18.put("info", orderbook);
+        return this.safePredictionTicker(mapLiteral18, market);
 
     }
 

@@ -426,7 +426,7 @@ public class Sxbet extends SxbetApi
         List<Object> outcomes = new ArrayList<Object>(Arrays.asList());
         for (var oi = 0; oi < outcomeLabels.size(); oi++)
         {
-            String label = (outcomeLabels == null || oi < 0 || oi >= outcomeLabels.size() ? null : outcomeLabels.get(oi));
+            String label = this.safeString(outcomeLabels, oi);
             String outcomeHandle = this.slugToOutcomeSymbol(eventSlug, marketSlug, label);
             String outcomeSuffix = "";
             if (oi > 0)
@@ -686,8 +686,8 @@ public class Sxbet extends SxbetApi
             }
             for (var fi = 0; fi < fields.size(); fi++)
             {
-                String field = (fields == null || fi < 0 || fi >= fields.size() ? null : fields.get(fi));
-                if (java.util.Objects.equals(field, null))
+                String field = this.safeString(fields, fi, "");
+                if (java.util.Objects.equals(field, ""))
                 {
                     continue;
                 }
@@ -2352,13 +2352,13 @@ public class Sxbet extends SxbetApi
         {
             throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list")) ;
         }
-        List<String> outcomesList = (((java.util.Objects.equals(outcomes, null)))) ? new ArrayList<String>(Arrays.asList()) : outcomes;
-        Integer outcomesLength = outcomesList.size();
+        List<String> outcomesList = new ArrayList<String>(Arrays.asList());
+        Integer outcomesLength = outcomes.size();
         List<String> hashesOrder = new ArrayList<String>(Arrays.asList());
         Map<String, Object> seenHashes = new HashMap<String, Object>() {{}};
         for (var i = 0; (outcomesLength != null && i < outcomesLength); i++)
         {
-            String outcomeItem = this.safeString(outcomesList, i, "");
+            String outcomeItem = this.safeString(outcomes, i, "");
             (this.loadOutcome(outcomeItem, false)).join();
             Map<String, Object> outcomeObj = this.outcome(outcomeItem);
             String marketHash = this.safeString(outcomeObj.get("info"), "marketHash", "");
@@ -2367,6 +2367,7 @@ public class Sxbet extends SxbetApi
                 seenHashes.put(marketHash, true);
                 hashesOrder.add(marketHash);
             }
+            outcomesList.add(outcomeItem);
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market

@@ -7228,7 +7228,7 @@ public class Okx extends OkxApi
         }
         String rawNetwork = this.safeString(parameters, "network"); // some networks are like "Dora Vota Mainnet"
         Map<String, Object> paramsOmitted = this.omit(parameters, "network");
-        String codeValue = ((String)this.safeCurrencyCode(code, null));
+        String codeValue = this.safeCurrencyCode(code, null);
         String network = this.networkIdToCode(rawNetwork, codeValue);
         Map<String, Object> responseRaw = (this.fetchDepositAddressesByNetwork(codeValue, paramsOmitted)).join();
         Map<String, Object> response = responseRaw;

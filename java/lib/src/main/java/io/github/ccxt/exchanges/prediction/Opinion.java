@@ -1857,15 +1857,16 @@ public class Opinion extends OpinionApi
         }
         List<Object> parsed = this.parsePredictionPositions(positions, new HashMap<String, Object>() {{}});
         Map<String, Object> wantedTokenIds = new HashMap<String, Object>() {{}};
-        // copy to a plain list so the strict null checks see one shape
-        List<String> outcomesList = (((java.util.Objects.equals(outcomes, null)))) ? new ArrayList<String>(Arrays.asList()) : outcomes;
-        for (var i = 0; i < outcomesList.size(); i++)
+        if (!java.util.Objects.equals(outcomes, null))
         {
-            Map<String, Object> outcomeObj = this.outcome((String) ((outcomesList == null || i < 0 || i >= outcomesList.size() ? null : outcomesList.get(i))));
-            String tokenId = this.safeString(outcomeObj, "outcomeId");
-            if (!java.util.Objects.equals(tokenId, null))
+            for (var i = 0; i < outcomes.size(); i++)
             {
-                wantedTokenIds.put(tokenId, true);
+                Map<String, Object> outcomeObj = this.outcome((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))));
+                String tokenId = this.safeString(outcomeObj, "outcomeId");
+                if (!java.util.Objects.equals(tokenId, null))
+                {
+                    wantedTokenIds.put(tokenId, true);
+                }
             }
         }
         List<Object> filtered = new ArrayList<Object>(Arrays.asList());

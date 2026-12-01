@@ -6056,11 +6056,10 @@ public class Bitget extends BitgetApi
             request.put("productType", productType);
             response = (this.publicMixGetV2MixMarketTickers(this.extend(request, paramsUTA))).join();
         }
-        List<String> symbolsResolved = symbols;
+        List<String> symbolsResolved = new ArrayList<String>(Arrays.asList());
         if (Boolean.TRUE.equals(isStock) && (java.util.Objects.equals(symbols, null)))
         {
             // for returning only tokenized stock symbols
-            symbolsResolved = new ArrayList<String>(Arrays.asList());
             List<String> allSymbols = this.symbols;
             for (var i = 0; i < allSymbols.size(); i++)
             {
@@ -6194,7 +6193,11 @@ public class Bitget extends BitgetApi
         //     }
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        return this.parseTickers(data, symbolsResolved, new HashMap<String, Object>() {{}});
+        if (Boolean.TRUE.equals(isStock) && (java.util.Objects.equals(symbols, null)))
+        {
+            return this.parseTickers(data, symbolsResolved, new HashMap<String, Object>() {{}});
+        }
+        return this.parseTickers(data, symbols, new HashMap<String, Object>() {{}});
 
     }
 

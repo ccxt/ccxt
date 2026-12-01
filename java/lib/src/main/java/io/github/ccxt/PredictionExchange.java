@@ -618,7 +618,7 @@ public Map<String, Object> describe()
             return this.safeString(outcomeObj, "outcome");
         }
         Map<String, Object> outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol, null);
-        return (String) outcomeObjValue.get("outcome");
+        return this.safeString(outcomeObjValue, "outcome");
     }
 
     public String shortenSlug(String slug)

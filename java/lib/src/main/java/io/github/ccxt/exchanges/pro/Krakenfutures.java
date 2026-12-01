@@ -177,16 +177,15 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
         List<Object> marketIds = new ArrayList<Object>(Arrays.asList());
         String feed = this.safeString(subscribe, "feed", "");
         String messageHashSuffix = "";
-        Object symbolsValue = symbols;
-        for (var i = 0; i < ((List<?>)symbolsValue).size(); i++)
+        for (var i = 0; i < symbols.size(); i++)
         {
-            String symbol = (String) (symbolsValue == null || i < 0 || i >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(i));
+            String symbol = (String) (symbols == null || i < 0 || i >= symbols.size() ? null : symbols.get(i));
             marketIds.add(this.marketId(symbol));
         }
-        Integer length = ((List<?>)symbolsValue).size();
+        Integer length = symbols.size();
         if (java.util.Objects.equals(length, 1))
         {
-            Map<String, Object> market = this.market((symbolsValue == null || 0 >= ((List<?>)symbolsValue).size() ? null : ((List<?>)symbolsValue).get(0)));
+            Map<String, Object> market = this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
             String marketSymbol = this.safeString(market, "symbol", "");
             messageHashSuffix = (":" + marketSymbol);
         }

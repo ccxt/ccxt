@@ -2414,10 +2414,10 @@ public class Htx extends HtxApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<String> symbolsValue = symbols;
+        List<String> symbolsValue = this.marketSymbols(symbols, null, true, false, false);
         if (java.util.Objects.equals(symbols, null))
         {
-            symbolsValue = this.symbols;
+            symbolsValue = this.marketSymbols(this.symbols, null, true, false, false);
         }
         if (java.util.Objects.equals(symbolsValue, null))
         {

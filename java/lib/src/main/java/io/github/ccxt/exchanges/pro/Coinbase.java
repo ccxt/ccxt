@@ -420,10 +420,10 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<String> symbolsResolved = symbols;
+        List<String> symbolsResolved = this.marketSymbols(symbols, null, true, false, false);
         if (java.util.Objects.equals(symbols, null))
         {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols(this.symbols, null, true, false, false);
         }
         String name = "ticker_batch";
         Object ticker = (this.subscribeMultiple(name, false, symbolsResolved, parameters)).join();
