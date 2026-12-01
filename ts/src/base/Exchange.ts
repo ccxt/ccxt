@@ -4695,19 +4695,19 @@ export class BaseExchange {
             const result = this.extend (cleanStructure, market);
             // set undefined swap/future/etc
             if (this.safeBool (result, 'spot', false)) {
-                if (result['contract'] === undefined) {
+                if (this.safeBool (result, 'contract') === undefined) {
                     result['contract'] = false;
                 }
-                if (result['swap'] === undefined) {
+                if (this.safeBool (result, 'swap') === undefined) {
                     result['swap'] = false;
                 }
-                if (result['future'] === undefined) {
+                if (this.safeBool (result, 'future') === undefined) {
                     result['future'] = false;
                 }
-                if (result['option'] === undefined) {
+                if (this.safeBool (result, 'option') === undefined) {
                     result['option'] = false;
                 }
-                if (result['index'] === undefined) {
+                if (this.safeBool (result, 'index') === undefined) {
                     result['index'] = false;
                 }
             }
@@ -9418,9 +9418,6 @@ export class BaseExchange {
     }
 
     parseConversion (conversion: Dict, fromCurrency: Currency = undefined, toCurrency: Currency = undefined): Conversion {
-        if (conversion === undefined) {
-            throw new NotSupported (this.id + ' parseConversion () is not supported yet');
-        }
         throw new NotSupported (this.id + ' parseConversion () is not supported yet');
     }
 

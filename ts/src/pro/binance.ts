@@ -5725,7 +5725,7 @@ export default class binance extends binanceRest {
                                 const orderFee: Dict = this.extend ({}, fees[i]);
                                 if (insertNewFeeCurrency && this.safeString (orderFee, 'currency') === this.safeString (tradeFee, 'currency')) {
                                     const feeCost = this.sum (tradeFee['cost'], orderFee['cost']);
-                                    let feeCostString = this.currencyToPrecision (tradeFee['currency'], feeCost);
+                                    let feeCostString = this.currencyToPrecision (this.safeString (tradeFee, 'currency'), feeCost);
                                     if (feeCostString === undefined) {
                                         feeCostString = '0';
                                     }
@@ -5741,7 +5741,7 @@ export default class binance extends binanceRest {
                         } else if (fee !== undefined) {
                             if (this.safeString (fee, 'currency') === this.safeString (tradeFee, 'currency')) {
                                 const feeCost = this.sum (fee['cost'], tradeFee['cost']);
-                                let feeCostString = this.currencyToPrecision (tradeFee['currency'], feeCost);
+                                let feeCostString = this.currencyToPrecision (this.safeString (tradeFee, 'currency'), feeCost);
                                 if (feeCostString === undefined) {
                                     feeCostString = '0';
                                 }

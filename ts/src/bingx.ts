@@ -6067,7 +6067,7 @@ export default class bingx extends Exchange {
         }
         let amountString: Str = undefined;
         if (market['inverse'] === true) {
-            amountString = this.currencyToPrecision (market['settle'], amount);
+            amountString = this.currencyToPrecision (this.safeString (market, 'settle'), amount);
         } else {
             amountString = this.amountToPrecision (precisionSymbol, amount);
         }
