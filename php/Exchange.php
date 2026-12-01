@@ -5097,7 +5097,7 @@ class BaseExchange {
             }
             $this->currencies = $this->map_to_safe_map($this->deep_extend($this->currencies, $this->index_by($this->sort_by($resultingCurrencies, 'code'), 'code')));
         }
-        $this->currencies_by_id = $this->index_by_safe($this->currencies, 'id');
+        $this->currencies_by_id = $this->index_by($this->currencies, 'id');
         $currenciesSortedByCode = $this->keysort($this->currencies);
         $this->codes = is_array($currenciesSortedByCode) ? array_keys($currenciesSortedByCode) : array();
         if ($this->markets === null) {
