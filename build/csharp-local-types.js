@@ -11687,6 +11687,7 @@ export const CSHARP_STRING_PARAMS = {
     'interactivebrokers.fetchOrdersByStatusFilter': { 1: 'string?' },
     'lighter.hashMessage': { 0: 'string?' },
     'lighter.signL1AndPrepareTxInfo': { 0: 'string?', 1: 'string?' },
+    'pro/paradex.unsubscribeChannelAt': { 2: 'string' },
 };
 // the table type for a parameter of a listed generated method whose checker type is string-ish
 function csharpStringParamType (csharp, node) {
