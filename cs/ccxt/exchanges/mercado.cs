@@ -804,9 +804,15 @@ public partial class mercado : Exchange
         string? marketId = this.safeString(order, "coin_pair");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeTimestamp(order, "created_timestamp");
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        object feeCurrency = null;
+        if ((side != null))
+        {
+            feeCurrency = (side == "buy") ? (marketResolved != null && marketResolved.ContainsKey("base") ? marketResolved["base"] : null) : (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null);
+        }
         Dictionary<string, object> fee = new Dictionary<string, object>() {
             { "cost", this.safeString(order, "fee") },
-            { "currency", (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null) },
+            { "currency", feeCurrency },
         };
         string? price = this.safeString(order, "limit_price");
         // price = this.safeNumber (order, 'executed_price_avg', price);
