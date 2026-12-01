@@ -2685,7 +2685,7 @@ mod as_text_tests {
 
 #[cfg(test)]
 mod json_int_precision_tests {
-    use super::Value;
+    use super::{Value, get_value_boxed};
 
     #[test]
     fn preserves_large_u64_ids_losslessly() {
