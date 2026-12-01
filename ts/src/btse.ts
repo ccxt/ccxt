@@ -1046,7 +1046,7 @@ export default class btse extends Exchange {
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params, 'spot');
-        let response = undefined;
+        let response: List = [];
         if (marketType === 'spot') {
             const walletResponse = await this.privateGetPublicApiWalletV1UserAssets (paramsMarketType);
             //
