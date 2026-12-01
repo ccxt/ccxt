@@ -1169,6 +1169,9 @@ VENUE_TYPED_CORES['binance'] = { 'fetchWallet': 'IDictionary<string, object>' };
 PREDICTION_TYPED_CORES['fetchOutcome'] = 'IDictionary<string, object>';
 // myriad's sole fetchRawQuestionById hands back the awaited response row or a safeDict row of the keyword search: both are named by the interface
 VENUE_TYPED_CORES['myriad'] = { 'fetchRawQuestionById': 'IDictionary<string, object>' };
+// setLeverage / setMarginMode hand back the raw venue response: most overrides return a Dictionary local, apex a safeDict row, so the interface names every override
+TYPED_CORES['setLeverage'] = 'IDictionary<string, object>';
+TYPED_CORES['setMarginMode'] = 'IDictionary<string, object>';
 // sync cores whose runtime value already is the named type (market / currency rows and their builders): every declaration is retyped and each return funnelled through ToDict (`as`...
 const SYNC_TYPED_CORES: Record<string, string> = {
     'safeMarketStructure': 'Dictionary<string, object>',
@@ -2458,7 +2461,7 @@ class NewTranspiler {
                 const calledType = calledCore ? this.typedCoreType (this.pascalName (calledCore[1], true), predictionTier) : '';
                 // the return already carries the core's own dictionary type
                 if (isTyped) { methodSlice ??= lines.slice (i, bodyEnd + 1); }
-                if (isTyped && (csharpReturnIsAlreadyTyped (expr, typedType, content, methodSlice!, predictionTier) || this.callReturnsDeclaredType (expr, typedType, predictionTier))) {
+                if (isTyped && (csharpReturnIsAlreadyTyped (expr, typedType, content, methodSlice!, predictionTier) || this.callReturnsDeclaredType (expr, typedType, predictionTier) || this.dictionaryReturnFitsInterface (expr, typedType, content, methodSlice!, predictionTier))) {
                     tailOk[j] = true;
                     j = lastLine;
                     continue;
@@ -2542,6 +2545,12 @@ class NewTranspiler {
         const venue = (call[2] === 'base') ? '' : this.currentVenue;
         const declared = (call[1] !== undefined) ? this.typedCoreType (this.pascalName (call[3], true), predictionTier, venue) : (CSHARP_COLLECTION_RETURN_METHODS as Record<string, string>)[call[3]];
         return declared === targetType;
+    }
+    // an interface-typed core accepts a return already proven `Dictionary<string, object>`: the class converts implicitly to its own interface
+    dictionaryReturnFitsInterface (expr: string, targetType: string, content: string, methodLines: string[], predictionTier: boolean): boolean {
+        if (targetType !== 'IDictionary<string, object>') { return false; }
+        const dictionary = 'Dictionary<string, object>';
+        return csharpReturnIsAlreadyTyped (expr, dictionary, content, methodLines, predictionTier) || this.callReturnsDeclaredType (expr, dictionary, predictionTier);
     }
     // the returns of a SYNC_TYPED_CORES method that already hand the dictionary back, so a ToDict funnel would only add noise
     syncCoreReturnIsAlreadyTyped (expr: string): boolean {
