@@ -2759,7 +2759,7 @@ func (this *Nado) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	orderbook.SetSymbol(symbol)
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
-	ccxt.AddElementToObject(orderbook, "maxTimestamp", this.SafeString(message, "max_timestamp"))
+	orderbook.SetMaxTimestamp(this.SafeString(message, "max_timestamp"))
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Nado) HandleExecuteResponse(client ccxt.ClientInterface, message map[string]any) {

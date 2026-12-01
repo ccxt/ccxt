@@ -1272,10 +1272,7 @@ func (this *Derive) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var snapshot any = nil
-		if !ccxt.StructAbsent(r1.Value) {
-			snapshot = ccxt.StructBox(r1.Value, ccxt.BalancesToMap)
-		}
+		var snapshot map[string]any = ccxt.StructResultMap(r1.Value, ccxt.BalancesToMap)
 		var emptyBalance map[string]any = map[string]any{}              // hoisted: an inline literal on the right side of a property assignment derails the rust transpiler
 		var seeded map[string]any = this.Extend(snapshot, emptyBalance) // the extra extend keeps the csharp assignment dictionary-typed (CS0266 otherwise)
 		this.Balance[*subaccountIdKey] = seeded

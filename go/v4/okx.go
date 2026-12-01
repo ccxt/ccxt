@@ -9485,8 +9485,10 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 			} else {
 				var clientOrderId *string = this.SafeString(params, "clOrdId")
 				if clientOrderId == nil {
-					AddElementToObject(params, "clOrdId", *brokerId+this.Uuid16())
-					AddElementToObject(params, "tag", brokerId)
+					var taggedOrder map[string]any = this.Extend(map[string]any{}, query)
+					taggedOrder["clOrdId"] = *brokerId + this.Uuid16()
+					taggedOrder["tag"] = brokerId
+					batchBody = this.Json(taggedOrder)
 				}
 			}
 		}
@@ -9533,16 +9535,16 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	} else {
 		requestHeaders = nil
 	}
-	var literal698415 map[string]any = map[string]any{
+	var literal698615 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal698415["body"] = *requestBody
+		literal698615["body"] = *requestBody
 	}
-	return literal698415
+	return literal698615
 }
 func (this *Okx) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	//
@@ -10592,12 +10594,12 @@ func (this *Okx) modifyMarginHelperBody(ch chan AsyncResult[MarginModification],
 		entry = map[string]any{}
 	}
 	var errorCode *string = this.SafeString(response, "code")
-	var ternaryStr778222 string = "failed"
+	var ternaryStr778422 string = "failed"
 	if errorCode != nil && *errorCode == "0" {
-		ternaryStr778222 = "ok"
+		ternaryStr778422 = "ok"
 	}
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(entry, market), map[string]any{
-		"status": ternaryStr778222,
+		"status": ternaryStr778422,
 	}))}
 	return nil
 }
@@ -11821,7 +11823,8 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
 		var currency map[string]any = this.Currency(&code)
-		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFees[code], currency)
+		depositWithdrawFeesMap868479, _ := depositWithdrawFees[code].(map[string]any)
+		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFeesMap868479, currency)
 	}
 	return depositWithdrawFees
 }
@@ -12473,14 +12476,14 @@ func (this *Okx) closePositionBody(ch chan AsyncResult[Order], symbol string, op
 	var data []any
 	data, _ = response["data"].([]any)
 
-	var dataDict916932 map[string]any
+	var dataDict917132 map[string]any
 	if len(data) > 0 {
-		dataDict916932, _ = data[0].(map[string]any)
+		dataDict917132, _ = data[0].(map[string]any)
 	}
-	if dataDict916932 == nil {
-		dataDict916932 = map[string]any{}
+	if dataDict917132 == nil {
+		dataDict917132 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict916932, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict917132, market)}
 	return nil
 }
 

@@ -146,7 +146,7 @@ func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 	}
 	requestoperationTypeVariable := this.CreateOrderRequest(&symbol, typeVar, &side, amount, price, params)
 	var request map[string]any = requestoperationTypeVariable[0].(map[string]any)
-	operationType := requestoperationTypeVariable[1]
+	var operationType string = requestoperationTypeVariable[1].(string)
 	var isTestnet bool = this.IsSandboxModeEnabled
 	var urlKey string = "api"
 	if isTestnet {
@@ -2143,14 +2143,14 @@ func (this *Pacifica) RequestId() int64 {
 	var randomPart string = strconv.FormatInt(this.RandNumber(3), 10)
 	return this.ParseToInt(ts + randomPart)
 }
-func (this *Pacifica) WrapAsPostAction(operationType any, request any) map[string]any {
-	if operationType == nil {
+func (this *Pacifica) WrapAsPostAction(operationType string, request any) map[string]any {
+	if operationType == "" {
 		panic(ccxt.ArgumentsRequired(this.Id + "postAction() requires a \"operationType\" argument!"))
 	}
 	// the venue requires a full uuid v4 request id
 	var requestId string = this.Uuid()
 	var postParams map[string]any = map[string]any{}
-	ccxt.AddElementToObject(postParams, operationType, request)
+	postParams[operationType] = this.Extend(map[string]any{}, request)
 	var payload map[string]any = map[string]any{
 		"id":     requestId,
 		"params": postParams,

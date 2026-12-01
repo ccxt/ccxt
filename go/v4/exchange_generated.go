@@ -2048,7 +2048,9 @@ func (this *BaseExchange) FeaturesMapper(initialFeatures map[string]any, marketT
 			has3Map, _ := featureBlock.(map[string]any)
 			_, has3 := has3Map["symbolRequired"]
 			if !has3 {
-				AddElementToObject(featureBlock, "symbolRequired", this.InArray(key, []any{"createOrder", "createOrders", "fetchOHLCV"}))
+				if has3Map != nil {
+					has3Map["symbolRequired"] = this.InArray(key, []any{"createOrder", "createOrders", "fetchOHLCV"})
+				}
 			}
 		}
 	}
@@ -2433,7 +2435,7 @@ func (this *BaseExchange) SafeMarketStructure(optionalArgs ...any) map[string]an
 	}
 	return this.Extend(cleanStructure)
 }
-func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) any {
+func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[string]any {
 	currencies := GetArg(optionalArgs, 0, nil)
 	_ = currencies
 	var values []any = []any{}
@@ -3301,8 +3303,8 @@ func (this *BaseExchange) InvertFlatStringDictionary(dict map[string]any) any {
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		var value any = dict[key]
-		if _, isStr := value.(string); isStr {
-			AddElementToObject(reversed, value, key)
+		if valueStr, isStr := value.(string); isStr {
+			reversed[valueStr] = key
 		}
 	}
 	return reversed
@@ -7914,7 +7916,7 @@ func (this *BaseExchange) DepositWithdrawFee(info any) map[string]any {
 		"networks": map[string]any{},
 	}
 }
-func (this *BaseExchange) AssignDefaultDepositWithdrawFees(fee any, optionalArgs ...any) map[string]any {
+func (this *BaseExchange) AssignDefaultDepositWithdrawFees(fee map[string]any, optionalArgs ...any) map[string]any {
 	/**
 	 * @ignore
 	 * @method
@@ -7940,11 +7942,11 @@ func (this *BaseExchange) AssignDefaultDepositWithdrawFees(fee any, optionalArgs
 		var network string = networkKeys[i]
 		if (numNetworks == 1) || (currencyCode != nil && *currencyCode == network) {
 			var networkFee, _ = feeNetworks[network].(map[string]any)
-			AddElementToObject(fee, "withdraw", networkFee["withdraw"])
-			AddElementToObject(fee, "deposit", networkFee["deposit"])
+			fee["withdraw"] = networkFee["withdraw"]
+			fee["deposit"] = networkFee["deposit"]
 		}
 	}
-	return MapTyped(fee)
+	return fee
 }
 func (this *BaseExchange) ParseIncome(info map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -8083,13 +8085,6 @@ func (this *BaseExchange) FilterByArrayADLRanks(objects any, key any, optionalAr
 	_ = indexed
 	return this.ToArray(this.FilterByArray(objects, key, values, indexed))
 }
-func (this *BaseExchange) CreateOHLCVObject(symbol any, timeframe any, data any) any {
-	var res map[string]any = map[string]any{}
-	var inner map[string]any = map[string]any{}
-	AddElementToObject(inner, timeframe, data)
-	AddElementToObject(res, symbol, inner)
-	return res
-}
 func (this *BaseExchange) FetchPaginatedCallDynamicAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]any] {
 	ch := make(chan AsyncResult[[]any], 1)
 	go this.fetchPaginatedCallDynamicBody(ch, method, optionalArgs...)
@@ -8150,9 +8145,7 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 					// do it backwards, starting from the last
 					// UNTIL filtering is required in order to work
 					if paginationTimestamp != nil {
-						if paramsMaxEntriesPerRequest != nil {
-							paramsMaxEntriesPerRequest["until"] = *paginationTimestamp - 1
-						}
+						paramsMaxEntriesPerRequest["until"] = *paginationTimestamp - 1
 					}
 
 					r := <-this.CallDynamically(method, symbol, nil, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
@@ -8441,7 +8434,7 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 	_ = params
 	var cursorReceived *string = GetArgStringPtr(optionalArgs, 4, nil)
 	_ = cursorReceived
-	cursorSent := GetArg(optionalArgs, 5, nil)
+	var cursorSent *string = GetArgStringPtr(optionalArgs, 5, nil)
 	_ = cursorSent
 	var cursorIncrement *int64 = GetArgInt64Ptr(optionalArgs, 6, nil)
 	_ = cursorIncrement
@@ -8492,7 +8485,9 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 					if cursorIncrement != nil {
 						cursorValue = this.Sum(this.ParseToInt(cursorValue), cursorIncrement)
 					}
-					AddElementToObject(paramsOmitted, cursorSent, cursorValue)
+					if cursorSent != nil {
+						paramsOmitted[*cursorSent] = cursorValue
+					}
 				}
 				var response any = nil
 				if method == "fetchAccounts" {
@@ -8610,7 +8605,7 @@ func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	pageKey := GetArg(optionalArgs, 4, nil)
+	var pageKey *string = GetArgStringPtr(optionalArgs, 4, nil)
 	_ = pageKey
 	var maxEntriesPerRequest *int64 = GetArgInt64Ptr(optionalArgs, 5, nil)
 	_ = maxEntriesPerRequest
@@ -8653,7 +8648,9 @@ func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[
 					}
 				}()
 				// try block:
-				AddElementToObject(paramsMaxEntriesPerRequest, pageKey, i+1)
+				if paramsMaxEntriesPerRequest != nil && pageKey != nil {
+					paramsMaxEntriesPerRequest[*pageKey] = i + 1
+				}
 
 				r := <-this.CallDynamically(method, symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
 				if r.Err != nil {

@@ -2118,24 +2118,24 @@ func (this *Pacifica) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	}
 	requestoperationTypeVariable := this.CreateOrderRequest(&symbol, typeVar, &side, amount, price, params)
 	var request map[string]any = requestoperationTypeVariable[0].(map[string]any)
-	var operationType *string = SafeStringPtr(requestoperationTypeVariable[1])
+	var operationType string = requestoperationTypeVariable[1].(string)
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"reduceOnly", "reduce_only", "clientOrderId", "stopLimitPrice", "timeInForce", "triggerPrice", "stopLossCloid", "stopLossPrice", "stopLossLimitPrice", "takeProfitCloid", "takeProfitPrice", "takeProfitLimitPrice", "expiryWindow", "slippage", "slippage_percent"})
 	var response map[string]any = nil
-	if operationType != nil && *operationType == "create_market_order" {
+	if operationType == "create_market_order" {
 
 		r2 := <-this.PrivatePostOrdersCreateMarket(this.Extend(request, paramsOmitted))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		response = r2.Value
-	} else if operationType != nil && *operationType == "create_stop_order" {
+	} else if operationType == "create_stop_order" {
 
 		r3 := <-this.PrivatePostOrdersStopCreate(this.Extend(request, paramsOmitted))
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
 		response = r3.Value
-	} else if operationType != nil && *operationType == "set_position_tpsl" {
+	} else if operationType == "set_position_tpsl" {
 
 		r4 := <-this.PrivatePostPositionsTpsl(this.Extend(request, paramsOmitted))
 		if r4.Err != nil {

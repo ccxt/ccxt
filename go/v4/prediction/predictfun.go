@@ -2841,7 +2841,7 @@ func (this *Predictfun) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Raw
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "removed": [ "0xebf11bdff189b8609c9ae66bebb20b94742865a2d94970856f3fb6b0896f9ec0" ],
@@ -2850,15 +2850,21 @@ func (this *Predictfun) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	//         "success": true
 	//     }
 	//
-	var rejected []any = this.SafeListSlice(response, "rejected", []any{})
+	var rejected []any
+	rejected, _ = response["rejected"].([]any)
+	if rejected == nil {
+		rejected = []any{}
+	}
 	var rejectedLength int = len(rejected)
 	if rejectedLength > 0 {
 		panic(ccxt.OrderNotFound(this.Id + " cancelOrders() was refused for " + this.Json(rejected)))
 	}
 	// the venue reports hashes only, so each one becomes a row the shared order parser can
 	// read: it takes the hash off orderHash and the status through parseOrderStatus
-	var removed []any = ccxt.SafeListTyped(response, "removed")
-	var noop []any = ccxt.SafeListTyped(response, "noop")
+	var removed []any
+	removed, _ = response["removed"].([]any)
+	var noop []any
+	noop, _ = response["noop"].([]any)
 	var rows []any = []any{}
 	var removedLength int = len(removed)
 	for i := 0; i < removedLength; i++ {

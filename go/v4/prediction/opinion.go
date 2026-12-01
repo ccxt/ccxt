@@ -2097,12 +2097,17 @@ func (this *Opinion) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var result, _ = response["result"].(map[string]any)
+	var result map[string]any
+	result, _ = response["result"].(map[string]any)
+	if result == nil {
+		result = map[string]any{}
+	}
 	var rawBalances []any
 	rawBalances, _ = result["balances"].([]any)
+	var enrichedBalances []any = []any{}
 	var rawBalancesLength int = len(rawBalances)
 	for i := 0; i < rawBalancesLength; i++ {
-		var rawBalance any = rawBalances[i]
+		var rawBalance map[string]any = this.Extend(map[string]any{}, rawBalances[i])
 		var quoteTokenAddress *string = this.SafeString(rawBalance, "quoteToken")
 
 		r2 := <-this.LoadQuoteTokenAsync(quoteTokenAddress)
@@ -2110,10 +2115,16 @@ func (this *Opinion) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 			panic(r2.Err)
 		}
 		var quoteToken map[string]any = r2.Value
-		ccxt.AddElementToObject(rawBalance, "symbol", this.SafeString(quoteToken, "symbol", "USDT"))
+		rawBalance["symbol"] = this.SafeString(quoteToken, "symbol", "USDT")
+		enrichedBalances = append(enrichedBalances, rawBalance)
 	}
+	var enrichedResult map[string]any = this.Extend(result, map[string]any{
+		"balances": enrichedBalances,
+	})
 
-	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(this.ParseBalance(response))}
+	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(this.ParseBalance(this.Extend(response, map[string]any{
+		"result": enrichedResult,
+	})))}
 	return nil
 }
 

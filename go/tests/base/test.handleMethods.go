@@ -21,7 +21,7 @@ func HelperTestHandleMarketTypeAndParams() {
 		"defaultType": "valueFromParam",
 	}
 	var market any = exchange.SafeMarket("TEST1/TEST2")
-	ccxt.AddElementToObject(market, "type", "spot")
+	AddElementToObject(market, "type", "spot")
 	//
 	// ########### test different variations ###########
 	//
@@ -54,7 +54,7 @@ func HelperTestHandleMarketTypeAndParams() {
 	//
 	// case #6, should prevail: spot (because hardcoded in base)
 	//
-	ccxt.AddElementToObject(exchange.Options, "defaultType", nil)
+	AddElementToObject(exchange.Options, "defaultType", nil)
 	marketType6, params6 := exchange.HandleMarketTypeAndParams("fetchY", nil, map[string]any{}, nil)
 	Assert((marketType6 != nil && *marketType6 == "spot"))
 	// fake assertion to avoid unused vars

@@ -10469,17 +10469,21 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 				var options, _ = this.Options["broker"].(map[string]any)
 				var id *string = this.SafeString(options, "id", "AA03022abc")
 				if !isArrayParams {
-					if (strings.Index(pathString, "cancel") < 0) && strings.HasSuffix(pathString, "order") {
+					if (strings.Index(pathString, "cancel") < 0) && (strings.Index(pathString, "batch") < 0) && strings.HasSuffix(pathString, "order") {
 						// swap order placement
-						var channelCode *string = this.SafeString(params, "channel_code")
+						var channelCode *string = this.SafeString(query, "channel_code")
 						if channelCode == nil {
-							AddElementToObject(params, "channel_code", id)
+							query = this.Extend(query, map[string]any{
+								"channel_code": id,
+							})
 						}
 					} else if strings.HasSuffix(pathString, "orders/place") {
 						// spot order placement
-						var clientOrderId *string = this.SafeString(params, "client-order-id")
+						var clientOrderId *string = this.SafeString(query, "client-order-id")
 						if clientOrderId == nil {
-							AddElementToObject(params, "client-order-id", *id+this.Uuid())
+							query = this.Extend(query, map[string]any{
+								"client-order-id": *id + this.Uuid(),
+							})
 						}
 					}
 				}

@@ -953,7 +953,7 @@ func (this *Blofin) HandleBalance(client ccxt.ClientInterface, message map[strin
 		if this.InArray(key, reserved) {
 			continue
 		}
-		ccxt.AddElementToObject(marketBalance, key, parsed[key])
+		marketBalance[key] = parsed[key]
 	}
 	this.Balance[marketType] = marketBalance
 	this.Balance[marketType] = this.SafeBalance(marketBalance)

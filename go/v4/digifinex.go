@@ -6031,7 +6031,8 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
 		var currency map[string]any = this.Currency(&code)
-		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFees[code], currency)
+		depositWithdrawFeesMap449679, _ := depositWithdrawFees[code].(map[string]any)
+		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFeesMap449679, currency)
 	}
 	return depositWithdrawFees
 }

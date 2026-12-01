@@ -1376,7 +1376,7 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			var expiry *int64 = this.SafeInteger(market, "expiration_timestamp")
 			var strike *float64 = nil
 			var optionType *string = nil
-			var symbol any = id
+			var symbol *string = id
 			var typeVar string = "swap"
 			if future {
 				typeVar = "future"
@@ -1388,7 +1388,8 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			var inverse any = nil
 			var linear any = nil
 			if isSpot {
-				symbol = *base + "/" + *quote
+				symbolStr := *base + "/" + *quote
+				symbol = &symbolStr
 			} else if !isComboMarket {
 				var symbolSuffix string = ""
 				if option || future {
@@ -1409,7 +1410,8 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 					}
 				}
 				if settle != nil {
-					symbol = *base + "/" + *quote + ":" + *settle + symbolSuffix
+					symbolStr2 := *base + "/" + *quote + ":" + *settle + symbolSuffix
+					symbol = &symbolStr2
 				} else {
 					symbol = nil
 				}
@@ -1420,8 +1422,10 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			if parsedMarketValue != nil {
 				continue
 			}
-			if !IsEqual(symbol, nil) {
-				AddElementToObject(parsedMarkets, symbol, true)
+			if symbol != nil {
+				if symbol != nil {
+					parsedMarkets[*symbol] = true
+				}
 			}
 			var minTradeAmount *float64 = this.SafeNumber(market, "min_trade_amount")
 			var tickSize *float64 = this.SafeNumber(market, "tick_size")

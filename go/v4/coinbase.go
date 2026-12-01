@@ -3711,7 +3711,7 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 	var length int = len(ledger)
 	if length > 0 {
 		var lastIndex int64 = int64(length) - 1
-		var last any = this.SafeDict(ledger, lastIndex)
+		var last map[string]any = this.Extend(map[string]any{}, this.SafeDict(ledger, lastIndex))
 		var pagination, _ = response["pagination"].(map[string]any)
 		var cursor *string = this.SafeString(pagination, "next_starting_after")
 		if (cursor != nil) && (cursor == nil || *cursor != "") {
@@ -3721,8 +3721,8 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 			} else {
 				lastInfo["next_starting_after"] = nil
 			}
-			AddElementToObject(last, "info", lastInfo)
-			AddElementToObject(ledger, lastIndex, last)
+			last["info"] = lastInfo
+			ledger[lastIndex] = last
 		}
 	}
 

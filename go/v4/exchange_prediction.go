@@ -673,7 +673,7 @@ func (this *PredictionExchange) SlugToOutcomeSymbol(eventSlug *string, marketSlu
 	}
 	return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label
 }
-func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) any {
+func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) map[string]any {
 	// prediction market rows carry only the unified `market` handle — `symbol` is
 	// deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
 	// so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
@@ -687,7 +687,7 @@ func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) any
 		copy["symbol"] = this.SafeString2(row, "market", "symbol")
 		aliased = append(aliased, copy)
 	}
-	var stored any = this.BaseExchange.SetMarkets(aliased, currencies)
+	var stored map[string]any = this.BaseExchange.SetMarkets(aliased, currencies)
 	// strip the alias back off the stored rows — venues assemble user-visible event
 	// structures from this.markets (hyperliquid groups its outcome markets that way),
 	// so a leftover 'symbol' key would leak the deprecated field back to the caller
@@ -701,7 +701,7 @@ func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) any
 	}
 	for i := 0; i < len(marketKeys); i++ {
 		var key string = marketKeys[i]
-		AddElementToObject(stored, key, this.Omit(this.SafeDict(stored, key, map[string]any{}), "symbol"))
+		stored[key] = this.Omit(this.SafeDict(stored, key, map[string]any{}), "symbol")
 	}
 	this.PopulateOutcomes()
 	return stored

@@ -2073,16 +2073,22 @@ func (this *Kraken) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var trades any = this.SafeList(result, id, []any{})
+	var trades []any
+	if id != nil {
+		trades, _ = result[*id].([]any)
+	}
+	if trades == nil {
+		trades = []any{}
+	}
 	// trades is a sorted array: last (most recent trade) goes last
-	var length int = GetArrayLength(trades)
+	var length int = len(trades)
 	if length <= 0 {
 
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList([]any{})}
 		return nil
 	}
 	var lastTradeId *string = this.SafeString(result, "last")
-	AddElementToObject(trades, length-1, this.ArrayConcat(GetValue(trades, length-1), []any{lastTradeId}))
+	trades[length-1] = this.ArrayConcat(trades[length-1], []any{lastTradeId})
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil

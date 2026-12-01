@@ -1411,14 +1411,14 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 	if totalOrderRequests < 1 {
 		panic(InvalidOrder(this.Id + " createOrder() built no order request"))
 	}
-	var order any = orderRequests[0]
+	var order map[string]any = this.Extend(map[string]any{}, orderRequests[0])
 	// the nonce could be updated
 	if this.SafeInteger(order, "nonce") == nil {
 		r3 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex)
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		AddElementToObject(order, "nonce", r3.Value)
+		order["nonce"] = r3.Value
 	}
 	var txType any = nil
 	var txInfo any = nil

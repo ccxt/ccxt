@@ -5535,7 +5535,7 @@ func (this *Poloniex) Sign(path string, optionalArgs ...any) map[string]any {
 	has1Map, _ := params.(map[string]any)
 	_, has1 := has1Map["symbol"]
 	if (method == "GET") && has1 {
-		AddElementToObject(params, "symbol", this.EncodeURIComponent(this.SafeString(params, "symbol"))) // handle symbols like 索拉拉/USDT'
+		has1Map["symbol"] = this.EncodeURIComponent(this.SafeString(params, "symbol")) // handle symbols like 索拉拉/USDT'
 	}
 	var query any = this.Omit(params, this.ExtractParams(path))
 	var implodedPath string = this.ImplodeParams(path, params)

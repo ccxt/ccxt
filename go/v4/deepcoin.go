@@ -787,10 +787,10 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 	}
 	return this.Extend(fees, literal54834)
 }
-func (this *Deepcoin) SetMarkets(markets any, optionalArgs ...any) any {
+func (this *Deepcoin) SetMarkets(markets any, optionalArgs ...any) map[string]any {
 	currencies := GetArg(optionalArgs, 0, nil)
 	_ = currencies
-	var result any = this.Exchange.SetMarkets(markets, currencies)
+	var result map[string]any = this.Exchange.SetMarkets(markets, currencies)
 	var resultCopy map[string]any = this.Extend(map[string]any{}, result)
 	var symbols []string = nil
 	if resultCopy != nil {

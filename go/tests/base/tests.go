@@ -2026,17 +2026,17 @@ func (this *testMainClass) LoadCurrenciesFromFile(id any) any {
 	return content
 }
 func (this *testMainClass) LoadStaticData(folder any, optionalArgs ...any) any {
-	targetExchange := GetArg(optionalArgs, 0, nil)
+	var targetExchange *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = targetExchange
 	var result map[string]any = map[string]any{}
-	if (targetExchange != nil) && (targetExchange != "") {
+	if (targetExchange != nil) && (targetExchange == nil || *targetExchange != "") {
 		// read a single exchange
 		var path any = Add(Add(folder, targetExchange), ".json")
 		if !EvalTruthy(IoFileExists(path)) {
 			Dump(Add("[WARN] tests not found: ", path))
 			return nil
 		}
-		AddElementToObject(result, targetExchange, IoFileRead(path))
+		result[*targetExchange] = DerefScalar(IoFileRead(path))
 		return result
 	}
 	var files any = IoDirRead(folder)

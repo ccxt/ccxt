@@ -3754,10 +3754,7 @@ func (this *Kucoin) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], clie
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var response any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		response = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
-	}
+	var response map[string]any = ccxt.StructResultMap(r.Value, ccxt.BalancesToMap)
 	this.Balance[typeVar] = this.Extend(response, this.SafeDict(this.Balance, typeVar, map[string]any{}))
 	// don't remove the future from the .futures cache
 	if _, ok := client.GetFutures()[messageHash]; ok {

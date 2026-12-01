@@ -9786,7 +9786,7 @@ func (this *Binance) HandleClientOrderId(params any, api string, path string, me
 				}
 				checkedBatchOrders = append(checkedBatchOrders, batchOrder)
 			}
-			AddElementToObject(params, "batchOrders", checkedBatchOrders)
+			generated["batchOrders"] = checkedBatchOrders
 		}
 	}
 	var withIds map[string]any = this.Extend(params, generated)
@@ -17539,24 +17539,26 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 		if (strings.Index(url, "testnet.binancefuture.com") > -1) && this.IsSandboxModeEnabled && (!(*this.SafeBool(this.Options, "disableFuturesSandboxWarning", false))) {
 			panic(NotSupported(this.Id + " testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead."))
 		}
-		var requestParams any = this.HandleClientOrderId(params, apiName, path, method)
 		var query string = ""
-		// handle batchOrders
-		if (path == "batchOrders") && ((method == "POST") || (method == "PUT")) {
-			var batchOrders []any = this.SafeListSlice(requestParams, "batchOrders", []any{})
-			var queryBatch string = (this.Json(batchOrders))
-			AddElementToObject(requestParams, "batchOrders", queryBatch)
-		}
 		var defaultRecvWindow *int64 = this.SafeInteger(this.Options, "recvWindow")
 		var extendedParams map[string]any = this.Extend(map[string]any{
 			"timestamp": this.Nonce(),
-		}, requestParams)
-		if defaultRecvWindow != nil {
-			extendedParams["recvWindow"] = *defaultRecvWindow
+		}, this.HandleClientOrderId(params, apiName, path, method))
+		// handle batchOrders
+		if (path == "batchOrders") && ((method == "POST") || (method == "PUT")) {
+			var batchOrders []any = this.SafeListSlice(extendedParams, "batchOrders", []any{})
+			var queryBatch string = (this.Json(batchOrders))
+			extendedParams["batchOrders"] = queryBatch
 		}
-		var recvWindow *int64 = this.SafeInteger(requestParams, "recvWindow")
+		var recvWindow *int64 = this.SafeInteger(extendedParams, "recvWindow")
 		if recvWindow != nil {
 			extendedParams["recvWindow"] = *recvWindow
+		} else if defaultRecvWindow != nil {
+			if defaultRecvWindow != nil {
+				extendedParams["recvWindow"] = *defaultRecvWindow
+			} else {
+				extendedParams["recvWindow"] = nil
+			}
 		}
 		if (apiName == "sapi") && (path == "asset/dust") {
 			query = this.UrlencodeWithArrayRepeat(extendedParams)
@@ -17950,23 +17952,23 @@ func (this *Binance) ParseMarginModification(data map[string]any, optionalArgs .
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, nil, "swap")
 	var noErrorCode bool = (errorCode == nil)
 	var success bool = (errorCode != nil && *errorCode == "200")
-	var ternaryStr1377320 string = "reduce"
+	var ternaryStr1377120 string = "reduce"
 	if rawType != nil && *rawType == 1 {
-		ternaryStr1377320 = "add"
+		ternaryStr1377120 = "add"
 	}
-	var ternaryStr1377822 string = "failed"
+	var ternaryStr1377622 string = "failed"
 	if success || noErrorCode {
-		ternaryStr1377822 = "ok"
+		ternaryStr1377622 = "ok"
 	}
 	return map[string]any{
 		"info":       data,
 		"symbol":     marketResolved["symbol"],
-		"type":       ternaryStr1377320,
+		"type":       ternaryStr1377120,
 		"marginMode": "isolated",
 		"amount":     this.SafeNumber(data, "amount"),
 		"code":       this.SafeString(data, "asset"),
 		"total":      nil,
-		"status":     ternaryStr1377822,
+		"status":     ternaryStr1377622,
 		"timestamp":  timestamp,
 		"datetime":   this.Iso8601(timestamp),
 	}
@@ -18965,11 +18967,11 @@ func (this *Binance) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInte
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1444319 []any = r1.Value
-		if retRes1444319 == nil {
+		var retRes1444119 []any = r1.Value
+		if retRes1444119 == nil {
 			ch <- AsyncResult[[]OpenInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes1444319)}
+			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes1444119)}
 		}
 		return nil
 	}
@@ -19245,11 +19247,11 @@ func (this *Binance) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation],
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1463419 []any = r1.Value
-		if retRes1463419 == nil {
+		var retRes1463219 []any = r1.Value
+		if retRes1463219 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes1463419)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes1463219)}
 		}
 		return nil
 	}
@@ -19567,14 +19569,14 @@ func (this *Binance) fetchGreeksBody(ch chan AsyncResult[Greeks], symbol string,
 	//         }
 	//     ]
 	//
-	var responseDict1489733 map[string]any
+	var responseDict1489533 map[string]any
 	if len(response) > 0 {
-		responseDict1489733, _ = response[0].(map[string]any)
+		responseDict1489533, _ = response[0].(map[string]any)
 	}
-	if responseDict1489733 == nil {
-		responseDict1489733 = map[string]any{}
+	if responseDict1489533 == nil {
+		responseDict1489533 = map[string]any{}
 	}
-	ch <- AsyncResult[Greeks]{Value: this.ParseGreeks(responseDict1489733, market)}
+	ch <- AsyncResult[Greeks]{Value: this.ParseGreeks(responseDict1489533, market)}
 	return nil
 }
 

@@ -14,7 +14,7 @@ func TestIncrementingNonce() {
 	// seed lastNonce above the current clock so two successive calls land in the same
 	// tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
 	var seed int = 9999999999999
-	ccxt.AddElementToObject(exchange.Options, "lastNonce", seed)
+	AddElementToObject(exchange.Options, "lastNonce", seed)
 	var first any = exchange.IncrementingNonce()
 	var second any = exchange.IncrementingNonce()
 	assert(IsGreaterThan(first, seed), "incrementingNonce should bump past the stored lastNonce")
