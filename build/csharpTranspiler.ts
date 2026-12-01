@@ -7997,7 +7997,7 @@ function inlineHelperSwitchSnippetChecks (): string[] {
     if (csharpInlineHelperSwitch (true, wrap ('        if (isTrue(x)) { }', 'Tests')) !== wrap ('        if (isTrue(x)) { }', 'Tests')) problems.push ('inline helper switch snippet checks tests namespace changed');
     return problems;
 }
-// parseInt / parseFloat on an operand printed as a C# string (`string`/`string?` ident, `((string)ident)`, or its `.Replace("lit", (string)"lit")`) -> `JsParse.parseInt|parseFloat...
+// parseFloat on an operand printed as a C# string (`string`/`string?` ident, `((string)ident)`, or its `.Replace("lit", (string)"lit")`) -> `JsParse.parseFloat`
 function parseHelperInnerIsSimple (inner: string, typeOf: (name: string) => string | undefined): boolean {
     const text = inner.trim ();
     let m = /^([A-Za-z_]\w*)$/.exec (text);
@@ -8008,26 +8008,24 @@ function parseHelperInnerIsSimple (inner: string, typeOf: (name: string) => stri
     return false;
 }
 export function csharpNativeParseCalls (objectNull: boolean, content: string): string {
-    if (!objectNull || !/\bparse(?:Int|Float)\s*\(/.test (content) || /^namespace Tests;/m.test (content)) { return content; }
+    if (!objectNull || !/\bparseFloat\s*\(/.test (content) || /^namespace Tests;/m.test (content)) { return content; }
     const rewritten = csharpLinePass (content, false, (region, line, masked, i) => {
-        if (!/\bparse(?:Int|Float)\s*\(/.test (masked)) { return undefined; }
+        if (!/\bparseFloat\s*\(/.test (masked)) { return undefined; }
         const typeOf = (name: string) => csharpHelperReceiverType (region, name, i, region.params)?.type;
         let result = '';
         let from = 0;
-        const re = /(?<![\w.])parse(Int|Float)\(/g;
+        const re = /(?<![\w.])parseFloat\(/g;
         let m: RegExpExecArray | null;
         while ((m = re.exec (masked)) !== null) {
             const open = m.index + m[0].length - 1;
             const close = csharpHelperCallEnd (masked, open);
             if ((close === undefined) || (m.index < from)) continue;
             if (!parseHelperInnerIsSimple (line.slice (open + 1, close), typeOf)) continue;
-            if (m[1] === 'Float') {
-                const before = masked.slice (0, m.index);
-                const after = masked.slice (close + 1);
-                const holdsBox = /(?:[^=!<>]=|\breturn|\?|:|\(object\))[ ]*$/.test (before) && /^[ ]*(?:\)*[ ]*;|\)+[ ]*;)/.test (after);
-                if (!holdsBox) continue;
-            }
-            result += line.slice (from, m.index) + 'JsParse.parse' + m[1] + line.slice (open, close + 1);
+            const before = masked.slice (0, m.index);
+            const after = masked.slice (close + 1);
+            const holdsBox = /(?:[^=!<>]=|\breturn|\?|:|\(object\))[ ]*$/.test (before) && /^[ ]*(?:\)*[ ]*;|\)+[ ]*;)/.test (after);
+            if (!holdsBox) continue;
+            result += line.slice (from, m.index) + 'JsParse.parseFloat' + line.slice (open, close + 1);
             from = close + 1;
         }
         return (from === 0) ? undefined : result + line.slice (from);
@@ -8053,16 +8051,13 @@ export function nativeParseCallsSnippetChecks (): string[] {
     const problems: string[] = [];
     const wrap = (body: string, sig = 'public void Target (object o)') => `namespace ccxt;\n\npublic partial class BaseExchange\n{\n    ${sig}\n    {\n${body}\n    }\n}\n`;
     const check = exactSnippetChecker (problems, 'parse', (t) => csharpNativeParseCalls (true, t), wrap);
-    check ('string? local parseInt', '        string? s = this.safeString(o, "a");\n        Int64? n = parseInt(s);', '        string? s = this.safeString(o, "a");\n        Int64? n = JsParse.parseInt(s);');
     check ('string param parseFloat assign', '        o = parseFloat(s);', '        o = JsParse.parseFloat(s);', 'public void Target (string s, object o)');
-    check ('object operand keeps helper', '        Int64? n = parseInt(o);', '        Int64? n = parseInt(o);');
-    check ('ambiguous object local keeps helper', '        object s = o;\n        Int64? n = parseInt(s);', '        object s = o;\n        Int64? n = parseInt(s);');
+    check ('object operand keeps helper', '        object n = parseFloat(o);', '        object n = parseFloat(o);');
+    check ('ambiguous object local keeps helper', '        object s = o;\n        object n = parseFloat(s);', '        object s = o;\n        object n = parseFloat(s);');
     check ('parseFloat as operand keeps helper', '        string s = "1";\n        object r = add(parseFloat(s), 1);', '        string s = "1";\n        object r = add(parseFloat(s), 1);');
     check ('parseFloat ternary arm', '        string? s = null;\n        o[0] = ((s == null)) ? null : parseFloat(s);', '        string? s = null;\n        o[0] = ((s == null)) ? null : JsParse.parseFloat(s);');
-    check ('Replace operand', '        string? s = this.safeString(o, "a");\n        Int64? n = parseInt(s.Replace(".", (string)""));', '        string? s = this.safeString(o, "a");\n        Int64? n = JsParse.parseInt(s.Replace(".", (string)""));');
-    check ('string cast operand', '        object s = o;\n        o = parseInt(((string)s));', '        object s = o;\n        o = JsParse.parseInt(((string)s));');
-    check ('arithmetic parent keeps type', '        string s = "1";\n        Int64? t = (parseInt(s) * 1000);', '        string s = "1";\n        Int64? t = (JsParse.parseInt(s) * 1000);');
-    if (csharpNativeParseCalls (false, wrap ('        string s = "1"; Int64? n = parseInt(s);')) !== wrap ('        string s = "1"; Int64? n = parseInt(s);')) problems.push ('parse: fired in a non-final pass');
+    check ('string cast operand', '        object s = o;\n        o = parseFloat(((string)s));', '        object s = o;\n        o = JsParse.parseFloat(((string)s));');
+    if (csharpNativeParseCalls (false, wrap ('        string s = "1"; o = parseFloat(s);')) !== wrap ('        string s = "1"; o = parseFloat(s);')) problems.push ('parse: fired in a non-final pass');
     return problems;
 }
 // tuple-slot: `getValue(this.handleXAndParams(..), 0)` -> `this.handleXAndParams(..)[0]`. These producers always return a two-element List<object> (cs/ccxt/base, bitget), so the i...

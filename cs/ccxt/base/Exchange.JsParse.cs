@@ -2,9 +2,9 @@ namespace ccxt;
 
 using System.Globalization;
 
-// Typed, non-throwing twins of the TS globals parseInt(string) / parseFloat(string) for operands the C# printer
+// Typed, non-throwing twin of the TS global parseFloat(string) for operands the C# printer
 // proved `string` / `string?`: ECMAScript prefix parsing (whitespace, sign, longest numeric prefix), invariant
-// culture, and null (never a throw) for no numeric prefix, a null string or an Int64 overflow.
+// culture, and null (never a throw) for no numeric prefix or a null string.
 public static class JsParse
 {
     // ECMAScript WhiteSpace + LineTerminator
@@ -18,62 +18,6 @@ public static class JsParse
             i++;
         }
         return i;
-    }
-
-    // parseInt(string) with no radix argument: decimal, or hex after a 0x / 0X prefix
-    public static Int64? parseInt(string s)
-    {
-        if (s == null)
-        {
-            return null;
-        }
-        int i = SkipSpace(s);
-        bool negative = false;
-        if (i < s.Length && (s[i] == '+' || s[i] == '-'))
-        {
-            negative = s[i] == '-';
-            i++;
-        }
-        int radix = 10;
-        if (i + 1 < s.Length && s[i] == '0' && (s[i + 1] == 'x' || s[i + 1] == 'X'))
-        {
-            radix = 16;
-            i += 2;
-        }
-        Int64 value = 0;
-        int digits = 0;
-        for (; i < s.Length; i++)
-        {
-            char c = s[i];
-            int d;
-            if (c >= '0' && c <= '9') d = c - '0';
-            else if (radix == 16 && c >= 'a' && c <= 'f') d = c - 'a' + 10;
-            else if (radix == 16 && c >= 'A' && c <= 'F') d = c - 'A' + 10;
-            else break;
-            // accumulate negatively so Int64.MinValue is representable; overflow -> null
-            try
-            {
-                value = checked(value * radix - d);
-            }
-            catch (OverflowException)
-            {
-                return null;
-            }
-            digits++;
-        }
-        if (digits == 0)
-        {
-            return null;
-        }
-        if (negative)
-        {
-            return value;
-        }
-        if (value == Int64.MinValue)
-        {
-            return null;
-        }
-        return -value;
     }
 
     // parseFloat(string): StrDecimalLiteral prefix (sign, Infinity, digits[.digits][e[sign]digits])
