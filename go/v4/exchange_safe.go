@@ -589,7 +589,7 @@ func (this *BaseExchange) SafeString(obj any, key any, defaultValue ...any) *str
 		return &v
 	}
 	if defVal != nil {
-		v := ToString(defVal)
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -601,7 +601,7 @@ func (this *BaseExchange) SafeStringUpper(obj any, key any, defaultValue ...any)
 		return &v
 	}
 	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+		v := fmt.Sprint(derefScalar(defaultValue[0]))
 		return &v
 	}
 	return nil
@@ -613,7 +613,7 @@ func (this *BaseExchange) SafeStringLower(obj any, key any, defaultValue ...any)
 		return &v
 	}
 	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+		v := fmt.Sprint(derefScalar(defaultValue[0]))
 		return &v
 	}
 	return nil
@@ -625,7 +625,7 @@ func (this *BaseExchange) SafeStringLower2(obj any, key any, key2 any, defaultVa
 		return &v
 	}
 	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+		v := fmt.Sprint(derefScalar(defaultValue[0]))
 		return &v
 	}
 	return nil
@@ -637,7 +637,7 @@ func (this *BaseExchange) SafeStringUpper2(obj any, key any, key2 any, defaultVa
 		return &v
 	}
 	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+		v := fmt.Sprint(derefScalar(defaultValue[0]))
 		return &v
 	}
 	return nil
@@ -653,7 +653,7 @@ func (this *BaseExchange) SafeString2(obj any, key any, key2 any, defaultValue .
 		return &v
 	}
 	if defVal != nil {
-		v := ToString(defVal)
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -670,7 +670,7 @@ func (this *BaseExchange) SafeStringN(obj any, keys2 any, defaultValue ...any) *
 		return &v
 	}
 	if defVal != nil {
-		v := ToString(defVal)
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil

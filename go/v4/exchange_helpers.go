@@ -490,65 +490,16 @@ func Int64Arg(v any) int64 {
 	panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", v, v)))
 }
 
-func ToString(v any) string {
-	v = derefScalar(v)
-	switch v := v.(type) {
-	case string:
-		return v
-	case int, int8, int16, int32, int64:
-		return fmt.Sprintf("%d", v)
-	case uint, uint8, uint16, uint32, uint64:
-		return fmt.Sprintf("%d", v)
-	case float32:
-		convertedValue := float64(v)
-		if convertedValue == math.Trunc(convertedValue) {
-			return fmt.Sprintf("%d", int(convertedValue))
-		}
-		return fmt.Sprintf("%f", v)
-	case float64:
-		if v == math.Trunc(v) {
-			return fmt.Sprintf("%d", int(v))
-		}
-		return fmt.Sprintf("%f", v)
-	case bool:
-		return fmt.Sprintf("%t", v)
-	default:
-		// Handle maps, slices, and functions using reflection
-		val := reflect.ValueOf(v)
-		switch val.Kind() {
-		case reflect.Map:
-			result := "{"
-			for _, key := range val.MapKeys() {
-				result += fmt.Sprintf("%v: %v, ", ToString(key.Interface()), ToString(val.MapIndex(key).Interface()))
-			}
-			if len(result) > 1 {
-				result = result[:len(result)-2] // Remove trailing comma and space
-			}
-			result += "}"
-			return result
-		case reflect.Slice, reflect.Array:
-			result := "["
-			for i := 0; i < val.Len(); i++ {
-				result += fmt.Sprintf("%v, ", ToString(val.Index(i).Interface()))
-			}
-			if len(result) > 1 {
-				result = result[:len(result)-2] // Remove trailing comma and space
-			}
-			result += "]"
-			return result
-		case reflect.Func:
-			return fmt.Sprintf("Function: %v", val.Type().String())
-		default:
-			return fmt.Sprintf("%v", v)
-		}
-	}
-}
-
 // joinElemStrings is the per-element string conversion of a []any (nil for a nil slice)
 func joinElemStrings(v []any) []string {
 	var strSlice []string
 	for _, elem := range v {
-		strSlice = append(strSlice, ToString(elem))
+		elem = derefScalar(elem)
+		if f, ok := elem.(float64); ok {
+			strSlice = append(strSlice, strconv.FormatFloat(f, 'f', -1, 64))
+		} else {
+			strSlice = append(strSlice, fmt.Sprint(elem))
+		}
 	}
 	return strSlice
 }

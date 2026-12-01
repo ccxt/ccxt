@@ -734,7 +734,7 @@ func StartsWith(v interface{}, prefix interface{}) bool {
 	if !ok {
 		return false
 	}
-	return strings.HasPrefix(s, ccxt.ToString(prefix))
+	return strings.HasPrefix(s, ToString(prefix))
 }
 
 func EndsWith(v interface{}, suffix interface{}) bool {
@@ -748,7 +748,7 @@ func EndsWith(v interface{}, suffix interface{}) bool {
 	if !ok {
 		return false
 	}
-	return strings.HasSuffix(s, ccxt.ToString(suffix))
+	return strings.HasSuffix(s, ToString(suffix))
 }
 
 func Contains(v interface{}, substr interface{}) bool {
@@ -762,7 +762,7 @@ func Contains(v interface{}, substr interface{}) bool {
 	if !ok {
 		return false
 	}
-	return strings.Contains(s, ccxt.ToString(substr))
+	return strings.Contains(s, ToString(substr))
 }
 
 func StringArg(v interface{}) string {
@@ -786,7 +786,56 @@ func Float64Arg(v interface{}) float64 {
 }
 
 func ToString(v interface{}) string {
-	return ccxt.ToString(v)
+	v = DerefScalar(v)
+	switch v := v.(type) {
+	case string:
+		return v
+	case int, int8, int16, int32, int64:
+		return fmt.Sprintf("%d", v)
+	case uint, uint8, uint16, uint32, uint64:
+		return fmt.Sprintf("%d", v)
+	case float32:
+		convertedValue := float64(v)
+		if convertedValue == math.Trunc(convertedValue) {
+			return fmt.Sprintf("%d", int(convertedValue))
+		}
+		return fmt.Sprintf("%f", v)
+	case float64:
+		if v == math.Trunc(v) {
+			return fmt.Sprintf("%d", int(v))
+		}
+		return fmt.Sprintf("%f", v)
+	case bool:
+		return fmt.Sprintf("%t", v)
+	default:
+		val := reflect.ValueOf(v)
+		switch val.Kind() {
+		case reflect.Map:
+			result := "{"
+			for _, key := range val.MapKeys() {
+				result += fmt.Sprintf("%v: %v, ", ToString(key.Interface()), ToString(val.MapIndex(key).Interface()))
+			}
+			if len(result) > 1 {
+				result = result[:len(result)-2]
+			}
+			result += "}"
+			return result
+		case reflect.Slice, reflect.Array:
+			result := "["
+			for i := 0; i < val.Len(); i++ {
+				result += fmt.Sprintf("%v, ", ToString(val.Index(i).Interface()))
+			}
+			if len(result) > 1 {
+				result = result[:len(result)-2]
+			}
+			result += "]"
+			return result
+		case reflect.Func:
+			return fmt.Sprintf("Function: %v", val.Type().String())
+		default:
+			return fmt.Sprintf("%v", v)
+		}
+	}
 }
 
 func Split(str interface{}, sep interface{}) []string {
@@ -847,7 +896,7 @@ func IsArray(v interface{}) bool {
 
 func Replace(input interface{}, old interface{}, new interface{}) string {
 	input = DerefScalar(input)
-	return strings.ReplaceAll(ccxt.ToString(input), ccxt.ToString(old), ccxt.ToString(new))
+	return strings.ReplaceAll(ToString(input), ToString(old), ToString(new))
 }
 
 func DateNow() string {

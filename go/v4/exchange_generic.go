@@ -374,8 +374,13 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 		switch v := elem.(type) {
 		case map[string]any:
 			// Handle map entries
-			if val, ok := v[ToString(key)]; ok {
-				outDict[ToString(val)] = v
+			if val, ok := v[fmt.Sprint(derefScalar(key))]; ok {
+				val = derefScalar(val)
+				if f, ok := val.(float64); ok {
+					outDict[strconv.FormatFloat(f, 'f', -1, 64)] = v
+				} else {
+					outDict[fmt.Sprint(val)] = v
+				}
 			}
 		case []any:
 			// Handle slices of []any

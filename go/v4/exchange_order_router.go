@@ -1082,7 +1082,7 @@ func (this *OrderRouter) routerQueryValue(value any) (string, error) {
 	case []any:
 		parts := make([]string, len(typed))
 		for i := 0; i < len(typed); i++ {
-			parts[i] = ToString(typed[i])
+			parts[i] = fmt.Sprint(derefScalar(typed[i]))
 		}
 		return strings.Join(parts, ","), nil
 	case []string:

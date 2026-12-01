@@ -142,7 +142,6 @@ func unaryShims() []unaryShim {
 		// exchange_helpers.go
 		{"JsonParse", func(v any) any { return JsonParse(v) }},
 		{"GetArrayLength", func(v any) any { return GetArrayLength(v) }},
-		{"ToString", func(v any) any { return ToString(v) }},
 		// exchange_precise.go
 		{"StringAbs", func(v any) any { return StringAbs(v) }},
 		{"StringNeg", func(v any) any { return StringNeg(v) }},

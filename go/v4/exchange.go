@@ -684,7 +684,7 @@ func (e *Error) Error() string {
 func NewError(errType string, message ...any) *Error {
 	msg := ""
 	if len(message) > 0 {
-		msg = ToString(message[0])
+		msg = fmt.Sprint(derefScalar(message[0]))
 		// ReturnPanicError appends "\nStack trace:\n<goroutine dump>" to the recovered
 		// message (and the old Error() format appended "]\nStack:") — strip any such tail
 		// out of Message; RecoveredError sets the Stack field itself
@@ -938,7 +938,7 @@ func optionMethodLabel(methodName any) string {
 	if methodName = derefScalar(methodName); methodName == nil {
 		return "exchange-wide"
 	}
-	return ToString(methodName) + "()"
+	return fmt.Sprint(methodName) + "()"
 }
 
 // RefreshUrlsViews re-derives the typed urls views after a write of urls or of one of its

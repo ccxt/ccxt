@@ -349,7 +349,7 @@ func (e *BaseExchange) UrlencodeWithArrayRepeat(parameters2 any) string {
 		if boolVal, ok := value.(bool); ok {
 			return strings.ToLower(fmt.Sprintf("%v", boolVal))
 		}
-		return rfc3986Escape(ToString(value))
+		return rfc3986Escape(fmt.Sprint(value))
 	}
 	var outList []string
 	for key, value := range parameters {
@@ -416,7 +416,13 @@ func (e *BaseExchange) UrlencodeNested(parameters2 any) string {
 				recurse(val, newPrefix)
 			}
 		default:
-			valStr := ToString(v)
+			var valStr string
+			switch f := v.(type) {
+			case float32, float64:
+				valStr = NumberToString(f)
+			default:
+				valStr = fmt.Sprint(v)
+			}
 
 			if boolVal, ok := v.(bool); ok {
 				valStr = fmt.Sprintf("%v", boolVal)
@@ -464,7 +470,7 @@ func (e *BaseExchange) Urlencode(params ...any) string {
 		case float32, float64:
 			finalValue = NumberToString(value)
 		default:
-			finalValue = ToString(value)
+			finalValue = fmt.Sprint(value)
 		}
 		if boolVal, ok := value.(bool); ok {
 			finalValue = strings.ToLower(fmt.Sprintf("%v", boolVal))

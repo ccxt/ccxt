@@ -121,7 +121,14 @@ func cacheKeyOf(m map[string]any, field string) string {
 	if !ok || v == nil {
 		return ""
 	}
-	return ToString(v)
+	switch s := v.(type) {
+	case string:
+		return s
+	case float64:
+		return strconv.FormatFloat(s, 'f', -1, 64)
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 // cacheTimestampOf extracts the leading timestamp of an OHLCV-like row.
@@ -427,7 +434,7 @@ func (c *ArrayCache) getLimitOwned(symbol any, limit any) *int64 {
 		newUpdatesValue = &allNewUpdates
 		c.clearAllUpdates = true
 	} else {
-		sym := ToString(symbol)
+		sym := fmt.Sprint(symbol)
 		if count, found := c.newUpdatesBySymbol[sym]; found {
 			newUpdatesValue = &count
 		}

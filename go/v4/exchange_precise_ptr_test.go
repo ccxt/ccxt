@@ -136,8 +136,8 @@ func TestPreciseStringResultFlowsThroughShims(t *testing.T) {
 	ptr := StringMul("3", "4")
 	plain := "12"
 
-	if ToString(ptr) != ToString(plain) {
-		t.Errorf("ToString(ptr) = %q, want %q", ToString(ptr), ToString(plain))
+	if ptr == nil || *ptr != plain {
+		t.Errorf("StringMul(\"3\", \"4\") = %v, want %q", ptr, plain)
 	}
 	if !IsEqual(ptr, plain) {
 		t.Error("IsEqual(ptr, \"12\") = false, want true")
