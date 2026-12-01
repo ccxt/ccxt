@@ -1528,13 +1528,13 @@ class pacifica extends pacifica$1["default"] {
         return this.parseToInt(ts + randomPart);
     }
     wrapAsPostAction(operationType, request) {
-        if (operationType === undefined) {
+        if (operationType === '') {
             throw new errors.ArgumentsRequired(this.id + 'postAction() requires a "operationType" argument!');
         }
         // the venue requires a full uuid v4 request id
         const requestId = this.uuid();
         const postParams = {};
-        postParams[operationType] = request;
+        postParams[operationType] = this.extend({}, request);
         const payload = {
             'id': requestId,
             'params': postParams,

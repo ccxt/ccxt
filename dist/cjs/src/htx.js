@@ -7883,18 +7883,18 @@ class htx extends htx$1["default"] {
                     const options = this.safeDict(this.options, 'broker', {});
                     const id = this.safeString(options, 'id', 'AA03022abc');
                     if (!isArrayParams) {
-                        if ((pathString.indexOf('cancel') < 0) && pathString.endsWith('order')) {
+                        if ((pathString.indexOf('cancel') < 0) && (pathString.indexOf('batch') < 0) && pathString.endsWith('order')) {
                             // swap order placement
-                            const channelCode = this.safeString(params, 'channel_code');
+                            const channelCode = this.safeString(query, 'channel_code');
                             if (channelCode === undefined) {
-                                params['channel_code'] = id;
+                                query = this.extend(query, { 'channel_code': id });
                             }
                         }
                         else if (pathString.endsWith('orders/place')) {
                             // spot order placement
-                            const clientOrderId = this.safeString(params, 'client-order-id');
+                            const clientOrderId = this.safeString(query, 'client-order-id');
                             if (clientOrderId === undefined) {
-                                params['client-order-id'] = id + this.uuid();
+                                query = this.extend(query, { 'client-order-id': id + this.uuid() });
                             }
                         }
                     }

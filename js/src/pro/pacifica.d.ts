@@ -261,6 +261,6 @@ export default class pacifica extends pacificaRest {
     };
     handlePong(client: Client, message: Dict): Dict;
     requestId(): int;
-    wrapAsPostAction(operationType: Str, request: Dict): Dict;
+    wrapAsPostAction(operationType: string, request: Dict): Dict;
     handleWsPost(client: Client, message: Dict): void;
 }

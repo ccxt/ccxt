@@ -6954,8 +6954,10 @@ class okx extends okx$1["default"] {
                 else {
                     const clientOrderId = this.safeString(params, 'clOrdId');
                     if (clientOrderId === undefined) {
-                        params['clOrdId'] = brokerId + this.uuid16();
-                        params['tag'] = brokerId;
+                        const taggedOrder = this.extend({}, query);
+                        taggedOrder['clOrdId'] = brokerId + this.uuid16();
+                        taggedOrder['tag'] = brokerId;
+                        batchBody = this.json(taggedOrder);
                     }
                 }
             }

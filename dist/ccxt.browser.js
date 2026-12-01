@@ -211331,7 +211331,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
                     }
                     checkedBatchOrders.push(batchOrder);
                 }
-                params['batchOrders'] = checkedBatchOrders;
+                generated['batchOrders'] = checkedBatchOrders;
             }
         }
         const withIds = this.extend(params, generated);
@@ -217478,24 +217478,22 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             if (url.indexOf('testnet.binancefuture.com') > -1 && this.isSandboxModeEnabled && !this.safeBool(this.options, 'disableFuturesSandboxWarning', false)) {
                 throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.');
             }
-            const requestParams = this.handleClientOrderId(params, apiName, path, method);
             let query = '';
-            // handle batchOrders
-            if (path === 'batchOrders' && (method === 'POST' || method === 'PUT')) {
-                const batchOrders = this.safeList(requestParams, 'batchOrders', []);
-                const queryBatch = this.json(batchOrders);
-                requestParams['batchOrders'] = queryBatch;
-            }
             const defaultRecvWindow = this.safeInteger(this.options, 'recvWindow');
             let extendedParams = this.extend({
                 'timestamp': this.nonce()
-            }, requestParams);
-            if (defaultRecvWindow !== undefined) {
-                extendedParams['recvWindow'] = defaultRecvWindow;
+            }, this.handleClientOrderId(params, apiName, path, method));
+            // handle batchOrders
+            if (path === 'batchOrders' && (method === 'POST' || method === 'PUT')) {
+                const batchOrders = this.safeList(extendedParams, 'batchOrders', []);
+                const queryBatch = this.json(batchOrders);
+                extendedParams['batchOrders'] = queryBatch;
             }
-            const recvWindow = this.safeInteger(requestParams, 'recvWindow');
+            const recvWindow = this.safeInteger(extendedParams, 'recvWindow');
             if (recvWindow !== undefined) {
                 extendedParams['recvWindow'] = recvWindow;
+            } else if (defaultRecvWindow !== undefined) {
+                extendedParams['recvWindow'] = defaultRecvWindow;
             }
             if (apiName === 'sapi' && path === 'asset/dust') {
                 query = this.urlencodeWithArrayRepeat(extendedParams);
@@ -309162,7 +309160,7 @@ class coinbase extends _abstract_coinbase_js__rspack_import_0/* ["default"] */.A
         const length = ledger.length;
         if (length > 0) {
             const lastIndex = length - 1;
-            const last = this.safeDict(ledger, lastIndex);
+            const last = this.extend({}, this.safeDict(ledger, lastIndex));
             const pagination = this.safeDict(response, 'pagination', {});
             const cursor = this.safeString(pagination, 'next_starting_after');
             if (cursor !== undefined && cursor !== '') {
@@ -399708,17 +399706,21 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
                     const options = this.safeDict(this.options, 'broker', {});
                     const id = this.safeString(options, 'id', 'AA03022abc');
                     if (!isArrayParams) {
-                        if (pathString.indexOf('cancel') < 0 && pathString.endsWith('order')) {
+                        if (pathString.indexOf('cancel') < 0 && pathString.indexOf('batch') < 0 && pathString.endsWith('order')) {
                             // swap order placement
-                            const channelCode = this.safeString(params, 'channel_code');
+                            const channelCode = this.safeString(query, 'channel_code');
                             if (channelCode === undefined) {
-                                params['channel_code'] = id;
+                                query = this.extend(query, {
+                                    'channel_code': id
+                                });
                             }
                         } else if (pathString.endsWith('orders/place')) {
                             // spot order placement
-                            const clientOrderId = this.safeString(params, 'client-order-id');
+                            const clientOrderId = this.safeString(query, 'client-order-id');
                             if (clientOrderId === undefined) {
-                                params['client-order-id'] = id + this.uuid();
+                                query = this.extend(query, {
+                                    'client-order-id': id + this.uuid()
+                                });
                             }
                         }
                     }
@@ -444591,7 +444593,7 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
         if (totalOrderRequests < 1) {
             throw new _base_errors_js__rspack_import_1.InvalidOrder(this.id + ' createOrder() built no order request');
         }
-        const order = orderRequests[0];
+        const order = this.extend({}, orderRequests[0]);
         // the nonce could be updated
         if (this.safeInteger(order, 'nonce') === undefined) {
             order['nonce'] = await this.fetchNonce(accountIndex, apiKeyIndex);
@@ -476533,8 +476535,10 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                 } else {
                     const clientOrderId = this.safeString(params, 'clOrdId');
                     if (clientOrderId === undefined) {
-                        params['clOrdId'] = brokerId + this.uuid16();
-                        params['tag'] = brokerId;
+                        const taggedOrder = this.extend({}, query);
+                        taggedOrder['clOrdId'] = brokerId + this.uuid16();
+                        taggedOrder['tag'] = brokerId;
+                        batchBody = this.json(taggedOrder);
                     }
                 }
             }
@@ -522165,14 +522169,21 @@ class opinion extends _abstract_prediction_opinion_js__rspack_import_0/* ["defau
         const response = await this.opinionPrivateGetUserBalance(this.extend(request, params));
         const result = this.safeDict(response, 'result', {});
         const rawBalances = this.safeList(result, 'balances', []);
+        const enrichedBalances = [];
         const rawBalancesLength = rawBalances.length;
         for(let i = 0; i < rawBalancesLength; i++){
-            const rawBalance = rawBalances[i];
+            const rawBalance = this.extend({}, rawBalances[i]);
             const quoteTokenAddress = this.safeString(rawBalance, 'quoteToken');
             const quoteToken = await this.loadQuoteToken(quoteTokenAddress);
             rawBalance['symbol'] = this.safeString(quoteToken, 'symbol', 'USDT');
+            enrichedBalances.push(rawBalance);
         }
-        return this.parseBalance(response);
+        const enrichedResult = this.extend(result, {
+            'balances': enrichedBalances
+        });
+        return this.parseBalance(this.extend(response, {
+            'result': enrichedResult
+        }));
     }
     /**
      * @ignore
@@ -617381,13 +617392,13 @@ class pacifica extends _pacifica_js__rspack_import_0/* ["default"] */.A {
         return this.parseToInt(ts + randomPart);
     }
     wrapAsPostAction(operationType, request) {
-        if (operationType === undefined) {
+        if (operationType === '') {
             throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + 'postAction() requires a "operationType" argument!');
         }
         // the venue requires a full uuid v4 request id
         const requestId = this.uuid();
         const postParams = {};
-        postParams[operationType] = request;
+        postParams[operationType] = this.extend({}, request);
         const payload = {
             'id': requestId,
             'params': postParams

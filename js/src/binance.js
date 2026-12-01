@@ -7395,7 +7395,7 @@ export default class binance extends Exchange {
                     }
                     checkedBatchOrders.push(batchOrder);
                 }
-                params['batchOrders'] = checkedBatchOrders;
+                generated['batchOrders'] = checkedBatchOrders;
             }
         }
         const withIds = this.extend(params, generated);
@@ -13687,24 +13687,23 @@ export default class binance extends Exchange {
             if ((url.indexOf('testnet.binancefuture.com') > -1) && this.isSandboxModeEnabled && (!this.safeBool(this.options, 'disableFuturesSandboxWarning', false))) {
                 throw new NotSupported(this.id + ' testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.');
             }
-            const requestParams = this.handleClientOrderId(params, apiName, path, method);
             let query = '';
-            // handle batchOrders
-            if ((path === 'batchOrders') && ((method === 'POST') || (method === 'PUT'))) {
-                const batchOrders = this.safeList(requestParams, 'batchOrders', []);
-                const queryBatch = (this.json(batchOrders));
-                requestParams['batchOrders'] = queryBatch;
-            }
             const defaultRecvWindow = this.safeInteger(this.options, 'recvWindow');
             let extendedParams = this.extend({
                 'timestamp': this.nonce(),
-            }, requestParams);
-            if (defaultRecvWindow !== undefined) {
-                extendedParams['recvWindow'] = defaultRecvWindow;
+            }, this.handleClientOrderId(params, apiName, path, method));
+            // handle batchOrders
+            if ((path === 'batchOrders') && ((method === 'POST') || (method === 'PUT'))) {
+                const batchOrders = this.safeList(extendedParams, 'batchOrders', []);
+                const queryBatch = (this.json(batchOrders));
+                extendedParams['batchOrders'] = queryBatch;
             }
-            const recvWindow = this.safeInteger(requestParams, 'recvWindow');
+            const recvWindow = this.safeInteger(extendedParams, 'recvWindow');
             if (recvWindow !== undefined) {
                 extendedParams['recvWindow'] = recvWindow;
+            }
+            else if (defaultRecvWindow !== undefined) {
+                extendedParams['recvWindow'] = defaultRecvWindow;
             }
             if ((apiName === 'sapi') && (path === 'asset/dust')) {
                 query = this.urlencodeWithArrayRepeat(extendedParams);
