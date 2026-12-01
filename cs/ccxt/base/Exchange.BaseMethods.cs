@@ -2284,7 +2284,7 @@ public partial class BaseExchange
             }
             this.currencies = this.mapToSafeMap(this.deepExtend(this.currencies, this.indexBy(this.sortBy(resultingCurrencies, "code"), "code")));
         }
-        this.currencies_by_id = this.indexBySafe(this.currencies, "id");
+        this.currencies_by_id = this.indexBy(this.currencies, "id");
         Dictionary<string, object> currenciesSortedByCode = this.keysort(this.currencies);
         this.codes = new List<object>(currenciesSortedByCode.Keys);
         if ((this.markets == null))
@@ -2756,9 +2756,9 @@ public partial class BaseExchange
             return ccxt.BaseExchange.ToOrderList(new List<object>() {});
         }
         List<object> results = new List<object>() {};
-        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238640))
+        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238609))
         {
-            for (int i = 0; i < hxLen238640.Count; i++)
+            for (int i = 0; i < hxLen238609.Count; i++)
             {
                 ccxt.Order parsed = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}), market); // don't inline this call
                 Dictionary<string, object> order = this.extend(ccxt.BaseExchange.FromOrder(parsed), parameters);
@@ -3945,9 +3945,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285213))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285182))
         {
-            for (int i = 0; i < hxLen285213.Count; i++)
+            for (int i = 0; i < hxLen285182.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -7063,9 +7063,9 @@ public partial class BaseExchange
         bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
         Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
         int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen409407))
+        if ((isArray && response is System.Collections.IList hxLen409376))
         {
-            int responseLength = hxLen409407.Count;
+            int responseLength = hxLen409376.Count;
             numEntries = responseLength;
         } else
         {
@@ -7081,9 +7081,9 @@ public partial class BaseExchange
         {
             object dictionary = null;
             string? currencyId = null;
-            if ((isArray && response is System.Collections.IList hxLen409901))
+            if ((isArray && response is System.Collections.IList hxLen409870))
             {
-                dictionary = (i < hxLen409901.Count ? hxLen409901[i] : null);
+                dictionary = (i < hxLen409870.Count ? hxLen409870[i] : null);
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);
