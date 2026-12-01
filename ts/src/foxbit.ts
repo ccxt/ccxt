@@ -1800,6 +1800,7 @@ export default class foxbit extends Exchange {
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
+        const tradeMarket = this.safeMarket (this.safeString (trade, 'market_symbol'), market);
         const timestamp = this.parseDate (this.safeString (trade, 'created_at'));
         const price = this.safeString (trade, 'price');
         const amount = this.safeString (trade, 'volume', this.safeString (trade, 'quantity'));
@@ -1807,7 +1808,7 @@ export default class foxbit extends Exchange {
         const side = this.safeStringLower (trade, 'taker_side', privateSideField);
         const cost = Precise.stringMul (price, amount);
         const fee = {
-            'currency': this.safeSymbol (this.safeString (trade, 'fee_currency_symbol')),
+            'currency': this.safeCurrencyCode (this.safeString (trade, 'fee_currency_symbol')),
             'cost': this.safeNumber (trade, 'fee'),
             'rate': undefined,
         };
@@ -1816,16 +1817,16 @@ export default class foxbit extends Exchange {
             'info': trade,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': this.safeString (market, 'symbol'),
-            'order': undefined,
+            'symbol': tradeMarket['symbol'],
+            'order': this.safeString (trade, 'order_id'),
             'type': undefined,
             'side': side,
-            'takerOrMaker': undefined,
+            'takerOrMaker': this.safeStringLower (trade, 'role'),
             'price': price,
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market);
+        }, tradeMarket);
     }
 
     parseOrderStatus (status: Str): Str {

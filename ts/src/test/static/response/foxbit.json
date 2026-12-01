@@ -2691,20 +2691,20 @@
                         "timestamp": 1734892939973,
                         "datetime": "2024-12-22T18:42:19.973Z",
                         "symbol": "BTC/BRL",
-                        "order": null,
+                        "order": "4971404189",
                         "type": null,
                         "side": "sell",
-                        "takerOrMaker": null,
+                        "takerOrMaker": "taker",
                         "price": 600000.000,
                         "amount": 1,
                         "cost": 600000.000,
                         "fee": {
-                            "currency": "brl",
+                            "currency": "BRL",
                             "cost": 3000
                         },
                         "fees": [
                             {
-                                "currency": "brl",
+                                "currency": "BRL",
                                 "cost": 3000
                             }
                         ],
