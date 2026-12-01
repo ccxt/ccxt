@@ -9055,13 +9055,15 @@ class bybit extends Exchange {
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
             $entry = $grouped[$marketId];
+            $normalizedEntry = array();
             for ($j = 0; $j < count($entry); $j++) {
-                $id = $this->safe_integer($entry[$j], 'id');
-                $entry[$j]['id'] = $id;
+                $item = $this->extend(array(), $entry[$j]);
+                $item['id'] = $this->safe_integer($item, 'id');
+                $normalizedEntry[] = $item;
             }
             $market = $this->safe_market($marketId, null, null, 'contract');
             $symbol = $this->safe_string($market, 'symbol', '');
-            $tiers[$symbol] = $this->parse_market_leverage_tiers($this->sort_by($entry, 'id'), $market);
+            $tiers[$symbol] = $this->parse_market_leverage_tiers($this->sort_by($normalizedEntry, 'id'), $market);
         }
         return $tiers;
     }

@@ -1511,8 +1511,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             $this->balance = array();
         }
         $topic = $this->safe_string($message, 'channel');
-        $info = null;
         $rawBalances = array();
+        $clearinghouseState = null;
         $account = '';
         $timestamp = null;
         $data = $this->safe_dict($message, 'data', array());
@@ -1520,13 +1520,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             $spotState = $this->safe_dict($data, 'spotState');
             $rawBalances = $this->safe_list($spotState, 'balances', array());
             $account = 'spot';
-            $info = $rawBalances;
         }
         if ($topic === 'clearinghouseState') {
             $account = 'swap';
             $clearinghouseState = $this->safe_dict($data, 'clearinghouseState');
             $rawBalances[] = $clearinghouseState;
-            $info = $clearinghouseState;
             $timestamp = $this->safe_integer($clearinghouseState, 'time');
             $this->handle_positions($client, $message);
         }
@@ -1536,8 +1534,14 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if (!(is_array($this->balance) && array_key_exists($account ?? '', $this->balance))) {
             $this->balance[$account] = array();
         }
-        $this->balance[$account]['info'] = $info;
         $accountEntry = $this->safe_dict($this->balance, $account, array());
+        if ($topic === 'spotState') {
+            $accountEntry['info'] = $rawBalances;
+        } elseif ($topic === 'clearinghouseState') {
+            $accountEntry['info'] = $clearinghouseState;
+        } else {
+            $accountEntry['info'] = null;
+        }
         $accountEntry['timestamp'] = $timestamp;
         $accountEntry['datetime'] = $this->iso8601($timestamp);
         $this->balance[$account] = $this->safe_balance($accountEntry);

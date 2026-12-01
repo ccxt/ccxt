@@ -1015,17 +1015,6 @@ class lighter extends Exchange {
         list($groupingType, $paramsGroupingType) = $this->handle_option_integer_and_params($params, $method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         $orderRequests = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsGroupingType);
         $totalOrderRequests = count($orderRequests);
-        if ($totalOrderRequests > 1) {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            $groupOrderExpiry = $this->sum($this->milliseconds(), 2419200000); // 28 days
-            for ($i = 0; $i < $totalOrderRequests; $i++) {
-                $legExpiry = $this->safe_integer($orderRequests[$i], 'order_expiry', 0);
-                if ($legExpiry === -1) {
-                    $orderRequests[$i]['order_expiry'] = $groupOrderExpiry;
-                }
-            }
-        }
         if ($totalOrderRequests < 1) {
             throw new InvalidOrder($this->id . ' createOrder() built no order request');
         }
@@ -1038,9 +1027,21 @@ class lighter extends Exchange {
         if ($totalOrderRequests < 2) {
             list($txType, $txInfo) = $this->lighter_sign_create_order($signer, $order);
         } else {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            $groupOrderExpiry = $this->sum($this->milliseconds(), 2419200000); // 28 days
+            $updatedOrderRequests = array();
+            for ($i = 0; $i < $totalOrderRequests; $i++) {
+                $leg = $this->extend(array(), $this->safe_dict($orderRequests, $i, array()));
+                $legExpiry = $this->safe_integer($leg, 'order_expiry', 0);
+                if ($legExpiry === -1) {
+                    $leg['order_expiry'] = $groupOrderExpiry;
+                }
+                $updatedOrderRequests[] = $leg;
+            }
             $signingPayload = array(
                 'grouping_type' => $groupingType,
-                'orders' => $orderRequests,
+                'orders' => $updatedOrderRequests,
                 'nonce' => $this->safe_integer($order, 'nonce'),
                 'api_key_index' => $apiKeyIndex,
                 'account_index' => $accountIndex,

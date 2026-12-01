@@ -2674,11 +2674,16 @@ class BaseExchange extends \ccxt\BaseExchange {
             if (is_array($tradeFee) && array_key_exists('rate' ?? '', $tradeFee)) {
                 $tradeFee['rate'] = $this->safe_number($tradeFee, 'rate');
             }
-            $entryFees = $this->safe_list($entry, 'fees', array());
-            for ($j = 0; $j < count($entryFees); $j++) {
-                $entryFees[$j]['cost'] = $this->safe_number($entryFees[$j], 'cost');
+            $entryFees = $this->safe_list($entry, 'fees');
+            $numericEntryFees = array();
+            if ($entryFees !== null) {
+                for ($j = 0; $j < count($entryFees); $j++) {
+                    $entryFee = $this->extend(array(), $this->safe_dict($entryFees, $j, array()));
+                    $entryFee['cost'] = $this->safe_number($entryFee, 'cost');
+                    $numericEntryFees[] = $entryFee;
+                }
             }
-            $entry['fees'] = $entryFees;
+            $entry['fees'] = $numericEntryFees;
             $entry['fee'] = $tradeFee;
             $numericTrades[] = $entry;
         }

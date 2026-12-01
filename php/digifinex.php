@@ -4460,10 +4460,14 @@ class digifinex extends Exchange {
                 if ($networkId !== null) {
                     $networkCode = $this->network_id_to_code($networkId, $code);
                     if ($networkCode !== null) {
-                        $depositWithdrawFee['networks'][$networkCode] = array(
+                        $networks = array();
+                        $networks[$networkCode] = array(
                             'withdraw' => $withdrawResult,
                             'deposit' => $depositResult,
                         );
+                        $depositWithdrawFees[$code] = $this->extend($depositWithdrawFee, array(
+                            'networks' => $this->extend($depositWithdrawFee['networks'], $networks),
+                        ));
                     }
                 } else {
                     $depositWithdrawFees[$code] = $this->extend($depositWithdrawFee, array(

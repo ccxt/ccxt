@@ -1111,9 +1111,11 @@ class cex extends \ccxt\async\cex {
         $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks');
         $snapshot['nonce'] = $incrementalId;
         $orderbook->reset($snapshot);
-        $this->options['orderbook'][$symbol] = array(
+        $orderbookOptions = $this->safe_dict($this->options, 'orderbook', array());
+        $orderbookOptions[$symbol] = array(
             'incrementalId' => $incrementalId,
         );
+        $this->options['orderbook'] = $orderbookOptions;
         $client->resolve($orderbook, $messageHash);
     }
 
