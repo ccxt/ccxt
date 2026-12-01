@@ -2150,7 +2150,7 @@ public partial class aster : ccxt.aster
                                     string? feeCostString = this.currencyToPrecision(tradeFeeCurrency, feeCost);
                                     if ((feeCostString != null))
                                     {
-                                        orderFee["cost"] = JsParse.parseFloat(feeCostString);
+                                        orderFee["cost"] = (double.TryParse(feeCostString, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat0) ? (double?)__parsedFloat0 : null);
                                     } else
                                     {
                                         orderFee["cost"] = null;
@@ -2174,7 +2174,7 @@ public partial class aster : ccxt.aster
                                 Dictionary<string, object> newFee = this.extend(new Dictionary<string, object>() {}, fee);
                                 if ((feeCostString != null))
                                 {
-                                    newFee["cost"] = JsParse.parseFloat(feeCostString);
+                                    newFee["cost"] = (double.TryParse(feeCostString, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat1) ? (double?)__parsedFloat1 : null);
                                 } else
                                 {
                                     newFee["cost"] = null;

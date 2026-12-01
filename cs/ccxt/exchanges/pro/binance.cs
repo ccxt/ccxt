@@ -6529,7 +6529,7 @@ public partial class binance : ccxt.binance
                                     {
                                         feeCostString = "0";
                                     }
-                                    orderFee["cost"] = JsParse.parseFloat(feeCostString);
+                                    orderFee["cost"] = (double.TryParse(feeCostString, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat0) ? (double?)__parsedFloat0 : null);
                                     insertNewFeeCurrency = false;
                                 }
                                 newFees.Add(orderFee);
@@ -6550,7 +6550,7 @@ public partial class binance : ccxt.binance
                                     feeCostString = "0";
                                 }
                                 Dictionary<string, object> newFee = this.extend(new Dictionary<string, object>() {}, fee);
-                                newFee["cost"] = JsParse.parseFloat(feeCostString);
+                                newFee["cost"] = (double.TryParse(feeCostString, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat1) ? (double?)__parsedFloat1 : null);
                                 order["fee"] = newFee;
                             } else if ((this.safeString(fee, "currency") == null))
                             {

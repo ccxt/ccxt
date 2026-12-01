@@ -1512,7 +1512,7 @@ public partial class BaseExchange
         // the cast is erased at transpile-time, so output matches every target language, rather than
         // branching to a bare `NaN` literal, which has no symbol in Go/Java/C#
         string stringifiedNumber = this.numberToString(number);
-        double? convertedNumber = JsParse.parseFloat(stringifiedNumber);
+        double? convertedNumber = (double.TryParse(stringifiedNumber, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat4) ? (double?)__parsedFloat4 : null);
         return ((convertedNumber != null && !double.IsNaN(convertedNumber.Value) && !double.IsInfinity(convertedNumber.Value) && convertedNumber.Value >= (double)Int64.MinValue && convertedNumber.Value < 9223372036854775808.0) ? (Int64?)Convert.ToInt64(Math.Floor(convertedNumber.Value)) : null);
     }
 
@@ -1525,7 +1525,7 @@ public partial class BaseExchange
         // in PHP:    1 == 1.0 is true, but 1 === 1.0 is false.
         if (stringVersion.IndexOf(".", StringComparison.Ordinal) >= 0)
         {
-            return JsParse.parseFloat(stringVersion);
+            return (double.TryParse(stringVersion, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat5) ? (double?)__parsedFloat5 : null);
         }
         return (Int64.TryParse(stringVersion, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 __parsedInt6) ? (Int64?)__parsedInt6 : null);
     }
