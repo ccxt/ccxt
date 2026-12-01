@@ -1296,7 +1296,7 @@ impl Coincheck {
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (symbols.len() as i64) } {
             let symbol: Option<String> = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let fee: crate::value::Dict = self.safe_dict_t(&fees, Value::from((market).id.as_deref()));
+            let fee: crate::value::Dict = (if let Some(Value::Dict(__m)) = fees.get((market).id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(&fee));

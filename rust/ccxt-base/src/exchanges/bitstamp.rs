@@ -3422,7 +3422,7 @@ impl Bitstamp {
         //     ]
         //
         let tradingFeesByMarketId: crate::value::Dict = self.index_by(response, Value::Str("currency_pair".into()));
-        let mut tradingFee: Option<crate::value::Dict> = self.safe_dict_o(&tradingFeesByMarketId, Value::from((market).id.as_deref()));
+        let mut tradingFee: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = tradingFeesByMarketId.get((market).id.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (tradingFee.is_none()) {
             tradingFee = Some(crate::value::Dict::default());
         }

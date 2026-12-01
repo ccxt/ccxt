@@ -856,9 +856,9 @@ impl crate::exchange_generated::ExchangeBase for Gemini {
                 "fetch_order" => crate::types::IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_ticker" => crate::types::IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_ticker_v1" => self.fetch_ticker_v1(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "fetch_ticker_v1" => self.fetch_ticker_v1(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await.map_or(Value::Null, Value::Dict),
                 "fetch_ticker_v1_and_v2" => self.fetch_ticker_v1_and_v2(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                "fetch_ticker_v2" => self.fetch_ticker_v2(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "fetch_ticker_v2" => self.fetch_ticker_v2(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await.map_or(Value::Null, Value::Dict),
                 "fetch_tickers" => crate::types::IntoRaw::into_raw(self.fetch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_trading_fees" => crate::types::IntoRaw::into_raw(self.fetch_trading_fees(args.get(0).cloned().unwrap_or_default()).await),
@@ -2260,7 +2260,7 @@ impl Gemini {
         }).await?))
     }
 
-    pub async fn fetch_ticker_v1(&mut self, symbol: &str, optional_args: &[&Value]) -> Value {
+    pub async fn fetch_ticker_v1(&mut self, symbol: &str, optional_args: &[&Value]) -> Option<crate::value::Dict> {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2276,12 +2276,12 @@ impl Gemini {
         });
         let __ws_arg_3 = self.extend(Value::Map(request), &[params]);
         let response: crate::value::Dict = self.public_get_v1_pubticker_symbol(&[&__ws_arg_3]).await.unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&response), Some(&market));
 
-    Value::Null
+    Default::default()
 }
 
-    pub async fn fetch_ticker_v2(&mut self, symbol: &str, optional_args: &[&Value]) -> Value {
+    pub async fn fetch_ticker_v2(&mut self, symbol: &str, optional_args: &[&Value]) -> Option<crate::value::Dict> {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2297,9 +2297,9 @@ impl Gemini {
         });
         let __ws_arg_4 = self.extend(Value::Map(request), &[params]);
         let response: crate::value::Dict = self.public_get_v2_ticker_symbol(&[&__ws_arg_4]).await.unwrap_or_default();
-        return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&response), Some(&market));
 
-    Value::Null
+    Default::default()
 }
 
     pub async fn fetch_ticker_v1_and_v2(&mut self, symbol: &str, optional_args: &[&Value]) -> Value {
@@ -2308,8 +2308,8 @@ impl Gemini {
     m
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        let tickerPromiseA: crate::value::Dict = self.fetch_ticker_v1(symbol, &[&params]).await.into_dict();
-        let tickerPromiseB: crate::value::Dict = self.fetch_ticker_v2(symbol, &[&params]).await.into_dict();
+        let tickerPromiseA: crate::value::Dict = self.fetch_ticker_v1(symbol, &[&params]).await.unwrap_or_default();
+        let tickerPromiseB: crate::value::Dict = self.fetch_ticker_v2(symbol, &[&params]).await.unwrap_or_default();
         let tickerA: crate::value::Dict = tickerPromiseA;
         let tickerB: crate::value::Dict = tickerPromiseB;
         return self.deep_extend(tickerA, &[Value::Map({
@@ -2348,10 +2348,10 @@ impl Gemini {
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let method: Option<String> = self.safe_string_k_opt(&self.options, "fetchTickerMethod", &[&Value::Str("fetchTickerV1".into())]);
         if (method.as_deref() == Some("fetchTickerV1")) {
-            return self.fetch_ticker_v1(symbol.as_str().unwrap_or_default(), &[&Value::from(&params)]).await;
+            return self.fetch_ticker_v1(symbol.as_str().unwrap_or_default(), &[&Value::from(&params)]).await.map_or(Value::Null, Value::Dict);
         }
         if (method.as_deref() == Some("fetchTickerV2")) {
-            return self.fetch_ticker_v2(symbol.as_str().unwrap_or_default(), &[&Value::from(&params)]).await;
+            return self.fetch_ticker_v2(symbol.as_str().unwrap_or_default(), &[&Value::from(&params)]).await.map_or(Value::Null, Value::Dict);
         }
         return self.fetch_ticker_v1_and_v2(symbol.as_str().unwrap_or_default(), &[&Value::Dict(params)]).await;
         Value::Null

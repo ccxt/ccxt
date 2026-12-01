@@ -504,8 +504,8 @@ impl crate::exchange_generated::ExchangeBase for Predictfun {
                 "parse_prediction_ticker" => Value::Dict(self.parse_prediction_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_prediction_trade" => Value::Dict(self.parse_prediction_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_topic_market" => Value::Dict(self.parse_topic_market(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
-                "parse_wallet_event_order" => self.parse_wallet_event_order(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }),
-                "parse_wallet_event_trade" => self.parse_wallet_event_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
+                "parse_wallet_event_order" => Value::Dict(self.parse_wallet_event_order(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
+                "parse_wallet_event_trade" => Value::Dict(self.parse_wallet_event_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "pong" => { self.pong(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
                 "request_id" => crate::Value::from(self.request_id()),
                 "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).is_some_and(crate::Value::is_truthy))),
@@ -2993,11 +2993,12 @@ impl Predictfun {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut outcomesLength: i64 = 0;
+        let mut wantedOutcomes: crate::value::List = std::sync::Arc::new(Vec::new());
         if (outcomes.is_some()) {
-            outcomesLength = outcomes.as_ref().map_or(0, Vec::len) as i64;
             self.load_outcomes(&[Value::from(outcomes.clone())]).await;
+            wantedOutcomes = self.to_array_t(Value::from(outcomes));
         }
+        let outcomesLength: i64 = wantedOutcomes.len() as i64;
         let address: Option<String> = self.safe_string_k_opt(&params, "address", &[]);
         let mut response: Option<crate::value::Dict> = None;
         if (address.is_some()) {
@@ -3049,7 +3050,6 @@ impl Predictfun {
             let m = indexmap::IndexMap::new();
             m
         });
-        let wantedOutcomes: crate::value::List = self.to_array_t(Value::from(outcomes));
         {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
@@ -3243,7 +3243,7 @@ impl Predictfun {
             })]));
         }
         }
-        return self.parse_prediction_orders(Value::from(rows), &[crate::Value::from(outcomeObj.as_ref())]);
+        return Value::Arr(self.parse_prediction_orders(Value::from(rows), &[crate::Value::from(outcomeObj.as_ref())]));
         Value::Null
         }).await?))
     }
@@ -3456,7 +3456,7 @@ impl Predictfun {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_prediction_orders(Value::Arr(data), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.parse_prediction_orders(Value::Arr(data), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
 
     Value::Null
 }
@@ -4067,7 +4067,7 @@ impl Predictfun {
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(outcomeResolved.as_deref(), limitResolved);
         }
-        return self.filter_by_outcome_since_limit(Value::from(&orders), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&orders), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -4112,7 +4112,7 @@ impl Predictfun {
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(outcomeResolved.as_deref(), limitResolved);
         }
-        return self.filter_by_outcome_since_limit(Value::from(&trades), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&trades), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -4559,7 +4559,7 @@ impl Predictfun {
         // orderCancelled - the latter arrives with the same envelope and no fill
         //
         let data: crate::value::Dict = message.key_dict("data");
-        let order: crate::value::Dict = self.parse_wallet_event_order(&data).into_dict();
+        let order: crate::value::Dict = self.parse_wallet_event_order(&data);
         self.handle_wallet_event_order(client.clone(), Value::from(&order));
         // only a confirmed on-chain settlement is a trade: a submitted transaction has not landed
         // yet and a failed one never did, so neither belongs in myTrades
@@ -4602,7 +4602,7 @@ impl Predictfun {
  * @param {object} order the order the same event was parsed into
  */
     pub fn handle_wallet_event_trade(&mut self, mut client: Value, mut event: Value, mut order: Value) {
-        let trade: crate::value::Dict = self.parse_wallet_event_trade(event, order).into_dict();
+        let trade: crate::value::Dict = self.parse_wallet_event_trade(event, order);
         if (self.myTrades.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.myTrades = Some(ArrayCacheByOutcomeById::new(Value::from(limit)));
@@ -4677,7 +4677,7 @@ impl Predictfun {
  * @param {object} event the raw event
  * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-    pub fn parse_wallet_event_order(&self, event: &crate::value::Dict) -> Value {
+    pub fn parse_wallet_event_order(&self, event: &crate::value::Dict) -> crate::value::Dict {
         //
         //     {
         //         "type": "orderTransactionSuccess",
@@ -4746,7 +4746,7 @@ impl Predictfun {
             remaining = crate::precise::Precise::stringSub(&amount, &filled).as_str().map(str::to_owned);
         }
         let timestamp: Option<i64> = self.safe_integer_k(&event, "timestamp", &[]).as_i64();
-        return Value::Dict(self.safe_prediction_order(Value::Map({
+        return self.safe_prediction_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string2(&event, Value::Str("orderHash".into()), Value::Str("orderId".into()), &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
@@ -4775,9 +4775,9 @@ impl Predictfun {
         m.insert("event".to_string(), self.safe_string_k(&outcomeObj, "event", &[]));
         m.insert("info".to_string(), Value::from(event));
     m
-}), &[]));
+}), &[]);
 
-    Value::Null
+    Default::default()
 }
 
 /*
@@ -4789,7 +4789,7 @@ impl Predictfun {
  * @param {object} order the order the same event was parsed into
  * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-    pub fn parse_wallet_event_trade(&self, mut event: Value, mut order: Value) -> Value {
+    pub fn parse_wallet_event_trade(&self, mut event: Value, mut order: Value) -> crate::value::Dict {
         let __order_empty = indexmap::IndexMap::new();
         let order = order.as_map().unwrap_or(&__order_empty);
         let fill: crate::value::Dict = self.safe_dict_k_t(&event, "fill");
@@ -4820,7 +4820,7 @@ impl Predictfun {
             }));
         }
         let timestamp: Option<i64> = self.safe_integer_k(&event, "timestamp", &[]).as_i64();
-        return Value::Dict(self.safe_prediction_trade(Value::Map({
+        return self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&event, "settlementId", &[]));
         m.insert("order".to_string(), self.safe_string_k(&event, "orderHash", &[]));
@@ -4839,9 +4839,9 @@ impl Predictfun {
         m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
         m.insert("info".to_string(), event);
     m
-}), &[]));
+}), &[]);
 
-    Value::Null
+    Default::default()
 }
 
 /*

@@ -2429,7 +2429,6 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(timestamp));
         let change: Option<String> = self.safe_string_k_opt(&delta, "change", &[]);
-        let changes: Value = self.safe_dict_k(&delta, "changes", &[delta.clone()]);
         let mut storedBids: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field("bids"));
         let mut storedAsks: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field("asks"));
         if (change.is_some()) {
@@ -2448,14 +2447,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }  else {
                 storedAsks.store_array(value);
             }
-        }  else if (changes != Value::Null) {
-            let bids: crate::value::List = self.safe_list_k_t(&changes, "bids");
-            let asks: crate::value::List = self.safe_list_k_t(&changes, "asks");
-            self.handle_bid_asks(storedBids, &bids);
-            self.handle_bid_asks(storedAsks, &asks);
         }  else {
-            let bids: crate::value::List = self.safe_list2_t(&delta, Value::Str("bids".into()), Value::Str("b".into()));
-            let asks: crate::value::List = self.safe_list2_t(delta, Value::Str("asks".into()), Value::Str("a".into()));
+            let bids: crate::value::List = self.safe_list_t(self.safe_dict_k(&delta, "changes", &[delta.clone()]), Value::Str("bids".into()));
+            let asks: crate::value::List = self.safe_list_t(self.safe_dict_k(delta.clone(), "changes", &[delta]), Value::Str("asks".into()));
             self.handle_bid_asks(storedBids, &bids);
             self.handle_bid_asks(storedAsks, &asks);
         }
@@ -2960,7 +2954,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let mut cachedOrders: Value = (if isTriggerOrder { self.triggerOrders.clone() } else { Value::from(&self.orders) });
         let orders: crate::value::Dict = self.safe_dict_t(cachedOrders.hashmap(), symbol.map(Value::from).unwrap_or(Value::Null));
-        let order: Option<crate::value::Dict> = self.safe_dict_o(&orders, orderId.map(Value::from).unwrap_or(Value::Null));
+        let order: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = orders.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (order.is_some()) {
             if (self.safe_string_k(&order, "status", &[]).as_str() == Some("closed")) {
                 std::sync::Arc::make_mut(&mut parsed).insert("status".into(), Value::Str("closed".into()));

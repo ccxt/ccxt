@@ -2616,7 +2616,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
             if (orderId.is_some()) && (true) && (symbol.is_some()) {
                 if (self.orders.is_some()) {
                     let mut orders: crate::value::Dict = self.orders.hashmap().key_dict(symbol.as_deref().unwrap_or("null"));
-                    let mut order: Option<crate::value::Dict> = self.safe_dict_o(&orders, orderId.map(Value::from).unwrap_or(Value::Null));
+                    let mut order: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = orders.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
                     if (order.is_some()) {
                         // accumulate order fees
                         let fees: crate::value::List = self.safe_list_k_t(&order, "fees");

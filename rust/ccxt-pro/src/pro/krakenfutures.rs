@@ -295,6 +295,8 @@ impl Krakenfutures {
     let m = indexmap::IndexMap::new();
     m
 }));
+        let __symbols_empty = Vec::new();
+        let symbols = symbols.as_array().unwrap_or(&__symbols_empty);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -308,18 +310,17 @@ impl Krakenfutures {
         let mut marketIds: crate::value::List = std::sync::Arc::new(Vec::new());
         let feed: String = self.safe_string_k(&subscribe, "feed", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut messageHashSuffix: String = "".to_string();
-        let symbolsValue: Option<crate::value::List> = symbols.into_opt_list();
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbolsValue.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-            let symbol: Option<String> = symbolsValue.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbols.len() as i64) } {
+            let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             std::sync::Arc::make_mut(&mut marketIds).push(self.market_id(symbol.as_deref()));
         }
         }
-        let length: i64 = symbolsValue.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
+        let length: i64 = symbols.len() as i64;
         if (length == 1) {
-            let mut market: crate::types::Market = (match self.market((symbolsValue.as_deref().map(Vec::as_slice).unwrap_or_default().get(0).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let mut market: crate::types::Market = (match self.market((symbols.get(0).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketSymbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             messageHashSuffix = format!("{}{}", ":", marketSymbol);
         }
@@ -1134,7 +1135,7 @@ impl Krakenfutures {
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
             let orderId: Option<String> = self.safe_string_k_opt(&order, "order_id", &[]);
             let previousOrders: crate::value::Dict = orders.hashmap().key_dict(symbol.as_deref().unwrap_or("null"));
-            let mut previousOrder: Option<crate::value::Dict> = self.safe_dict_o(&previousOrders, orderId.map(Value::from).unwrap_or(Value::Null));
+            let mut previousOrder: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = previousOrders.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
             let reason: Option<String> = (match __pro_message.get("reason") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             if (previousOrder.is_none()) || (reason.as_deref() == Some("edited_by_user")) {
                 let parsed: crate::value::Dict = self.parse_ws_order(&order, None);

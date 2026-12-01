@@ -638,7 +638,7 @@ impl crate::exchange_generated::ExchangeBase for Bitfinex {
                 "is_fiat" => crate::Value::from(self.is_fiat(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_currencies_custom" => crate::Value::Dict(self.parse_currencies_custom(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null))),
-                "parse_currency_custom" => self.parse_currency_custom(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null)),
+                "parse_currency_custom" => Value::Dict(self.parse_currency_custom(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null))),
                 "parse_funding_rate_history_row" => self.parse_funding_rate_history_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_funding_rate_row" => Value::Dict(self.parse_funding_rate_row(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ledger_entry" => Value::Dict(self.parse_ledger_entry(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2116,7 +2116,7 @@ impl Bitfinex {
             if (id.ends_with("F0")) {
                 continue;
             }
-            let parsed: crate::value::Dict = self.parse_currency_custom(id.as_str(), indexed.clone(), indexedNetworks.clone()).into_dict();
+            let parsed: crate::value::Dict = self.parse_currency_custom(id.as_str(), indexed.clone(), indexedNetworks.clone());
             let code: String = self.safe_string_k(&parsed, "code", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             result.insert(code, Value::Dict(parsed));
         }
@@ -2124,7 +2124,7 @@ impl Bitfinex {
         return std::sync::Arc::new(result);
 }
 
-    pub fn parse_currency_custom(&self, id: &str, mut indexed: Value, mut indexedNetworks: Value) -> Value {
+    pub fn parse_currency_custom(&self, id: &str, mut indexed: Value, mut indexedNetworks: Value) -> crate::value::Dict {
         let __indexed_empty = indexmap::IndexMap::new();
         let indexed = indexed.as_map().unwrap_or(&__indexed_empty);
         let code: Option<String> = self.safe_currency_code(Some(id), None);
@@ -2188,7 +2188,7 @@ impl Bitfinex {
             }
         }
         }
-        return Value::Dict(self.safe_currency_structure(Value::Map({
+        return self.safe_currency_structure(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), Value::from(id));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
@@ -2219,9 +2219,9 @@ impl Bitfinex {
         m.insert("networks".to_string(), Value::Map(networks));
         m.insert("margin".to_string(), Value::Bool(self.in_array(Value::from(id), indexed.get("marginables").cloned().unwrap_or(Value::Null))));
     m
-})));
+}));
 
-    Value::Null
+    Default::default()
 }
 
 /*

@@ -2277,14 +2277,14 @@ impl Hyperliquid {
             })]));
         }
         }
-        let parsed: Value = self.parse_prediction_orders(Value::from(ordersWithStatus), &[Value::Null, Value::from(since)]);
+        let parsed: Value = Value::Arr(self.parse_prediction_orders(Value::from(ordersWithStatus), &[Value::Null, Value::from(since)]));
         let mut outcomeHandle: Option<String> = None;
         if (outcome != Value::Null) {
             self.load_outcome(outcome.as_str(), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcome.as_str());
             outcomeHandle = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         }
-        return self.filter_by_outcome_since_limit(parsed, &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(parsed, &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2354,14 +2354,14 @@ impl Hyperliquid {
         }
         }
         let dedupedValues: Value = Value::Array(deduped.values().cloned().collect());
-        let parsed: Value = self.parse_prediction_orders(dedupedValues, &[Value::Null, Value::from(since)]);
+        let parsed: Value = Value::Arr(self.parse_prediction_orders(dedupedValues, &[Value::Null, Value::from(since)]));
         let mut outcomeHandle: Option<String> = None;
         if (outcome != Value::Null) {
             self.load_outcome(outcome.as_str(), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcome.as_str());
             outcomeHandle = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         }
-        return self.filter_by_outcome_since_limit(parsed, &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(parsed, &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2585,7 +2585,7 @@ impl Hyperliquid {
         // parse without an outcome fallback — fills span every market the wallet traded, so a
         // requested-outcome fallback would mislabel fills whose market is no longer listed
         let parsedTrades: crate::value::List = self.parse_prediction_trades(Value::Arr(fills), &[Value::Null]);
-        return self.filter_by_outcome_since_limit(Value::Arr(parsedTrades), &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::Arr(parsedTrades), &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }

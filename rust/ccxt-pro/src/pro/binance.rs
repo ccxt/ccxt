@@ -3056,12 +3056,12 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Tickers> {
-        let __args: Vec<Value> = vec![Value::Null, params.into().into_value()];
+        let __args: Vec<Value> = vec![Value::from(symbols), params.into().into_value()];
         let mut __it = __args.into_iter();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let symbols: Option<Vec<String>> = symbols;
+        let symbols = get_arg(optional_args, 0, Value::Null);
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3074,17 +3074,16 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let stockparamsStockVariable = self.handle_option_bool_and_params(&paramsMethodName, Value::from(methodName.as_deref()), Value::Str("stock".into()), &[Value::Bool(false)]);
         let stock: bool = stockparamsStockVariable.0 == Some(true);
         let paramsStock: crate::value::Dict = stockparamsStockVariable.1;
-        let mut symbolsNormalized: Option<crate::value::List> = Value::from(symbols.clone()).into_opt_list();
         if stock {
-            if (symbols.is_none()) {
+            if (symbols == Value::Null) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchTickers() with stock stream requires symbols")));
             }
-            symbolsNormalized = self.market_symbols(&[&Value::from(symbols), &Value::Null, &Value::Bool(false), &Value::Bool(false), &Value::Bool(true)]);
+            let stockSymbols: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false), &Value::Bool(false), &Value::Bool(true)]).unwrap_or_default();
             let stockResult: Value = self.watch_stock_market_stream(Value::from(vec![Value::Str("price".into())]), &[Value::Str("stock:price".into())], &[&Value::from(&paramsStock)]).await;
             if self.newUpdates.as_bool() == Some(true) {
                 return stockResult;
             }
-            return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &symbolsNormalized));
+            return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &stockSymbols));
         }
         let channelNameparamsNameVariable = self.handle_option_string_and_params(&paramsStock, methodName.map(Value::from).unwrap_or(Value::Null), Value::Str("name".into()), &[Value::Str("miniTicker".into())]);
         let channelName: Option<String> = channelNameparamsNameVariable.0.as_str().map(str::to_owned);
@@ -3092,11 +3091,11 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         if (channelName.as_deref() == Some("bookTicker")) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead")));
         }
-        let newTickers: Value = self.watch_multi_ticker_helper("watchTickers", channelName.as_deref().unwrap_or_default(), &[&symbolsNormalized.clone().map_or(Value::Null, Value::Arr), &Value::Dict(paramsName)]).await;
+        let newTickers: Value = self.watch_multi_ticker_helper("watchTickers", channelName.as_deref().unwrap_or_default(), &[&symbols, &Value::Dict(paramsName)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             return newTickers;
         }
-        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &symbolsNormalized));
+        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), symbols));
         Value::Null
         }).await?))
     }
@@ -4734,7 +4733,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                         let mut i: i64 = 0;
             let mut __for_first_21: bool = true;
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (result.len() as i64) } {
-            let parsed: crate::value::Dict = self.parent.parse_position_risk(result.get(i as usize).cloned().unwrap_or(Value::Null), None).into_dict();
+            let parsed: crate::value::Dict = self.parent.parse_position_risk(result.get(i as usize).cloned().unwrap_or(Value::Null), None);
             let entryPrice: Option<String> = self.safe_string_k_opt(&parsed, "entryPrice", &[]);
             if (entryPrice.as_deref() != Some("0")) && (entryPrice.as_deref() != Some("0.0")) && (entryPrice.as_deref() != Some("0.00000000")) {
                 std::sync::Arc::make_mut(&mut positions).push(Value::Dict(parsed));
@@ -7224,7 +7223,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                                 }), &[fees.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)]);
                                 if insertNewFeeCurrency && (self.safe_string_k(&orderFee, "currency", &[]).as_str() == self.safe_string_k(&tradeFee, "currency", &[]).as_str()) {
                                     let feeCost: Value = self.sum(&[crate::value::KeyRead::key_read(&&tradeFee, "cost"), crate::value::KeyRead::key_read(&&orderFee, "cost")]);
-                                    let mut feeCostString: Option<String> = self.currency_to_precision((crate::value::KeyRead::key_read(&&tradeFee, "currency")).as_str(), feeCost, &[]);
+                                    let mut feeCostString: Option<String> = self.currency_to_precision(self.safe_string_k(&tradeFee, "currency", &[]).as_str(), feeCost, &[]);
                                     if (feeCostString.is_none()) {
                                         feeCostString = Some("0".to_string());
                                     }
@@ -7241,7 +7240,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                         }  else if (fee.is_some()) {
                             if (self.safe_string_k(&fee, "currency", &[]).as_str() == self.safe_string_k(&tradeFee, "currency", &[]).as_str()) {
                                 let feeCost: Value = self.sum(&[crate::value::KeyRead::key_read(&&fee, "cost"), crate::value::KeyRead::key_read(&&tradeFee, "cost")]);
-                                let mut feeCostString: Option<String> = self.currency_to_precision((crate::value::KeyRead::key_read(&&tradeFee, "currency")).as_str(), feeCost, &[]);
+                                let mut feeCostString: Option<String> = self.currency_to_precision(self.safe_string_k(&tradeFee, "currency", &[]).as_str(), feeCost, &[]);
                                 if (feeCostString.is_none()) {
                                     feeCostString = Some("0".to_string());
                                 }
@@ -7295,7 +7294,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                 self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
             }
             let mut orders: crate::value::Dict = self.orders.hashmap().key_dict(symbol.as_deref().unwrap_or("null"));
-            let order: Option<crate::value::Dict> = self.safe_dict_o(&orders, orderId.map(Value::from).unwrap_or(Value::Null));
+            let order: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = orders.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
             if (order.is_some()) {
                 let fee: Value = self.safe_value_k(&order, "fee", &[]);
                 if (fee != Value::Null) {

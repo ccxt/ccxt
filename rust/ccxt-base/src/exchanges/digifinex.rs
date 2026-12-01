@@ -964,7 +964,7 @@ impl crate::exchange::DerivedExchange for Digifinex {
 
     None
 }
-    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Value {
+    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "valuation_rate": 1,
@@ -974,7 +974,7 @@ impl crate::exchange::DerivedExchange for Digifinex {
         //     }
         //
         let currencyId: Option<String> = self.safe_string_k_opt(&info, "currency", &[]);
-        return Value::Map({
+        return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), currency).map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), Value::Float(0.001));
@@ -983,9 +983,9 @@ impl crate::exchange::DerivedExchange for Digifinex {
         m.insert("datetime".to_string(), Value::Null);
         m.insert("info".to_string(), info);
     m
-});
+}));
 
-    Value::Null
+    None
 }
     fn parse_market_leverage_tiers(&self, info: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Option<crate::value::List> {
         let info: Value = info.into();
@@ -1191,7 +1191,7 @@ impl crate::exchange_generated::ExchangeBase for Digifinex {
                 "modify_margin_helper" => crate::Value::Dict(self.modify_margin_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64), args.get(2).and_then(crate::Value::as_i64), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rate" => self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_borrow_rates" => crate::Value::Dict(self.parse_borrow_rates(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "parse_cancel_orders" => crate::Value::Arr(self.parse_cancel_orders(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -5061,7 +5061,7 @@ impl Digifinex {
         }
         }
         let mut currency: crate::types::Currency = self.currency(code.as_str());
-        return self.parse_borrow_rate(result, Some(&currency));
+        return Value::Dict(self.parse_borrow_rate(result, Some(&currency)));
         Value::Null
         }).await?))
     }
@@ -5135,7 +5135,7 @@ impl Digifinex {
             let item: Value = info.get(i as usize).cloned().unwrap_or(Value::Null);
             let currency: Option<String> = self.safe_string_opt(&item, Value::from(codeKey), &[]);
             let code: Option<String> = self.safe_currency_code(currency.as_deref(), None);
-            let borrowRate: indexmap::IndexMap<String, Value> = self.parse_borrow_rate(item, None).as_map().cloned().unwrap_or_default();
+            let borrowRate: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parse_borrow_rate(item, None));
             if (code.is_some()) {
                 result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(borrowRate));
             }

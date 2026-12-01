@@ -1666,9 +1666,9 @@ impl Bittrade {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut symbolsResolved: Option<crate::value::List> = symbols.into_opt_list();
+        let mut symbolsResolved: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if (symbolsResolved.is_none()) {
-            symbolsResolved = Some(self.symbols.clone());
+            symbolsResolved = self.market_symbols(&[&Value::Arr(self.symbols.clone())]);
         }
         if (symbolsResolved.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " markets not loaded")));

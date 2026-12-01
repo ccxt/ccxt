@@ -4041,7 +4041,7 @@ impl Toobit {
             let mut m = indexmap::IndexMap::new();
                 m.insert("coin".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("address".to_string(), address);
-                m.insert("quantity".to_string(), Value::from(self.currency_to_precision((crate::value::KeyRead::key_read(&&currency, "code")).as_str(), Value::from(amount), &[])));
+                m.insert("quantity".to_string(), Value::from(self.currency_to_precision(self.safe_string_k(&currency, "code", &[]).as_str(), Value::from(amount), &[])));
                 m.insert("chainType".to_string(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
                 m.insert("clientOrderId".to_string(), Value::Int(self.milliseconds()));
             m

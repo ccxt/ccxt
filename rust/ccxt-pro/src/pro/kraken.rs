@@ -1864,8 +1864,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let trade: crate::value::Dict = allTrades.get(i as usize).cloned().unwrap_or_default();
                 let parsed: crate::value::Dict = self.parse_ws_trade(&trade, None);
                 self.myTrades.append(Value::from(&parsed));
-                let symbol: Value = crate::value::KeyRead::key_read(&&parsed, "symbol");
-                symbols.insert(crate::runtime::stringify_param(&symbol), Value::Bool(true));
+                let symbol: Option<String> = self.safe_string_k_opt(&parsed, "symbol", &[]);
+                if (symbol.is_some()) {
+                    symbols.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
+                }
             }
             }
             let name: String = "myTrades".to_string();
@@ -2033,7 +2035,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let parsed: crate::value::Dict = self.parse_ws_order(&order, None);
                 let symbol: Option<String> = self.safe_string_k_opt(&order, "symbol", &[]);
                 let previousOrders: crate::value::Dict = self.orders.hashmap().key_dict(symbol.as_deref().unwrap_or("null"));
-                let previousOrder: Option<crate::value::Dict> = self.safe_dict_o(&previousOrders, id.map(Value::from).unwrap_or(Value::Null));
+                let previousOrder: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = previousOrders.get(id.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
                 let mut newOrder: Value = Value::from(&parsed);
                 if (previousOrder.is_some()) {
                     let newRawOrder: crate::value::Dict = self.extend_t(crate::value::KeyRead::key_read(&&previousOrder, "info"), &[crate::value::KeyRead::key_read(&&parsed, "info")]);

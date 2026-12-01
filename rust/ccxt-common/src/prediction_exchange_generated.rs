@@ -654,7 +654,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
             return self.safe_string_k(outcomeObj, "outcome", &[]);
         }
         let outcomeObjValue: Option<crate::types::Market> = self.safe_outcome(outcomeIdOrSymbol.as_str(), None);
-        return crate::value::KeyRead::key_read(&&outcomeObjValue, "outcome");
+        return self.safe_string_k(&outcomeObjValue, "outcome", &[]);
 
     Value::Null
 }
@@ -2398,7 +2398,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @param {object} [params] extra fields to merge into every parsed order
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-    fn parse_prediction_orders(&self, mut orders: Value, optional_args: &[Value]) -> Value {
+    fn parse_prediction_orders(&self, mut orders: Value, optional_args: &[Value]) -> crate::value::List {
         let outcomeObj = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
@@ -2424,8 +2424,6 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         results = self.sort_by_t(Value::Arr(results), Value::Str("timestamp".into()), &[]);
         let outcomeHandle: Option<String> = self.safe_string_k_opt(outcomeObj, "outcome", &[]);
         return self.filter_by_outcome_since_limit(Value::Arr(results), &[outcomeHandle.map(Value::from).unwrap_or(Value::Null), since, limit]);
-
-    Value::Null
 }
 
 /*
@@ -2463,14 +2461,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         return results;
 }
 
-    fn filter_by_outcome_since_limit(&self, mut array: Value, optional_args: &[Value]) -> Value {
+    fn filter_by_outcome_since_limit(&self, mut array: Value, optional_args: &[Value]) -> crate::value::List {
         let outcome = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
         let tail = get_arg(optional_args, 3, Value::Bool(false));
-        return Value::Arr(self.filter_by_value_since_limit(array, Value::Str("outcome".into()), outcome.as_str(), since.as_i64(), limit.as_i64(), &[Value::Str("timestamp".into()), tail]));
-
-    Value::Null
+        return self.filter_by_value_since_limit(array, Value::Str("outcome".into()), outcome.as_str(), since.as_i64(), limit.as_i64(), &[Value::Str("timestamp".into()), tail]);
 }
 
     fn filter_by_outcomes_since_limit(&self, mut array: Value, optional_args: &[Value]) -> Value {
@@ -2748,7 +2744,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             "fetch_tickers" => crate::types::IntoRaw::into_raw(<Self as crate::prediction_exchange_generated::PredictionBase>::fetch_tickers(self, args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
             "fetch_trades" => crate::types::IntoRaw::into_raw(<Self as crate::prediction_exchange_generated::PredictionBase>::fetch_trades(self, args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
             "fetch_trading_fee" => crate::types::IntoRaw::into_raw(<Self as crate::prediction_exchange_generated::PredictionBase>::fetch_trading_fee(self, args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-            "filter_by_outcome_since_limit" => <Self as crate::prediction_exchange_generated::PredictionBase>::filter_by_outcome_since_limit(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
+            "filter_by_outcome_since_limit" => Value::Arr(<Self as crate::prediction_exchange_generated::PredictionBase>::filter_by_outcome_since_limit(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
             "filter_by_outcomes_since_limit" => <Self as crate::prediction_exchange_generated::PredictionBase>::filter_by_outcomes_since_limit(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
             "filter_events_by_search_in" => <Self as crate::prediction_exchange_generated::PredictionBase>::filter_events_by_search_in(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
             "filter_events_by_status" => <Self as crate::prediction_exchange_generated::PredictionBase>::filter_events_by_status(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
@@ -2768,7 +2764,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             "pad_hex_to_even" => <Self as crate::prediction_exchange_generated::PredictionBase>::pad_hex_to_even(self, args.get(0).cloned().unwrap_or(crate::Value::Null)),
             "parse_prediction_open_interest" => Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_open_interest(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_prediction_order" => Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_order(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-            "parse_prediction_orders" => <Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_orders(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
+            "parse_prediction_orders" => Value::Arr(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_orders(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
             "parse_prediction_position" => Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_position(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_prediction_positions" => Value::Arr(std::sync::Arc::new(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_positions(self, args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).into_iter().map(Value::Dict).collect())),
             "parse_prediction_ticker" => Value::Dict(<Self as crate::prediction_exchange_generated::PredictionBase>::parse_prediction_ticker(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),

@@ -757,7 +757,7 @@ impl crate::exchange_generated::ExchangeBase for Apex {
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
-                "fetch_account" => self.fetch_account(&args[..].iter().collect::<Vec<_>>()).await,
+                "fetch_account" => self.fetch_account(&args[..].iter().collect::<Vec<_>>()).await.map_or(Value::Null, Value::Dict),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_currencies" => crate::types::IntoRaw::into_raw(self.fetch_currencies(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_funding_history" => crate::types::IntoRaw::into_raw(self.fetch_funding_history(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -1364,7 +1364,7 @@ impl Apex {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
-    pub async fn fetch_account(&mut self, optional_args: &[&Value]) -> Value {
+    pub async fn fetch_account(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -1374,9 +1374,9 @@ impl Apex {
         }
         let response: crate::value::Dict = self.private_get_v3_account(&[&params]).await.unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        return <Self as crate::exchange::DerivedExchange>::parse_account(self, Some(&data)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_account(self, Some(&data));
 
-    Value::Null
+    Default::default()
 }
 
 /*
@@ -2129,7 +2129,7 @@ impl Apex {
     pub async fn get_account_id(&mut self) -> Value {
         let accountId: Option<String> = self.safe_string_k_opt(&self.options, "accountId", &[&Value::Str("0".into())]);
         if (accountId.as_deref() == Some("0")) {
-            let accountData: crate::value::Dict = self.fetch_account(&[]).await.into_dict();
+            let accountData: crate::value::Dict = self.fetch_account(&[]).await.unwrap_or_default();
             { let __be_tmp = self.safe_string_k(&accountData, "id", &[Value::Str("0".into())]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("accountId".into(), __be_tmp); } }
         }
         return self.safe_string_k(&self.options, "accountId", &[]);

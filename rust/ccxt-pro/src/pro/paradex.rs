@@ -101,7 +101,7 @@ impl crate::exchange_generated::ExchangeBase for Paradex {
                 "un_watch_tickers" => crate::types::IntoRaw::into_raw(self.un_watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_trades" => crate::types::IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_trades_for_symbols" => crate::types::IntoRaw::into_raw(self.un_watch_trades_for_symbols(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "unsubscribe_channel_at" => self.unsubscribe_channel_at(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(),
+                "unsubscribe_channel_at" => self.unsubscribe_channel_at(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(4).cloned().unwrap_or(crate::Value::Null), args.get(5).cloned().unwrap_or(crate::Value::Null), &args[6.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "unsubscribe_channels" => self.unsubscribe_channels(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(4).cloned().unwrap_or(crate::Value::Null), &args[5.min(args.len())..].iter().collect::<Vec<_>>()).await,
@@ -435,7 +435,7 @@ impl Paradex {
             if pendingLength < 2 {
                 break;
             }
-            let channel: Option<String> = channels.get(pending.get(0).and_then(Value::as_i64).unwrap_or(-1) as usize).and_then(Value::as_str).map(str::to_owned);
+            let channel: Option<String> = self.first_unsubscribed_channel(Value::from(url), channels);
             let pendingRequest: crate::value::Dict = self.subscribe_request(channel.as_deref().unwrap_or_default());
             self.send_request(url, self.deep_extend(pendingRequest, &[&params]), channel.as_deref()).await;
         }
@@ -461,13 +461,36 @@ impl Paradex {
     Value::Null
 }
 
+/*
+ * @ignore
+ * @method
+ * @name paradex#firstUnsubscribedChannel
+ * @description the first of the channels the client is not subscribed to
+ * @param {string} url the websocket url
+ * @param {string[]} channels the channels to look up
+ * @returns {string} the channel, an empty string when the client is subscribed to all of them
+ */
+    pub fn first_unsubscribed_channel(&mut self, mut url: Value, channels: &[crate::Value]) -> Option<String> {
+        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(&url));
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_1: bool = true;
+            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (channels.len() as i64) } {
+            if !(client.has_subscription(&channels.get(i as usize).cloned().unwrap_or(Value::Null))) {
+                return channels.get(i as usize).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
+            }
+        }
+        }
+        return Some("".to_string());
+}
+
     pub fn unsubscribed_channels(&mut self, mut url: Value, channels: &[crate::Value]) -> Value {
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(&url));
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_1: bool = true;
-            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (channels.len() as i64) } {
+            let mut __for_first_2: bool = true;
+            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (channels.len() as i64) } {
             if !(client.has_subscription(&channels.get(i as usize).cloned().unwrap_or(Value::Null))) {
                 result.push(Value::Int(i));
             }
@@ -534,10 +557,11 @@ impl Paradex {
 }));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_2: bool = true;
-            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (channels.len() as i64) } {
+            let mut __for_first_3: bool = true;
+            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (channels.len() as i64) } {
+            let channel: Option<String> = channels.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                self.unsubscribe_channel_at(url, topic, channels, subMessageHashes, symbols.clone(), Value::Int(i), &[&params]).await;
+                self.unsubscribe_channel_at(url, topic, channel.as_deref().unwrap_or_default(), subMessageHashes, symbols.clone(), Value::Int(i), &[&params]).await;
              #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
                 // a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
@@ -573,11 +597,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut refused: i64 = 0;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_3: bool = true;
-            while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (channels.len() as i64) } {
+            let mut __for_first_4: bool = true;
+            while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (channels.len() as i64) } {
             if (i as f64) >= start.as_f64().unwrap_or(f64::NAN) {
+                let channel: Option<String> = channels.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                    self.unsubscribe_channel_at(url, topic, channels, subMessageHashes, symbols.clone(), Value::Int(i), &[&params]).await;
+                    self.unsubscribe_channel_at(url, topic, channel.as_deref().unwrap_or_default(), subMessageHashes, symbols.clone(), Value::Int(i), &[&params]).await;
                  #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
                     refused = (refused + 1);
@@ -597,19 +622,18 @@ if _try_result.is_err() {
  * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
  * @param {string} url the websocket url
  * @param {string} topic the cache the reply clears, see cleanCache
- * @param {string[]} channels the channels of the list
+ * @param {string} channel the channel to unsubscribe from
  * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
  * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
  * @param {int} index the index of the channel to unsubscribe from
  * @param {object} [params] extra parameters merged into the unsubscribe request
  * @returns {boolean} true once unsubscribed
  */
-    pub async fn unsubscribe_channel_at(&mut self, url: &str, topic: &str, channels: &[crate::Value], subMessageHashes: &[crate::Value], mut symbols: Value, mut index: Value, optional_args: &[&Value]) -> Value {
+    pub async fn unsubscribe_channel_at(&mut self, url: &str, topic: &str, channel: &str, subMessageHashes: &[crate::Value], mut symbols: Value, mut index: Value, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        let channel: Option<String> = channels.get(index.as_i64().unwrap_or(-1) as usize).and_then(Value::as_str).map(str::to_owned);
         let symbol: Option<String> = self.safe_string_opt(symbols, &index, &[]);
         let mut hashes: Vec<Value> = vec![subMessageHashes.get(index.as_i64().unwrap_or(-1) as usize).cloned().unwrap_or(Value::Null)];
         let mut channelSymbols: Vec<Value> = Vec::new();
@@ -623,13 +647,13 @@ if _try_result.is_err() {
         let subscription: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("topic".to_string(), Value::from(topic));
-                m.insert("subscribeHashes".to_string(), Value::from(vec![Value::from(channel.as_deref())]));
+                m.insert("subscribeHashes".to_string(), Value::from(vec![Value::from(channel)]));
                 m.insert("subMessageHashes".to_string(), Value::from(hashes));
                 m.insert("symbols".to_string(), Value::from(channelSymbols));
             m
         });
-        let request: crate::value::Dict = self.unsubscribe_request(channel.as_deref().unwrap_or_default());
-        return self.send_unsubscribe(url, Value::Str(format!("{}{}", "unsubscribe:", channel.as_deref().unwrap_or("null")).into()), &request, &subscription, &[&params]).await;
+        let request: crate::value::Dict = self.unsubscribe_request(channel);
+        return self.send_unsubscribe(url, Value::Str(format!("{}{}", "unsubscribe:", Value::from(channel)).into()), &request, &subscription, &[&params]).await;
 
     Value::Null
 }
@@ -651,8 +675,8 @@ if _try_result.is_err() {
         let keys: Vec<Value> = client.subscription_keys();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_5: bool = true;
-            while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (keys.len() as i64) } {
+            let mut __for_first_6: bool = true;
+            while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (keys.len() as i64) } {
             let unsubHash: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             if (((if let (Some(__h), Some(__n)) = (unsubHash.as_deref(), Some("unsubscribe:")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) != 0) {
                 continue;
@@ -662,8 +686,8 @@ if _try_result.is_err() {
             let mut pending: bool = false;
             {
                                 let mut j: i64 = 0;
-                let mut __for_first_4: bool = true;
-                while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < (pendingHashes.len() as i64) } {
+                let mut __for_first_5: bool = true;
+                while { if !__for_first_5 { j += 1; } __for_first_5 = false; j < (pendingHashes.len() as i64) } {
                 if self.in_array(pendingHashes.get(j as usize).cloned().unwrap_or(Value::Null), subscribeHashes) {
                     pending = true;
                 }
@@ -812,8 +836,8 @@ if _try_result.is_err() {
         let keys: Vec<Value> = __ch.subscription_keys();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_6: bool = true;
-            while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (keys.len() as i64) } {
+            let mut __for_first_7: bool = true;
+            while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (keys.len() as i64) } {
             let unsubHash: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             if (((if let (Some(__h), Some(__n)) = (unsubHash.as_deref(), Some("unsubscribe:")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) != 0) {
                 continue;
@@ -832,8 +856,8 @@ if _try_result.is_err() {
         let subscribeHashes: crate::value::List = self.safe_list_k_t(&subscription, "subscribeHashes");
         {
                         let mut j: i64 = 0;
-            let mut __for_first_7: bool = true;
-            while { if !__for_first_7 { j += 1; } __for_first_7 = false; j < (subscribeHashes.len() as i64) } {
+            let mut __for_first_8: bool = true;
+            while { if !__for_first_8 { j += 1; } __for_first_8 = false; j < (subscribeHashes.len() as i64) } {
             let subscribeHash: String = self.safe_string(&subscribeHashes, Value::Int(j), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if (__ch.has_subscription(subscribeHash.as_str())) {
                 __ch.remove_subscription(subscribeHash.as_str());
@@ -849,8 +873,8 @@ if _try_result.is_err() {
         let subMessageHashes: crate::value::List = self.safe_list_k_t(&subscription, "subMessageHashes");
         {
                         let mut j: i64 = 0;
-            let mut __for_first_8: bool = true;
-            while { if !__for_first_8 { j += 1; } __for_first_8 = false; j < (subMessageHashes.len() as i64) } {
+            let mut __for_first_9: bool = true;
+            while { if !__for_first_9 { j += 1; } __for_first_9 = false; j < (subMessageHashes.len() as i64) } {
             let __ws_arg_4 = self.safe_string(&subMessageHashes, Value::Int(j), &[]);
             self.clean_unsubscription(client, __ws_arg_4, Value::from(unsubHash), &[Value::Bool(prefix)]);
         }
@@ -945,8 +969,8 @@ if _try_result.is_err() {
         let mut messageHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_9: bool = true;
-            while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < symbolsLength } {
+            let mut __for_first_10: bool = true;
+            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < symbolsLength } {
             let mut market: crate::types::Market = (match self.market((symbolsNormalized.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             channels.push(Value::Str(format!("{}{}", "trades.", marketId).into()));
@@ -1021,8 +1045,8 @@ if _try_result.is_err() {
         let mut subMessageHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_10: bool = true;
-            while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (symbolsNormalized.len() as i64) } {
+            let mut __for_first_11: bool = true;
+            while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (symbolsNormalized.len() as i64) } {
             let mut market: crate::types::Market = (match self.market((symbolsNormalized.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             channels.push(Value::Str(format!("{}{}", "trades.", marketId).into()));
@@ -1233,8 +1257,8 @@ if _try_result.is_err() {
         let mut feeds: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_11: bool = true;
-            while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < symbolsLength } {
+            let mut __for_first_12: bool = true;
+            while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < symbolsLength } {
             let feedMarket: crate::types::Market = (match self.market((symbolsNormalized.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             feeds.push(self.get_order_book_channel(Value::from((feedMarket).id.as_deref().unwrap_or("")), &[&Value::Bool(true)]).map(Value::from).unwrap_or(Value::Null));
             feeds.push(self.get_order_book_channel(Value::from((feedMarket).id.as_deref().unwrap_or("")), &[&Value::Bool(false)]).map(Value::from).unwrap_or(Value::Null));
@@ -1247,8 +1271,8 @@ if _try_result.is_err() {
         let mut messageHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_12: bool = true;
-            while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < symbolsLength } {
+            let mut __for_first_13: bool = true;
+            while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < symbolsLength } {
             let mut market: crate::types::Market = (match self.market((symbolsNormalized.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let deltasChannel: Option<String> = self.get_order_book_channel(Value::from((market).id.as_deref().unwrap_or("")), &[&Value::Bool(true)]);
             let snapshotChannel: Option<String> = self.get_order_book_channel(Value::from((market).id.as_deref().unwrap_or("")), &[&Value::Bool(false)]);
@@ -1336,8 +1360,8 @@ if _try_result.is_err() {
         let mut subMessageHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_13: bool = true;
-            while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (symbolsNormalized.len() as i64) } {
+            let mut __for_first_14: bool = true;
+            while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (symbolsNormalized.len() as i64) } {
             let mut market: crate::types::Market = (match self.market((symbolsNormalized.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             // the feed the market is on, a market is on one of them at a time
             let deltasChannel: Option<String> = self.get_order_book_channel(Value::from((market).id.as_deref().unwrap_or("")), &[&Value::Bool(true)]);
@@ -1426,14 +1450,14 @@ if _try_result.is_err() {
         let levelKeys: crate::value::List = std::sync::Arc::new(vec![Value::Str("inserts".into()), Value::Str("updates".into()), Value::Str("deletes".into())]);
         {
                         let mut k: i64 = 0;
-            let mut __for_first_15: bool = true;
-            while { if !__for_first_15 { k += 1; } __for_first_15 = false; k < (levelKeys.len() as i64) } {
+            let mut __for_first_16: bool = true;
+            while { if !__for_first_16 { k += 1; } __for_first_16 = false; k < (levelKeys.len() as i64) } {
             let isDelete: bool = levelKeys.get(k as usize).cloned().unwrap_or(Value::Null).as_str() == Some("deletes");
             let levels: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&data, levelKeys.get(k as usize).cloned().unwrap_or(Value::Null)));
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_14: bool = true;
-                while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (levels.len() as i64) } {
+                let mut __for_first_15: bool = true;
+                while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (levels.len() as i64) } {
                 let level: crate::value::Dict = levels.get(i as usize).cloned().unwrap_or_default();
                 let price: Option<String> = self.safe_string_k_opt(&level, "price", &[]);
                 let size: Option<String> = (if (isDelete) { Some("0".to_string()) } else { self.safe_string_k_opt(&level, "size", &[]) });
@@ -1494,8 +1518,8 @@ if _try_result.is_err() {
     pub fn handle_book_side_deltas(&self, mut bookside: crate::pro::order_book::Side, deltas: &[crate::Value]) {
         {
                         let mut i: i64 = 0;
-            let mut __for_first_16: bool = true;
-            while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (deltas.len() as i64) } {
+            let mut __for_first_17: bool = true;
+            while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (deltas.len() as i64) } {
             let bidAsk: crate::value::List = self.parse_order_book_bid_ask(deltas.get(i as usize).cloned().unwrap_or(Value::Null), &[Value::Int(0), Value::Int(1)]);
             bookside.store_array(Value::Arr(bidAsk));
         }
@@ -1600,8 +1624,8 @@ if _try_result.is_err() {
         if symbolsLength > 0 {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_17: bool = true;
-                while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < symbolsLength } {
+                let mut __for_first_18: bool = true;
+                while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < symbolsLength } {
                 messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), symbolsNormalized.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).into()));
             }
             }
@@ -1617,8 +1641,8 @@ if _try_result.is_err() {
                 let subscribeHashes: Vec<Value> = client.subscription_keys();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_18: bool = true;
-                    while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (subscribeHashes.len() as i64) } {
+                    let mut __for_first_19: bool = true;
+                    while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (subscribeHashes.len() as i64) } {
                     let subscribeHash: String = self.safe_string(&subscribeHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     if (subscribeHash == scopedHash) || (((if let (Some(__h), Some(__n)) = (Some(subscribeHash.as_str()), (Value::Str(format!("{}{}", channel, ".").into())).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) == 0) {
                         client.remove_subscription(subscribeHash.as_str());
@@ -1714,8 +1738,8 @@ if _try_result.is_err() {
         let mut subMessageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
-            let mut __for_first_19: bool = true;
-            while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < symbolsLength } {
+            let mut __for_first_20: bool = true;
+            while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < symbolsLength } {
             let symbol: Value = symbolsNormalized.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -1729,8 +1753,8 @@ if _try_result.is_err() {
         if (symbolsLength > 0) && (client.has_subscription(&channel)) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_20: bool = true;
-                while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (subMessageHashes.len() as i64) } {
+                let mut __for_first_21: bool = true;
+                while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (subMessageHashes.len() as i64) } {
                 let subHash: String = self.safe_string(&subMessageHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 self.clean_unsubscription(&client.as_value(), Value::from(subHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subHash).into()), &[]);
             }
@@ -1748,8 +1772,8 @@ if _try_result.is_err() {
         let keys: Vec<Value> = client.subscription_keys();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_21: bool = true;
-            while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (keys.len() as i64) } {
+            let mut __for_first_22: bool = true;
+            while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (keys.len() as i64) } {
             let key: String = self.safe_string(&keys, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if (((if let (Some(__h), Some(__n)) = (Some(key.as_str()), (Value::Str(format!("{}{}", channel, ".").into())).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) == 0) && !self.in_array(&key, &subscribeHashes) {
                 othersRemain = true;
@@ -1820,8 +1844,8 @@ if _try_result.is_err() {
         let mut pendingHashes: Vec<Value> = vec![Value::from(channel.as_str()), Value::Str(format!("{}{}", channel, ":scoped").into())];
         {
                         let mut i: i64 = 0;
-            let mut __for_first_22: bool = true;
-            while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (symbols.len() as i64) } {
+            let mut __for_first_23: bool = true;
+            while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (symbols.len() as i64) } {
             let mut market: crate::types::Market = (match self.market((symbols.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let pendingId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             pendingHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), pendingId).into()));
@@ -1840,8 +1864,8 @@ if _try_result.is_err() {
         let mut missingHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_23: bool = true;
-            while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (symbols.len() as i64) } {
+            let mut __for_first_24: bool = true;
+            while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < (symbols.len() as i64) } {
             let mut market: crate::types::Market = (match self.market((symbols.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let subscribeHash: String = format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), marketId);
@@ -1981,8 +2005,8 @@ if _try_result.is_err() {
         if (symbolsNormalized.is_some()) && (symbolsLength > 0) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_24: bool = true;
-                while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < symbolsLength } {
+                let mut __for_first_25: bool = true;
+                while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < symbolsLength } {
                 let mut market: crate::types::Market = (match self.market((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 channels.push(Value::Str(format!("{}{}", "bbo.", marketId).into()));
@@ -2039,8 +2063,8 @@ if _try_result.is_err() {
         if (symbolsNormalized.is_some()) && (symbolsLength > 0) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_25: bool = true;
-                while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < symbolsLength } {
+                let mut __for_first_26: bool = true;
+                while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < symbolsLength } {
                 let mut market: crate::types::Market = (match self.market((symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 channels.push(Value::Str(format!("{}{}", "bbo.", marketId).into()));
@@ -2349,8 +2373,8 @@ if _try_result.is_err() {
             if (symbolsNormalized.is_some()) {
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_26: bool = true;
-                    while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < symbolsLength } {
+                    let mut __for_first_27: bool = true;
+                    while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < symbolsLength } {
                     messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", channel, ":").into()), symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).into()));
                 }
                 }
@@ -2411,8 +2435,8 @@ if _try_result.is_err() {
         let cached: Vec<crate::value::Dict> = crate::value::dict_rows(self.filter_by_symbol_since_limit(&self.positions, symbol.as_deref(), None, None, &[Value::Bool(true)]));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_27: bool = true;
-            while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (cached.len() as i64) } {
+            let mut __for_first_28: bool = true;
+            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (cached.len() as i64) } {
             let previous: crate::value::Dict = cached.get(i as usize).cloned().unwrap_or_default();
             let previousSide: Option<String> = self.safe_string_k_opt(&previous, "side", &[]);
             let previousContracts: Option<String> = self.safe_string_k_opt(&previous, "contracts", &[]);
@@ -2525,8 +2549,8 @@ if _try_result.is_err() {
         let mut keys: Vec<Value> = Value::Array(balanceCopy.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_28: bool = true;
-            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (keys.len() as i64) } {
+            let mut __for_first_29: bool = true;
+            while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
             if self.in_array(Value::from(key.as_deref()), &reserved) {
                 continue;
@@ -2697,8 +2721,8 @@ if _try_result.is_err() {
             if symbolsLength > 0 {
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_29: bool = true;
-                    while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+                    let mut __for_first_30: bool = true;
+                    while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                     let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", channel, ".").into()), symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
                     std::sync::Arc::make_mut(&mut messageHashes).push(Value::from(messageHash));
                 }
@@ -2909,8 +2933,8 @@ if _try_result.is_err() {
         let mut position: Option<i64> = (if let Some(__l) = start { Some(__l * 2) } else { None });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_30: bool = true;
-            while { if !__for_first_30 { i += 1; } __for_first_30 = false; matches!(count, Some(__b) if (i as f64) < (__b as f64)) } {
+            let mut __for_first_31: bool = true;
+            while { if !__for_first_31 { i += 1; } __for_first_31 = false; matches!(count, Some(__b) if (i as f64) < (__b as f64)) } {
             // plain variables as slice bounds, php gets end - start unparenthesized
             let middle: Option<i64> = (if let Some(__l) = position { Some(__l + 1) } else { None });
             let next: Option<i64> = (if let Some(__l) = position { Some(__l + 2) } else { None });
@@ -2996,8 +3020,8 @@ if _try_result.is_err() {
         let mut start: i64 = 63;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_31: bool = true;
-            while { if !__for_first_31 { i += 1; } __for_first_31 = false; (i as f64) < ((63i64) as f64) } {
+            let mut __for_first_32: bool = true;
+            while { if !__for_first_32 { i += 1; } __for_first_32 = false; (i as f64) < ((63i64) as f64) } {
             let next: i64 = (i + 1);
             if ((match (&(raw), i, Some(next)) { (Value::Str(__sv), __b, __e) => match (__sv.chars().count() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l, Some(__k) => if __k < 0 { (__l + __k).max(0) } else { __k.min(__l) } }) { (__i,
                 __j) => if __i <= __j { Value::Str(__sv.chars().skip(__i as usize).take((__j - __i) as usize).collect::<String>().into()) } else { Value::Str(String::new().into()) } } }, (Value::Arr(__a), __b, __e) => match (__a.len() as i64) { __l => match (if __b < 0 { (__l + __b).max(0) } else { __b.min(__l) }, match __e { None => __l,
@@ -3024,8 +3048,8 @@ if _try_result.is_err() {
         let mut position: Option<i64> = self.parse_to_int(offset);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_32: bool = true;
-            while { if !__for_first_32 { i += 1; } __for_first_32 = false; matches!(total, Some(__b) if (i as f64) < (__b as f64)) } {
+            let mut __for_first_33: bool = true;
+            while { if !__for_first_33 { i += 1; } __for_first_33 = false; matches!(total, Some(__b) if (i as f64) < (__b as f64)) } {
             if (position.is_some() && end.is_some() && position >= end) {
                 return Value::from(result);
             }
@@ -3143,8 +3167,8 @@ if _try_result.is_err() {
         let mut position: Option<i64> = self.parse_to_int(self.sum(&[blockLength, Value::Int(8)]));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_34: bool = true;
-            while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < (sides.len() as i64) } {
+            let mut __for_first_35: bool = true;
+            while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (sides.len() as i64) } {
             if matches!((((if let Some(__l) = position { Some(__l + 4) } else { None })), frameEnd), (Some(__l), Some(__r)) if (__l as f64) > (__r as f64)) {
                 return Value::Null;
             }
@@ -3157,8 +3181,8 @@ if _try_result.is_err() {
             }
             {
                                 let mut j: i64 = 0;
-                let mut __for_first_33: bool = true;
-                while { if !__for_first_33 { j += 1; } __for_first_33 = false; matches!(numInGroup, Some(__b) if (j as f64) < (__b as f64)) } {
+                let mut __for_first_34: bool = true;
+                while { if !__for_first_34 { j += 1; } __for_first_34 = false; matches!(numInGroup, Some(__b) if (j as f64) < (__b as f64)) } {
                 std::sync::Arc::make_mut(&mut levels).push(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("side".to_string(), sides.get(i as usize).cloned().unwrap_or(Value::Null));
@@ -3384,8 +3408,8 @@ if _try_result.is_err() {
         let mut bits: Option<i64> = self.parse_to_int(self.sbe_read_uint(frameHex.as_str().unwrap_or_default(), offset, Value::Int(1)));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_35: bool = true;
-            while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (names.len() as i64) } {
+            let mut __for_first_36: bool = true;
+            while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < (names.len() as i64) } {
             let bit: Option<i64> = self.parse_to_int(Value::from((if let Some(__l) = bits { Some(__l % 2) } else { None })));
             let name: String = self.safe_string(names, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if (bit == Some(1)) && (name != "") {
@@ -3620,8 +3644,8 @@ if _try_result.is_err() {
                 let subscribeHashes: Vec<Value> = __ch.subscription_keys();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_37: bool = true;
-                    while { if !__for_first_37 { i += 1; } __for_first_37 = false; i < (subscribeHashes.len() as i64) } {
+                    let mut __for_first_38: bool = true;
+                    while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (subscribeHashes.len() as i64) } {
                     let subscribeHash: Option<String> = subscribeHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(subscribeHash.as_deref()));
                     if ((requestId.as_deref() == self.safe_string_k(&subscription, "id", &[]).as_str())) {
@@ -3631,8 +3655,8 @@ if _try_result.is_err() {
                         let messageHashes: Vec<Value> = self.safe_list_k(&subscription, "messageHashes", &[Value::from(vec![subscribeHash.map(Value::from).unwrap_or(Value::Null)])]).as_array().cloned().unwrap_or_default();
                         {
                                                         let mut j: i64 = 0;
-                            let mut __for_first_36: bool = true;
-                            while { if !__for_first_36 { j += 1; } __for_first_36 = false; j < (messageHashes.len() as i64) } {
+                            let mut __for_first_37: bool = true;
+                            while { if !__for_first_37 { j += 1; } __for_first_37 = false; j < (messageHashes.len() as i64) } {
                             client.reject(e.clone(), &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
                         }
                         }

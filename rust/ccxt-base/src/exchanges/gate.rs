@@ -5678,17 +5678,17 @@ if _try_result.is_err() {
     m
 }));
         let mut result: Vec<Value> = Vec::new();
-        let underlyings: Vec<Value> = self.fetch_option_underlyings().await.to_vec();
+        let underlyings: crate::value::List = self.fetch_option_underlyings().await;
         {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (underlyings.len() as i64) } {
-            let underlying: Option<String> = underlyings.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            let underlying: String = self.safe_string(&underlyings, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut query: crate::value::Dict = self.extend_t(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
             }), &[&params]);
-            std::sync::Arc::make_mut(&mut query).insert("underlying".into(), Value::from(underlying.as_deref()));
+            std::sync::Arc::make_mut(&mut query).insert("underlying".into(), Value::from(underlying.as_str()));
             let response: Vec<crate::value::Dict> = crate::value::dict_rows(self.public_options_get_contracts(&[&Value::Dict(query)]).await.unwrap_or_default());
             {
                                 let mut j: i64 = 0;
@@ -5696,7 +5696,7 @@ if _try_result.is_err() {
                 while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < (response.len() as i64) } {
                 let market: crate::value::Dict = response.get(j as usize).cloned().unwrap_or_default();
                 let id: Option<String> = self.safe_string_k_opt(&market, "name", &[]);
-                let parts: crate::value::List = crate::value::List::new(if let Some(__s) = underlying.as_deref() { __s.split("_").map(Value::from).collect() } else { Vec::new() });
+                let parts: crate::value::List = crate::value::List::new(underlying.split("_").map(Value::from).collect());
                 let baseId: Option<String> = self.safe_string_opt(&parts, Value::Int(0), &[]);
                 let quoteId: Option<String> = self.safe_string_opt(&parts, Value::Int(1), &[]);
                 let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);

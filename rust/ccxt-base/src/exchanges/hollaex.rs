@@ -1534,7 +1534,7 @@ impl Hollaex {
         //         // ...
         //     }
         //
-        let orderbook: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::from((market).id.as_deref()));
+        let orderbook: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = response.get((market).id.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&orderbook, "timestamp", &[]));
         return Value::Dict(self.parse_order_book(&orderbook, Value::from((market).symbol), &[Value::from(timestamp)]));
         Value::Null

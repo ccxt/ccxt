@@ -1553,7 +1553,7 @@ impl Bitvavo {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (markets.len() as i64) } {
-            let mut market: Option<crate::value::Dict> = self.safe_dict_o(markets, Value::Int(i));
+            let mut market: Option<crate::value::Dict> = (match markets.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             let id: Option<String> = self.safe_string_k_opt(&market, "market", &[]);
             let baseId: Option<String> = self.safe_string_k_opt(&market, "base", &[]);
             let quoteId: Option<String> = self.safe_string_k_opt(&market, "quote", &[]);

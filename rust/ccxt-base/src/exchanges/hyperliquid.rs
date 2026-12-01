@@ -1043,8 +1043,8 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
 
     None
 }
-    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Value {
-        return Value::Map({
+    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
+        return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.token_index_to_currency_code(self.safe_string_k(&info, "token", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), self.safe_number_k(&info, "borrowYearlyRate", &[]));
@@ -1053,9 +1053,9 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         m.insert("datetime".to_string(), Value::Null);
         m.insert("info".to_string(), info);
     m
-});
+}));
 
-    Value::Null
+    None
 }
     fn parse_leverage(&self, leverage: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let leverageInfo: crate::value::Dict = self.safe_dict_k_t(leverage, "leverage");
@@ -1302,7 +1302,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "noop" => self.noop(args.get(0).and_then(crate::Value::as_i64), &args[1.min(args.len())..]).await,
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rate" => self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_create_edit_order_args" => { let __t = self.parse_create_edit_order_args(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).cloned().unwrap_or(crate::Value::Null), args.get(5).and_then(crate::Value::as_f64), &args[6.min(args.len())..].iter().collect::<Vec<_>>());
                     Value::from(vec![Value::Dict(__t.0), Value::Dict(__t.1)]) },
@@ -8080,7 +8080,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     m.insert("token".to_string(), self.safe_string(&reserve, Value::Int(0), &[]));
                 m
             })]);
-            let rate: crate::value::Dict = self.parse_borrow_rate(__ws_arg_55, None).into_dict();
+            let rate: crate::value::Dict = self.parse_borrow_rate(__ws_arg_55, None);
             let code: String = self.safe_string_k(&rate, "currency", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             rates.insert(code, Value::Dict(rate));
         }
@@ -8124,7 +8124,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("token".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
     m
 })]);
-        return self.parse_borrow_rate(__ws_arg_57, Some(&currency));
+        return Value::Dict(self.parse_borrow_rate(__ws_arg_57, Some(&currency)));
         Value::Null
         }).await?))
     }

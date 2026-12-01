@@ -2696,7 +2696,7 @@ impl crate::exchange::DerivedExchange for Binance {
 
     Value::Null
 }
-    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Value {
+    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //    {
         //        "asset": "USDT",
@@ -2707,7 +2707,7 @@ impl crate::exchange::DerivedExchange for Binance {
         //
         let timestamp: Option<i64> = self.safe_integer_k(&info, "timestamp", &[]).as_i64();
         let currencyId: Option<String> = self.safe_string_k_opt(&info, "asset", &[]);
-        return Value::Map({
+        return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), currency).map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), self.safe_number_k(&info, "dailyInterestRate", &[]));
@@ -2716,9 +2716,9 @@ impl crate::exchange::DerivedExchange for Binance {
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("info".to_string(), info);
     m
-});
+}));
 
-    Value::Null
+    None
 }
     fn parse_leverage(&self, leverage: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let marketId: Option<String> = self.safe_string_k_opt(leverage, "symbol", &[]);
@@ -3332,14 +3332,14 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "mint_tokenized_asset" => self.mint_tokenized_asset(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "modify_margin_helper" => crate::Value::Dict(self.modify_margin_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "nonce" => crate::Value::from(self.nonce()),
-                "parse_account_position" => self.parse_account_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_account_position" => Value::Dict(self.parse_account_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_account_positions" => Value::Arr(self.parse_account_positions(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_adl_rank" => Value::Dict(self.parse_adl_rank(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_balance_custom" => Value::Dict(self.parse_balance_custom(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref())),
                 "parse_balance_helper" => crate::Value::Dict(self.parse_balance_helper(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), &args[3.min(args.len())..])),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rate" => self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_conversion" => self.parse_conversion(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
                 "parse_currencies_custom" => self.parse_currencies_custom(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -3366,7 +3366,7 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "parse_option" => Value::Dict(self.parse_option(<crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..])),
                 "parse_option_position" => self.parse_option_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_position_risk" => self.parse_position_risk(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_position_risk" => Value::Dict(self.parse_position_risk(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_settlement" => crate::Value::Dict(self.parse_settlement(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_settlements" => Value::Arr(self.parse_settlements(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ticker" => Value::Dict(self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -15544,7 +15544,7 @@ impl Binance {
         if (networkCode.is_some()) {
             request.insert("network".into(), self.network_code_to_id(networkCode.as_deref(), self.safe_string_k(&currency, "code", &[]).as_str()));
         }
-        request.insert("amount".into(), Value::from(self.currency_to_precision((crate::value::KeyRead::key_read(&&currency, "code")).as_str(), Value::from(amount), &[networkCode.map(Value::from).unwrap_or(Value::Null)])));
+        request.insert("amount".into(), Value::from(self.currency_to_precision(self.safe_string_k(&currency, "code", &[]).as_str(), Value::from(amount), &[networkCode.map(Value::from).unwrap_or(Value::Null)])));
         let __ws_arg_150 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
         let response: crate::value::Dict = self.sapi_post_capital_withdraw_apply(&[&__ws_arg_150]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
@@ -16194,7 +16194,7 @@ impl Binance {
                             m.insert("crossWalletBalance".to_string(), self.safe_string(balances.get(marginCode.as_str()).cloned().unwrap_or(Value::Null), Value::Str("crossWalletBalance".into()), &[]));
                         m
                     })]);
-                    let parsed: crate::value::Dict = self.parse_account_position(__ws_arg_164, Some(&market)).into_dict();
+                    let parsed: crate::value::Dict = self.parse_account_position(__ws_arg_164, Some(&market));
                     result.push(Value::Dict(parsed));
                 }
             }
@@ -16203,7 +16203,7 @@ impl Binance {
         return std::sync::Arc::new(result);
 }
 
-    pub fn parse_account_position(&self, mut position: Value, market: Option<&crate::types::Market>) -> Value {
+    pub fn parse_account_position(&self, mut position: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         // usdm
         //
@@ -16437,7 +16437,7 @@ impl Binance {
         if (marginMode.as_deref() == Some("isolated")) {
             isolatedWalletString = self.safe_string_k_opt(&position, "isolatedWallet", &[]);
         }
-        return Value::Map({
+        return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), position);
         m.insert("id".to_string(), Value::Null);
@@ -16466,10 +16466,10 @@ impl Binance {
     m
 });
 
-    Value::Null
+    Default::default()
 }
 
-    pub fn parse_position_risk(&self, mut position: Value, market: Option<&crate::types::Market>) -> Value {
+    pub fn parse_position_risk(&self, mut position: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
         //
         // usdm
         //
@@ -16684,7 +16684,7 @@ impl Binance {
         if (marginMode.as_deref() == Some("isolated")) {
             isolatedWalletString = self.safe_string_k_opt(&position, "isolatedWallet", &[]);
         }
-        return Value::Dict(self.safe_position(std::sync::Arc::new({
+        return self.safe_position(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), position);
         m.insert("id".to_string(), Value::Null);
@@ -16713,9 +16713,9 @@ impl Binance {
         m.insert("stopLossPrice".to_string(), Value::Null);
         m.insert("takeProfitPrice".to_string(), Value::Null);
     m
-})));
+}));
 
-    Value::Null
+    Default::default()
 }
 
     pub async fn load_leverage_brackets(&mut self, optional_args: &[Value]) -> Value {
@@ -17317,7 +17317,7 @@ impl Binance {
             let rawPosition: crate::value::Dict = positions.get(i as usize).cloned().unwrap_or_default();
             let entryPriceString: Option<String> = self.safe_string_k_opt(&rawPosition, "entryPrice", &[]);
             if crate::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into())).as_bool() == Some(true) {
-                result.push(self.parse_position_risk(Value::Dict(rawPosition), None));
+                result.push(Value::Dict(self.parse_position_risk(Value::Dict(rawPosition), None)));
             }
         }
         }
@@ -18531,7 +18531,7 @@ if _try_result.is_err() {
         //     ]
         //
         let mut rate: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::Int(0));
-        return self.parse_borrow_rate(rate.map_or(Value::Null, Value::Dict), None);
+        return Value::Dict(self.parse_borrow_rate(rate.map_or(Value::Null, Value::Dict), None));
         Value::Null
         }).await?))
     }
@@ -19252,7 +19252,7 @@ if _try_result.is_err() {
                                 let mut i: i64 = 0;
                 let mut __for_first_45: bool = true;
                 while { if !__for_first_45 { i += 1; } __for_first_45 = false; i < (result.len() as i64) } {
-                let mut item: Option<crate::value::Dict> = self.safe_dict_o(&result, Value::Int(i));
+                let mut item: Option<crate::value::Dict> = (match result.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
                 if ((Some(symbolValue.as_str()) == self.safe_string_k(&item, "symbol", &[]).as_str())) {
                     return item.map_or(Value::Null, Value::Dict);
                 }

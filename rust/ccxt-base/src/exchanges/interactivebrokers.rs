@@ -4235,35 +4235,36 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     pub fn ibkr_snapshot_ready(&self, response: impl Into<crate::Value>, fieldIds: &[crate::Value]) -> Value {
-        let mut response: Value = response.into();
-        let __response_empty = Vec::new();
-        let response = response.as_array().unwrap_or(&__response_empty);
-        let numItems: i64 = response.len() as i64;
-        if (numItems == 0) {
-            return Value::Bool(false);
-        }
+        let response: Value = response.into();
         let numFields: i64 = fieldIds.len() as i64;
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_43: bool = true;
-            while { if !__for_first_43 { i += 1; } __for_first_43 = false; i < numItems } {
-            let mut found: bool = false;
+        if (matches!(&response, Value::Arr(_))) {
+            let numItems: i64 = response.len() as i64;
+            if (numItems == 0) {
+                return Value::Bool(false);
+            }
             {
-                                let mut j: i64 = 0;
-                let mut __for_first_42: bool = true;
-                while { if !__for_first_42 { j += 1; } __for_first_42 = false; j < numFields } {
-                if (self.safe_string(response.get(i as usize).cloned().unwrap_or(Value::Null), fieldIds.get(j as usize).cloned().unwrap_or(Value::Null), &[]) != Value::Null) {
-                    found = true;
-                    break;
+                                let mut i: i64 = 0;
+                let mut __for_first_43: bool = true;
+                while { if !__for_first_43 { i += 1; } __for_first_43 = false; i < numItems } {
+                let mut found: bool = false;
+                {
+                                        let mut j: i64 = 0;
+                    let mut __for_first_42: bool = true;
+                    while { if !__for_first_42 { j += 1; } __for_first_42 = false; j < numFields } {
+                    if (self.safe_string(response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), fieldIds.get(j as usize).cloned().unwrap_or(Value::Null), &[]) != Value::Null) {
+                        found = true;
+                        break;
+                    }
+                }
+                }
+                if !found {
+                    return Value::Bool(false);
                 }
             }
             }
-            if !found {
-                return Value::Bool(false);
-            }
+            return Value::Bool(true);
         }
-        }
-        return Value::Bool(true);
+        return Value::Bool(false);
 
     Value::Null
 }

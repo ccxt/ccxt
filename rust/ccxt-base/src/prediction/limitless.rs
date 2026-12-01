@@ -965,7 +965,7 @@ impl crate::exchange_generated::ExchangeBase for Limitless {
                 "fetch_order" => crate::types::IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_orders" => crate::types::IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_orders_by_ids" => self.fetch_orders_by_ids(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "fetch_orders_by_ids" => Value::Arr(self.fetch_orders_by_ids(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_raw_active_markets" => self.fetch_raw_active_markets(&args[..].iter().collect::<Vec<_>>()).await,
                 "fetch_raw_markets_by_tags" => self.fetch_raw_markets_by_tags(args.get(0).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
@@ -2674,7 +2674,7 @@ impl Limitless {
         }
         let __ws_arg_22 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.limitless_private_get_markets_slug_user_orders(&[&__ws_arg_22]).await.unwrap_or_default();
-        return self.parse_prediction_orders(self.to_array(&response), &[Value::Null, Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.parse_prediction_orders(self.to_array(&response), &[Value::Null, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2765,7 +2765,7 @@ impl Limitless {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-    pub async fn fetch_orders_by_ids(&mut self, mut ids: Value, outcome: Option<&str>, optional_args: &[&Value]) -> Value {
+    pub async fn fetch_orders_by_ids(&mut self, mut ids: Value, outcome: Option<&str>, optional_args: &[&Value]) -> crate::value::List {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2910,8 +2910,6 @@ impl Limitless {
         }
         }
         return self.parse_prediction_orders(Value::from(found), &[]);
-
-    Value::Null
 }
 
 /*
@@ -2936,7 +2934,7 @@ impl Limitless {
         if (outcome != Value::Null) {
             self.load_outcome(outcome.as_str(), &[]).await;
         }
-        let orders: crate::value::List = self.fetch_orders_by_ids(Value::from(vec![id.clone()]), outcome.as_str(), &[&Value::Dict(params)]).await.into_list();
+        let orders: crate::value::List = self.fetch_orders_by_ids(Value::from(vec![id.clone()]), outcome.as_str(), &[&Value::Dict(params)]).await;
         let mut order: Option<crate::value::Dict> = (match orders.get(0) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
         if (order.is_none()) {
             panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOrder() could not find order ").into()), id)));
@@ -3559,7 +3557,7 @@ if _try_result.is_err() {
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " cancelOrders failed: ").into()), message.as_deref().unwrap_or("null"));
             panic!("{}", crate::exchange_errors::order_not_found(feedback));
         }
-        return self.parse_prediction_orders(Value::Arr(canceled), &[]);
+        return Value::Arr(self.parse_prediction_orders(Value::Arr(canceled), &[]));
         Value::Null
         }).await?))
     }
@@ -3647,7 +3645,7 @@ if _try_result.is_err() {
         let paramsValue: crate::value::Dict = paginateparamsValueVariable.1;
         if paginate {
             let paramsCursor: crate::value::Dict = self.omit_t(&paramsValue, Value::Str("paginate".into()), &[]);
-            return self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&outcome, &Value::from(since), &Value::from(limit), &Value::Dict(paramsCursor), &Value::Str("nextCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(maxLimit)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&outcome, &Value::from(since), &Value::from(limit), &Value::Dict(paramsCursor), &Value::Str("nextCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(maxLimit)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3740,7 +3738,7 @@ if _try_result.is_err() {
         }
         }
         let parsedTrades: crate::value::List = self.parse_prediction_trades(Value::from(trades), &[Value::Null]);
-        return self.filter_by_outcome_since_limit(Value::Arr(parsedTrades), &[outcomeSymbol.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::Arr(parsedTrades), &[outcomeSymbol.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }

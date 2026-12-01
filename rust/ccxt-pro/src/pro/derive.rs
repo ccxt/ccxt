@@ -1043,7 +1043,7 @@ impl Derive {
                     self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
                 }
                 let mut orders: crate::value::Dict = self.orders.hashmap().key_dict(symbol.as_deref().unwrap_or("null"));
-                let order: Option<crate::value::Dict> = (if (orderId.is_none()) { None } else { self.safe_dict_o(&orders, orderId.map(Value::from).unwrap_or(Value::Null)) });
+                let order: Option<crate::value::Dict> = (if (orderId.is_none()) { None } else { (if let Some(Value::Dict(__m)) = orders.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
                 if (order.is_some()) {
                     let mut fee: Option<crate::value::Dict> = self.safe_dict_k_o(&order, "fee");
                     if (fee.is_some()) {
@@ -1448,7 +1448,7 @@ impl Derive {
         let symbolPositions: crate::value::Dict = cache.hashmap().key_dict(symbol.as_str());
         // a fill through zero flattens the opposite side first
         let oppositeSide: String = (if isShort { "long".to_string() } else { "short".to_string() });
-        let mut opposite: Option<crate::value::Dict> = self.safe_dict_o(&symbolPositions, Value::from(oppositeSide));
+        let mut opposite: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = symbolPositions.get(oppositeSide.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (opposite.is_some()) {
             let oppositeContracts: Option<String> = self.safe_string_k_opt(&opposite, "contracts", &[]);
             if (oppositeContracts.is_some()) && (oppositeContracts.as_deref() != Some("0")) {
@@ -1457,7 +1457,7 @@ impl Derive {
                 cache.append(opposite.map_or(Value::Null, Value::Dict));
             }
         }
-        let mut position: Option<crate::value::Dict> = self.safe_dict_o(&symbolPositions, Value::from(side.as_str()));
+        let mut position: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = symbolPositions.get(side.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (position.is_none()) {
             // the position is freshly opened by the current fill, so the local clock approximates the open time
             let timestamp: i64 = self.milliseconds();

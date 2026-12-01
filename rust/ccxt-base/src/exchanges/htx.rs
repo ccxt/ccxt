@@ -5516,9 +5516,9 @@ impl Htx {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut symbolsValue: Option<crate::value::List> = symbols.clone().into_opt_list();
+        let mut symbolsValue: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if (symbols == Value::Null) {
-            symbolsValue = Some(self.symbols.clone());
+            symbolsValue = self.market_symbols(&[&Value::Arr(self.symbols.clone())]);
         }
         if (symbolsValue.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " markets not loaded")));
@@ -11010,7 +11010,7 @@ impl Htx {
             if ((market).linear == Some(true)) {
                 return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Int(100)]).await;
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("current_page".into()), &Value::Str("page_index".into()), &Value::Int(1), &Value::Int(50)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("current_page".into()), &Value::Str("page_index".into()), &Value::Int(1), &Value::Int(50)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

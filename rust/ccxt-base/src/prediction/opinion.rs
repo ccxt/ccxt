@@ -1554,7 +1554,7 @@ impl Opinion {
         }
         let cacheKey: String = quoteTokenAddress.map(str::to_lowercase).unwrap_or_default();
         let cached: crate::value::Dict = self.safe_dict_k_t(&self.options, "quoteTokens");
-        let existing: Option<crate::value::Dict> = self.safe_dict_o(&cached, Value::from(cacheKey.clone()));
+        let existing: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = cached.get(cacheKey.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (existing.is_some()) {
             return existing.unwrap_or_default();
         }
@@ -1581,7 +1581,7 @@ impl Opinion {
         }
         }
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("quoteTokens".into(), Value::Map(quoteTokens.clone())); }
-        let quoteToken: Option<crate::value::Dict> = self.safe_dict_o(&quoteTokens, Value::from(cacheKey));
+        let quoteToken: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = quoteTokens.get(cacheKey.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (quoteToken.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " loadQuoteToken() could not find quote token ").into()), Value::from(quoteTokenAddress))));
         }
@@ -1974,7 +1974,7 @@ impl Opinion {
         let response: crate::value::Dict = self.opinion_private_get_order(&[&__ws_arg_22]).await.unwrap_or_default();
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let orders: crate::value::List = self.safe_list_k_t(&result, "list");
-        return self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2315,18 +2315,18 @@ impl Opinion {
             let m = indexmap::IndexMap::new();
             m
         });
-        // copy to a plain list so the strict null checks see one shape
-        let outcomesList: Option<crate::value::List> = (if (outcomes == Value::Null) { Value::from(vec![]) } else { outcomes }).into_opt_list();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_17: bool = true;
-            while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (outcomesList.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-            let outcomeObj: Option<crate::types::Market> = self.outcome((outcomesList.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
-            let tokenId: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcomeId", &[]);
-            if (tokenId.is_some()) {
-                wantedTokenIds.insert(tokenId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
+        if (outcomes != Value::Null) {
+            {
+                                let mut i: i64 = 0;
+                let mut __for_first_17: bool = true;
+                while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (outcomes.len() as i64) } {
+                let outcomeObj: Option<crate::types::Market> = self.outcome((outcomes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
+                let tokenId: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcomeId", &[]);
+                if (tokenId.is_some()) {
+                    wantedTokenIds.insert(tokenId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
+                }
             }
-        }
+            }
         }
         let mut filtered: Vec<Value> = Vec::new();
         {

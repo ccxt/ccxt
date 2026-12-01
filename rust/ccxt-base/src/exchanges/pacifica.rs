@@ -2714,7 +2714,7 @@ if _try_result.is_err() {
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let defaultLimit: i64 = 100; // Default max limit
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let request: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -3546,7 +3546,7 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let defaultLimit: i64 = 100; // Default max limit
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingRateHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -3881,7 +3881,7 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         let defaultLimit: i64 = 100; // max default 100
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let userAddressparamsOriginAndSingleAddressVariable = self.handle_origin_and_single_address("fetchOrders", &paramsPaginate);
         let userAddress: Option<String> = userAddressparamsOriginAndSingleAddressVariable.0.as_str().map(str::to_owned);
@@ -4600,7 +4600,7 @@ if _try_result.is_err() {
         let paramsOriginAndSingleAddress: crate::value::Dict = userAddressparamsOriginAndSingleAddressVariable.1;
         let defaultLimit: i64 = 100; // Default max limit
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -4797,7 +4797,7 @@ if _try_result.is_err() {
         }
         let defaultLimit: i64 = 100;
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsOriginAndSingleAddress), &Value::Str("next_cursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::from(defaultLimit)]).await);
         }
         let __ws_arg_31 = self.extend(Value::Map(request), &[&paramsOriginAndSingleAddress]);
         let response: crate::value::Dict = self.public_get_funding_history(&[&__ws_arg_31]).await.unwrap_or_default();

@@ -2118,12 +2118,15 @@ impl Polymarket {
         // absence must be `< 0` — the php transpiler maps that to `=== false`, while a literal
         // `=== -1` passes through and never matches mb_strpos's false return
         if (!outcomeSymbol.as_str().unwrap_or("").contains(":")) && (self.outcome_search_query(outcomeSymbol.clone()) == Value::Null) {
-            let mut response: Option<crate::value::List> = self.gamma_public_get_markets(&[&Value::Map({
+            let response: Option<crate::value::List> = self.gamma_public_get_markets(&[&Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("clob_token_ids".to_string(), outcomeSymbol.clone());
     m
 })]).await;
-            let rawMarkets: Value = (if (response.is_some()) { response.map_or(Value::Null, Value::Arr) } else { Value::from(vec![]) });
+            let mut rawMarkets: crate::value::List = std::sync::Arc::new(Vec::new());
+            if (response.is_some()) {
+                rawMarkets = response.unwrap_or_default();
+            }
             let rawMarketsLength: i64 = rawMarkets.len() as i64;
             if rawMarketsLength > 0 {
                 if (self.markets.is_none()) {
@@ -2131,7 +2134,7 @@ impl Polymarket {
                 }
                 let ccxtMarkets: Vec<Value> = self.parse_event_to_markets(Value::Map({
                     let mut m = indexmap::IndexMap::new();
-                        m.insert("markets".to_string(), rawMarkets);
+                        m.insert("markets".to_string(), Value::Arr(rawMarkets));
                     m
                 })).to_vec();
                 let ccxtMarketsLength: i64 = ccxtMarkets.len() as i64;
@@ -3157,7 +3160,7 @@ impl Polymarket {
         let __ws_arg_11 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.clob_private_get_data_orders(&[&__ws_arg_11]).await.unwrap_or_default();
         let orders: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -4977,7 +4980,7 @@ if _try_result.is_err() {
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(outcomeResolved.as_deref(), limitResolved);
         }
-        return self.filter_by_outcome_since_limit(Value::from(&orders), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&orders), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -5017,7 +5020,7 @@ if _try_result.is_err() {
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(outcomeResolved.as_deref(), limitResolved);
         }
-        return self.filter_by_outcome_since_limit(Value::from(&trades), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&trades), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limitResolved), Value::Bool(true)]));
         Value::Null
         }).await?))
     }

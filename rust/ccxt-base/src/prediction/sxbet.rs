@@ -328,9 +328,9 @@ impl crate::exchange_generated::ExchangeBase for Sxbet {
                 "parse_sxbet_snapshot_best_odds" => crate::Value::Dict(self.parse_sxbet_snapshot_best_odds(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_sxbet_tickers_by_hash" => self.parse_sxbet_tickers_by_hash(args.get(0).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)),
                 "parse_sxbet_v3_book_sides" => crate::Value::Dict(self.parse_sxbet_v3_book_sides(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).is_some_and(crate::Value::is_truthy))),
-                "parse_sxbet_v3_fill" => self.parse_sxbet_v3_fill(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_sxbet_v3_fill" => Value::Dict(self.parse_sxbet_v3_fill(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_sxbet_v3_position" => self.parse_sxbet_v3_position(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }),
-                "parse_sxbet_v3_public_trade" => self.parse_sxbet_v3_public_trade(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "parse_sxbet_v3_public_trade" => Value::Dict(self.parse_sxbet_v3_public_trade(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "pong" => { self.pong(args.get(0).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
                 "request_id" => crate::Value::from(self.request_id(args.get(0).and_then(crate::Value::as_text).as_deref())),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
@@ -842,7 +842,7 @@ impl Sxbet {
                         let mut oi: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { oi += 1; } __for_first_3 = false; oi < (outcomeLabels.len() as i64) } {
-            let label: Option<String> = outcomeLabels.get(oi as usize).and_then(Value::as_str).map(str::to_owned);
+            let label: Option<String> = self.safe_string_opt(&outcomeLabels, Value::Int(oi), &[]);
             let outcomeHandle: Option<String> = self.slug_to_outcome_symbol(Value::from(eventSlug.as_str()), Value::from(marketSlug.as_str()), Value::from(label.as_deref())).as_str().map(str::to_owned);
             let mut outcomeSuffix: String = "".to_string();
             if oi > 0 {
@@ -1147,12 +1147,12 @@ impl Sxbet {
                                 let mut fi: i64 = 0;
                 let mut __for_first_9: bool = true;
                 while { if !__for_first_9 { fi += 1; } __for_first_9 = false; fi < (fields.len() as i64) } {
-                let field: Option<String> = fields.get(fi as usize).and_then(Value::as_str).map(str::to_owned);
-                if (field.is_none()) {
+                let field: String = self.safe_string(&fields, Value::Int(fi), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+                if (field == "") {
                     continue;
                 }
-                let fieldLower: Option<String> = field.as_deref().map(str::to_lowercase);
-                if (Value::Int(query.as_str().zip(fieldLower.as_deref()).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64)) || (((if let (Some(__h), Some(__n)) = (fieldLower.as_deref(), (query).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) >= 0) {
+                let fieldLower: String = field.to_lowercase();
+                if (Value::Int(query.as_str().zip(Some(fieldLower.as_str())).and_then(|(__s, __n)| __s.find(__n)).map(|__i| __i as i64).unwrap_or(-1)).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64)) || (((if let (Some(__h), Some(__n)) = (Some(fieldLower.as_str()), (query).as_str()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) >= 0) {
                     return Value::Bool(true);
                 }
             }
@@ -2119,7 +2119,7 @@ impl Sxbet {
         let response: crate::value::Dict = self.sxbet_private_get_orders_v3(&[&__ws_arg_11]).await.unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let rawOrders: crate::value::List = self.safe_list_k_t(&data, "orders");
-        return self.parse_prediction_orders(Value::Arr(rawOrders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.parse_prediction_orders(Value::Arr(rawOrders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2239,7 +2239,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < rawTradesLength } {
-            std::sync::Arc::make_mut(&mut trades).push(self.parse_sxbet_v3_public_trade(rawTrades.get(i as usize).cloned().unwrap_or(Value::Null)));
+            std::sync::Arc::make_mut(&mut trades).push(Value::Dict(self.parse_sxbet_v3_public_trade(rawTrades.get(i as usize).cloned().unwrap_or(Value::Null))));
         }
         }
         // the venue serves the tape newest-first - the unified contract is ascending by timestamp
@@ -2299,7 +2299,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_21: bool = true;
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < rawFillsLength } {
-            std::sync::Arc::make_mut(&mut trades).push(self.parse_sxbet_v3_fill(rawFills.get(i as usize).cloned().unwrap_or(Value::Null), None));
+            std::sync::Arc::make_mut(&mut trades).push(Value::Dict(self.parse_sxbet_v3_fill(rawFills.get(i as usize).cloned().unwrap_or(Value::Null), None)));
         }
         }
         trades = self.sort_by_t(Value::Arr(trades), Value::Str("timestamp".into()), &[]);
@@ -2318,7 +2318,7 @@ impl Sxbet {
  * @param {object} [market] the outcome object labelling hint
  * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-    pub fn parse_sxbet_v3_fill(&self, fill: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
+    pub fn parse_sxbet_v3_fill(&self, fill: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> crate::value::Dict {
         let fill: Value = fill.into();
         //
         //     {
@@ -2355,7 +2355,7 @@ impl Sxbet {
         if (isMaker.is_some()) {
             takerOrMaker = (if (isMaker == Some(true)) { Some("maker".to_string()) } else { Some("taker".to_string()) });
         }
-        return Value::Dict(self.safe_prediction_trade(Value::Map({
+        return self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&fill, "id", &[]));
         m.insert("info".to_string(), fill.clone());
@@ -2374,9 +2374,9 @@ impl Sxbet {
         m.insert("cost".to_string(), Value::from(amount));
         m.insert("fee".to_string(), Value::Null);
     m
-}), &[crate::Value::from(market)]));
+}), &[crate::Value::from(market)]);
 
-    Value::Null
+    Default::default()
 }
 
 /*
@@ -2854,8 +2854,8 @@ impl Sxbet {
         if (outcomes == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list")));
         }
-        let outcomesList: Option<crate::value::List> = (if (outcomes == Value::Null) { Value::from(vec![]) } else { outcomes }).into_opt_list();
-        let outcomesLength: i64 = outcomesList.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
+        let mut outcomesList: Vec<Value> = Vec::new();
+        let outcomesLength: i64 = outcomes.len() as i64;
         let mut hashesOrder: crate::value::List = std::sync::Arc::new(Vec::new());
         let mut seenHashes: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -2865,7 +2865,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_26: bool = true;
             while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < outcomesLength } {
-            let outcomeItem: String = self.safe_string(&outcomesList, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            let outcomeItem: String = self.safe_string(&outcomes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             self.load_outcome(Some(outcomeItem.as_str()), &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(Some(outcomeItem.as_str()));
             let marketHash: Value = self.safe_string_k(crate::value::KeyRead::key_read(&&outcomeObj, "info"), "marketHash", &[Value::Str("".into())]);
@@ -2873,6 +2873,7 @@ impl Sxbet {
                 seenHashes.insert(crate::runtime::stringify_param(&marketHash), Value::Bool(true));
                 std::sync::Arc::make_mut(&mut hashesOrder).push(marketHash);
             }
+            outcomesList.push(Value::from(outcomeItem));
         }
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
@@ -2894,7 +2895,7 @@ impl Sxbet {
                 rowsByHash.insert(marketHash, Value::Dict(self.parse_sxbet_snapshot_best_odds(&snapshot)));
             }
             }
-            return self.parse_sxbet_tickers_by_hash(outcomesList.as_deref().map(Vec::as_slice).unwrap_or_default(), Value::Map(rowsByHash));
+            return self.parse_sxbet_tickers_by_hash(&outcomesList, Value::Map(rowsByHash));
         }
         let chunkSize: Value = self.safe_integer_k(&self.options, "bestOddsBatchSize", &[Value::Int(100)]);
         let mut chunkCount: Option<i64> = self.parse_to_int((match ((self.sum(&[Value::from(hashesLength), (match (&(chunkSize), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
@@ -2928,7 +2929,7 @@ impl Sxbet {
             }
         }
         }
-        return self.parse_sxbet_tickers_by_hash(outcomesList.as_deref().map(Vec::as_slice).unwrap_or_default(), Value::Map(rowsByHash));
+        return self.parse_sxbet_tickers_by_hash(&outcomesList, Value::Map(rowsByHash));
         Value::Null
         }).await?))
     }
@@ -3672,7 +3673,7 @@ impl Sxbet {
  * @param {object} trade the raw public trade row
  * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-    pub fn parse_sxbet_v3_public_trade(&self, trade: impl Into<crate::Value>) -> Value {
+    pub fn parse_sxbet_v3_public_trade(&self, trade: impl Into<crate::Value>) -> crate::value::Dict {
         let trade: Value = trade.into();
         let marketHash: String = self.safe_string_k(&trade, "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let isBettingOutcomeOne: bool = self.safe_bool_k_opt(&trade, "isBettingOutcomeOne", &[Value::Bool(true)]).unwrap_or(true);
@@ -3689,7 +3690,7 @@ impl Sxbet {
         let stake: String = self.safe_string_k(&trade, "totalStake", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
         let amount: Option<f64> = self.parse_number(crate::precise::Precise::stringDivPrec(&stake, &usdcDecimals, &Value::Int(6)), &[]).as_f64();
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&trade, "betTime", &[]));
-        return Value::Dict(self.safe_prediction_trade(Value::Map({
+        return self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&trade, "tradeId", &[]));
         m.insert("info".to_string(), trade);
@@ -3708,9 +3709,9 @@ impl Sxbet {
         m.insert("cost".to_string(), Value::from(amount));
         m.insert("fee".to_string(), Value::Null);
     m
-}), &[]));
+}), &[]);
 
-    Value::Null
+    Default::default()
 }
 
     pub fn handle_trades(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
@@ -3729,7 +3730,7 @@ impl Sxbet {
             while { if !__for_first_39 { i += 1; } __for_first_39 = false; i < rowsLength } {
             let rawRow: Value = rows.get(i as usize).cloned().unwrap_or(Value::Null);
             let row: crate::value::Dict = self.safe_dict_k_or(&rawRow, "trade", &rawRow);
-            let trade: crate::value::Dict = self.parse_sxbet_v3_public_trade(&row).into_dict();
+            let trade: crate::value::Dict = self.parse_sxbet_v3_public_trade(&row);
             let sym: Option<String> = self.safe_string_k_opt(&trade, "outcome", &[]);
             if (sym.is_none()) {
                 continue;
@@ -3803,7 +3804,7 @@ impl Sxbet {
             while { if !__for_first_40 { i += 1; } __for_first_40 = false; i < rowsLength } {
             let rawRow: Value = rows.get(i as usize).cloned().unwrap_or(Value::Null);
             let row: crate::value::Dict = self.safe_dict_k_or(&rawRow, "fill", &rawRow);
-            let trade: crate::value::Dict = self.parse_sxbet_v3_fill(&row, None).into_dict();
+            let trade: crate::value::Dict = self.parse_sxbet_v3_fill(&row, None);
             let sym: Option<String> = self.safe_string_k_opt(&trade, "outcome", &[]);
             if (sym.is_none()) {
                 continue;

@@ -1275,9 +1275,11 @@ impl Bit2me {
                     m.insert("actions".to_string(), Value::Arr(actions));
                 m
             })]);
-            let currency: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_currency(self, __ws_arg_1).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
-            let code: Option<String> = currency.get("code").and_then(Value::as_str).map(str::to_owned);
-            result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(currency));
+            let currency: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_currency(self, __ws_arg_1).unwrap_or_default();
+            let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
+            if (code.is_some()) {
+                result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(currency));
+            }
         }
         }
         return Value::Map(result);

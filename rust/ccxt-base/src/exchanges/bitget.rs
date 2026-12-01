@@ -1922,7 +1922,7 @@ impl crate::exchange::DerivedExchange for Bitget {
 
     Value::Null
 }
-    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Value {
+    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         // default
         //
@@ -1954,7 +1954,7 @@ impl crate::exchange::DerivedExchange for Bitget {
         //
         let currencyId: Option<String> = self.safe_string_k_opt(&info, "coin", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&info, "timestamp", &[]).as_i64();
-        return Value::Map({
+        return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), currency).map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), self.safe_number2(&info, Value::Str("dailyInterestRate".into()), Value::Str("dailyInterest".into()), &[]));
@@ -1963,9 +1963,9 @@ impl crate::exchange::DerivedExchange for Bitget {
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("info".to_string(), info);
     m
-});
+}));
 
-    Value::Null
+    None
 }
     fn parse_leverage(&self, leverage: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let marginMode: Option<String> = self.safe_string_k_opt(leverage, "marginMode", &[]);
@@ -2342,7 +2342,7 @@ impl crate::exchange_generated::ExchangeBase for Bitget {
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rate" => self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_conversion" => self.parse_conversion(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -8744,9 +8744,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if (uta) {
-                return self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
+                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchDeposits".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut defaultWindow: i64 = 7776000000; // uta allows a window of 30 days at most, else 90 days
         if (uta) {
@@ -9003,9 +9003,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if (uta) {
-                return self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
+                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("orderId".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchWithdrawals".into()), &[&Value::Null, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into()), &Value::Null, &Value::Int(100)]).await);
         }
         let mut currency: Option<crate::types::Currency> = None;
         if (code != Value::Null) {
@@ -9655,10 +9655,9 @@ if _try_result.is_err() {
             let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsUTA]);
             response = self.public_mix_get_v2_mix_market_tickers(&[&__ws_arg_26]).await;
         }
-        let mut symbolsResolved: Option<crate::value::List> = symbols.clone().into_opt_list();
+        let mut symbolsResolved: Vec<Value> = Vec::new();
         if isStock && (symbols == Value::Null) {
             // for returning only tokenized stock symbols
-            symbolsResolved = Some(std::sync::Arc::new(vec![]));
             let allSymbols: &crate::value::List = &self.symbols;
             {
                                 let mut i: i64 = 0;
@@ -9670,7 +9669,7 @@ if _try_result.is_err() {
                 if isStockMarket {
                     let marketSymbol: Option<String> = self.safe_string_k_opt(&entry, "symbol", &[]);
                     if (marketSymbol.is_some()) {
-                        if let Some(__a) = &mut symbolsResolved { std::sync::Arc::make_mut(__a).push(marketSymbol.map(Value::from).unwrap_or(Value::Null)); }
+                        symbolsResolved.push(marketSymbol.map(Value::from).unwrap_or(Value::Null));
                     }
                 }
             }
@@ -9793,7 +9792,10 @@ if _try_result.is_err() {
         //     }
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_tickers(&data, &[symbolsResolved.map_or(Value::Null, Value::Arr)]);
+        if isStock && (symbols == Value::Null) {
+            return self.parse_tickers(&data, &[Value::from(symbolsResolved)]);
+        }
+        return self.parse_tickers(&data, &[symbols]);
         Value::Null
         }).await?))
     }
@@ -9842,7 +9844,7 @@ if _try_result.is_err() {
             if isStockSpot {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchTrades() does not support paginate for tokenized stock markets")));
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("idLessThan".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
             let mut m = indexmap::IndexMap::new();
@@ -12642,7 +12644,7 @@ if _try_result.is_err() {
                 cursorReceived = Some("endId".to_string());
                 cursorSent = Some("idLessThan".to_string());
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsMarginMode), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchOpenOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsMarginMode), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await);
         }
         let mut response: Option<crate::value::Dict> = None;
         let trailing: bool = self.safe_bool_k_opt(&paramsMarginMode, "trailing", &[Value::Bool(false)]).unwrap_or(false);
@@ -13160,7 +13162,7 @@ if _try_result.is_err() {
             }  else {
                 cursorReceived = Some("endId".to_string());
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await);
         }
         let mut response: Value = Value::Null;
         let trailing: bool = self.safe_bool_k_opt(&paramsUTA, "trailing", &[Value::Bool(false)]).unwrap_or(false);
@@ -13463,7 +13465,7 @@ if _try_result.is_err() {
         let mut paginate: bool = false;
         { let __destr_tmp = self.handle_option_bool_and_params(&paramsProductType, Value::Str("fetchCanceledAndClosedOrders".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsProductType = __destr_tmp.1; }
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsProductType), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchCanceledAndClosedOrders".into()), &[&Value::from(symbol), &Value::from(since), &Value::from(limit), &Value::from(&paramsProductType), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await);
         }
         { let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Dict(request), &paramsProductType, &[]); request = __until0; paramsProductType = __until1; }
         if (since.is_some()) {
@@ -13634,7 +13636,7 @@ if _try_result.is_err() {
     m
 })]);
                 }
-                return self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &Value::Str("id".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
+                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &Value::Str("id".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
             }
             let mut cursorReceived: Option<String> = None;
             if (marketType.as_deref() != Some("spot")) {
@@ -13652,7 +13654,7 @@ if _try_result.is_err() {
     m
 })]);
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchLedger".into()), &[&code, &Value::from(since), &Value::from(limit), &Value::from(&paramsOmitted), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &Value::Str("idLessThan".into())]).await);
         }
         let mut currency: Option<crate::types::Currency> = None;
         let mut request: crate::value::Dict = std::sync::Arc::new({
@@ -14030,7 +14032,7 @@ if _try_result.is_err() {
                 cursorReceived = Some("endId".to_string());
                 cursorSent = Some("idLessThan".to_string());
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyTrades".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsUTA), &cursorReceived.map(Value::from).unwrap_or(Value::Null), &cursorSent.map(Value::from).unwrap_or(Value::Null)]).await);
         }
         let mut response: Option<crate::value::Dict> = None;
         if (uta == true) {
@@ -14373,7 +14375,7 @@ if _try_result.is_err() {
         let mut paramsPaginate: crate::value::Dict = Default::default();
         { let __destr_tmp = self.handle_option_bool_and_params(params, Value::Str("fetchPositions".into()), Value::Str("paginate".into()), &[Value::Bool(false)]); paginate = __destr_tmp.0 == Some(true); paramsPaginate = __destr_tmp.1; }
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchPositions".into()), &[&Value::Null, &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchPositions".into()), &[&Value::Null, &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut method: Option<String> = None;
         let useHistoryEndpoint: bool = self.safe_bool_k_opt(&paramsPaginate, "useHistoryEndpoint", &[Value::Bool(false)]).unwrap_or(false);
@@ -14949,9 +14951,9 @@ if _try_result.is_err() {
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
             if (uta) {
-                return self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await;
+                return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("cursor".into()), &Value::Str("cursor".into())]).await);
             }
-            return self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchFundingHistory".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("endId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         if !(market).swap {
@@ -16022,7 +16024,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchMyLiquidations".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchMyLiquidations".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
@@ -16349,7 +16351,7 @@ if _try_result.is_err() {
         }
         let timestamp: Option<i64> = self.safe_integer_k(&response, "requestTime", &[]).as_i64();
         std::sync::Arc::make_mut(&mut result).insert("timestamp".to_string(), Value::from(timestamp));
-        return self.parse_borrow_rate(Value::Dict(result), Some(&currency));
+        return Value::Dict(self.parse_borrow_rate(Value::Dict(result), Some(&currency)));
         Value::Null
         }).await?))
     }
@@ -16387,7 +16389,7 @@ if _try_result.is_err() {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return self.fetch_paginated_call_cursor(Value::Str("fetchBorrowInterest".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await;
+            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("fetchBorrowInterest".into()), &[&symbol, &Value::from(since), &Value::from(limit), &Value::from(&paramsPaginate), &Value::Str("minId".into()), &Value::Str("idLessThan".into())]).await);
         }
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {

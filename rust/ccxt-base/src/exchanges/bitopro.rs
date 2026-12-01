@@ -1383,7 +1383,7 @@ impl Bitopro {
         }
         let response: crate::value::Dict = self.public_get_provisioning_limitations_and_fees(&[&params]).await.unwrap_or_default();
         let tradingFeeRate: crate::value::Dict = self.safe_dict_k_t(&response, "tradingFeeRate");
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&tradingFeeRate, Value::Int(0));
+        let first: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = tradingFeeRate.get("0") { Some(std::sync::Arc::clone(__m)) } else { None });
         //
         //     {
         //         "tradingFeeRate":[

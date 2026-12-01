@@ -1163,32 +1163,30 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let duration: i64 = ((self.parse_timeframe(Value::from(timeframe.as_deref()))) * 1000);
             let candleTimestamp: Option<i64> = (if let Some(__l) = (self.parse_to_int((match ((timestamp).as_f64(), (Value::from(duration)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }))) { Some(__l * duration) } else { None });
             let length: i64 = Value::Int(CacheSlot::size(&stored)).as_i64().unwrap_or_default();
-            let mut candle: Value = Value::Null;
             if length > 0 {
-                let lastCandle: Value = CacheSlot::row(&stored, (length - 1));
-                let lastTimestamp: i64 = self.safe_integer(&lastCandle, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
+                let candle: Value = CacheSlot::row(&stored, (length - 1));
+                let lastTimestamp: i64 = self.safe_integer(&candle, Value::Int(0), &[Value::Int(0)]).as_i64().unwrap_or(0);
+                if (candleTimestamp.is_some() && Some(lastTimestamp) > candleTimestamp) {
+                    continue;
+                }
                 if (Some(lastTimestamp) == candleTimestamp) {
-                    candle = lastCandle;
-                }  else if (candleTimestamp.is_some() && Some(lastTimestamp) > candleTimestamp) {
+                    let mut high: Option<f64> = price;
+                    let prevHigh: Option<f64> = self.safe_number(&candle, Value::Int(2), &[]).as_f64();
+                    if (prevHigh.is_some()) && (price.is_some()) && ((prevHigh.is_some() && price.is_some() && prevHigh > price)) {
+                        high = prevHigh;
+                    }
+                    let mut low: Option<f64> = price;
+                    let prevLow: Option<f64> = self.safe_number(&candle, Value::Int(3), &[]).as_f64();
+                    if (prevLow.is_some()) && (price.is_some()) && ((price.is_some() && prevLow.is_some() && price > prevLow)) {
+                        low = prevLow;
+                    }
+                    let volume: Value = self.sum(&[self.safe_number(&candle, Value::Int(5), &[]), size.clone()]);
+                    stored.append(Value::from(vec![Value::from(candleTimestamp), self.safe_number(&candle, Value::Int(1), &[]), Value::from(high), Value::from(low), Value::from(price), volume]));
+                    client.resolve(Value::from(&stored), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", Value::from(symbol)).into()), "::").into()), timeframe.as_deref().unwrap_or("null")).into())));
                     continue;
                 }
             }
-            if (candle == Value::Null) {
-                stored.append(Value::from(vec![Value::from(candleTimestamp), Value::from(price), Value::from(price), Value::from(price), Value::from(price), size.clone()]));
-            }  else {
-                let mut high: Option<f64> = price;
-                let prevHigh: Option<f64> = self.safe_number(&candle, Value::Int(2), &[]).as_f64();
-                if (prevHigh.is_some()) && (price.is_some()) && ((prevHigh.is_some() && price.is_some() && prevHigh > price)) {
-                    high = prevHigh;
-                }
-                let mut low: Option<f64> = price;
-                let prevLow: Option<f64> = self.safe_number(&candle, Value::Int(3), &[]).as_f64();
-                if (prevLow.is_some()) && (price.is_some()) && ((price.is_some() && prevLow.is_some() && price > prevLow)) {
-                    low = prevLow;
-                }
-                let volume: Value = self.sum(&[self.safe_number(&candle, Value::Int(5), &[]), size.clone()]);
-                stored.append(Value::from(vec![Value::from(candleTimestamp), self.safe_number(&candle, Value::Int(1), &[]), Value::from(high), Value::from(low), Value::from(price), volume]));
-            }
+            stored.append(Value::from(vec![Value::from(candleTimestamp), Value::from(price), Value::from(price), Value::from(price), Value::from(price), size.clone()]));
             client.resolve(Value::from(&stored), &(Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "ohlcv::", Value::from(symbol)).into()), "::").into()), timeframe.as_deref().unwrap_or("null")).into())));
         }
         }

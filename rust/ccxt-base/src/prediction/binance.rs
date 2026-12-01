@@ -1761,8 +1761,8 @@ impl Binance {
         // }
         //
         let orders: crate::value::List = self.safe_list_k_t(&response, "orders");
-        let parsedOrders: Value = self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]);
-        return self.filter_by_outcome_since_limit(parsedOrders, &[outcome, Value::from(since), Value::from(limit)]);
+        let parsedOrders: Value = Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]));
+        return Value::Arr(self.filter_by_outcome_since_limit(parsedOrders, &[outcome, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -1868,8 +1868,8 @@ impl Binance {
         // }
         //
         let orders: crate::value::List = self.safe_list_k_t(&response, "orders");
-        let parsedOrders: Value = self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]);
-        return self.filter_by_outcome_since_limit(parsedOrders, &[outcome, Value::from(since), Value::from(limit)]);
+        let parsedOrders: Value = Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[crate::Value::from(outcomeObj.as_ref()), Value::from(since)]));
+        return Value::Arr(self.filter_by_outcome_since_limit(parsedOrders, &[outcome, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2025,7 +2025,7 @@ impl Binance {
         //
         let positions: crate::value::List = self.safe_list_k_t(&response, "positions");
         let parsedPositions: crate::value::List = std::sync::Arc::new(self.parse_prediction_positions(Value::Arr(positions), &[]).into_iter().map(Value::Dict).collect());
-        let filteredPositions: Value = self.filter_by_outcome_since_limit(Value::Arr(parsedPositions), &[outcome, Value::Null, Value::Null]);
+        let filteredPositions: Value = Value::Arr(self.filter_by_outcome_since_limit(Value::Arr(parsedPositions), &[outcome, Value::Null, Value::Null]));
         return self.safe_dict(&filteredPositions, Value::Int(0), &[]);
         Value::Null
         }).await?))
@@ -2144,7 +2144,7 @@ impl Binance {
         //
         let trades: crate::value::List = self.safe_list_k_t(&response, "orders");
         let parsedTrades: crate::value::List = self.parse_prediction_trades(Value::Arr(trades), &[crate::Value::from(outcomeObj.as_ref())]);
-        return self.filter_by_outcome_since_limit(Value::Arr(parsedTrades), &[outcome, Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::Arr(parsedTrades), &[outcome, Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }

@@ -1628,17 +1628,17 @@ impl Gate {
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (parsedTrades.len() as i64) } {
             let mut trade: Option<crate::value::Dict> = (match parsedTrades.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
-            let symbol: Option<String> = crate::value::KeyRead::key_read(&&trade, "symbol").as_str().map(str::to_owned);
+            let symbol: String = self.safe_string_k(&trade, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut cachedTrades: Option<crate::pro::cache::Cache> = self.trades.lookup(&symbol);
             if (cachedTrades.is_none()) {
                 let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
                 cachedTrades = Some(ArrayCache::new(Value::from(limit)));
-                if (symbol.is_some()) {
+                if (symbol != "") {
                     CacheStore::put(&mut self.trades, &symbol, cachedTrades.clone());
                 }
             }
             cachedTrades.append(trade.map_or(Value::Null, Value::Dict));
-            let hash: String = format!("{}{}", "trades:", symbol.as_deref().unwrap_or("null"));
+            let hash: String = format!("{}{}", "trades:", symbol);
             client.resolve(Value::from(&cachedTrades), hash.as_str());
         }
         }

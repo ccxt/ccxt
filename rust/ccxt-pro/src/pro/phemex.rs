@@ -1130,7 +1130,7 @@ impl Phemex {
 
     pub fn custom_handle_delta(&self, bookside: &mut crate::pro::order_book::Side, mut delta: Value, optional_args: &[&Value]) {
         let market = get_arg(optional_args, 0, Value::Null);
-        let bidAsk: crate::value::List = self.parent.custom_parse_bid_ask(delta, &[&Value::Int(0), &Value::Int(1), &market]).into_list();
+        let bidAsk: crate::value::List = self.parent.custom_parse_bid_ask(delta, &[&Value::Int(0), &Value::Int(1), &market]);
         bookside.store_array(Value::Arr(bidAsk));
 }
 

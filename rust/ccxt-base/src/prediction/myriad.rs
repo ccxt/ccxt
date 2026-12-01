@@ -477,7 +477,7 @@ impl crate::exchange_generated::ExchangeBase for Myriad {
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "hex_to_decimal_string" => crate::Value::from(self.hex_to_decimal_string(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "order_to_trade" => self.order_to_trade(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default())),
+                "order_to_trade" => Value::Dict(self.order_to_trade(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_amm_event_to_order" => self.parse_amm_event_to_order(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
                 "parse_event" => Value::Dict(self.parse_event(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_market_to_event" => Value::Dict(self.parse_market_to_event(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, args.get(1).cloned().unwrap_or(crate::Value::Null))),
@@ -1699,7 +1699,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (self.safe_number_k(&parsed, "price", &[]) == Value::Null) && (price != Value::Null) {
             std::sync::Arc::make_mut(&mut parsed).insert("price".into(), price);
         }
-        if (self.safe_number_k(&parsed, "amount", &[]) == Value::Null) && (amount != Value::Null) {
+        if (self.safe_number_k(&parsed, "amount", &[]) == Value::Null) {
             std::sync::Arc::make_mut(&mut parsed).insert("amount".into(), amount);
         }
         if (self.safe_string_k(&parsed, "status", &[]) == Value::Null) {
@@ -2425,7 +2425,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[Value::Bool(true)]);
-        return self.filter_by_outcome_since_limit(Value::Arr(sorted), &[outcomeSymbol.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::Arr(sorted), &[outcomeSymbol.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
 
     Value::Null
 }
@@ -2678,7 +2678,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         let __ws_arg_17 = self.extend(Value::Map(request), &[&paramsOmitted]);
         self.myriad_public_post_orders_cancel_batch(&[&__ws_arg_17]).await;
-        return self.parse_prediction_orders(Value::from(wrappers), &[]);
+        return Value::Arr(self.parse_prediction_orders(Value::from(wrappers), &[]));
         Value::Null
         }).await?))
     }
@@ -2834,8 +2834,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // the /orders endpoint ignores a market_id filter server-side (it returns nothing even for a
         // valid market), so parse every order — each self-resolves its outcome from the network/market/
         // outcome ids — and filter by the requested outcome client-side
-        let orders: Value = self.parse_prediction_orders(Value::Arr(data), &[]);
-        return self.filter_by_outcome_since_limit(orders, &[outcomeSymbol.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]);
+        let orders: Value = Value::Arr(self.parse_prediction_orders(Value::Arr(data), &[]));
+        return Value::Arr(self.filter_by_outcome_since_limit(orders, &[outcomeSymbol.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -2973,7 +2973,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_15: bool = true;
             while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < ordersLength } {
             let order: crate::value::Dict = orders.get(i as usize).map(crate::Value::from).unwrap_or_default().into_dict();
-            trades.push(self.order_to_trade(&order));
+            trades.push(Value::Dict(self.order_to_trade(&order)));
         }
         }
         return Value::Arr(self.filter_by_value_since_limit(Value::from(trades), Value::Str("outcome".into()), outcome.as_str(), since, limit, &[Value::Str("timestamp".into()), Value::Bool(true)]));
@@ -2981,7 +2981,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }).await?))
     }
 
-    pub fn order_to_trade(&self, order: &indexmap::IndexMap<String, Value>) -> Value {
+    pub fn order_to_trade(&self, order: &indexmap::IndexMap<String, Value>) -> crate::value::Dict {
         let timestamp: Option<i64> = self.safe_integer_k(&order, "timestamp", &[]).as_i64();
         let orderType: Option<String> = self.safe_string_k_opt(&order, "type", &[]);
         // the REST filled-order response carries the order's limit price (= the fill price for limit
@@ -2990,7 +2990,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (orderType.as_deref() != Some("market")) {
             price = self.safe_number_k(&order, "price", &[]).as_f64();
         }
-        return Value::Dict(self.safe_prediction_trade(Value::Map({
+        return self.safe_prediction_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string_k(&order, "id", &[]));
         m.insert("order".to_string(), self.safe_string_k(&order, "id", &[]));
@@ -3012,9 +3012,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("cost".to_string(), Value::Null);
         m.insert("fee".to_string(), Value::Null);
     m
-}), &[]));
+}), &[]);
 
-    Value::Null
+    Default::default()
 }
 
 /*
@@ -3818,8 +3818,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let chartsDict: crate::value::Dict = self.safe_dict_k_t(&selectedOutcome, "price_charts");
             chart = self.safe_dict(&chartsDict, Value::from(bucketKey.as_str()), &[]);
         }
-        let pointsList: Value = self.safe_list_k(chart.clone(), "prices", &[self.safe_list(chart.clone(), Value::Str("data".into()), &[chart])]);
-        let mut points: Value = (if (pointsList != Value::Null) { pointsList } else { Value::from(vec![]) });
+        let mut points: Value = self.safe_list_k(&chart, "prices", &[self.safe_list(&chart, Value::Str("data".into()), &[Value::from(vec![])])]);
         let pointsLength: i64 = points.len() as i64;
         if (pointsLength == 0) {
             let priceCharts: crate::value::Dict = self.safe_dict_k_t(&response, "price_charts");
@@ -4981,7 +4980,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let channel: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "orders:", networkId.as_deref().unwrap_or("null")).into()), ":").into()), trader.as_deref().unwrap_or("null"));
         let messageHash: String = "orders".to_string();
         let orders: Option<crate::pro::cache::Cache> = self.subscribe_myriad_channel(messageHash.as_str(), channel.as_str(), &[&Value::Dict(params)]).await.into();
-        return self.filter_by_outcome_since_limit(Value::from(&orders), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit), Value::Bool(true)]);
+        return Value::Arr(self.filter_by_outcome_since_limit(Value::from(&orders), &[outcomeResolved.map(Value::from).unwrap_or(Value::Null), Value::from(since), Value::from(limit), Value::Bool(true)]));
         Value::Null
         }).await?))
     }

@@ -1392,7 +1392,7 @@ impl crate::exchange_generated::ExchangeBase for Phemex {
                     args.get(3).and_then(crate::Value::as_f64), args.get(4).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
-                "custom_parse_bid_ask" => self.custom_parse_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
+                "custom_parse_bid_ask" => Value::Arr(self.custom_parse_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "custom_parse_order_book" => crate::Value::Dict(self.custom_parse_order_book(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
                 "edit_order" => crate::types::IntoRaw::into_raw(self.edit_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), args.get(6).cloned().unwrap_or_default()).await),
@@ -3279,7 +3279,7 @@ impl Phemex {
     }
 
 
-    pub fn custom_parse_bid_ask(&self, mut bidask: Value, optional_args: &[&Value]) -> Value {
+    pub fn custom_parse_bid_ask(&self, mut bidask: Value, optional_args: &[&Value]) -> crate::value::List {
         let priceKey = get_arg(optional_args, 0, Value::Int(0));
         let amountKey = get_arg(optional_args, 1, Value::Int(1));
         let market = get_arg(optional_args, 2, Value::Null);
@@ -3290,9 +3290,7 @@ impl Phemex {
         if matches!(self.safe_bool_k(&market, "spot", &[Value::Bool(false)]), Value::Bool(true)) {
             amount = self.from_ev(self.safe_string(&bidask, amountKey, &[]).as_str(), &[&market]);
         }
-        return Value::from(vec![self.parse_number(self.from_ep(self.safe_string(bidask, priceKey, &[]).as_str(), &[&market]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[])]);
-
-    Value::Null
+        return std::sync::Arc::new(vec![self.parse_number(self.from_ep(self.safe_string(bidask, priceKey, &[]).as_str(), &[&market]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[])]);
 }
 
     pub fn custom_parse_order_book(&self, orderbook: &indexmap::IndexMap<String, Value>, symbol: &str, optional_args: &[&Value]) -> crate::value::Dict {
@@ -3322,7 +3320,7 @@ impl Phemex {
                                 let mut k: i64 = 0;
                 let mut __for_first_1: bool = true;
                 while { if !__for_first_1 { k += 1; } __for_first_1 = false; k < (bidasks.len() as i64) } {
-                orders.push(self.custom_parse_bid_ask(bidasks.get(k as usize).cloned().unwrap_or(Value::Null), &[&priceKey, &amountKey, &market]));
+                orders.push(Value::Arr(self.custom_parse_bid_ask(bidasks.get(k as usize).cloned().unwrap_or(Value::Null), &[&priceKey, &amountKey, &market])));
             }
             }
             let descending: Value = (Value::Bool(i == 0));

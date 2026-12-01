@@ -1330,7 +1330,7 @@ impl Bit2c {
         });
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.private_get_order_my_orders(&[&__ws_arg_8]).await.unwrap_or_default();
-        let orders: crate::value::Dict = self.safe_dict_t(&response, Value::from((market).id.as_deref()));
+        let orders: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get((market).id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let asks: crate::value::List = self.safe_list_k_t(&orders, "ask");
         let bids: crate::value::List = self.safe_list_k_t(&orders, "bid");
         return Value::Arr(self.parse_orders(self.array_concat(&asks, &bids), Some(&market), &[&Value::from(since), &Value::from(limit)]));

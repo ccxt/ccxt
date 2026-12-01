@@ -1110,7 +1110,7 @@ impl Cex {
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
         let ordersBySymbol: crate::value::Dict = self.orders.hashmap().key_dict(symbol.as_str());
-        let mut order: Option<crate::value::Dict> = self.safe_dict_o(&ordersBySymbol, orderId.map(Value::from).unwrap_or(Value::Null));
+        let mut order: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = ordersBySymbol.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (order.is_none()) {
             // market comes from safeMarket, so the parser never takes its undefined returns here
             order = self.parse_ws_order_update(&data, Some(&market));

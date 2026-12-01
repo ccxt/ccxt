@@ -1119,7 +1119,7 @@ if _try_result.is_err() {
 
     None
 }
-    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Value {
+    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         //
         //     {
         //         "tradeId": "62db2dcaff219600012b56cd",
@@ -1158,7 +1158,7 @@ if _try_result.is_err() {
         if (rate.is_none()) && (hourlyRate.is_some()) {
             rate = crate::precise::Precise::stringMul(&hourlyRate, &Value::Str("24".into())).as_str().map(str::to_owned);
         }
-        return Value::Map({
+        return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), currency).map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), self.parse_number(rate.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -1167,9 +1167,9 @@ if _try_result.is_err() {
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("info".to_string(), info);
     m
-});
+}));
 
-    Value::Null
+    None
 }
     fn parse_leverage(&self, leverage: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let marketId: Option<String> = self.safe_string_k_opt(leverage, "symbol", &[]);
@@ -1626,7 +1626,7 @@ impl crate::exchange_generated::ExchangeBase for Kucoin {
                 "parse_adl_rank" => Value::Dict(self.parse_adl_rank(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_balance_helper" => Value::Dict(self.parse_balance_helper(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_borrow_interest" => Value::Dict(self.parse_borrow_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "parse_borrow_rate" => self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+                "parse_borrow_rate" => Value::Dict(self.parse_borrow_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_borrow_rate_histories" => crate::Value::Dict(self.parse_borrow_rate_histories(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64))),
                 "parse_contract_order" => Value::Dict(self.parse_contract_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_contract_ticker" => Value::Dict(self.parse_contract_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -13309,13 +13309,13 @@ impl Kucoin {
                         let mut i: i64 = 0;
             let mut __for_first_16: bool = true;
             while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (response.len() as i64) } {
-            let mut item: Option<crate::value::Dict> = self.safe_dict_o(response, Value::Int(i));
+            let mut item: Option<crate::value::Dict> = (match response.get(i as usize) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
             let mut code: Option<String> = self.safe_currency_code(self.safe_string_k(&item, "currency", &[]).as_str(), None);
             if (code.is_some()) && ((codes == Value::Null) || self.in_array(&code, &codes)) {
                 if !(matches!(code.as_deref(), Some(__k) if borrowRateHistories.contains_key(__k))) {
                     borrowRateHistories.insert(code.as_deref().unwrap_or("null").to_string(), Value::from(vec![]));
                 }
-                let borrowRateStructure: crate::value::Dict = self.parse_borrow_rate(item.map_or(Value::Null, Value::Dict), None).into_dict();
+                let borrowRateStructure: crate::value::Dict = self.parse_borrow_rate(item.map_or(Value::Null, Value::Dict), None);
                 let mut borrowRateHistoriesCode: crate::value::List = (if let Some(Value::Arr(__l)) = borrowRateHistories.get(code.as_deref().unwrap_or("")) { std::sync::Arc::clone(__l) } else { Default::default() });
                 std::sync::Arc::make_mut(&mut borrowRateHistoriesCode).push(Value::Dict(borrowRateStructure)); if let Some(__k) = code.as_deref() { borrowRateHistories.insert(__k.to_string(), Value::Arr(borrowRateHistoriesCode)); }
             }
@@ -13377,7 +13377,7 @@ impl Kucoin {
             let dataClassic: crate::value::Dict = self.safe_dict_k_t(&responseClassic, "data");
             let items: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&dataClassic, "items"));
             let item: crate::value::Dict = items.get(0).cloned().unwrap_or_default();
-            return self.parse_borrow_rate(Value::Dict(item), Some(&currency));
+            return Value::Dict(self.parse_borrow_rate(Value::Dict(item), Some(&currency)));
         }
         let __ws_arg_130 = self.extend(Value::Map(request), &[&paramsRequest]);
         let response: crate::value::Dict = self.uta_private_get_account_interest_limits(&[&__ws_arg_130]).await.unwrap_or_default();
@@ -13395,7 +13395,7 @@ impl Kucoin {
         //     }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        return self.parse_borrow_rate(Value::Dict(data), Some(&currency));
+        return Value::Dict(self.parse_borrow_rate(Value::Dict(data), Some(&currency)));
         Value::Null
         }).await?))
     }

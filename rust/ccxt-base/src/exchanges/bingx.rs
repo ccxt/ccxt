@@ -1010,7 +1010,7 @@ impl crate::exchange::DerivedExchange for Bingx {
             m
         });
         let contractBalances: Vec<Value> = self.safe_list_k(&response, "data", &[]).as_array().cloned().unwrap_or_default();
-        let firstContractBalances: Option<crate::value::Dict> = self.safe_dict_o(&contractBalances, Value::Int(0));
+        let firstContractBalances: Option<crate::value::Dict> = (match contractBalances.get(0) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
         let isContract: bool = firstContractBalances.is_some();
         let spotData: crate::value::Dict = self.safe_dict_k_t(response, "data");
         let spotBalances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list2_t(&spotData, Value::Str("balances".into()), Value::Str("assets".into())));

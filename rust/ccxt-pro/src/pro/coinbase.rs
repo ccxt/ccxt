@@ -552,9 +552,9 @@ impl Coinbase {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let mut symbolsResolved: Option<crate::value::List> = symbols.clone().into_opt_list();
+        let mut symbolsResolved: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         if (symbols == Value::Null) {
-            symbolsResolved = Some(self.symbols.clone());
+            symbolsResolved = self.market_symbols(&[&Value::Arr(self.symbols.clone())]);
         }
         let name: String = "ticker_batch".to_string();
         let ticker: crate::value::Dict = self.subscribe_multiple(name.as_str(), &[&Value::Bool(false), &symbolsResolved.map_or(Value::Null, Value::Arr), &Value::Dict(params)]).await.into_dict();

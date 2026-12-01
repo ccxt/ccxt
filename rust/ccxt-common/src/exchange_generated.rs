@@ -2904,19 +2904,19 @@ pub trait ExchangeBase:
             let mut result: crate::value::Dict = self.extend_t(&cleanStructure, &[market]);
             // set undefined swap/future/etc
             if matches!(self.safe_bool_k(&result, "spot", &[Value::Bool(false)]), Value::Bool(true)) {
-                if (crate::value::KeyRead::key_read(&&result, "contract") == Value::Null) {
+                if (self.safe_bool_k(&result, "contract", &[]) == Value::Null) {
                     std::sync::Arc::make_mut(&mut result).insert("contract".into(), Value::Bool(false));
                 }
-                if (crate::value::KeyRead::key_read(&&result, "swap") == Value::Null) {
+                if (self.safe_bool_k(&result, "swap", &[]) == Value::Null) {
                     std::sync::Arc::make_mut(&mut result).insert("swap".into(), Value::Bool(false));
                 }
-                if (crate::value::KeyRead::key_read(&&result, "future") == Value::Null) {
+                if (self.safe_bool_k(&result, "future", &[]) == Value::Null) {
                     std::sync::Arc::make_mut(&mut result).insert("future".into(), Value::Bool(false));
                 }
-                if (crate::value::KeyRead::key_read(&&result, "option") == Value::Null) {
+                if (self.safe_bool_k(&result, "option", &[]) == Value::Null) {
                     std::sync::Arc::make_mut(&mut result).insert("option".into(), Value::Bool(false));
                 }
-                if (crate::value::KeyRead::key_read(&&result, "index") == Value::Null) {
+                if (self.safe_bool_k(&result, "index", &[]) == Value::Null) {
                     std::sync::Arc::make_mut(&mut result).insert("index".into(), Value::Bool(false));
                 }
             }
@@ -3723,45 +3723,39 @@ pub trait ExchangeBase:
 }
 
     fn parsed_fee_and_fees(&self, mut container: Value) -> Value {
+        let mut parsedFees: Vec<Value> = vec![];
         let mut fee: Value = self.safe_dict_k(&container, "fee", &[]);
-        let mut fees: Value = self.safe_list_k(container, "fees", &[]);
-        let feeDefined: bool = (fee != Value::Null);
-        let feesDefined: bool = (fees != Value::Null);
+        let feeDefined: bool = fee != Value::Null;
+        let feesDefined: bool = self.safe_list_k(&container, "fees", &[]) != Value::Null;
         // parsing only if at least one of them is defined
-        let shouldParseFees: bool = (feeDefined || feesDefined);
-        if shouldParseFees {
+        if feeDefined || feesDefined {
+            let mut feeList: Vec<Value> = Vec::new();
             if feeDefined {
                 fee = self.parse_fee_numeric(fee);
+                feeList.push(fee.clone());
             }
-            if !feesDefined {
-                // just set it directly, no further processing needed.
-                fees = Value::from(vec![fee.clone()]);
-            }
-            // 'fees' were set, so reparse them
-            let mut reducedFees: Value = fees.clone();
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            let rawFees: crate::value::List = self.array_concat_t(self.safe_list_k(container, "fees", &[Value::from(feeList)]), Value::from(vec![]));
+            let mut reducedFees: Value = Value::from(&rawFees);
             if self.reduceFees.as_bool() == Some(true) {
-                reducedFees = self.reduce_fees_by_currency(fees.clone());
-            }
-            if (reducedFees == Value::Null) {
-                reducedFees = Value::from(vec![]);
+                reducedFees = self.reduce_fees_by_currency(Value::Arr(rawFees));
             }
             let reducedLength: i64 = reducedFees.len() as i64;
-            let mut parsedFees: crate::value::List = std::sync::Arc::new(Vec::new());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_100: bool = true;
-                while { if !__for_first_100 { i += 1; } __for_first_100 = false; i < reducedLength } {
-                std::sync::Arc::make_mut(&mut parsedFees).push(self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                while { if !__for_first_100 { i += 1; } __for_first_100 = false; i < (reducedFees.len() as i64) } {
+                parsedFees.push(self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                if (reducedLength == 1) {
+                    fee = self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+                }
             }
             }
-            fees = Value::Arr(parsedFees);
-            if (reducedLength == 1) {
-                fee = self.parse_fee_numeric(reducedFees.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null));
-            }  else if (reducedLength == 0) {
+            if (reducedLength == 0) {
                 fee = Value::Null;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if (fee == Value::Null) {
             fee = Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -3770,10 +3764,10 @@ pub trait ExchangeBase:
                 m
             });
         }
-        if (fees == Value::Null) {
-            fees = Value::from(vec![]);
-        }
-        return Value::from(vec![fee, fees]);
+        return Value::from(vec![self.extend(Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}), &[fee]), Value::Array(parsedFees)]);
 
     Value::Null
 }
@@ -4764,7 +4758,7 @@ pub trait ExchangeBase:
             while { if !__for_first_117 { i += 1; } __for_first_117 = false; i < (aliasKeys.len() as i64) } {
             let mut alias: Option<&str> = aliasKeys.get(i as usize).copied();
             if (self.safe_string(&aliases, Value::from(alias.as_deref()), &[]).as_str() == unifiedCode.as_str()) && (matches!(alias.as_deref(), Some(__k) if networkIdsByCodes.contains_key(__k))) {
-                return crate::value::KeyRead::read(&&networkIdsByCodes, &Value::from(alias));
+                return self.safe_string(&networkIdsByCodes, Value::from(alias.as_deref()), &[]);
             }
         }
         }
@@ -8052,7 +8046,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn safe_currency_code(&self, currencyId: Option<&str>, currency: Option<&crate::types::Currency>) -> Option<String> {
         let currencyResolved: crate::types::Currency = self.safe_currency(currencyId, &[crate::Value::from(currency)]);
-        return crate::value::KeyRead::key_read(&&currencyResolved, "code").as_str().map(str::to_owned);
+        return self.safe_string_k_opt(&currencyResolved, "code", &[]);
 }
 
     fn filter_by_symbol_since_limit(&self, array: impl Rows, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, optional_args: &[Value]) -> crate::value::List {
@@ -8297,13 +8291,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         return std::sync::Arc::new(interests);
 }
 
-    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Value {
+    fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> crate::value::Dict {
         // virtual-dispatch (static: DerivedExchange::parse_borrow_rate(self, ...))
-        { let __v = crate::exchange::DerivedExchange::parse_borrow_rate(self, info, currency); if !matches!(__v, crate::Value::Null) { return __v; } }
+        if let Some(__v) = crate::exchange::DerivedExchange::parse_borrow_rate(self, info, currency) { return __v; }
 
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " parseBorrowRate() is not supported yet")));
 
-    Value::Null
+    Default::default()
 }
 
     fn parse_borrow_rate_history(&self, response: impl Into<crate::Value>, mut code: Value, mut since: Value, mut limit: Value) -> crate::value::List {
@@ -8315,7 +8309,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                         let mut i: i64 = 0;
             let mut __for_first_150: bool = true;
             while { if !__for_first_150 { i += 1; } __for_first_150 = false; i < (response.len() as i64) } {
-            result.push(<Self as crate::exchange_generated::ExchangeBase>::parse_borrow_rate(self, self.safe_dict(response, Value::Int(i), &[]), None));
+            result.push(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_borrow_rate(self, self.safe_dict(response, Value::Int(i), &[]), None)));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[]);
@@ -8993,45 +8987,39 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut isArray: bool = matches!(&response, Value::Arr(_));
-        let mut dictResponse: Value = Value::Map({
+        if (matches!(&response, Value::Arr(_))) {
+            {
+                                let mut i: i64 = 0;
+                let mut __for_first_157: bool = true;
+                while { if !__for_first_157 { i += 1; } __for_first_157 = false; i < (response.len() as i64) } {
+                let dictionary: Value = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+                let mut currencyId: Option<String> = None;
+                if (currencyIdKey != Value::Null) {
+                    currencyId = self.safe_string_opt(&dictionary, &currencyIdKey, &[]);
+                }
+                let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
+                let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
+                if (codes == Value::Null) || (self.in_array(&code, &codes)) {
+                    depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_deposit_withdraw_fee(self, dictionary, Some(&currency))));
+                }
+            }
+            }
+            return Value::Map(depositWithdrawFees);
+        }
+        let dictResponse: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        });
-        let mut numEntries: i64 = 0;
-        if isArray {
-            let responseLength: i64 = response.len() as i64;
-            numEntries = responseLength;
-        }  else {
-            dictResponse = self.extend(Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            }), &[&response]);
-        }
-        let mut keys: Vec<Value> = Value::Array(dictResponse.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
-        if !(isArray) {
-            let keysLength: i64 = keys.len() as i64;
-            numEntries = keysLength;
-        }
+        }), &[response]);
+        let mut keys: Vec<Value> = Value::Array(dictResponse.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_157: bool = true;
-            while { if !__for_first_157 { i += 1; } __for_first_157 = false; i < numEntries } {
-            let mut dictionary: Value = Value::Null;
-            let mut currencyId: Value = Value::Null;
-            if isArray {
-                dictionary = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                if (currencyIdKey != Value::Null) {
-                    currencyId = self.safe_string(&dictionary, &currencyIdKey, &[]);
-                }
-            }  else {
-                currencyId = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-                dictionary = (if let (Some(__m), Some(__k)) = (dictResponse.as_map(), currencyId.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
-            }
-            let currency: crate::types::Currency = self.safe_currency(currencyId.as_str(), &[]);
+            let mut __for_first_158: bool = true;
+            while { if !__for_first_158 { i += 1; } __for_first_158 = false; i < (keys.len() as i64) } {
+            let currencyId: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
+            let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
             let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
             if (codes == Value::Null) || (self.in_array(&code, &codes)) {
-                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_deposit_withdraw_fee(self, dictionary, Some(&currency))));
+                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_deposit_withdraw_fee(self, crate::value::KeyRead::read(&&dictResponse, &Value::from(currencyId)), Some(&currency))));
             }
         }
         }
@@ -9100,8 +9088,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let currencyCode: Option<String> = (match currency.get("code") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_158: bool = true;
-            while { if !__for_first_158 { i += 1; } __for_first_158 = false; i < numNetworks } {
+            let mut __for_first_159: bool = true;
+            while { if !__for_first_159 { i += 1; } __for_first_159 = false; i < numNetworks } {
             let network: Option<String> = networkKeys.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             if (numNetworks == 1) || (network == currencyCode) {
                 let networkFee: indexmap::IndexMap<String, Value> = self.safe_dict(&feeNetworks, network.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
@@ -9147,8 +9135,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_159: bool = true;
-            while { if !__for_first_159 { i += 1; } __for_first_159 = false; i < (incomes.len() as i64) } {
+            let mut __for_first_160: bool = true;
+            while { if !__for_first_160 { i += 1; } __for_first_160 = false; i < (incomes.len() as i64) } {
             result.push(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_income(self, self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -9188,8 +9176,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut results: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_160: bool = true;
-            while { if !__for_first_160 { i += 1; } __for_first_160 = false; i < (ohlcvs.len() as i64) } {
+            let mut __for_first_161: bool = true;
+            while { if !__for_first_161 { i += 1; } __for_first_161 = false; i < (ohlcvs.len() as i64) } {
             results.push(Value::Arr(self.parse_ws_ohlcv(self.safe_value(ohlcvs, Value::Int(i), &[]), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref())));
         }
         }
@@ -9321,8 +9309,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut shouldBreak: bool = false;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_161: bool = true;
-            while { if !__for_first_161 { i += 1; } __for_first_161 = false; matches!(maxCallsPaginationCalls, Some(__b) if (i as f64) < (__b as f64)) } {
+            let mut __for_first_162: bool = true;
+            while { if !__for_first_162 { i += 1; } __for_first_162 = false; matches!(maxCallsPaginationCalls, Some(__b) if (i as f64) < (__b as f64)) } {
             {
                 if (paginationDirection.as_deref() == Some("backward")) {
                     // do it backwards, starting from the last
@@ -9490,8 +9478,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_162: bool = true;
-            while { if !__for_first_162 { i += 1; } __for_first_162 = false; matches!(maxCallsLimit, Some(__b) if (i as f64) < (__b as f64)) } {
+            let mut __for_first_163: bool = true;
+            while { if !__for_first_163 { i += 1; } __for_first_163 = false; matches!(maxCallsLimit, Some(__b) if (i as f64) < (__b as f64)) } {
             if (until.is_some()) && ((currentSince.is_some() && until.is_some() && currentSince >= until)) {
                 break;
             }
@@ -9507,8 +9495,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut result: Value = Value::from(vec![]);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_163: bool = true;
-            while { if !__for_first_163 { i += 1; } __for_first_163 = false; i < (results.len() as i64) } {
+            let mut __for_first_164: bool = true;
+            while { if !__for_first_164 { i += 1; } __for_first_164 = false; i < (results.len() as i64) } {
             result = self.array_concat(result, results.get(i as usize).cloned().unwrap_or(Value::Null));
         }
         }
@@ -9521,7 +9509,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
 // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
 // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    fn fetch_paginated_call_cursor(&mut self, mut method: Value, optional_args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
+    fn fetch_paginated_call_cursor(&mut self, mut method: Value, optional_args: &[&Value]) -> impl ::std::future::Future<Output = crate::value::List> + Send { async move {
         let symbol = get_arg(optional_args, 0, Value::Null);
         let since = get_arg(optional_args, 1, Value::Null);
         let limit = get_arg(optional_args, 2, Value::Null);
@@ -9552,8 +9540,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut shouldBreak: bool = false;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_165: bool = true;
-            while { if !__for_first_165 { i += 1; } __for_first_165 = false; matches!(maxCallsPaginationCalls, Some(__b) if (i as f64) < (__b as f64)) } {
+            let mut __for_first_166: bool = true;
+            while { if !__for_first_166 { i += 1; } __for_first_166 = false; matches!(maxCallsPaginationCalls, Some(__b) if (i as f64) < (__b as f64)) } {
             {
                 if (cursorValue != Value::Null) {
                     if (cursorIncrement.is_some()) {
@@ -9597,8 +9585,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 cursorValue = Value::Null; // search for the cursor
                 {
                                         let mut j: i64 = 0;
-                    let mut __for_first_164: bool = true;
-                    while { if !__for_first_164 { j += 1; } __for_first_164 = false; j < responseLength } {
+                    let mut __for_first_165: bool = true;
+                    while { if !__for_first_165 { j += 1; } __for_first_165 = false; j < responseLength } {
                     if (cursorValue == Value::Null) {
                         let index: i64 = (((responseLength - j)) - 1);
                         let entry: crate::value::Dict = self.safe_dict_t(&response, index);
@@ -9629,9 +9617,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         let sorted: Value = self.sort_cursor_paginated_result(result);
         let key: Value = (if (method.as_str() == Some("fetchOHLCV")) { Value::Int(0) } else { Value::Str("timestamp".into()) });
-        return Value::Arr(self.filter_by_since_limit(sorted, since.as_i64(), limit.as_i64(), &[key]));
-
-    Value::Null
+        return self.filter_by_since_limit(sorted, since.as_i64(), limit.as_i64(), &[key]);
 } }
 
     fn fetch_paginated_call_incremental(&mut self, mut method: Value, optional_args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
@@ -9661,8 +9647,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut shouldBreak: bool = false;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_166: bool = true;
-            while { if !__for_first_166 { i += 1; } __for_first_166 = false; matches!(maxCallsLimit, Some(__b) if (i as f64) < (__b as f64)) } {
+            let mut __for_first_167: bool = true;
+            while { if !__for_first_167 { i += 1; } __for_first_167 = false; matches!(maxCallsLimit, Some(__b) if (i as f64) < (__b as f64)) } {
             {
                 if let Value::Dict(__d) = &mut paramsMaxEntriesPerRequest { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&pageKey), Value::Int((i + 1))); }
                 let response: Vec<Value> = self.call_dynamic_checked(method.clone(), vec![(symbol).clone(), (since).clone(), (Value::from(maxEntriesPerRequestOption)).clone(), (paramsMaxEntriesPerRequest).clone()]).await.as_array().cloned().unwrap_or_default();
@@ -9712,8 +9698,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut uniqueResult: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_167: bool = true;
-            while { if !__for_first_167 { i += 1; } __for_first_167 = false; i < (input.len() as i64) } {
+            let mut __for_first_168: bool = true;
+            while { if !__for_first_168 { i += 1; } __for_first_168 = false; i < (input.len() as i64) } {
             let entry: Value = input.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let mut uniqValue: Option<String> = self.safe_string_k_opt(&entry, "id", &[]);
             if fallbackToTimestamp.as_bool() == Some(true) {
@@ -9743,8 +9729,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_168: bool = true;
-            while { if !__for_first_168 { i += 1; } __for_first_168 = false; i < (input.len() as i64) } {
+            let mut __for_first_169: bool = true;
+            while { if !__for_first_169 { i += 1; } __for_first_169 = false; i < (input.len() as i64) } {
             let entry: crate::value::Dict = input.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
             // safeString treats an empty id as missing, so '' marks an absent id
             let mut id: String = self.safe_string_k(&entry, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -9782,8 +9768,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_169: bool = true;
-            while { if !__for_first_169 { i += 1; } __for_first_169 = false; i < (keys.len() as i64) } {
+            let mut __for_first_170: bool = true;
+            while { if !__for_first_170 { i += 1; } __for_first_170 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
             if !self.in_array(Value::from(key.as_deref()), &removeKeys) {
                 newDict.insert(key.as_deref().unwrap_or("null").to_string(), dict.get(key.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null));
@@ -9856,8 +9842,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_170: bool = true;
-            while { if !__for_first_170 { i += 1; } __for_first_170 = false; i < (liquidations.len() as i64) } {
+            let mut __for_first_171: bool = true;
+            while { if !__for_first_171 { i += 1; } __for_first_171 = false; i < (liquidations.len() as i64) } {
             let parsed: Value = Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_liquidation(self, liquidations.get(i as usize).cloned().unwrap_or(Value::Null), market));
             result.push(parsed);
         }
@@ -9906,8 +9892,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let greeksArray: crate::value::List = self.to_array_t(greeks);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_171: bool = true;
-            while { if !__for_first_171 { i += 1; } __for_first_171 = false; i < (greeksArray.len() as i64) } {
+            let mut __for_first_172: bool = true;
+            while { if !__for_first_172 { i += 1; } __for_first_172 = false; i < (greeksArray.len() as i64) } {
             results.push(self.extend(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_greeks(self, self.safe_dict(&greeksArray, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -9933,8 +9919,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let marketIds: Vec<Value> = Value::Array(greeksDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_172: bool = true;
-            while { if !__for_first_172 { i += 1; } __for_first_172 = false; i < (marketIds.len() as i64) } {
+            let mut __for_first_173: bool = true;
+            while { if !__for_first_173 { i += 1; } __for_first_173 = false; i < (marketIds.len() as i64) } {
             let marketId: Option<&str> = marketIds.get(i as usize).and_then(Value::as_str);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             results.push(self.extend(Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_greeks(self, self.safe_dict(&greeksDict, Value::from(marketId.as_deref()), &[Value::Map({
@@ -9966,8 +9952,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_173: bool = true;
-            while { if !__for_first_173 { i += 1; } __for_first_173 = false; i < (response.len() as i64) } {
+            let mut __for_first_174: bool = true;
+            while { if !__for_first_174 { i += 1; } __for_first_174 = false; i < (response.len() as i64) } {
             let currencyId: Option<String> = (if (currencyKey == Value::Null) { None } else { self.safe_string_opt(response.get(i as usize).cloned().unwrap_or(Value::Null), &currencyKey, &[]) });
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(response.get(i as usize).cloned().unwrap_or(Value::Null), &symbolKey, &[]) });
@@ -9998,8 +9984,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let marketTypeResolved: Value = (if (marketType == Value::Null) { Value::Str("swap".into()) } else { marketType }); // default to swap
         {
                         let mut i: i64 = 0;
-            let mut __for_first_174: bool = true;
-            while { if !__for_first_174 { i += 1; } __for_first_174 = false; i < (response.len() as i64) } {
+            let mut __for_first_175: bool = true;
+            while { if !__for_first_175 { i += 1; } __for_first_175 = false; i < (response.len() as i64) } {
             let info: Value = response.get(i as usize).cloned().unwrap_or(Value::Null);
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(&info, &symbolKey, &[]) });
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketTypeResolved.clone()]);
@@ -10040,8 +10026,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let marketTypeResolved: Value = (if (marketType == Value::Null) { Value::Str("swap".into()) } else { marketType }); // default to swap
         {
                         let mut i: i64 = 0;
-            let mut __for_first_175: bool = true;
-            while { if !__for_first_175 { i += 1; } __for_first_175 = false; i < (response.len() as i64) } {
+            let mut __for_first_176: bool = true;
+            while { if !__for_first_176 { i += 1; } __for_first_176 = false; i < (response.len() as i64) } {
             let info: Value = response.get(i as usize).cloned().unwrap_or(Value::Null);
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(&info, &symbolKey, &[]) });
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketTypeResolved.clone()]);
@@ -10085,8 +10071,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let mut toCurrency: Option<crate::types::Currency> = None;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_176: bool = true;
-            while { if !__for_first_176 { i += 1; } __for_first_176 = false; i < (conversionsArray.len() as i64) } {
+            let mut __for_first_177: bool = true;
+            while { if !__for_first_177 { i += 1; } __for_first_177 = false; i < (conversionsArray.len() as i64) } {
             let entry: Value = conversionsArray.get(i as usize).cloned().unwrap_or(Value::Null);
             let fromId: Option<String> = (if (fromCurrencyKey == Value::Null) { None } else { self.safe_string_opt(&entry, &fromCurrencyKey, &[]) });
             let toId: Option<String> = (if (toCurrencyKey == Value::Null) { None } else { self.safe_string_opt(&entry, &toCurrencyKey, &[]) });
@@ -10108,7 +10094,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (false) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " parseConversions() could not resolve currency")));
         }
-        let currencyCode: Option<String> = crate::value::KeyRead::key_read(&&currency, "code").as_str().map(str::to_owned);
+        let currencyCode: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
         let fromConversion: crate::value::List = self.filter_by(Value::from(&sorted), Value::Str("fromCurrency".into()), Value::from(currencyCode.as_deref()), &[]);
         let toConversion: crate::value::List = self.filter_by(Value::Arr(sorted), Value::Str("toCurrency".into()), currencyCode.map(Value::from).unwrap_or(Value::Null), &[]);
         let both: crate::value::List = self.array_concat_t(&fromConversion, &toConversion);
@@ -10119,11 +10105,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn parse_conversion(&self, mut conversion: Value, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
         // virtual-dispatch (static: DerivedExchange::parse_conversion(self, ...))
-        { let __v = crate::exchange::DerivedExchange::parse_conversion(self, conversion.clone(), fromCurrency, toCurrency); if !matches!(__v, crate::Value::Null) { return __v; } }
+        { let __v = crate::exchange::DerivedExchange::parse_conversion(self, conversion, fromCurrency, toCurrency); if !matches!(__v, crate::Value::Null) { return __v; } }
 
-        if (conversion == Value::Null) {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " parseConversion () is not supported yet")));
-        }
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " parseConversion () is not supported yet")));
 
     Value::Null
@@ -10256,8 +10239,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_177: bool = true;
-            while { if !__for_first_177 { i += 1; } __for_first_177 = false; i < (response.len() as i64) } {
+            let mut __for_first_178: bool = true;
+            while { if !__for_first_178 { i += 1; } __for_first_178 = false; i < (response.len() as i64) } {
             let marketId: Option<String> = (if (symbolKey == Value::Null) { None } else { self.safe_string_opt(response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &symbolKey, &[]) });
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketType.clone()]);
             if (symbols == Value::Null) || self.in_array(crate::value::KeyRead::key_read(&&market, "symbol"), &symbols) {
@@ -10411,8 +10394,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let clientSubscriptions: Vec<Value> = __ch.subscription_keys();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_178: bool = true;
-                    while { if !__for_first_178 { i += 1; } __for_first_178 = false; i < (clientSubscriptions.len() as i64) } {
+                    let mut __for_first_179: bool = true;
+                    while { if !__for_first_179 { i += 1; } __for_first_179 = false; i < (clientSubscriptions.len() as i64) } {
                     let sub: Option<String> = clientSubscriptions.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     if ((if let (Some(__h), Some(__n)) = (sub.as_deref(), (subHash).as_str()) { __h.starts_with(__n) } else { false })) {
                         __ch.remove_subscription(sub.as_deref());
@@ -10422,8 +10405,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let clientFutures: Vec<Value> = __ch.future_keys();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_179: bool = true;
-                    while { if !__for_first_179 { i += 1; } __for_first_179 = false; i < (clientFutures.len() as i64) } {
+                    let mut __for_first_180: bool = true;
+                    while { if !__for_first_180 { i += 1; } __for_first_180 = false; i < (clientFutures.len() as i64) } {
                     let future: Value = clientFutures.get(i as usize).cloned().unwrap_or(Value::Null);
                     if (future.as_str().zip(subHash.as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
                         let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), future));
@@ -10446,8 +10429,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let symbolsAndTimeframes: crate::value::List = subscription.key_list("symbolsAndTimeframes");
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_180: bool = true;
-                while { if !__for_first_180 { i += 1; } __for_first_180 = false; i < (symbolsAndTimeframes.len() as i64) } {
+                let mut __for_first_181: bool = true;
+                while { if !__for_first_181 { i += 1; } __for_first_181 = false; i < (symbolsAndTimeframes.len() as i64) } {
                 let symbolAndTimeFrame: crate::value::List = (if let Some(Value::Arr(__l)) = symbolsAndTimeframes.get(i as usize) { std::sync::Arc::clone(__l) } else { Default::default() });
                 let symbol: Option<String> = self.safe_string_opt(&symbolAndTimeFrame, Value::Int(0), &[]);
                 let timeframe: Option<String> = self.safe_string_opt(&symbolAndTimeFrame, Value::Int(1), &[]);
@@ -10467,8 +10450,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }  else if symbolsLength > 0 {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_181: bool = true;
-                while { if !__for_first_181 { i += 1; } __for_first_181 = false; i < (symbols.len() as i64) } {
+                let mut __for_first_182: bool = true;
+                while { if !__for_first_182 { i += 1; } __for_first_182 = false; i < (symbols.len() as i64) } {
                 let symbol: String = self.safe_string(&symbols, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 if (topic.as_deref() == Some("trades")) {
                     if (self.trades.has(&symbol)) {
@@ -10499,8 +10482,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let clients: Vec<Value> = Value::Array(self.clients.as_map().map(|__m| __m.values().cloned().collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_182: bool = true;
-                    while { if !__for_first_182 { i += 1; } __for_first_182 = false; i < (clients.len() as i64) } {
+                    let mut __for_first_183: bool = true;
+                    while { if !__for_first_183 { i += 1; } __for_first_183 = false; i < (clients.len() as i64) } {
                     let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&clients.get(i as usize).cloned().unwrap_or(Value::Null));
                     if (client.has_future("fetchPositionsSnapshot")) {
                         client.remove_future("fetchPositionsSnapshot");
@@ -10511,8 +10494,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let tickerSymbols: Vec<Value> = Value::Array(self.tickers.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_183: bool = true;
-                    while { if !__for_first_183 { i += 1; } __for_first_183 = false; i < (tickerSymbols.len() as i64) } {
+                    let mut __for_first_184: bool = true;
+                    while { if !__for_first_184 { i += 1; } __for_first_184 = false; i < (tickerSymbols.len() as i64) } {
                     let tickerSymbol: Option<String> = tickerSymbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     if (matches!((&self.tickers, tickerSymbol.as_deref()), (__d, Some(__k)) if __d.contains_key(__k))) {
                         if let (__d, Some(__k)) = (&mut self.tickers, tickerSymbol.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
@@ -10523,8 +10506,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let bidsaskSymbols: Vec<Value> = Value::Array(self.bidsasks.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_184: bool = true;
-                    while { if !__for_first_184 { i += 1; } __for_first_184 = false; i < (bidsaskSymbols.len() as i64) } {
+                    let mut __for_first_185: bool = true;
+                    while { if !__for_first_185 { i += 1; } __for_first_185 = false; i < (bidsaskSymbols.len() as i64) } {
                     let bidsaskSymbol: Option<String> = bidsaskSymbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     if (matches!((&self.bidsasks, bidsaskSymbol.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
                         if let (Value::Dict(__d), Some(__k)) = (&mut self.bidsasks, bidsaskSymbol.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
@@ -11904,8 +11887,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let fetchParams: crate::value::Dict = fetchSnapshotMaxRetriesfetchParamsVariable.1;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_185: bool = true;
-            while { if !__for_first_185 { i += 1; } __for_first_185 = false; (i as f64) < fetchSnapshotMaxRetries.as_f64().unwrap_or(f64::NAN) } {
+            let mut __for_first_186: bool = true;
+            while { if !__for_first_186 { i += 1; } __for_first_186 = false; (i as f64) < fetchSnapshotMaxRetries.as_f64().unwrap_or(f64::NAN) } {
             let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
                 let orderBook: crate::types::OrderBook = (match self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit.as_i64(), Value::from(&fetchParams)).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 return crate::types::IntoRaw::into_raw(orderBook);
@@ -13573,7 +13556,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "fetch_orders" => crate::types::IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
             "fetch_orders_by_status_ws" => crate::types::IntoRaw::into_raw(self.fetch_orders_by_status_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
             "fetch_orders_ws" => crate::types::IntoRaw::into_raw(self.fetch_orders_ws(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-            "fetch_paginated_call_cursor" => self.fetch_paginated_call_cursor(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+            "fetch_paginated_call_cursor" => Value::Arr(self.fetch_paginated_call_cursor(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
             "fetch_paginated_call_deterministic" => self.fetch_paginated_call_deterministic(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64),
                 args.get(4).and_then(crate::Value::as_text).as_deref(), &args[5.min(args.len())..].iter().collect::<Vec<_>>()).await,
             "fetch_paginated_call_dynamic" => self.fetch_paginated_call_dynamic(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
@@ -13721,7 +13704,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "parse_balance" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_balance(self, args.get(0).cloned().unwrap_or(crate::Value::Null))),
             "parse_borrow_interest" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_borrow_interest(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_borrow_interests" => Value::Arr(self.parse_borrow_interests(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-            "parse_borrow_rate" => <Self as crate::exchange_generated::ExchangeBase>::parse_borrow_rate(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
+            "parse_borrow_rate" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_borrow_rate(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_borrow_rate_history" => Value::Arr(self.parse_borrow_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null))),
             "parse_conversion" => <Self as crate::exchange_generated::ExchangeBase>::parse_conversion(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
             "parse_conversions" => self.parse_conversions(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),

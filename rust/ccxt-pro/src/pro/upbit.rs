@@ -968,7 +968,7 @@ impl Upbit {
     let m = indexmap::IndexMap::new();
     m
 })]) }).into_dict();
-        let order: Option<crate::value::Dict> = (if (orderId.is_none()) { None } else { self.safe_dict_o(&orders, orderId.map(Value::from).unwrap_or(Value::Null)) });
+        let order: Option<crate::value::Dict> = (if (orderId.is_none()) { None } else { (if let Some(Value::Dict(__m)) = orders.get(orderId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         if (order.is_some()) {
             // paid_fee is cumulative, so the cached fee is only a fallback
             let parsedFee: Option<crate::value::Dict> = self.safe_dict_k_o(&parsed, "fee");
