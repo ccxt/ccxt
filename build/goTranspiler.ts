@@ -11948,7 +11948,7 @@ ${caseStatements.join('\n')}
     // returns a Go `[]any` on every path, so the declared `any` return becomes `[]any`. All receivers are retyped because an
     // override shadows the base method for its own call sites; a `[]any` still boxes into every `any` sink.
     coerceTupleHelperSignatures (content: string): string {
-        return content.replace (/func\s+\(this \*(\w+)\)\s+(HandleWithdrawTagAndParams|HandlePostOnly)\(([^)]*)\)\s+any(\s+\{)/g, 'func (this *$1) $2($3) []any {')
+        return content.replace (/func\s+\(this \*(\w+)\)\s+(HandleWithdrawTagAndParams|HandlePostOnly|ParsedFeeAndFees)\(([^)]*)\)\s+any(\s+\{)/g, 'func (this *$1) $2($3) []any {')
             // hand-written base (exchange_market_type.go) returns the pair as two results; the
             // Okx/Deepcoin overrides only `return super...` so they carry the same results
             .replace (/func\s+\(this \*(\w+)\)\s+(HandleMarketTypeAndParams|HandleSubTypeAndParams|HandleOptionStringAndParams|HandleMarginModeAndParams)\(([^)]*)\)\s+(?:any|\[\]any)(\s+\{)/g, 'func (this *$1) $2($3) (*string, map[string]any) {')

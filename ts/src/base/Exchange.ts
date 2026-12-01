@@ -5360,52 +5360,43 @@ export class BaseExchange {
         return undefined;
     }
 
-    parsedFeeAndFees (container:any) {
+    parsedFeeAndFees (container:any): [Dict, Dict[]] {
+        const parsedFees: Dict[] = [];
         let fee = this.safeDict (container, 'fee');
-        let fees = this.safeList (container, 'fees');
         const feeDefined = fee !== undefined;
-        const feesDefined = fees !== undefined;
+        const feesDefined = this.safeList (container, 'fees') !== undefined;
         // parsing only if at least one of them is defined
-        const shouldParseFees = (feeDefined || feesDefined);
-        if (shouldParseFees) {
+        if (feeDefined || feesDefined) {
+            const feeList: Dict[] = [];
             if (feeDefined) {
                 fee = this.parseFeeNumeric (fee);
+                feeList.push (fee);
             }
-            if (!feesDefined) {
-                // just set it directly, no further processing needed.
-                fees = [ fee ];
-            }
-            // 'fees' were set, so reparse them
-            let reducedFees = fees;
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            const rawFees: Dict[] = this.arrayConcat (this.safeList (container, 'fees', feeList), []);
+            let reducedFees: Dict[] = rawFees;
             if (this.reduceFees) {
-                reducedFees = this.reduceFeesByCurrency (fees);
-            }
-            if (reducedFees === undefined) {
-                reducedFees = [];
+                reducedFees = this.reduceFeesByCurrency (rawFees);
             }
             const reducedLength = reducedFees.length;
-            const parsedFees: Dict[] = [];
-            for (let i = 0; i < reducedLength; i++) {
+            for (let i = 0; i < reducedFees.length; i++) {
                 parsedFees.push (this.parseFeeNumeric (reducedFees[i]));
+                if (reducedLength === 1) {
+                    fee = this.parseFeeNumeric (reducedFees[i]);
+                }
             }
-            fees = parsedFees;
-            if (reducedLength === 1) {
-                fee = this.parseFeeNumeric (reducedFees[0]);
-            } else if (reducedLength === 0) {
+            if (reducedLength === 0) {
                 fee = undefined;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if (fee === undefined) {
             fee = {
                 'cost': undefined,
                 'currency': undefined,
             };
         }
-        if (fees === undefined) {
-            fees = [];
-        }
-        return [ fee, fees ];
+        return [ this.extend ({}, fee), parsedFees ];
     }
 
     parseFeeNumeric (fee: any) {
@@ -8662,36 +8653,29 @@ export class BaseExchange {
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
         const depositWithdrawFees: Dict = {};
-        const isArray = Array.isArray (response);
-        let dictResponse: Dict = {};
-        let numEntries = 0;
-        if (isArray) {
-            const responseLength = response.length;
-            numEntries = responseLength;
-        } else {
-            dictResponse = this.extend ({}, response);
-        }
-        const keys = Object.keys (dictResponse);
-        if (!isArray) {
-            const keysLength = keys.length;
-            numEntries = keysLength;
-        }
-        for (let i = 0; i < numEntries; i++) {
-            let dictionary = undefined;
-            let currencyId: Str = undefined;
-            if (isArray) {
-                dictionary = response[i];
+        if (Array.isArray (response)) {
+            for (let i = 0; i < response.length; i++) {
+                const dictionary = response[i];
+                let currencyId: Str = undefined;
                 if (currencyIdKey !== undefined) {
                     currencyId = this.safeString (dictionary, currencyIdKey);
                 }
-            } else {
-                currencyId = keys[i];
-                dictionary = dictResponse[currencyId];
+                const currency = this.safeCurrency (currencyId);
+                const code = this.safeString (currency, 'code');
+                if ((codes === undefined) || (this.inArray (code, codes))) {
+                    depositWithdrawFees[code as string] = this.parseDepositWithdrawFee (dictionary, currency);
+                }
             }
+            return depositWithdrawFees;
+        }
+        const dictResponse: Dict = this.extend ({}, response);
+        const keys = Object.keys (dictResponse);
+        for (let i = 0; i < keys.length; i++) {
+            const currencyId = keys[i];
             const currency = this.safeCurrency (currencyId);
             const code = this.safeString (currency, 'code');
             if ((codes === undefined) || (this.inArray (code, codes))) {
-                depositWithdrawFees[code as string] = this.parseDepositWithdrawFee (dictionary, currency);
+                depositWithdrawFees[code as string] = this.parseDepositWithdrawFee (dictResponse[currencyId], currency);
             }
         }
         return depositWithdrawFees;
