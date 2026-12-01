@@ -2712,24 +2712,27 @@ export default class interactivebrokers extends Exchange {
     }
 
     ibkrSnapshotReady (response: List, fieldIds: string[]): boolean {
-        const numItems = response.length;
-        if (numItems === 0) {
-            return false;
-        }
         const numFields = fieldIds.length;
-        for (let i = 0; i < numItems; i++) {
-            let found = false;
-            for (let j = 0; j < numFields; j++) {
-                if (this.safeString (response[i], fieldIds[j]) !== undefined) {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
+        if (Array.isArray (response)) {
+            const numItems = response.length;
+            if (numItems === 0) {
                 return false;
             }
+            for (let i = 0; i < numItems; i++) {
+                let found = false;
+                for (let j = 0; j < numFields; j++) {
+                    if (this.safeString (response[i], fieldIds[j]) !== undefined) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
+        return false;
     }
 
     /**
