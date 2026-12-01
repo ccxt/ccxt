@@ -670,9 +670,15 @@ export default class foxbit extends foxbitRest {
         const ordersBySymbol = this.safeDict (cachedOrders.hashmap, symbol, {});
         const previous = this.safeDict (ordersBySymbol, id);
         if (previous !== undefined) {
+            const finalStates = [ 'FILLED', 'CANCELED', 'PARTIALLY_CANCELED', 'REJECTED' ];
+            const previousFinal = this.inArray (this.safeString (this.safeDict (previous, 'info', {}), 'state'), finalStates);
+            const currentFinal = this.inArray (this.safeString (data, 'state'), finalStates);
+            if (previousFinal && !currentFinal) {
+                return;
+            }
             const previousUpdate = this.safeInteger (previous, 'lastUpdateTimestamp');
             const currentUpdate = this.safeInteger (order, 'lastUpdateTimestamp');
-            if ((previousUpdate !== undefined) && (currentUpdate !== undefined) && (currentUpdate < previousUpdate)) {
+            if (!currentFinal && (previousUpdate !== undefined) && (currentUpdate !== undefined) && (currentUpdate < previousUpdate)) {
                 return;
             }
             const previousTimestamp = this.safeInteger (previous, 'timestamp');
@@ -726,7 +732,7 @@ export default class foxbit extends foxbitRest {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'lastTradeTimestamp': undefined,
-            'lastUpdateTimestamp': this.safeIntegerN (order, [ 'updated_at', 'ts' ]),
+            'lastUpdateTimestamp': this.safeInteger (order, 'updated_at'),
             'status': this.parseWsOrderStatus (this.safeString (order, 'state')),
             'symbol': orderMarket['symbol'],
             'type': this.safeStringLower (order, 'type'),
