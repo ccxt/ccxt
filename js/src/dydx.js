@@ -1471,7 +1471,8 @@ export default class dydx extends Exchange {
         const clientOrderIdString = this.numberToString(clientOrderId);
         const clobPairIdString = this.numberToString(clobPairId);
         const orderFlagsString = this.numberToString(orderFlags);
-        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + this.numberToString(subAccountNumber)) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
+        const subAccountString = this.numberToString(subAccountNumber);
+        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + subAccountString) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
     }
     async fetchLatestBlockHeight(params = {}) {
         const response = await this.nodeRpcGetAbciInfo(params);
@@ -2501,8 +2502,8 @@ export default class dydx extends Exchange {
         const dydxAccount = this.safeDict(this.options, 'dydxAccount');
         if (dydxAccount !== undefined) {
             // return dydxAccount;
-            const wallet = this.safeString(dydxAccount, 'address');
-            if (wallet !== undefined) {
+            const wallet = this.safeString(dydxAccount, 'address', '');
+            if (wallet !== '') {
                 return wallet;
             }
         }

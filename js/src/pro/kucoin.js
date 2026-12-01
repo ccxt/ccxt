@@ -6,7 +6,7 @@
 
 //  ---------------------------------------------------------------------------
 import kucoinRest from '../kucoin.js';
-import { ArgumentsRequired, ExchangeError } from '../base/errors.js';
+import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 //  ---------------------------------------------------------------------------
@@ -253,6 +253,9 @@ export default class kucoin extends kucoinRest {
         const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' getUtaUrl() has no private websocket url');
+        }
+        if (utaToken === undefined) {
+            throw new AuthenticationError(this.id + ' getUtaUrl() could not obtain a private websocket token');
         }
         return wsUrl + '?token=' + utaToken;
     }

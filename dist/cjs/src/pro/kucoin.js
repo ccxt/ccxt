@@ -253,6 +253,9 @@ class kucoin extends kucoin$1["default"] {
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' getUtaUrl() has no private websocket url');
         }
+        if (utaToken === undefined) {
+            throw new errors.AuthenticationError(this.id + ' getUtaUrl() could not obtain a private websocket token');
+        }
         return wsUrl + '?token=' + utaToken;
     }
     async authenticateUta() {

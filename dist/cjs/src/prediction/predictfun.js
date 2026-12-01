@@ -3209,6 +3209,9 @@ class predictfun extends predictfun$1["default"] {
         // the local is not called jwt: that is the name of a base method, and the regex transpiler
         // rewrites such identifiers into self.jwt, which lands as a broken assignment in python
         const walletToken = await this.authenticate();
+        if (walletToken === undefined) {
+            throw new errors.AuthenticationError(this.id + ' walletEventsTopic() could not obtain a wallet token');
+        }
         return 'predictWalletEvents/' + walletToken;
     }
     /**

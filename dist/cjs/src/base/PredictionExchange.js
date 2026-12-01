@@ -1735,6 +1735,9 @@ class PredictionExchange extends Exchange.BaseExchange {
         return await this.ethRpc(rpcUrl, 'eth_sendRawTransaction', [signed]);
     }
     async waitForTransactionReceipt(rpcUrl, txHash, timeout = 60000) {
+        if (txHash === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' waitForTransactionReceipt() requires a txHash argument');
+        }
         const start = this.milliseconds();
         while ((this.milliseconds() - start) < timeout) {
             const receipt = await this.ethRpc(rpcUrl, 'eth_getTransactionReceipt', [txHash]);

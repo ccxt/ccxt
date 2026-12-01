@@ -3015,11 +3015,10 @@ export default class bullish extends Exchange {
                 headers['BX-PUBLIC-KEY'] = this.apiKey;
             }
             else {
-                const token = this.token;
-                if ((token === undefined)) {
+                if ((this.token === undefined) || (this.token === '')) {
                     throw new AuthenticationError(this.id + ' requires a token, please call signIn() first');
                 }
-                headers['Authorization'] = 'Bearer ' + token;
+                headers['Authorization'] = 'Bearer ' + this.token;
                 // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
             requestHeaders = headers;
@@ -3051,15 +3050,19 @@ export default class bullish extends Exchange {
         //
         const token = this.safeString(response, 'token');
         this.options['authorizer'] = this.safeString(response, 'authorizer');
-        this.token = token;
+        if (token !== undefined) {
+            this.token = token;
+        }
+        else {
+            this.token = '';
+        }
         this.options['tokenExpires'] = this.sum(this.milliseconds(), 1000 * 60 * 60 * 24); // token expires in 24 hours
         return token;
     }
     async handleToken(params = {}) {
         const now = this.milliseconds();
-        const token = this.token;
         const tokenExpires = this.safeInteger(this.options, 'tokenExpires');
-        if ((token === undefined) || (tokenExpires === undefined) || (now > tokenExpires)) {
+        if ((this.token === undefined) || (this.token === '') || (tokenExpires === undefined) || (now > tokenExpires)) {
             return await this.signIn();
         }
         else {

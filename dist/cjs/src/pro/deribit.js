@@ -566,15 +566,12 @@ class deribit extends deribit$1["default"] {
         const [useDepthEndpoint, paramsUseDepthEndpoint] = this.handleOptionBoolAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
         const [group, paramsGroup] = this.handleOptionStringAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
-        let descriptor = interval;
         if (useDepthEndpoint) {
-            descriptor = group + '.' + depth + '.' + interval;
+            const depthDescriptor = group + '.' + depth + '.' + interval;
+            const depthOrderbook = await this.watchMultipleWrapper('book', depthDescriptor, symbols, paramsGroup);
+            return depthOrderbook.limit();
         }
-        let paramsResolved = paramsUseDepthEndpoint;
-        if (useDepthEndpoint) {
-            paramsResolved = paramsGroup;
-        }
-        const orderbook = await this.watchMultipleWrapper('book', descriptor, symbols, paramsResolved);
+        const orderbook = await this.watchMultipleWrapper('book', interval, symbols, paramsUseDepthEndpoint);
         return orderbook.limit();
     }
     handleOrderBook(client, message) {
@@ -918,11 +915,16 @@ class deribit extends deribit$1["default"] {
                 const currentPair = this.safeList(symbolsArray, i, []);
                 market = this.market(this.safeString(currentPair, 0));
                 const unifiedTf = this.safeString(currentPair, 1);
-                currentDescriptor = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                const exchangeTf = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                if (exchangeTf !== undefined) {
+                    currentDescriptor = exchangeTf;
+                }
             }
             else {
                 market = this.market(this.safeString(symbolsArray, i));
-                currentDescriptor = channelDescriptor;
+                if (channelDescriptor !== undefined) {
+                    currentDescriptor = channelDescriptor;
+                }
             }
             const message = channelName + '.' + this.safeString(market, 'id', '') + '.' + currentDescriptor;
             rawSubscriptions.push(message);

@@ -3209,6 +3209,9 @@ export default class predictfun extends Exchange {
         // the local is not called jwt: that is the name of a base method, and the regex transpiler
         // rewrites such identifiers into self.jwt, which lands as a broken assignment in python
         const walletToken = await this.authenticate();
+        if (walletToken === undefined) {
+            throw new AuthenticationError(this.id + ' walletEventsTopic() could not obtain a wallet token');
+        }
         return 'predictWalletEvents/' + walletToken;
     }
     /**

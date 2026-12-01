@@ -194173,6 +194173,9 @@ class PredictionExchange extends _Exchange_js__rspack_import_0/* .BaseExchange *
         ]);
     }
     async waitForTransactionReceipt(rpcUrl, txHash, timeout = 60000) {
+        if (txHash === undefined) {
+            throw new _errors_js__rspack_import_1.ArgumentsRequired(this.id + ' waitForTransactionReceipt() requires a txHash argument');
+        }
         const start = this.milliseconds();
         while(this.milliseconds() - start < timeout){
             const receipt = await this.ethRpc(rpcUrl, 'eth_getTransactionReceipt', [
@@ -237669,7 +237672,7 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
         //
         const statusMessage = this.safeString(response, 0);
         if (statusMessage === 'error') {
-            const feedback = this.id + ' ' + response;
+            const feedback = this.id + ' ' + this.json(response);
             const message = this.safeString(response, 2, '');
             // same message as in v1
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
@@ -292939,11 +292942,10 @@ class bullish extends _abstract_bullish_js__rspack_import_0/* ["default"] */.A {
             if (path === 'v1/users/hmac/login') {
                 headers['BX-PUBLIC-KEY'] = this.apiKey;
             } else {
-                const token = this.token;
-                if (token === undefined) {
+                if (this.token === undefined || this.token === '') {
                     throw new _base_errors_js__rspack_import_2.AuthenticationError(this.id + ' requires a token, please call signIn() first');
                 }
-                headers['Authorization'] = 'Bearer ' + token;
+                headers['Authorization'] = 'Bearer ' + this.token;
             // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
             requestHeaders = headers;
@@ -292979,15 +292981,18 @@ class bullish extends _abstract_bullish_js__rspack_import_0/* ["default"] */.A {
         //
         const token = this.safeString(response, 'token');
         this.options['authorizer'] = this.safeString(response, 'authorizer');
-        this.token = token;
+        if (token !== undefined) {
+            this.token = token;
+        } else {
+            this.token = '';
+        }
         this.options['tokenExpires'] = this.sum(this.milliseconds(), 1000 * 60 * 60 * 24); // token expires in 24 hours
         return token;
     }
     async handleToken(params = {}) {
         const now = this.milliseconds();
-        const token = this.token;
         const tokenExpires = this.safeInteger(this.options, 'tokenExpires');
-        if (token === undefined || tokenExpires === undefined || now > tokenExpires) {
+        if (this.token === undefined || this.token === '' || tokenExpires === undefined || now > tokenExpires) {
             return await this.signIn();
         } else {
             return this.token;
@@ -339766,8 +339771,12 @@ class deribit extends _abstract_deribit_js__rspack_import_0/* ["default"] */.A {
         const strike = this.safeString(optionParts, 2, '');
         const optionType = this.safeString(optionParts, 3, '');
         const datetime = this.convertExpireDate(expiry);
+        const idDate = this.convertExpireDateToMarketIdDate(expiry);
+        if (idDate === undefined) {
+            throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' createExpiredOptionMarket() could not convert the expiry');
+        }
         return {
-            'id': baseResolved + '-' + this.convertExpireDateToMarketIdDate(expiry) + ('-' + strike + '-' + optionType),
+            'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
             'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
             'base': baseResolved,
             'quote': quote,
@@ -354338,7 +354347,8 @@ class dydx extends _abstract_dydx_js__rspack_import_0/* ["default"] */.A {
         const clientOrderIdString = this.numberToString(clientOrderId);
         const clobPairIdString = this.numberToString(clobPairId);
         const orderFlagsString = this.numberToString(orderFlags);
-        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + this.numberToString(subAccountNumber)) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
+        const subAccountString = this.numberToString(subAccountNumber);
+        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + subAccountString) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
     }
     async fetchLatestBlockHeight(params = {}) {
         const response = await this.nodeRpcGetAbciInfo(params);
@@ -355362,8 +355372,8 @@ class dydx extends _abstract_dydx_js__rspack_import_0/* ["default"] */.A {
         const dydxAccount = this.safeDict(this.options, 'dydxAccount');
         if (dydxAccount !== undefined) {
             // return dydxAccount;
-            const wallet = this.safeString(dydxAccount, 'address');
-            if (wallet !== undefined) {
+            const wallet = this.safeString(dydxAccount, 'address', '');
+            if (wallet !== '') {
                 return wallet;
             }
         }
@@ -517648,16 +517658,17 @@ class myriad extends _abstract_prediction_myriad_js__rspack_import_0/* ["default
             await this.ensureErc20Allowance(rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket);
         }
         const skipWaitForReceipt = this.safeBool(params, 'skipWaitForReceipt', hasPreBroadcastTxHash);
-        let txHash = undefined;
         if (txHashParam !== undefined) {
-            txHash = txHashParam;
-        } else {
-            txHash = await this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit);
+            if (!skipWaitForReceipt) {
+                await this.waitForTransactionReceipt(rpcUrl, txHashParam);
+            }
+            return this.parseTradeTx(txHashParam, quote, outcomeObj, sideStr);
         }
+        const sentHash = await this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit);
         if (!skipWaitForReceipt) {
-            await this.waitForTransactionReceipt(rpcUrl, txHash);
+            await this.waitForTransactionReceipt(rpcUrl, sentHash);
         }
-        return this.parseTradeTx(txHash, quote, outcomeObj, sideStr);
+        return this.parseTradeTx(sentHash, quote, outcomeObj, sideStr);
     }
     /**
      * @method
@@ -530157,6 +530168,9 @@ class predictfun extends _abstract_prediction_predictfun_js__rspack_import_0/* [
         // the local is not called jwt: that is the name of a base method, and the regex transpiler
         // rewrites such identifiers into self.jwt, which lands as a broken assignment in python
         const walletToken = await this.authenticate();
+        if (walletToken === undefined) {
+            throw new _base_errors_js__rspack_import_1.AuthenticationError(this.id + ' walletEventsTopic() could not obtain a wallet token');
+        }
         return 'predictWalletEvents/' + walletToken;
     }
     /**
@@ -575799,15 +575813,12 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         const [useDepthEndpoint, paramsUseDepthEndpoint] = this.handleOptionBoolAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
         const [group, paramsGroup] = this.handleOptionStringAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
-        let descriptor = interval;
         if (useDepthEndpoint) {
-            descriptor = group + '.' + depth + '.' + interval;
+            const depthDescriptor = group + '.' + depth + '.' + interval;
+            const depthOrderbook = await this.watchMultipleWrapper('book', depthDescriptor, symbols, paramsGroup);
+            return depthOrderbook.limit();
         }
-        let paramsResolved = paramsUseDepthEndpoint;
-        if (useDepthEndpoint) {
-            paramsResolved = paramsGroup;
-        }
-        const orderbook = await this.watchMultipleWrapper('book', descriptor, symbols, paramsResolved);
+        const orderbook = await this.watchMultipleWrapper('book', interval, symbols, paramsUseDepthEndpoint);
         return orderbook.limit();
     }
     handleOrderBook(client, message) {
@@ -576172,10 +576183,15 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
                 const currentPair = this.safeList(symbolsArray, i, []);
                 market = this.market(this.safeString(currentPair, 0));
                 const unifiedTf = this.safeString(currentPair, 1);
-                currentDescriptor = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                const exchangeTf = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                if (exchangeTf !== undefined) {
+                    currentDescriptor = exchangeTf;
+                }
             } else {
                 market = this.market(this.safeString(symbolsArray, i));
-                currentDescriptor = channelDescriptor;
+                if (channelDescriptor !== undefined) {
+                    currentDescriptor = channelDescriptor;
+                }
             }
             const message = channelName + '.' + this.safeString(market, 'id', '') + '.' + currentDescriptor;
             rawSubscriptions.push(message);
@@ -597649,6 +597665,9 @@ class kucoin extends _kucoin_js__rspack_import_0/* ["default"] */.A {
         const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
         if (wsUrl === undefined) {
             throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' getUtaUrl() has no private websocket url');
+        }
+        if (utaToken === undefined) {
+            throw new _base_errors_js__rspack_import_1.AuthenticationError(this.id + ' getUtaUrl() could not obtain a private websocket token');
         }
         return wsUrl + '?token=' + utaToken;
     }

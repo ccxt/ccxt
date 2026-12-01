@@ -2895,7 +2895,7 @@ class bitfinex extends bitfinex$1["default"] {
         //
         const statusMessage = this.safeString(response, 0);
         if (statusMessage === 'error') {
-            const feedback = this.id + ' ' + response;
+            const feedback = this.id + ' ' + this.json(response);
             const message = this.safeString(response, 2, '');
             // same message as in v1
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
