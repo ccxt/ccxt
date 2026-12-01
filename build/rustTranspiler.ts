@@ -5489,6 +5489,7 @@ function typeParseListReturns(content: string): string {
             .replace(/^(\s*return )Value::from\(vec!\[\]\);$/gm, '$1Default::default();')
             .replace(/^(\s*return )Value::from\((vec!\[Value::.*\])\);$/gm, '$1std::sync::Arc::new($2);')
             .replace(new RegExp(String.raw`^(\s*return )Value::from\((${vecs.join('|') || '(?!)'})\);$`, 'gm'), '$1std::sync::Arc::new($2);')
+            .replace(/^(\s*return self\.)filter_by_array_positions\((.*), &\[((?:[^,()[\]]|\([^()]*\))+)\]\);$/gm, '$1filter_by_array_list($2, $3);')
             .replace(/^(\s*return self\.filter_by_array_positions\(.*\));$/gm, '$1.into_list();')
             .split('\n').map((l) => h29r03ValueVecRet(l, sig, body) ?? l).map((l) => h30r05ArraySliceRet(l) ?? l).join('\n');
         return `${sig}crate::value::List${open}${b}\n}`;
@@ -7265,7 +7266,13 @@ function typedPromiseAllResults(content: string): string {
     return out + content.slice(last);
 }
 // `if (matches!(&x, Value::Arr(_))) { y = x.into_list();` binds the list in the guard (same Arc moved).
-function rustTypedListReads(content: string): string { return content.replace( /\bif \(matches!\(&(\w+), Value::Arr\(_\)\)\) \{(\n[ \t]*)(\w+) = \1\.into_list\(\);/g, 'if let Value::Arr(__a) = $1 {$2$3 = __a;'); }
+function rustTypedListReads(content: string): string {
+    // also the guard with a comment between, a `[]`-defaulted reader handed straight to a list local, an optional list or that reader, and the list twin of a literal-`false` filter
+    return content.replace(/\bif \(matches!\(&(\w+), Value::Arr\(_\)\)\) \{((?:\n[ \t]*\/\/[^\n]*)*\n[ \t]*)(\w+) = \1\.into_list\(\);/g, 'if let Value::Arr(__a) = $1 {$2$3 = __a;')
+        .replace(/^[ \t]*let (?:mut )?(\w+): Value = self\.safe_list_k\(([^\n]*), &\[Value::from\(vec!\[\]\)\]\);\n([ \t]*\w+ = )\1\.into_list\(\);$/gm, '$3self.safe_list_k_t($2);')
+        .replace(/\(if \((\w+)\.is_some\(\)\) \{ \1((?:\.clone\(\))?)\.map_or\(Value::Null, Value::Arr\) \} else \{ self\.safe_list_k\(([^\n{}]*?), &\[Value::from\(vec!\[\]\)\]\) \}\)\.into_list\(\)/g, '(if ($1.is_some()) { $1$2.unwrap_or_default() } else { self.safe_list_k_t($3) })')
+        .replace(/\bself\.filter_by_array\(([^\n;]*), &\[Value::Bool\(false\)\]\)\.into_list\(\)/g, 'self.filter_by_array_list($1)');
+}
 // venue producers whose every return is a typed dict: [name, 'dict' (all returns `safe_balance`) | 'opt' (all returns `parse_order`)]. The declaration returns that type; `.into_op...
 const RUST_TYPED_DICT_PRODUCERS: Array<[string, 'dict' | 'opt' | 'built']> = [
     ['parse_balance_custom', 'dict'],
@@ -8111,6 +8118,8 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     rustDropUnusedMut,
     // re-run: the passes above leave borrowed parse rows read only by key readers and the `info` entry
     rustStrParamCopyDrop,
+    // re-run: the moves above leave a defaulted list read handed straight to its list local
+    rustTypedListReads,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
