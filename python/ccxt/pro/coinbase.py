@@ -309,9 +309,9 @@ class coinbase(ccxt.async_support.coinbase):
         """
         if self.markets is None:
             await self.load_markets()
-        symbolsResolved = symbols
+        symbolsResolved = self.market_symbols(symbols)
         if symbols is None:
-            symbolsResolved = self.symbols
+            symbolsResolved = self.market_symbols(self.symbols)
         name = 'ticker_batch'
         ticker = await self.subscribe_multiple(name, False, symbolsResolved, params)
         if self.newUpdates:

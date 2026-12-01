@@ -2094,8 +2094,8 @@ class poloniex(Exchange, ImplicitAPI):
                 isContract = (marketInner['contract'] is True)
             elif marketType != marketInnerType:
                 raise BadRequest(self.id + ' createOrders() requires all orders to be of the same market type, either spot or swap')
-            type = rawOrder['type']
-            side = rawOrder['side']
+            type = self.safe_string(rawOrder, 'type', '')
+            side = self.safe_string(rawOrder, 'side', '')
             amount = self.safe_number(rawOrder, 'amount')
             price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})

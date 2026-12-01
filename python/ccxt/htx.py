@@ -1463,9 +1463,9 @@ class htx(Exchange, ImplicitAPI):
         #  however if you define symbols = [ 'ETH/BTC', 'LTC/BTC' ] in args it will only load those
         if self.markets is None:
             self.load_markets()
-        symbolsValue = symbols
+        symbolsValue = self.market_symbols(symbols)
         if symbols is None:
-            symbolsValue = self.symbols
+            symbolsValue = self.market_symbols(self.symbols)
         if symbolsValue is None:
             raise ExchangeError(self.id + ' markets not loaded')
         result = {}

@@ -129,10 +129,9 @@ class okx(ccxt.async_support.okx):
     async def subscribe_multiple(self, access: str, channel: str, symbols: Strings = None, params: dict = {}):
         if self.markets is None:
             await self.load_markets()
-        symbolsRequested = symbols
+        symbolsNormalized = self.market_symbols(symbols)
         if symbols is None:
-            symbolsRequested = self.symbols
-        symbolsNormalized = self.market_symbols(symbolsRequested)
+            symbolsNormalized = self.market_symbols(self.symbols)
         url = self.get_url(channel, access)
         messageHashes = []
         args = []
@@ -1801,7 +1800,7 @@ class okx(ccxt.async_support.okx):
             'instType': 'ANY',
         }
         channel = 'positions'
-        newPositions = None
+        newPositions = []
         if symbolsNormalized is None:
             arg = {
                 'channel': 'positions',
@@ -1817,8 +1816,6 @@ class okx(ccxt.async_support.okx):
         else:
             newPositions = await self.subscribe_multiple('private', channel, symbolsNormalized, self.extend(request, params))
         if self.newUpdates:
-            if newPositions is None:
-                return []
             return newPositions
         return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
 

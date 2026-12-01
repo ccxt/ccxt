@@ -1996,10 +1996,11 @@ class predictfun(PredictionExchange, ImplicitAPI):
         :param str [params.after]: cursor from a previous response
         :returns dict[]: a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
         """
-        outcomesLength = 0
+        wantedOutcomes = []
         if outcomes is not None:
-            outcomesLength = len(outcomes)
             await self.load_outcomes(outcomes)
+            wantedOutcomes = self.to_array(outcomes)
+        outcomesLength = len(wantedOutcomes)
         address = self.safe_string(params, 'address')
         response = None
         if address is not None:
@@ -2043,7 +2044,6 @@ class predictfun(PredictionExchange, ImplicitAPI):
         parsed = self.parse_prediction_positions(rows)
         # the venue filters by marketId only, so a set of outcome handles is applied here
         wanted = {}
-        wantedOutcomes = self.to_array(outcomes)
         for i in range(0, outcomesLength):
             outcomeObj = self.outcome(self.safe_string(wantedOutcomes, i))
             wantedId = self.safe_string(outcomeObj, 'outcomeId', '')

@@ -974,12 +974,12 @@ class gate(ccxt.async_support.gate):
         parsedTrades = self.parse_trades(result)
         for i in range(0, len(parsedTrades)):
             trade = parsedTrades[i]
-            symbol = trade['symbol']
+            symbol = self.safe_string(trade, 'symbol', '')
             cachedTrades = self.safe_value(self.trades, symbol)
             if cachedTrades is None:
                 limit = self.safe_integer(self.options, 'tradesLimit', 1000)
                 cachedTrades = ArrayCache(limit)
-                if symbol is not None:
+                if symbol != '':
                     self.trades[symbol] = cachedTrades
             cachedTrades.append(trade)
             hash = 'trades:' + symbol

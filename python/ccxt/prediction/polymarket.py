@@ -823,7 +823,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # `=== -1` passes through and never matches mb_strpos's false return
         if (outcomeSymbol.find(':') < 0) and (self.outcome_search_query(outcomeSymbol) is None):
             response = await self.gammaPublicGetMarkets({'clob_token_ids': outcomeSymbol})
-            rawMarkets = response if (response is not None) else []
+            rawMarkets = []
+            if response is not None:
+                rawMarkets = response
             rawMarketsLength = len(rawMarkets)
             if rawMarketsLength > 0:
                 if self.markets is None:

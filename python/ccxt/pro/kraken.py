@@ -1261,8 +1261,9 @@ class kraken(ccxt.async_support.kraken):
                 trade = self.safe_dict(allTrades, i, {})
                 parsed = self.parse_ws_trade(trade)
                 stored.append(parsed)
-                symbol = parsed['symbol']
-                symbols[symbol] = True
+                symbol = self.safe_string(parsed, 'symbol')
+                if symbol is not None:
+                    symbols[symbol] = True
             name = 'myTrades'
             client.resolve(self.myTrades, name)
             keys = list(symbols.keys())

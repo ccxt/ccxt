@@ -2072,22 +2072,21 @@ class binance(ccxt.async_support.binance):
         # option lookup would consume callerMethodName, so it is resolved once for both lookups below
         methodName, paramsMethodName = self.handle_param_string(params, 'callerMethodName', 'watchTickers')
         stock, paramsStock = self.handle_option_bool_and_params(paramsMethodName, methodName, 'stock', False)
-        symbolsNormalized = symbols
         if stock:
             if symbols is None:
                 raise ArgumentsRequired(self.id + ' watchTickers() with stock stream requires symbols')
-            symbolsNormalized = self.market_symbols(symbols, None, False, False, True)
+            stockSymbols = self.market_symbols(symbols, None, False, False, True)
             stockResult = await self.watch_stock_market_stream(['price'], ['stock:price'], paramsStock)
             if self.newUpdates:
                 return stockResult
-            return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
+            return self.filter_by_array(self.tickers, 'symbol', stockSymbols)
         channelName, paramsName = self.handle_option_string_and_params(paramsStock, methodName, 'name', 'miniTicker')
         if channelName == 'bookTicker':
             raise BadRequest(self.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead')
-        newTickers = await self.watch_multi_ticker_helper('watchTickers', channelName, symbolsNormalized, paramsName)
+        newTickers = await self.watch_multi_ticker_helper('watchTickers', channelName, symbols, paramsName)
         if self.newUpdates:
             return newTickers
-        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
+        return self.filter_by_array(self.tickers, 'symbol', symbols)
 
     async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
@@ -5205,7 +5204,7 @@ class binance(ccxt.async_support.binance):
                                 orderFee = self.extend({}, fees[i])
                                 if insertNewFeeCurrency and self.safe_string(orderFee, 'currency') == self.safe_string(tradeFee, 'currency'):
                                     feeCost = self.sum(tradeFee['cost'], orderFee['cost'])
-                                    feeCostString = self.currency_to_precision(tradeFee['currency'], feeCost)
+                                    feeCostString = self.currency_to_precision(self.safe_string(tradeFee, 'currency'), feeCost)
                                     if feeCostString is None:
                                         feeCostString = '0'
                                     orderFee['cost'] = float(feeCostString)
@@ -5217,7 +5216,7 @@ class binance(ccxt.async_support.binance):
                         elif fee is not None:
                             if self.safe_string(fee, 'currency') == self.safe_string(tradeFee, 'currency'):
                                 feeCost = self.sum(fee['cost'], tradeFee['cost'])
-                                feeCostString = self.currency_to_precision(tradeFee['currency'], feeCost)
+                                feeCostString = self.currency_to_precision(self.safe_string(tradeFee, 'currency'), feeCost)
                                 if feeCostString is None:
                                     feeCostString = '0'
                                 newFee = self.extend({}, fee)

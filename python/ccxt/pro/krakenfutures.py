@@ -127,13 +127,12 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         marketIds = []
         feed = self.safe_string(subscribe, 'feed', '')
         messageHashSuffix = ''
-        symbolsValue = symbols
-        for i in range(0, len(symbolsValue)):
-            symbol = symbolsValue[i]
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
             marketIds.append(self.market_id(symbol))
-        length = len(symbolsValue)
+        length = len(symbols)
         if length == 1:
-            market = self.market(symbolsValue[0])
+            market = self.market(symbols[0])
             marketSymbol = self.safe_string(market, 'symbol', '')
             messageHashSuffix = ':' + marketSymbol
         messageHash = feed + messageHashSuffix

@@ -2510,19 +2510,21 @@ class interactivebrokers(Exchange, ImplicitAPI):
         return response
 
     def ibkr_snapshot_ready(self, response: list, fieldIds: list[str]) -> bool:
-        numItems = len(response)
-        if numItems == 0:
-            return False
         numFields = len(fieldIds)
-        for i in range(0, numItems):
-            found = False
-            for j in range(0, numFields):
-                if self.safe_string(response[i], fieldIds[j]) is not None:
-                    found = True
-                    break
-            if not found:
+        if isinstance(response, list):
+            numItems = len(response)
+            if numItems == 0:
                 return False
-        return True
+            for i in range(0, numItems):
+                found = False
+                for j in range(0, numFields):
+                    if self.safe_string(response[i], fieldIds[j]) is not None:
+                        found = True
+                        break
+                if not found:
+                    return False
+            return True
+        return False
 
     def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """

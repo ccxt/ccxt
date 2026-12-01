@@ -563,8 +563,9 @@ class bit2me(Exchange, ImplicitAPI):
             # an operation that is not listed for an asset is not available for it
             actions = self.safe_list(assetSettings, 'actions', [])
             currency = self.parse_currency(self.extend(asset, {'actions': actions}))
-            code = currency['code']
-            result[code] = currency
+            code = self.safe_string(currency, 'code')
+            if code is not None:
+                result[code] = currency
         return result
 
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:

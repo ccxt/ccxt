@@ -395,7 +395,7 @@ class PredictionExchange(BaseExchange):
         if not self.has_outcome(outcomeIdOrSymbol) and (outcomeObj is not None):
             return self.safe_string(outcomeObj, 'outcome')
         outcomeObjValue = self.safe_outcome(outcomeIdOrSymbol)
-        return outcomeObjValue['outcome']
+        return self.safe_string(outcomeObjValue, 'outcome')
 
     def shorten_slug(self, slug: Str):
         replacements = {

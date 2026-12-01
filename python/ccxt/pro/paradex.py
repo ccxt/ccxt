@@ -175,7 +175,7 @@ class paradex(ccxt.async_support.paradex):
             pendingLength = len(pending)
             if pendingLength < 2:
                 break
-            channel = channels[pending[0]]
+            channel = self.first_unsubscribed_channel(url, channels)
             pendingRequest = self.subscribe_request(channel)
             await self.send_request(url, self.deep_extend(pendingRequest, params), channel)
         # the last one goes with the watch, so that an update sent right after it is not missed
@@ -191,6 +191,20 @@ class paradex(ccxt.async_support.paradex):
             'messageHashes': [messageHashes[index]],
         }
         return await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), [channels[index]], subscription)
+
+    def first_unsubscribed_channel(self, url: str, channels: list[str]) -> str:
+        """
+ @ignore
+        the first of the channels the client is not subscribed to
+        :param str url: the websocket url
+        :param str[] channels: the channels to look up
+        :returns str: the channel, an empty string when the client is subscribed to all of them
+        """
+        client = self.client(url)
+        for i in range(0, len(channels)):
+            if not (channels[i] in client.subscriptions):
+                return channels[i]
+        return ''
 
     def unsubscribed_channels(self, url: str, channels: list[str]) -> list[float]:
         client = self.client(url)
@@ -235,8 +249,9 @@ class paradex(ccxt.async_support.paradex):
         :returns boolean: True once every channel is unsubscribed
         """
         for i in range(0, len(channels)):
+            channel = channels[i]
             try:
-                await self.unsubscribe_channel_at(url, topic, channels, subMessageHashes, symbols, i, params)
+                await self.unsubscribe_channel_at(url, topic, channel, subMessageHashes, symbols, i, params)
             except Exception as e:
                 # a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
                 await self.unsubscribe_channels_from(url, topic, channels, subMessageHashes, symbols, i + 1, params)
@@ -259,26 +274,26 @@ class paradex(ccxt.async_support.paradex):
         refused = 0
         for i in range(0, len(channels)):
             if i >= start:
+                channel = channels[i]
                 try:
-                    await self.unsubscribe_channel_at(url, topic, channels, subMessageHashes, symbols, i, params)
+                    await self.unsubscribe_channel_at(url, topic, channel, subMessageHashes, symbols, i, params)
                 except Exception as e:
                     refused = refused + 1
         return refused
 
-    async def unsubscribe_channel_at(self, url: str, topic: str, channels: list[str], subMessageHashes: list[str], symbols: list[str], index: int, params: dict = {}) -> object:
+    async def unsubscribe_channel_at(self, url: str, topic: str, channel: str, subMessageHashes: list[str], symbols: list[str], index: int, params: dict = {}) -> object:
         """
  @ignore
         unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
         :param str url: the websocket url
         :param str topic: the cache the reply clears, see cleanCache
-        :param str[] channels: the channels of the list
+        :param str channel: the channel to unsubscribe from
         :param str[] subMessageHashes: the message hash the watchers of each channel wait on
         :param str[] symbols: the unified symbol of each channel, empty for an all-markets channel
         :param int index: the index of the channel to unsubscribe from
         :param dict [params]: extra parameters merged into the unsubscribe request
         :returns boolean: True once unsubscribed
         """
-        channel = channels[index]
         symbol = self.safe_string(symbols, index)
         hashes = [subMessageHashes[index]]
         channelSymbols = []

@@ -811,7 +811,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             parsed['timeInForce'] = timeInForce
         if (self.safe_number(parsed, 'price') is None) and (price is not None):
             parsed['price'] = price
-        if (self.safe_number(parsed, 'amount') is None) and (amount is not None):
+        if self.safe_number(parsed, 'amount') is None:
             parsed['amount'] = amount
         if self.safe_string(parsed, 'status') is None:
             parsed['status'] = 'open'
@@ -2529,8 +2529,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         else:
             chartsDict = self.safe_dict(selectedOutcome, 'price_charts', {})
             chart = self.safe_dict(chartsDict, bucketKey)
-        pointsList = self.safe_list(chart, 'prices', self.safe_list(chart, 'data', chart))
-        points = pointsList if (pointsList is not None) else []
+        points = self.safe_list(chart, 'prices', self.safe_list(chart, 'data', []))
         pointsLength = len(points)
         if pointsLength == 0:
             priceCharts = self.safe_dict(response, 'price_charts', {})

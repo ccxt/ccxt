@@ -453,9 +453,9 @@ class bittrade(Exchange, ImplicitAPI):
         #  however if you define symbols = [ 'ETH/BTC', 'LTC/BTC' ] in args it will only load those
         if self.markets is None:
             self.load_markets()
-        symbolsResolved = symbols
+        symbolsResolved = self.market_symbols(symbols)
         if symbolsResolved is None:
-            symbolsResolved = self.symbols
+            symbolsResolved = self.market_symbols(self.symbols)
         if symbolsResolved is None:
             raise ExchangeError(self.id + ' markets not loaded')
         result = {}

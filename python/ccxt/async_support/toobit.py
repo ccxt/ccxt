@@ -2887,7 +2887,7 @@ class toobit(Exchange, ImplicitAPI):
         request = {
             'coin': currency['id'],
             'address': address,
-            'quantity': self.currency_to_precision(currency['code'], amount),
+            'quantity': self.currency_to_precision(self.safe_string(currency, 'code'), amount),
             'chainType': self.network_code_to_id(networkCode, code),
             'clientOrderId': self.milliseconds(),
         }

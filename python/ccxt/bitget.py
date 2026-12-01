@@ -3991,10 +3991,9 @@ class bitget(Exchange, ImplicitAPI):
         else:
             request['productType'] = productType
             response = self.publicMixGetV2MixMarketTickers(self.extend(request, paramsUTA))
-        symbolsResolved = symbols
+        symbolsResolved = []
         if isStock and (symbols is None):
             # for returning only tokenized stock symbols
-            symbolsResolved = []
             allSymbols = self.symbols
             for i in range(0, len(allSymbols)):
                 symbol = allSymbols[i]
@@ -4121,7 +4120,9 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_tickers(data, symbolsResolved)
+        if isStock and (symbols is None):
+            return self.parse_tickers(data, symbolsResolved)
+        return self.parse_tickers(data, symbols)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #

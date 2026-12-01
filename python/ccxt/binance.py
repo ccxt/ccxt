@@ -10180,7 +10180,7 @@ class binance(Exchange, ImplicitAPI):
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
             request['network'] = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
-        request['amount'] = self.currency_to_precision(currency['code'], amount, networkCode)
+        request['amount'] = self.currency_to_precision(self.safe_string(currency, 'code'), amount, networkCode)
         response = self.sapiPostCapitalWithdrawApply(self.extend(request, paramsNetworkCode))
         #     { id: '9a67628b16ba4988ae20d329333f16bc' }
         return self.parse_transaction(response, currency)

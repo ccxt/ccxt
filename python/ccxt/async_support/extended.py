@@ -2269,13 +2269,12 @@ class extended(Exchange, ImplicitAPI):
         :returns Position[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         await self.load_markets()
-        symbolsList = symbols
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchPositionsHistory', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_cursor('fetchPositionsHistory', symbolsList, since, limit, paramsPaginate, 'cursor', 'cursor', None, 10000)
+            return await self.fetch_paginated_call_cursor('fetchPositionsHistory', symbols, since, limit, paramsPaginate, 'cursor', 'cursor', None, 10000)
         request = {}
-        if symbolsList is not None:
-            marketIds = self.market_ids(symbolsList)
+        if symbols is not None:
+            marketIds = self.market_ids(symbols)
             request['market'] = marketIds
         response = await self.v1PrivateGetUserPositionsHistory(self.extend(request, paramsPaginate))
         #
@@ -2314,7 +2313,7 @@ class extended(Exchange, ImplicitAPI):
             if (cursor is not None) and (i == dataLength - 1):
                 entry = self.extend(entry, {'cursor': cursor})
             result.append(entry)
-        positions = self.parse_positions(result, symbolsList)
+        positions = self.parse_positions(result, symbols)
         return self.filter_by_since_limit(positions, since, limit, 'timestamp')
 
     def parse_position(self, position: dict, market: Market = None) -> Position:

@@ -342,7 +342,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         outcomeLabels = [outcomeOneName, outcomeTwoName]
         outcomes = []
         for oi in range(0, len(outcomeLabels)):
-            label = outcomeLabels[oi]
+            label = self.safe_string(outcomeLabels, oi)
             outcomeHandle = self.slug_to_outcome_symbol(eventSlug, marketSlug, label)
             outcomeSuffix = ''
             if oi > 0:
@@ -537,8 +537,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
             if query == '':
                 continue
             for fi in range(0, len(fields)):
-                field = fields[fi]
-                if field is None:
+                field = self.safe_string(fields, fi, '')
+                if field == '':
                     continue
                 fieldLower = field.lower()
                 if (query.find(fieldLower) >= 0) or (fieldLower.find(query) >= 0):
@@ -1728,18 +1728,19 @@ class sxbet(PredictionExchange, ImplicitAPI):
         """
         if outcomes is None:
             raise ArgumentsRequired(self.id + ' fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list')
-        outcomesList = [] if (outcomes is None) else outcomes
-        outcomesLength = len(outcomesList)
+        outcomesList = []
+        outcomesLength = len(outcomes)
         hashesOrder = []
         seenHashes = {}
         for i in range(0, outcomesLength):
-            outcomeItem = self.safe_string(outcomesList, i, '')
+            outcomeItem = self.safe_string(outcomes, i, '')
             await self.load_outcome(outcomeItem)
             outcomeObj = self.outcome(outcomeItem)
             marketHash = self.safe_string(outcomeObj['info'], 'marketHash', '')
             if self.safe_bool(seenHashes, marketHash) is None:
                 seenHashes[marketHash] = True
                 hashesOrder.append(marketHash)
+            outcomesList.append(outcomeItem)
         # both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         # the batched route is apiKey-authenticated, so fall back to the public per-market
         # snapshots when the instance carries no credentials

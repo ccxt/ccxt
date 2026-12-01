@@ -1669,7 +1669,6 @@ class kucoin(ccxt.async_support.kucoin):
         orderbook['timestamp'] = timestamp
         orderbook['datetime'] = self.iso8601(timestamp)
         change = self.safe_string(delta, 'change')
-        changes = self.safe_dict(delta, 'changes', delta)
         storedBids = orderbook['bids']
         storedAsks = orderbook['asks']
         if change is not None:
@@ -1686,14 +1685,9 @@ class kucoin(ccxt.async_support.kucoin):
                 storedBids.storeArray(value)
             else:
                 storedAsks.storeArray(value)
-        elif changes is not None:
-            bids = self.safe_list(changes, 'bids', [])
-            asks = self.safe_list(changes, 'asks', [])
-            self.handle_bid_asks(storedBids, bids)
-            self.handle_bid_asks(storedAsks, asks)
         else:
-            bids = self.safe_list_2(delta, 'bids', 'b', [])
-            asks = self.safe_list_2(delta, 'asks', 'a', [])
+            bids = self.safe_list(self.safe_dict(delta, 'changes', delta), 'bids', [])
+            asks = self.safe_list(self.safe_dict(delta, 'changes', delta), 'asks', [])
             self.handle_bid_asks(storedBids, bids)
             self.handle_bid_asks(storedAsks, asks)
 

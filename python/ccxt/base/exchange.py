@@ -4321,15 +4321,15 @@ class BaseExchange(object):
             result = self.extend(cleanStructure, market)
             # set undefined swap/future/etc
             if self.safe_bool(result, 'spot', False):
-                if result['contract'] is None:
+                if self.safe_bool(result, 'contract') is None:
                     result['contract'] = False
-                if result['swap'] is None:
+                if self.safe_bool(result, 'swap') is None:
                     result['swap'] = False
-                if result['future'] is None:
+                if self.safe_bool(result, 'future') is None:
                     result['future'] = False
-                if result['option'] is None:
+                if self.safe_bool(result, 'option') is None:
                     result['option'] = False
-                if result['index'] is None:
+                if self.safe_bool(result, 'index') is None:
                     result['index'] = False
             return result
         return self.extend(cleanStructure)
@@ -4875,42 +4875,35 @@ class BaseExchange(object):
         return None
 
     def parsed_fee_and_fees(self, container: object):
+        parsedFees = []
         fee = self.safe_dict(container, 'fee')
-        fees = self.safe_list(container, 'fees')
         feeDefined = fee is not None
-        feesDefined = fees is not None
+        feesDefined = self.safe_list(container, 'fees') is not None
         # parsing only if at least one of them is defined
-        shouldParseFees = (feeDefined or feesDefined)
-        if shouldParseFees:
+        if feeDefined or feesDefined:
+            feeList = []
             if feeDefined:
                 fee = self.parse_fee_numeric(fee)
-            if not feesDefined:
-                # just set it directly, no further processing needed.
-                fees = [fee]
-            # 'fees' were set, so reparse them
-            reducedFees = fees
+                feeList.append(fee)
+            # when 'fees' are not set, the single fee is the list, otherwise reparse them
+            rawFees = self.array_concat(self.safe_list(container, 'fees', feeList), [])
+            reducedFees = rawFees
             if self.reduceFees:
-                reducedFees = self.reduce_fees_by_currency(fees)
-            if reducedFees is None:
-                reducedFees = []
+                reducedFees = self.reduce_fees_by_currency(rawFees)
             reducedLength = len(reducedFees)
-            parsedFees = []
-            for i in range(0, reducedLength):
+            for i in range(0, len(reducedFees)):
                 parsedFees.append(self.parse_fee_numeric(reducedFees[i]))
-            fees = parsedFees
-            if reducedLength == 1:
-                fee = self.parse_fee_numeric(reducedFees[0])
-            elif reducedLength == 0:
+                if reducedLength == 1:
+                    fee = self.parse_fee_numeric(reducedFees[i])
+            if reducedLength == 0:
                 fee = None
-        # in case `fee & fees` are undefined, set `fees` as empty array
+        # in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if fee is None:
             fee = {
                 'cost': None,
                 'currency': None,
             }
-        if fees is None:
-            fees = []
-        return [fee, fees]
+        return [self.extend({}, fee), parsedFees]
 
     def parse_fee_numeric(self, fee: object):
         result = self.extend({}, fee)
@@ -5435,7 +5428,7 @@ class BaseExchange(object):
         for i in range(0, len(aliasKeys)):
             alias = aliasKeys[i]
             if (self.safe_string(aliases, alias) == unifiedCode) and (alias in networkIdsByCodes):
-                return networkIdsByCodes[alias]
+                return self.safe_string(networkIdsByCodes, alias)
         # fall back to scanning loaded currencies
         if currencyCode is not None:
             currencies = [self.safe_dict(self.currencies, currencyCode)]
@@ -7002,7 +6995,7 @@ class BaseExchange(object):
 
     def safe_currency_code(self, currencyId: Str, currency: Currency = None):
         currencyResolved = self.safe_currency(currencyId, currency)
-        return currencyResolved['code']
+        return self.safe_string(currencyResolved, 'code')
 
     def filter_by_symbol_since_limit(self, array: list[object] | None, symbol: Str = None, since: Int = None, limit: Int = None, tail=False):
         return self.filter_by_value_since_limit(array, 'symbol', symbol, since, limit, 'timestamp', tail)
@@ -7470,32 +7463,25 @@ class BaseExchange(object):
         :returns dict: objects with withdraw and deposit fees, indexed by currency codes
         """
         depositWithdrawFees = {}
-        isArray = isinstance(response, list)
-        dictResponse = {}
-        numEntries = 0
-        if isArray:
-            responseLength = len(response)
-            numEntries = responseLength
-        else:
-            dictResponse = self.extend({}, response)
-        keys = list(dictResponse.keys())
-        if not isArray:
-            keysLength = len(keys)
-            numEntries = keysLength
-        for i in range(0, numEntries):
-            dictionary = None
-            currencyId = None
-            if isArray:
+        if isinstance(response, list):
+            for i in range(0, len(response)):
                 dictionary = response[i]
+                currencyId = None
                 if currencyIdKey is not None:
                     currencyId = self.safe_string(dictionary, currencyIdKey)
-            else:
-                currencyId = keys[i]
-                dictionary = dictResponse[currencyId]
+                currency = self.safe_currency(currencyId)
+                code = self.safe_string(currency, 'code')
+                if (codes is None) or (self.in_array(code, codes)):
+                    depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(dictionary, currency)
+            return depositWithdrawFees
+        dictResponse = self.extend({}, response)
+        keys = list(dictResponse.keys())
+        for i in range(0, len(keys)):
+            currencyId = keys[i]
             currency = self.safe_currency(currencyId)
             code = self.safe_string(currency, 'code')
             if (codes is None) or (self.in_array(code, codes)):
-                depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(dictionary, currency)
+                depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(dictResponse[currencyId], currency)
         return depositWithdrawFees
 
     def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None):
@@ -8070,15 +8056,13 @@ class BaseExchange(object):
         currency = self.safe_currency(code)
         if currency is None:
             raise ExchangeError(self.id + ' parseConversions() could not resolve currency')
-        currencyCode = currency['code']
+        currencyCode = self.safe_string(currency, 'code')
         fromConversion = self.filter_by(sorted, 'fromCurrency', currencyCode)
         toConversion = self.filter_by(sorted, 'toCurrency', currencyCode)
         both = self.array_concat(fromConversion, toConversion)
         return self.filter_by_since_limit(both, since, limit)
 
     def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None):
-        if conversion is None:
-            raise NotSupported(self.id + ' parseConversion () is not supported yet')
         raise NotSupported(self.id + ' parseConversion () is not supported yet')
 
     def convert_expire_date(self, date: Str):

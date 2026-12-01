@@ -5726,7 +5726,7 @@ class bingx(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' setMargin() requires a positionSide parameter for Coin-M markets')
         amountString = None
         if market['inverse'] is True:
-            amountString = self.currency_to_precision(market['settle'], amount)
+            amountString = self.currency_to_precision(self.safe_string(market, 'settle'), amount)
         else:
             amountString = self.amount_to_precision(precisionSymbol, amount)
         request = {

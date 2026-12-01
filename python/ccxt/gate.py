@@ -1762,7 +1762,7 @@ class gate(Exchange, ImplicitAPI):
         result = []
         underlyings = self.fetch_option_underlyings()
         for i in range(0, len(underlyings)):
-            underlying = underlyings[i]
+            underlying = self.safe_string(underlyings, i, '')
             query = self.extend({}, params)
             query['underlying'] = underlying
             response = self.publicOptionsGetContracts(query)

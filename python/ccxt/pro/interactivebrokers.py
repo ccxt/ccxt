@@ -658,27 +658,25 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             duration = self.parse_timeframe(timeframe) * 1000
             candleTimestamp = self.parse_to_int(timestamp / duration) * duration
             length = len(stored)
-            candle = None
             if length > 0:
-                lastCandle = stored[length - 1]
-                lastTimestamp = self.safe_integer(lastCandle, 0, 0)
-                if lastTimestamp == candleTimestamp:
-                    candle = lastCandle
-                elif lastTimestamp > candleTimestamp:
+                candle = stored[length - 1]
+                lastTimestamp = self.safe_integer(candle, 0, 0)
+                if lastTimestamp > candleTimestamp:
                     continue
-            if candle is None:
-                stored.append([candleTimestamp, price, price, price, price, size])
-            else:
-                high = price
-                prevHigh = self.safe_number(candle, 2)
-                if (prevHigh is not None) and (price is not None) and (prevHigh > price):
-                    high = prevHigh
-                low = price
-                prevLow = self.safe_number(candle, 3)
-                if (prevLow is not None) and (price is not None) and (price > prevLow):
-                    low = prevLow
-                volume = self.sum(self.safe_number(candle, 5), size)
-                stored.append([candleTimestamp, self.safe_number(candle, 1), high, low, price, volume])
+                if lastTimestamp == candleTimestamp:
+                    high = price
+                    prevHigh = self.safe_number(candle, 2)
+                    if (prevHigh is not None) and (price is not None) and (prevHigh > price):
+                        high = prevHigh
+                    low = price
+                    prevLow = self.safe_number(candle, 3)
+                    if (prevLow is not None) and (price is not None) and (price > prevLow):
+                        low = prevLow
+                    volume = self.sum(self.safe_number(candle, 5), size)
+                    stored.append([candleTimestamp, self.safe_number(candle, 1), high, low, price, volume])
+                    client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe)
+                    continue
+            stored.append([candleTimestamp, price, price, price, price, size])
             client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:

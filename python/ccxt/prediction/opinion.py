@@ -1365,13 +1365,12 @@ class opinion(PredictionExchange, ImplicitAPI):
             return self.parse_prediction_positions(positions)
         parsed = self.parse_prediction_positions(positions)
         wantedTokenIds = {}
-        # copy to a plain list so the strict null checks see one shape
-        outcomesList = [] if (outcomes is None) else outcomes
-        for i in range(0, len(outcomesList)):
-            outcomeObj = self.outcome(outcomesList[i])
-            tokenId = self.safe_string(outcomeObj, 'outcomeId')
-            if tokenId is not None:
-                wantedTokenIds[tokenId] = True
+        if outcomes is not None:
+            for i in range(0, len(outcomes)):
+                outcomeObj = self.outcome(outcomes[i])
+                tokenId = self.safe_string(outcomeObj, 'outcomeId')
+                if tokenId is not None:
+                    wantedTokenIds[tokenId] = True
         filtered = []
         for i in range(0, len(parsed)):
             position = parsed[i]
