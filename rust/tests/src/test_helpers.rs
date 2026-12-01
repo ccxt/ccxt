@@ -776,8 +776,11 @@ pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
 pub trait TestAddTarget { fn add_element(&mut self, key: &Value, val: Value); }
 impl TestAddTarget for Value {
     fn add_element(&mut self, key: &Value, val: Value) {
+        if matches!(self, Value::Dict(_)) && matches!(key, Value::Str(_)) {
+            ccxt::set_value(self, key, val);
+            return;
+        }
         match (self, key) {
-            (Value::Dict(_), Value::Str(_)) => ccxt::set_value(self, key, val),
             (Value::Dict(m), other) => { std::sync::Arc::make_mut(m).insert(ccxt::runtime::stringify_param(other), val); }
             (Value::Arr(a), Value::Int(i)) => { let idx = *i as usize; let a = std::sync::Arc::make_mut(a); while a.len() <= idx { a.push(Value::Null); } a[idx] = val; }
             _ => {}
