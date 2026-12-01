@@ -50,6 +50,7 @@ public final class MarketInterface extends TypedMap {
     public Long created;
     public String baseName;
     public String id2;
+    public String product;
     public Long instIdCode;
     public Map<String, Object> tiers;
     public List<PredictionOutcome> outcomes;
@@ -110,6 +111,7 @@ public final class MarketInterface extends TypedMap {
         this.created = TypeHelper.safeInteger(data, "created");
         this.baseName = TypeHelper.safeString(data, "baseName");
         this.id2 = TypeHelper.safeString(data, "id2");
+        this.product = TypeHelper.safeString(data, "product");
         this.instIdCode = TypeHelper.safeInteger(data, "instIdCode");
         Object tiersRaw = TypeHelper.safeValue(data, "tiers");
         this.tiers = tiersRaw instanceof Map ? (Map<String, Object>) tiersRaw : null;
