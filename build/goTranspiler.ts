@@ -1714,24 +1714,22 @@ function goChan3PromiseAllPass (content: string, table: Map<string, string>): st
         const types = new Set<string> ();
         const local: Edit[] = [];
         const args: string[] = [];
-        // `EndpointRaw(this.E(..))` re-boxes a typed stub for PromiseAll: the typed variant takes the channel itself
-        const unwrap = (t: string) => { const w = /^(?:ccxt\.)?EndpointRaw\(([\s\S]*)\)$/.exec (t); return ((w !== null) && (goChanClose (t, t.indexOf ('(')) === t.length)) ? w[1] : t; };
         let ok = elems.length > 0;
         for (const e of elems) {
             const text = masked.substring (e.start, e.end).trim ();
-            let call = unwrap (text);
+            let call = text;
             const id = /^\w+$/.exec (text);
             if (id !== null) {
                 const decl = new RegExp ('\\n(\\t+)var ' + text + ' any = ([^\\n]*)\\n', 'g');
                 const d = [ ...fn.matchAll (decl) ];
                 const uses = fn.match (new RegExp ('(?<![\\w.])' + text + '(?!\\w)', 'g')) || [];
                 if ((d.length !== 1) || (uses.length !== 2)) { ok = false; break; }
-                call = unwrap (d[0][2]);
+                call = d[0][2];
                 const at = fs0 + (d[0].index as number) + 1;
-                local.push ({ 'start': at, 'end': at + d[0][0].length - 2, 'text': d[0][1] + text + ' := ' + content.substring (at + d[0][0].length - 2 - d[0][2].length, at + d[0][0].length - 2).replace (/^(?:ccxt\.)?EndpointRaw\(([\s\S]*)\)$/, '$1') });
+                local.push ({ 'start': at, 'end': at + d[0][0].length - 2, 'text': d[0][1] + text + ' := ' + content.substring (at + d[0][0].length - 2 - d[0][2].length, at + d[0][0].length - 2) });
                 args.push (text);
             } else {
-                args.push (content.substring (e.start, e.end).trim ().replace (/^(?:ccxt\.)?EndpointRaw\(([\s\S]*)\)$/, '$1'));
+                args.push (content.substring (e.start, e.end).trim ());
             }
             const c = /^this\.(\w+)\(/.exec (call);
             if ((c === null) || (goChanClose (call, call.indexOf ('(')) !== call.length)) { ok = false; break; }
@@ -1814,7 +1812,7 @@ function goChan3PromiseAllTypedSlot (masked: string, start: number, end: number,
 }
 
 // ===== h28-H28-G18: promiseAll of a task list built only by `append` of one-T endpoint stubs =====
-// `var P []any = []any{}` + `P = append(P, [EndpointRaw(]this.Stub(..)[)])` lines (no closure in between) and a result
+// `var P []any = []any{}` + `P = append(P, this.Stub(..))` lines (no closure in between) and a result
 // read only as `len(V)` or `SafeMapTyped|SafeListTyped(V, i)` inside `for i := 0; i < len(V); i++` -> typed channels
 
 // true when `at` lies inside `for i := 0; i < len(v); i++ {` and the body never writes i or v
@@ -1856,15 +1854,12 @@ function goChan3AppendList (content: string, masked: string, m: RegExpExecArray,
         // decl and receive share the indent, so an append at that indent between them runs unconditionally
         arity += ((a[1] === ind) && (decl[0][1] === ind)) ? 1 : 0;
         const argStart = open + 1 + P.length + 2;
-        const arg = content.substring (argStart, close - 1);
-        const w = /^(?:ccxt\.)?EndpointRaw\(([\s\S]*)\)$/.exec (arg);
-        const call = ((w !== null) && (goChanClose (arg, arg.indexOf ('(')) === arg.length)) ? w[1] : arg;
+        const call = content.substring (argStart, close - 1);
         const c = /^this\.(\w+)\(/.exec (call);
         if ((c === null) || (goChanClose (call, call.indexOf ('(')) !== call.length)) { return undefined; }
         const t = stubs.get (c[1]);
         if ((t === undefined) || !goChan3FoldsAbsent (t) || ((type !== undefined) && (type !== t))) { return undefined; }
         type = t;
-        if (call !== arg) { edits.push ({ 'start': argStart, 'end': close - 1, 'text': call }); }
     }
     if (type === undefined) { return undefined; }
     const r = m[2];
@@ -1948,7 +1943,7 @@ function goChan3H29G16SelfTest (): string[] {
     goChan3SetStubsForTest (new Map ([ [ 'PubGetA', 'map[string]any' ], [ 'PubGetB', 'map[string]any' ], [ 'PubGetL', '[]any' ] ]));
     const run = (src: string) => goChan3PromiseAllPass (src, new Map ());
     const fn = (apps: string, reads: string) => 'package ccxt\n\nfunc (this *Y) f(p any, c bool) any {\n\tvar ps []any = []any{}\n' + apps + '\n\tr := <-promiseAll(ps)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar v []any = ListTyped(r.Value)\n' + reads + '\treturn nil\n}\n';
-    const two = '\tps = append(ps, this.PubGetA(p))\n\tps = append(ps, EndpointRaw(this.PubGetB(p)))\n';
+    const two = '\tps = append(ps, this.PubGetA(p))\n\tps = append(ps, this.PubGetB(p))\n';
     const lit = run (fn (two, '\tvar x map[string]any = SafeMapTyped(v, 0)\n\tthis.Use(SafeMapTyped(v, 1))\n'));
     ok (lit.includes ('\tvar ps []<-chan EndpointResult[map[string]any]\n') && lit.includes ('\tps = append(ps, this.PubGetB(p))\n') && lit.includes ('PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](ps...)') && lit.includes ('\tvar v []map[string]any = r.Value\n') && lit.includes ('\tvar x map[string]any = v[0]\n\tthis.Use(v[1])\n'), 'arity-proven literal slots: ' + lit);
     ok (run (lit) === lit, 'idempotent');
@@ -2711,7 +2706,7 @@ function goChan3SelfTest (): string[] {
     ok (rawSend.includes ('\tch <- AsyncResult[map[string]any]{Value: r.Value}\n'), 'endpoint Raw send: ' + rawSend);
     ok (throws ('package ccxt\n' + core ('X', '\tr := <-this.PubGetL(a)\n\tch <- AsyncResult[any]{Value: r.Raw}\n\treturn nil\n')), 'endpoint Raw send of another T throws');
     // typed promiseAll
-    const pall = 'package ccxt\n\nfunc (this *Y) f(p any) any {\n\tvar a any = EndpointRaw(this.PubGetA(p))\n\tr := <-promiseAll([]any{a, this.PubGetA(p)})\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar v []any = ListTyped(r.Value)\n\tx := GetValue(v, 0)\n\treturn []any{x, GetValue(v, 1)}\n}\n';
+    const pall = 'package ccxt\n\nfunc (this *Y) f(p any) any {\n\tvar a any = this.PubGetA(p)\n\tr := <-promiseAll([]any{a, this.PubGetA(p)})\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar v []any = ListTyped(r.Value)\n\tx := GetValue(v, 0)\n\treturn []any{x, GetValue(v, 1)}\n}\n';
     const pt = run (pall);
     ok (pt.includes ('\ta := this.PubGetA(p)\n\tr := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](a, this.PubGetA(p))\n') && pt.includes ('\tvar v []map[string]any = r.Value\n\tvar x any = nil\n\tif v[0] != nil {\n\t\tx = v[0]\n\t}\n\tvar v1Box any = nil\n\tif v[1] != nil {\n\t\tv1Box = v[1]\n\t}\n\treturn []any{x, v1Box}'), 'typed promiseAll: ' + pt);
     ok (run (pt) === pt, 'typed promiseAll idempotent');
@@ -2728,12 +2723,12 @@ function goChan3SelfTest (): string[] {
     ok (run (appended) === appended, 'appended task list untouched');
     ok (run (plist.replace ('SafeMapTyped(v, 1)', 'GetValue(v, 1)')) === plist.replace ('SafeMapTyped(v, 1)', 'GetValue(v, 1)'), 'task list with a boxed read untouched');
     // h28-H28-G18: appended task list read in a len-bound loop
-    const alist = 'package ccxt\n\nfunc (this *Y) f(p any, n int) any {\n\tvar ps []any = []any{}\n\tfor j := 0; j < n; j++ {\n\t\tps = append(ps, EndpointRaw(this.PubGetA(p)))\n\t}\n\n\tr := <-promiseAll(ps)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar v []any = ListTyped(r.Value)\n\tfor i := 0; i < len(v); i++ {\n\t\tvar x map[string]any = SafeMapTyped(v, i)\n\t\tthis.Use(x)\n\t}\n\treturn nil\n}\n';
+    const alist = 'package ccxt\n\nfunc (this *Y) f(p any, n int) any {\n\tvar ps []any = []any{}\n\tfor j := 0; j < n; j++ {\n\t\tps = append(ps, this.PubGetA(p))\n\t}\n\n\tr := <-promiseAll(ps)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar v []any = ListTyped(r.Value)\n\tfor i := 0; i < len(v); i++ {\n\t\tvar x map[string]any = SafeMapTyped(v, i)\n\t\tthis.Use(x)\n\t}\n\treturn nil\n}\n';
     const al = run (alist);
     ok (al.includes ('\tvar ps []<-chan EndpointResult[map[string]any]\n') && al.includes ('\t\tps = append(ps, this.PubGetA(p))\n') && al.includes ('\tr := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](ps...)\n') && al.includes ('\tvar v []map[string]any = r.Value\n') && al.includes ('\t\tvar x map[string]any = v[i]\n'), 'appended task list: ' + al);
     ok (run (al) === al, 'appended task list idempotent');
     const aneg = (from: string, to: string, label: string) => { const src = alist.replace (from, to); ok (run (src) === src, label); };
-    aneg ('\t\tps = append(ps, EndpointRaw(this.PubGetA(p)))\n', '\t\tps = append(ps, EndpointRaw(this.PubGetA(p)))\n\t\tps = append(ps, EndpointRaw(this.PubGetL(p)))\n', 'appended task list of two types untouched');
+    aneg ('\t\tps = append(ps, this.PubGetA(p))\n', '\t\tps = append(ps, this.PubGetA(p))\n\t\tps = append(ps, this.PubGetL(p))\n', 'appended task list of two types untouched');
     ok (run (alist.replace ('SafeMapTyped(v, i)', 'SafeMapTyped(v, 0)')).includes ('\t\tvar x map[string]any\n\t\tif 0 < len(v) {\n\t\t\tx = v[0]\n\t\t}\n'), 'appended task list literal read is bounds-guarded');
     aneg ('\t\tthis.Use(x)\n', '\t\tthis.Use(x)\n\t\ti++\n', 'appended task list with a written index untouched');
     aneg ('SafeMapTyped(v, i)', 'SafeListTyped(v, i)', 'appended task list read as another type untouched');
@@ -14140,7 +14135,7 @@ function goNativeStringAddSelfTest (ok: SelfTestOk): void {
     ok (goNativeStringAdds ('package ccxt\n\nfunc (this *X) Json(o any) any {\n\treturn nil\n}\n\nfunc (this *X) f() any {\n\treturn Add("a", this.Json(1))\n}\n').indexOf ('Add("a", this.Json(1))') >= 0, 'overridden method keeps Add');
 }
 
-// ===== native strings.* for string helpers on proven operands; EndpointRaw into promiseAll =====
+// ===== native strings.* for string helpers on proven operands =====
 // A helper call whose operands are all proven (literal, or an identifier declared only as `var x string|int|int64|[]string`)
 // prints as the stdlib call the helper itself makes. Anything else keeps the helper. Base files without imports are skipped.
 function GO_CONTRIBUTING_HEADER () { return '// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code'; }  // functions, not consts: runMain runs before EOF consts init
@@ -14210,21 +14205,6 @@ function goNativeStringHelpersRewriteFunc (func: string, pkgs: Set<string>): str
     return goStringHelperCallsRewrite (func, pkgs, GO_STRING_HELPER_CALL_RX, (name, args, _out, masked) => goNativeStringHelperText (name, args, masked));
 }
 
-// EndpointRaw only adapts a typed endpoint channel for promiseAll, which receives such a channel
-// itself (exchange_helpers.go): dropped where the call is an element handed only to promiseAll
-function goOnlyPromiseAllHolder (masked: string, name: string): boolean {
-    for (const u of masked.matchAll (new RegExp ('(?<![\\w.])' + name + '\\b', 'g'))) {
-        const lineStart = masked.lastIndexOf ('\n', u.index) + 1;
-        const before = masked.substring (lineStart, u.index);
-        const after = masked.substring (u.index + name.length, masked.indexOf ('\n', u.index));
-        if (/^\s*(?:var )?$/.test (before) && /^(?: \[\]any| any)? = /.test (after)) { continue; } // declaration or plain write
-        if ((/^\s*_ = $/.test (before) || new RegExp ('^\\s*' + name + ' = append\\($').test (before)) || (/(?:ccxt\.)?[pP]romiseAll\($/.test (before) && after.startsWith (')'))) { continue; }
-        if (/(?:ccxt\.)?[pP]romiseAll\(\[\]any\{[\w, ]*$/.test (before)) { continue; }
-        return false;
-    }
-    return true;
-}
-
 // the innermost unclosed `[]any{` / `append(` / call paren before `at`, with the text preceding it
 function goPromiseAllOpener (masked: string, at: number): { index: number, prefix: string } | undefined {
     let depth = 0;
@@ -14236,27 +14216,6 @@ function goPromiseAllOpener (masked: string, at: number): { index: number, prefi
         }
     }
     return undefined;
-}
-
-function goDropEndpointRaw (func: string): string {
-    if (func.indexOf ('EndpointRaw(') < 0) { return func; }
-    const masked = goMaskGoCode (func);
-    const hits = [ ...masked.matchAll (/(?<![\w.])(ccxt\.)?EndpointRaw\(/g) ];
-    let out = func;
-    for (let h = hits.length - 1; h >= 0; h--) {
-        const m = hits[h];
-        const parsed = goSplitCallArgs (func, masked, m.index + m[0].length - 1);
-        if ((parsed === undefined) || (parsed.args.length !== 1)) { continue; }
-        let ok = false;
-        const opener = goPromiseAllOpener (masked, m.index);
-        const lineStart = masked.lastIndexOf ('\n', m.index) + 1;
-        const own = masked.substring (lineStart, m.index);
-        let holder;
-        if ((holder = /^\s*var (\w+) any = $/.exec (own)) !== null) { ok = goOnlyPromiseAllHolder (masked, holder[1]); } else if (opener === undefined) { ok = false; } else if (/(?:ccxt\.)?[pP]romiseAll\(\[\]any\{$/.test (opener.prefix)) { ok = true; } else if (((holder = /^\s*(?:var )?(\w+)(?: \[\]any)? = \[\]any\{$/.exec (opener.prefix)) !== null)
-            || (((holder = /^\s*(\w+) = append\((\w+), $/.exec (own)) !== null) && (holder[1] === holder[2]) && /append\($/.test (opener.prefix))) { ok = goOnlyPromiseAllHolder (masked, holder[1]); }
-        if (ok) { out = out.substring (0, m.index) + parsed.args[0] + out.substring (parsed.end + 1); }
-    }
-    return out;
 }
 
 // per-`func` string-helper rewrite of a contributing .go file, adding the stdlib imports it needs
@@ -14291,7 +14250,7 @@ function goStringHelperFilePass (filePath: string, content: string, guard: RegEx
     return out;
 }
 
-function goNativeStringHelpers (filePath: string, content: string): string { return goStringHelperFilePass (filePath, content, undefined, goDropEndpointRaw, goNativeStringHelpersRewriteFunc); }
+function goNativeStringHelpers (filePath: string, content: string): string { return goStringHelperFilePass (filePath, content, undefined, (part) => part, goNativeStringHelpersRewriteFunc); }
 
 // ===== Int64PtrTyped / Float64PtrTyped (rN.Value) of a typed numeric async receive =====
 // The same file declares the callee `<-chan AsyncResult[int64|*int64|float64|*float64]`, so the box round-trip is dropped.

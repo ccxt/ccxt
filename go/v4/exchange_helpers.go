@@ -1538,21 +1538,8 @@ func endpointValue[T any](raw any) T {
 	return out
 }
 
-// EndpointRaw adapts a typed endpoint channel to the boxed channel PromiseAll and any-typed holders expect.
-func EndpointRaw[T any](in <-chan EndpointResult[T]) <-chan AsyncResult[any] {
-	out := make(chan AsyncResult[any], 1)
-	go func() {
-		defer close(out)
-		if r, ok := <-in; ok {
-			out <- AsyncResult[any]{Value: r.Raw, Err: r.Err}
-		}
-	}()
-	return out
-}
-
-// EndpointTyped is EndpointRaw's inverse: a runtime-dispatched endpoint (no baked path, so it
-// cannot use Fetch2Result) still has a declared response shape, and the receiver reads it as
-// that shape instead of converting the box at every call site.
+// EndpointTyped adapts a runtime-dispatched endpoint channel (no baked path, so it cannot use
+// Fetch2Result) to its declared EndpointResult[T] response shape.
 func EndpointTyped[T any](in <-chan AsyncResult[any]) <-chan EndpointResult[T] {
 	out := make(chan EndpointResult[T], 1)
 	go func() {
