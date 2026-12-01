@@ -3545,12 +3545,13 @@ function rustTypedParseFamily (content: string, fam: 'order' | 'ticker' | 'posit
     | 'prediction_trade'
     | 'prediction_ticker'
     | 'prediction_open_interest'
+    | 'borrow_rate'
     | 'my_trade', p0: string | undefined = undefined, builder: string | undefined = undefined): string {
     const fn = 'parse_' + fam, Fn = 'parse' + fam.replace (/(?:^|_)(\w)/g, (_x, c: string) => c.toUpperCase ());
     if (!content.includes (fn)) return content;
     // `parseBalance (response)` and `parseAccount (account)` have no second argument; p0 names a base parameter that differs from the family
     const sub = p0 ?? fam;
-    const arg2 = (fam === 'balance' || fam === 'account' || fam === 'currency' || fam === 'market') ? '' : ', ' + (fam === 'transfer' || fam === 'transaction' || fam === 'deposit_address' || fam === 'ledger_entry' || fam === 'deposit_withdraw_fee' ? 'currency: Option<&crate::types::Currency>' : 'market: Option<&crate::types::Market>'), a2 = arg2.split (':')[0], pn = p0 ?? (fam === 'balance' ? 'response' : fam);
+    const arg2 = (fam === 'balance' || fam === 'account' || fam === 'currency' || fam === 'market') ? '' : ', ' + (fam === 'transfer' || fam === 'transaction' || fam === 'deposit_address' || fam === 'ledger_entry' || fam === 'deposit_withdraw_fee' || fam === 'borrow_rate' ? 'currency: Option<&crate::types::Currency>' : 'market: Option<&crate::types::Market>'), a2 = arg2.split (':')[0], pn = p0 ?? (fam === 'balance' ? 'response' : fam);
     const arg2Re = arg2.replace (/[()<>&]/g, '\\$&');
     // `parseCurrency` takes `&mut self` and builds through `safeCurrencyStructure`
     const me = fam === 'currency' ? '&mut self' : '&self';
@@ -4057,6 +4058,7 @@ function rustTypedParsePositionFamilies (content: string): string {
     content = rustTypedParseFamily (content, 'market');
     content = rustTypedParseFamily (content, 'liquidation');
     content = rustTypedParseFamily (content, 'my_trade', 'trade', 'safe_trade');
+    content = rustTypedParseFamily (content, 'borrow_rate', 'info');
     content = rustTypedParseLeverageTiers (content);
     content = rustBorrowedParseRows (content);
     // a venue method whose every return is a map: `Value::Dict(e)` -> `e`, a literal -> `Arc::new`, `extend` -> `extend_t`
@@ -7331,6 +7333,17 @@ const RUST_TYPED_DICT_PRODUCERS: Array<[string, 'dict' | 'opt' | 'built']> = [
     ['parse_funding_rate_row', 'built'], // bitfinex list-row parsers: one map return each
     ['parse_open_interest_row', 'built'],
     ['parse_liquidation_row', 'built'],
+    ['order_to_trade', 'built'],
+    ['parse_sxbet_v3_public_trade', 'built'],
+    ['parse_sxbet_v3_fill', 'built'],
+    ['parse_wallet_event_order', 'built'],
+    ['parse_wallet_event_trade', 'built'],
+    ['parse_currency_custom', 'built'],
+    ['parse_account_position', 'built'],
+    ['parse_position_risk', 'built'],
+    ['fetch_ticker_v1', 'opt'],
+    ['fetch_ticker_v2', 'opt'],
+    ['fetch_account', 'opt'],
 ];
 function rustTypedDictProducers (content: string): string {
     const parseOrder = '<Self as crate::exchange::DerivedExchange>::parse_order(', boxOrder = '.map_or(Value::Null, Value::Dict)';
@@ -7364,7 +7377,7 @@ function rustTypedDictProducers (content: string): string {
                 const local = body.match (/\n( *)let mut (\w+): Value = (<Self as crate::exchange::DerivedExchange>::parse_order\([^\n]*\))\.map_or\(Value::Null, Value::Dict\);\n\1if let Value::Dict\(__rda\) = &mut \2 \{ ([^\n]*) \}\n\1return \2;$/);
                 if (local && rets.length === 1) {
                     body = body.replace (local[0], '\n' + local[1] + 'let mut ' + local[2] + ': Option<crate::value::Dict> = ' + local[3] + ';\n' + local[1] + 'if let Some(__rda) = &mut ' + local[2] + ' { ' + local[4] + ' }\n' + local[1] + 'return ' + local[2] + ';');
-                } else if (rets.length > 0 && rets.every ((r) => r.trim ().startsWith ('return ' + parseOrder) && r.endsWith (boxOrder + ';'))) {
+                } else if (rets.length > 0 && rets.every ((r) => /^return <Self as crate::exchange::DerivedExchange>::parse_\w+\(/.test (r.trim ()) && r.endsWith (boxOrder + ';'))) {
                     body = body.split (boxOrder + ';\n').join (';\n').replace (new RegExp ('\\.map_or\\(Value::Null, Value::Dict\\);$'), ';');
                 } else throw new Error (fn + ': unproven return');
             }
@@ -7513,7 +7526,7 @@ function typeBaseTriggerTuple(input: string, fn: string): string {
 }
 // every `return` statement is a whole `Value::Dict(x);` / `Value::Map(m);` at statement start, the last one ends the body.
 function rustBuiltDictReturns (fn: string, body: string): string {
-    if (/\breturn\b/.test (body.replace (/^ *return\b/gm, ''))) throw new Error (fn + ': unproven return');
+    if (/\breturn\b/.test (body.replace (/^ *return\b/gm, '').replace (/; \/\/ [^\n]*$/gm, ';'))) throw new Error (fn + ': unproven return');
     const head = /^( *)return Value::(Dict|Map)\(/gm, parts: string[] = [];
     let at = 0, m: RegExpExecArray | null, lastEnd = -1, lastIndent = '';
     while ((m = head.exec (body)) !== null) {
