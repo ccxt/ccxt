@@ -262,7 +262,7 @@ pub async fn live_call(id: &str, method: &str, args: Vec<Value>) -> Value {
 /// the error. Mirrors Go's typed-interface dispatch through
 /// `ccxt.ICoreExchange`.
 pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
-    let id = match ccxt::get_value(ex, &Value::Str("id".into())) {
+    let id = match crate::test_helpers::get_value(ex, &Value::Str("id".into())) {
         Value::Str(s) => s.to_string(),
         _ => return Value::Null,
     };
@@ -302,7 +302,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
         } else {
             // REST replaces outright (the snapshot mirrors describe().options and
             // is reset per case).
-            let opts = ccxt::get_value(ex, &Value::Str("options".into()));
+            let opts = crate::test_helpers::get_value(ex, &Value::Str("options".into()));
             if matches!(opts, Value::Dict(_)) {
                 (entry.write_options)(entry.ptr.0, opts);
             }
@@ -327,7 +327,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
                 "password", "token", "login", "accountId",
                 "httpProxy", "httpsProxy", "socksProxy", "proxy",
                 "wsProxy", "wssProxy", "wsSocksProxy"] {
-        let v = ccxt::get_value(ex, &Value::Str(key.to_string().into()));
+        let v = crate::test_helpers::get_value(ex, &Value::Str(key.to_string().into()));
         if matches!(v, Value::Str(ref s) if !s.is_empty()) {
             (entry.write_field)(entry.ptr.0, key, v);
         }
@@ -357,11 +357,11 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
     // `setFetchResponse(exchange, response)` — push it to the Core so
     // `fetch_typed` returns it instead of hitting the (fake) network.
     // `Null` clears any leftover mock.
-    let mock = ccxt::get_value(ex, &Value::Str("__fetchResponse".into()));
+    let mock = crate::test_helpers::get_value(ex, &Value::Str("__fetchResponse".into()));
     (entry.write_mock)(entry.ptr.0, mock);
     // same contract for the url-keyed mock, so a method that calls several
     // endpoints gets the body matching each request's url
-    let mock_by_url = ccxt::get_value(ex, &Value::Str("__fetchResponseByUrl".into()));
+    let mock_by_url = crate::test_helpers::get_value(ex, &Value::Str("__fetchResponseByUrl".into()));
     (entry.write_mock_by_url)(entry.ptr.0, mock_by_url);
     // Clear the snapshot's mock so it doesn't leak into a subsequent
     // dispatch on the same exchange.

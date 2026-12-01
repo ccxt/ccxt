@@ -396,8 +396,8 @@ impl Value {
     #[cfg(feature = "engine")]
     fn snapshot_as_exchange(&self) -> crate::exchange::Exchange {
         let mut ex = crate::exchange::Exchange::new(None);
-        if let Value::Dict(m) = crate::runtime::get_value(self, &Value::Str("options".into())) { ex.options = m; }
-        if let Value::Dict(m) = crate::runtime::get_value(self, &Value::Str("currencies".into())) { ex.currencies = m; }
+        if let Value::Dict(m) = get_value_boxed(self, &Value::Str("options".into())) { ex.options = m; }
+        if let Value::Dict(m) = get_value_boxed(self, &Value::Str("currencies".into())) { ex.currencies = m; }
         ex
     }
 
@@ -795,7 +795,7 @@ pub trait KeyRead: Clone {
 }
 impl KeyRead for Value {
     fn key_read(&self, key: &str) -> Value { if let Value::Dict(m) = self { get_map_value_k(m, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { get_value(self, key) }
+    fn read(&self, key: &Value) -> Value { get_value_boxed(self, key) }
 }
 /// A lent reader container reads what it borrows: `&obj` on an `impl KeyRead` parameter needs no copy.
 impl<T: KeyRead> KeyRead for &T {
@@ -833,7 +833,7 @@ impl KeyRead for &Option<List> {
 /// A market reads its own map, as the boxed record did.
 impl KeyRead for &crate::types::Market {
     fn key_read(&self, key: &str) -> Value { <Value as KeyRead>::key_read(&self.raw, key) }
-    fn read(&self, key: &Value) -> Value { get_value(&self.raw, key) }
+    fn read(&self, key: &Value) -> Value { get_value_boxed(&self.raw, key) }
 }
 /// A borrowed optional row reads its map, as `Value::from(row)` did (Null when absent).
 impl KeyRead for Option<&Dict> {
@@ -843,12 +843,12 @@ impl KeyRead for Option<&Dict> {
 /// An optional market argument reads its own map (Null when absent).
 impl KeyRead for Option<&crate::types::Market> {
     fn key_read(&self, key: &str) -> Value { if let Some(m) = self { <Value as KeyRead>::key_read(&m.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value(&m.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value_boxed(&m.raw, key) } else { Value::Null } }
 }
 /// An optional market reads its own map, as the boxed local did (Null when empty).
 impl KeyRead for &Option<crate::types::Market> {
     fn key_read(&self, key: &str) -> Value { if let Some(m) = self { <Value as KeyRead>::key_read(&m.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value(&m.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value_boxed(&m.raw, key) } else { Value::Null } }
 }
 
 /// A lent optional market handed to a `Value` slot: its stored record (a shared handle, no copy).
@@ -859,17 +859,17 @@ impl From<Option<&crate::types::Market>> for Value {
 /// A typed currency reads its own map, as the boxed record did.
 impl KeyRead for &crate::types::Currency {
     fn key_read(&self, key: &str) -> Value { <Value as KeyRead>::key_read(&self.raw, key) }
-    fn read(&self, key: &Value) -> Value { get_value(&self.raw, key) }
+    fn read(&self, key: &Value) -> Value { get_value_boxed(&self.raw, key) }
 }
 /// An optional typed currency reads its own map (Null when empty).
 impl KeyRead for &Option<crate::types::Currency> {
     fn key_read(&self, key: &str) -> Value { if let Some(c) = self { <Value as KeyRead>::key_read(&c.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value(&c.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value_boxed(&c.raw, key) } else { Value::Null } }
 }
 /// An optional currency argument reads its own map (Null when absent).
 impl KeyRead for Option<&crate::types::Currency> {
     fn key_read(&self, key: &str) -> Value { if let Some(c) = self { <Value as KeyRead>::key_read(&c.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value(&c.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value_boxed(&c.raw, key) } else { Value::Null } }
 }
 
 /// A lent optional currency handed to a `Value` slot: its stored record (one shared-handle copy, as `get_arg` made).
@@ -1005,11 +1005,6 @@ pub fn get_map_value_k(m: &HashMap<String, Value>, key: &str) -> Value {
 
 /// Access a value in a map by string key, or array by integer key encoded as
 /// a `Value::Str` / `Value::Int`. Returns `Value::Null` on miss.
-/// ral-43c: the key is `impl ValueKey` (a boxed `&Value`, or a typed `&str` / `Option<&str>` boxed to the same key).
-pub fn get_value(obj: &Value, key: impl ValueKey) -> Value {
-    key.with_key(|key| get_value_boxed(obj, key))
-}
-
 fn get_value_boxed(obj: &Value, key: &Value) -> Value {
     match (obj, key) {
         (Value::Dict(m), _) => get_map_value(m, key),
@@ -1151,7 +1146,7 @@ pub fn set_value(obj: &mut Value, key: &Value, val: Value) {
 // ── safeXxx helpers (mirrors Exchange.ts safe helpers) ─────────────────────
 
 pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<String> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
+    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
     match v {
         Value::Str(s)  => Some(s.to_string()),
         Value::Int(n)  => Some(n.to_string()),
@@ -1164,7 +1159,7 @@ pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<Stri
 }
 
 pub fn safe_number(obj: &Value, key: &str, default: Option<f64>) -> Option<f64> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
+    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
     match v {
         Value::Float(f) => Some(f),
         Value::Int(n)   => Some(n as f64),
@@ -1174,7 +1169,7 @@ pub fn safe_number(obj: &Value, key: &str, default: Option<f64>) -> Option<f64> 
 }
 
 pub fn safe_integer(obj: &Value, key: &str, default: Option<i64>) -> Option<i64> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
+    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
     match v {
         Value::Int(n)   => Some(n),
         Value::Float(f) => Some(f as i64),
@@ -1184,7 +1179,7 @@ pub fn safe_integer(obj: &Value, key: &str, default: Option<i64>) -> Option<i64>
 }
 
 pub fn safe_bool(obj: &Value, key: &str, default: Option<bool>) -> Option<bool> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
+    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
     match v {
         Value::Bool(b)  => Some(b),
         Value::Int(n)   => Some(n != 0),
@@ -2493,8 +2488,8 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
         "CountedOrderBook" => "CountedOrderBookSide",
         _                  => "OrderBookSide",
     };
-    let bids_deltas = crate::get_value(snapshot, &Value::Str("bids".into()));
-    let asks_deltas = crate::get_value(snapshot, &Value::Str("asks".into()));
+    let bids_deltas = get_value_boxed(snapshot, &Value::Str("bids".into()));
+    let asks_deltas = get_value_boxed(snapshot, &Value::Str("asks".into()));
     if let Value::Dict(book_arc) = book {
         let book_m = Arc::make_mut(book_arc);
         let depth = match book_m.get("_depth") {
@@ -2544,7 +2539,7 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
     book_reseed_sides(book, &snapshot);
     let id = match book { Value::Dict(d) => book_id_of(d), _ => None };
     if let Some(id) = id {
-        let ts = match crate::get_value(&snapshot, &Value::Str("timestamp".into())) {
+        let ts = match get_value_boxed(&snapshot, &Value::Str("timestamp".into())) {
             Value::Int(n)   => Some(n),
             Value::Float(f) => Some(f as i64),
             _ => None,
@@ -2553,15 +2548,15 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
             .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)));
         book_meta_set(id, "timestamp", ts.map(Value::Int).unwrap_or(Value::Null));
         book_meta_set(id, "datetime",  dt.map(|s| Value::Str(s.into())).unwrap_or(Value::Null));
-        book_meta_set(id, "nonce",     crate::get_value(&snapshot, &Value::Str("nonce".into())));
-        book_meta_set(id, "symbol",    crate::get_value(&snapshot, &Value::Str("symbol".into())));
+        book_meta_set(id, "nonce",     get_value_boxed(&snapshot, &Value::Str("nonce".into())));
+        book_meta_set(id, "symbol",    get_value_boxed(&snapshot, &Value::Str("symbol".into())));
     }
 }
 
 pub(crate) fn book_update(book: &mut Value, snapshot: Value) {
     if book_kind(book).is_none() { return; }
     // Skip stale updates.
-    let new_nonce = match crate::get_value(&snapshot, &Value::Str("nonce".into())) {
+    let new_nonce = match get_value_boxed(&snapshot, &Value::Str("nonce".into())) {
         Value::Int(n) => Some(n), _ => None,
     };
     let cur_nonce = match book {
@@ -2697,7 +2692,7 @@ mod json_int_precision_tests {
         // 12345678901234567890 > i64::MAX but ≤ u64::MAX — must not round.
         let v: serde_json::Value = serde_json::from_str(r#"{"id": 12345678901234567890}"#).unwrap();
         let parsed = Value::from_json(&v);
-        let id = crate::runtime::get_value(&parsed, &Value::Str("id".into()));
+        let id = get_value_boxed(&parsed, &Value::Str("id".into()));
         assert_eq!(id, Value::Str("12345678901234567890".into()));
     }
 
@@ -2705,9 +2700,9 @@ mod json_int_precision_tests {
     fn small_ints_stay_ints_floats_stay_floats() {
         let v: serde_json::Value = serde_json::from_str(r#"{"a": 42, "b": -7, "c": 1.5}"#).unwrap();
         let p = Value::from_json(&v);
-        assert_eq!(crate::runtime::get_value(&p, &Value::Str("a".into())), Value::Int(42));
-        assert_eq!(crate::runtime::get_value(&p, &Value::Str("b".into())), Value::Int(-7));
-        assert_eq!(crate::runtime::get_value(&p, &Value::Str("c".into())), Value::Float(1.5));
+        assert_eq!(get_value_boxed(&p, &Value::Str("a".into())), Value::Int(42));
+        assert_eq!(get_value_boxed(&p, &Value::Str("b".into())), Value::Int(-7));
+        assert_eq!(get_value_boxed(&p, &Value::Str("c".into())), Value::Float(1.5));
     }
 }
 
@@ -2830,7 +2825,7 @@ mod list_alias_parity_tests {
 mod self_write_read_parity_tests {
     // ral-wf: the native read of a literal map at a proven-string key (`m.get(k).cloned()`) against the runtime read.
     use super::*;
-    use crate::value::get_value as boxed_read;
+    use super::get_value_boxed as boxed_read;
     use crate::runtime::add_element_to_object as boxed_write;
 
     fn literal() -> HashMap<String, Value> {
@@ -2922,7 +2917,7 @@ mod typed_counter_write_back_tests {
     }
 
     fn tag(rows: &mut Value, key: &Value) {
-        let mut entry = get_value(rows, key);
+        let mut entry = get_value_boxed(rows, key);
         boxed_write(&mut entry, &Value::Str("page".into()), Value::Int(1));
         set_value(rows, key, entry);
     }
@@ -3021,13 +3016,13 @@ mod live_snapshot_symbols_tests {
         let live = snapshot(&core, LIVE_SNAPSHOT_STRIPPED_KEYS);
         // the pre-load copy: the typed field is an empty list, not null
         let stale = snapshot(&core, &[]);
-        assert!(matches!(get_value(&stale, &Value::Str("symbols".into())), Value::Arr(ref a) if a.is_empty()));
+        assert!(matches!(get_value_boxed(&stale, &Value::Str("symbols".into())), Value::Arr(ref a) if a.is_empty()));
         core.set_markets(Value::List(vec![market("BTC/USDT", "btcusdt"), market("ETH/USDT", "ethusdt")]), &[]);
         assert_eq!(core.symbols.len(), 2, "set_markets fills the typed symbols list");
         CORE_SYMBOLS.with(|c| *c.borrow_mut() = Arc::clone(&core.symbols));
-        assert_eq!(get_value(&live, &Value::Str("symbols".into())).len(), 2, "the live snapshot reads the Core's symbols");
+        assert_eq!(get_value_boxed(&live, &Value::Str("symbols".into())).len(), 2, "the live snapshot reads the Core's symbols");
         // a snapshot that kept the pre-load copy still answers the empty list
-        assert_eq!(get_value(&stale, &Value::Str("symbols".into())).len(), 0);
+        assert_eq!(get_value_boxed(&stale, &Value::Str("symbols".into())).len(), 0);
     }
 }
 
@@ -3122,16 +3117,17 @@ mod reader_default_split_tests {
         m.insert("2".to_string(), Value::Int(7));
         let d = Value::Dict(Arc::new(m));
         let l = Value::Arr(Arc::new(vec![Value::Int(10), Value::Int(11), Value::Int(12)]));
+        fn read_key(obj: &Value, key: impl ValueKey) -> Value { key.with_key(|kv| get_value_boxed(obj, kv)) }
         for (obj, k) in [(&d, "a"), (&d, "zz"), (&d, "2"), (&l, "1"), (&l, "x")] {
-            let boxed = crate::runtime::get_value(obj, &Value::Str(k.into()));
-            assert_eq!(crate::runtime::get_value(obj, k), boxed);
-            assert_eq!(crate::runtime::get_value(obj, Some(k)), boxed);
+            let boxed = get_value_boxed(obj, &Value::Str(k.into()));
+            assert_eq!(read_key(obj, k), boxed);
+            assert_eq!(read_key(obj, Some(k)), boxed);
         }
         // a None key reads exactly as the boxed Null key
-        assert_eq!(crate::runtime::get_value(&d, None::<&str>), crate::runtime::get_value(&d, &Value::Null));
-        assert_eq!(crate::runtime::get_value(&l, None::<&str>), crate::runtime::get_value(&l, &Value::Null));
+        assert_eq!(read_key(&d, None::<&str>), get_value_boxed(&d, &Value::Null));
+        assert_eq!(read_key(&l, None::<&str>), get_value_boxed(&l, &Value::Null));
         let s: Option<String> = Some("a".into());
-        assert_eq!(crate::runtime::get_value(&d, s.as_deref()), Value::Int(1));
+        assert_eq!(read_key(&d, s.as_deref()), Value::Int(1));
     }
 
     #[test]

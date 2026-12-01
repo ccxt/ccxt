@@ -1,7 +1,7 @@
 // Runtime helpers used by transpiled Rust code.
 //
-// The ast-transpiler emits code like `add(&a, &b)`, `is_true(&x)`,
-// `get_value(&obj, &key)`, etc. — a Value-only "duck-typed" runtime,
+// The ast-transpiler emits code like `set_value(&mut obj, &key, val)`,
+// `add_element_to_object(&mut obj, &key, val)`, etc. — a Value-only "duck-typed" runtime,
 // modelled after how the Python/PHP transpilations work.
 //
 // These helpers implement those primitives on `crate::Value`. They aim to
@@ -244,10 +244,6 @@ fn error_parent(class: &str) -> Option<&'static str> {
 }
 
 // ── element access ───────────────────────────────────────────────────────────
-
-pub fn get_value(obj: &Value, key: impl crate::value::ValueKey) -> Value {
-    crate::value::get_value(obj, key)
-}
 
 /// Forge a `&mut Value` from a `&Value`. Used by the transpiler to
 /// emit nested-key writes (`this.options['k1'][k2] = v` in TS) inside

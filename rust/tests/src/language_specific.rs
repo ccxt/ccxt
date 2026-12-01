@@ -150,7 +150,8 @@ pub async fn test_response_mock_reset() -> Result<(), String> {
 /// Exercise the same snapshot -> Core write-through used by live loadMarkets,
 /// with preloaded markets so this regression test needs no network.
 pub async fn test_ws_initialization() -> Result<(), String> {
-    use ccxt::value::{get_value, set_value};
+    use ccxt::value::set_value;
+    use crate::test_helpers::get_value;
     use crate::{assert_eq_msg, assert_true};
 
     let at = |value: &Value, keys: &[&str]| {

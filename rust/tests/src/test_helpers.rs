@@ -275,7 +275,7 @@ pub fn assert<T: Truthy>(condition: T, optional_args: &[Value]) {
 // helpers route into a real exchange instance.
 
 pub fn getExchangeProp(exchange: Value, prop: Value, optional_args: &[Value]) -> Value {
-    let res = ccxt::get_value(&exchange, &prop);
+    let res = get_value(&exchange, &prop);
     if !matches!(res, Value::Null) {
         return res;
     }
@@ -705,8 +705,8 @@ impl ExchangeOps for Value {
                 if !matches!(mkt, Value::Null) { return mkt; }
             }
         }
-        let markets = ccxt::get_value(self, &Value::Str("markets".into()));
-        ccxt::get_value(&markets, &symbol)
+        let markets = get_value(self, &Value::Str("markets".into()));
+        get_value(&markets, &symbol)
     }
     fn set_sandbox_mode(&self, _enabled: Value) { /* stub — no live exchange */ }
     /// Deep-merges `options` into this exchange value's `options` map
@@ -715,7 +715,7 @@ impl ExchangeOps for Value {
         // Record the delta so the static-WS dispatch can push per-case options
         // (e.g. okx watchOrderBook.depth) to the fresh Core — see live_dispatch.
         crate::live_dispatch::ws_test_options_accumulate(options.clone());
-        let current = ccxt::get_value(self, &Value::Str("options".into()));
+        let current = get_value(self, &Value::Str("options".into()));
         let merged = with_base(|e| e.deep_extend(current, &[options]));
         ccxt::set_value(self, &Value::Str("options".into()), merged.clone());
         merged
@@ -767,6 +767,10 @@ pub fn get_array_length(v: &Value) -> Value {
         Some(entries) => Value::Int(entries.len() as i64),
         None => Value::Int(v.len() as i64),
     }
+}
+/// Test-only dynamic element access on a boxed `Value`.
+pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
+    key.with_key(|k| ccxt::value::KeyRead::read(obj, k))
 }
 pub fn object_values(v: &Value) -> Value {
     match v {

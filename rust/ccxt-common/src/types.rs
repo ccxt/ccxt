@@ -323,7 +323,7 @@ pub struct OrderBook {
 
 impl OrderBook {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_integer, get_value};
+        use crate::value::{safe_string, safe_integer};
         let mut ob = OrderBook::default();
         ob.symbol    = safe_string(&v, "symbol",    None);
         ob.timestamp = safe_integer(&v, "timestamp", None);
@@ -393,7 +393,7 @@ pub struct OrderBookL3 {
 
 impl OrderBookL3 {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::{safe_string, safe_integer, get_value};
+        use crate::value::{safe_string, safe_integer};
         let mut ob = OrderBookL3::default();
         ob.symbol    = safe_string(&v, "symbol",    None);
         ob.timestamp = safe_integer(&v, "timestamp", None);
@@ -2084,7 +2084,7 @@ macro_rules! record_elem {
     ($($t:ident),*) => { $(
         impl crate::value::KeyRead for &Option<&$t> {
             fn key_read(&self, key: &str) -> Value { self.map_or(Value::Null, |r| crate::value::KeyRead::key_read(&r.raw, key)) }
-            fn read(&self, key: &Value) -> Value { self.map_or(Value::Null, |r| crate::value::get_value(&r.raw, key)) }
+            fn read(&self, key: &Value) -> Value { self.map_or(Value::Null, |r| crate::value::KeyRead::read(&r.raw, key)) }
         }
         impl From<Option<&$t>> for Value { fn from(r: Option<&$t>) -> Value { r.map(Value::from).unwrap_or_default() } }
     )* };

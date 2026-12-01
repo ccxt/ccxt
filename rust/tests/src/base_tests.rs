@@ -2,8 +2,9 @@
 // safeXxx, JSON round-trip) without needing any transpiled exchanges.
 
 use ccxt::value::{
-    Value, get_value, set_value, safe_string, safe_number, safe_integer, safe_bool, deep_extend,
+    Value, set_value, safe_string, safe_number, safe_integer, safe_bool, deep_extend,
 };
+use crate::test_helpers::get_value;
 use ccxt::precise::Precise;
 use indexmap::IndexMap as HashMap;
 

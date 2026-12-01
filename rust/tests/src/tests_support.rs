@@ -91,7 +91,7 @@ pub mod shared {
                 return crate::live_dispatch::has_market(id, sym);
             }
         }
-        let markets = ccxt::get_value(ex, &Value::Str("markets".into()));
+        let markets = crate::test_helpers::get_value(ex, &Value::Str("markets".into()));
         crate::test_helpers::in_op(&markets, symbol)
     }
 
@@ -206,10 +206,10 @@ pub mod shared {
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
-            let symbol = ccxt::get_value(&ticker, &Value::Str("symbol".into()));
+            let symbol = crate::test_helpers::get_value(&ticker, &Value::Str("symbol".into()));
             if !matches!(symbol, Value::Null) && market_exists(&exchange, &symbol) {
-                let has_ohlcv = ccxt::get_value(
-                    &ccxt::get_value(&exchange, &Value::Str("has".into())),
+                let has_ohlcv = crate::test_helpers::get_value(
+                    &crate::test_helpers::get_value(&exchange, &Value::Str("has".into())),
                     &Value::Str("fetchOHLCV".into()),
                 );
                 if crate::test_helpers::is_true(&has_ohlcv) {
@@ -234,7 +234,7 @@ pub mod shared {
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
-            let symbol = ccxt::get_value(&ticker, &Value::Str("symbol".into()));
+            let symbol = crate::test_helpers::get_value(&ticker, &Value::Str("symbol".into()));
             if !matches!(symbol, Value::Null) {
                 if !market_exists(&exchange, &symbol) {
                     return;
@@ -259,7 +259,7 @@ pub mod shared {
     /// downstream becomes a no-op.
     pub fn exchange_prop<E: AsValue>(entry: E, key: Value) -> Value {
         let v = entry.as_value();
-        ccxt::get_value(&v, &key)
+        crate::test_helpers::get_value(&v, &key)
     }
     pub fn log_template<E: AsValue>(_e: E, _method: Value, _entry: Value) -> Value { Value::Str(String::new().into()) }
     pub fn string_value(v: Value) -> Value { v }
