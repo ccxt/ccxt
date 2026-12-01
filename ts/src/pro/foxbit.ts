@@ -723,7 +723,7 @@ export default class foxbit extends foxbitRest {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'lastTradeTimestamp': undefined,
-            'lastUpdateTimestamp': this.safeInteger (order, 'updated_at'),
+            'lastUpdateTimestamp': this.safeIntegerN (order, [ 'updated_at', 'ts' ]),
             'status': this.parseWsOrderStatus (this.safeString (order, 'state')),
             'symbol': orderMarket['symbol'],
             'type': this.safeStringLower (order, 'type'),

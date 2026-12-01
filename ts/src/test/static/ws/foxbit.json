@@ -3527,6 +3527,256 @@
                         }
                     ]
                 ]
+            },
+            {
+                "description": "an order event without updated_at older than the one already applied, by its ts, is dropped",
+                "input": [],
+                "url": "wss://api.foxbit.com.br/ws/v3/private",
+                "apiKey": "test-api-key",
+                "secret": "test-secret",
+                "messages": [
+                    {
+                        "type": "login",
+                        "event": "success",
+                        "params": {
+                            "timestamp": 1796052481000,
+                            "api_key": "test-api-key",
+                            "signature": "test-signature"
+                        },
+                        "data": {
+                            "authenticated": true
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "type": "ORDER",
+                            "channel": "accounts"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "accounts",
+                            "type": "ORDER"
+                        },
+                        "data": {
+                            "id": 9100701,
+                            "sub_account_sn": null,
+                            "sub_account_type": null,
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "MARKET",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "price": null,
+                            "stop_price": null,
+                            "stop_limit_price": null,
+                            "avg_price": "689000.0",
+                            "state": "FILLED",
+                            "change_reason": "TRADE",
+                            "error_message": null,
+                            "cancellation_reason": null,
+                            "created_at": 1796126169610,
+                            "updated_at": null,
+                            "ts": 1796126170200
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "accounts",
+                            "type": "ORDER"
+                        },
+                        "data": {
+                            "id": 9100701,
+                            "sub_account_sn": null,
+                            "sub_account_type": null,
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "MARKET",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0",
+                            "price": null,
+                            "stop_price": null,
+                            "stop_limit_price": null,
+                            "avg_price": "0.0",
+                            "state": "ACTIVE",
+                            "change_reason": "NEW",
+                            "error_message": null,
+                            "cancellation_reason": null,
+                            "created_at": 1796126169610,
+                            "updated_at": null,
+                            "ts": 1796126170100
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "accounts",
+                            "type": "ORDER"
+                        },
+                        "data": {
+                            "id": 9100702,
+                            "sub_account_sn": null,
+                            "sub_account_type": null,
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0",
+                            "price": "600000.0",
+                            "stop_price": null,
+                            "stop_limit_price": null,
+                            "avg_price": "0.0",
+                            "state": "ACTIVE",
+                            "change_reason": "NEW",
+                            "error_message": null,
+                            "cancellation_reason": null,
+                            "created_at": 1796126171000,
+                            "updated_at": null,
+                            "ts": 1796126171300
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "login",
+                        "params": [
+                            {
+                                "timestamp": 1796052481000,
+                                "api_key": "test-api-key",
+                                "signature": "test-signature"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "accounts",
+                                "type": "ORDER"
+                            }
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "timestamp",
+                    "signature"
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "id": "9100701",
+                            "clientOrderId": null,
+                            "info": {
+                                "id": 9100701,
+                                "sub_account_sn": null,
+                                "sub_account_type": null,
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "MARKET",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "price": null,
+                                "stop_price": null,
+                                "stop_limit_price": null,
+                                "avg_price": "689000.0",
+                                "state": "FILLED",
+                                "change_reason": "TRADE",
+                                "error_message": null,
+                                "cancellation_reason": null,
+                                "created_at": 1796126169610,
+                                "updated_at": null,
+                                "ts": 1796126170200
+                            },
+                            "timestamp": 1796126169610,
+                            "datetime": "2026-12-01T11:56:09.610Z",
+                            "lastTradeTimestamp": null,
+                            "lastUpdateTimestamp": 1796126170200,
+                            "status": "closed",
+                            "symbol": "BTC/BRL",
+                            "type": "market",
+                            "timeInForce": "IOC",
+                            "postOnly": null,
+                            "reduceOnly": null,
+                            "side": "sell",
+                            "price": 689000,
+                            "triggerPrice": null,
+                            "takeProfitPrice": null,
+                            "stopLossPrice": null,
+                            "cost": 68.9,
+                            "average": 689000,
+                            "amount": 0.0001,
+                            "filled": 0.0001,
+                            "remaining": 0,
+                            "trades": [],
+                            "fee": null,
+                            "fees": [],
+                            "stopPrice": null
+                        }
+                    ],
+                    [
+                        {
+                            "id": "9100702",
+                            "clientOrderId": null,
+                            "info": {
+                                "id": 9100702,
+                                "sub_account_sn": null,
+                                "sub_account_type": null,
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0",
+                                "price": "600000.0",
+                                "stop_price": null,
+                                "stop_limit_price": null,
+                                "avg_price": "0.0",
+                                "state": "ACTIVE",
+                                "change_reason": "NEW",
+                                "error_message": null,
+                                "cancellation_reason": null,
+                                "created_at": 1796126171000,
+                                "updated_at": null,
+                                "ts": 1796126171300
+                            },
+                            "timestamp": 1796126171000,
+                            "datetime": "2026-12-01T11:56:11.000Z",
+                            "lastTradeTimestamp": null,
+                            "lastUpdateTimestamp": 1796126171300,
+                            "status": "open",
+                            "symbol": "BTC/BRL",
+                            "type": "limit",
+                            "timeInForce": null,
+                            "postOnly": null,
+                            "reduceOnly": null,
+                            "side": "buy",
+                            "price": 600000,
+                            "triggerPrice": null,
+                            "takeProfitPrice": null,
+                            "stopLossPrice": null,
+                            "cost": 0,
+                            "average": null,
+                            "amount": 0.0001,
+                            "filled": 0,
+                            "remaining": 0.0001,
+                            "trades": [],
+                            "fee": null,
+                            "fees": [],
+                            "stopPrice": null
+                        }
+                    ]
+                ]
             }
         ],
         "watchMyTrades": [
