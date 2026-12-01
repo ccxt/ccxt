@@ -1155,7 +1155,7 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 	var linear any = nil
 	var inverse any = nil
 	_, isString := response.(string)
-	var isArray bool = (IsArray(response))
+	_, isArray := response.([]any)
 	if !isString && !isArray {
 		marketId = this.SafeStringLower(response, "symbol")
 		amountPrecision = this.SafeNumber(response, "tick_size")                       // right, exchange has an imperfect naming and this turns out to be an amount-precision

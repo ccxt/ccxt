@@ -1531,7 +1531,7 @@ func (this *Ndax) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var takerOrMaker *string = nil
 	var fee map[string]any = map[string]any{}
 	var typeVar *string = nil
-	if IsArray(trade) {
+	if _, isArr := trade.([]any); isArr {
 		priceString = this.SafeString(trade, 3)
 		amountString = this.SafeString(trade, 2)
 		timestamp = this.SafeInteger(trade, 6)

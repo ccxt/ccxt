@@ -4645,7 +4645,7 @@ func (this *Backpack) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var sortedParams any
-	if IsArray(params) {
+	if _, isArr := params.([]any); isArr {
 		sortedParams = params
 	} else {
 		sortedParams = this.Keysort(this.Omit(params, []any{"stock", "defaultStock", "rfq", "callerMethodName"}))
@@ -4662,7 +4662,7 @@ func (this *Backpack) Sign(path string, optionalArgs ...any) map[string]any {
 		var payload string = ""
 		if (path == "api/v1/orders") && (method == "POST") {
 			var batchParams any
-			if IsArray(sortedParams) {
+			if _, isArr := sortedParams.([]any); isArr {
 				batchParams = sortedParams
 			} else {
 				batchParams = []any{}

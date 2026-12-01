@@ -3514,7 +3514,7 @@ func (this *Polymarket) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	}
 	// the request body is the bare array of order ids (DELETE /orders), so params are not merged
 
-	responseReply := <-this.ClobPrivateDeleteOrders(ids)
+	responseReply := <-this.ClobPrivateDeleteOrders(ccxt.StringSliceToList(ids))
 	if responseReply.Err != nil {
 		panic(responseReply.Err)
 	}
@@ -3984,7 +3984,7 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 	// an empty params container must not become a body: in PHP an empty array is
 	// indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
 	var isArrayBody bool = false
-	if ccxt.IsArray(params) {
+	if _, isArr := params.([]any); isArr {
 		var paramsList any = params
 		var paramsListLength int = ccxt.GetArrayLength(paramsList)
 		isArrayBody = (paramsListLength > 0)
@@ -4007,7 +4007,7 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 		for i := 0; i < len(queryKeys); i++ {
-			if ccxt.IsArray(query[queryKeys[i]]) {
+			if _, isArr := query[queryKeys[i]].([]any); isArr {
 				hasArrayParam = true
 			}
 		}

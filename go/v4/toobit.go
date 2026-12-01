@@ -4148,7 +4148,7 @@ func (this *Toobit) Sign(path string, optionalArgs ...any) map[string]any {
 		var privateBody string = ""
 		if isPost || isDelete {
 			// everything else except Batch-Orders
-			if !IsArray(params) {
+			if _, isArr := params.([]any); !isArr {
 				privateBody = this.Urlencode(queryExtended)
 			} else {
 				queryString = this.Urlencode(extraQuery)

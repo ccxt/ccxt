@@ -4519,7 +4519,7 @@ func (this *Mexc) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 		panic(NotSupported(this.Id + " cancelOrders() is not supported for " + *marketType))
 	} else {
 
-		r1 := <-this.ContractPrivatePostOrderCancel(ids)
+		r1 := <-this.ContractPrivatePostOrderCancel(StringSliceToList(ids))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}

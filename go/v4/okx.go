@@ -9445,7 +9445,7 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	params := GetArg(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
-	var isArray bool = IsArray(params)
+	_, isArray := params.([]any)
 	var request string = "/api/" + this.Version + "/" + this.ImplodeParams(path, params)
 	var query any = this.Omit(params, this.ExtractParams(path))
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], "rest")
@@ -9467,9 +9467,9 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 		// inject id in implicit api call
 		if (method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")) {
 			var brokerId *string = this.SafeString(this.Options, "brokerId", "6b9ad766b55dBCDE")
-			if IsArray(params) {
+			if paramsList, isArr := params.([]any); isArr {
 				var taggedOrders []any = []any{}
-				for i := 0; i < GetArrayLength(params); i++ {
+				for i := 0; i < len(paramsList); i++ {
 					var entry any = GetValue(params, i)
 					var clientOrderId *string = this.SafeString(entry, "clOrdId")
 					if clientOrderId == nil {

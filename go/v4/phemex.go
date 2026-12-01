@@ -2429,8 +2429,8 @@ func (this *Phemex) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var orderId *string = nil
 	var takerOrMaker *string = nil
-	if IsArray(trade) {
-		var tradeLength int = GetArrayLength(trade)
+	if tradeList, isArr := trade.([]any); isArr {
+		var tradeLength int = len(tradeList)
 		timestamp = this.SafeIntegerProduct(trade, 0, 0.000001)
 		if tradeLength > 4 {
 			id = this.SafeString(trade, tradeLength-4)

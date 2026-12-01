@@ -5321,9 +5321,9 @@ func (this *Pacifica) SortJsonKeys(value any) any {
 			result[key] = this.SortJsonKeys(valueCopy[key])
 		}
 		return result
-	} else if IsArray(value) {
+	} else if valueList, isArr := value.([]any); isArr {
 		var sortedList []any = []any{}
-		for i := 0; i < GetArrayLength(value); i++ {
+		for i := 0; i < len(valueList); i++ {
 			sortedList = append(sortedList, this.SortJsonKeys(GetValue(value, i)))
 		}
 		return sortedList

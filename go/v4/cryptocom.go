@@ -4678,8 +4678,8 @@ func (this *Cryptocom) ParamsToString(object any, level int64) string {
 		var key string = *this.SafeString(paramsKeys, i, "")
 		returnString += key
 		var value any = objectDict[key]
-		if IsArray(value) {
-			for j := 0; j < GetArrayLength(value); j++ {
+		if valueList, isArr := value.([]any); isArr {
+			for j := 0; j < len(valueList); j++ {
 				var itemString string = *this.SafeString(value, j, "")
 				if itemString != "" {
 					returnString += itemString

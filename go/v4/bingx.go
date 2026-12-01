@@ -7975,9 +7975,9 @@ func (this *Bingx) ParseParams(params map[string]any) map[string]any {
 	for i := 0; i < rawKeysLength; i++ {
 		var key string = rawKeys[i]
 		var value any = sortedParams[key]
-		if IsArray(value) {
+		if valueList, isArr := value.([]any); isArr {
 			var arrStr string = "["
-			for j := 0; j < GetArrayLength(value); j++ {
+			for j := 0; j < len(valueList); j++ {
 				var elementStr string = *this.SafeString(value, j, "")
 				if j > 0 {
 					arrStr += ","
@@ -8723,7 +8723,7 @@ func (this *Bingx) CustomEncode(params map[string]any) string {
 				pair = "false"
 			}
 		}
-		if IsArray(value) {
+		if _, isArr := value.([]any); isArr {
 			var arrStr string
 			for j := 0; j < GetArrayLength(value); j++ {
 				var arrayElement any = GetValue(value, j)

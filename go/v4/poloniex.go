@@ -5531,7 +5531,7 @@ func (this *Poloniex) Sign(path string, optionalArgs ...any) map[string]any {
 	params := GetArg(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
-	var isArray bool = IsArray(params)
+	_, isArray := params.([]any)
 	has1Map, _ := params.(map[string]any)
 	_, has1 := has1Map["symbol"]
 	if (method == "GET") && has1 {

@@ -454,61 +454,6 @@ func (this *BaseExchange) SafeDict2(dictionaryOrList any, key1 any, key2 any, op
 	}
 	return defaultValue
 }
-func (this *BaseExchange) SafeListN(dictionaryOrList any, keys any, optionalArgs ...any) any {
-	/**
-	 * @ignore
-	 * @method
-	 * @description safely extract an Array from dictionary or list
-	 * @returns {Array | undefined}
-	 */
-	defaultValue := GetArg(optionalArgs, 0, nil)
-	_ = defaultValue
-	var value any = this.SafeValueN(dictionaryOrList, keys, defaultValue)
-	if value == nil {
-		return defaultValue
-	}
-	if IsArray(value) {
-		return value
-	}
-	return defaultValue
-}
-func (this *BaseExchange) SafeList2(dictionaryOrList any, key1 any, key2 any, optionalArgs ...any) any {
-	/**
-	 * @ignore
-	 * @method
-	 * @description safely extract an Array from dictionary or list
-	 * @returns {Array | undefined}
-	 */
-	defaultValue := GetArg(optionalArgs, 0, nil)
-	_ = defaultValue
-	var value any = this.SafeValue(dictionaryOrList, key1)
-	if (value != nil) && IsArray(value) {
-		return value
-	}
-	var value2 any = this.SafeValue(dictionaryOrList, key2)
-	if (value2 != nil) && IsArray(value2) {
-		return value2
-	}
-	return defaultValue
-}
-func (this *BaseExchange) SafeList(dictionaryOrList any, key any, optionalArgs ...any) any {
-	/**
-	 * @ignore
-	 * @method
-	 * @description safely extract an Array from dictionary or list
-	 * @returns {Array | undefined}
-	 */
-	defaultValue := GetArg(optionalArgs, 0, nil)
-	_ = defaultValue
-	var value any = this.SafeValue(dictionaryOrList, key, defaultValue)
-	if value == nil {
-		return defaultValue
-	}
-	if IsArray(value) {
-		return value
-	}
-	return defaultValue
-}
 func (this *BaseExchange) HandleDeltas(bookside IOrderBookSide, deltas []any) {
 	for i := 0; i < len(deltas); i++ {
 		this.DerivedExchange.HandleDelta(bookside, this.SafeValue(deltas, i))
@@ -3024,8 +2969,8 @@ func (this *BaseExchange) ParseOrders(orders any, optionalArgs ...any) []any {
 		return []any{}
 	}
 	var results []any = []any{}
-	if IsArray(orders) {
-		for i := 0; i < GetArrayLength(orders); i++ {
+	if ordersList, isArr := orders.([]any); isArr {
+		for i := 0; i < len(ordersList); i++ {
 
 			var parsed map[string]any = OrderToMap(this.DerivedExchange.ParseOrder(this.SafeDictMap(orders, i, map[string]any{}), market))
 			PanicOnError(parsed) // don't inline this call
@@ -3997,7 +3942,7 @@ func (this *BaseExchange) FilterBySymbol(objects any, optionalArgs ...any) any {
 func (this *BaseExchange) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if IsArray(ohlcv) {
+	if _, isArr := ohlcv.([]any); isArr {
 		return OHLCVFromList([]any{this.SafeInteger(ohlcv, 0), this.SafeNumber(ohlcv, 1), this.SafeNumber(ohlcv, 2), this.SafeNumber(ohlcv, 3), this.SafeNumber(ohlcv, 4), this.SafeNumber(ohlcv, 5)})
 	}
 	return OHLCVFromList([]any{this.SafeInteger(ohlcv, "timestamp"), this.SafeNumber(ohlcv, "open"), this.SafeNumber(ohlcv, "high"), this.SafeNumber(ohlcv, "low"), this.SafeNumber(ohlcv, "close"), this.SafeNumber(ohlcv, "volume")})
@@ -7161,7 +7106,7 @@ func (this *BaseExchange) ParseTickers(tickers any, optionalArgs ...any) map[str
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if IsArray(tickers) {
+	if _, isArr := tickers.([]any); isArr {
 		return this.ParseTickersList(tickers, symbols, params)
 	}
 	return this.ParseTickersDict(tickers, symbols, params)

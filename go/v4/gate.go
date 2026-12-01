@@ -5247,7 +5247,7 @@ func (this *Gate) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	// Swap, Future, Option, Mark and Index price candles
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if IsArray(ohlcv) {
+	if _, isArr := ohlcv.([]any); isArr {
 		return OHLCVFromList([]any{this.SafeTimestamp(ohlcv, 0), this.SafeNumber(ohlcv, 5), this.SafeNumber(ohlcv, 3), this.SafeNumber(ohlcv, 4), this.SafeNumber(ohlcv, 2), this.SafeNumber(ohlcv, 6)})
 	} else {
 		return OHLCVFromList([]any{this.SafeTimestamp(ohlcv, "t"), this.SafeNumber(ohlcv, "o"), this.SafeNumber(ohlcv, "h"), this.SafeNumber(ohlcv, "l"), this.SafeNumber(ohlcv, "c"), this.SafeNumber(ohlcv, "v")})
@@ -9497,7 +9497,7 @@ func (this *Gate) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any 
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if !IsArray(info) {
+	if _, isArr := info.([]any); !isArr {
 		return this.ParseEmulatedLeverageTiers(info, market)
 	}
 	var minNotional any = 0
@@ -9980,7 +9980,7 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 		// remove the first element from params
 		var anyParams []any = this.ToArray(params)
 		query = this.ArraySlice(anyParams, 1)
-	} else if IsArray(params) {
+	} else if _, isArr := params.([]any); isArr {
 		// endpoints like createOrders use an array instead of an object
 		// so we infer the settle from one of the elements
 		// they have to be all the same so relying on the first one is fine

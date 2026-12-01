@@ -5912,7 +5912,8 @@ func (this *Aster) EncodeValuesWithJson(values map[string]any) string {
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		var value any = values[key]
-		var isObj bool = IsArray(value) || this.IsDictionary(value)
+		_, isArr := value.([]any)
+		var isObj bool = isArr || this.IsDictionary(value)
 		var isBool bool = (this.SafeBool(values, key) != nil)
 		var valueJsonified string = ""
 		if isObj || isBool {

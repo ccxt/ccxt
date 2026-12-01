@@ -1888,7 +1888,7 @@ func (this *Kraken) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var orderId *string = nil
 	var fee map[string]any = nil
 	var symbol *string = nil
-	var tradeIsList bool = IsArray(trade)
+	_, tradeIsList := trade.([]any)
 	_, tradeIsString := trade.(string)
 	var isOrderTrade bool = (!tradeIsList) && (!tradeIsString) && (this.SafeString(trade, "ordertxid") != nil)
 	var marketResolved any = market

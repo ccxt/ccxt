@@ -4247,9 +4247,9 @@ func (this *Bithumb) UrlencodeWithArrayBrackets(query map[string]any) string {
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		var value any = this.SafeValue(query, key)
-		if IsArray(value) {
+		if valueList, isArr := value.([]any); isArr {
 			var encodedKey string = this.EncodeURIComponent(key) + "[]"
-			for j := 0; j < GetArrayLength(value); j++ {
+			for j := 0; j < len(valueList); j++ {
 				var item any = GetValue(value, j)
 				var valueString *string = this.SafeString(value, j)
 				if valueString == nil {

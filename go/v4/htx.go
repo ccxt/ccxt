@@ -10376,7 +10376,7 @@ func (this *Htx) Sign(path string, optionalArgs ...any) map[string]any {
 	var signedBody *string = nil
 	var pathString string = path
 	var url string = "/"
-	var isArrayParams bool = IsArray(params)
+	_, isArrayParams := params.([]any)
 	var query any = map[string]any{}
 	if !isArrayParams {
 		query = this.Omit(params, this.ExtractParams(path))

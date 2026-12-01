@@ -2991,7 +2991,7 @@ func (this *Coinsph) UrlEncodeQuery(optionalArgs ...any) string {
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		if IsArray(query[key]) {
+		if _, isArr := query[key].([]any); isArr {
 			if i != 0 {
 				encodedArrayParams += "&"
 			}
