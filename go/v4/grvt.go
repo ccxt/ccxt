@@ -992,7 +992,7 @@ func (this *Grvt) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var marketsPromise any = EndpointRaw(this.PublicMarketPostFullV1AllInstruments(params))
+	var marketsPromise any = this.PublicMarketPostFullV1AllInstruments(params)
 	//
 	//    {
 	//        "result": [

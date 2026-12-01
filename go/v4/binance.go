@@ -4495,7 +4495,7 @@ func (this *Binance) MintTokenizedAsset(underlyingAsset string, underlyingAssetA
 		"underlyingAssetAmount": underlyingAssetAmount,
 		"timestamp":             this.Milliseconds(),
 	}
-	var response any = EndpointRaw(this.SapiPostEquityTokenizedRedeem(this.Extend(request, params)))
+	var response any = this.SapiPostEquityTokenizedRedeem(this.Extend(request, params))
 	//
 	//     {
 	//         "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
@@ -4526,7 +4526,7 @@ func (this *Binance) RedeemTokenizedAsset(tokenizedAsset string, tokenizedAssetA
 		"tokenizedAssetAmount": tokenizedAssetAmount,
 		"timestamp":            this.Milliseconds(),
 	}
-	var response any = EndpointRaw(this.SapiPostEquityTokenizedRedeem(this.Extend(request, params)))
+	var response any = this.SapiPostEquityTokenizedRedeem(this.Extend(request, params))
 	//
 	//     {
 	//         "issuerRequestId": "d9a01aa5-c8b0-46bb-bc58-43b7e122ec20",
@@ -4556,7 +4556,7 @@ func (this *Binance) TokenizedConvertStatus(issuerRequestId string, convertType 
 		"convertType":     convertType,
 		"timestamp":       this.Milliseconds(),
 	}
-	var response any = EndpointRaw(this.SapiGetEquityTokenizedConvertStatus(this.Extend(request, params)))
+	var response any = this.SapiGetEquityTokenizedConvertStatus(this.Extend(request, params))
 	//
 	//     {
 	//         "underlyingAsset": "AAPL",
@@ -4604,7 +4604,7 @@ func (this *Binance) TokenizedConvertHistory(optionalArgs ...any) any {
 		request["size"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
-	var response any = EndpointRaw(this.SapiGetEquityTokenizedHistory(this.Extend(requestUntil, paramsUntil)))
+	var response any = this.SapiGetEquityTokenizedHistory(this.Extend(requestUntil, paramsUntil))
 	//
 	//     {
 	//         "rows": [
