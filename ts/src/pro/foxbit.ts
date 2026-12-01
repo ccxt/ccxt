@@ -75,12 +75,19 @@ export default class foxbit extends foxbitRest {
                         'Invalid secret key': AuthenticationError,
                         'Invalid timestamp': InvalidNonce,
                         'Unauthorized. You must login first.': AuthenticationError,
+                        'MAX_SUBSCRIPTIONS_REACHED': RateLimitExceeded,
+                        'MAX_SUBSCRIPTIONS_PER_MESSAGE': BadRequest,
+                        'MAX_MESSAGES': RateLimitExceeded,
+                        'MAX_SIMULTANEOUS_CONNECTIONS': RateLimitExceeded,
+                        'MAX_INTERVALED_CONNECTIONS': RateLimitExceeded,
                     },
                     'broad': {
                         "isn't on the trusted list": PermissionDenied,
                         'Invalid market': BadSymbol,
                         'Invalid channel': BadRequest,
-                        'Too many requests': RateLimitExceeded,
+                        'Invalid interval': BadRequest,
+                        'MAX_SUBSCRIPTIONS_PER_MESSAGE': BadRequest,
+                        'MAX_MESSAGES': RateLimitExceeded,
                     },
                 },
             },
@@ -827,10 +834,12 @@ export default class foxbit extends foxbitRest {
 
     handleErrorMessage (client: Client, message: Dict) {
         const data = this.safeDict (message, 'data', {});
-        const errorMessage = this.safeString2 (message, 'message', 'details', this.safeString (data, 'message'));
+        const error = this.safeDict (message, 'error', {});
+        const errorMessage = this.safeStringN (message, [ 'message', 'details' ], this.safeString2 (data, 'message', 'details', this.safeString (error, 'details')));
         const feedback = this.id + ' ' + this.json (message);
         let exception = undefined;
         try {
+            this.throwExactlyMatchedException (this.exceptions['ws']['exact'], this.safeString (error, 'code'), feedback);
             this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorMessage, feedback);
             this.throwBroadlyMatchedException (this.exceptions['ws']['broad'], errorMessage, feedback);
             exception = new ExchangeError (feedback);
@@ -840,6 +849,9 @@ export default class foxbit extends foxbitRest {
         const requestParams = this.safeDict (message, 'params', {});
         const messageHash = this.messageHashFromParams (requestParams);
         if (messageHash === undefined) {
+            if (exception instanceof BadSymbol) {
+                exception = new ExchangeError (this.id + ' ' + this.json (message));
+            }
             const waitingHashes = Object.keys (client.futures);
             for (let i = 0; i < waitingHashes.length; i++) {
                 const waitingHash = waitingHashes[i];
@@ -958,7 +970,7 @@ export default class foxbit extends foxbitRest {
             this.handleAuthenticate (client, message);
             return;
         }
-        if (event === 'error') {
+        if ((event === 'error') || (event === 'invalid-input')) {
             this.handleErrorMessage (client, message);
             return;
         }
