@@ -592,7 +592,9 @@ export default class foxbit extends foxbitRest {
             if ('accounts:BALANCE' in client.subscriptions) {
                 delete client.subscriptions['accounts:BALANCE'];
             }
-            client.reject (e, 'balance');
+            if ('balance' in client.futures) {
+                client.reject (e, 'balance');
+            }
             return;
         }
         if (this.safeInteger (this.options, 'balanceSnapshotId') !== snapshotId) {
