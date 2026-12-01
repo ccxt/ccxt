@@ -479,9 +479,9 @@ public partial class blofin : ccxt.blofin
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
         parameters["callerMethodName"] = "watchOHLCV";
-        Dictionary<string, object> result = ccxt.BaseExchange.FromOHLCVDict(await this.WatchOHLCVForSymbols(new List<object>() {new List<object>() {symbol, timeframeVar}}, since, limit, parameters));
-        IDictionary<string, object> symbolResult = this.safeDict(result, symbol, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOHLCVList(this.safeList(symbolResult, timeframeVar, new List<object>() {}));
+        Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() {new List<object>() {symbol, timeframeVar}}, since, limit, parameters);
+        Dictionary<string, List<ccxt.OHLCV>> symbolResult = (result != null && symbol != null && result.ContainsKey(symbol) && result[symbol] != null ? result[symbol] : new Dictionary<string, List<ccxt.OHLCV>>());
+        return (symbolResult != null && timeframeVar != null && symbolResult.ContainsKey(timeframeVar) && symbolResult[timeframeVar] != null ? symbolResult[timeframeVar] : new List<ccxt.OHLCV>());
     }
 
     /**
