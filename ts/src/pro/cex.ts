@@ -870,14 +870,16 @@ export default class cex extends cexRest {
             if (market === undefined) {
                 return undefined;
             }
-            remaining = this.currencyFromPrecision (market['base'], remainsPrecision);
+            const remainingBase: string = this.safeString (market, 'base', '');
+            remaining = this.currencyFromPrecision (remainingBase, remainsPrecision);
         }
         const amount = this.safeString (order, 'amount');
         if (!isTransaction) {
             if (market === undefined) {
                 return undefined;
             }
-            this.currencyFromPrecision (market['base'], amount);
+            const amountBase: string = this.safeString (market, 'base', '');
+            this.currencyFromPrecision (amountBase, amount);
         }
         let baseId = this.safeString (order, 'symbol');
         let quoteId = this.safeString (order, 'symbol2');

@@ -1088,15 +1088,17 @@ export default class kraken extends krakenRest {
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.orderbooks[symbol] as WsOrderBook;
             orderbook.reset ({});
-            const keys = [ 'asks', 'bids' ];
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                const bookside = (orderbook as Dict)[key];
-                const deltas = this.safeList (first, key, []);
-                const deltasLength = deltas.length;
-                if (deltasLength > 0) {
-                    this.customHandleDeltas (bookside, deltas);
-                }
+            const snapshotStoredAsks = orderbook['asks'];
+            const snapshotStoredBids = orderbook['bids'];
+            const snapshotAsks = this.safeList (first, 'asks', []);
+            const snapshotAsksLength = snapshotAsks.length;
+            if (snapshotAsksLength > 0) {
+                this.customHandleDeltas (snapshotStoredAsks, snapshotAsks);
+            }
+            const snapshotBids = this.safeList (first, 'bids', []);
+            const snapshotBidsLength = snapshotBids.length;
+            if (snapshotBidsLength > 0) {
+                this.customHandleDeltas (snapshotStoredBids, snapshotBids);
             }
             orderbook['symbol'] = symbol;
         }

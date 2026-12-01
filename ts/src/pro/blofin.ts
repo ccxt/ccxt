@@ -924,7 +924,9 @@ export default class blofin extends blofinRest {
             'op': 'unsubscribe',
             'args': topics,
         };
-        const url = this.safeString (this.urls['api']['ws'][marketType], 'public', '');
+        const wsUrls = this.safeDict (this.urls['api'], 'ws');
+        const typeUrls = this.safeDict (wsUrls, 'swap');
+        const url = this.safeString (typeUrls, 'public', '');
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, paramsMarketType), messageHashes);
     }
 
