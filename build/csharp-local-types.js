@@ -1515,7 +1515,9 @@ const CSHARP_WS_WATCH_CACHE_ANNOTATIONS = [ 'ArrayCache', 'ArrayCacheByTimestamp
 function wsCacheAnnotatedWatchType (declaration) {
     const name = wsWatchAwaitMethodName (declaration);
     const type = declaration?.type;
-    if ((name !== 'watch' && name !== 'watchMultiple') || type?.kind !== ts.SyntaxKind.TypeReference || type.typeName?.kind !== ts.SyntaxKind.Identifier || type.typeArguments !== undefined) { return undefined; }
+    if (type?.kind !== ts.SyntaxKind.TypeReference || type.typeName?.kind !== ts.SyntaxKind.Identifier || type.typeArguments !== undefined) { return undefined; }
+    // a same-file wrapper hands its watched future's value back unchanged, so its annotation reads like the one on a direct watch
+    if (name !== 'watch' && name !== 'watchMultiple' && !wsSameFileWatchWrapperCall (declaration)) { return undefined; }
     const annotated = String (type.typeName.text);
     return csharpWsCacheAnnotation (annotated);
 }
@@ -2747,6 +2749,9 @@ function resolveValueBox (csharp, value) {
         if (declaration !== undefined) {
             const declarationBox = wsCacheFieldReadType (declaration.initializer) ?? wsCacheFieldElementReadType (declaration.initializer);
             if (declarationBox !== undefined) { return declarationBox; }
+            // `const cache = this.<Dictionary<ArrayCache> field>[k]`: the printer declares that local with the cache class
+            const entryBox = (typeof csharp?.csharpWsCacheMapEntryLocalType === 'function') ? csharp.csharpWsCacheMapEntryLocalType (declaration) : undefined;
+            if (entryBox !== undefined) { return entryBox; }
         }
         return localIdentifierType (csharp, value);
     }
@@ -2781,13 +2786,20 @@ function boundHashText (argument, scope) {
     if (argument?.kind !== ts.SyntaxKind.Identifier || scope === undefined) { return undefined; }
     let text;
     let bindings = 0;
+    let same = true;
     const visit = (n) => {
         if (n !== scope && isFunctionScope (n)) { return; }
-        if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.Identifier && n.name.text === argument.text && n.initializer !== undefined) { bindings++; text = n.initializer.getText (); }
+        if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.Identifier && n.name.text === argument.text && n.initializer !== undefined) {
+            // sibling blocks may bind the name again: every binding has to spell the same hash
+            const bound = n.initializer.getText ();
+            if (bindings > 0 && bound !== text) { same = false; }
+            bindings++;
+            text = bound;
+        }
         n?.forEachChild (visit);
     };
     scope?.forEachChild (visit);
-    return bindings === 1 ? text : undefined;
+    return (bindings >= 1 && same) ? text : undefined;
 }
 // `const future = client.futures[hash]; future.resolve (VALUE)` — the explicit settle of a flight
 function receiverReadsClientFutures (identifier, scope) {
@@ -2795,9 +2807,13 @@ function receiverReadsClientFutures (identifier, scope) {
     let reads = 0;
     const visit = (n) => {
         if (n !== scope && isFunctionScope (n)) { return; }
+        // `client.futures[hash]` and `this.safeValue (client.futures, hash)` read the same entry
+        const init = n.initializer;
+        const safeRead = init?.kind === ts.SyntaxKind.CallExpression && init.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && init.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && init.expression.name?.text === 'safeValue' && init.arguments?.length === 2;
         if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.Identifier
-                && n.name.text === identifier.text && n.initializer?.kind === ts.SyntaxKind.ElementAccessExpression) {
-            const target = n.initializer.expression;
+                && n.name.text === identifier.text && (init?.kind === ts.SyntaxKind.ElementAccessExpression || safeRead)) {
+            const target = safeRead ? init.arguments[0] : init.expression;
             if (target?.kind === ts.SyntaxKind.PropertyAccessExpression && target.name?.text === 'futures' && target.expression?.kind === ts.SyntaxKind.Identifier && target.expression.text === 'client') { reads++; }
         }
         n?.forEachChild (visit);
@@ -9343,7 +9359,7 @@ export function installCsharpLocalTypes (transpiler) {
         if (declaration.name?.kind === ts.SyntaxKind.ArrayBindingPattern) {
             const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (declaration) : enclosingFunction (declaration);
             if (destructuredHandleCallName (declaration.initializer) === undefined) {
-                return retypeElement1Params (csharp, declaration, (destructuredAuditedCallName (declaration.initializer) === undefined) ? printed : retypeDestructuredElement0 (csharp, scope, declaration, printed));
+                return wsWatchedTupleCacheSlot (csharp, declaration, retypeElement1Params (csharp, declaration, (destructuredAuditedCallName (declaration.initializer) === undefined) ? printed : retypeDestructuredElement0 (csharp, scope, declaration, printed)));
             }
             return retypeElement1Params (csharp, declaration, retypeDestructuredElement0 (csharp, scope, declaration, retypeDestructuringTemp (csharp, scope, printed) ?? printed));
         }
@@ -16023,4 +16039,52 @@ function dictListCoreAccumulatorRow (csharp, scope, declaration) {
         pushes++;
     }
     return pushes > 0;
+}
+// the ws cache class in slot 2 of a settled `[ symbol, timeframe, cache ]` literal (directly or through its one-write local), or undefined
+function wsSettledTupleSlotBox (csharp, value) {
+    let v = value;
+    while (v?.kind === ts.SyntaxKind.ParenthesizedExpression || v?.kind === ts.SyntaxKind.AsExpression) { v = v.expression; }
+    if (v?.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (v, enclosingFunction (v));
+        if (writes === undefined || writes.length !== 1) { return undefined; }
+        v = writes[0];
+    }
+    if (v?.kind !== ts.SyntaxKind.ArrayLiteralExpression || v.elements.length !== 3) { return undefined; }
+    return wsResolvedCacheBox (csharp, v.elements[2], 0);
+}
+// `const [ s, tf, cache ] = await this.<watch wrapper> (..)`: when every settle meeting the watched hashes resolves a 3-slot literal whose last slot is one cache class, slot 2 is declared as that class
+function wsWatchedTupleCacheSlot (csharp, declaration, printed) {
+    const elements = declaration.name?.elements;
+    const call = (declaration.initializer?.kind === ts.SyntaxKind.AwaitExpression) ? declaration.initializer.expression : undefined;
+    const slot = elements?.[2];
+    if (typeof printed !== 'string' || elements?.length !== 3 || slot?.name?.kind !== ts.SyntaxKind.Identifier || call?.kind !== ts.SyntaxKind.CallExpression) { return printed; }
+    const source = declaration.getSourceFile?.();
+    const fileName = (source?.fileName ?? '').replace (/\\/g, '/');
+    if (!fileName.includes ('ts/src/') || fileName.includes ('ts/src/test/')) { return printed; }
+    const watched = wsWrapperWatchedPrefixes (call, enclosingFunction (declaration), undefined, 0);
+    if (watched === undefined) { return printed; }
+    const boxes = new Set ();
+    let meets = 0;
+    for (const rel of wsHandlerFiles (source)) {
+        if (!wsResolveProofCache.has (rel)) {
+            const full = path.join (process.cwd (), rel);
+            const file = (path.resolve (full) === path.resolve (source.fileName)) ? source : tupleDictSourceFile (full);
+            wsResolveProofCache.set (rel, (file === undefined) ? undefined : wsFileSettles (csharp, file));
+        }
+        const settles = wsResolveProofCache.get (rel);
+        if (settles === undefined) { return printed; }
+        for (const settle of settles) {
+            if (!settle.hashes.some ((h) => watched.some ((w) => wsPrefixesMeet (h, w)))) { continue; }
+            meets++;
+            const box = wsSettledTupleSlotBox (csharp, settle.value);
+            if (box === undefined) { return printed; }
+            boxes.add (box);
+        }
+    }
+    const joined = (meets === 0) ? undefined : wsJoinCacheBoxes (boxes);
+    if (joined === undefined) { return printed; }
+    const type = 'ccxt.pro.' + joined;
+    const name = csharp.printNode (slot.name, 0);
+    const read = new RegExp ('(\\n[ \\t]*)var ' + name + ' = (\\(\\(IList<object>\\) \\w+\\)\\[2\\])\\s*$');
+    return printed.replace (read, (match, lead, value) => lead + type + ' ' + name + ' = ((' + type + ')' + value + ')');
 }

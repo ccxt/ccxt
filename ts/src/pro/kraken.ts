@@ -776,7 +776,7 @@ export default class kraken extends krakenRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const trades = await this.watchMultiHelper ('trade', 'trade', symbols, undefined, params);
+        const trades: ArrayCache = await this.watchMultiHelper ('trade', 'trade', symbols, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             const first = this.safeDict (trades, 0);

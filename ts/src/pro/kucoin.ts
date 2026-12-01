@@ -1149,7 +1149,7 @@ export default class kucoin extends kucoinRest {
             const symbolResolved: string = this.safeString (market, 'symbol', '');
             const messageHash = 'uta:trades:' + symbolResolved;
             const channel = 'trade';
-            const trades = await this.subscribePublicUta (messageHash, channel, symbolResolved, paramsUta);
+            const trades: ArrayCache = await this.subscribePublicUta (messageHash, channel, symbolResolved, paramsUta);
             const first = this.safeDict (trades, 0);
             const tradeSymbol = this.safeString (first, 'symbol');
             let limitResolved: Int = limit;
@@ -1199,7 +1199,7 @@ export default class kucoin extends kucoinRest {
             const marketId = this.safeString (marketIds, i, '');
             subscriptionHashes.push (channelName + marketId);
         }
-        const trades = await this.subscribeMultiple (url, messageHashes, topic, subscriptionHashes, params);
+        const trades: ArrayCache = await this.subscribeMultiple (url, messageHashes, topic, subscriptionHashes, params);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;

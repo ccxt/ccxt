@@ -903,7 +903,7 @@ export default class backpack extends backpackRest {
             topics.push ('trade.' + this.safeString (market, 'id', ''));
             messageHashes.push ('trades:' + symbol);
         }
-        const trades = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
+        const trades: ArrayCache = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -1274,7 +1274,7 @@ export default class backpack extends backpackRest {
         if (market === undefined) {
             topics.push ('account.rfqUpdate');
         }
-        const orders = await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'));
+        const orders: ArrayCacheBySymbolById = await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'));
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
