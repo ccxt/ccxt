@@ -1579,17 +1579,16 @@ impl Exchange {
     /// return Null. Values arrive as: bytesN → binary `Value::Arr` (or 0x-hex
     /// string); uint/int → `Value::Int` or a decimal/0x-hex string (big uint256
     /// like tokenId exceed i64, so string form is preserved by convert_to_big_int);
-    /// address → 0x-hex string. Result is a binary `Value::Arr` that `hash(...)`
-    /// consumes via value_to_bytes.
-    pub fn eth_abi_encode(&self, types: Value, values: Value) -> Value {
+    /// address → 0x-hex string. Result is the encoded bytes (`None` on an unsupported type).
+    pub fn eth_abi_encode(&self, types: Value, values: Value) -> Option<crate::value::Bytes> {
         use num_bigint::BigInt;
         let ts: Vec<Value> = match &types {
             Value::Arr(a) => (**a).clone(),
-            _ => return Value::Null,
+            _ => return None,
         };
         let vs: Vec<Value> = match &values {
             Value::Arr(a) => (**a).clone(),
-            _ => return Value::Null,
+            _ => return None,
         };
         let to_bytes = |v: &Value| -> Vec<u8> {
             match v {
@@ -1626,7 +1625,7 @@ impl Exchange {
         for (t, v) in ts.iter().zip(vs.iter()) {
             let ty = match t {
                 Value::Str(s) => s.as_ref(),
-                _ => return Value::Null,
+                _ => return None,
             };
             let mut word = [0u8; 32];
             if ty == "address" {
@@ -1647,11 +1646,11 @@ impl Exchange {
                     word[31] = 1;
                 }
             } else {
-                return Value::Null; // unsupported (dynamic) type
+                return None; // unsupported (dynamic) type
             }
             out.extend_from_slice(&word);
         }
-        Value::Array(out.into_iter().map(|b| Value::Int(b as i64)).collect())
+        Some(crate::value::Bytes::of(&out))
     }
 
     /// `setProperty(this, key, value)` — dynamic field setter. The typed
@@ -3774,7 +3773,7 @@ mod built_list_sort_parity_tests {
         let sort2: fn(&Exchange, crate::value::List, Value, Value, &[Value]) -> crate::value::List = Exchange::sort_by2;
         for desc in [false, true] {
             let native: crate::value::List = Arc::new(rows());
-            let native = sort(&ex, Value::Arr(native), Value::Str("timestamp".into()), &[Value::Bool(desc)]).into_list();
+            let Value::Arr(native) = sort(&ex, Value::Arr(native), Value::Str("timestamp".into()), &[Value::Bool(desc)]) else { panic!("an Arr input answers an Arr") };
             assert_eq!(Value::Arr(native), sort(&ex, Value::Array(rows()), Value::Str("timestamp".into()), &[Value::Bool(desc)]));
             let native2: crate::value::List = Arc::new(rows());
             let native2 = sort2(&ex, native2, Value::Str("timestamp".into()), Value::Str("id".into()), &[Value::Bool(desc)]);

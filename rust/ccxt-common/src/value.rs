@@ -755,6 +755,7 @@ impl Bytes {
 }
 impl From<Bytes> for Value { fn from(b: Bytes) -> Self { Value::Arr(b.0) } }
 impl From<&Bytes> for Value { fn from(b: &Bytes) -> Self { Value::Arr(Arc::clone(&b.0)) } }
+impl From<Option<Bytes>> for Value { fn from(b: Option<Bytes>) -> Self { b.map_or(Value::Null, Value::from) } }
 
 /// The rows argument of the base `filter_by_*` helpers: any `Value` by value, or a shared list / ws cache
 /// handle by reference (an Arc bump of the same list or marker, read by `to_array` as before).
@@ -2076,14 +2077,17 @@ pub(crate) fn book_cache_set(id: i64, items: Vec<Value>) {
 /// isn't a cache — `to_array` then falls back to its generic Dict handling.
 /// Without this, `to_array(cache)` would surface the cache's meta fields
 /// (`__cacheKind`, counters, boolean flags) as if they were entries.
-pub fn cache_entries_as_value(v: &Value) -> Option<Value> {
+pub fn cache_entries_as_value(v: &Value) -> Option<Value> { cache_entries(v).map(Value::Arr) }
+/// The entries of a ws cache handle as the list itself (`None` when `v` isn't a cache).
+pub fn cache_entries(v: &Value) -> Option<List> {
     if let Value::Dict(m) = v {
         if let Some(id) = book_cache_id_of(m) {
-            let items = store_op(move |s| s.books.get(&id).map(|b| b.cache.clone()).unwrap_or_default());
-            return Some(Value::Array(items));
+            let items: Vec<Value> = store_op(move |s| s.books.get(&id).map(|b| b.cache.clone()).unwrap_or_default());
+            return Some(Arc::new(items));
         }
         if m.contains_key("__cacheKind") {
-            return Some(Value::Array(cache_data_snapshot(m)));
+            let items: Vec<Value> = cache_data_snapshot(m);
+            return Some(Arc::new(items));
         }
     }
     None

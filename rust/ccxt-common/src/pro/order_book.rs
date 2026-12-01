@@ -169,7 +169,7 @@ impl Book {
     /// `book['nonce'|'timestamp'|..] = v`: the shared-store write.
     pub fn set_book_meta(&mut self, k: &str, v: Value) { self.0.set_book_meta(k, v) }
     /// ral-66c: `const m = book.cache`: a copy of the delta buffer (a later `book.cache = []` leaves it as it was).
-    pub fn cache_items(&self) -> crate::value::List { crate::value::cache_entries_as_value(&self.0.book_field("cache")).unwrap_or_default().into_list() }
+    pub fn cache_items(&self) -> crate::value::List { crate::value::cache_entries(&self.0.book_field("cache")).unwrap_or_default() }
     /// ral-66c: `book.cache.push(v)`: append to the shared delta buffer (the store the boxed handle appends to).
     pub fn cache_push(&mut self, v: Value) { crate::value::try_book_cache_push(&self.0.book_field("cache"), &v); }
 }
@@ -211,6 +211,10 @@ impl Side {
         }
         Value::Null
     }
+    /// `side[i]` for an `i64` index, as the level's own list (`None` out of range, for no side or a non-list level).
+    pub fn level_at(&self, i: i64) -> Option<crate::value::List> {
+        if let Value::Arr(a) = self.level(&Value::Int(i)) { Some(a) } else { None }
+    }
 }
 
 impl From<Side> for Value { fn from(s: Side) -> Value { s.0 } }
@@ -244,6 +248,10 @@ mod side_tests {
         side.store_array(level(9.0, 0.0));
         assert_eq!(Side::of(book.book_field("bids")).length(), Value::Int(2));
         assert_eq!(Side::of(book.book_field("bids")).level(&Value::Int(1)), level(9.5, 4.0));
+        assert_eq!(Side::of(book.book_field("bids")).level_at(1).map(Value::Arr), Some(level(9.5, 4.0)));
+        assert_eq!(Side::of(book.book_field("bids")).level_at(2), None);
+        assert_eq!(Side::of(book.book_field("bids")).level_at(-1), None);
+        assert_eq!(Side::of(Value::Null).level_at(0), None);
         let mut none = Side::of(Value::Null);
         none.store(Value::Int(1), Value::Int(1));
         assert_eq!(Value::from(none), Value::Null);
