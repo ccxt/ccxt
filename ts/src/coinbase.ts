@@ -2710,14 +2710,14 @@ export default class coinbase extends Exchange {
         const length = ledger.length;
         if (length > 0) {
             const lastIndex = length - 1;
-            const last: Dict = this.extend ({}, this.safeDict (ledger, lastIndex));
+            const last: LedgerEntry = this.extend ({}, this.safeDict (ledger, lastIndex));
             const pagination = this.safeDict (response, 'pagination', {});
             const cursor = this.safeString (pagination, 'next_starting_after');
             if ((cursor !== undefined) && (cursor !== '')) {
                 const lastInfo = this.safeDict (last, 'info', {});
                 lastInfo['next_starting_after'] = cursor;
                 last['info'] = lastInfo;
-                ledger[lastIndex] = last as LedgerEntry;
+                ledger[lastIndex] = last;
             }
         }
         return this.toArray (ledger);
