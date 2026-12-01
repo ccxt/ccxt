@@ -29,20 +29,6 @@ fn as_f64(v: &Value) -> Option<f64> {
     }
 }
 
-fn as_i64(v: &Value) -> Option<i64> {
-    match v {
-        Value::Int(n)   => Some(*n),
-        Value::Float(f) => Some(*f as i64),
-        Value::Str(s)   => s.parse().ok(),
-        Value::Bool(b)  => Some(if *b { 1 } else { 0 }),
-        _ => None,
-    }
-}
-
-fn both_ints(a: &Value, b: &Value) -> bool {
-    matches!(a, Value::Int(_)) && matches!(b, Value::Int(_))
-}
-
 pub fn stringify_param(v: &Value) -> String { stringify_simple(v) }
 
 fn stringify_simple(v: &Value) -> String {
@@ -298,28 +284,6 @@ pub use crate::precise::Precise;
 pub use crate::value::{KeyRead, Rows};
 pub use crate::pro::cache::{CacheShelves, CacheSlot, CacheStore};
 pub use crate::pro::order_book::BookSlot;
-
-// ── Math (TS Math.min/max/abs/pow) ──────────────────────────────────────────
-
-#[allow(non_snake_case)]
-pub mod Math {
-    use super::Value;
-    use super::{as_f64, as_i64, both_ints};
-    // integer inputs to min/max/abs must stay integers (same contract as add/sub/mul above):
-    // a Float result serializes as `10.0` in request JSON bodies, which servers
-    // with strict integer fields reject (e.g. nado archive `limit: u32` -> HTTP 422),
-    // which matches how the other language ports treat these three helpers
-    pub fn min(a: &Value, b: &Value) -> Value {
-        if both_ints(a, b) { return Value::Int(as_i64(a).unwrap().min(as_i64(b).unwrap())); }
-        match (as_f64(a), as_f64(b)) { (Some(x), Some(y)) => Value::Float(x.min(y)), _ => Value::Null }
-    }
-}
-
-// Allow `Math.min(...)` style access through a Math singleton with method
-// syntax (transpiler emits `Math.X(...)` which becomes `Math::X(...)` only
-// if the rust transpiler picks up FullPropertyAccessReplacements). Post-
-// processing in build/rustTranspiler.ts converts `Math.X(...)` to
-// `crate::runtime::Math::X(...)`.
 
 // ── Numeric / precision constants (mirrors decimal_to_precision.ts) ─────────
 
