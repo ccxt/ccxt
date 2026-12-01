@@ -463,7 +463,111 @@ func AppendToArray(slicePtr *interface{}, element interface{}) {
 }
 
 func AddElementToObject(arrayOrDict interface{}, stringOrInt interface{}, value interface{}) {
-	ccxt.AddElementToObject(arrayOrDict, stringOrInt, value)
+	stringOrInt = DerefScalar(stringOrInt)
+	isUndefined := value == nil
+	value = DerefScalar(value)
+	switch obj := arrayOrDict.(type) {
+	case []string:
+		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
+			obj[index] = fmt.Sprintf("%v", value)
+		}
+	case []int:
+		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
+			if v, ok := value.(int); ok {
+				obj[index] = v
+			}
+		}
+	case []any:
+		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
+			obj[index] = value
+		}
+	case []int64:
+		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
+			if v, ok := value.(int64); ok {
+				obj[index] = v
+			}
+		}
+	case []float64:
+		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
+			if v, ok := value.(float64); ok {
+				obj[index] = v
+			}
+		}
+	case map[string]any:
+		if obj == nil {
+			return
+		}
+		if key, ok := stringOrInt.(string); ok {
+			obj[key] = value
+		}
+	case map[string]map[string]any:
+		if obj == nil {
+			return
+		}
+		if book, ok := value.(map[string]any); ok {
+			if key, ok := stringOrInt.(string); ok {
+				obj[key] = book
+			}
+		}
+	case map[string]map[string]*ccxt.ArrayCacheByTimestamp:
+		if key, ok := stringOrInt.(string); ok {
+			if v, ok := value.(map[string]*ccxt.ArrayCacheByTimestamp); ok {
+				obj[key] = v
+			} else if _, ok := value.(map[string]any); ok {
+				obj[key] = make(map[string]*ccxt.ArrayCacheByTimestamp)
+			}
+		}
+	case map[string]*ccxt.ArrayCacheByTimestamp:
+		if key, ok := stringOrInt.(string); ok {
+			if v, ok := value.(*ccxt.ArrayCacheByTimestamp); ok {
+				obj[key] = v
+			}
+		}
+	case map[string]*ccxt.ArrayCache:
+		if key, ok := stringOrInt.(string); ok {
+			if v, ok := value.(*ccxt.ArrayCache); ok {
+				obj[key] = v
+			}
+		}
+	case map[string]*ccxt.ArrayCacheBySymbolById:
+		if key, ok := stringOrInt.(string); ok {
+			if v, ok := value.(*ccxt.ArrayCacheBySymbolById); ok {
+				obj[key] = v
+			}
+		}
+	case map[string]*ccxt.ArrayCacheBySymbolBySide:
+		if key, ok := stringOrInt.(string); ok {
+			if v, ok := value.(*ccxt.ArrayCacheBySymbolBySide); ok {
+				obj[key] = v
+			}
+		}
+	default:
+		if orderbook, ok := arrayOrDict.(ccxt.OrderBookInterface); ok {
+			val := reflect.ValueOf(orderbook)
+			if val.Kind() == reflect.Interface {
+				val = val.Elem()
+			}
+			if val.Kind() == reflect.Ptr {
+				val = val.Elem()
+			}
+			field := val.FieldByName(ccxt.Capitalize(DerefScalar(stringOrInt).(string)))
+			if field.IsValid() && field.CanSet() {
+				if value != nil {
+					valueVal := reflect.ValueOf(value)
+					fieldType := field.Type()
+					if fieldType.Kind() == reflect.Ptr && !valueVal.Type().ConvertibleTo(fieldType) && valueVal.Type().ConvertibleTo(fieldType.Elem()) {
+						ptr := reflect.New(fieldType.Elem())
+						ptr.Elem().Set(valueVal.Convert(fieldType.Elem()))
+						field.Set(ptr)
+					} else if valueVal.Type().ConvertibleTo(fieldType) {
+						field.Set(valueVal.Convert(fieldType))
+					}
+				} else if isUndefined {
+					field.Set(reflect.Zero(field.Type()))
+				}
+			}
+		}
+	}
 }
 
 func InOp(dict interface{}, key interface{}) bool {

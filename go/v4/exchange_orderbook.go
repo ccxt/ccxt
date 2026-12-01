@@ -28,17 +28,19 @@ type OrderBookInterface interface {
 	SetDatetime(datetime *string)
 	SetNonce(nonce *int64)
 	SetSymbol(symbol *string)
+	SetMaxTimestamp(maxTimestamp *string)
 	Fields() *WsOrderBook
 }
 
 type WsOrderBook struct {
-	Cache     any            `json:"-"`
-	Asks      IOrderBookSide `json:"asks"`
-	Bids      IOrderBookSide `json:"bids"`
-	Timestamp *int64         `json:"timestamp"`
-	Datetime  any            `json:"datetime"`
-	Nonce     *int64         `json:"nonce"`
-	Symbol    string         `json:"symbol"`
+	Cache        any            `json:"-"`
+	Asks         IOrderBookSide `json:"asks"`
+	Bids         IOrderBookSide `json:"bids"`
+	Timestamp    *int64         `json:"timestamp"`
+	Datetime     any            `json:"datetime"`
+	Nonce        *int64         `json:"nonce"`
+	Symbol       string         `json:"symbol"`
+	MaxTimestamp *string        `json:"maxTimestamp,omitempty"`
 	// prediction-market identity (nil for crypto exchanges — omitted from the
 	// json form then, matching the js/python/php/c#/java serializations)
 	Outcome   any `json:"outcome,omitempty"`
@@ -94,6 +96,11 @@ func (this *WsOrderBook) GetValue(key string, defaultValue any) any {
 		return this.Datetime
 	case "symbol":
 		return this.Symbol
+	case "maxTimestamp":
+		if this.MaxTimestamp == nil {
+			return nil
+		}
+		return *this.MaxTimestamp
 	case "outcome":
 		return this.Outcome
 	case "outcomeId":
@@ -552,6 +559,13 @@ func (this *WsOrderBook) SetNonce(nonce *int64) {
 func (this *WsOrderBook) SetSymbol(symbol *string) {
 	if symbol != nil {
 		this.Symbol = *symbol
+	}
+}
+
+func (this *WsOrderBook) SetMaxTimestamp(maxTimestamp *string) {
+	if maxTimestamp != nil {
+		v := *maxTimestamp
+		this.MaxTimestamp = &v
 	}
 }
 

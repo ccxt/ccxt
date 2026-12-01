@@ -7291,7 +7291,7 @@ export default class binance extends Exchange {
                     }
                     checkedBatchOrders.push (batchOrder);
                 }
-                params['batchOrders'] = checkedBatchOrders;
+                generated['batchOrders'] = checkedBatchOrders;
             }
         }
         const withIds: Dict = this.extend (params, generated);
@@ -13434,16 +13434,16 @@ export default class binance extends Exchange {
             }
             const requestParams = this.handleClientOrderId (params, apiName, path, method);
             let query: string = '';
-            // handle batchOrders
-            if ((path === 'batchOrders') && ((method === 'POST') || (method === 'PUT'))) {
-                const batchOrders: Dict[] = this.safeList (requestParams, 'batchOrders', []);
-                const queryBatch = (this.json (batchOrders));
-                requestParams['batchOrders'] = queryBatch;
-            }
             const defaultRecvWindow = this.safeInteger (this.options, 'recvWindow');
             let extendedParams = this.extend ({
                 'timestamp': this.nonce (),
             }, requestParams);
+            // handle batchOrders
+            if ((path === 'batchOrders') && ((method === 'POST') || (method === 'PUT'))) {
+                const batchOrders: Dict[] = this.safeList (requestParams, 'batchOrders', []);
+                const queryBatch = (this.json (batchOrders));
+                extendedParams['batchOrders'] = queryBatch;
+            }
             if (defaultRecvWindow !== undefined) {
                 extendedParams['recvWindow'] = defaultRecvWindow;
             }

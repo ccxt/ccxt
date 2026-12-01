@@ -266,7 +266,7 @@ type ICoreExchange interface {
 	ParseToNumeric(value any) any
 	IsRoundNumber(value float64) bool
 	LoadMarketsAsync(params ...any) <-chan AsyncResult[map[string]any]
-	SetMarkets(markets any, optionalArgs ...any) any
+	SetMarkets(markets any, optionalArgs ...any) map[string]any
 	SafeDict(dictionary any, key any, defaultValue ...any) any
 	SafeDictMap(dictionaryOrList any, key any, optionalArgs ...any) map[string]any
 	SafeDict2Map(dictionaryOrList any, key1 any, key2 any, optionalArgs ...any) map[string]any

@@ -169,13 +169,6 @@ func binaryShims() []binaryShim {
 		{"mathMin", func(a, b any) any { return mathMin(a, b) }},
 		{"IsEqual", func(a, b any) any { return IsEqual(a, b) }},
 		{"GetValue", func(a, b any) any { return GetValue(a, b) }},
-		// AddElementToObject derefs its key and value operands; the observation is the
-		// mutated container.
-		{"AddElementToObject", func(a, b any) any {
-			d := map[string]any{}
-			AddElementToObject(d, a, b)
-			return d
-		}},
 		// exchange_precise.go -- package-level forms
 		{"StringMul", func(a, b any) any { return StringMul(a, b) }},
 		{"StringDiv", func(a, b any) any { return StringDiv(a, b) }},

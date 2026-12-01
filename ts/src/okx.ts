@@ -6937,8 +6937,10 @@ export default class okx extends Exchange {
                 } else {
                     const clientOrderId = this.safeString (params, 'clOrdId');
                     if (clientOrderId === undefined) {
-                        params['clOrdId'] = brokerId + this.uuid16 ();
-                        params['tag'] = brokerId;
+                        const taggedOrder: Dict = this.extend ({}, query);
+                        taggedOrder['clOrdId'] = brokerId + this.uuid16 ();
+                        taggedOrder['tag'] = brokerId;
+                        batchBody = this.json (taggedOrder);
                     }
                 }
             }

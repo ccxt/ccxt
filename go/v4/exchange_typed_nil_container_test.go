@@ -36,7 +36,6 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 		if ex.Omit(v, "k") != nil || ex.Clone(v) != nil || ex.ArrayConcat(v, []any{1}) != nil {
 			t.Errorf("%s: Omit/Clone/ArrayConcat differ from absent", name)
 		}
-		AddElementToObject(v, "k", 1) // must not panic
 		got, _ := json.Marshal(map[string]any{"fee": v})
 		if string(got) != `{"fee":null}` {
 			t.Errorf("%s: json = %s", name, got)
@@ -49,10 +48,6 @@ func TestEmptyContainerStaysPresent(t *testing.T) {
 	m := map[string]any{}
 	if IsEqual(m, nil) || derefScalar(m) == nil {
 		t.Errorf("empty map read as absent")
-	}
-	AddElementToObject(m, "k", 1)
-	if m["k"] != 1 {
-		t.Errorf("AddElementToObject did not write: %#v", m)
 	}
 	l := []any{}
 	if IsEqual(l, nil) || derefScalar(l) == nil {

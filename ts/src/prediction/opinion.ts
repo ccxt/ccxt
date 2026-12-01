@@ -1414,10 +1414,11 @@ export default class opinion extends Exchange {
         const rawBalances: Dict[] = this.safeList (result, 'balances', []);
         const rawBalancesLength = rawBalances.length;
         for (let i = 0; i < rawBalancesLength; i++) {
-            const rawBalance = rawBalances[i];
+            const rawBalance: Dict = this.extend ({}, rawBalances[i]);
             const quoteTokenAddress = this.safeString (rawBalance, 'quoteToken');
             const quoteToken = await this.loadQuoteToken (quoteTokenAddress);
             rawBalance['symbol'] = this.safeString (quoteToken, 'symbol', 'USDT');
+            rawBalances[i] = rawBalance;
         }
         return this.parseBalance (response);
     }

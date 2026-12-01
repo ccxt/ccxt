@@ -5706,7 +5706,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
         + ' createConvertTrade' ],
     [ [0,1], 'createLimitOrder createLimitOrderWs createMarketOrder createMarketOrderWs createMarketOrderWithCost createMarketOrderWithCostWs'
         + ' createStopLimitOrder createStopLimitOrderWs createStopMarketOrder createStopMarketOrderWs createTwapOrder editLimitBuyOrder'
-        + ' editLimitSellOrder repayIsolatedMargin borrowIsolatedMargin fetchConvertQuote' ],
+        + ' editLimitSellOrder repayIsolatedMargin borrowIsolatedMargin fetchConvertQuote createOHLCVObject' ],
     [ [0,2], 'checkRequiredArgument withdraw withdrawWs deposit' ],
     [ [1], 'handleTextMessage ethRpc signEvmTransaction mergeBalanceAccount findMessageHashes' ],
     [ [0,1,2,3], 'editOrderWithClientOrderId editOrderWs editOrder' ],
@@ -7551,6 +7551,7 @@ const GO_ORDERBOOK_PRINTER = {
         'nonce': { 'method': 'SetNonce', 'value': '^this\\.(?:SafeInteger|SafeInteger2|SafeIntegerN)\\(', 'type': '*int64' },
         'datetime': { 'method': 'SetDatetime', 'value': '^this\\.Iso8601\\(', 'type': '*string' },
         'symbol': { 'method': 'SetSymbol', 'value': '^this\\.SafeSymbol\\(', 'type': '*string' },
+        'maxTimestamp': { 'method': 'SetMaxTimestamp', 'value': '^this\\.SafeString\\(', 'type': '*string' },
     },
     // `book.<field> = undefined` -> `book.Fields().<Field> = nil` (the nil-able fields of WsOrderBook)
     'clears': { 'accessor': 'Fields', 'fields': { 'nonce': 'Nonce', 'timestamp': 'Timestamp', 'datetime': 'Datetime' } },
@@ -7605,7 +7606,7 @@ function goNativeOrderBookSetter (lines: string[], masked: string[], k: number, 
     // string literals are blanked in masked: it proves the call is code, lines[k] carries the key
     const head = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+), /.exec (masked[k]);
     if ((head === null) || (lines[k].substring (0, head[0].length) !== head[0])) { return false; }
-    const text = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+), \"(timestamp|nonce|datetime|symbol)\", ([^\n]+)\)$/.exec (lines[k]);
+    const text = /^(\s*)(?:ccxt\.)?AddElementToObject\((\w+), \"(timestamp|nonce|datetime|symbol|maxTimestamp)\", ([^\n]+)\)$/.exec (lines[k]);
     if (text === null) { return false; }
     const [ , indent, name, field, value ] = text;
     if (!/^(?:ccxt\.)?OrderBookInterface$/.test (typeAt (name, k) ?? '')) { return false; }
@@ -7625,7 +7626,7 @@ function goNativeOrderBookSetter (lines: string[], masked: string[], k: number, 
 
 // Runs after nativeOrderBookSideReads: only then is the book local typed OrderBookInterface and the earlier GetAsks()/GetBids() call that proves it non-nil printed.
 function goOrderBookSetterPass (content: string): string {
-    const applies = /\bAddElementToObject\(\w+, \"(?:timestamp|nonce|datetime|symbol)\"/.test (content) && /\bOrderBookInterface\b/.test (content);
+    const applies = /\bAddElementToObject\(\w+, \"(?:timestamp|nonce|datetime|symbol|maxTimestamp)\"/.test (content) && /\bOrderBookInterface\b/.test (content);
     return goRewriteEachFunc (content, applies, (lines, masked, start, k) => {
         const resolve = goBlockScopeResolver (masked, start, k);
         const typeAt = (name: string, at: number) => { const d = resolve (name, at); return (d === undefined) ? undefined : d.type; };
@@ -7750,6 +7751,11 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         valueOut = value; // a cache constructor answers a struct pointer, which the deref leaves alone
     } else if ((valueOut === undefined) && /^\w+$/.test (value) && goMapWriteRecoveredLocal (maskedFunc, value)) {
         valueOut = value; // a recovered panic payload is an error value or a string, never a scalar pointer
+    } else if ((valueOut === undefined) && !nilReceiverGuard && (keyOut !== undefined) && /^\w+\[\w+\]$/.test (value)) {
+        const slotM = /^(\w+)\[(\w+)\]$/.exec (value);
+        if ((slotM !== null) && (typeAt (slotM[1], k) === 'map[string]any') && (typeAt (slotM[2], k) === 'string')) {
+            valueOut = (head[0].includes ('ccxt.') ? 'ccxt.DerefScalar(' : 'DerefScalar(') + value + ')';
+        }
     }
     if ((valueOut === undefined) && (lastLine === k) && (goDerefPointerValue (lines, value, valueMasked, typeAt (value, k)) !== undefined)) {
         // a pointer value: the helper stores *v, or nil for a nil pointer; print that store as a plain if/else
@@ -9472,6 +9478,7 @@ function goProvenReturnFamilies (): any[] {
         { 'names': maps, 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': maps.concat (calleeOnly, [ 'Extend', 'DeepExtend', 'IndexBy' ]) },
         { 'names': [ 'CreateOrderRequest' ], 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': builders, 'receivers': 'Deepcoin|Hashkey|Interactivebrokers' },
         { 'names': [ 'GetExceptionsByUrl' ], 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': [], 'receivers': 'Binance' },
+        { 'names': [ 'SetMarkets' ], 'type': 'map[string]any', 'paramWrap': 'MapTyped', 'calls': [ 'SetMarkets' ] },
     ];
 }
 
@@ -10390,7 +10397,7 @@ class NewTranspiler {
                     "deribit.watchMultipleWrapper": [ 1 ], "waitForTransactionReceipt": [ 1 ],
                     "outcome": [ 0 ], "hasOutcome": [ 0 ], "safeOutcome": [ 0 ], "safeOutcomeSymbol": [ 0 ], "amountToPredictionPrecision": [ 0 ], "priceToPredictionPrecision": [ 0 ], "costToPredictionPrecision": [ 0 ],
                     "currency": [ 0 ],
-                    "htx.subscribePrivate": [ 2, 3 ], "htx.getOrderChannelAndMessageHash": [ 0, 1 ], "htx.getUrlByMarketType": [ 0 ], "alpaca.authenticate": [ 0 ], "paradex.expirePendingUnsubscribe": [ 2 ] },
+                    "htx.subscribePrivate": [ 2, 3 ], "htx.getOrderChannelAndMessageHash": [ 0, 1 ], "htx.getUrlByMarketType": [ 0 ], "alpaca.authenticate": [ 0 ], "paradex.expirePendingUnsubscribe": [ 2 ], "pacifica.wrapAsPostAction": [ 0 ] },
                 // Prediction-tier only required string/float64 params (separate from BaseExchange)
                 "predictionUnifiedStringParams": { "watchTrades": [ 0 ] },
                 "predictionUnifiedFloat64Params": { "createOrder": [ 3 ] },
