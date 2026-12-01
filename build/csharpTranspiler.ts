@@ -1167,6 +1167,8 @@ VENUE_TYPED_CORES['dydx']['fetchDydxAccount'] = 'IDictionary<string, object>';
 VENUE_TYPED_CORES['coinbase'] = { 'fetchCurrenciesFromCache': 'IDictionary<string, object>' };
 VENUE_TYPED_CORES['binance'] = { 'fetchWallet': 'IDictionary<string, object>' };
 PREDICTION_TYPED_CORES['fetchOutcome'] = 'IDictionary<string, object>';
+// myriad's sole fetchRawQuestionById hands back the awaited response row or a safeDict row of the keyword search: both are named by the interface
+VENUE_TYPED_CORES['myriad'] = { 'fetchRawQuestionById': 'IDictionary<string, object>' };
 // sync cores whose runtime value already is the named type (market / currency rows and their builders): every declaration is retyped and each return funnelled through ToDict (`as`...
 const SYNC_TYPED_CORES: Record<string, string> = {
     'safeMarketStructure': 'Dictionary<string, object>',
@@ -2048,6 +2050,11 @@ function csharpReturnIdentitySelfTest (): string[] {
         [ 'filtered-cast-arg', 'this.filterByCurrencySinceLimit(rows,((string)code), since, limit)', dictList, true ],
         [ 'filtered-boxed-list', 'this.filterByCurrencySinceLimit(boxed,((string)code), since, limit)', dictList, false ],
         [ 'filtered-trailing', 'this.filterByCurrencySinceLimit(rows,code, since, limit).x()', dictList, false ],
+        [ 'idict-interface-local', 'iface', 'IDictionary<string, object>', true ],
+        [ 'idict-dictionary-local', 'row', 'IDictionary<string, object>', true ],
+        [ 'idict-boxed-local', 'boxed', 'IDictionary<string, object>', false ],
+        [ 'idict-list-local', 'rows', 'IDictionary<string, object>', false ],
+        [ 'idict-unknown-call', 'this.unknownHelper(parameters)', 'IDictionary<string, object>', false ],
     ]
     const problems: string[] = []
     for (const [ name, expr, target, expected ] of cases) {
@@ -8418,7 +8425,7 @@ function h29C03IDictReturnIsTyped (expr: string, targetType: string, methodLines
     }
     if (CSHARP_RET_IDENTIFIER.test (value)) {
         const types = csharpRetMethodBindings (methodLines).get (value)
-        return (types !== undefined) && (types.length === 1) && (types[0] === targetType)
+        return (types !== undefined) && (types.length === 1) && ((types[0] === targetType) || (types[0] === 'Dictionary<string, object>')) // a Dictionary local converts implicitly to its own interface
     }
     return false
 }
