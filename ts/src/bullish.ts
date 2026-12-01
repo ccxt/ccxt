@@ -3086,11 +3086,15 @@ export default class bullish extends Exchange {
         //         "token": "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJiMXgtYXV0aC1zZXJ2aWNlIiwic3ViIjoiNDY0OTc4MzAiLCJleHAiOjE3NDczMzgzNDMsIlNUQUdFIjoiQVVUSEVOVElDQVRFRF9XSVRIX0JMT0NLQ0hBSU4ifQ.5FSyrihzc1wsJqAY8pVX36Y4ZXg3HopLJypPEbHg5bBK8FbL_oLxkj6zM_iOYL2a1x6-ICG0pQjr8hF_k8Yg-w"
         //     }
         //
-        const token: string = this.safeString (response, 'token', '');
+        const token = this.safeString (response, 'token');
         this.options['authorizer'] = this.safeString (response, 'authorizer');
-        this.token = token;
+        if (token !== undefined) {
+            this.token = token;
+        } else {
+            this.token = '';
+        }
         this.options['tokenExpires'] = this.sum (this.milliseconds (), 1000 * 60 * 60 * 24); // token expires in 24 hours
-        return token;
+        return token as string;
     }
 
     async handleToken (params: Dict = {}): Promise<string> {

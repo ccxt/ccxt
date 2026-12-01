@@ -939,31 +939,24 @@ export default class deribit extends deribitRest {
                 throw new ArgumentsRequired (this.id + ' watchMultipleWrapper() symbolsArray is required');
             }
             let market: Market = undefined;
-            let unifiedTf = '';
+            let currentDescriptor: string = '';
             if (isOHLCV) {
                 const currentPair = this.safeList (symbolsArray, i, []);
                 market = this.market (this.safeString (currentPair, 0));
-                unifiedTf = this.safeString (currentPair, 1, '');
+                const unifiedTf = this.safeString (currentPair, 1);
+                const exchangeTf = this.safeString (this.timeframes, unifiedTf, unifiedTf);
+                if (exchangeTf !== undefined) {
+                    currentDescriptor = exchangeTf;
+                }
             } else {
                 market = this.market (this.safeString (symbolsArray, i));
-            }
-            let message: string = channelName + '.' + this.safeString (market, 'id', '') + '.';
-            let messageHash: string = channelName + '|' + this.safeString (market, 'symbol', '') + '|';
-            if (isOHLCV) {
-                const exchangeTf: string = this.safeString (this.timeframes, unifiedTf, '');
-                if (exchangeTf !== '') {
-                    message = message + exchangeTf;
-                    messageHash = messageHash + exchangeTf;
-                } else {
-                    message = message + unifiedTf;
-                    messageHash = messageHash + unifiedTf;
+                if (channelDescriptor !== undefined) {
+                    currentDescriptor = channelDescriptor;
                 }
-            } else if (channelDescriptor !== undefined) {
-                message = message + channelDescriptor;
-                messageHash = messageHash + channelDescriptor;
             }
+            const message = channelName + '.' + this.safeString (market, 'id', '') + '.' + currentDescriptor;
             rawSubscriptions.push (message);
-            messageHashes.push (messageHash);
+            messageHashes.push (channelName + '|' + this.safeString (market, 'symbol', '') + '|' + currentDescriptor);
         }
         const request: Dict = {
             'jsonrpc': '2.0',
