@@ -125,7 +125,7 @@ function helperTestProperties () {
     assert ((exchange.twofa === undefined) || (exchange.twofa === ''), 'twofa should be undefined');
     assert ((testSharedMethods.exchangeProp (exchange, 'privateKey') === undefined) || (testSharedMethods.exchangeProp (exchange, 'privateKey') === ''), 'privateKey should be empty string');
     assert ((testSharedMethods.exchangeProp (exchange, 'walletAddress') === undefined) || (testSharedMethods.exchangeProp (exchange, 'walletAddress') === ''), 'walletAddress should be empty string');
-    assert (exchange.token === undefined, 'token should be empty string');
+    assert ((exchange.token === undefined) || (exchange.token === ''), 'token should be empty string');
     const requiredCredentials = {
         'apiKey': true,
         'secret': true,

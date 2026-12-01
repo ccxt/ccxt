@@ -3052,11 +3052,10 @@ export default class bullish extends Exchange {
             if (path === 'v1/users/hmac/login') {
                 headers['BX-PUBLIC-KEY'] = this.apiKey;
             } else {
-                const token = this.token;
-                if ((token === undefined)) {
+                if ((this.token === undefined) || (this.token === '')) {
                     throw new AuthenticationError (this.id + ' requires a token, please call signIn() first');
                 }
-                headers['Authorization'] = 'Bearer ' + token;
+                headers['Authorization'] = 'Bearer ' + this.token;
                 // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
             requestHeaders = headers;
@@ -3087,18 +3086,17 @@ export default class bullish extends Exchange {
         //         "token": "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJiMXgtYXV0aC1zZXJ2aWNlIiwic3ViIjoiNDY0OTc4MzAiLCJleHAiOjE3NDczMzgzNDMsIlNUQUdFIjoiQVVUSEVOVElDQVRFRF9XSVRIX0JMT0NLQ0hBSU4ifQ.5FSyrihzc1wsJqAY8pVX36Y4ZXg3HopLJypPEbHg5bBK8FbL_oLxkj6zM_iOYL2a1x6-ICG0pQjr8hF_k8Yg-w"
         //     }
         //
-        const token = this.safeString (response, 'token');
+        const token: string = this.safeString (response, 'token', '');
         this.options['authorizer'] = this.safeString (response, 'authorizer');
-        this.token = token as string;
+        this.token = token;
         this.options['tokenExpires'] = this.sum (this.milliseconds (), 1000 * 60 * 60 * 24); // token expires in 24 hours
-        return token as string;
+        return token;
     }
 
     async handleToken (params: Dict = {}): Promise<string> {
         const now = this.milliseconds ();
-        const token = this.token;
         const tokenExpires = this.safeInteger (this.options, 'tokenExpires');
-        if ((token === undefined) || (tokenExpires === undefined) || (now > tokenExpires)) {
+        if ((this.token === undefined) || (this.token === '') || (tokenExpires === undefined) || (now > tokenExpires)) {
             return await this.signIn ();
         } else {
             return this.token;

@@ -3252,9 +3252,9 @@ export default class coinbaseinternational extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const accessToken = this.safeString (result, 'access_token');
+        const accessToken: string = this.safeString (result, 'access_token', '');
         const expiresIn = this.safeInteger (result, 'expires_in');
-        if (accessToken === undefined) {
+        if (accessToken === '') {
             throw new AuthenticationError (this.id + ' public/auth did not return an access token');
         }
         if (expiresIn === undefined) {

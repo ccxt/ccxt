@@ -14,7 +14,7 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Twofa = SafeString(extendedProperties, "twofa", "").(string)
 	this.PrivateKey = SafeString(extendedProperties, "privateKey", "").(string)
 	this.WalletAddress = SafeString(extendedProperties, "walletAddress", "").(string)
-	this.Token = SafeString(extendedProperties, "token", nil)
+	this.Token = SafeString(extendedProperties, "token", "").(string)
 	this.Uid = SafeString(extendedProperties, "uid", "").(string)
 	this.AccountId = SafeString(extendedProperties, "accountId", "").(string)
 

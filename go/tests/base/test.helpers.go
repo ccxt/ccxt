@@ -119,7 +119,56 @@ func SafeValue(obj interface{}, key interface{}, defaultValue interface{}) inter
 }
 
 func Add(a interface{}, b interface{}) interface{} {
-	return ccxt.Add(a, b)
+	a = DerefScalar(a)
+	b = DerefScalar(b)
+	if (a == nil) || (b == nil) {
+		return nil
+	}
+	switch aType := a.(type) {
+	case int:
+		if bType, ok := b.(int); ok {
+			return aType + bType
+		}
+		aFloat := float64(aType)
+		bFloat := math.NaN()
+		if f, err := ccxt.ToSafeFloat(b); err == nil {
+			bFloat = f
+		}
+		res := aFloat + bFloat
+		if res == math.Trunc(res) {
+			return int64(res)
+		}
+		return res
+	case int64:
+		if bType, ok := b.(int64); ok {
+			return aType + bType
+		}
+		aFloat := float64(aType)
+		bFloat := math.NaN()
+		if f, err := ccxt.ToSafeFloat(b); err == nil {
+			bFloat = f
+		}
+		res := aFloat + bFloat
+		if res == math.Trunc(res) {
+			return int64(res)
+		}
+		return res
+	case float64:
+		bType := math.NaN()
+		if f, err := ccxt.ToSafeFloat(b); err == nil {
+			bType = f
+		}
+		res := aType + bType
+		if res == math.Trunc(res) {
+			return int64(res)
+		}
+		return res
+	case string:
+		if bType, ok := b.(string); ok {
+			return aType + bType
+		}
+	}
+	return nil
 }
 
 func IsTrue(a interface{}) bool {

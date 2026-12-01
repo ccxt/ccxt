@@ -11963,6 +11963,7 @@ const JAVA_SCALAR_CAST_ACCESSORS = {
     'currencyToPrecision': { type: 'String', defaultAt: -1, x21: true },
     'parsePrecision': { type: 'String', defaultAt: -1, x21: true },
     'convertExpireDate': { type: 'String', defaultAt: -1, x21: true },
+    'convertExpireDateToMarketIdDate': { type: 'String', defaultAt: -1, x21: true },
 };
 const JAVA_BASE_SOURCE_FILE = /(^|[\\/])ts[\\/]src[\\/]base[\\/](Exchange(\.nooverloads\.\d+)?\.ts|functions[\\/]type\.ts)$/;
 function javaResolvesToBase (printer, call) { const file = resolvedSignatureFile (printer, call); return file !== undefined && JAVA_BASE_SOURCE_FILE.test (file); }

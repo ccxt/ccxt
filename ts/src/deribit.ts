@@ -559,8 +559,12 @@ export default class deribit extends Exchange {
         const strike = this.safeString (optionParts, 2, '');
         const optionType = this.safeString (optionParts, 3, '');
         const datetime = this.convertExpireDate (expiry);
+        const idDate = this.convertExpireDateToMarketIdDate (expiry);
+        if (idDate === undefined) {
+            throw new ExchangeError (this.id + ' createExpiredOptionMarket() could not convert the expiry');
+        }
         return {
-            'id': baseResolved + '-' + this.convertExpireDateToMarketIdDate (expiry) + ('-' + strike + '-' + optionType),
+            'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
             'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
             'base': baseResolved,
             'quote': quote,

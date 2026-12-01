@@ -15,68 +15,6 @@ import (
 // goroutine (the markets book owner or the ws dispatch loop), and no writer anywhere
 // takes a helper lock, so a read-side mutex was never a synchronization edge.
 
-func Add(a any, b any) any {
-	a = derefScalar(a)
-	b = derefScalar(b)
-	if (a == nil) || (b == nil) {
-		return nil
-	}
-	switch aType := a.(type) {
-	case int:
-		if bType, ok := b.(int); ok {
-			return aType + bType // Add as integers
-		}
-		aFloat := float64(aType)
-		bFloat := math.NaN()
-		if f, err := ToSafeFloat(b); err == nil {
-			bFloat = f
-		}
-
-		res := aFloat + bFloat
-
-		if res == math.Trunc(res) {
-			return int64(res)
-		}
-		return res
-	case int64:
-		if bType, ok := b.(int64); ok {
-			return aType + bType // Add as integers
-		}
-		aFloat := float64(aType)
-		bFloat := math.NaN()
-		if f, err := ToSafeFloat(b); err == nil {
-			bFloat = f
-		}
-
-		res := aFloat + bFloat
-
-		if res == math.Trunc(res) {
-			return int64(res)
-		}
-		return res
-
-	case float64:
-		bType := math.NaN()
-		if f, err := ToSafeFloat(b); err == nil {
-			bType = f
-		}
-		if bType == math.NaN() {
-			return nil
-		}
-		res := aType + bType
-		if res == math.Trunc(res) {
-			return int64(res)
-		}
-		return res
-	case string:
-		if bType, ok := b.(string); ok {
-			return aType + bType // Concatenate as strings
-		}
-	}
-
-	return nil
-}
-
 // GetValue returns a plain value: the container may store typed pointers emitted
 // by the Safe* accessors, and callers compare/type-switch on the result.
 func GetValue(collection any, key any) any {

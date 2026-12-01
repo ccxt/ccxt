@@ -8557,6 +8557,16 @@ function nativeGuardedListElementReadsSelfTest (ok: SelfTestOk): void {
 function goChan3ResolvedStmts (ind: string, expr: string, want: string, q: string, v: string, direct = false): string {
     const swExpr = (/^this\.[A-Z]\w*$/.test (expr) ? ('any(' + expr + ')') : expr);
     if (direct) { return 'ch <- ' + q + 'AsyncResult[' + want + ']{Value: ' + swExpr + '}'; }
+    if (want === '*string') {
+        const fld = /^this\.(\w+)$/.exec (expr);
+        const maskedExpr = goMaskGoCode (expr);
+        const terms = (maskedExpr.indexOf ('+') >= 0) ? goAddSplitTop (expr, maskedExpr, '+') : null;
+        const isStringExpr = ((fld !== null) && goAddStringFields ().has (fld[1]))
+            || ((terms !== null) && terms.some ((t) => /^"(?:[^"\\\n]|\\.)*"$/.test (t.trim ())));
+        if (isStringExpr) {
+            return 'var ' + v + ' string = ' + expr + '\n' + ind + 'ch <- ' + q + 'AsyncResult[*string]{Value: &' + v + '}';
+        }
+    }
     const wsIface: { [want: string]: string } = { 'OrderBookInterface': 'OrderBookTyped', 'ArrayCacheInterface': 'AsArrayCache', 'ClientInterface': 'AsClient' };
     if (wsIface[want] !== undefined) { return 'var ' + v + ' ' + q + want + ' = ' + q + wsIface[want] + '(' + expr + ')\n' + ind + 'ch <- ' + q + 'AsyncResult[' + q + want + ']{Value: ' + v + '}'; }
     const box = v + 'Box';
@@ -10377,6 +10387,7 @@ class NewTranspiler {
                 "unifiedNullableInt64Params": { "intToRlpHex": [ 0 ], "ymdhms": [ 0 ], "yyyymmdd": [ 0 ], "yymmdd": [ 0 ], "ymd": [ 0 ] },
                 // PredictionExchange Str params and BaseExchange.cleanUnsubscription/market/symbol/*ToPrecision: callers pass *string or addressable string
                 "unifiedNullableStringParams": { "shortenSlug": [ 0 ], "slugToMarketSymbol": [ 0, 1 ], "slugToOutcomeSymbol": [ 0, 1, 2 ], "loadOutcome": [ 0 ], "cleanUnsubscription": [ 1 ], "market": [ 0 ], "symbol": [ 0 ], "costToPrecision": [ 0 ], "priceToPrecision": [ 0 ], "amountToPrecision": [ 0 ], "feeToPrecision": [ 0 ], "findBroadlyMatchedKey": [ 1 ], "throwBroadlyMatchedException": [ 1 ], "throwExactlyMatchedException": [ 1 ], "safeCurrencyCode": [ 0 ], "okx.subscribe": [ 3 ], "parsePrecision": [ 0 ],
+                    "deribit.watchMultipleWrapper": [ 1 ], "waitForTransactionReceipt": [ 1 ],
                     "outcome": [ 0 ], "hasOutcome": [ 0 ], "safeOutcome": [ 0 ], "safeOutcomeSymbol": [ 0 ], "amountToPredictionPrecision": [ 0 ], "priceToPredictionPrecision": [ 0 ], "costToPredictionPrecision": [ 0 ],
                     "currency": [ 0 ],
                     "htx.subscribePrivate": [ 2, 3 ], "htx.getOrderChannelAndMessageHash": [ 0, 1 ], "htx.getUrlByMarketType": [ 0 ], "alpaca.authenticate": [ 0 ], "paradex.expirePendingUnsubscribe": [ 2 ] },
@@ -13815,7 +13826,7 @@ function goDerefArgMapReadSelfTest (ok: SelfTestOk): void {
 // ToString(..), string fields, base method returning `string`); any other leaf keeps Add.
 function goAddStringMethods (): Set<string> { return new Set ([ 'HashString', 'IntToBase16', 'Remove0xPrefix', 'PadHexAddress', 'PadHexToEven', 'HexToRlpBytes', 'RlpEncodeBytes', 'ShortenSlug', 'ImplodeParams', 'ImplodeHostname', 'Json', 'Hmac', 'Urlencode', 'Rawencode', 'UrlencodeWithArrayRepeat', 'UrlencodeNested', 'Yymmdd', 'Ymd', 'Ymdhms', 'Yyyymmdd', 'Uuid', 'Uuid16', 'Uuid22', 'Uuid2', 'OrderbookChecksumMessage' ]); }
 // the credential fields are declared `string` in go/v4/exchange.go, so they are non-nil leaves too
-function goAddStringFields (): Set<string> { return new Set ([ 'Id', 'Name', 'Version', 'Hostname', 'ApiKey', 'Secret', 'Uid', 'Password', 'AccountId', 'WalletAddress', 'PrivateKey', 'Login', 'Twofa' ]); }
+function goAddStringFields (): Set<string> { return new Set ([ 'Id', 'Name', 'Version', 'Hostname', 'ApiKey', 'Secret', 'Uid', 'Password', 'AccountId', 'Token', 'WalletAddress', 'PrivateKey', 'Login', 'Twofa' ]); }
 
 // split `text` (masked twin `masked`) at top-level occurrences of `sep` shared bracket-depth splitter: separator offsets at depth 0 from `from`; `stop` ends at
 // the first unmatched closer (end = its index), otherwise depth may go negative (`neg`) and end = masked.length
@@ -15074,7 +15085,7 @@ function goTypedStrOperand (arg: string, func: string, masked: string, file: str
     // strconv.FormatInt/Itoa of a plain identifier or field is a string
     if (/^strconv\.(?:FormatInt\([\w.]+, 10|Itoa\([\w.]+)\)$/.test (arg)) { return { kind: 'string', text: arg }; }
     // plain-string base fields (exchange.go declares them `string`, not a box)
-    if (/^this\.(?:ApiKey|Secret|Password|Uid|AccountId|PrivateKey|WalletAddress|Hostname)$/.test (arg)) { return { kind: 'string', text: arg }; }
+    if (/^this\.(?:ApiKey|Secret|Password|Uid|AccountId|Token|PrivateKey|WalletAddress|Hostname)$/.test (arg)) { return { kind: 'string', text: arg }; }
     const clock = /^this\.(Milliseconds|Seconds|Microseconds)\(\)$/.exec (arg);
     if ((clock !== null) && !new RegExp ('^func \\(this \\*\\w+\\) ' + clock[1] + '\\(', 'm').test (file)) { return { kind: 'int64', text: arg }; }
     // Nonce () and IncrementingNonce () are int64 in the interface, the base and every override (ast goNonceReturnType)
@@ -15435,7 +15446,7 @@ function goJoinNativeCheck (ok: SelfTestOk): void {
     const f = goJoinCheckInput;
     const join = '\tvar j string = Join(p, ",")\n\treturn j\n';
     ok (f ('\tvar p []any = []any{this.Hostname, s}\n' + join).includes ('[]string{this.Hostname, s}'), 'plain string field is a string element');
-    ok (f ('\tvar p []any = []any{this.Token, s}\n' + join).includes ('[]any{this.Token, s}'), 'boxed field stays any');
+    ok (f ('\tvar p []any = []any{this.Proxy, s}\n' + join).includes ('[]any{this.Proxy, s}'), 'boxed field stays any');
     ok (f ('\tif n == nil {\n\t\tvar u string = "a"\n\t\t_ = u\n\t} else {\n\t\tvar u string = "b"\n\t\t_ = u\n\t}\n\tvar p []any = []any{u, s}\n' + join).includes ('[]string{u, s}'), 'string declared in sibling scopes');
     ok (f ('\tvar u string = "a"\n\tvar u any = 1\n\tvar p []any = []any{u, s}\n' + join).includes ('[]any{u, s}'), 'mixed declarations stay any');
     ok (f ('\tvar p []any = []any{strconv.FormatInt(n, 10), s}\n' + join).includes ('[]string{strconv.FormatInt(n, 10), s}'), 'FormatInt is a string');
@@ -15584,7 +15595,7 @@ function goTypedLenSelfTest (ok: SelfTestOk): void {
     ok (f ('', all ('promiseAll(ps)', '\t\t_ = rs\n') + '\tn := GetArrayLength(rs)\n').includes ('GetArrayLength(rs)'), 'out of scope keeps helper');
     ok (f ('', '\tvar u int = ccxt.GetLength(client.(ccxt.ClientInterface).GetUrl())\n').includes ('len(client.(ccxt.ClientInterface).GetUrl())'), 'GetUrl string');
     ok (f ('', '\tif (ccxt.GetLength(this.Secret) == 88) || (GetLength(this.ApiKey) == 8) {\n\t}\n').includes ('(len(this.Secret) == 88) || (len(this.ApiKey) == 8)'), 'credential string field');
-    ok (f ('', '\tn := GetLength(this.Token)\n\tm := GetLength(this.Secrets)\n\tk := GetLength(that.Secret)\n').split ('GetLength(').length === 4, 'boxed or foreign field keeps helper');
+    ok (f ('', '\tn := GetLength(this.Proxy)\n\tm := GetLength(this.Secrets)\n\tk := GetLength(that.Secret)\n').split ('GetLength(').length === 4, 'boxed or foreign field keeps helper');
     ok (f ('', '\tvar s string = "GetLength(x)"\n').includes ('"GetLength(x)"'), 'string literal untouched');
     ok (f ('', '\tvar p []string = strings.Split(s, "-")\n\tif ccxt.GetLength(p[0]) == 8 {\n\t}\n').includes ('len(p[0]) == 8'), '[]string element');
     ok (f ('', '\tvar p []any = x\n\tif GetLength(p[0]) == 8 {\n\t}\n').includes ('GetLength(p[0])'), '[]any element keeps helper');
@@ -17821,7 +17832,7 @@ function goPlainBoxIsEqual (content: string): string {
     if (!/IsEqual\(/.test (content)) { return content; }
     content = goExchangeParamMarketsIsEqual (goPlainMapValueIsEqual (content));
     const fileMasked = goMaskGoCode (content);
-    const creds = [ 'ApiKey', 'Secret', 'Uid', 'Password', 'Login', 'Twofa', 'PrivateKey', 'WalletAddress', 'AccountId' ]
+    const creds = [ 'ApiKey', 'Secret', 'Uid', 'Password', 'Login', 'Twofa', 'PrivateKey', 'WalletAddress', 'AccountId', 'Token' ]
         .filter ((f) => !new RegExp ('\\bthis\\.' + f + '\\s*=(?!=)').test (fileMasked));
     const lit = '(nil|true|false|\"(?:[^\"\\\\\\n]|\\\\.)*\")';
     return goRewriteFuncBlocks (content, (fn, start) => {
@@ -17877,7 +17888,7 @@ function goPlainBoxIsEqualCheck (ok: SelfTestOk): void {
     ok (settled ('\tvar c any = nil\n\tr1 := <-this.GAsync(p)\n\tc = r1.Value\n\tif IsEqual(c, nil) {\n\t}\n').includes ('IsEqual(c, nil)'), 'unfolded receive keeps the helper');
     ok (settled ('\tr := <-this.FetchWebEndpointAsync(\"a\", \"b\", true)\n\tdata := r.Value\n\tdata = p\n\tif IsEqual(data, nil) {\n\t}\n').includes ('IsEqual(data, nil)'), 'a rebound receive local keeps the helper');
     for (const keep of [
-        f ('\tif IsEqual(this.Token, nil) {\n\t}\n'),
+        f ('\tif IsEqual(this.Proxy, nil) {\n\t}\n'),
         f ('\tif IsEqual(this.ApiKey, \"\") {\n\t}\n'),
         f ('\tif IsEqual(this.ApiKey, nil) {\n\t}\n\tthis.ApiKey = this.SafeString(p, \"k\")\n'),
         f ('\tif IsEqual(this.Has[\"x\"], \"emulated\") {\n\t}\n'),
@@ -18145,7 +18156,7 @@ function goStdlibStringHelpersCheck (ok: SelfTestOk): void {
 // ===== credential fields are plain Go strings =====
 // go/v4/exchange.go declares the credential fields `string`, so an absent key is "" and never a nil box: nil tests print
 // as empty-string tests, a nil/empty pair collapses to its empty half, and a defaulted SafeString write derefs.
-function gb09CredentialFields (): string[] { return [ 'ApiKey', 'Secret', 'Uid', 'Password', 'AccountId', 'WalletAddress', 'PrivateKey', 'Login', 'Twofa' ]; }
+function gb09CredentialFields (): string[] { return [ 'ApiKey', 'Secret', 'Uid', 'Password', 'AccountId', 'Token', 'WalletAddress', 'PrivateKey', 'Login', 'Twofa' ]; }
 
 // `this.<Field> = this.SafeString(..., "<literal>")`: the literal default makes the call non-nil
 function gb09CredentialWrite (line: string): string | undefined {
@@ -18166,13 +18177,14 @@ export function gb09CredentialStrings (content: string): string {
     const setOrEmpty = new RegExp ('\\(this\\.(' + alt + ') != nil\\) && \\(this\\.\\1 != ""\\)', 'g');
     const bareNilOrEmpty = new RegExp ('(?<![\\w.])this\\.(' + alt + ') == nil \\|\\| this\\.\\1 == ""', 'g');
     const bareSetOrEmpty = new RegExp ('(?<![\\w.])this\\.(' + alt + ') != nil && this\\.\\1 != ""', 'g');
+    const dupEmpty = new RegExp ('\\(this\\.(' + alt + ') == ""\\) \\|\\| \\(this\\.\\1 == ""\\)', 'g');
     const equalNil = new RegExp ('(!?)(?<![\\w.])(?:ccxt\\.)?IsEqual\\(this\\.(' + alt + '), nil\\)', 'g');
     const isNil = new RegExp ('(?<![\\w.])this\\.(' + alt + ') == nil', 'g');
     const isNotNil = new RegExp ('(?<![\\w.])this\\.(' + alt + ') != nil', 'g');
     const lines = content.split ('\n');
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        if ((line.indexOf ('this.') < 0) || ((line.indexOf ('nil') < 0) && (line.indexOf ('SafeString') < 0))) { continue; }
+        if ((line.indexOf ('this.') < 0) || ((line.indexOf ('nil') < 0) && (line.indexOf ('SafeString') < 0) && (line.indexOf ('== ""') < 0))) { continue; }
         let out = line;
         if (out.indexOf ('nil') >= 0) {
             out = out.replace (nilOrEmpty, '(this.$1 == "")');
@@ -18182,6 +18194,9 @@ export function gb09CredentialStrings (content: string): string {
             out = out.replace (equalNil, ((_m: string, not: string, field: string) => 'this.' + field + ((not === '!') ? ' != ""' : ' == ""')) as any);
             out = out.replace (isNil, 'this.$1 == ""');
             out = out.replace (isNotNil, 'this.$1 != ""');
+        }
+        if (out.indexOf ('== ""') >= 0) {
+            out = out.replace (dupEmpty, '(this.$1 == "")');
         }
         if (out.indexOf ('SafeString') >= 0) {
             const written = gb09CredentialWrite (out);
@@ -18198,8 +18213,8 @@ function gb09Check (ok: SelfTestOk): void {
     ok (f (nilTest).indexOf ('if this.ApiKey == "" {') >= 0, 'nil test prints as the empty-string test: ' + f (nilTest));
     const pair = '\tvar s bool = (this.PrivateKey != nil) && (this.PrivateKey != "")';
     ok (f (pair).indexOf ('var s bool = (this.PrivateKey != "")') >= 0, 'nil/empty pair collapses: ' + f (pair));
-    const boxed = '\tif this.Token == nil {';
-    ok (f (boxed) === boxed, 'Token stays boxed: ' + f (boxed));
+    const boxed = '\tif this.Proxy == nil {';
+    ok (f (boxed) === boxed, 'Proxy stays boxed: ' + f (boxed));
     const write = '\tthis.ApiKey = this.SafeString(creds, "apiKey", "")';
     ok (f (write).indexOf ('this.ApiKey = *this.SafeString(creds, "apiKey", "")') >= 0, 'defaulted write derefs: ' + f (write));
     const nilable = '\tthis.ApiKey = this.SafeString(creds, "apiKey")';

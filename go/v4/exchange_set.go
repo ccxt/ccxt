@@ -188,7 +188,11 @@ func (this *BaseExchange) SetSecret(secret any) {
 }
 
 func (this *BaseExchange) SetToken(token any) {
-	this.Token = token
+	token = derefScalar(token) // generated callers may pass typed pointers; a typed nil is an absent value
+	if token == nil {
+		return
+	}
+	this.Token = token.(string)
 }
 
 func (this *BaseExchange) SetApiKey(apiKey any) {

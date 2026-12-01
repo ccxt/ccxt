@@ -120,13 +120,13 @@ type BaseExchange struct {
 	// type check this
 	Number any
 	// keys: plain strings, so `this.ApiKey + ":" + this.Secret` is a native Go concat and an
-	// absent key is "" rather than a nil box. Token stays boxed (SetToken writes raw).
+	// absent key is "" rather than a nil box.
 	Secret        string
 	ApiKey        string
 	Password      string
 	Uid           string
 	AccountId     string
-	Token         interface{}
+	Token         string
 	Login         string
 	PrivateKey    string
 	WalletAddress string

@@ -100,10 +100,6 @@ func Assert(a any) {
 	base.Assert(a)
 }
 
-func Add(a any, b any) any {
-	return base.Add(a, b)
-}
-
 func GetValue(collection any, key any) any {
 	return base.GetValue(collection, key)
 }

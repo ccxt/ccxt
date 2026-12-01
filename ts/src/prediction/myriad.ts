@@ -1079,16 +1079,17 @@ export default class myriad extends Exchange {
             await this.ensureErc20Allowance (rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket);
         }
         const skipWaitForReceipt = this.safeBool (params, 'skipWaitForReceipt', hasPreBroadcastTxHash);
-        let txHash: Str = undefined;
         if (txHashParam !== undefined) {
-            txHash = txHashParam;
-        } else {
-            txHash = await this.sendEvmTransaction (rpcUrl, this.parseToInt (networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit);
+            if (!skipWaitForReceipt) {
+                await this.waitForTransactionReceipt (rpcUrl, txHashParam);
+            }
+            return this.parseTradeTx (txHashParam, quote, outcomeObj, sideStr);
         }
+        const sentHash = await this.sendEvmTransaction (rpcUrl, this.parseToInt (networkId), fromAddress, predictionMarket, '0x0', calldata, gasLimit);
         if (!skipWaitForReceipt) {
-            await this.waitForTransactionReceipt (rpcUrl, txHash);
+            await this.waitForTransactionReceipt (rpcUrl, sentHash);
         }
-        return this.parseTradeTx (txHash, quote, outcomeObj, sideStr);
+        return this.parseTradeTx (sentHash, quote, outcomeObj, sideStr);
     }
 
     /**

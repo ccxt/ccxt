@@ -1811,6 +1811,9 @@ export default class PredictionExchange extends BaseExchange {
     }
 
     async waitForTransactionReceipt (rpcUrl: Str, txHash: Str, timeout: Int = 60000): Promise<any> {
+        if (txHash === undefined) {
+            throw new ArgumentsRequired (this.id + ' waitForTransactionReceipt() requires a txHash argument');
+        }
         const start = this.milliseconds ();
         while ((this.milliseconds () - start) < timeout) {
             const receipt = await this.ethRpc (rpcUrl, 'eth_getTransactionReceipt', [ txHash ]);

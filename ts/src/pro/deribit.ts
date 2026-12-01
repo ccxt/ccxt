@@ -587,15 +587,12 @@ export default class deribit extends deribitRest {
         const [ useDepthEndpoint, paramsUseDepthEndpoint ] = this.handleOptionBoolAndParams (paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         const [ depth, paramsDepth ] = this.handleOptionStringAndParams (paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
         const [ group, paramsGroup ] = this.handleOptionStringAndParams (paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
-        let descriptor = interval;
         if (useDepthEndpoint) {
-            descriptor = group + '.' + depth + '.' + interval;
+            const depthDescriptor: string = group + '.' + depth + '.' + interval;
+            const depthOrderbook: WsOrderBook = await this.watchMultipleWrapper ('book', depthDescriptor, symbols, paramsGroup);
+            return depthOrderbook.limit ();
         }
-        let paramsResolved: Dict = paramsUseDepthEndpoint;
-        if (useDepthEndpoint) {
-            paramsResolved = paramsGroup;
-        }
-        const orderbook: WsOrderBook = await this.watchMultipleWrapper ('book', descriptor, symbols, paramsResolved);
+        const orderbook: WsOrderBook = await this.watchMultipleWrapper ('book', interval, symbols, paramsUseDepthEndpoint);
         return orderbook.limit ();
     }
 
@@ -942,19 +939,31 @@ export default class deribit extends deribitRest {
                 throw new ArgumentsRequired (this.id + ' watchMultipleWrapper() symbolsArray is required');
             }
             let market: Market = undefined;
-            let currentDescriptor: Str = '';
+            let unifiedTf = '';
             if (isOHLCV) {
                 const currentPair = this.safeList (symbolsArray, i, []);
                 market = this.market (this.safeString (currentPair, 0));
-                const unifiedTf = this.safeString (currentPair, 1);
-                currentDescriptor = this.safeString (this.timeframes, unifiedTf, unifiedTf);
+                unifiedTf = this.safeString (currentPair, 1, '');
             } else {
                 market = this.market (this.safeString (symbolsArray, i));
-                currentDescriptor = channelDescriptor;
             }
-            const message = channelName + '.' + this.safeString (market, 'id', '') + '.' + currentDescriptor;
+            let message: string = channelName + '.' + this.safeString (market, 'id', '') + '.';
+            let messageHash: string = channelName + '|' + this.safeString (market, 'symbol', '') + '|';
+            if (isOHLCV) {
+                const exchangeTf: string = this.safeString (this.timeframes, unifiedTf, '');
+                if (exchangeTf !== '') {
+                    message = message + exchangeTf;
+                    messageHash = messageHash + exchangeTf;
+                } else {
+                    message = message + unifiedTf;
+                    messageHash = messageHash + unifiedTf;
+                }
+            } else if (channelDescriptor !== undefined) {
+                message = message + channelDescriptor;
+                messageHash = messageHash + channelDescriptor;
+            }
             rawSubscriptions.push (message);
-            messageHashes.push (channelName + '|' + this.safeString (market, 'symbol', '') + '|' + currentDescriptor);
+            messageHashes.push (messageHash);
         }
         const request: Dict = {
             'jsonrpc': '2.0',
