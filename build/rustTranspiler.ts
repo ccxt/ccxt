@@ -3270,7 +3270,18 @@ function rustTypedSafeContainerReads (content: string): string {
         const open = m.index + m[0].length;
         const close = balancedCloseIndex (content, open);
         const conv = content.slice (close + 1).match (/^\.into_(opt_)?(dict|list)\(\)/);
-        // a `safe_value_k` read with no default taken back as a map is the `safe_dict_k` read (Null / non-map: the empty map)
+        // a `safe_value` / `safe_value_k` read with no default or an empty-map default (never a list) held as an optional list is the `safe_list_o` / `safe_list_k_o` read
+        if (m[1] === 'value' && m[2] !== '2' && close < content.length && conv !== null && conv[1] !== undefined && conv[2] === 'list') {
+            const read = content.slice (open, close);
+            let cut = read.lastIndexOf (', &[');
+            while (cut > 0 && balancedCloseIndex (read, cut + 4) !== read.length - 1) cut = read.lastIndexOf (', &[', cut - 1);
+            const fallback = cut < 0 ? undefined : read.slice (cut + 4, -1).trim ();
+            if (fallback === undefined || (fallback !== '' && !/^Value::Map\(\{\s*let (?:mut )?m = indexmap::IndexMap::new\(\);\s*m\s*\}\)$/.test (fallback))) continue;
+            out += content.slice (last, open - 1 - ('value' + (m[2] ?? '')).length) + 'list' + (m[2] ?? '') + '_o(' + read.slice (0, cut) + ')';
+            last = close + 1 + conv[0].length;
+            head.lastIndex = last;
+            continue;
+        }
         const asDict = m[1] === 'value' && m[2] === '_k' && conv !== null && conv[1] === undefined && conv[2] === 'dict';
         if (close >= content.length || conv === null || (conv[2] !== m[1] && !asDict) || (m[1] === 'value' && !asDict)) continue;
         const args = content.slice (open, close);
