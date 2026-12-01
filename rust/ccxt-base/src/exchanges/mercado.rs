@@ -178,10 +178,15 @@ impl crate::exchange::DerivedExchange for Mercado {
         let mut marketId: Option<String> = self.safe_string_k_opt(order.clone(), "coin_pair", &[]);
         let mut marketResolved: crate::types::Market = self.safe_market(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]);
         let mut timestamp: Option<i64> = self.safe_timestamp_k(order.clone(), "created_timestamp", &[]).as_i64();
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        let mut feeCurrency: Option<String> = None;
+        if (side.is_some()) {
+            feeCurrency = (if (side.as_deref() == Some("buy")) { crate::value::KeyRead::key_read(&&marketResolved, "base").into_opt_string() } else { crate::value::KeyRead::key_read(&&marketResolved, "quote").into_opt_string() });
+        }
         let mut fee: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("cost".to_string(), self.safe_string_k(order.clone(), "fee", &[]));
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "quote"));
+                m.insert("currency".to_string(), feeCurrency.map(Value::from).unwrap_or(Value::Null));
             m
         });
         let mut price: Option<String> = self.safe_string_k_opt(order.clone(), "limit_price", &[]);
@@ -199,7 +204,7 @@ impl crate::exchange::DerivedExchange for Mercado {
             // operations carry no side, parseTrade reads it from 'type' like in public trades
             rawTrades.push(self.extend(operations.get(i as usize).cloned().unwrap_or(Value::Null), &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("type".to_string(), Value::from(side.as_deref()));
+                    m.insert("type".to_string(), side.clone().map(Value::from).unwrap_or(Value::Null));
                 m
             })]));
         }
