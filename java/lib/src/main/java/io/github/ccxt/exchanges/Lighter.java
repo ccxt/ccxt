@@ -1306,20 +1306,6 @@ public class Lighter extends LighterApi
         Map<String, Object> paramsGroupingType = (Map<String, Object>) ((List<Object>) groupingTypeparamsGroupingTypeVariable).get(1); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         List<Object> orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
         Integer totalOrderRequests = orderRequests.size();
-        if ((totalOrderRequests != null && totalOrderRequests > 1))
-        {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            Long groupOrderExpiry = (this.milliseconds() + 2419200000L); // 28 days
-            for (var i = 0; (totalOrderRequests != null && i < totalOrderRequests); i++)
-            {
-                Long legExpiry = this.safeInteger((orderRequests == null || i < 0 || i >= orderRequests.size() ? null : orderRequests.get(i)), "order_expiry", 0);
-                if ((legExpiry != null && legExpiry == -1))
-                {
-                    Helpers.addElementToObject((orderRequests == null || i < 0 || i >= orderRequests.size() ? null : orderRequests.get(i)), "order_expiry", groupOrderExpiry);
-                }
-            }
-        }
         if (((totalOrderRequests == null || totalOrderRequests < 1)))
         {
             throw new InvalidOrder((this.id + " createOrder() built no order request")) ;
@@ -1339,9 +1325,23 @@ public class Lighter extends LighterApi
             txInfo = ((List<Object>) txTypetxInfoVariable).get(1);
         } else
         {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            Long groupOrderExpiry = (this.milliseconds() + 2419200000L); // 28 days
+            List<Object> updatedOrderRequests = new ArrayList<Object>(Arrays.asList());
+            for (var i = 0; (totalOrderRequests != null && i < totalOrderRequests); i++)
+            {
+                Map<String, Object> leg = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(orderRequests, i, new HashMap<String, Object>() {{}}));
+                Long legExpiry = this.safeInteger(leg, "order_expiry", 0);
+                if ((legExpiry != null && legExpiry == -1))
+                {
+                    leg.put("order_expiry", groupOrderExpiry);
+                }
+                updatedOrderRequests.add(leg);
+            }
             Map<String, Object> signingPayload = new HashMap<String, Object>() {{
                 put( "grouping_type", groupingType );
-                put( "orders", orderRequests );
+                put( "orders", updatedOrderRequests );
                 put( "nonce", Lighter.this.safeInteger(order, "nonce") );
                 put( "api_key_index", apiKeyIndex );
                 put( "account_index", accountIndex );

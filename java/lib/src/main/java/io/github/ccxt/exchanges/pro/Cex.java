@@ -1219,9 +1219,11 @@ public class Cex extends io.github.ccxt.exchanges.Cex
         Map<String, Object> snapshot = this.parseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1, 2);
         snapshot.put("nonce", incrementalId);
         orderbook.reset(snapshot);
-        Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("orderbook")), symbol, new HashMap<String, Object>() {{
+        Map<String, Object> orderbookOptions = this.safeDict(this.options, "orderbook", new HashMap<String, Object>() {{}});
+        orderbookOptions.put(symbol, new HashMap<String, Object>() {{
     put( "incrementalId", incrementalId );
 }});
+        this.options.put("orderbook", orderbookOptions);
         client.resolve(orderbook, messageHash);
     }
 

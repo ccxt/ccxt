@@ -2844,7 +2844,7 @@ public class Gate extends GateApi
         return new Pair<>(request, parameters);
     }
 
-    public Object spotOrderPrepareRequest(Map<String, Object> market, Object trigger, Map<String, Object> parameters)
+    public Pair<Map<String, Object>, Map<String, Object>> spotOrderPrepareRequest(Map<String, Object> market, Object trigger, Map<String, Object> parameters)
     {
         /**
          * @ignore
@@ -2856,9 +2856,9 @@ public class Gate extends GateApi
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        var marginModequeryVariable = this.getMarginMode((Boolean) (java.util.Objects.requireNonNullElse(trigger, false)), parameters);
-        String marginMode = (String) ((List<Object>) marginModequeryVariable).get(0);
-        Map<String, Object> query = (Map<String, Object>) ((List<Object>) marginModequeryVariable).get(1);
+        Pair<String, Map<String, Object>> marginModequeryVariable = this.getMarginMode((Boolean) (java.util.Objects.requireNonNullElse(trigger, false)), parameters);
+        String marginMode = marginModequeryVariable.first();
+        Map<String, Object> query = marginModequeryVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(trigger, false)))
         {
@@ -2869,10 +2869,10 @@ public class Gate extends GateApi
             request.put("account", marginMode);
             request.put("currency_pair", market.get("id")); // Should always be set for non-trigger
         }
-        return new ArrayList<Object>(Arrays.asList(request, query));
+        return new Pair<>(request, query);
     }
 
-    public Object multiOrderSpotPrepareRequest(Map<String, Object> market, Object trigger, Map<String, Object> parameters)
+    public Pair<Map<String, Object>, Map<String, Object>> multiOrderSpotPrepareRequest(Map<String, Object> market, Object trigger, Map<String, Object> parameters)
     {
         /**
          * @ignore
@@ -2884,9 +2884,9 @@ public class Gate extends GateApi
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        var marginModequeryVariable = this.getMarginMode((Boolean) (java.util.Objects.requireNonNullElse(trigger, false)), parameters);
-        String marginMode = (String) ((List<Object>) marginModequeryVariable).get(0);
-        Map<String, Object> query = (Map<String, Object>) ((List<Object>) marginModequeryVariable).get(1);
+        Pair<String, Map<String, Object>> marginModequeryVariable = this.getMarginMode((Boolean) (java.util.Objects.requireNonNullElse(trigger, false)), parameters);
+        String marginMode = marginModequeryVariable.first();
+        Map<String, Object> query = marginModequeryVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "account", marginMode );
         }};
@@ -2901,10 +2901,10 @@ public class Gate extends GateApi
                 request.put("currency_pair", market.get("id"));
             }
         }
-        return new ArrayList<Object>(Arrays.asList(request, query));
+        return new Pair<>(request, query);
     }
 
-    public List<Object> getMarginMode(Boolean trigger, Map<String, Object> parameters)
+    public Pair<String, Map<String, Object>> getMarginMode(Boolean trigger, Map<String, Object> parameters)
     {
         /**
          * @ignore
@@ -2947,7 +2947,7 @@ public class Gate extends GateApi
         {
             marginMode = "unified";
         }
-        return new ArrayList<Object>(Arrays.asList(marginMode, paramsUnifiedAccount));
+        return new Pair<>(marginMode, paramsUnifiedAccount);
     }
 
     public List<Object> getSettlementCurrencies(String type, String method)
@@ -4371,9 +4371,9 @@ public class Gate extends GateApi
         Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = this.prepareRequest(null, type, query);
         Map<String, Object> request = requestrequestParamsVariable.first();
         Map<String, Object> requestParams = requestrequestParamsVariable.second();
-        var marginModerequestQueryVariable = this.getMarginMode(false, requestParams);
-        String marginMode = (String) ((List<Object>) marginModerequestQueryVariable).get(0);
-        Map<String, Object> requestQuery = (Map<String, Object>) ((List<Object>) marginModerequestQueryVariable).get(1);
+        Pair<String, Map<String, Object>> marginModerequestQueryVariable = this.getMarginMode(false, requestParams);
+        String marginMode = marginModerequestQueryVariable.first();
+        Map<String, Object> requestQuery = marginModerequestQueryVariable.second();
         if (!java.util.Objects.equals(symbol, null))
         {
             Map<String, Object> market = this.market(symbol);
@@ -5167,9 +5167,9 @@ public class Gate extends GateApi
             {
                 request.put("currency_pair", market.get("id")); // Should always be set for non-trigger
             }
-            var marginModequeryVariable = this.getMarginMode(false, paramsMarketType);
-            marginMode = (String) ((List<Object>) marginModequeryVariable).get(0);
-            query = ((List<Object>) marginModequeryVariable).get(1);
+            Pair<String, Map<String, Object>> marginModequeryVariable = this.getMarginMode(false, paramsMarketType);
+            marginMode = marginModequeryVariable.first();
+            query = marginModequeryVariable.second();
             request.put("account", marginMode);
         }
         if (!java.util.Objects.equals(limit, null))
@@ -6160,9 +6160,9 @@ public class Gate extends GateApi
             } else
             {
                 String marginMode = null;
-                var marginModequeryVariable = this.getMarginMode(false, query);
-                marginMode = (String) ((List<Object>) marginModequeryVariable).get(0);
-                query = (Map<String, Object>) ((List<Object>) marginModequeryVariable).get(1);
+                Pair<String, Map<String, Object>> marginModequeryVariable = this.getMarginMode(false, query);
+                marginMode = marginModequeryVariable.first();
+                query = marginModequeryVariable.second();
                 // spot order
                 {
                     HashMap<String, Object> hx4NewMap1 = new HashMap<String, Object>();
@@ -6313,9 +6313,9 @@ public class Gate extends GateApi
                 // spot conditional order
                 Map<String, Object> options = this.safeDict(this.options, "createOrder", new HashMap<String, Object>() {{}});
                 String marginMode = null;
-                var marginModequeryVariable = this.getMarginMode(true, query);
-                marginMode = (String) ((List<Object>) marginModequeryVariable).get(0);
-                query = (Map<String, Object>) ((List<Object>) marginModequeryVariable).get(1);
+                Pair<String, Map<String, Object>> marginModequeryVariable = this.getMarginMode(true, query);
+                marginMode = marginModequeryVariable.first();
+                query = marginModequeryVariable.second();
                 if (java.util.Objects.equals(timeInForce, null))
                 {
                     timeInForce = "gtc";
@@ -6929,7 +6929,7 @@ public class Gate extends GateApi
         return this.safeOrder(mapLiteral23, market);
     }
 
-    public Object fetchOrderRequest(String id, String symbol, Map<String, Object> parameters)
+    public Pair<Map<String, Object>, Map<String, Object>> fetchOrderRequest(String id, String symbol, Map<String, Object> parameters)
     {
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))
@@ -6963,15 +6963,15 @@ public class Gate extends GateApi
             HashMap<String, Object> mapLiteral24 = new HashMap<String, Object>();
             mapLiteral24.put("order_id", orderId);
             Map<String, Object> contractOrder = this.extend(contractRequest, mapLiteral24);
-            return new ArrayList<Object>(Arrays.asList(contractOrder, contractParams));
+            return new Pair<>(contractOrder, contractParams);
         }
-        var requestrequestParamsVariable = this.spotOrderPrepareRequest(market, trigger, query);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = this.spotOrderPrepareRequest(market, trigger, query);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         HashMap<String, Object> mapLiteral25 = new HashMap<String, Object>();
         mapLiteral25.put("order_id", orderId);
         Map<String, Object> spotOrder = this.extend(request, mapLiteral25);
-        return new ArrayList<Object>(Arrays.asList(spotOrder, requestParams));
+        return new Pair<>(spotOrder, requestParams);
     }
 
     /**
@@ -7015,9 +7015,9 @@ public class Gate extends GateApi
         }
         String type = (String) ((List<Object>)this.handleMarketTypeAndParams("fetchOrder", market, parameters, null)).get(0);
         Boolean trigger = this.safeBoolN(parameters, new ArrayList<Object>(Arrays.asList("trigger", "is_stop_order", "stop")), false);
-        var requestrequestParamsVariable = this.fetchOrderRequest(id, symbol, parameters);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = this.fetchOrderRequest(id, symbol, parameters);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         Map<String, Object> response = null;
         if (java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin"))
         {
@@ -7178,11 +7178,11 @@ public class Gate extends GateApi
         String type = typeparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = typeparamsMarketTypeVariable.second();
         Boolean spot = (java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin"));
-        Object request = new HashMap<String, Object>() {{}};
-        Object query = new HashMap<String, Object>() {{}};
-        var requestqueryVariable = ((Boolean.TRUE.equals(spot))) ? this.multiOrderSpotPrepareRequest(market, trigger, paramsMarketType) : this.prepareRequest(market, type, paramsMarketType);
-        request = ((List<Object>) requestqueryVariable).get(0);
-        query = ((List<Object>) requestqueryVariable).get(1);
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> query = new HashMap<String, Object>() {{}};
+        Pair<Map<String, Object>, Map<String, Object>> requestqueryVariable = ((Boolean.TRUE.equals(spot))) ? this.multiOrderSpotPrepareRequest(market, trigger, paramsMarketType) : this.prepareRequest(market, type, paramsMarketType);
+        request = requestqueryVariable.first();
+        query = requestqueryVariable.second();
         if (Boolean.TRUE.equals(spot) && (java.util.Objects.equals(trigger, true)))
         {
             request = this.omit(request, "account");
@@ -7192,22 +7192,22 @@ public class Gate extends GateApi
         {
             requestStatus = "finished";
         }
-        Helpers.addElementToObject(request, "status", requestStatus);
+        request.put("status", requestStatus);
         if (!java.util.Objects.equals(limit, null))
         {
-            ((Map<String, Object>)request).put("limit", limit);
+            request.put("limit", limit);
         }
         if (Boolean.TRUE.equals(spot))
         {
             if (!java.util.Objects.equals(since, null))
             {
-                ((Map<String, Object>)request).put("from", this.parseToInt((((double) since) / ((double) 1000))));
+                request.put("from", this.parseToInt((((double) since) / ((double) 1000))));
             }
             Long until = this.safeInteger(query, "until");
             if (!java.util.Objects.equals(until, null))
             {
                 query = this.omit(query, "until");
-                ((Map<String, Object>)request).put("to", this.parseToInt((((double) until) / ((double) 1000))));
+                request.put("to", this.parseToInt((((double) until) / ((double) 1000))));
             }
         }
         List<Object> lastIdfinalParamsVariable = (List<Object>) this.handleParamString2(query, "lastId", "last_id", null);
@@ -7215,7 +7215,7 @@ public class Gate extends GateApi
         Map<String, Object> finalParams = (Map<String, Object>) ((List<Object>) lastIdfinalParamsVariable).get(1);
         if (!java.util.Objects.equals(lastId, null))
         {
-            ((Map<String, Object>)request).put("last_id", lastId);
+            request.put("last_id", lastId);
         }
         return new ArrayList<Object>(Arrays.asList(request, finalParams));
     }
@@ -7493,9 +7493,9 @@ public class Gate extends GateApi
         Pair<String, Map<String, Object>> typequeryVariable = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted, null);
         String type = typequeryVariable.first();
         Map<String, Object> query = typequeryVariable.second();
-        var requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         ((Map<String, Object>)request).put("order_id", id);
         Map<String, Object> response = null;
         if (java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin"))
@@ -7785,9 +7785,9 @@ public class Gate extends GateApi
         Pair<String, Map<String, Object>> typequeryVariable = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted, null);
         String type = typequeryVariable.first();
         Map<String, Object> query = typequeryVariable.second();
-        var requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot")))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot")))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         List<Object> response = null;
         if (java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin"))
         {

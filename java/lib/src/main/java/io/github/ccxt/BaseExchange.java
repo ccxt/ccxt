@@ -7307,12 +7307,18 @@ public Map<String, Object> describe()
             {
                 tradeFee.put("rate", BaseExchange.this.safeNumber(tradeFee, "rate", null));
             }
-            List<Object> entryFees = this.safeList(entry, "fees", new ArrayList<Object>(Arrays.asList()));
-            for (var j = 0; j < (entryFees == null ? 0 : ((List<?>)entryFees).size()); j++)
+            List<Object> entryFees = this.safeList(entry, "fees", null);
+            List<Object> numericEntryFees = new ArrayList<Object>(Arrays.asList());
+            if (!java.util.Objects.equals(entryFees, null))
             {
-                Helpers.addElementToObject((entryFees == null || j < 0 || j >= entryFees.size() ? null : entryFees.get(j)), "cost", this.safeNumber((entryFees == null || j < 0 || j >= entryFees.size() ? null : entryFees.get(j)), "cost", null));
+                for (var j = 0; j < entryFees.size(); j++)
+                {
+                    Map<String, Object> entryFee = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(entryFees, j, new HashMap<String, Object>() {{}}));
+                    entryFee.put("cost", BaseExchange.this.safeNumber(entryFee, "cost", null));
+                    numericEntryFees.add(entryFee);
+                }
             }
-            entry.put("fees", entryFees);
+            entry.put("fees", numericEntryFees);
             entry.put("fee", tradeFee);
             numericTrades.add(entry);
         }

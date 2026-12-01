@@ -312,9 +312,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         Pair<String, Map<String, Object>> typequeryVariable = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted, null);
         String type = typequeryVariable.first();
         Map<String, Object> query = typequeryVariable.second();
-        var requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot")))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot")))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         (this.authenticate(url, messageType)).join();
         Object rawOrders = (this.requestPrivate(url, this.extend(request, requestParams), (String) (channelOption), null)).join();
         return this.parseOrders(rawOrders, market, null, null, new HashMap<String, Object>() {{}});
@@ -358,9 +358,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         Pair<String, Map<String, Object>> typequeryVariable = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted, null);
         String type = typequeryVariable.first();
         Map<String, Object> query = typequeryVariable.second();
-        var requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = (((java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".order_cancel");
         String url = this.getUrlByMarket(market);
@@ -446,9 +446,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         {
             market = this.market(symbol);
         }
-        var requestrequestParamsVariable = this.fetchOrderRequest(id, symbol, parameters);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = this.fetchOrderRequest(id, symbol, parameters);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".order_status");
         String url = this.getUrlByMarket(market);

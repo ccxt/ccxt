@@ -11249,14 +11249,16 @@ public class Bybit extends BybitApi
         {
             String marketId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
             List<?> entry = (List<?>) ((grouped == null || marketId == null ? null : grouped.get(marketId)));
+            List<Object> normalizedEntry = new ArrayList<Object>(Arrays.asList());
             for (var j = 0; j < entry.size(); j++)
             {
-                Long id = this.safeInteger((entry == null || j < 0 || j >= entry.size() ? null : entry.get(j)), "id");
-                Helpers.addElementToObject((entry == null || j < 0 || j >= entry.size() ? null : entry.get(j)), "id", id);
+                Map<String, Object> item = this.extend(new HashMap<String, Object>() {{}}, (entry == null || j < 0 || j >= entry.size() ? null : entry.get(j)));
+                item.put("id", this.safeInteger(item, "id"));
+                normalizedEntry.add(item);
             }
             Map<String, Object> market = this.safeMarket(marketId, null, null, "contract");
             String symbol = this.safeString(market, "symbol", "");
-            tiers.put(symbol, this.parseMarketLeverageTiers(this.sortBy(entry, "id"), market));
+            tiers.put(symbol, this.parseMarketLeverageTiers(this.sortBy(normalizedEntry, "id"), market));
         }
         return tiers;
     }

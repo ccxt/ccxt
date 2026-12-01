@@ -1,6 +1,7 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
+import tests.TestHelpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.types.Pair;
@@ -71,7 +72,7 @@ public class TestHandleMethods extends BaseTest
             //
             // case #6, should prevail: spot (because hardcoded in base)
             //
-            Helpers.addElementToObject(exchange.options, "defaultType", null);
+            TestHelpers.addElementToObject(exchange.options, "defaultType", null);
             Pair<String, Map<String, Object>> marketType6params6Variable = exchange.handleMarketTypeAndParams("fetchY", (Map<String, Object>) null, new HashMap<String, Object>() {{}}, (String) null);
             String marketType6 = marketType6params6Variable.first();
             Map<String, Object> params6 = marketType6params6Variable.second();

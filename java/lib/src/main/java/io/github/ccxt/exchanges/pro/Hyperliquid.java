@@ -1721,8 +1721,8 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
             this.balance = new HashMap<String, Object>() {{}};
         }
         String topic = this.safeString(message, "channel");
-        Object info = null;
         List<Object> rawBalances = new ArrayList<Object>(Arrays.asList());
+        Map<String, Object> clearinghouseState = null;
         String account = "";
         Long timestamp = null;
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
@@ -1731,14 +1731,12 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
             Map<String, Object> spotState = this.safeDict(data, "spotState", null);
             rawBalances = (List<Object>) this.safeList(spotState, "balances", new ArrayList<Object>(Arrays.asList()));
             account = "spot";
-            info = rawBalances;
         }
         if (java.util.Objects.equals(topic, "clearinghouseState"))
         {
             account = "swap";
-            Map<String, Object> clearinghouseState = this.safeDict(data, "clearinghouseState", null);
+            clearinghouseState = this.safeDict(data, "clearinghouseState", null);
             rawBalances.add(clearinghouseState);
-            info = clearinghouseState;
             timestamp = this.safeInteger(clearinghouseState, "time");
             this.handlePositions(client, message);
         }
@@ -1750,8 +1748,17 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid
         {
             this.balance.put(account, new HashMap<String, Object>() {{}});
         }
-        Helpers.addElementToObject((this.balance == null ? null : ((Map<?, ?>)this.balance).get(account)), "info", info);
         Map<String, Object> accountEntry = this.safeDict(this.balance, account, new HashMap<String, Object>() {{}});
+        if (java.util.Objects.equals(topic, "spotState"))
+        {
+            accountEntry.put("info", rawBalances);
+        } else if (java.util.Objects.equals(topic, "clearinghouseState"))
+        {
+            accountEntry.put("info", clearinghouseState);
+        } else
+        {
+            accountEntry.put("info", null);
+        }
         accountEntry.put("timestamp", timestamp);
         accountEntry.put("datetime", this.iso8601(timestamp));
         this.balance.put(account, this.safeBalance(accountEntry));

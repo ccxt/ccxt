@@ -308,7 +308,7 @@ public class TestMain extends BaseTest
             // todo: temporary skip for c#
             if (methodName.indexOf("OrderBook") >= 0 && java.util.Objects.equals(this.ext, "cs"))
             {
-                Helpers.addElementToObject(exchange.options, "checksum", false);
+                TestHelpers.addElementToObject(exchange.options, "checksum", false);
             }
             // todo: temporary skip for php
             if (methodName.indexOf("OrderBook") >= 0 && java.util.Objects.equals(this.ext, "php"))
@@ -373,7 +373,7 @@ public class TestMain extends BaseTest
             // add to the list of successed tests
             if (Boolean.TRUE.equals(isPublic))
             {
-                Helpers.addElementToObject(this.checkedPublicTests, methodName, true);
+                TestHelpers.addElementToObject(this.checkedPublicTests, methodName, true);
             }
             return true;
         });
@@ -431,15 +431,15 @@ public class TestMain extends BaseTest
         // - if 'bid' is skipped, skip 'ask' too
         if ((((Map<?, ?>)finalSkips).containsKey("timestamp")) && !(((Map<?, ?>)finalSkips).containsKey("datetime")))
         {
-            Helpers.addElementToObject(finalSkips, "datetime", ((Map<String, Object>)finalSkips).get("timestamp"));
+            TestHelpers.addElementToObject(finalSkips, "datetime", ((Map<String, Object>)finalSkips).get("timestamp"));
         }
         if ((((Map<?, ?>)finalSkips).containsKey("bid")) && !(((Map<?, ?>)finalSkips).containsKey("ask")))
         {
-            Helpers.addElementToObject(finalSkips, "ask", ((Map<String, Object>)finalSkips).get("bid"));
+            TestHelpers.addElementToObject(finalSkips, "ask", ((Map<String, Object>)finalSkips).get("bid"));
         }
         if ((((Map<?, ?>)finalSkips).containsKey("baseVolume")) && !(((Map<?, ?>)finalSkips).containsKey("quoteVolume")))
         {
-            Helpers.addElementToObject(finalSkips, "quoteVolume", ((Map<String, Object>)finalSkips).get("baseVolume"));
+            TestHelpers.addElementToObject(finalSkips, "quoteVolume", ((Map<String, Object>)finalSkips).get("baseVolume"));
         }
         return finalSkips;
     }
@@ -1013,7 +1013,7 @@ public class TestMain extends BaseTest
                     {
                         dump("[INFO] ### SPOT TESTS ###");
                     }
-                    Helpers.addElementToObject(exchange.options, "defaultType", "spot");
+                    TestHelpers.addElementToObject(exchange.options, "defaultType", "spot");
                     (this.runPublicTests(exchange, spotSymbols)).join();
                 }
                 if (Boolean.TRUE.equals(hasSwap) && (!java.util.Objects.equals(swapSymbols, null)))
@@ -1022,7 +1022,7 @@ public class TestMain extends BaseTest
                     {
                         dump("[INFO] ### SWAP TESTS ###");
                     }
-                    Helpers.addElementToObject(exchange.options, "defaultType", "swap");
+                    TestHelpers.addElementToObject(exchange.options, "defaultType", "swap");
                     (this.runPublicTests(exchange, swapSymbols)).join();
                 }
             }
@@ -1030,12 +1030,12 @@ public class TestMain extends BaseTest
             {
                 if (Boolean.TRUE.equals(hasSpot) && (!java.util.Objects.equals(spotSymbols, null)))
                 {
-                    Helpers.addElementToObject(exchange.options, "defaultType", "spot");
+                    TestHelpers.addElementToObject(exchange.options, "defaultType", "spot");
                     (this.runPrivateTests(exchange, spotSymbols)).join();
                 }
                 if (Boolean.TRUE.equals(hasSwap) && (!java.util.Objects.equals(swapSymbols, null)))
                 {
-                    Helpers.addElementToObject(exchange.options, "defaultType", "swap");
+                    TestHelpers.addElementToObject(exchange.options, "defaultType", "swap");
                     (this.runPrivateTests(exchange, swapSymbols)).join();
                 }
             }

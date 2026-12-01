@@ -5414,10 +5414,14 @@ public class Digifinex extends DigifinexApi
                     String networkCode = this.networkIdToCode(networkId, code);
                     if (!java.util.Objects.equals(networkCode, null))
                     {
-                        Helpers.addElementToObject(depositWithdrawFee.get("networks"), networkCode, new HashMap<String, Object>() {{
+                        Map<String, Object> networks = new HashMap<String, Object>() {{}};
+                        networks.put(networkCode, new HashMap<String, Object>() {{
     put( "withdraw", withdrawResult );
     put( "deposit", depositResult );
 }});
+                        depositWithdrawFees.put(code, this.extend(depositWithdrawFee, new HashMap<String, Object>() {{
+    put( "networks", Digifinex.this.extend(depositWithdrawFee.get("networks"), networks) );
+}}));
                     }
                 } else
                 {
