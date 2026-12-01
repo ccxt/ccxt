@@ -1413,8 +1413,8 @@ export default class hyperliquid extends hyperliquidRest {
             this.balance = {};
         }
         const topic = this.safeString (message, 'channel');
-        let info: NullableDict = undefined;
         let rawBalances: any[] = [];
+        let clearinghouseState: NullableDict = undefined;
         let account: string = '';
         let timestamp: Int = undefined;
         const data = this.safeDict (message, 'data', {});
@@ -1422,13 +1422,11 @@ export default class hyperliquid extends hyperliquidRest {
             const spotState = this.safeDict (data, 'spotState');
             rawBalances = this.safeList (spotState, 'balances', []);
             account = 'spot';
-            info = rawBalances;
         }
         if (topic === 'clearinghouseState') {
             account = 'swap';
-            const clearinghouseState = this.safeDict (data, 'clearinghouseState');
+            clearinghouseState = this.safeDict (data, 'clearinghouseState');
             rawBalances.push (clearinghouseState);
-            info = clearinghouseState;
             timestamp = this.safeInteger (clearinghouseState, 'time');
             this.handlePositions (client, message);
         }
@@ -1438,8 +1436,14 @@ export default class hyperliquid extends hyperliquidRest {
         if (!(account in this.balance)) {
             this.balance[(account as string)] = {};
         }
-        this.balance[(account as string)]['info'] = info;
-        const accountEntry = this.safeDict (this.balance, account, {});
+        const accountEntry: Dict = this.safeDict (this.balance, account, {});
+        if (topic === 'spotState') {
+            accountEntry['info'] = rawBalances;
+        } else if (topic === 'clearinghouseState') {
+            accountEntry['info'] = clearinghouseState;
+        } else {
+            accountEntry['info'] = undefined;
+        }
         accountEntry['timestamp'] = timestamp;
         accountEntry['datetime'] = this.iso8601 (timestamp);
         this.balance[(account as string)] = this.safeBalance (accountEntry);

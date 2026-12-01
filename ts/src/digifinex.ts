@@ -4473,10 +4473,14 @@ export default class digifinex extends Exchange {
                 if (networkId !== undefined) {
                     const networkCode = this.networkIdToCode (networkId, code);
                     if (networkCode !== undefined) {
-                        depositWithdrawFee['networks'][networkCode] = {
+                        const networks: Dict = {};
+                        networks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult,
                         };
+                        depositWithdrawFees[code] = this.extend (depositWithdrawFee, {
+                            'networks': this.extend (depositWithdrawFee['networks'], networks),
+                        });
                     }
                 } else {
                     depositWithdrawFees[code] = this.extend (depositWithdrawFee, {

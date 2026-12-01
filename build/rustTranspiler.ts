@@ -1052,13 +1052,13 @@ class ContainerOpProver {
         // The nearest declaration before `pos` (a shadowing `let` in an earlier block cannot reach it once that block closes, and a later one is not yet live) decides a native list.
         const before = [ ...region.slice (0, pos - this.headers[lo]).matchAll (new RegExp (`(?<![A-Za-z0-9_.])let (?:mut )?${name}\\b\\s*:\\s*([^=]*?)\\s*=`, 'g')) ];
         const last = before[before.length - 1];
-        if (last !== undefined && /^(?:crate::value::List|Option<crate::value::List>)$/.test (last[1])
+        if (last !== undefined && /^(?:crate::value::List|Option<crate::value::List>|Vec<Value>)$/.test (last[1])
             && !/[{}]/.test (region.slice ((last.index as number) + last[0].length, pos - this.headers[lo]).replace (/\{[^{}\n]*\}/g, ''))) return true;
         // `let (mut x, ..): (Option<crate::value::List>, ..) = ` binds a plain list (or None) in the first slot.
         if (decls.length === 0 && new RegExp (`let \\((?:mut )?${name}, [^)]*\\): \\((?:crate::value::List|Option<crate::value::List>), `).test (region)
             && !new RegExp (`(?<![A-Za-z0-9_.])${name}\\s*=(?!=)|&mut ${name}\\b`).test (region)) return true;
         if (decls.length !== 1) return false;
-        if (new RegExp (`let (?:mut )?${name}: (?:crate::value::List|Option<crate::value::List>) = `).test (region)) return true;
+        if (new RegExp (`let (?:mut )?${name}: (?:crate::value::List|Option<crate::value::List>|Vec<Value>) = `).test (region)) return true;
         // A native dict whose every write is a decoded endpoint response or a dict read from a proven local.
         const real = this.content.slice (this.headers[lo], this.headers[lo + 1]);
         if (!new RegExp (`let (?:mut )?${name}: (?:Option<)?crate::value::Dict>? = `).test (region)) return false;
@@ -1196,7 +1196,7 @@ function containerOpCrateIndex (files: Map<string, string>): Set<string> {
                     const hdr = prover (f).header (at);
                     if (ident !== null && fnHdrRe.test (hdr) && splitRustArgs(hdr.slice (hdr.indexOf ('(') + 1)).slice (1)[slot]?.trim ().startsWith (`${ident[1]}: impl Into<`)) continue;
                     // `sort_by` returns its first operand or a plain list of its items; `group_by` a fresh map of lists.
-                    const sorted = /^self\.sort_by\(&?([a-z_][A-Za-z0-9_]*)(?:\.clone\(\))?, /.exec (arg);
+                    const sorted = /^self\.sort_by\((?:Value::from\()?&?([a-z_][A-Za-z0-9_]*)(?:\.clone\(\))?\)?, /.exec (arg);
                     const id = ident?.[1] ?? sorted?.[1];
                     ok = id !== undefined ? prover (f).nativeList (id, at) || prover (f).facts (id, at)?.lenSafe === true : /^self\.group_by\(/.test (arg) || (CONTAINER_OP_JSON_SOURCE.test (arg) && !CONTAINER_OP_SIDE_WORD.test (arg));
                     if (!ok) break;

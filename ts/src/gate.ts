@@ -2031,7 +2031,7 @@ export default class gate extends Exchange {
          * @returns The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
          */
         const defaultMarginMode = this.safeStringLower2 (this.options, 'defaultMarginMode', 'marginMode', 'spot'); // 'margin' is isolated margin on gate's api
-        let marginMode = this.safeStringLower2 (params, 'marginMode', 'account', defaultMarginMode);
+        let marginMode: Str = this.safeStringLower2 (params, 'marginMode', 'account', defaultMarginMode);
         const paramsOmitted: Dict = this.omit (params, [ 'marginMode', 'account' ]);
         if (marginMode === 'cross') {
             marginMode = 'cross_margin';

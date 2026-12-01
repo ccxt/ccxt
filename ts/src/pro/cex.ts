@@ -1052,7 +1052,7 @@ export default class cex extends cexRest {
         //
         const data = this.safeDict (message, 'data', {});
         const pair = this.safeString (data, 'pair');
-        const symbol = this.pairToSymbol (pair);
+        const symbol: string = this.pairToSymbol (pair);
         if (symbol === '') {
             return;
         }
@@ -1069,9 +1069,11 @@ export default class cex extends cexRest {
         const snapshot = this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks');
         snapshot['nonce'] = incrementalId;
         orderbook.reset (snapshot);
-        this.options['orderbook'][symbol] = {
+        const orderbookOptions: Dict = this.safeDict (this.options, 'orderbook', {});
+        orderbookOptions[symbol] = {
             'incrementalId': incrementalId,
         };
+        this.options['orderbook'] = orderbookOptions;
         client.resolve (orderbook, messageHash);
     }
 

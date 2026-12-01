@@ -1,21 +1,9 @@
 package io.github.ccxt;
 
-import java.lang.reflect.Array;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.math.BigDecimal;
-import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutionException;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.ccxt.base.JsonHelper;
-
-@SuppressWarnings({"unchecked", "rawtypes"})
 public class Helpers {
-
-    private static final ObjectMapper mapper = JsonHelper.mapper();
 
     // spawn tasks: the arguments are passed by value, so the call site captures no local
     public interface Task1<A> { void run(A a) throws Exception; }
@@ -128,99 +116,5 @@ public class Helpers {
             t = t.getCause();
         }
         return t;
-    }
-
-    private static boolean isInteger(Object value) {
-        if (value == null) return false;
-
-        if (value instanceof Byte || value instanceof Short ||
-            value instanceof Integer || value instanceof Long ||
-            value instanceof java.util.concurrent.atomic.AtomicInteger ||
-            value instanceof java.util.concurrent.atomic.AtomicLong) {
-            return true;
-        }
-
-        if (value instanceof Float || value instanceof Double || value instanceof BigDecimal) {
-            BigDecimal d = new BigDecimal(String.valueOf(value));
-            return d.stripTrailingZeros().scale() <= 0;
-        }
-        return false;
-    }
-
-    private static int toInt(Object o) {
-        if (o instanceof Integer) return (Integer) o;
-        if (o instanceof Long) return ((Long) o).intValue();
-        if (o instanceof Double) return ((Double) o).intValue();
-        if (o instanceof Float) return ((Float) o).intValue();
-        if (o instanceof BigDecimal) return ((BigDecimal) o).intValue();
-        if (o instanceof String) return Integer.parseInt((String) o);
-        return Integer.parseInt(String.valueOf(o));
-    }
-
-    @SuppressWarnings("unchecked")
-    public static void addElementToObject(Object target, Object... args) {
-        if (target instanceof Map<?, ?> map) {
-            if (args.length != 2)
-                throw new IllegalArgumentException("Map requires (key, value)");
-            Map<Object, Object> m = (Map<Object, Object>) map;
-            // JS keeps an explicit null entry; a null-free store spells the same write as a removal
-            if (args[1] != null || args[0] == null) {
-                m.put(args[0], args[1]);
-            } else {
-                try {
-                    m.put(args[0], null);
-                } catch (NullPointerException nullFree) {
-                    m.remove(args[0]);
-                }
-            }
-            return;
-        }
-
-        if (target instanceof List<?> list) {
-            List<Object> l = (List<Object>) list;
-            if (args.length == 1) {
-                l.add(args[0]); // append
-                return;
-            }
-            if (args.length == 2 && isInteger(args[0])) {
-                int i = toInt(args[0]);
-                if (i < 0 || i > l.size()) {
-                    throw new IndexOutOfBoundsException("Index " + i + " out of bounds [0," + l.size() + "]");
-                }
-//                l.add(i, args[1]);
-                if (i == l.size()) {
-                    l.add(args[1]);          // append
-                } else {
-                    l.set(i, args[1]);       // overwrite existing
-                }
-                return;
-            }
-            throw new IllegalArgumentException(
-                "List requires (value) to append or (index(Integer), value) to insert");
-        }
-
-        // Fallback: set a field via reflection on a plain object. The target is owned by the
-        // calling thread (every Map, including WsOrderBook, takes the branch above), so the
-        // write needs no monitor to be visible to that thread's later reads.
-        if (args.length == 2 && args[0] instanceof String fieldName) {
-            try {
-                java.lang.reflect.Field field = target.getClass().getField(fieldName);
-                field.setAccessible(true);
-                field.set(target, args[1]);
-                return;
-            } catch (NoSuchFieldException e) {
-                try {
-                    String setter = "set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1);
-                    java.lang.reflect.Method method = target.getClass().getMethod(setter, Object.class);
-                    method.invoke(target, args[1]);
-                    return;
-                } catch (Exception e2) { /* fall through */ }
-            } catch (Exception e) { /* fall through */ }
-        }
-        throw new IllegalArgumentException("Target is neither Map nor List: " + typeName(target));
-    }
-
-    private static String typeName(Object o) {
-        return (o == null) ? "null" : o.getClass().getName();
     }
 }

@@ -9688,7 +9688,13 @@ function pairMethodTypes (printer, declaration) {
 }
 function pairCallTypes (printer, node, awaited = false) {
     const call = unwrapParens (node);
-    if (call === undefined || !ts.isCallExpression (call) || !ts.isPropertyAccessExpression (call.expression)
+    if (call === undefined) { return undefined; }
+    if (ts.isConditionalExpression (call)) {
+        const whenTrue = pairCallTypes (printer, call.whenTrue, awaited);
+        const whenFalse = pairCallTypes (printer, call.whenFalse, awaited);
+        return whenTrue !== undefined && whenFalse !== undefined && pairSameType (whenTrue[0], whenFalse[0]) && pairSameType (whenTrue[1], whenFalse[1]) ? whenTrue : undefined;
+    }
+    if (!ts.isCallExpression (call) || !ts.isPropertyAccessExpression (call.expression)
         || call.expression.expression.kind !== ts.SyntaxKind.ThisKeyword && !Object.hasOwn (PAIR_ELEMENT_TYPES, String (call.expression.name.text))) {
         return undefined;
     }
@@ -9703,7 +9709,7 @@ function pairSameType (a, b) { const norm = (t) => String (t).replace (/\s+/g, '
 // rewrite the holder and element lines of one printed destructuring block; `targets[i]` is { node, binding } (binding = the BindingElement of a declaration, undefined for an assig...
 function pairRewriteBlock (printer, printed, holderName, types, targets) {
     const lines = printed.split ('\n');
-    const holderRe = new RegExp (`^(\\s*)(?:var|java\\.util\\.List<Object>) ${holderName} = (?:\\(java\\.util\\.List<Object>\\) )?(\\(?(?:this|super|[A-Za-z_$][\\w$]*)\\.\\w+\\(.*)$`);
+    const holderRe = new RegExp (`^(\\s*)(?:var|java\\.util\\.List<Object>) ${holderName} = (?:\\(java\\.util\\.List<Object>\\) )?(\\(?(?:this|super|[A-Za-z_$][\\w$]*)\\.\\w+\\(.*|\\(.+\\?.+:.+)$`);
     const holderAt = lines.findIndex ((line) => holderRe.test (line));
     if (holderAt === -1) { return printed; }
     const holder = holderRe.exec (lines[holderAt]);
@@ -9777,8 +9783,7 @@ function pairBindingSlotType (printer, declaration) {
     const holder = pattern?.parent;
     if (!ts.isBindingElement (declaration) || pattern === undefined || pattern.kind !== ts.SyntaxKind.ArrayBindingPattern || holder === undefined || !ts.isVariableDeclaration (holder) || (holder.parent?.flags & ts.NodeFlags.Const) === 0) return undefined;
     const call = unwrapParens (holder.initializer);
-    const name = call !== undefined && ts.isCallExpression (call) && ts.isPropertyAccessExpression (call.expression) ? String (call.expression.name.text) : undefined;
-    const types = name !== undefined && Object.hasOwn (PAIR_ELEMENT_TYPES, name) ? pairCallTypes (printer, call) : undefined;
+    const types = call !== undefined && ts.isCallExpression (call) && ts.isPropertyAccessExpression (call.expression) ? pairCallTypes (printer, call) : undefined;
     const slot = pattern.elements.indexOf (declaration);
     return types !== undefined && (slot === 0 || slot === 1) ? types[slot] : undefined;
 }
@@ -18371,7 +18376,9 @@ function printerBindsSymbol (checker, pattern, symbol) {
 // `[a, x] = this.m (..)`: slot i of every array literal the callee returns is plain
 function j02TupleCallSlotPlain (ctx, call, index, depth) {
     const value = javaFreshMapUnwrap (call);
-    if (value === undefined || !ts.isCallExpression (value) || !isThisCall (value)) { return false; }
+    if (value === undefined) { return false; }
+    if (ts.isConditionalExpression (value)) { return j02TupleCallSlotPlain (ctx, value.whenTrue, index, depth) && j02TupleCallSlotPlain (ctx, value.whenFalse, index, depth); }
+    if (!ts.isCallExpression (value) || !isThisCall (value)) { return false; }
     const file = value.getSourceFile ().fileName;
     if (!javaFreshMapMethods ().classes.has (path.resolve (file))) { javaFreshMapMethodIndex = undefined; }
     const name = value.expression.name.text;

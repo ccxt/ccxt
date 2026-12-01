@@ -553,4 +553,60 @@ public class TestHelpers {
         if (o instanceof String) return Integer.parseInt((String) o);
         return Integer.parseInt(String.valueOf(o));
     }
+
+    @SuppressWarnings("unchecked")
+    public static void addElementToObject(Object target, Object... args) {
+        if (target instanceof Map<?, ?> map) {
+            if (args.length != 2)
+                throw new IllegalArgumentException("Map requires (key, value)");
+            Map<Object, Object> m = (Map<Object, Object>) map;
+            if (args[1] != null || args[0] == null) {
+                m.put(args[0], args[1]);
+            } else {
+                try {
+                    m.put(args[0], null);
+                } catch (NullPointerException nullFree) {
+                    m.remove(args[0]);
+                }
+            }
+            return;
+        }
+        if (target instanceof List<?> list) {
+            List<Object> l = (List<Object>) list;
+            if (args.length == 1) {
+                l.add(args[0]);
+                return;
+            }
+            if (args.length == 2 && isInteger(args[0])) {
+                int i = toIntIndex(args[0]);
+                if (i < 0 || i > l.size()) {
+                    throw new IndexOutOfBoundsException("Index " + i + " out of bounds [0," + l.size() + "]");
+                }
+                if (i == l.size()) {
+                    l.add(args[1]);
+                } else {
+                    l.set(i, args[1]);
+                }
+                return;
+            }
+            throw new IllegalArgumentException(
+                "List requires (value) to append or (index(Integer), value) to insert");
+        }
+        if (args.length == 2 && args[0] instanceof String fieldName) {
+            try {
+                Field field = target.getClass().getField(fieldName);
+                field.setAccessible(true);
+                field.set(target, args[1]);
+                return;
+            } catch (NoSuchFieldException e) {
+                try {
+                    String setter = "set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1);
+                    Method method = target.getClass().getMethod(setter, Object.class);
+                    method.invoke(target, args[1]);
+                    return;
+                } catch (Exception e2) { /* fall through */ }
+            } catch (Exception e) { /* fall through */ }
+        }
+        throw new IllegalArgumentException("Target is neither Map nor List: " + ((target == null) ? "null" : target.getClass().getName()));
+    }
 }

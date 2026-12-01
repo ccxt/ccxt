@@ -82,7 +82,7 @@ public class TestAfterConstructor extends BaseTest
             //
             // CASE B: when sandbox is enabled
             //
-            Helpers.addElementToObject(TestHelpers.GetValue(opts, "options"), "sandbox", true);
+            TestHelpers.addElementToObject(TestHelpers.GetValue(opts, "options"), "sandbox", true);
             var exchange4 = new Exchange(opts);
             helperTestSandboxState(exchange4, true);
             exchange4.setSandboxMode(false);

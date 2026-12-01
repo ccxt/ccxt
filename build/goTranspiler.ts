@@ -9712,7 +9712,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     // `MapTyped(this.Market(..))` writes read as rows
     content = goGofmtSplicedText (goGofmtNestedParens (goIsEqualSafeLiteral (goTypedIsEqualNative (goNativeStringHelpers (path, nativeMarketRowReads (goMapTypedOfMapLocal (goOmitChainMapLocals (dropNoOpMapTyped (goSafeBalanceSelfRebind (goSafeListSliceReads (goSafeDictMapReads (goTypedMaplistOmitOfTupleMaps (goOmitDictOfTypedMaps (content))))))))))))));
     content = goTypedGvMapReads (content);
-    content = path.endsWith ('.go') ? goHashmapRowReads (content) : content;
+    content = path.endsWith ('.go') ? goExtendMapSafeListReads (goHashmapRowReads (content)) : content;
     content = goTypedNativeDerefs (path, content);
     content = goTypedStrNativeStringHelpers (path, content);
     content = path.endsWith ('.go') ? goNativeStringAdds (content) : content;  // row reads exist only from here
@@ -13159,6 +13159,18 @@ function goSafeListSliceReads (content: string): string {
         call.lastIndex = cursor;
     }
     return out + content.substring (cursor);
+}
+
+// `var xs []any = SafeListTyped(m, "k")` on a once-declared `this.Extend(map[string]any{}, this.SafeDict(..))` map (non-book key) is `m["k"].([]any)`
+function goExtendMapSafeListReads (content: string): string {
+    const re = /^(\t+)var (\w+) \[\]any = (?:ccxt\.)?SafeListTyped\((\w+), "([A-Za-z0-9_]+)"\)$/gm;
+    return content.replace (re, (line: string, ind: string, name: string, mapName: string, key: string, at: number) => {
+        if ((key === 'bids') || (key === 'asks')) { return line; }
+        const body = goEnclosingFuncText (content, at);
+        if (!goOnceDeclaredAs (body, mapName, 'map[string]any', 'this.Extend(map[string]any{}, this.SafeDict(')) { return line; }
+        if (new RegExp ('(?:^|[^.\w])' + mapName + '\s*=(?!=)').test (body.replace ('var ' + mapName + ' map[string]any =', ''))) { return line; }
+        return ind + 'var ' + name + ' []any\n' + ind + name + ', _ = ' + mapName + '["' + key + '"].([]any)';
+    });
 }
 
 // `var m map[string]any = SafeMapTyped(c.(*ArrayCache).Hashmap, k)` (Hashmap is map[string]map[string]any) is
