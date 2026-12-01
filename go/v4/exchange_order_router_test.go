@@ -1058,11 +1058,13 @@ func (this *orderRouterStubVenue) GetFeatures() map[string]any {
 }
 
 func (this *orderRouterStubVenue) AmountToPrecision(symbol *string, amount any) *string {
-	return SafeStringPtr(strconv.FormatFloat(routerToNumber(amount, 0), 'f', -1, 64))
+	formatted := strconv.FormatFloat(routerToNumber(amount, 0), 'f', -1, 64)
+	return &formatted
 }
 
 func (this *orderRouterStubVenue) PriceToPrecision(symbol *string, price any) *string {
-	return SafeStringPtr(strconv.FormatFloat(routerToNumber(price, 0), 'f', -1, 64))
+	formatted := strconv.FormatFloat(routerToNumber(price, 0), 'f', -1, 64)
+	return &formatted
 }
 
 func (this *orderRouterStubVenue) FetchBalance(params ...any) (Balances, error) {

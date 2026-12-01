@@ -925,7 +925,10 @@ func MapTyped(v any) map[string]any {
 }
 
 func SafeStringPtr(v any) *string {
-	return ccxt.SafeStringPtr(v)
+	if s, ok := DerefScalar(v).(string); ok {
+		return &s
+	}
+	return nil
 }
 
 func TupleSlice[T any](value T, params map[string]any) []any {

@@ -1780,7 +1780,7 @@ export default class gate extends Exchange {
         const result: List = [];
         const underlyings = await this.fetchOptionUnderlyings ();
         for (let i = 0; i < underlyings.length; i++) {
-            const underlying = underlyings[i];
+            const underlying = this.safeString (underlyings, i, '');
             const query: Dict = this.extend ({}, params);
             query['underlying'] = underlying;
             const response = await this.publicOptionsGetContracts (query);

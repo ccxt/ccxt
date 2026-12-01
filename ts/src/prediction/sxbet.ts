@@ -347,7 +347,7 @@ export default class sxbet extends Exchange {
         const outcomeLabels = [ outcomeOneName, outcomeTwoName ];
         const outcomes: any[] = [];
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
-            const label = outcomeLabels[oi];
+            const label = this.safeString (outcomeLabels, oi);
             const outcomeHandle = this.slugToOutcomeSymbol (eventSlug, marketSlug, label);
             let outcomeSuffix = '';
             if (oi > 0) {
@@ -562,8 +562,8 @@ export default class sxbet extends Exchange {
                 continue;
             }
             for (let fi = 0; fi < fields.length; fi++) {
-                const field = fields[fi];
-                if (field === undefined) {
+                const field = this.safeString (fields, fi, '');
+                if (field === '') {
                     continue;
                 }
                 const fieldLower = field.toLowerCase ();

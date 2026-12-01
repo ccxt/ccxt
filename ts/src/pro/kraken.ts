@@ -1360,8 +1360,10 @@ export default class kraken extends krakenRest {
                 const trade = this.safeDict (allTrades, i, {});
                 const parsed = this.parseWsTrade (trade);
                 stored.append (parsed);
-                const symbol = parsed['symbol'] as string;
-                symbols[symbol] = true;
+                const symbol = this.safeString (parsed, 'symbol');
+                if (symbol !== undefined) {
+                    symbols[symbol] = true;
+                }
             }
             const name = 'myTrades';
             client.resolve (this.myTrades, name);

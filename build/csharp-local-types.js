@@ -11259,7 +11259,6 @@ const CORE_LIST_ARGS_SINGLE_CALLER = {
     'reduceFeesByCurrency': 0,
     'parseFundingRates': 0,
     'subscribeChannels': 1,
-    'unsubscribeChannelAt': 2,
     // paradex: both callers pass the IList<object> fetchPaginatedCallCursor result; binance prediction: callers pass `listed` (List<object>) and `capped` (IList<object>); neither body...
     'filterTransactionsByKind': 0,
     'completeRawTopics': 0,

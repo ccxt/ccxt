@@ -190,7 +190,7 @@ export default class paradex extends paradexRest {
             if (pendingLength < 2) {
                 break;
             }
-            const channel = channels[pending[0]];
+            const channel = this.firstUnsubscribedChannel (url, channels);
             const pendingRequest = this.subscribeRequest (channel);
             await this.sendRequest (url, this.deepExtend (pendingRequest, params), channel);
         }
@@ -208,6 +208,25 @@ export default class paradex extends paradexRest {
             'messageHashes': [ messageHashes[index] ],
         };
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), [ channels[index] ], subscription);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    firstUnsubscribedChannel (url: string, channels: string[]): string {
+        const client = this.client (url);
+        for (let i = 0; i < channels.length; i++) {
+            if (!(channels[i] in client.subscriptions)) {
+                return channels[i];
+            }
+        }
+        return '';
     }
 
     unsubscribedChannels (url: string, channels: string[]): number[] {
@@ -261,8 +280,9 @@ export default class paradex extends paradexRest {
      */
     async unsubscribeChannels (url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], params: Dict = {}): Promise<any> {
         for (let i = 0; i < channels.length; i++) {
+            const channel = channels[i];
             try {
-                await this.unsubscribeChannelAt (url, topic, channels, subMessageHashes, symbols, i, params);
+                await this.unsubscribeChannelAt (url, topic, channel, subMessageHashes, symbols, i, params);
             } catch (e) {
                 // a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
                 await this.unsubscribeChannelsFrom (url, topic, channels, subMessageHashes, symbols, i + 1, params);
@@ -290,8 +310,9 @@ export default class paradex extends paradexRest {
         let refused = 0;
         for (let i = 0; i < channels.length; i++) {
             if (i >= start) {
+                const channel = channels[i];
                 try {
-                    await this.unsubscribeChannelAt (url, topic, channels, subMessageHashes, symbols, i, params);
+                    await this.unsubscribeChannelAt (url, topic, channel, subMessageHashes, symbols, i, params);
                 } catch (e) {
                     refused = refused + 1;
                 }
@@ -307,15 +328,14 @@ export default class paradex extends paradexRest {
      * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
      * @param {string} url the websocket url
      * @param {string} topic the cache the reply clears, see cleanCache
-     * @param {string[]} channels the channels of the list
+     * @param {string} channel the channel to unsubscribe from
      * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
      * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
      * @param {int} index the index of the channel to unsubscribe from
      * @param {object} [params] extra parameters merged into the unsubscribe request
      * @returns {boolean} true once unsubscribed
      */
-    async unsubscribeChannelAt (url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], index: int, params: Dict = {}): Promise<any> {
-        const channel = channels[index];
+    async unsubscribeChannelAt (url: string, topic: string, channel: string, subMessageHashes: string[], symbols: string[], index: int, params: Dict = {}): Promise<any> {
         const symbol = this.safeString (symbols, index);
         const hashes: string[] = [ subMessageHashes[index] ];
         const channelSymbols: string[] = [];

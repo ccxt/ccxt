@@ -477,7 +477,7 @@ export default class PredictionExchange extends BaseExchange {
             return this.safeString (outcomeObj, 'outcome');
         }
         const outcomeObjValue: any = this.safeOutcome (outcomeIdOrSymbol);
-        return outcomeObjValue['outcome'];
+        return this.safeString (outcomeObjValue, 'outcome');
     }
 
     shortenSlug (slug: Str): string {

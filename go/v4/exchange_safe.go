@@ -554,22 +554,7 @@ func SafeBool(obj any, key any, defaultValue any) any {
 	return defaultValue
 }
 
-// SafeStringPtr gives a transpiled string-ish accessor the pointer shape the hand-written
-// Safe* layer uses: a string becomes a *string, anything else (including the untyped nil
-// derefScalar produces for an absent value) stays absent as a nil pointer. Used by the
-// coerced SafeCurrencyCode/SafeSymbol signatures (see coerceTypedStringAccessors and
-// coerceTypedStringAccessorOverrides in build/goTranspiler.ts); mirrors how SafeString below
-// unwraps its own result. Exported because an exchange that overrides one of the two
-// accessors lives outside the ccxt package (pro/prediction) and the transpiler qualifies
-// package-level names there.
-func SafeStringPtr(v any) *string {
-	if s, ok := derefScalar(v).(string); ok {
-		return &s
-	}
-	return nil
-}
-
-// SafeBoolPtr is SafeStringPtr's bool twin: a bool becomes a *bool, anything else a nil pointer.
+// SafeBoolPtr gives a transpiled bool-ish read the pointer shape: a bool becomes a *bool, anything else a nil pointer.
 func SafeBoolPtr(v any) *bool {
 	if b, ok := derefScalar(v).(bool); ok {
 		return &b

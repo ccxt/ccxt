@@ -554,8 +554,10 @@ export default class bit2me extends Exchange {
             // an operation that is not listed for an asset is not available for it
             const actions = this.safeList (assetSettings, 'actions', []);
             const currency = this.parseCurrency (this.extend (asset, { 'actions': actions }));
-            const code = currency['code'];
-            result[code] = currency;
+            const code = this.safeString (currency, 'code');
+            if (code !== undefined) {
+                result[code] = currency;
+            }
         }
         return result;
     }

@@ -6053,7 +6053,7 @@ export class BaseExchange {
         for (let i = 0; i < aliasKeys.length; i++) {
             const alias = aliasKeys[i];
             if ((this.safeString (aliases, alias) === unifiedCode) && (alias in networkIdsByCodes)) {
-                return networkIdsByCodes[alias];
+                return this.safeString (networkIdsByCodes, alias);
             }
         }
         // fall back to scanning loaded currencies
@@ -8089,7 +8089,7 @@ export class BaseExchange {
 
     safeCurrencyCode (currencyId: Str, currency: Currency = undefined): Str {
         const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
-        return currencyResolved['code'];
+        return this.safeString (currencyResolved, 'code');
     }
 
     filterBySymbolSinceLimit (array: object[] | undefined, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, tail = false): any[] {
@@ -9410,7 +9410,7 @@ export class BaseExchange {
         if (currency === undefined) {
             throw new ExchangeError (this.id + ' parseConversions() could not resolve currency');
         }
-        const currencyCode = currency['code'];
+        const currencyCode = this.safeString (currency, 'code');
         const fromConversion = this.filterBy (sorted, 'fromCurrency', currencyCode);
         const toConversion = this.filterBy (sorted, 'toCurrency', currencyCode);
         const both = this.arrayConcat (fromConversion, toConversion);
