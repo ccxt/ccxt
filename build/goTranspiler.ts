@@ -11696,7 +11696,7 @@ ${caseStatements.join('\n')}
         // method name → the expressions its transpiled body may return
         const stringish: [string, string[]][] = [
             [ 'SafeCurrencyCode', [ 'GetValue(currency, "code")', 'currencyResolved["code"]' ] ],
-            [ 'SafeSymbol', [ 'GetValue(market, "symbol")', 'marketResolved["symbol"]' ] ],
+            [ 'SafeSymbol', [ 'marketResolved["symbol"]' ] ],
         ];
         for (let i = 0; i < stringish.length; i++) {
             const method = stringish[i][0];
@@ -11707,7 +11707,9 @@ ${caseStatements.join('\n')}
                 const returnExpr = returnExprs.find ((e) => returns.length === 1 && returns[0].trim ().replace (/\s+/g, ' ') === ('return ' + e));
                 if (returnExpr === undefined) { return match; } // unexpected body shape: keep the transpiled `any` signature
                 const returnIndent = (returns[0].match (/^[ \t]*/) as RegExpMatchArray)[0];
-                const wrapped = body.replace (returns[0], returnIndent + 'return SafeStringPtr(' + returnExpr + ')');
+                // a SafeMarket row is pointer-free (MarketTyped): the comma-ok read is the string, else nil; a currency row may hold a *string code
+                const native = returnIndent + 'if s, ok := ' + returnExpr + '.(string); ok {\n' + returnIndent + '\treturn &s\n' + returnIndent + '}\n' + returnIndent + 'return nil';
+                const wrapped = body.replace (returns[0], (method === 'SafeSymbol') ? native : (returnIndent + 'return SafeStringPtr(' + returnExpr + ')'));
                 return 'func (this *BaseExchange) ' + method + '(' + params + ') *string {' + wrapped + '\n}';
             }) as any);
         }

@@ -7,7 +7,7 @@ import "strconv"
 func (this *BaseExchange) HandleMarketTypeAndParams(methodName any, optionalArgs ...any) (*string, map[string]any) {
 	market := GetArgMap(optionalArgs, 0, nil)
 	params := GetArgMap(optionalArgs, 1, map[string]any{})
-	defaultValue := GetArg(optionalArgs, 2, nil)
+	defaultValue := GetArgStringPtr(optionalArgs, 2, nil)
 	// type from param
 	if typeVar := this.SafeString2(params, "defaultType", "type"); typeVar != nil {
 		return typeVar, this.OmitDict(params, []any{"defaultType", "type"})
@@ -17,8 +17,8 @@ func (this *BaseExchange) HandleMarketTypeAndParams(methodName any, optionalArgs
 		return this.SafeString(market, "type"), params
 	}
 	// type from default-argument
-	if derefScalar(defaultValue) != nil {
-		return SafeStringPtr(defaultValue), params
+	if defaultValue != nil {
+		return defaultValue, params
 	}
 	methodOptions := this.SafeDict(this.Options, methodName)
 	if derefScalar(methodOptions) != nil {
