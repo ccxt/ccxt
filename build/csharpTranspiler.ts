@@ -4893,7 +4893,7 @@ function rowWriteElementSnippetChecks84c3 (): string[] {
 }
 async function runMain () {
     if (process.argv.includes ('--self-test')) {
-        const problems = [ ...csharpNativeEmissionSelfTest (), ...counterAndGuardedMathSelfTest (), ...pureKeyInOpSelfTest (), ...digitLiteralEqualitySelfTest (), ...nonNullIntCompareSelfTest (), ...stringBoxConcatSelfTest (), ...csharpReturnIdentitySelfTest (), ...csharpTypedCoreConversionSelfTest (), ...nativeParseCallsSnippetChecks (), ...tupleSlotReadSnippetChecks (), ...nullSeedParamsSlotChecks (), ...copyLocalSnippetChecks77c5 (), ...helperReturnLocalsSnippetChecks (), ...rowWriteElementSnippetChecks84c3 (), ...copyLocalSnippetChecks84c5 (), ...nonNullStringCallSnippetChecks84c7 (), ...nullSeedNativeStringChecks87c4 (), ...nullSeedChecks90c4 (), ...nullSeedChecks92c4 (), ...nullSeedChecks93c4 (), ...copyLocalSnippetChecks87c5 (), ...readerSeedElementWriteChecks (), ...tupleSlotDictLetChecks () ];
+        const problems = [ ...csharpNativeEmissionSelfTest (), ...counterAndGuardedMathSelfTest (), ...pureKeyInOpSelfTest (), ...digitLiteralEqualitySelfTest (), ...nonNullIntCompareSelfTest (), ...stringBoxConcatSelfTest (), ...csharpReturnIdentitySelfTest (), ...csharpTypedCoreConversionSelfTest (), ...tupleSlotReadSnippetChecks (), ...nullSeedParamsSlotChecks (), ...copyLocalSnippetChecks77c5 (), ...helperReturnLocalsSnippetChecks (), ...rowWriteElementSnippetChecks84c3 (), ...copyLocalSnippetChecks84c5 (), ...nonNullStringCallSnippetChecks84c7 (), ...nullSeedNativeStringChecks87c4 (), ...nullSeedChecks90c4 (), ...nullSeedChecks92c4 (), ...nullSeedChecks93c4 (), ...copyLocalSnippetChecks87c5 (), ...readerSeedElementWriteChecks (), ...tupleSlotDictLetChecks () ];
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
         return;
@@ -5313,7 +5313,7 @@ export function nativeDeclaredHelperCalls (content: string, objectNull = true): 
     const inlineHelperSwitchOut = csharpInlineHelperSwitch (objectNull, baseOut);
     const typedSubMulOut = csharpTypedSubtractMultiply (objectNull, inlineHelperSwitchOut);
     const typedSubMulAgainOut = csharpNativeArithmetic (csharpTypedSubtractMultiply (objectNull, typedSubMulOut));
-    return csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, csharpNativeParseCalls (objectNull, typedSubMulAgainOut))))); // parse, then tuple-slot reads
+    return csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, typedSubMulAgainOut))));
 }
 // `this.encode(x)` is `(string)x` (Exchange.Encode.cs): on an operand declared `string`/`string?` (every declaration of the name in the member, or a string credential field) it is...
 function csharpStringEncodeIdentity (content: string): string {
@@ -7997,48 +7997,6 @@ function inlineHelperSwitchSnippetChecks (): string[] {
     if (csharpInlineHelperSwitch (true, wrap ('        if (isTrue(x)) { }', 'Tests')) !== wrap ('        if (isTrue(x)) { }', 'Tests')) problems.push ('inline helper switch snippet checks tests namespace changed');
     return problems;
 }
-// parseFloat on an operand printed as a C# string (`string`/`string?` ident, `((string)ident)`, or its `.Replace("lit", (string)"lit")`) -> `JsParse.parseFloat`
-function parseHelperInnerIsSimple (inner: string, typeOf: (name: string) => string | undefined): boolean {
-    const text = inner.trim ();
-    let m = /^([A-Za-z_]\w*)$/.exec (text);
-    if (m !== null) { const t = typeOf (m[1]); return (t === 'string') || (t === 'string?'); }
-    if (/^\(\(string\)[A-Za-z_]\w*\)$/.test (text)) { return true; }
-    m = /^([A-Za-z_]\w*)\.Replace\("[^"\\]*", \(string\)"[^"\\]*"\)$/.exec (text);
-    if (m !== null) { const t = typeOf (m[1]); return (t === 'string') || (t === 'string?'); }
-    return false;
-}
-export function csharpNativeParseCalls (objectNull: boolean, content: string): string {
-    if (!objectNull || !/\bparseFloat\s*\(/.test (content) || /^namespace Tests;/m.test (content)) { return content; }
-    const rewritten = csharpLinePass (content, false, (region, line, masked, i) => {
-        if (!/\bparseFloat\s*\(/.test (masked)) { return undefined; }
-        const typeOf = (name: string) => csharpHelperReceiverType (region, name, i, region.params)?.type;
-        let result = '';
-        let from = 0;
-        const re = /(?<![\w.])parseFloat\(/g;
-        let m: RegExpExecArray | null;
-        while ((m = re.exec (masked)) !== null) {
-            const open = m.index + m[0].length - 1;
-            const close = csharpHelperCallEnd (masked, open);
-            if ((close === undefined) || (m.index < from)) continue;
-            if (!parseHelperInnerIsSimple (line.slice (open + 1, close), typeOf)) continue;
-            const before = masked.slice (0, m.index);
-            const after = masked.slice (close + 1);
-            const holdsBox = /(?:[^=!<>]=|\breturn|\?|:|\(object\))[ ]*$/.test (before) && /^[ ]*(?:\)*[ ]*;|\)+[ ]*;)/.test (after);
-            if (!holdsBox) continue;
-            result += line.slice (from, m.index) + 'JsParse.parseFloat' + line.slice (open, close + 1);
-            from = close + 1;
-        }
-        return (from === 0) ? undefined : result + line.slice (from);
-    });
-    return csharpNativeParseFloatToInt (rewritten);
-}
-// `object x = JsParse.parseFloat(...); return ((Int64?)((object)(parseInt(((object)x)))));` -> typed `double?` + finite bounds Math.Floor
-function csharpNativeParseFloatToInt (content: string): string {
-    return content.replace (
-        /([ ]+)object ([A-Za-z_]\w*) = JsParse\.parseFloat\(([^;\n]+)\);\n\1return \(\(Int64\?\)\(\(object\)\(parseInt\(\(\(object\)\2\)\)\)\)\);/g,
-        (_m, pad, name, arg) => `${pad}double? ${name} = JsParse.parseFloat(${arg});\n${pad}return ((${name} != null && !double.IsNaN(${name}.Value) && !double.IsInfinity(${name}.Value) && ${name}.Value >= (double)Int64.MinValue && ${name}.Value < 9223372036854775808.0) ? (Int64?)Convert.ToInt64(Math.Floor(${name}.Value)) : null);`
-    );
-}
 // exact snippet checks: `pass (wrap (body[, sig]))` must equal `wrap (expected[, sig])` and be a fixed point
 function exactSnippetChecker (problems: string[], label: string, pass: (text: string) => string, wrap: (body: string, sig?: string) => string) {
     return (name: string, body: string, expected: string, sig?: string) => {
@@ -8046,19 +8004,6 @@ function exactSnippetChecker (problems: string[], label: string, pass: (text: st
         if (output !== wrap (expected, sig)) problems.push (`${label}: ${name}: ${output.replace (/\n/g, ' | ').slice (0, 300)}`);
         if (pass (output) !== output) problems.push (`${label}: ${name}: not idempotent`);
     };
-}
-export function nativeParseCallsSnippetChecks (): string[] {
-    const problems: string[] = [];
-    const wrap = (body: string, sig = 'public void Target (object o)') => `namespace ccxt;\n\npublic partial class BaseExchange\n{\n    ${sig}\n    {\n${body}\n    }\n}\n`;
-    const check = exactSnippetChecker (problems, 'parse', (t) => csharpNativeParseCalls (true, t), wrap);
-    check ('string param parseFloat assign', '        o = parseFloat(s);', '        o = JsParse.parseFloat(s);', 'public void Target (string s, object o)');
-    check ('object operand keeps helper', '        object n = parseFloat(o);', '        object n = parseFloat(o);');
-    check ('ambiguous object local keeps helper', '        object s = o;\n        object n = parseFloat(s);', '        object s = o;\n        object n = parseFloat(s);');
-    check ('parseFloat as operand keeps helper', '        string s = "1";\n        object r = add(parseFloat(s), 1);', '        string s = "1";\n        object r = add(parseFloat(s), 1);');
-    check ('parseFloat ternary arm', '        string? s = null;\n        o[0] = ((s == null)) ? null : parseFloat(s);', '        string? s = null;\n        o[0] = ((s == null)) ? null : JsParse.parseFloat(s);');
-    check ('string cast operand', '        object s = o;\n        o = parseFloat(((string)s));', '        object s = o;\n        o = JsParse.parseFloat(((string)s));');
-    if (csharpNativeParseCalls (false, wrap ('        string s = "1"; o = parseFloat(s);')) !== wrap ('        string s = "1"; o = parseFloat(s);')) problems.push ('parse: fired in a non-final pass');
-    return problems;
 }
 // tuple-slot: `getValue(this.handleXAndParams(..), 0)` -> `this.handleXAndParams(..)[0]`. These producers always return a two-element List<object> (cs/ccxt/base, bitget), so the i...
 export function csharpTupleSlotRead (objectNull: boolean, content: string): string {
