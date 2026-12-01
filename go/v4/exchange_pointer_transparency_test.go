@@ -164,7 +164,6 @@ func binaryShims() []binaryShim {
 	var p *PreciseStruct
 	return []binaryShim{
 		// exchange_helpers.go
-		{"mathMin", func(a, b any) any { return mathMin(a, b) }},
 		{"IsEqual", func(a, b any) any { return IsEqual(a, b) }},
 		{"GetValue", func(a, b any) any { return GetValue(a, b) }},
 		// exchange_precise.go -- package-level forms

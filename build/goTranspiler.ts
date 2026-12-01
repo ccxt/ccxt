@@ -3506,7 +3506,7 @@ function goGofmtBinarySpacing (content: string): string {
 type Kind = 'i64' | 'f64' | 'int' | 'ilit' | 'flit';
 
 const GO_ARITH_HELPERS = [ 'Subtract', 'Multiply', 'Divide', 'Mod', 'OpNeg', 'IsLessThan', 'IsGreaterThan',
-    'IsGreaterThanOrEqual', 'IsLessThanOrEqual', 'MathMin', 'MathMax', 'mathMax', 'MathFloor', 'MathCeil', 'MathRound', 'MathPow' ];
+    'IsGreaterThanOrEqual', 'IsLessThanOrEqual', 'MathMin', 'MathMax', 'mathMin', 'mathMax', 'MathFloor', 'MathCeil', 'MathRound', 'MathPow' ];
 const GO_ARITH_CALL_RX = new RegExp ('(?<![\\w.])(?:ccxt\\.)?(' + GO_ARITH_HELPERS.join ('|') + ')\\(', 'g');
 // BaseExchange methods whose Go signature returns int64 (go/v4/exchange*.go)
 const GO_ARITH_INT64_METHODS = [ 'Milliseconds', 'Seconds', 'ParseToInt', 'ParseTimeframe' ];
@@ -3733,11 +3733,11 @@ function goArithNative (helper: string, args: string[], kinds: Kind[], powDiviso
     const bothInt64 = isInt64Side (ka) && isInt64Side (kb) && ((ka === 'i64') || (kb === 'i64'));
     const bothInt = ((ka === 'int') || (ka === 'ilit')) && ((kb === 'int') || (kb === 'ilit')) && ((ka === 'int') || (kb === 'int'));
     const bothFloat = isFloatSide (ka) && isFloatSide (kb) && ((ka === 'f64') || (kb === 'f64'));
-    if ((helper === 'MathMin') || (helper === 'MathMax') || (helper === 'mathMax')) {
+    if ((helper === 'MathMin') || (helper === 'MathMax') || (helper === 'mathMin') || (helper === 'mathMax')) {
         // the helper answers float64(a|b); integral operands carry no NaN
-        const fn = (helper === 'MathMin') ? 'math.Min' : 'math.Max';
-        if (bothInt64 || bothInt) { return { 'text': fn + '(' + goArithAsFloat (a, ka) + ', ' + goArithAsFloat (b, kb) + ')', 'kind': 'f64' }; }
-        if ((helper === 'mathMax') && bothFloat) { return { 'text': 'math.Max(' + a + ', ' + b + ')', 'kind': 'f64' }; }
+        const fn = ((helper === 'MathMin') || (helper === 'mathMin')) ? 'math.Min' : 'math.Max';
+        if ((helper !== 'mathMin') && (bothInt64 || bothInt)) { return { 'text': fn + '(' + goArithAsFloat (a, ka) + ', ' + goArithAsFloat (b, kb) + ')', 'kind': 'f64' }; }
+        if (((helper === 'mathMin') || (helper === 'mathMax')) && bothFloat) { return { 'text': fn + '(' + a + ', ' + b + ')', 'kind': 'f64' }; }
         return undefined;
     }
     if ((helper === 'Subtract') || (helper === 'Multiply')) {
@@ -6166,7 +6166,7 @@ function goTypedNilSelfTest (ok: SelfTestOk): void {
 const GO_ANY_NIL_SAFE_CALLS = new Set ([
     'this.Extend', 'this.DeepExtend', 'this.Account', 'this.IndexBy', 'this.GroupBy', 'this.SortBy',
     'this.Milliseconds', 'this.Seconds', 'this.Uuid', 'this.Json', 'this.ParseToInt', 'this.Sum', 'this.ParseJson',
-    'Add', 'Subtract', 'Multiply', 'Divide', 'mathMin', 'mathMax', 'ParseInt', 'GetArrayLength',
+    'Add', 'Subtract', 'Multiply', 'Divide', 'min', 'max', 'mathMin', 'mathMax', 'ParseInt', 'GetArrayLength',
     'NewArrayCache', 'NewArrayCacheByTimestamp', 'NewArrayCacheBySymbolById', 'NewArrayCacheBySymbolBySide',
     // Go signature returns string/bool/int/int64/float64 (no exchange overrides the this.* ones)
     'Slice', 'Join', 'Replace', 'ToLower', 'ToUpper', 'ToString', 'NumberToString', 'PadStart', 'PadEnd', 'JsonStringify',

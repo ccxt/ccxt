@@ -1115,29 +1115,6 @@ func receiveOutcome(task any) (UntypedOutcome, bool) {
 	return v.Interface().(UntypedOutcome), true
 }
 
-func mathMin(a, b any) any {
-	a = derefScalar(a)
-	b = derefScalar(b)
-
-	if a == nil || b == nil {
-		return nil
-	}
-
-	af, errA := ToSafeFloat(a)
-	bf, errB := ToSafeFloat(b)
-
-	if errA != nil || errB != nil || math.IsNaN(af) || math.IsNaN(bf) {
-		return nil
-	}
-
-	if af < bf {
-		return af
-	}
-
-	return bf
-
-}
-
 func ParseJSON(input any) any {
 	input = derefScalar(input) // generated callers pass *string from the typed Safe* accessors
 	jsonString, ok := input.(string)
