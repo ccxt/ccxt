@@ -3272,11 +3272,14 @@ export default class gate extends Exchange {
         } else if (type === 'funding') {
             data = await this.privateMarginGetFundingAccounts (this.extend (request, requestQuery));
         } else if (type === 'swap') {
-            data = [ await this.privateFuturesGetSettleAccounts (this.extend (request, requestQuery)) ];
+            const response = await this.privateFuturesGetSettleAccounts (this.extend (request, requestQuery));
+            data = [ response ];
         } else if (type === 'future') {
-            data = [ await this.privateDeliveryGetSettleAccounts (this.extend (request, requestQuery)) ];
+            const response = await this.privateDeliveryGetSettleAccounts (this.extend (request, requestQuery));
+            data = [ response ];
         } else if (type === 'option') {
-            data = [ await this.privateOptionsGetAccounts (this.extend (request, requestQuery)) ];
+            const response = await this.privateOptionsGetAccounts (this.extend (request, requestQuery));
+            data = [ response ];
         } else {
             throw new NotSupported (this.id + ' fetchBalance() not support this market type');
         }
