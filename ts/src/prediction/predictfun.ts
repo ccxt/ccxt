@@ -2109,11 +2109,12 @@ export default class predictfun extends Exchange {
      * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
     override async fetchPositions (outcomes: Strings = undefined, params: Dict = {}): Promise<PredictionPosition[]> {
-        let outcomesLength = 0;
+        let wantedOutcomes: any[] = [];
         if (outcomes !== undefined) {
-            outcomesLength = outcomes.length;
             await this.loadOutcomes (outcomes);
+            wantedOutcomes = this.toArray (outcomes);
         }
+        const outcomesLength = wantedOutcomes.length;
         const address = this.safeString (params, 'address');
         let response = undefined;
         if (address !== undefined) {
@@ -2159,7 +2160,6 @@ export default class predictfun extends Exchange {
         const parsed = this.parsePredictionPositions (rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         const wanted: Dict = {};
-        const wantedOutcomes = this.toArray (outcomes);
         for (let i = 0; i < outcomesLength; i++) {
             const outcomeObj = this.outcome (this.safeString (wantedOutcomes, i));
             const wantedId = this.safeString (outcomeObj, 'outcomeId', '');
