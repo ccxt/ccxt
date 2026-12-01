@@ -1816,17 +1816,24 @@ function csharpNativeCoreConversion (helper: string, value: string, content: str
     if (name === 'ToStringList') {
         return (operand === 'List<string>') ? value : ''
     }
-    if (name === 'ToOrderBookSnapshot') {
+    if (name === 'ToOrderBookSnapshot' || name === 'ToPredictionOrderBookSnapshot') {
+        const isPred = (name === 'ToPredictionOrderBookSnapshot')
+        const wrap = (expr: string) => isPred ? ('new ccxt.PredictionOrderBook(' + expr + ')') : expr
         const limit = /^(?:\(([A-Za-z_]\w*) as (?:ccxt\.pro\.)?IOrderBook\)|([A-Za-z_]\w*))\.limit\(\)$/.exec (value)
         if (limit !== null && csharpBookLimitReturnsSelf ()) {
-            if (limit[1] !== undefined) { return value + '.Copy()' }
-            const recv = csharpDeclaredOperandType (limit[2], content, methodLines)
-            if (recv === 'ccxt.pro.IOrderBook' || recv === 'IOrderBook') { return value + '.Copy()' }
+            if (limit[1] !== undefined) {
+                if (!isPred) { return value + '.Copy()' }
+                const recv = csharpDeclaredOperandType (limit[1], content, methodLines)
+                if (recv === 'ccxt.pro.IOrderBook' || recv === 'IOrderBook') { return wrap (limit[1] + '.limit().Copy()') }
+            } else {
+                const recv = csharpDeclaredOperandType (limit[2], content, methodLines)
+                if (recv === 'ccxt.pro.IOrderBook' || recv === 'IOrderBook') { return wrap (value + '.Copy()') }
+            }
         }
-        if (operand === 'ccxt.pro.IOrderBook' || operand === 'IOrderBook') { return value + '?.Copy()' }
+        if (operand === 'ccxt.pro.IOrderBook' || operand === 'IOrderBook') { return wrap (value + '?.Copy()') }
         const typedWatch = /^await this\.(?:watch|watchMultiple)<(?:ccxt\.pro\.)?IOrderBook>\(/.exec (value)
         if (typedWatch !== null && csharpMatchingClose (value, typedWatch[0].length - 1, '(', ')', '"') === value.length - 1) {
-            return '(' + value + ')?.Copy()'
+            return wrap ('(' + value + ')?.Copy()')
         }
         return ''
     }
@@ -2070,7 +2077,12 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('snapshot-bare', csharpNativeCoreConversion (snapshot, 'orderbook', '', []), '')
     expect ('snapshot-untyped', csharpNativeCoreConversion (snapshot, 'untyped', '', obBody), '')
     expect ('snapshot-copy', csharpNativeCoreConversion (snapshot, '(orderbook as IOrderBook).Copy()', '', []), '')
-    expect ('snapshot-prediction', csharpNativeCoreConversion ('ccxt.BaseExchange.ToPredictionOrderBookSnapshot', '(orderbook as IOrderBook).limit()', '', []), '')
+    const predSnapshot = 'ccxt.BaseExchange.ToPredictionOrderBookSnapshot'
+    expect ('snapshot-prediction-typed-as-limit', csharpNativeCoreConversion (predSnapshot, '(orderbook as IOrderBook).limit()', '', obBody), 'new ccxt.PredictionOrderBook(orderbook.limit().Copy())')
+    expect ('snapshot-prediction-typed-limit', csharpNativeCoreConversion (predSnapshot, 'orderbook.limit()', '', obBody), 'new ccxt.PredictionOrderBook(orderbook.limit().Copy())')
+    expect ('snapshot-prediction-typed-local', csharpNativeCoreConversion (predSnapshot, 'orderbook', '', obBody), 'new ccxt.PredictionOrderBook(orderbook?.Copy())')
+    expect ('snapshot-prediction-untyped', csharpNativeCoreConversion (predSnapshot, '(untyped as IOrderBook).limit()', '', obBody), '')
+    expect ('snapshot-prediction-bare', csharpNativeCoreConversion (predSnapshot, '(orderbook as IOrderBook).limit()', '', []), '')
     const body = [
         'public async override Task<Int64> FetchTime(object parameters = null)', '{', '    Int64? timestamp = this.safeInteger(response, "timestamp");',
         '    Int64 fixedTimestamp = this.safeTimestamp(response, "ts");', '    object boxed = this.safeInteger(response, "ts");', '    foreach (var row in new List<object>() {})', '    {',

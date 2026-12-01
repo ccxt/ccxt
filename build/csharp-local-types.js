@@ -1914,6 +1914,7 @@ function awaitedCallIsPrintedAsProven (value, initializer) {
     const call = initializer.expression;
     // 84c6: `await super.<core> (...)` prints `await base.<core>(...)`, the call itself
     if (value.startsWith ('await base.') && call?.expression?.expression?.kind === ts.SyntaxKind.SuperKeyword) { return true; }
+    if (call?.kind === ts.SyntaxKind.Identifier && value.startsWith ('await ' + call.text)) { return true; }
     if (call?.kind !== ts.SyntaxKind.CallExpression) { return false; }
     // await client.future (hash) prints as that very call (the resolve-box family)
     if (clientFutureHashArgument (call) !== undefined && value.startsWith ('await client.future(')) { return true; }
@@ -6997,8 +6998,11 @@ function csharpLocalTypeOf (csharp, declaration, context) {
         // `this.positions[type]` — a ws cache member element read the file's own writers prove (wsCacheFieldElementBoxType): getValue's C# type is `object`, so the proven box is named beh...
         const wsCacheFieldElement = (elementType === undefined) ? wsCacheFieldElementBoxType (declaration.initializer) : undefined;
         // the ws order book subscriber core (`const orderbook = await this.watch (...)` + `return orderbook.limit ()`): the resolve proof is wsOrderBookWatchType above
-        const wsOrderBookType = wsOrderBookWatchType (declaration) ?? wsCacheAnnotatedWatchType (declaration) ?? wsResolvedCacheWatchType (csharp, declaration) ?? wsDictAnnotatedWatchType (declaration);
-        if (wsOrderBookType !== undefined) {
+        const h87OrderBook = h87AwaitedOrderBookFuture (csharp, declaration);
+        const wsOrderBookType = (h87OrderBook === undefined) ? (wsOrderBookWatchType (declaration) ?? wsCacheAnnotatedWatchType (declaration) ?? wsResolvedCacheWatchType (csharp, declaration) ?? wsDictAnnotatedWatchType (declaration)) : undefined;
+        if (h87OrderBook !== undefined) {
+            csharpType = h87OrderBook;
+        } else if (wsOrderBookType !== undefined) {
             csharpType = wsOrderBookType;
             cast = wsOrderBookType;
         } else if (funnelType !== undefined) {
@@ -15196,6 +15200,12 @@ function h86IsOrderBookExpr (value, depth) {
         return true;
     }
     if (v.kind === ts.SyntaxKind.CallExpression && v.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && v.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && v.expression.name?.text === 'safeValue'
+            && v.arguments?.length >= 2 && v.arguments[0]?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && v.arguments[0].expression?.kind === ts.SyntaxKind.ThisKeyword && v.arguments[0].name?.text === 'orderbooks') {
+        return true;
+    }
+    if (v.kind === ts.SyntaxKind.CallExpression && v.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
             && v.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
             && (v.expression.name?.text === 'orderBook' || v.expression.name?.text === 'indexedOrderBook' || v.expression.name?.text === 'countedOrderBook')) {
         return true;
@@ -15206,10 +15216,10 @@ function h86IsOrderBookExpr (value, depth) {
     }
     return false;
 }
-function h86WatchReturnIsOrderBook (csharp, call, owner) {
+function h86WatchReturnIsOrderBook (csharp, call, owner, allowPrediction = false) {
     const source = call.getSourceFile?.();
     const fileName = (source?.fileName ?? '').replace (/\\/g, '/');
-    if (!fileName.includes ('ts/src/') || fileName.includes ('ts/src/test/') || fileName.includes ('ts/src/prediction/')) { return false; }
+    if (!fileName.includes ('ts/src/') || fileName.includes ('ts/src/test/') || (!allowPrediction && fileName.includes ('ts/src/prediction/'))) { return false; }
     const watched = wsWrapperWatchedPrefixes (call, owner, undefined, 0);
     if (watched === undefined) { return false; }
     let meets = 0;
@@ -15228,6 +15238,50 @@ function h86WatchReturnIsOrderBook (csharp, call, owner) {
         }
     }
     return meets > 0;
+}
+function h87OrderBookFutureDecl (csharp, owner, decl) {
+    if (owner?.kind !== ts.SyntaxKind.MethodDeclaration || (owner.name?.text !== 'watchOrderBook' && owner.name?.text !== 'watchOrderBookForSymbols')) { return false; }
+    if (decl?.kind !== ts.SyntaxKind.VariableDeclaration || decl.name?.kind !== ts.SyntaxKind.Identifier || !(decl.parent?.flags & ts.NodeFlags.Const) || decl.parent.declarations.length !== 1) { return false; }
+    const call = stripParens (decl.initializer);
+    if (call?.kind !== ts.SyntaxKind.CallExpression || call.expression?.kind !== ts.SyntaxKind.PropertyAccessExpression
+            || call.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword || !WS_RESOLVE_WATCH_CORES.includes (call.expression.name?.text)) {
+        return false;
+    }
+    const fname = decl.name.text;
+    let ok = true;
+    let awaits = 0;
+    const visit = (n) => {
+        if (!ok) { return; }
+        if (n.kind === ts.SyntaxKind.Identifier && n.text === fname) {
+            if (n === decl.name) { return; }
+            const aw = n.parent;
+            const obDecl = (aw?.kind === ts.SyntaxKind.AwaitExpression && aw.expression === n) ? aw.parent : undefined;
+            const obName = (obDecl?.kind === ts.SyntaxKind.VariableDeclaration && obDecl.initializer === aw && obDecl.name?.kind === ts.SyntaxKind.Identifier) ? obDecl.name.text : undefined;
+            const next = (obName !== undefined) ? statementAfter (obDecl) : undefined;
+            const isOrderBookAwait = obName !== undefined && (h28c01AnnotatedCache (obDecl) === 'IOrderBook'
+                || (next?.kind === ts.SyntaxKind.ReturnStatement && statementCallsLimitOn (next.expression, obName)));
+            if (!isOrderBookAwait) { ok = false; return; }
+            awaits++;
+            return;
+        }
+        if ((n.kind === ts.SyntaxKind.VariableDeclaration || n.kind === ts.SyntaxKind.Parameter) && n !== decl && bindingNamesOf (n.name).includes (fname)) { ok = false; return; }
+        n.forEachChild (visit);
+    };
+    owner.body?.forEachChild (visit);
+    return ok && awaits > 0 && h86WatchReturnIsOrderBook (csharp, call, owner, true);
+}
+function h87AwaitedOrderBookFuture (csharp, declaration) {
+    const aw = stripParens (declaration?.initializer);
+    if (aw?.kind !== ts.SyntaxKind.AwaitExpression || aw.expression?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const owner = enclosingFunction (declaration);
+    if (owner?.kind !== ts.SyntaxKind.MethodDeclaration || owner.body === undefined) { return undefined; }
+    let fDecl;
+    for (const st of owner.body.statements) {
+        if (st.kind === ts.SyntaxKind.VariableStatement && (st.declarationList.flags & ts.NodeFlags.Const)) {
+            for (const d of st.declarationList.declarations) { if (d.name?.kind === ts.SyntaxKind.Identifier && d.name.text === aw.expression.text) { fDecl = d; } }
+        }
+    }
+    return (fDecl !== undefined && h87OrderBookFutureDecl (csharp, owner, fDecl)) ? 'ccxt.pro.IOrderBook' : undefined;
 }
 function installH28c01GenericWatchWrappers (csharp) {
     if (csharp._h28c01Patched || typeof csharp.printMethodDefinition !== 'function' || typeof csharp.printCallExpression !== 'function') { return; }
@@ -15258,6 +15312,10 @@ function installH28c01GenericWatchWrappers (csharp) {
             if (owner?.kind === ts.SyntaxKind.MethodDeclaration && (owner.name?.text === 'watchOrderBook' || owner.name?.text === 'watchOrderBookForSymbols')
                     && node.parent?.kind === ts.SyntaxKind.AwaitExpression && ret?.kind === ts.SyntaxKind.ReturnStatement
                     && h86WatchReturnIsOrderBook (csharp, node, owner)) {
+                return 'this.' + name + '<ccxt.pro.IOrderBook>(' + printed.slice (head.length);
+            }
+            if (node.parent?.kind === ts.SyntaxKind.VariableDeclaration && node.parent.initializer === node
+                    && h87OrderBookFutureDecl (csharp, owner, node.parent)) {
                 return 'this.' + name + '<ccxt.pro.IOrderBook>(' + printed.slice (head.length);
             }
             return printed;
