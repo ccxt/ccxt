@@ -112,9 +112,7 @@ export default class pacifica extends pacificaRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params);
-        const request = this.safeDict (orderRequest, 0, {});
-        const operationType = this.safeString (orderRequest, 1, '');
+        const [ request, operationType ] = this.createOrderRequest (symbol, type, side, amount, price, params);
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey: string = 'api';
         if (isTestnet) {
