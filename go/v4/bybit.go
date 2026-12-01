@@ -5070,7 +5070,13 @@ func (this *Bybit) ParseBalance(response map[string]any) map[string]any {
 		"datetime":  this.Iso8601(timestamp),
 	}
 	var responseResult, _ = response["result"].(map[string]any)
-	var currencyList []any = this.SafeListNSlice(responseResult, []any{"loanAccountList", "list", "balance"})
+	var currencyList []any
+	for _, k := range []string{"loanAccountList", "list", "balance"} {
+		if v, ok := responseResult[k]; ok && v != nil && v != "" {
+			currencyList, _ = v.([]any)
+			break
+		}
+	}
 	if currencyList == nil {
 		// usdc wallet
 		var code string = "USDC"
