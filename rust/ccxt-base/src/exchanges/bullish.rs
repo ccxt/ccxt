@@ -1078,11 +1078,10 @@ impl crate::exchange::DerivedExchange for Bullish {
             if (path == "v1/users/hmac/login") {
                 if let Value::Dict(__d) = &mut headers { std::sync::Arc::make_mut(__d).insert("BX-PUBLIC-KEY".into(), self.apiKey.clone()); }
             }  else {
-                let token: Value = self.token.clone();
-                if (token == Value::Null) {
+                if (self.token == Value::Null) || (self.token.as_str() == Some("")) {
                     panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " requires a token, please call signIn() first")));
                 }
-                if let Value::Dict(__d) = &mut headers { std::sync::Arc::make_mut(__d).insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", token).into())); }
+                if let Value::Dict(__d) = &mut headers { std::sync::Arc::make_mut(__d).insert("Authorization".into(), Value::Str(format!("{}{}", "Bearer ", self.token).into())); }
             }
             requestHeaders = headers;
         }
@@ -3877,7 +3876,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         //
         let mut token: Option<String> = self.safe_string_k_opt(&response, "token", &[]);
         { let __be_tmp = self.safe_string_k(&response, "authorizer", &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("authorizer".into(), __be_tmp); } }
-        self.token = Value::from(token.as_deref());
+        if (token.is_some()) {
+            self.token = Value::from(token.as_deref());
+        }  else {
+            self.token = Value::Str("".into());
+        }
         { let __be_tmp = self.sum(&[Value::Int(self.milliseconds()), (match (&((match (&((match (&(Value::Int(1000)), &(Value::Int(60))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
             Value::Float(y)) => Value::Float(x * y), _ => Value::Null })), &(Value::Int(60))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
             _ => Value::Null })), &(Value::Int(24))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })]); { let __d = &mut self.options;
@@ -3893,9 +3896,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     m
 }));
         let now: i64 = self.milliseconds();
-        let token: Value = self.token.clone();
         let tokenExpires: Option<i64> = self.safe_integer_k(&self.options, "tokenExpires", &[]).as_i64();
-        if (token == Value::Null) || (tokenExpires.is_none()) || ((tokenExpires.is_some() && Some(now) > tokenExpires)) {
+        if (self.token == Value::Null) || (self.token.as_str() == Some("")) || (tokenExpires.is_none()) || ((tokenExpires.is_some() && Some(now) > tokenExpires)) {
             return self.sign_in(&[]).await;
         }  else {
             return self.token.clone();

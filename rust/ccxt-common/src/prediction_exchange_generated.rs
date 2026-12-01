@@ -2694,6 +2694,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     fn wait_for_transaction_receipt(&mut self, mut rpcUrl: Value, mut txHash: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let timeout = get_arg(optional_args, 0, Value::Int(60000));
+        if (txHash == Value::Null) {
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " waitForTransactionReceipt() requires a txHash argument")));
+        }
         let start: i64 = self.milliseconds();
         while (Value::Int(((self.milliseconds()) - start))).as_f64().unwrap_or(f64::NAN) < timeout.as_f64().unwrap_or(f64::NAN) {
             let receipt: Value = self.eth_rpc(rpcUrl.clone(), Value::Str("eth_getTransactionReceipt".into()), Value::from(vec![txHash.clone()])).await;

@@ -899,15 +899,12 @@ impl Deribit {
         let groupparamsGroupVariable = self.handle_option_string_and_params(&paramsDepth, Value::Str("watchOrderBookForSymbols".into()), Value::Str("group".into()), &[Value::Str("none".into())]);
         let group: Option<String> = groupparamsGroupVariable.0.as_str().map(str::to_owned);
         let paramsGroup: crate::value::Dict = groupparamsGroupVariable.1;
-        let mut descriptor: Option<String> = interval.clone();
         if useDepthEndpoint {
-            descriptor = Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", group.as_deref().unwrap_or("null"), ".").into()), depth.as_deref().unwrap_or("null")).into()), ".").into()), interval.as_deref().unwrap_or("null")));
+            let depthDescriptor: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", group.as_deref().unwrap_or("null"), ".").into()), depth.as_deref().unwrap_or("null")).into()), ".").into()), interval.as_deref().unwrap_or("null"));
+            let mut depthOrderbook: Value = self.watch_multiple_wrapper("book", Some(depthDescriptor.as_str()), &[&symbols, &Value::Dict(paramsGroup)]).await;
+            return depthOrderbook.limit();
         }
-        let mut paramsResolved: Value = Value::Dict(paramsUseDepthEndpoint);
-        if useDepthEndpoint {
-            paramsResolved = Value::Dict(paramsGroup);
-        }
-        let mut orderbook: Value = self.watch_multiple_wrapper("book", descriptor.as_deref(), &[&symbols, &paramsResolved]).await;
+        let mut orderbook: Value = self.watch_multiple_wrapper("book", interval.as_deref(), &[&symbols, &Value::Dict(paramsUseDepthEndpoint)]).await;
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -1315,10 +1312,15 @@ impl Deribit {
                 let currentPair: crate::value::List = self.safe_list_t(&symbolsArray, Value::Int(i));
                 market = Some(match self.market((self.safe_string(&currentPair, Value::Int(0), &[])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 let unifiedTf: Option<String> = self.safe_string_opt(&currentPair, Value::Int(1), &[]);
-                currentDescriptor = self.safe_string_opt(&self.timeframes, Value::from(unifiedTf.as_deref()), &[&unifiedTf]);
+                let exchangeTf: Option<String> = self.safe_string_opt(&self.timeframes, Value::from(unifiedTf.as_deref()), &[&unifiedTf]);
+                if (exchangeTf.is_some()) {
+                    currentDescriptor = exchangeTf;
+                }
             }  else {
                 market = Some(match self.market((self.safe_string(&symbolsArray, Value::Int(i), &[])).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-                currentDescriptor = channelDescriptor.map(str::to_owned);
+                if (channelDescriptor.is_some()) {
+                    currentDescriptor = channelDescriptor.map(str::to_owned);
+                }
             }
             let message: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(channelName), ".").into()), self.safe_string_k(&market, "id", &[Value::Str("".into())])).into()), ".").into()), currentDescriptor.as_deref().unwrap_or("null"));
             rawSubscriptions.push(Value::from(message));

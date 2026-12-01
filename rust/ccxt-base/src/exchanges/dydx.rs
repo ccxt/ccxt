@@ -2347,13 +2347,13 @@ impl Dydx {
 
     pub fn create_order_id_from_parts(&self, address: &str, subAccountNumber: f64, clientOrderId: f64, orderFlags: f64, clobPairId: f64) -> Option<String> {
         let address: Value = address.into();
-        let subAccountNumber: Value = subAccountNumber.into();
         let nameSp: String = self.safe_string_k(&self.options, "namespace", &[Value::Str("0f9da948-a6fb-4c45-9edc-4685c3f3317d".into())]).as_str().unwrap_or("0f9da948-a6fb-4c45-9edc-4685c3f3317d").to_string();
         let clientOrderIdString: Option<String> = self.number_to_string(Value::from(clientOrderId));
         let clobPairIdString: Option<String> = self.number_to_string(Value::from(clobPairId));
         let orderFlagsString: Option<String> = self.number_to_string(Value::from(orderFlags));
+        let subAccountString: Option<String> = self.number_to_string(Value::from(subAccountNumber));
         return self.uuid5(Value::from(nameSp.as_str()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.uuid5(Value::from(nameSp.as_str()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", address, "-").into()),
-            Value::from(self.number_to_string(subAccountNumber))).into())), Value::Str("-".into())).into()), clientOrderIdString.map(Value::from).unwrap_or(Value::Null)).into()), "-").into()), clobPairIdString.map(Value::from).unwrap_or(Value::Null)).into()), "-").into()), orderFlagsString.map(Value::from).unwrap_or(Value::Null)).into())).as_str().map(str::to_owned);
+            subAccountString.map(Value::from).unwrap_or(Value::Null)).into())), Value::Str("-".into())).into()), clientOrderIdString.map(Value::from).unwrap_or(Value::Null)).into()), "-").into()), clobPairIdString.map(Value::from).unwrap_or(Value::Null)).into()), "-").into()), orderFlagsString.map(Value::from).unwrap_or(Value::Null)).into())).as_str().map(str::to_owned);
 }
 
     pub async fn fetch_latest_block_height(&mut self, optional_args: &[&Value]) -> Value {
@@ -3489,9 +3489,9 @@ impl Dydx {
         let dydxAccount: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "dydxAccount");
         if (dydxAccount.is_some()) {
             // return dydxAccount;
-            let wallet: Option<String> = self.safe_string_k_opt(&dydxAccount, "address", &[]);
-            if (wallet.is_some()) {
-                return wallet.map(Value::from).unwrap_or(Value::Null);
+            let wallet: String = self.safe_string_k(&dydxAccount, "address", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
+            if (wallet != "") {
+                return Value::from(wallet);
             }
         }
         panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " getWalletAddress() requires a wallet address. Set `walletAddress` or `dydxAccount` in exchange options.")));

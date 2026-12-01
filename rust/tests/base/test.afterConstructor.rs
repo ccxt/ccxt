@@ -155,7 +155,7 @@ fn helperTestProperties() {
     assert!(crate::test_helpers::is_true(&(((exchange.prop(&&Value::Str("twofa".into())) == Value::Null) || (exchange.prop(&&Value::Str("twofa".into())).as_str() == Some(""))))));
     assert!(crate::test_helpers::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("privateKey".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("privateKey".into())).as_str() == Some(""))))));
     assert!(crate::test_helpers::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())).as_str() == Some(""))))));
-    assert!(crate::test_helpers::is_true(&((exchange.prop(&&Value::Str("token".into())) == Value::Null))));
+    assert!(crate::test_helpers::is_true(&(((exchange.prop(&&Value::Str("token".into())) == Value::Null) || (exchange.prop(&&Value::Str("token".into())).as_str() == Some(""))))));
     let requiredCredentials: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("apiKey".to_string(), Value::Bool(true));

@@ -4176,6 +4176,9 @@ impl Predictfun {
         // the local is not called jwt: that is the name of a base method, and the regex transpiler
         // rewrites such identifiers into self.jwt.clone(), which lands as a broken assignment in python
         let walletToken: Option<String> = self.authenticate(&[]).await.as_str().map(str::to_owned);
+        if (walletToken.is_none()) {
+            panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " walletEventsTopic() could not obtain a wallet token")));
+        }
         return Value::Str(format!("{}{}", "predictWalletEvents/", walletToken.as_deref().unwrap_or("null")).into());
 
     Value::Null

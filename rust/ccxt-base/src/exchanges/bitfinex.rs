@@ -4420,7 +4420,7 @@ impl Bitfinex {
             request.insert("fee_deduct".into(), Value::Int(1));
         }
         let __ws_arg_23 = self.extend(Value::Map(request), &[&paramsOmitted2]);
-        let response: Value = self.call_method(Value::Str("private_post_auth_w_withdraw".into()), &[&__ws_arg_23]).await;
+        let response: crate::value::List = self.private_post_auth_w_withdraw(&[&__ws_arg_23]).await.unwrap_or_default();
         //
         //     [
         //         1582271520931, // MTS Millisecond Time Stamp of the update
@@ -4453,7 +4453,7 @@ impl Bitfinex {
         //
         let statusMessage: Option<String> = self.safe_string_opt(&response, Value::Int(0), &[]);
         if (statusMessage.as_deref() == Some("error")) {
-            let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), response);
+            let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(&response));
             let message: String = self.safe_string(&response, Value::Int(2), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             // same message as in v1
             self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(message.as_str()), feedback.as_str());
@@ -4464,7 +4464,7 @@ impl Bitfinex {
         if (text.as_deref() != Some("success")) {
             self.throw_broadly_matched_exception(self.exceptions.at("broad"), Value::from(text.as_deref()), text.map(Value::from).unwrap_or(Value::Null));
         }
-        return self.parse_transaction_row(response, &[&crate::Value::from(Some(&currency))]);
+        return self.parse_transaction_row(&response, &[&crate::Value::from(Some(&currency))]);
         Value::Null
         }).await?))
     }

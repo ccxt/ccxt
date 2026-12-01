@@ -1948,17 +1948,18 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.ensure_erc20_allowance(rpcUrl.as_deref(), networkId.as_deref(), tokenAddress.as_deref(), Some(fromAddress.as_str()), predictionMarket.as_deref()).await;
         }
         let mut skipWaitForReceipt: Option<bool> = self.safe_bool_k(params, "skipWaitForReceipt", &[hasPreBroadcastTxHash]).as_bool();
-        let mut txHash: Value = Value::Null;
         if (txHashParam.is_some()) {
-            txHash = txHashParam.map(Value::from).unwrap_or(Value::Null);
-        }  else {
-            let __ws_arg_13 = self.parse_to_int(networkId.map(Value::from).unwrap_or(Value::Null));
-            txHash = self.send_evm_transaction(Value::from(rpcUrl.as_deref()), Value::from(__ws_arg_13), Value::from(fromAddress), predictionMarket.map(Value::from).unwrap_or(Value::Null), Value::Str("0x0".into()), calldata.map(Value::from).unwrap_or(Value::Null), Value::from(gasLimit)).await;
+            if !(skipWaitForReceipt == Some(true)) {
+                self.wait_for_transaction_receipt(Value::from(rpcUrl.as_deref()), Value::from(txHashParam.as_deref()), &[]).await;
+            }
+            return self.parse_trade_tx(txHashParam.as_deref(), &quote, crate::Value::from(outcomeObj.as_ref()), sideStr.as_str());
         }
+        let __ws_arg_13 = self.parse_to_int(networkId.map(Value::from).unwrap_or(Value::Null));
+        let sentHash: Value = self.send_evm_transaction(Value::from(rpcUrl.as_deref()), Value::from(__ws_arg_13), Value::from(fromAddress), predictionMarket.map(Value::from).unwrap_or(Value::Null), Value::Str("0x0".into()), calldata.map(Value::from).unwrap_or(Value::Null), Value::from(gasLimit)).await;
         if !(skipWaitForReceipt == Some(true)) {
-            self.wait_for_transaction_receipt(rpcUrl.map(Value::from).unwrap_or(Value::Null), txHash.clone(), &[]).await;
+            self.wait_for_transaction_receipt(rpcUrl.map(Value::from).unwrap_or(Value::Null), sentHash.clone(), &[]).await;
         }
-        return self.parse_trade_tx(txHash.as_str(), &quote, crate::Value::from(outcomeObj.as_ref()), sideStr.as_str());
+        return self.parse_trade_tx(sentHash.as_str(), &quote, crate::Value::from(outcomeObj.as_ref()), sideStr.as_str());
 
     Value::Null
 }
