@@ -521,34 +521,26 @@ public class Cryptomus extends CryptomusApi
         //
         List<Object> coins = this.safeList(response, "result", null);
         Map<String,Object> groupedById = this.groupBy(coins, "currency_code");
-        List<Object> groupedArray = new ArrayList<Object>(groupedById.values());
-        return this.parseCurrencies(groupedArray);
-
-    }
-
-    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
-    {
-        // currency here is array of networks
-        String id = null; // all entries have same id, as they were grouped by
-        String code = null;
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        for (var i = 0; i < ((List<?>)rawCurrency).size(); i++)
+        List<String> keys = new ArrayList<String>(groupedById.keySet());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> networkEntry = this.safeDict(rawCurrency, i, null);
-            // set ID on first loop
-            if (java.util.Objects.equals(id, null))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            List<?> chains = (List<?>) ((groupedById == null || key == null ? null : groupedById.get(key)));
+            String id = this.safeString(this.safeDict(chains, 0, null), "currency_code"); // all entries have same id, as they were grouped by
+            String code = this.safeCurrencyCode(id, null);
+            Map<String, Object> networks = new HashMap<String, Object>() {{}};
+            for (var j = 0; j < chains.size(); j++)
             {
-                id = this.safeString(networkEntry, "currency_code");
-                code = this.safeCurrencyCode(id, null);
-            }
-            String networkId = this.safeString(networkEntry, "network_code");
-            String networkCode = this.networkIdToCode(networkId, code);
-            if (!java.util.Objects.equals(networkCode, null))
-            {
-                HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-                mapLiteral2.put("id", networkId);
-                mapLiteral2.put("network", networkCode);
-                mapLiteral2.put("limits", new HashMap<String, Object>() {{
+                Map<String, Object> networkEntry = this.safeDict(chains, j, null);
+                String networkId = this.safeString(networkEntry, "network_code");
+                String networkCode = this.networkIdToCode(networkId, code);
+                if (!java.util.Objects.equals(networkCode, null))
+                {
+                    HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+                    mapLiteral2.put("id", networkId);
+                    mapLiteral2.put("network", networkCode);
+                    mapLiteral2.put("limits", new HashMap<String, Object>() {{
         put( "withdraw", new HashMap<String, Object>() {{
             put( "min", Cryptomus.this.safeNumber(networkEntry, "min_withdraw", null) );
             put( "max", Cryptomus.this.safeNumber(networkEntry, "max_withdraw", null) );
@@ -558,21 +550,27 @@ public class Cryptomus extends CryptomusApi
             put( "max", Cryptomus.this.safeNumber(networkEntry, "max_deposit", null) );
         }} );
     }});
-                mapLiteral2.put("active", null);
-                mapLiteral2.put("deposit", this.safeBool(networkEntry, "can_deposit", null));
-                mapLiteral2.put("withdraw", this.safeBool(networkEntry, "can_withdraw", null));
-                mapLiteral2.put("fee", null);
-                mapLiteral2.put("precision", null);
-                mapLiteral2.put("info", networkEntry);
-                networks.put(networkCode, mapLiteral2);
+                    mapLiteral2.put("active", null);
+                    mapLiteral2.put("deposit", this.safeBool(networkEntry, "can_deposit", null));
+                    mapLiteral2.put("withdraw", this.safeBool(networkEntry, "can_withdraw", null));
+                    mapLiteral2.put("fee", null);
+                    mapLiteral2.put("precision", null);
+                    mapLiteral2.put("info", networkEntry);
+                    networks.put(networkCode, mapLiteral2);
+                }
+            }
+            if (!java.util.Objects.equals(code, null))
+            {
+                HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+                mapLiteral3.put("id", id);
+                mapLiteral3.put("code", code);
+                mapLiteral3.put("networks", networks);
+                mapLiteral3.put("info", chains);
+                result.put(code, this.safeCurrencyStructure(mapLiteral3));
             }
         }
-        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-        mapLiteral3.put("id", id);
-        mapLiteral3.put("code", code);
-        mapLiteral3.put("networks", networks);
-        mapLiteral3.put("info", rawCurrency);
-        return this.safeCurrencyStructure(mapLiteral3);
+        return result;
+
     }
 
     /**

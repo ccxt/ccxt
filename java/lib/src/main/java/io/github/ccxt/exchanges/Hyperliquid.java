@@ -676,9 +676,10 @@ public class Hyperliquid extends HyperliquidApi
     private List<Object> fetchHip3MarketsCore(Map<String, Object> parameters)
     {
 
-        Object fetchDexes = (this.publicPostInfo(new HashMap<String, Object>() {{
+        Object fetchDexesResponse = (this.publicPostInfo(new HashMap<String, Object>() {{
             put( "type", "perpDexs" );
         }})).join();
+        List<Object> fetchDexes = this.infoList(fetchDexesResponse);
         //
         //     [
         //         null,
@@ -698,7 +699,7 @@ public class Hyperliquid extends HyperliquidApi
         //     ]
         //
         Map<String, Object> perpDexesOffset = new HashMap<String, Object>() {{}};
-        Integer dexesCount = (switch ((Object)(fetchDexes)) { case null -> 0; case List<?> j39v4 -> j39v4.size(); case String j39v5 -> j39v5.length(); case Object j39v6 -> j39v6.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v6) : 0; });
+        Integer dexesCount = fetchDexes.size();
         for (var i = 1; (dexesCount != null && i < dexesCount); i++)
         {
             // builder-deployed perp dexs start at 110000
@@ -721,7 +722,7 @@ public class Hyperliquid extends HyperliquidApi
             }
         } else
         {
-            Integer fetchDexesLength = (switch ((Object)(fetchDexes)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; });
+            Integer fetchDexesLength = fetchDexes.size();
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
             // python transpiler collapses every for-loop bound to an exclusive
@@ -4894,17 +4895,17 @@ public class Hyperliquid extends HyperliquidApi
         }
         String amount = this.safeString(liquidation, "sz");
         String price = this.safeString(liquidation, "px");
-        HashMap<String, Object> j39v7 = new HashMap<String, Object>();
-        j39v7.put("info", liquidation);
-        j39v7.put("symbol", symbol);
-        j39v7.put("contracts", amount);
-        j39v7.put("price", price);
-        j39v7.put("baseValue", amount);
-        j39v7.put("quoteValue", Precise.stringMul(amount, price));
-        j39v7.put("side", side);
-        j39v7.put("timestamp", timestamp);
-        j39v7.put("datetime", this.iso8601(timestamp));
-        return (Map<String, Object>) (this.safeLiquidation(j39v7, marketResolved));
+        HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+        j39v1.put("info", liquidation);
+        j39v1.put("symbol", symbol);
+        j39v1.put("contracts", amount);
+        j39v1.put("price", price);
+        j39v1.put("baseValue", amount);
+        j39v1.put("quoteValue", Precise.stringMul(amount, price));
+        j39v1.put("side", side);
+        j39v1.put("timestamp", timestamp);
+        j39v1.put("datetime", this.iso8601(timestamp));
+        return (Map<String, Object>) (this.safeLiquidation(j39v1, marketResolved));
     }
 
     /**

@@ -11178,7 +11178,7 @@ public class Bybit extends BybitApi
         {
             rows.add(lastRow);
         }
-        return this.toArray(rows);
+        return rows;
 
     }
 

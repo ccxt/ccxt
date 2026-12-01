@@ -603,31 +603,30 @@ public class Lbank extends LbankApi
         //
         List<Object> currenciesData = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> grouped = this.groupBy(currenciesData, "assetCode");
-        List<Object> values = new ArrayList<Object>(grouped.values());
-        return this.parseCurrencies(values);
-
-    }
-
-    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
-    {
-        String id = this.safeString(this.safeDict(rawCurrency, 0, new HashMap<String, Object>() {{}}), "assetCode"); // first member is guaranteed
-        String code = this.safeCurrencyCode(id, null);
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        for (var j = 0; j < ((List<?>)rawCurrency).size(); j++)
+        List<String> keys = new ArrayList<String>(grouped.keySet());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> networkEntry = this.safeDict(rawCurrency, j, null);
-            String networkId = this.safeString(networkEntry, "chain");
-            if (java.util.Objects.equals(networkId, null))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            List<?> chains = (List<?>) ((grouped == null || key == null ? null : grouped.get(key)));
+            String id = this.safeString(this.safeDict(chains, 0, new HashMap<String, Object>() {{}}), "assetCode"); // first member is guaranteed
+            String code = this.safeCurrencyCode(id, null);
+            Map<String, Object> networks = new HashMap<String, Object>() {{}};
+            for (var j = 0; j < chains.size(); j++)
             {
-                networkId = this.safeString(networkEntry, "assetCode"); // use type as fallback if networkId is not present
-            }
-            String networkCode = this.networkIdToCode(networkId, code);
-            if (!java.util.Objects.equals(networkCode, null))
-            {
-                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-                mapLiteral1.put("id", networkId);
-                mapLiteral1.put("network", networkCode);
-                mapLiteral1.put("limits", new HashMap<String, Object>() {{
+                Map<String, Object> networkEntry = this.safeDict(chains, j, null);
+                String networkId = this.safeString(networkEntry, "chain");
+                if (java.util.Objects.equals(networkId, null))
+                {
+                    networkId = this.safeString(networkEntry, "assetCode"); // use type as fallback if networkId is not present
+                }
+                String networkCode = this.networkIdToCode(networkId, code);
+                if (!java.util.Objects.equals(networkCode, null))
+                {
+                    HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                    mapLiteral1.put("id", networkId);
+                    mapLiteral1.put("network", networkCode);
+                    mapLiteral1.put("limits", new HashMap<String, Object>() {{
         put( "withdraw", new HashMap<String, Object>() {{
             put( "min", Lbank.this.safeNumber(networkEntry, "min", null) );
             put( "max", null );
@@ -637,38 +636,44 @@ public class Lbank extends LbankApi
             put( "max", null );
         }} );
     }});
-                mapLiteral1.put("active", null);
-                mapLiteral1.put("deposit", null);
-                mapLiteral1.put("withdraw", this.safeBool(networkEntry, "canWithDraw", null));
-                mapLiteral1.put("fee", this.safeNumber(networkEntry, "fee", null));
-                mapLiteral1.put("precision", this.parseNumber(this.parsePrecision(this.safeString(networkEntry, "transferAmtScale"))));
-                mapLiteral1.put("info", networkEntry);
-                networks.put(networkCode, mapLiteral1);
+                    mapLiteral1.put("active", null);
+                    mapLiteral1.put("deposit", null);
+                    mapLiteral1.put("withdraw", this.safeBool(networkEntry, "canWithDraw", null));
+                    mapLiteral1.put("fee", this.safeNumber(networkEntry, "fee", null));
+                    mapLiteral1.put("precision", this.parseNumber(this.parsePrecision(this.safeString(networkEntry, "transferAmtScale"))));
+                    mapLiteral1.put("info", networkEntry);
+                    networks.put(networkCode, mapLiteral1);
+                }
+            }
+            if (!java.util.Objects.equals(code, null))
+            {
+                HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+                mapLiteral2.put("id", id);
+                mapLiteral2.put("code", code);
+                mapLiteral2.put("precision", null);
+                mapLiteral2.put("type", null);
+                mapLiteral2.put("name", null);
+                mapLiteral2.put("active", null);
+                mapLiteral2.put("deposit", null);
+                mapLiteral2.put("withdraw", null);
+                mapLiteral2.put("fee", null);
+                mapLiteral2.put("limits", new HashMap<String, Object>() {{
+        put( "withdraw", new HashMap<String, Object>() {{
+            put( "min", null );
+            put( "max", null );
+        }} );
+        put( "deposit", new HashMap<String, Object>() {{
+            put( "min", null );
+            put( "max", null );
+        }} );
+    }});
+                mapLiteral2.put("networks", networks);
+                mapLiteral2.put("info", chains);
+                result.put(code, this.safeCurrencyStructure(mapLiteral2));
             }
         }
-        return this.safeCurrencyStructure(new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "code", code );
-            put( "precision", null );
-            put( "type", null );
-            put( "name", null );
-            put( "active", null );
-            put( "deposit", null );
-            put( "withdraw", null );
-            put( "fee", null );
-            put( "limits", new HashMap<String, Object>() {{
-                put( "withdraw", new HashMap<String, Object>() {{
-                    put( "min", null );
-                    put( "max", null );
-                }} );
-                put( "deposit", new HashMap<String, Object>() {{
-                    put( "min", null );
-                    put( "max", null );
-                }} );
-            }} );
-            put( "networks", networks );
-            put( "info", rawCurrency );
-        }});
+        return result;
+
     }
 
     /**
@@ -736,35 +741,35 @@ public class Lbank extends LbankApi
                 continue;
             }
             String symbol = ((base + "/") + quote);
-            HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-            mapLiteral2.put("id", marketId);
-            mapLiteral2.put("symbol", symbol);
-            mapLiteral2.put("base", base);
-            mapLiteral2.put("quote", quote);
-            mapLiteral2.put("baseId", baseId);
-            mapLiteral2.put("quoteId", quoteId);
-            mapLiteral2.put("settle", null);
-            mapLiteral2.put("settleId", null);
-            mapLiteral2.put("type", "spot");
-            mapLiteral2.put("spot", true);
-            mapLiteral2.put("margin", false);
-            mapLiteral2.put("swap", false);
-            mapLiteral2.put("future", false);
-            mapLiteral2.put("option", false);
-            mapLiteral2.put("active", true);
-            mapLiteral2.put("contract", false);
-            mapLiteral2.put("linear", null);
-            mapLiteral2.put("inverse", null);
-            mapLiteral2.put("contractSize", null);
-            mapLiteral2.put("expiry", null);
-            mapLiteral2.put("expiryDatetime", null);
-            mapLiteral2.put("strike", null);
-            mapLiteral2.put("optionType", null);
-            mapLiteral2.put("precision", new HashMap<String, Object>() {{
+            HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+            mapLiteral3.put("id", marketId);
+            mapLiteral3.put("symbol", symbol);
+            mapLiteral3.put("base", base);
+            mapLiteral3.put("quote", quote);
+            mapLiteral3.put("baseId", baseId);
+            mapLiteral3.put("quoteId", quoteId);
+            mapLiteral3.put("settle", null);
+            mapLiteral3.put("settleId", null);
+            mapLiteral3.put("type", "spot");
+            mapLiteral3.put("spot", true);
+            mapLiteral3.put("margin", false);
+            mapLiteral3.put("swap", false);
+            mapLiteral3.put("future", false);
+            mapLiteral3.put("option", false);
+            mapLiteral3.put("active", true);
+            mapLiteral3.put("contract", false);
+            mapLiteral3.put("linear", null);
+            mapLiteral3.put("inverse", null);
+            mapLiteral3.put("contractSize", null);
+            mapLiteral3.put("expiry", null);
+            mapLiteral3.put("expiryDatetime", null);
+            mapLiteral3.put("strike", null);
+            mapLiteral3.put("optionType", null);
+            mapLiteral3.put("precision", new HashMap<String, Object>() {{
                     put( "amount", Lbank.this.parseNumber(Lbank.this.parsePrecision(Lbank.this.safeString(market, "quantityAccuracy"))) );
                     put( "price", Lbank.this.parseNumber(Lbank.this.parsePrecision(Lbank.this.safeString(market, "priceAccuracy"))) );
                 }});
-            mapLiteral2.put("limits", new HashMap<String, Object>() {{
+            mapLiteral3.put("limits", new HashMap<String, Object>() {{
                     put( "leverage", new HashMap<String, Object>() {{
                         put( "min", null );
                         put( "max", null );
@@ -782,9 +787,9 @@ public class Lbank extends LbankApi
                         put( "max", null );
                     }} );
                 }});
-            mapLiteral2.put("created", null);
-            mapLiteral2.put("info", market);
-            result.add(mapLiteral2);
+            mapLiteral3.put("created", null);
+            mapLiteral3.put("info", market);
+            result.add(mapLiteral3);
         }
         return result;
 
@@ -846,35 +851,35 @@ public class Lbank extends LbankApi
                 continue;
             }
             String symbol = ((((base + "/") + quote) + ":") + quote);
-            HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-            mapLiteral3.put("id", marketId);
-            mapLiteral3.put("symbol", symbol);
-            mapLiteral3.put("base", base);
-            mapLiteral3.put("quote", quote);
-            mapLiteral3.put("settle", quote);
-            mapLiteral3.put("baseId", baseId);
-            mapLiteral3.put("quoteId", quoteId);
-            mapLiteral3.put("settleId", settleId);
-            mapLiteral3.put("type", "swap");
-            mapLiteral3.put("spot", false);
-            mapLiteral3.put("margin", false);
-            mapLiteral3.put("swap", true);
-            mapLiteral3.put("future", false);
-            mapLiteral3.put("option", false);
-            mapLiteral3.put("active", true);
-            mapLiteral3.put("contract", true);
-            mapLiteral3.put("linear", true);
-            mapLiteral3.put("inverse", false);
-            mapLiteral3.put("contractSize", this.safeNumber(market, "volumeMultiple", null));
-            mapLiteral3.put("expiry", null);
-            mapLiteral3.put("expiryDatetime", null);
-            mapLiteral3.put("strike", null);
-            mapLiteral3.put("optionType", null);
-            mapLiteral3.put("precision", new HashMap<String, Object>() {{
+            HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+            mapLiteral4.put("id", marketId);
+            mapLiteral4.put("symbol", symbol);
+            mapLiteral4.put("base", base);
+            mapLiteral4.put("quote", quote);
+            mapLiteral4.put("settle", quote);
+            mapLiteral4.put("baseId", baseId);
+            mapLiteral4.put("quoteId", quoteId);
+            mapLiteral4.put("settleId", settleId);
+            mapLiteral4.put("type", "swap");
+            mapLiteral4.put("spot", false);
+            mapLiteral4.put("margin", false);
+            mapLiteral4.put("swap", true);
+            mapLiteral4.put("future", false);
+            mapLiteral4.put("option", false);
+            mapLiteral4.put("active", true);
+            mapLiteral4.put("contract", true);
+            mapLiteral4.put("linear", true);
+            mapLiteral4.put("inverse", false);
+            mapLiteral4.put("contractSize", this.safeNumber(market, "volumeMultiple", null));
+            mapLiteral4.put("expiry", null);
+            mapLiteral4.put("expiryDatetime", null);
+            mapLiteral4.put("strike", null);
+            mapLiteral4.put("optionType", null);
+            mapLiteral4.put("precision", new HashMap<String, Object>() {{
                     put( "amount", Lbank.this.safeNumber(market, "volumeTick", null) );
                     put( "price", Lbank.this.safeNumber(market, "priceTick", null) );
                 }});
-            mapLiteral3.put("limits", new HashMap<String, Object>() {{
+            mapLiteral4.put("limits", new HashMap<String, Object>() {{
                     put( "leverage", new HashMap<String, Object>() {{
                         put( "min", null );
                         put( "max", null );
@@ -892,9 +897,9 @@ public class Lbank extends LbankApi
                         put( "max", null );
                     }} );
                 }});
-            mapLiteral3.put("created", null);
-            mapLiteral3.put("info", market);
-            result.add(mapLiteral3);
+            mapLiteral4.put("created", null);
+            mapLiteral4.put("info", market);
+            result.add(mapLiteral4);
         }
         return result;
 
@@ -943,28 +948,28 @@ public class Lbank extends LbankApi
         Map<String, Object> tickerData = this.safeDict(ticker, "ticker", new HashMap<String, Object>() {{}});
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Map<String, Object> data = ((Boolean.TRUE.equals((this.safeBool(marketResolved, "contract", false))))) ? ticker : tickerData;
-        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
-        mapLiteral4.put("symbol", symbol);
-        mapLiteral4.put("timestamp", timestamp);
-        mapLiteral4.put("datetime", this.iso8601(timestamp));
-        mapLiteral4.put("high", this.safeString2(data, "high", "highestPrice"));
-        mapLiteral4.put("low", this.safeString2(data, "low", "lowestPrice"));
-        mapLiteral4.put("bid", null);
-        mapLiteral4.put("bidVolume", null);
-        mapLiteral4.put("ask", null);
-        mapLiteral4.put("askVolume", null);
-        mapLiteral4.put("vwap", null);
-        mapLiteral4.put("open", this.safeString(data, "openPrice"));
-        mapLiteral4.put("close", null);
-        mapLiteral4.put("last", this.safeString2(data, "latest", "lastPrice"));
-        mapLiteral4.put("previousClose", null);
-        mapLiteral4.put("change", null);
-        mapLiteral4.put("percentage", this.safeString(data, "change"));
-        mapLiteral4.put("average", null);
-        mapLiteral4.put("baseVolume", this.safeString2(data, "vol", "volume"));
-        mapLiteral4.put("quoteVolume", this.safeString(data, "turnover"));
-        mapLiteral4.put("info", ticker);
-        return this.safeTicker(mapLiteral4, marketResolved);
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("symbol", symbol);
+        mapLiteral5.put("timestamp", timestamp);
+        mapLiteral5.put("datetime", this.iso8601(timestamp));
+        mapLiteral5.put("high", this.safeString2(data, "high", "highestPrice"));
+        mapLiteral5.put("low", this.safeString2(data, "low", "lowestPrice"));
+        mapLiteral5.put("bid", null);
+        mapLiteral5.put("bidVolume", null);
+        mapLiteral5.put("ask", null);
+        mapLiteral5.put("askVolume", null);
+        mapLiteral5.put("vwap", null);
+        mapLiteral5.put("open", this.safeString(data, "openPrice"));
+        mapLiteral5.put("close", null);
+        mapLiteral5.put("last", this.safeString2(data, "latest", "lastPrice"));
+        mapLiteral5.put("previousClose", null);
+        mapLiteral5.put("change", null);
+        mapLiteral5.put("percentage", this.safeString(data, "change"));
+        mapLiteral5.put("average", null);
+        mapLiteral5.put("baseVolume", this.safeString2(data, "vol", "volume"));
+        mapLiteral5.put("quoteVolume", this.safeString(data, "turnover"));
+        mapLiteral5.put("info", ticker);
+        return this.safeTicker(mapLiteral5, marketResolved);
     }
 
     /**
@@ -1322,21 +1327,21 @@ public class Lbank extends LbankApi
                 fee = hx4NewMap0;
             }
         }
-        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
-        mapLiteral5.put("timestamp", timestamp);
-        mapLiteral5.put("datetime", this.iso8601(timestamp));
-        mapLiteral5.put("symbol", symbol);
-        mapLiteral5.put("id", id);
-        mapLiteral5.put("order", order);
-        mapLiteral5.put("type", type);
-        mapLiteral5.put("takerOrMaker", takerOrMaker);
-        mapLiteral5.put("side", side);
-        mapLiteral5.put("price", priceString);
-        mapLiteral5.put("amount", amountString);
-        mapLiteral5.put("cost", costString);
-        mapLiteral5.put("fee", fee);
-        mapLiteral5.put("info", trade);
-        return this.safeTrade(mapLiteral5, market);
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("timestamp", timestamp);
+        mapLiteral6.put("datetime", this.iso8601(timestamp));
+        mapLiteral6.put("symbol", symbol);
+        mapLiteral6.put("id", id);
+        mapLiteral6.put("order", order);
+        mapLiteral6.put("type", type);
+        mapLiteral6.put("takerOrMaker", takerOrMaker);
+        mapLiteral6.put("side", side);
+        mapLiteral6.put("price", priceString);
+        mapLiteral6.put("amount", amountString);
+        mapLiteral6.put("cost", costString);
+        mapLiteral6.put("fee", fee);
+        mapLiteral6.put("info", trade);
+        return this.safeTrade(mapLiteral6, market);
     }
 
     /**
@@ -2223,29 +2228,29 @@ public class Lbank extends LbankApi
             amountString = this.safeString2(order, "origQty", "amount");
         }
         String filledString = this.safeString2(order, "executedQty", "deal_amount");
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("id", id);
-        mapLiteral6.put("clientOrderId", clientOrderId);
-        mapLiteral6.put("datetime", this.iso8601(timestamp));
-        mapLiteral6.put("timestamp", timestamp);
-        mapLiteral6.put("lastTradeTimestamp", null);
-        mapLiteral6.put("status", this.parseOrderStatus(rawStatus));
-        mapLiteral6.put("symbol", marketResolved.get("symbol"));
-        mapLiteral6.put("type", type);
-        mapLiteral6.put("timeInForce", timeInForce);
-        mapLiteral6.put("postOnly", postOnly);
-        mapLiteral6.put("side", side);
-        mapLiteral6.put("price", price);
-        mapLiteral6.put("triggerPrice", null);
-        mapLiteral6.put("cost", costString);
-        mapLiteral6.put("amount", amountString);
-        mapLiteral6.put("filled", filledString);
-        mapLiteral6.put("remaining", null);
-        mapLiteral6.put("trades", null);
-        mapLiteral6.put("fee", null);
-        mapLiteral6.put("info", order);
-        mapLiteral6.put("average", null);
-        return this.safeOrder(mapLiteral6, marketResolved);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("id", id);
+        mapLiteral7.put("clientOrderId", clientOrderId);
+        mapLiteral7.put("datetime", this.iso8601(timestamp));
+        mapLiteral7.put("timestamp", timestamp);
+        mapLiteral7.put("lastTradeTimestamp", null);
+        mapLiteral7.put("status", this.parseOrderStatus(rawStatus));
+        mapLiteral7.put("symbol", marketResolved.get("symbol"));
+        mapLiteral7.put("type", type);
+        mapLiteral7.put("timeInForce", timeInForce);
+        mapLiteral7.put("postOnly", postOnly);
+        mapLiteral7.put("side", side);
+        mapLiteral7.put("price", price);
+        mapLiteral7.put("triggerPrice", null);
+        mapLiteral7.put("cost", costString);
+        mapLiteral7.put("amount", amountString);
+        mapLiteral7.put("filled", filledString);
+        mapLiteral7.put("remaining", null);
+        mapLiteral7.put("trades", null);
+        mapLiteral7.put("fee", null);
+        mapLiteral7.put("info", order);
+        mapLiteral7.put("average", null);
+        return this.safeOrder(mapLiteral7, marketResolved);
     }
 
     /**
@@ -3549,28 +3554,28 @@ public class Lbank extends LbankApi
                         if (!java.util.Objects.equals(networkCode, null))
                         {
                             Map<String, Object> networkFees = new HashMap<String, Object>() {{}};
-                            HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
                             HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
-                            mapLiteral8.put("fee", withdrawFee);
-                            mapLiteral8.put("percentage", null);
-                            mapLiteral7.put("withdraw", mapLiteral8);
-                            mapLiteral7.put("deposit", new HashMap<String, Object>() {{
+                            HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+                            mapLiteral9.put("fee", withdrawFee);
+                            mapLiteral9.put("percentage", null);
+                            mapLiteral8.put("withdraw", mapLiteral9);
+                            mapLiteral8.put("deposit", new HashMap<String, Object>() {{
         put( "fee", null );
         put( "percentage", null );
     }});
-                            networkFees.put(networkCode, mapLiteral7);
+                            networkFees.put(networkCode, mapLiteral8);
                             Map<String, Object> networks = this.extend(this.safeDict(this.safeDict(result, code, new HashMap<String, Object>() {{}}), "networks", new HashMap<String, Object>() {{}}), networkFees);
                             result.put(code, this.extend(this.safeDict(result, code, new HashMap<String, Object>() {{}}), new HashMap<String, Object>() {{
     put( "networks", networks );
 }}));
                         } else
                         {
-                            HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
                             HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
-                            mapLiteral10.put("fee", withdrawFee);
-                            mapLiteral10.put("percentage", null);
-                            mapLiteral9.put("withdraw", mapLiteral10);
-                            result.put(code, this.extend(this.safeDict(result, code, new HashMap<String, Object>() {{}}), mapLiteral9));
+                            HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
+                            mapLiteral11.put("fee", withdrawFee);
+                            mapLiteral11.put("percentage", null);
+                            mapLiteral10.put("withdraw", mapLiteral11);
+                            result.put(code, this.extend(this.safeDict(result, code, new HashMap<String, Object>() {{}}), mapLiteral10));
                         }
                     }
                 }
@@ -3620,24 +3625,24 @@ public class Lbank extends LbankApi
             {
                 if (Boolean.TRUE.equals(isDefault))
                 {
-                    HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
-                    mapLiteral11.put("fee", withdrawFee);
-                    mapLiteral11.put("percentage", null);
-                    result.put("withdraw", mapLiteral11);
+                    HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
+                    mapLiteral12.put("fee", withdrawFee);
+                    mapLiteral12.put("percentage", null);
+                    result.put("withdraw", mapLiteral12);
                 }
                 if (!java.util.Objects.equals(networkCode, null))
                 {
                     Map<String, Object> networkFees = new HashMap<String, Object>() {{}};
-                    HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
                     HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
-                    mapLiteral13.put("fee", withdrawFee);
-                    mapLiteral13.put("percentage", null);
-                    mapLiteral12.put("withdraw", mapLiteral13);
-                    mapLiteral12.put("deposit", new HashMap<String, Object>() {{
+                    HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
+                    mapLiteral14.put("fee", withdrawFee);
+                    mapLiteral14.put("percentage", null);
+                    mapLiteral13.put("withdraw", mapLiteral14);
+                    mapLiteral13.put("deposit", new HashMap<String, Object>() {{
         put( "fee", null );
         put( "percentage", null );
     }});
-                    networkFees.put(networkCode, mapLiteral12);
+                    networkFees.put(networkCode, mapLiteral13);
                     result.put("networks", this.extend(this.safeDict(result, "networks", new HashMap<String, Object>() {{}}), networkFees));
                 }
             }

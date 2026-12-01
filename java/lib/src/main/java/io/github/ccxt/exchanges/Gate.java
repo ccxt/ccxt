@@ -4379,45 +4379,45 @@ public class Gate extends GateApi
             Map<String, Object> market = this.market(symbol);
             ((Map<String, Object>)request).put("currency_pair", market.get("id"));
         }
-        Object response = null;
+        Boolean isolated = java.util.Objects.equals(marginMode, "margin") && java.util.Objects.equals(type, "spot");
+        Map<String, Object> infoBox = new HashMap<String, Object>() {{}};
+        Object data = new ArrayList<Object>(Arrays.asList());
         if (Boolean.TRUE.equals(isUnifiedAccount))
         {
-            response = (this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount))).join();
+            infoBox.put("dict", (this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount))).join());
         } else if (java.util.Objects.equals(type, "spot"))
         {
             if (java.util.Objects.equals(marginMode, "spot"))
             {
-                response = (this.privateSpotGetAccounts(this.extend(request, requestQuery))).join();
+                data = (this.privateSpotGetAccounts(this.extend(request, requestQuery))).join();
             } else if (java.util.Objects.equals(marginMode, "margin"))
             {
-                response = (this.privateMarginGetAccounts(this.extend(request, requestQuery))).join();
+                data = (this.privateMarginGetAccounts(this.extend(request, requestQuery))).join();
             } else if (java.util.Objects.equals(marginMode, "cross_margin"))
             {
-                response = (this.privateMarginGetCrossAccounts(this.extend(request, requestQuery))).join();
+                infoBox.put("dict", (this.privateMarginGetCrossAccounts(this.extend(request, requestQuery))).join());
             } else
             {
                 throw new NotSupported((this.id + " fetchBalance() not support this marginMode")) ;
             }
         } else if (java.util.Objects.equals(type, "funding"))
         {
-            response = (this.privateMarginGetFundingAccounts(this.extend(request, requestQuery))).join();
+            data = (this.privateMarginGetFundingAccounts(this.extend(request, requestQuery))).join();
         } else if (java.util.Objects.equals(type, "swap"))
         {
-            response = (this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery))).join();
+            Map<String, Object> response = (this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery))).join();
+            data = new ArrayList<Object>(Arrays.asList(response));
         } else if (java.util.Objects.equals(type, "future"))
         {
-            response = (this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery))).join();
+            Map<String, Object> response = (this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery))).join();
+            data = new ArrayList<Object>(Arrays.asList(response));
         } else if (java.util.Objects.equals(type, "option"))
         {
-            response = (this.privateOptionsGetAccounts(this.extend(request, requestQuery))).join();
+            Map<String, Object> response = (this.privateOptionsGetAccounts(this.extend(request, requestQuery))).join();
+            data = new ArrayList<Object>(Arrays.asList(response));
         } else
         {
             throw new NotSupported((this.id + " fetchBalance() not support this market type")) ;
-        }
-        Boolean contract = ((java.util.Objects.equals(type, "swap")) || (java.util.Objects.equals(type, "future")) || (java.util.Objects.equals(type, "option")));
-        if (Boolean.TRUE.equals(contract))
-        {
-            response = new ArrayList<Object>(Arrays.asList(response));
         }
         //
         // Spot / margin funding
@@ -4611,26 +4611,28 @@ public class Gate extends GateApi
         //         "leverage": "2"
         //     }
         //
-        Map<String, Object> result = new HashMap<String, Object>();
-        result.put("info", response);
-        Boolean isolated = java.util.Objects.equals(marginMode, "margin") && java.util.Objects.equals(type, "spot");
-        Object data = response;
-        Map<String, Object> balances = this.safeDict(data, "balances", null);
-        if (!java.util.Objects.equals(balances, null))
+        Map<String, Object> dictInfo = this.safeDict(infoBox, "dict", null);
+        if (!java.util.Objects.equals(dictInfo, null))
         {
+            Map<String, Object> balances = this.safeDict(dictInfo, "balances", null);
             List<Object> flatBalances = new ArrayList<Object>(Arrays.asList());
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            List<String> keys = new ArrayList<String>(balances.keySet());
-            for (var i = 0; i < keys.size(); i++)
+            if (!java.util.Objects.equals(balances, null))
             {
-                String currencyId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-                Map<String, Object> content = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(balances, currencyId, new HashMap<String, Object>() {{}}));
-                content.put("currency", currencyId);
-                flatBalances.add(content);
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                List<String> keys = new ArrayList<String>(balances.keySet());
+                for (var i = 0; i < keys.size(); i++)
+                {
+                    String currencyId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+                    Map<String, Object> content = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(balances, currencyId, new HashMap<String, Object>() {{}}));
+                    content.put("currency", currencyId);
+                    flatBalances.add(content);
+                }
             }
             data = flatBalances;
         }
+        Map<String, Object> result = new HashMap<String, Object>();
+        result.put("info", (((!java.util.Objects.equals(dictInfo, null)))) ? dictInfo : data);
         for (var i = 0; i < ((List<?>)data).size(); i++)
         {
             Map<String, Object> entry = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(data, i, null));

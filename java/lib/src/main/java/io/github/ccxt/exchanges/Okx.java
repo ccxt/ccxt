@@ -3137,73 +3137,77 @@ public class Okx extends OkxApi
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> dataByCurrencyId = this.groupBy(data, "ccy");
-        List<Object> currencies = new ArrayList<Object>(dataByCurrencyId.values());
-        return this.parseCurrencies(currencies);
-
-    }
-
-    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object currency)
-    {
-        // currencies are grouped by chain entries, so there is at least one entry
-        Map<String, Object> firstChain = this.safeDict(currency, 0, new HashMap<String, Object>() {{}});
-        String currencyId = this.safeString(firstChain, "ccy");
-        String code = this.safeCurrencyCode(currencyId, null);
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        String type = "crypto";
-        Integer chainsLength = ((List<?>)currency).size();
-        for (var j = 0; (chainsLength != null && j < chainsLength); j++)
+        List<String> keys = new ArrayList<String>(dataByCurrencyId.keySet());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> chain = this.safeDict(currency, j, null);
-            // allow empty string for rare fiat-currencies, e.g. TRY
-            String networkId = this.safeString(chain, "chain", ""); // USDT-BEP20, USDT-Avalance-C, etc
-            if (java.util.Objects.equals(networkId, ""))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            List<?> chains = (List<?>) ((dataByCurrencyId == null || key == null ? null : dataByCurrencyId.get(key)));
+            Map<String, Object> firstChain = this.safeDict(chains, 0, new HashMap<String, Object>() {{}});
+            String currencyId = this.safeString(firstChain, "ccy");
+            String code = this.safeCurrencyCode(currencyId, null);
+            Map<String, Object> networks = new HashMap<String, Object>() {{}};
+            String currencyType = "crypto";
+            Integer chainsLength = chains.size();
+            for (var j = 0; (chainsLength != null && j < chainsLength); j++)
             {
-                // only happens for fiat 'TRY' currency
-                type = "fiat";
-            }
-            List<Object> idParts = new ArrayList<Object>(Arrays.asList(((String)networkId).split(java.util.regex.Pattern.quote("-"))));
-            Object parts = this.arraySlice(idParts, 1);
-            String chainPart = String.join("-", (List<String>)parts);
-            String networkCode = this.networkIdToCode(chainPart, code);
-            if (!java.util.Objects.equals(networkCode, null))
-            {
-                HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-                mapLiteral2.put("id", networkId);
-                mapLiteral2.put("network", networkCode);
-                mapLiteral2.put("active", null);
-                mapLiteral2.put("deposit", this.safeBool(chain, "canDep", null));
-                mapLiteral2.put("withdraw", this.safeBool(chain, "canWd", null));
-                mapLiteral2.put("fee", this.safeNumber(chain, "fee", null));
-                mapLiteral2.put("precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "wdTickSz"))));
-                mapLiteral2.put("limits", new HashMap<String, Object>() {{
+                Map<String, Object> chain = this.safeDict(chains, j, null);
+                // allow empty string for rare fiat-currencies, e.g. TRY
+                String networkId = this.safeString(chain, "chain", ""); // USDT-BEP20, USDT-Avalance-C, etc
+                if (java.util.Objects.equals(networkId, ""))
+                {
+                    // only happens for fiat 'TRY' currency
+                    currencyType = "fiat";
+                }
+                List<Object> idParts = new ArrayList<Object>(Arrays.asList(((String)networkId).split(java.util.regex.Pattern.quote("-"))));
+                Object parts = this.arraySlice(idParts, 1);
+                String chainPart = String.join("-", (List<String>)parts);
+                String networkCode = this.networkIdToCode(chainPart, code);
+                if (!java.util.Objects.equals(networkCode, null))
+                {
+                    HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+                    mapLiteral2.put("id", networkId);
+                    mapLiteral2.put("network", networkCode);
+                    mapLiteral2.put("active", null);
+                    mapLiteral2.put("deposit", this.safeBool(chain, "canDep", null));
+                    mapLiteral2.put("withdraw", this.safeBool(chain, "canWd", null));
+                    mapLiteral2.put("fee", this.safeNumber(chain, "fee", null));
+                    mapLiteral2.put("precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "wdTickSz"))));
+                    mapLiteral2.put("limits", new HashMap<String, Object>() {{
         put( "withdraw", new HashMap<String, Object>() {{
             put( "min", Okx.this.safeNumber(chain, "minWd", null) );
             put( "max", Okx.this.safeNumber(chain, "maxWd", null) );
         }} );
     }});
-                mapLiteral2.put("info", chain);
-                networks.put(networkCode, mapLiteral2);
+                    mapLiteral2.put("info", chain);
+                    networks.put(networkCode, mapLiteral2);
+                }
+            }
+            if (!java.util.Objects.equals(code, null))
+            {
+                HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+                mapLiteral3.put("info", chains);
+                mapLiteral3.put("code", code);
+                mapLiteral3.put("id", currencyId);
+                mapLiteral3.put("name", this.safeString(firstChain, "name"));
+                mapLiteral3.put("active", null);
+                mapLiteral3.put("deposit", null);
+                mapLiteral3.put("withdraw", null);
+                mapLiteral3.put("fee", null);
+                mapLiteral3.put("precision", null);
+                mapLiteral3.put("limits", new HashMap<String, Object>() {{
+        put( "amount", new HashMap<String, Object>() {{
+            put( "min", null );
+            put( "max", null );
+        }} );
+    }});
+                mapLiteral3.put("type", currencyType);
+                mapLiteral3.put("networks", networks);
+                result.put(code, this.safeCurrencyStructure(mapLiteral3));
             }
         }
-        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-        mapLiteral3.put("info", currency);
-        mapLiteral3.put("code", code);
-        mapLiteral3.put("id", currencyId);
-        mapLiteral3.put("name", this.safeString(firstChain, "name"));
-        mapLiteral3.put("active", null);
-        mapLiteral3.put("deposit", null);
-        mapLiteral3.put("withdraw", null);
-        mapLiteral3.put("fee", null);
-        mapLiteral3.put("precision", null);
-        mapLiteral3.put("limits", new HashMap<String, Object>() {{
-                put( "amount", new HashMap<String, Object>() {{
-                    put( "min", null );
-                    put( "max", null );
-                }} );
-            }});
-        mapLiteral3.put("type", type);
-        mapLiteral3.put("networks", networks);
-        return this.safeCurrencyStructure(mapLiteral3);
+        return result;
+
     }
 
     /**

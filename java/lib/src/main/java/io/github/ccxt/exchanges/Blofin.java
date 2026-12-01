@@ -2836,36 +2836,35 @@ public class Blofin extends BlofinApi
         // one row per currency + chain pair, group them per currency
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> dataByCurrencyId = this.groupBy(data, "currency");
-        List<Object> currencies = new ArrayList<Object>(dataByCurrencyId.values());
-        return this.parseCurrencies(currencies);
-
-    }
-
-    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object chains)
-    {
-        Map<String, Object> firstChain = this.safeDict(chains, 0, new HashMap<String, Object>() {{}});
-        String currencyId = this.safeString(firstChain, "currency");
-        String code = this.safeCurrencyCode(currencyId, null);
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        Integer chainsLength = ((List<?>)chains).size();
-        for (var i = 0; (chainsLength != null && i < chainsLength); i++)
+        List<String> keys = new ArrayList<String>(dataByCurrencyId.keySet());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> chain = this.safeDict(chains, i, null);
-            String networkId = this.safeString(chain, "chain");
-            String networkCode = this.chainIdToNetworkCode(networkId);
-            if (java.util.Objects.equals(networkCode, null))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            List<?> chains = (List<?>) ((dataByCurrencyId == null || key == null ? null : dataByCurrencyId.get(key)));
+            Map<String, Object> firstChain = this.safeDict(chains, 0, new HashMap<String, Object>() {{}});
+            String currencyId = this.safeString(firstChain, "currency");
+            String code = this.safeCurrencyCode(currencyId, null);
+            Map<String, Object> networks = new HashMap<String, Object>() {{}};
+            Integer chainsLength = chains.size();
+            for (var j = 0; (chainsLength != null && j < chainsLength); j++)
             {
-                continue;
-            }
-            HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
-            mapLiteral7.put("id", networkId);
-            mapLiteral7.put("network", networkCode);
-            mapLiteral7.put("active", null);
-            mapLiteral7.put("deposit", java.util.Objects.equals(this.safeInteger(chain, "isDepositAvailable"), 1L));
-            mapLiteral7.put("withdraw", java.util.Objects.equals(this.safeInteger(chain, "isWithdrawAvailable"), 1L));
-            mapLiteral7.put("fee", this.safeNumber(chain, "withdrawFee", null));
-            mapLiteral7.put("precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "withdrawPrecision"))));
-            mapLiteral7.put("limits", new HashMap<String, Object>() {{
+                Map<String, Object> chain = this.safeDict(chains, j, null);
+                String networkId = this.safeString(chain, "chain");
+                String networkCode = this.chainIdToNetworkCode(networkId);
+                if (java.util.Objects.equals(networkCode, null))
+                {
+                    continue;
+                }
+                HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+                mapLiteral7.put("id", networkId);
+                mapLiteral7.put("network", networkCode);
+                mapLiteral7.put("active", null);
+                mapLiteral7.put("deposit", java.util.Objects.equals(this.safeInteger(chain, "isDepositAvailable"), 1L));
+                mapLiteral7.put("withdraw", java.util.Objects.equals(this.safeInteger(chain, "isWithdrawAvailable"), 1L));
+                mapLiteral7.put("fee", this.safeNumber(chain, "withdrawFee", null));
+                mapLiteral7.put("precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "withdrawPrecision"))));
+                mapLiteral7.put("limits", new HashMap<String, Object>() {{
         put( "deposit", new HashMap<String, Object>() {{
             put( "min", Blofin.this.safeNumber(chain, "depositMinAmount", null) );
             put( "max", null );
@@ -2875,28 +2874,34 @@ public class Blofin extends BlofinApi
             put( "max", null );
         }} );
     }});
-            mapLiteral7.put("info", chain);
-            networks.put(networkCode, mapLiteral7);
+                mapLiteral7.put("info", chain);
+                networks.put(networkCode, mapLiteral7);
+            }
+            if (!java.util.Objects.equals(code, null))
+            {
+                HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+                mapLiteral8.put("info", chains);
+                mapLiteral8.put("code", code);
+                mapLiteral8.put("id", currencyId);
+                mapLiteral8.put("name", null);
+                mapLiteral8.put("active", null);
+                mapLiteral8.put("deposit", null);
+                mapLiteral8.put("withdraw", null);
+                mapLiteral8.put("fee", null);
+                mapLiteral8.put("precision", null);
+                mapLiteral8.put("limits", new HashMap<String, Object>() {{
+        put( "amount", new HashMap<String, Object>() {{
+            put( "min", null );
+            put( "max", null );
+        }} );
+    }});
+                mapLiteral8.put("type", "crypto");
+                mapLiteral8.put("networks", networks);
+                result.put(code, this.safeCurrencyStructure(mapLiteral8));
+            }
         }
-        return this.safeCurrencyStructure(new HashMap<String, Object>() {{
-            put( "info", chains );
-            put( "code", code );
-            put( "id", currencyId );
-            put( "name", null );
-            put( "active", null );
-            put( "deposit", null );
-            put( "withdraw", null );
-            put( "fee", null );
-            put( "precision", null );
-            put( "limits", new HashMap<String, Object>() {{
-                put( "amount", new HashMap<String, Object>() {{
-                    put( "min", null );
-                    put( "max", null );
-                }} );
-            }} );
-            put( "type", "crypto" );
-            put( "networks", networks );
-        }});
+        return result;
+
     }
 
     /**
@@ -3017,27 +3022,28 @@ public class Blofin extends BlofinApi
         Map<String, Object> response = (this.privateGetAssetCurrencies(parameters)).join();
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> dataByCurrencyId = this.groupBy(data, "currency");
-        return this.parseDepositWithdrawFees(dataByCurrencyId, codes, null);
-
-    }
-
-    public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency)
-    {
-        //
-        // a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        //
-        Map<String, Object> result = (Map<String, Object>) this.depositWithdrawFee(fee);
-        Integer chainsLength = ((List<?>)fee).size();
-        Map<String, Object> networkFees = new HashMap<String, Object>() {{}};
-        for (var i = 0; (chainsLength != null && i < chainsLength); i++)
+        List<Object> codesValue = this.marketCodes(codes);
+        List<String> keys = new ArrayList<String>(dataByCurrencyId.keySet());
+        Map<String, Object> depositWithdrawFees = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> chain = this.safeDict(fee, i, null);
-            String networkCode = this.chainIdToNetworkCode(this.safeString(chain, "chain"));
-            if (java.util.Objects.equals(networkCode, null))
+            String currencyId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            Map<String, Object> currency = this.safeCurrency(currencyId, null);
+            String code = this.safeString(currency, "code");
+            if ((java.util.Objects.equals(codesValue, null)) || (this.inArray(code, codesValue)))
             {
-                continue;
-            }
-            networkFees.put(networkCode, new HashMap<String, Object>() {{
+                List<?> chains = (List<?>) ((dataByCurrencyId == null || currencyId == null ? null : dataByCurrencyId.get(currencyId)));
+                Integer chainsLength = chains.size();
+                Map<String, Object> networkFees = new HashMap<String, Object>() {{}};
+                for (var j = 0; (chainsLength != null && j < chainsLength); j++)
+                {
+                    Map<String, Object> chain = this.safeDict(chains, j, null);
+                    String networkCode = this.chainIdToNetworkCode(this.safeString(chain, "chain"));
+                    if (java.util.Objects.equals(networkCode, null))
+                    {
+                        continue;
+                    }
+                    networkFees.put(networkCode, new HashMap<String, Object>() {{
     put( "withdraw", new HashMap<String, Object>() {{
         put( "fee", Blofin.this.safeNumber(chain, "withdrawFee", null) );
         put( "percentage", false );
@@ -3047,21 +3053,26 @@ public class Blofin extends BlofinApi
         put( "percentage", null );
     }} );
 }});
-        }
-        result.put("networks", networkFees);
-        if (java.util.Objects.equals(chainsLength, 1))
-        {
-            // a single network means the currency-level fee is unambiguous
-            Map<String, Object> networks = this.safeDict(result, "networks", new HashMap<String, Object>() {{}});
-            List<String> networkKeys = new ArrayList<String>(networks.keySet());
-            String onlyNetwork = this.safeString(networkKeys, 0);
-            if (!java.util.Objects.equals(onlyNetwork, null))
-            {
-                Map<String, Object> networkResolved = this.safeDict(networks, onlyNetwork, new HashMap<String, Object>() {{}});
-                result.put("withdraw", networkResolved.get("withdraw"));
+                }
+                Map<String, Object> feeResult = (Map<String, Object>) this.depositWithdrawFee(chains);
+                feeResult.put("networks", networkFees);
+                if (java.util.Objects.equals(chainsLength, 1))
+                {
+                    // a single network means the currency-level fee is unambiguous
+                    Map<String, Object> networks = this.safeDict(feeResult, "networks", new HashMap<String, Object>() {{}});
+                    List<String> networkKeys = new ArrayList<String>(networks.keySet());
+                    String onlyNetwork = this.safeString(networkKeys, 0);
+                    if (!java.util.Objects.equals(onlyNetwork, null))
+                    {
+                        Map<String, Object> networkResolved = this.safeDict(networks, onlyNetwork, new HashMap<String, Object>() {{}});
+                        feeResult.put("withdraw", networkResolved.get("withdraw"));
+                    }
+                }
+                depositWithdrawFees.put((String)code, feeResult);
             }
         }
-        return result;
+        return depositWithdrawFees;
+
     }
 
     /**
@@ -3569,36 +3580,36 @@ public class Blofin extends BlofinApi
             {
                 for (var i = 0; i < tpslIds.size(); i++)
                 {
-                    HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
-                    mapLiteral8.put("tpslId", this.safeString(tpslIds, i));
-                    mapLiteral8.put("instId", market.get("id"));
-                    request.add(mapLiteral8);
+                    HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+                    mapLiteral9.put("tpslId", this.safeString(tpslIds, i));
+                    mapLiteral9.put("instId", market.get("id"));
+                    request.add(mapLiteral9);
                 }
             }
             for (var i = 0; i < ids.size(); i++)
             {
                 if (java.util.Objects.equals(trigger, true))
                 {
-                    HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
-                    mapLiteral9.put("tpslId", this.safeString(ids, i));
-                    mapLiteral9.put("instId", market.get("id"));
-                    request.add(mapLiteral9);
-                } else
-                {
                     HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
-                    mapLiteral10.put("orderId", this.safeString(ids, i));
+                    mapLiteral10.put("tpslId", this.safeString(ids, i));
                     mapLiteral10.put("instId", market.get("id"));
                     request.add(mapLiteral10);
+                } else
+                {
+                    HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
+                    mapLiteral11.put("orderId", this.safeString(ids, i));
+                    mapLiteral11.put("instId", market.get("id"));
+                    request.add(mapLiteral11);
                 }
             }
         } else
         {
             for (var i = 0; i < clientOrderIds.size(); i++)
             {
-                HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
-                mapLiteral11.put("instId", market.get("id"));
-                mapLiteral11.put("clientOrderId", this.safeString(clientOrderIds, i));
-                request.add(mapLiteral11);
+                HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
+                mapLiteral12.put("instId", market.get("id"));
+                mapLiteral12.put("clientOrderId", this.safeString(clientOrderIds, i));
+                request.add(mapLiteral12);
             }
         }
         Map<String, Object> response = null;
@@ -3959,38 +3970,38 @@ public class Blofin extends BlofinApi
         Double percentage = this.parseNumber(Precise.stringMul(percentageString, "100"));
         Long timestamp = this.safeInteger(position, "updateTime");
         Double marginRatio = this.parseNumber(Precise.stringDiv(maintenanceMarginString, collateralString, 4));
-        HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
-        mapLiteral12.put("info", position);
-        mapLiteral12.put("id", null);
-        mapLiteral12.put("symbol", symbol);
-        mapLiteral12.put("notional", notional);
-        mapLiteral12.put("marginMode", marginMode);
-        mapLiteral12.put("liquidationPrice", liquidationPrice);
-        mapLiteral12.put("entryPrice", this.parseNumber(entryPriceString));
-        mapLiteral12.put("exitPrice", this.safeNumber(position, "closeAveragePrice", null));
-        mapLiteral12.put("unrealizedPnl", this.parseNumber(unrealizedPnlString));
-        mapLiteral12.put("realizedPnl", this.safeNumber(position, "realizedPnl", null));
-        mapLiteral12.put("percentage", percentage);
-        mapLiteral12.put("contracts", contracts);
-        mapLiteral12.put("contractSize", contractSize);
-        mapLiteral12.put("markPrice", this.parseNumber(markPriceString));
-        mapLiteral12.put("lastPrice", null);
-        mapLiteral12.put("side", side);
-        mapLiteral12.put("hedged", hedged);
-        mapLiteral12.put("timestamp", timestamp);
-        mapLiteral12.put("datetime", this.iso8601(timestamp));
-        mapLiteral12.put("lastUpdateTimestamp", null);
-        mapLiteral12.put("maintenanceMargin", maintenanceMargin);
-        mapLiteral12.put("maintenanceMarginPercentage", maintenanceMarginPercentage);
-        mapLiteral12.put("positionMargin", this.parseNumber(marginString));
-        mapLiteral12.put("collateral", this.parseNumber(collateralString));
-        mapLiteral12.put("initialMargin", this.parseNumber(initialMarginString));
-        mapLiteral12.put("initialMarginPercentage", this.parseNumber(initialMarginPercentageString));
-        mapLiteral12.put("leverage", this.parseNumber(leverageString));
-        mapLiteral12.put("marginRatio", marginRatio);
-        mapLiteral12.put("stopLossPrice", null);
-        mapLiteral12.put("takeProfitPrice", null);
-        return this.safePosition(mapLiteral12);
+        HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
+        mapLiteral13.put("info", position);
+        mapLiteral13.put("id", null);
+        mapLiteral13.put("symbol", symbol);
+        mapLiteral13.put("notional", notional);
+        mapLiteral13.put("marginMode", marginMode);
+        mapLiteral13.put("liquidationPrice", liquidationPrice);
+        mapLiteral13.put("entryPrice", this.parseNumber(entryPriceString));
+        mapLiteral13.put("exitPrice", this.safeNumber(position, "closeAveragePrice", null));
+        mapLiteral13.put("unrealizedPnl", this.parseNumber(unrealizedPnlString));
+        mapLiteral13.put("realizedPnl", this.safeNumber(position, "realizedPnl", null));
+        mapLiteral13.put("percentage", percentage);
+        mapLiteral13.put("contracts", contracts);
+        mapLiteral13.put("contractSize", contractSize);
+        mapLiteral13.put("markPrice", this.parseNumber(markPriceString));
+        mapLiteral13.put("lastPrice", null);
+        mapLiteral13.put("side", side);
+        mapLiteral13.put("hedged", hedged);
+        mapLiteral13.put("timestamp", timestamp);
+        mapLiteral13.put("datetime", this.iso8601(timestamp));
+        mapLiteral13.put("lastUpdateTimestamp", null);
+        mapLiteral13.put("maintenanceMargin", maintenanceMargin);
+        mapLiteral13.put("maintenanceMarginPercentage", maintenanceMarginPercentage);
+        mapLiteral13.put("positionMargin", this.parseNumber(marginString));
+        mapLiteral13.put("collateral", this.parseNumber(collateralString));
+        mapLiteral13.put("initialMargin", this.parseNumber(initialMarginString));
+        mapLiteral13.put("initialMarginPercentage", this.parseNumber(initialMarginPercentageString));
+        mapLiteral13.put("leverage", this.parseNumber(leverageString));
+        mapLiteral13.put("marginRatio", marginRatio);
+        mapLiteral13.put("stopLossPrice", null);
+        mapLiteral13.put("takeProfitPrice", null);
+        return this.safePosition(mapLiteral13);
     }
 
     /**
@@ -4052,16 +4063,16 @@ public class Blofin extends BlofinApi
         {
             Map<String, Object> tier = this.safeDict(info, i, null);
             String marketId = this.safeString(tier, "symbol");
-            HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
-            mapLiteral13.put("tier", this.sum(i, 1));
-            mapLiteral13.put("symbol", this.safeSymbol(marketId, market, null, null));
-            mapLiteral13.put("currency", this.safeString(market, "quote"));
-            mapLiteral13.put("minNotional", this.safeNumber(tier, "minSize", null));
-            mapLiteral13.put("maxNotional", this.safeNumber(tier, "maxSize", null));
-            mapLiteral13.put("maintenanceMarginRate", this.safeNumber(tier, "maintenanceMarginRate", null));
-            mapLiteral13.put("maxLeverage", this.safeNumber(tier, "maxLeverage", null));
-            mapLiteral13.put("info", tier);
-            tiers.add(mapLiteral13);
+            HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
+            mapLiteral14.put("tier", this.sum(i, 1));
+            mapLiteral14.put("symbol", this.safeSymbol(marketId, market, null, null));
+            mapLiteral14.put("currency", this.safeString(market, "quote"));
+            mapLiteral14.put("minNotional", this.safeNumber(tier, "minSize", null));
+            mapLiteral14.put("maxNotional", this.safeNumber(tier, "maxSize", null));
+            mapLiteral14.put("maintenanceMarginRate", this.safeNumber(tier, "maintenanceMarginRate", null));
+            mapLiteral14.put("maxLeverage", this.safeNumber(tier, "maxLeverage", null));
+            mapLiteral14.put("info", tier);
+            tiers.add(mapLiteral14);
         }
         return tiers;
     }

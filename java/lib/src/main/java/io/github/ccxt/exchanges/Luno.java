@@ -545,27 +545,26 @@ public class Luno extends LunoApi
         //
         List<Object> currenciesData = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> grouped = this.groupBy(currenciesData, "native_currency");
-        List<Object> values = new ArrayList<Object>(grouped.values());
-        return this.parseCurrencies(values);
-
-    }
-
-    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
-    {
-        String id = this.safeString(this.safeDict(rawCurrency, 0, null), "native_currency"); // first item is guaranteed
-        String code = this.safeCurrencyCode(id, null);
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        for (var i = 0; i < ((List<?>)rawCurrency).size(); i++)
+        List<String> keys = new ArrayList<String>(grouped.keySet());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> networkEntry = this.safeDict(rawCurrency, i, null);
-            String networkId = this.safeString(networkEntry, "name");
-            String networkCode = this.networkIdToCode(networkId, code);
-            if (!java.util.Objects.equals(networkCode, null))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            List<?> chains = (List<?>) ((grouped == null || key == null ? null : grouped.get(key)));
+            String id = this.safeString(this.safeDict(chains, 0, null), "native_currency"); // first item is guaranteed
+            String code = this.safeCurrencyCode(id, null);
+            Map<String, Object> networks = new HashMap<String, Object>() {{}};
+            for (var j = 0; j < chains.size(); j++)
             {
-                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-                mapLiteral1.put("id", networkId);
-                mapLiteral1.put("network", networkCode);
-                mapLiteral1.put("limits", new HashMap<String, Object>() {{
+                Map<String, Object> networkEntry = this.safeDict(chains, j, null);
+                String networkId = this.safeString(networkEntry, "name");
+                String networkCode = this.networkIdToCode(networkId, code);
+                if (!java.util.Objects.equals(networkCode, null))
+                {
+                    HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                    mapLiteral1.put("id", networkId);
+                    mapLiteral1.put("network", networkCode);
+                    mapLiteral1.put("limits", new HashMap<String, Object>() {{
         put( "withdraw", new HashMap<String, Object>() {{
             put( "min", null );
             put( "max", null );
@@ -575,38 +574,44 @@ public class Luno extends LunoApi
             put( "max", null );
         }} );
     }});
-                mapLiteral1.put("active", null);
-                mapLiteral1.put("deposit", null);
-                mapLiteral1.put("withdraw", null);
-                mapLiteral1.put("fee", null);
-                mapLiteral1.put("precision", null);
-                mapLiteral1.put("info", networkEntry);
-                networks.put(networkCode, mapLiteral1);
+                    mapLiteral1.put("active", null);
+                    mapLiteral1.put("deposit", null);
+                    mapLiteral1.put("withdraw", null);
+                    mapLiteral1.put("fee", null);
+                    mapLiteral1.put("precision", null);
+                    mapLiteral1.put("info", networkEntry);
+                    networks.put(networkCode, mapLiteral1);
+                }
+            }
+            if (!java.util.Objects.equals(code, null))
+            {
+                HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+                mapLiteral2.put("id", id);
+                mapLiteral2.put("code", code);
+                mapLiteral2.put("precision", null);
+                mapLiteral2.put("type", null);
+                mapLiteral2.put("name", null);
+                mapLiteral2.put("active", null);
+                mapLiteral2.put("deposit", null);
+                mapLiteral2.put("withdraw", null);
+                mapLiteral2.put("fee", null);
+                mapLiteral2.put("limits", new HashMap<String, Object>() {{
+        put( "withdraw", new HashMap<String, Object>() {{
+            put( "min", null );
+            put( "max", null );
+        }} );
+        put( "deposit", new HashMap<String, Object>() {{
+            put( "min", null );
+            put( "max", null );
+        }} );
+    }});
+                mapLiteral2.put("networks", networks);
+                mapLiteral2.put("info", chains);
+                result.put(code, this.safeCurrencyStructure(mapLiteral2));
             }
         }
-        return this.safeCurrencyStructure(new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "code", code );
-            put( "precision", null );
-            put( "type", null );
-            put( "name", null );
-            put( "active", null );
-            put( "deposit", null );
-            put( "withdraw", null );
-            put( "fee", null );
-            put( "limits", new HashMap<String, Object>() {{
-                put( "withdraw", new HashMap<String, Object>() {{
-                    put( "min", null );
-                    put( "max", null );
-                }} );
-                put( "deposit", new HashMap<String, Object>() {{
-                    put( "min", null );
-                    put( "max", null );
-                }} );
-            }} );
-            put( "networks", networks );
-            put( "info", rawCurrency );
-        }});
+        return result;
+
     }
 
     /**
@@ -690,37 +695,37 @@ public class Luno extends LunoApi
                 taker = this.parseNumber("0.001");
                 maker = this.parseNumber("0.0008");
             }
-            HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-            mapLiteral2.put("id", id);
-            mapLiteral2.put("symbol", ((base + "/") + quote));
-            mapLiteral2.put("taker", taker);
-            mapLiteral2.put("maker", maker);
-            mapLiteral2.put("base", base);
-            mapLiteral2.put("quote", quote);
-            mapLiteral2.put("settle", null);
-            mapLiteral2.put("baseId", baseId);
-            mapLiteral2.put("quoteId", quoteId);
-            mapLiteral2.put("settleId", null);
-            mapLiteral2.put("type", "spot");
-            mapLiteral2.put("spot", true);
-            mapLiteral2.put("margin", false);
-            mapLiteral2.put("swap", false);
-            mapLiteral2.put("future", false);
-            mapLiteral2.put("option", false);
-            mapLiteral2.put("active", (java.util.Objects.equals(status, "ACTIVE")));
-            mapLiteral2.put("contract", false);
-            mapLiteral2.put("linear", null);
-            mapLiteral2.put("inverse", null);
-            mapLiteral2.put("contractSize", null);
-            mapLiteral2.put("expiry", null);
-            mapLiteral2.put("expiryDatetime", null);
-            mapLiteral2.put("strike", null);
-            mapLiteral2.put("optionType", null);
-            mapLiteral2.put("precision", new HashMap<String, Object>() {{
+            HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+            mapLiteral3.put("id", id);
+            mapLiteral3.put("symbol", ((base + "/") + quote));
+            mapLiteral3.put("taker", taker);
+            mapLiteral3.put("maker", maker);
+            mapLiteral3.put("base", base);
+            mapLiteral3.put("quote", quote);
+            mapLiteral3.put("settle", null);
+            mapLiteral3.put("baseId", baseId);
+            mapLiteral3.put("quoteId", quoteId);
+            mapLiteral3.put("settleId", null);
+            mapLiteral3.put("type", "spot");
+            mapLiteral3.put("spot", true);
+            mapLiteral3.put("margin", false);
+            mapLiteral3.put("swap", false);
+            mapLiteral3.put("future", false);
+            mapLiteral3.put("option", false);
+            mapLiteral3.put("active", (java.util.Objects.equals(status, "ACTIVE")));
+            mapLiteral3.put("contract", false);
+            mapLiteral3.put("linear", null);
+            mapLiteral3.put("inverse", null);
+            mapLiteral3.put("contractSize", null);
+            mapLiteral3.put("expiry", null);
+            mapLiteral3.put("expiryDatetime", null);
+            mapLiteral3.put("strike", null);
+            mapLiteral3.put("optionType", null);
+            mapLiteral3.put("precision", new HashMap<String, Object>() {{
                     put( "amount", Luno.this.parseNumber(Luno.this.parsePrecision(Luno.this.safeString(market, "volume_scale"))) );
                     put( "price", Luno.this.parseNumber(Luno.this.parsePrecision(Luno.this.safeString(market, "price_scale"))) );
                 }});
-            mapLiteral2.put("limits", new HashMap<String, Object>() {{
+            mapLiteral3.put("limits", new HashMap<String, Object>() {{
                     put( "leverage", new HashMap<String, Object>() {{
                         put( "min", null );
                         put( "max", null );
@@ -738,9 +743,9 @@ public class Luno extends LunoApi
                         put( "max", null );
                     }} );
                 }});
-            mapLiteral2.put("created", null);
-            mapLiteral2.put("info", market);
-            result.add(mapLiteral2);
+            mapLiteral3.put("created", null);
+            mapLiteral3.put("info", market);
+            result.add(mapLiteral3);
         }
         return result;
 
@@ -957,29 +962,29 @@ public class Luno extends LunoApi
             }
         }
         String id = this.safeString(order, "order_id");
-        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-        mapLiteral3.put("id", id);
-        mapLiteral3.put("clientOrderId", null);
-        mapLiteral3.put("datetime", this.iso8601(timestamp));
-        mapLiteral3.put("timestamp", timestamp);
-        mapLiteral3.put("lastTradeTimestamp", null);
-        mapLiteral3.put("status", status);
-        mapLiteral3.put("symbol", marketResolved.get("symbol"));
-        mapLiteral3.put("type", null);
-        mapLiteral3.put("timeInForce", null);
-        mapLiteral3.put("postOnly", null);
-        mapLiteral3.put("side", side);
-        mapLiteral3.put("price", price);
-        mapLiteral3.put("triggerPrice", null);
-        mapLiteral3.put("amount", amount);
-        mapLiteral3.put("filled", filled);
-        mapLiteral3.put("cost", cost);
-        mapLiteral3.put("remaining", null);
-        mapLiteral3.put("trades", null);
-        mapLiteral3.put("fee", fee);
-        mapLiteral3.put("info", order);
-        mapLiteral3.put("average", null);
-        return this.safeOrder(mapLiteral3, marketResolved);
+        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+        mapLiteral4.put("id", id);
+        mapLiteral4.put("clientOrderId", null);
+        mapLiteral4.put("datetime", this.iso8601(timestamp));
+        mapLiteral4.put("timestamp", timestamp);
+        mapLiteral4.put("lastTradeTimestamp", null);
+        mapLiteral4.put("status", status);
+        mapLiteral4.put("symbol", marketResolved.get("symbol"));
+        mapLiteral4.put("type", null);
+        mapLiteral4.put("timeInForce", null);
+        mapLiteral4.put("postOnly", null);
+        mapLiteral4.put("side", side);
+        mapLiteral4.put("price", price);
+        mapLiteral4.put("triggerPrice", null);
+        mapLiteral4.put("amount", amount);
+        mapLiteral4.put("filled", filled);
+        mapLiteral4.put("cost", cost);
+        mapLiteral4.put("remaining", null);
+        mapLiteral4.put("trades", null);
+        mapLiteral4.put("fee", fee);
+        mapLiteral4.put("info", order);
+        mapLiteral4.put("average", null);
+        return this.safeOrder(mapLiteral4, marketResolved);
     }
 
     /**
@@ -1308,24 +1313,24 @@ public class Luno extends LunoApi
             }
         }
         Long timestamp = this.safeInteger(trade, "timestamp");
-        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
-        mapLiteral4.put("info", trade);
-        mapLiteral4.put("id", id);
-        mapLiteral4.put("timestamp", timestamp);
-        mapLiteral4.put("datetime", this.iso8601(timestamp));
-        mapLiteral4.put("symbol", this.safeString(market, "symbol"));
-        mapLiteral4.put("order", orderId);
-        mapLiteral4.put("type", null);
-        mapLiteral4.put("side", side);
-        mapLiteral4.put("takerOrMaker", takerOrMaker);
-        mapLiteral4.put("price", this.safeString(trade, "price"));
-        mapLiteral4.put("amount", this.safeString2(trade, "volume", "base"));
-        mapLiteral4.put("cost", this.safeString(trade, "counter"));
         HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
-        mapLiteral5.put("cost", feeCost);
-        mapLiteral5.put("currency", feeCurrency);
-        mapLiteral4.put("fee", mapLiteral5);
-        return this.safeTrade(mapLiteral4, market);
+        mapLiteral5.put("info", trade);
+        mapLiteral5.put("id", id);
+        mapLiteral5.put("timestamp", timestamp);
+        mapLiteral5.put("datetime", this.iso8601(timestamp));
+        mapLiteral5.put("symbol", this.safeString(market, "symbol"));
+        mapLiteral5.put("order", orderId);
+        mapLiteral5.put("type", null);
+        mapLiteral5.put("side", side);
+        mapLiteral5.put("takerOrMaker", takerOrMaker);
+        mapLiteral5.put("price", this.safeString(trade, "price"));
+        mapLiteral5.put("amount", this.safeString2(trade, "volume", "base"));
+        mapLiteral5.put("cost", this.safeString(trade, "counter"));
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("cost", feeCost);
+        mapLiteral6.put("currency", feeCurrency);
+        mapLiteral5.put("fee", mapLiteral6);
+        return this.safeTrade(mapLiteral5, market);
     }
 
     /**
@@ -1617,10 +1622,10 @@ public class Luno extends LunoApi
             throw new NullResponse((this.id + " createOrder() returned empty response")) ;
         }
         String orderId = this.safeString(response, "order_id");
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("info", response);
-        mapLiteral6.put("id", orderId);
-        return this.safeOrder(mapLiteral6, market);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("info", response);
+        mapLiteral7.put("id", orderId);
+        return this.safeOrder(mapLiteral7, market);
 
     }
 
@@ -1829,23 +1834,23 @@ public class Luno extends LunoApi
         {
             direction = "out";
         }
-        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
-        mapLiteral7.put("info", entry);
-        mapLiteral7.put("id", id);
-        mapLiteral7.put("direction", direction);
-        mapLiteral7.put("account", account_id);
-        mapLiteral7.put("referenceId", resultReferenceId);
-        mapLiteral7.put("referenceAccount", null);
-        mapLiteral7.put("type", resultType);
-        mapLiteral7.put("currency", code);
-        mapLiteral7.put("amount", this.parseToNumeric(amount));
-        mapLiteral7.put("timestamp", timestamp);
-        mapLiteral7.put("datetime", this.iso8601(timestamp));
-        mapLiteral7.put("before", this.parseToNumeric(before));
-        mapLiteral7.put("after", this.parseToNumeric(after));
-        mapLiteral7.put("status", status);
-        mapLiteral7.put("fee", null);
-        return this.safeLedgerEntry(mapLiteral7, currencyResolved);
+        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+        mapLiteral8.put("info", entry);
+        mapLiteral8.put("id", id);
+        mapLiteral8.put("direction", direction);
+        mapLiteral8.put("account", account_id);
+        mapLiteral8.put("referenceId", resultReferenceId);
+        mapLiteral8.put("referenceAccount", null);
+        mapLiteral8.put("type", resultType);
+        mapLiteral8.put("currency", code);
+        mapLiteral8.put("amount", this.parseToNumeric(amount));
+        mapLiteral8.put("timestamp", timestamp);
+        mapLiteral8.put("datetime", this.iso8601(timestamp));
+        mapLiteral8.put("before", this.parseToNumeric(before));
+        mapLiteral8.put("after", this.parseToNumeric(after));
+        mapLiteral8.put("status", status);
+        mapLiteral8.put("fee", null);
+        return this.safeLedgerEntry(mapLiteral8, currencyResolved);
     }
 
     /**

@@ -4249,8 +4249,7 @@ public class Backpack extends BackpackApi
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
         }
-        Object requestParams = (((parameters instanceof List))) ? parameters : this.omit(parameters, new ArrayList<Object>(Arrays.asList("stock", "defaultStock", "rfq", "callerMethodName")));
-        Object sortedParams = (((requestParams instanceof List))) ? requestParams : this.keysort(requestParams);
+        Object sortedParams = (((parameters instanceof List))) ? parameters : this.keysort(this.omit(parameters, new ArrayList<Object>(Arrays.asList("stock", "defaultStock", "rfq", "callerMethodName"))));
         Map<String, Object> headersSigned = new HashMap<String, Object>() {{}};
         String bodySigned = null;
         if (java.util.Objects.equals(apiName, "private"))
@@ -4264,7 +4263,8 @@ public class Backpack extends BackpackApi
             String payload = "";
             if ((java.util.Objects.equals(path, "api/v1/orders")) && (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST")))
             {
-                payload = this.generateBatchPayload(sortedParams, ts, recvWindow, instruction);
+                Object batchParams = (((sortedParams instanceof List))) ? sortedParams : new ArrayList<Object>(Arrays.asList());
+                payload = this.generateBatchPayload(batchParams, ts, recvWindow, instruction);
             } else
             {
                 String queryString = this.urlencode(sortedParams);
