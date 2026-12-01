@@ -3146,7 +3146,7 @@ export default class predictfun extends Exchange {
             // without a request once the cache is warm
             await this.loadOutcomes ();
         }
-        const orders = await this.watchWalletEvents (messageHash, params);
+        const orders: ArrayCacheByOutcomeById = await this.watchWalletEvents (messageHash, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (outcomeResolved, limitResolved);
@@ -3180,7 +3180,7 @@ export default class predictfun extends Exchange {
             // a synchronous handler, so the cache is warmed here rather than on the first event
             await this.loadOutcomes ();
         }
-        const trades = await this.watchWalletEvents (messageHash, params);
+        const trades: ArrayCacheByOutcomeById = await this.watchWalletEvents (messageHash, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (outcomeResolved, limitResolved);

@@ -1980,7 +1980,7 @@ export default class opinion extends Exchange {
         const info = this.safeDict (outcomeObj, 'info', {});
         const marketId = this.safeInteger (info, 'marketId');
         const messageHash = 'orders';
-        const orders = await this.subscribeOpinionChannel (messageHash, 'trade.order.update', marketId);
+        const orders: ArrayCacheByOutcomeById = await this.subscribeOpinionChannel (messageHash, 'trade.order.update', marketId);
         const sym = this.safeString (outcomeObj, 'outcome');
         return this.filterByValueSinceLimit (orders, 'outcome', sym, since, limit, 'timestamp', true) as PredictionOrder[];
     }
@@ -2101,7 +2101,7 @@ export default class opinion extends Exchange {
         const info = this.safeDict (outcomeObj, 'info', {});
         const marketId = this.safeInteger (info, 'marketId');
         const messageHash = 'myTrades';
-        const trades = await this.subscribeOpinionChannel (messageHash, 'trade.record.new', marketId);
+        const trades: ArrayCacheByOutcomeById = await this.subscribeOpinionChannel (messageHash, 'trade.record.new', marketId);
         const sym = this.safeString (outcomeObj, 'outcome');
         return this.filterByValueSinceLimit (trades, 'outcome', sym, since, limit, 'timestamp', true) as PredictionTrade[];
     }
