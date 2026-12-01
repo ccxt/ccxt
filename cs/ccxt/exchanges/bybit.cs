@@ -10731,14 +10731,16 @@ public partial class bybit : Exchange
         {
             string? marketId = ((string)keys[i]);
             IList<object> entry = ((marketId != null && grouped.ContainsKey(marketId) ? grouped[marketId] : null) as IList<object>);
+            List<object> normalizedEntry = new List<object>() {};
             for (int j = 0; j < (entry?.Count ?? 0); j++)
             {
-                Int64? id = this.safeInteger(entry[j], "id");
-                ((IDictionary<string,object>)entry[j])["id"] = id;
+                Dictionary<string, object> item = this.extend(new Dictionary<string, object>() {}, entry[j]);
+                item["id"] = this.safeInteger(item, "id");
+                normalizedEntry.Add(item);
             }
             Dictionary<string, object> market = this.safeMarket(marketId, null, null, "contract");
             string? symbol = this.safeString(market, "symbol", "");
-            tiers[(string)symbol] = this.parseMarketLeverageTiers(this.sortBy(entry, "id"), market);
+            tiers[(string)symbol] = this.parseMarketLeverageTiers(this.sortBy(normalizedEntry, "id"), market);
         }
         return tiers;
     }

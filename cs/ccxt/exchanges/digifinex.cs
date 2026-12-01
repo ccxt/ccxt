@@ -5097,10 +5097,14 @@ public partial class digifinex : Exchange
                     string? networkCode = this.networkIdToCode(networkId, code);
                     if ((networkCode != null))
                     {
-                        ((IDictionary<string,object>)(depositWithdrawFee != null && depositWithdrawFee.ContainsKey("networks") ? depositWithdrawFee["networks"] : null))[(string)networkCode] = new Dictionary<string, object>() {
+                        Dictionary<string, object> networks = new Dictionary<string, object>() {};
+                        networks[(string)networkCode] = new Dictionary<string, object>() {
                             { "withdraw", withdrawResult },
                             { "deposit", depositResult },
                         };
+                        depositWithdrawFees[(string)code] = this.extend(depositWithdrawFee, new Dictionary<string, object>() {
+                            { "networks", this.extend((depositWithdrawFee != null && depositWithdrawFee.ContainsKey("networks") ? depositWithdrawFee["networks"] : null), networks) },
+                        });
                     }
                 } else
                 {

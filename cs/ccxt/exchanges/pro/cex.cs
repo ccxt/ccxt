@@ -1144,9 +1144,11 @@ public partial class cex : ccxt.cex
         ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, timestamp, "bids", "asks");
         snapshot.nonce = ccxt.BaseExchange.StructInt64(incrementalId);
         (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(snapshot));
-        ((IDictionary<string,object>)(this.options != null && this.options.ContainsKey("orderbook") ? this.options["orderbook"] : null))[(string)symbol] = new Dictionary<string, object>() {
+        IDictionary<string, object> orderbookOptions = this.safeDict(this.options, "orderbook", new Dictionary<string, object>() {});
+        orderbookOptions[(string)symbol] = new Dictionary<string, object>() {
             { "incrementalId", incrementalId },
         };
+        this.options["orderbook"] = orderbookOptions;
         client.resolve(orderbook, messageHash);
     }
 

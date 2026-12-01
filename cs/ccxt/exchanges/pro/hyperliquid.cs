@@ -1570,8 +1570,8 @@ public partial class hyperliquid : ccxt.hyperliquid
             this.balance = new Dictionary<string, object>() {};
         }
         string? topic = this.safeString(message, "channel");
-        object info = null;
         List<object> rawBalances = new List<object>() {};
+        IDictionary<string, object> clearinghouseState = null;
         string account = "";
         Int64? timestamp = null;
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
@@ -1580,14 +1580,12 @@ public partial class hyperliquid : ccxt.hyperliquid
             IDictionary<string, object> spotState = this.safeDict(data, "spotState");
             rawBalances = this.safeList(spotState, "balances", new List<object>() {});
             account = "spot";
-            info = rawBalances;
         }
         if (topic == "clearinghouseState")
         {
             account = "swap";
-            IDictionary<string, object> clearinghouseState = this.safeDict(data, "clearinghouseState");
+            clearinghouseState = this.safeDict(data, "clearinghouseState");
             rawBalances.Add(clearinghouseState);
-            info = clearinghouseState;
             timestamp = this.safeInteger(clearinghouseState, "time");
             this.handlePositions(client, message);
         }
@@ -1599,8 +1597,17 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             this.balance[(string)account] = new Dictionary<string, object>() {};
         }
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(account) ? this.balance[account] : null))["info"] = info;
         IDictionary<string, object> accountEntry = this.safeDict(this.balance, account, new Dictionary<string, object>() {});
+        if (topic == "spotState")
+        {
+            accountEntry["info"] = rawBalances;
+        } else if (topic == "clearinghouseState")
+        {
+            accountEntry["info"] = clearinghouseState;
+        } else
+        {
+            accountEntry["info"] = null;
+        }
         accountEntry["timestamp"] = timestamp;
         accountEntry["datetime"] = this.iso8601(timestamp);
         this.balance[(string)account] = this.safeBalance(accountEntry);

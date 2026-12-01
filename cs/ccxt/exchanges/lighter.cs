@@ -1212,25 +1212,11 @@ public partial class lighter : Exchange
         IDictionary<string, object> paramsGroupingType = ((IDictionary<string, object>)groupingTypeparamsGroupingTypeVariable.Item2); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         List<object> orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
         int totalOrderRequests = (orderRequests?.Count ?? 0);
-        if (totalOrderRequests > 1)
-        {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            Int64 groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
-            for (int i = 0; i < totalOrderRequests; i++)
-            {
-                Int64? legExpiry = this.safeInteger((orderRequests != null && i < orderRequests.Count ? orderRequests[i] : null), "order_expiry", 0);
-                if ((legExpiry == -1))
-                {
-                    ((IDictionary<string,object>)(orderRequests != null && i < orderRequests.Count ? orderRequests[i] : null))["order_expiry"] = groupOrderExpiry;
-                }
-            }
-        }
         if (totalOrderRequests < 1)
         {
             throw new InvalidOrder ((this.id + " createOrder() built no order request")) ;
         }
-        Dictionary<string, object> order = ((Dictionary<string, object>)(orderRequests != null && 0 < orderRequests.Count ? orderRequests[0] : null));
+        IDictionary<string, object> order = ((IDictionary<string, object>)(orderRequests != null && 0 < orderRequests.Count ? orderRequests[0] : null));
         // the nonce could be updated
         if ((this.safeInteger(order, "nonce") == null))
         {
@@ -1245,9 +1231,23 @@ public partial class lighter : Exchange
             txInfo = ((IList<object>)txTypetxInfoVariable)[1];
         } else
         {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            Int64 groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
+            List<object> updatedOrderRequests = new List<object>() {};
+            for (int i = 0; i < totalOrderRequests; i++)
+            {
+                Dictionary<string, object> leg = this.extend(new Dictionary<string, object>() {}, this.safeDict(orderRequests, i, new Dictionary<string, object>() {}));
+                Int64? legExpiry = this.safeInteger(leg, "order_expiry", 0);
+                if ((legExpiry == -1))
+                {
+                    leg["order_expiry"] = groupOrderExpiry;
+                }
+                updatedOrderRequests.Add(leg);
+            }
             Dictionary<string, object> signingPayload = new Dictionary<string, object>() {
                 { "grouping_type", groupingType },
-                { "orders", orderRequests },
+                { "orders", updatedOrderRequests },
                 { "nonce", this.safeInteger(order, "nonce") },
                 { "api_key_index", apiKeyIndex },
                 { "account_index", accountIndex },
