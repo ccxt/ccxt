@@ -594,74 +594,79 @@ func (this *Lbank) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opti
 	var currenciesData []any
 	currenciesData, _ = response["data"].([]any)
 	var grouped map[string]any = this.GroupBy(currenciesData, "assetCode")
-	var values []any = nil
+	var keys []string = nil
 	if grouped != nil {
-		values = make([]any, 0, len(grouped))
-		for _, objectValue := range grouped {
-			values = append(values, objectValue)
+		keys = make([]string, 0, len(grouped))
+		for objectKey := range grouped {
+			keys = append(keys, objectKey)
 		}
 	}
-
-	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(values)}
-	return nil
-}
-func (this *Lbank) ParseCurrency(rawCurrency any) map[string]any {
-	var id *string = this.SafeString(this.SafeDict(rawCurrency, 0, map[string]any{}), "assetCode") // first member is guaranteed
-	var code *string = this.SafeCurrencyCode(id)
-	var networks map[string]any = map[string]any{}
-	for j := 0; j < GetArrayLength(rawCurrency); j++ {
-		var networkEntry map[string]any = SafeMapTyped(rawCurrency, j)
-		var networkId *string = this.SafeString(networkEntry, "chain")
-		if networkId == nil {
-			networkId = this.SafeString(networkEntry, "assetCode") // use type as fallback if networkId is not present
+	var result map[string]any = map[string]any{}
+	for i := 0; i < len(keys); i++ {
+		var key string = keys[i]
+		var chains, _ = grouped[key].([]any)
+		var id *string = this.SafeString(this.SafeDict(chains, 0, map[string]any{}), "assetCode") // first member is guaranteed
+		var code *string = this.SafeCurrencyCode(id)
+		var networks map[string]any = map[string]any{}
+		for j := 0; j < len(chains); j++ {
+			var networkEntry, _ = chains[j].(map[string]any)
+			var networkId *string = this.SafeString(networkEntry, "chain")
+			if networkId == nil {
+				networkId = this.SafeString(networkEntry, "assetCode") // use type as fallback if networkId is not present
+			}
+			var networkCode *string = this.NetworkIdToCode(networkId, code)
+			if networkCode != nil {
+				networks[*networkCode] = map[string]any{
+					"id":      networkId,
+					"network": networkCode,
+					"limits": map[string]any{
+						"withdraw": map[string]any{
+							"min": this.SafeNumber(networkEntry, "min"),
+							"max": nil,
+						},
+						"deposit": map[string]any{
+							"min": this.SafeNumber(networkEntry, "minTransfer"),
+							"max": nil,
+						},
+					},
+					"active":    nil,
+					"deposit":   nil,
+					"withdraw":  this.SafeBool(networkEntry, "canWithDraw"),
+					"fee":       this.SafeNumber(networkEntry, "fee"),
+					"precision": this.ParseNumber(this.ParsePrecision(this.SafeString(networkEntry, "transferAmtScale"))),
+					"info":      networkEntry,
+				}
+			}
 		}
-		var networkCode *string = this.NetworkIdToCode(networkId, code)
-		if networkCode != nil {
-			networks[*networkCode] = map[string]any{
-				"id":      networkId,
-				"network": networkCode,
+		if code != nil {
+			result[*code] = this.SafeCurrencyStructure(map[string]any{
+				"id":        id,
+				"code":      code,
+				"precision": nil,
+				"type":      nil,
+				"name":      nil,
+				"active":    nil,
+				"deposit":   nil,
+				"withdraw":  nil,
+				"fee":       nil,
 				"limits": map[string]any{
 					"withdraw": map[string]any{
-						"min": this.SafeNumber(networkEntry, "min"),
+						"min": nil,
 						"max": nil,
 					},
 					"deposit": map[string]any{
-						"min": this.SafeNumber(networkEntry, "minTransfer"),
+						"min": nil,
 						"max": nil,
 					},
 				},
-				"active":    nil,
-				"deposit":   nil,
-				"withdraw":  this.SafeBool(networkEntry, "canWithDraw"),
-				"fee":       this.SafeNumber(networkEntry, "fee"),
-				"precision": this.ParseNumber(this.ParsePrecision(this.SafeString(networkEntry, "transferAmtScale"))),
-				"info":      networkEntry,
-			}
+				"networks": networks,
+				"info":     chains,
+			})
 		}
 	}
-	return this.SafeCurrencyStructure(map[string]any{
-		"id":        id,
-		"code":      code,
-		"precision": nil,
-		"type":      nil,
-		"name":      nil,
-		"active":    nil,
-		"deposit":   nil,
-		"withdraw":  nil,
-		"fee":       nil,
-		"limits": map[string]any{
-			"withdraw": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-			"deposit": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-		},
-		"networks": networks,
-		"info":     rawCurrency,
-	})
+
+	ch <- AsyncResult[map[string]any]{Value: result}
+	return nil
 }
 
 /**
@@ -1405,7 +1410,7 @@ func (this *Lbank) ParseTrade(trade any, optionalArgs ...any) Trade {
 			"rate":     this.SafeString(trade, "tradeFeeRate"),
 		}
 	}
-	var literal110131 map[string]any = map[string]any{
+	var literal110531 map[string]any = map[string]any{
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
 		"symbol":       symbol,
@@ -1421,12 +1426,12 @@ func (this *Lbank) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         trade,
 	}
 	if typeVar != nil {
-		literal110131["type"] = *typeVar
+		literal110531["type"] = *typeVar
 	}
 	if takerOrMaker != nil {
-		literal110131["takerOrMaker"] = *takerOrMaker
+		literal110531["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafeTrade(literal110131, market)
+	return this.SafeTrade(literal110531, market)
 }
 
 /**
@@ -2431,7 +2436,7 @@ func (this *Lbank) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		amountString = this.SafeString2(order, "origQty", "amount")
 	}
 	var filledString *string = this.SafeString2(order, "executedQty", "deal_amount")
-	var literal187731 map[string]any = map[string]any{
+	var literal188131 map[string]any = map[string]any{
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
 		"datetime":           this.Iso8601(timestamp),
@@ -2455,12 +2460,12 @@ func (this *Lbank) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"average":            nil,
 	}
 	if timeInForce != nil {
-		literal187731["timeInForce"] = *timeInForce
+		literal188131["timeInForce"] = *timeInForce
 	}
 	if amountString != nil {
-		literal187731["amount"] = *amountString
+		literal188131["amount"] = *amountString
 	}
-	return this.SafeOrder(literal187731, marketResolved)
+	return this.SafeOrder(literal188131, marketResolved)
 }
 
 /**
@@ -2643,14 +2648,14 @@ func (this *Lbank) fetchOrderDefaultBody(ch chan AsyncResult[Order], id string, 
 	var numOrders int = len(result)
 	if numOrders == 1 {
 
-		var resultDict200336 map[string]any
+		var resultDict200736 map[string]any
 		if len(result) > 0 {
-			resultDict200336, _ = result[0].(map[string]any)
+			resultDict200736, _ = result[0].(map[string]any)
 		}
-		if resultDict200336 == nil {
-			resultDict200336 = map[string]any{}
+		if resultDict200736 == nil {
+			resultDict200736 = map[string]any{}
 		}
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(resultDict200336)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(resultDict200736)}
 		return nil
 	} else {
 		panic(BadRequest(this.Id + " fetchOrder() can only fetch one order at a time"))
@@ -3453,7 +3458,7 @@ func (this *Lbank) ParseTransaction(transaction map[string]any, optionalArgs ...
 			"currency": code,
 		}
 	}
-	var literal254215 map[string]any = map[string]any{
+	var literal254615 map[string]any = map[string]any{
 		"info":        transaction,
 		"id":          id,
 		"txid":        txid,
@@ -3476,12 +3481,12 @@ func (this *Lbank) ParseTransaction(transaction map[string]any, optionalArgs ...
 		"fee":         fee,
 	}
 	if addressTo != nil {
-		literal254215["addressTo"] = *addressTo
+		literal254615["addressTo"] = *addressTo
 	}
 	if addressFrom != nil {
-		literal254215["addressFrom"] = *addressFrom
+		literal254615["addressFrom"] = *addressFrom
 	}
-	return TransactionFromMap(literal254215)
+	return TransactionFromMap(literal254615)
 }
 
 /**
@@ -3694,11 +3699,11 @@ func (this *Lbank) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any],
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes270323 map[string]any = r1.Value
-			if retRes270323 == nil {
+			var retRes270723 map[string]any = r1.Value
+			if retRes270723 == nil {
 				ch <- AsyncResult[map[string]any]{Value: nil}
 			} else {
-				ch <- AsyncResult[map[string]any]{Value: retRes270323}
+				ch <- AsyncResult[map[string]any]{Value: retRes270723}
 			}
 			return nil
 		}
@@ -3707,11 +3712,11 @@ func (this *Lbank) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any],
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes270519 map[string]any = r2.Value
-		if retRes270519 == nil {
+		var retRes270919 map[string]any = r2.Value
+		if retRes270919 == nil {
 			ch <- AsyncResult[map[string]any]{Value: nil}
 		} else {
-			ch <- AsyncResult[map[string]any]{Value: retRes270519}
+			ch <- AsyncResult[map[string]any]{Value: retRes270919}
 		}
 		return nil
 	}
@@ -3720,11 +3725,11 @@ func (this *Lbank) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any],
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	var retRes270715 map[string]any = r3.Value
-	if retRes270715 == nil {
+	var retRes271115 map[string]any = r3.Value
+	if retRes271115 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes270715}
+		ch <- AsyncResult[map[string]any]{Value: retRes271115}
 	}
 	return nil
 }

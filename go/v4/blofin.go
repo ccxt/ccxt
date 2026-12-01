@@ -3207,70 +3207,78 @@ func (this *Blofin) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	var data []any
 	data, _ = response["data"].([]any)
 	var dataByCurrencyId map[string]any = this.GroupBy(data, "currency")
-	var currencies []any = nil
+	var keys []string = nil
 	if dataByCurrencyId != nil {
-		currencies = make([]any, 0, len(dataByCurrencyId))
-		for _, objectValue := range dataByCurrencyId {
-			currencies = append(currencies, objectValue)
+		keys = make([]string, 0, len(dataByCurrencyId))
+		for objectKey := range dataByCurrencyId {
+			keys = append(keys, objectKey)
+		}
+	}
+	var result map[string]any = map[string]any{}
+	for i := 0; i < len(keys); i++ {
+		var key string = keys[i]
+		var chains, _ = dataByCurrencyId[key].([]any)
+		var firstChain map[string]any
+		if 0 < len(chains) {
+			firstChain, _ = chains[0].(map[string]any)
+		}
+		var currencyId *string = this.SafeString(firstChain, "currency")
+		var code *string = this.SafeCurrencyCode(currencyId)
+		var networks map[string]any = map[string]any{}
+		var chainsLength int = len(chains)
+		for j := 0; j < chainsLength; j++ {
+			var chain, _ = chains[j].(map[string]any)
+			var networkId *string = this.SafeString(chain, "chain")
+			var networkCode *string = this.ChainIdToNetworkCode(networkId)
+			if networkCode == nil {
+				continue
+			}
+			networks[*networkCode] = map[string]any{
+				"id":        networkId,
+				"network":   networkCode,
+				"active":    nil,
+				"deposit":   (this.SafeInteger(chain, "isDepositAvailable") != nil && *this.SafeInteger(chain, "isDepositAvailable") == 1),
+				"withdraw":  (this.SafeInteger(chain, "isWithdrawAvailable") != nil && *this.SafeInteger(chain, "isWithdrawAvailable") == 1),
+				"fee":       this.SafeNumber(chain, "withdrawFee"),
+				"precision": this.ParseNumber(this.ParsePrecision(this.SafeString(chain, "withdrawPrecision"))),
+				"limits": map[string]any{
+					"deposit": map[string]any{
+						"min": this.SafeNumber(chain, "depositMinAmount"),
+						"max": nil,
+					},
+					"withdraw": map[string]any{
+						"min": this.SafeNumber(chain, "withdrawMinAmount"),
+						"max": nil,
+					},
+				},
+				"info": chain,
+			}
+		}
+		if code != nil {
+			result[*code] = this.SafeCurrencyStructure(map[string]any{
+				"info":      chains,
+				"code":      code,
+				"id":        currencyId,
+				"name":      nil,
+				"active":    nil,
+				"deposit":   nil,
+				"withdraw":  nil,
+				"fee":       nil,
+				"precision": nil,
+				"limits": map[string]any{
+					"amount": map[string]any{
+						"min": nil,
+						"max": nil,
+					},
+				},
+				"type":     "crypto",
+				"networks": networks,
+			})
 		}
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(currencies)}
+	ch <- AsyncResult[map[string]any]{Value: result}
 	return nil
-}
-func (this *Blofin) ParseCurrency(chains any) map[string]any {
-	var firstChain map[string]any = SafeMapTyped(chains, 0)
-	var currencyId *string = this.SafeString(firstChain, "currency")
-	var code *string = this.SafeCurrencyCode(currencyId)
-	var networks map[string]any = map[string]any{}
-	var chainsLength int = GetArrayLength(chains)
-	for i := 0; i < chainsLength; i++ {
-		var chain map[string]any = SafeMapTyped(chains, i)
-		var networkId *string = this.SafeString(chain, "chain")
-		var networkCode *string = this.ChainIdToNetworkCode(networkId)
-		if networkCode == nil {
-			continue
-		}
-		networks[*networkCode] = map[string]any{
-			"id":        networkId,
-			"network":   networkCode,
-			"active":    nil,
-			"deposit":   (this.SafeInteger(chain, "isDepositAvailable") != nil && *this.SafeInteger(chain, "isDepositAvailable") == 1),
-			"withdraw":  (this.SafeInteger(chain, "isWithdrawAvailable") != nil && *this.SafeInteger(chain, "isWithdrawAvailable") == 1),
-			"fee":       this.SafeNumber(chain, "withdrawFee"),
-			"precision": this.ParseNumber(this.ParsePrecision(this.SafeString(chain, "withdrawPrecision"))),
-			"limits": map[string]any{
-				"deposit": map[string]any{
-					"min": this.SafeNumber(chain, "depositMinAmount"),
-					"max": nil,
-				},
-				"withdraw": map[string]any{
-					"min": this.SafeNumber(chain, "withdrawMinAmount"),
-					"max": nil,
-				},
-			},
-			"info": chain,
-		}
-	}
-	return this.SafeCurrencyStructure(map[string]any{
-		"info":      chains,
-		"code":      code,
-		"id":        currencyId,
-		"name":      nil,
-		"active":    nil,
-		"deposit":   nil,
-		"withdraw":  nil,
-		"fee":       nil,
-		"precision": nil,
-		"limits": map[string]any{
-			"amount": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-		},
-		"type":     "crypto",
-		"networks": networks,
-	})
 }
 
 /**
@@ -3422,57 +3430,69 @@ func (this *Blofin) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]
 	var data []any
 	data, _ = response["data"].([]any)
 	var dataByCurrencyId map[string]any = this.GroupBy(data, "currency")
+	var codesValue []any = this.MarketCodes(codes)
+	var keys []string = nil
+	if dataByCurrencyId != nil {
+		keys = make([]string, 0, len(dataByCurrencyId))
+		for objectKey := range dataByCurrencyId {
+			keys = append(keys, objectKey)
+		}
+	}
+	var depositWithdrawFees map[string]any = map[string]any{}
+	for i := 0; i < len(keys); i++ {
+		var currencyId string = keys[i]
+		var currency Currency = CurrencyFromMap(this.SafeCurrency(currencyId))
+		var code *string = currency.Code
+		if (codesValue == nil) || (this.InArray(code, codesValue)) {
+			var chains, _ = dataByCurrencyId[currencyId].([]any)
+			var chainsLength int = len(chains)
+			var networkFees map[string]any = map[string]any{}
+			for j := 0; j < chainsLength; j++ {
+				var chain, _ = chains[j].(map[string]any)
+				var networkCode *string = this.ChainIdToNetworkCode(this.SafeString(chain, "chain"))
+				if networkCode == nil {
+					continue
+				}
+				networkFees[*networkCode] = map[string]any{
+					"withdraw": map[string]any{
+						"fee":        this.SafeNumber(chain, "withdrawFee"),
+						"percentage": false,
+					},
+					"deposit": map[string]any{
+						"fee":        nil,
+						"percentage": nil,
+					},
+				}
+			}
+			var feeResult map[string]any = this.DepositWithdrawFee(chains)
+			feeResult["networks"] = networkFees
+			if chainsLength == 1 {
+				// a single network means the currency-level fee is unambiguous
+				var networks, _ = feeResult["networks"].(map[string]any)
+				var networkKeys []string = nil
+				if networks != nil {
+					networkKeys = make([]string, 0, len(networks))
+					for objectKey := range networks {
+						networkKeys = append(networkKeys, objectKey)
+					}
+				}
+				var onlyNetwork *string = this.SafeString(networkKeys, 0)
+				if onlyNetwork != nil {
+					var networkResolved map[string]any = nil
+					if onlyNetwork != nil {
+						networkResolved, _ = networks[*onlyNetwork].(map[string]any)
+					}
+					feeResult["withdraw"] = networkResolved["withdraw"]
+				}
+			}
+			if code != nil {
+				depositWithdrawFees[*code] = feeResult
+			}
+		}
+	}
 
-	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(this.ParseDepositWithdrawFees(dataByCurrencyId, codes))}
+	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(depositWithdrawFees)}
 	return nil
-}
-func (this *Blofin) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[string]any {
-	//
-	// a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-	//
-	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = currency
-	var result map[string]any = this.DepositWithdrawFee(fee)
-	var chainsLength int = GetArrayLength(fee)
-	var networkFees map[string]any = map[string]any{}
-	for i := 0; i < chainsLength; i++ {
-		var chain map[string]any = SafeMapTyped(fee, i)
-		var networkCode *string = this.ChainIdToNetworkCode(this.SafeString(chain, "chain"))
-		if networkCode == nil {
-			continue
-		}
-		networkFees[*networkCode] = map[string]any{
-			"withdraw": map[string]any{
-				"fee":        this.SafeNumber(chain, "withdrawFee"),
-				"percentage": false,
-			},
-			"deposit": map[string]any{
-				"fee":        nil,
-				"percentage": nil,
-			},
-		}
-	}
-	result["networks"] = networkFees
-	if chainsLength == 1 {
-		// a single network means the currency-level fee is unambiguous
-		var networks, _ = result["networks"].(map[string]any)
-		var networkKeys []string = nil
-		if networks != nil {
-			networkKeys = make([]string, 0, len(networks))
-			for objectKey := range networks {
-				networkKeys = append(networkKeys, objectKey)
-			}
-		}
-		var onlyNetwork *string = this.SafeString(networkKeys, 0)
-		if onlyNetwork != nil {
-			var networkResolved map[string]any = nil
-			if onlyNetwork != nil {
-				networkResolved, _ = networks[*onlyNetwork].(map[string]any)
-			}
-			result["withdraw"] = networkResolved["withdraw"]
-		}
-	}
-	return result
 }
 
 /**
@@ -3763,11 +3783,11 @@ func (this *Blofin) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes266219 []any = r1.Value
-		if retRes266219 == nil {
+		var retRes267119 []any = r1.Value
+		if retRes267119 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes266219)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes267119)}
 		}
 		return nil
 	}
@@ -3869,7 +3889,7 @@ func (this *Blofin) ParseTransaction(transaction map[string]any, optionalArgs ..
 	var feeCurrencyId *string = this.SafeString(transaction, "feeCurrency")
 	var feeCode *string = this.SafeCurrencyCode(feeCurrencyId)
 	var feeCost *float64 = this.SafeNumber(transaction, "fee")
-	var literal275115 map[string]any = map[string]any{
+	var literal276015 map[string]any = map[string]any{
 		"info":        transaction,
 		"id":          nil,
 		"currency":    code,
@@ -3895,12 +3915,12 @@ func (this *Blofin) ParseTransaction(transaction map[string]any, optionalArgs ..
 		},
 	}
 	if id != nil {
-		literal275115["id"] = *id
+		literal276015["id"] = *id
 	}
 	if status != nil {
-		literal275115["status"] = *status
+		literal276015["status"] = *status
 	}
-	return TransactionFromMap(literal275115)
+	return TransactionFromMap(literal276015)
 }
 func (this *Blofin) ParseTransactionWithdrawalStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4944,11 +4964,11 @@ func (this *Blofin) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes350419 []any = r1.Value
-		if retRes350419 == nil {
+		var retRes351319 []any = r1.Value
+		if retRes351319 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes350419)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes351319)}
 		}
 		return nil
 	}
@@ -5188,12 +5208,12 @@ func (this *Blofin) setPositionModeBody(ch chan AsyncResult[map[string]any], hed
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var ternaryStr364428 string = "net_mode"
+	var ternaryStr365328 string = "net_mode"
 	if hedged {
-		ternaryStr364428 = "long_short_mode"
+		ternaryStr365328 = "long_short_mode"
 	}
 	var request map[string]any = map[string]any{
-		"positionMode": ternaryStr364428,
+		"positionMode": ternaryStr365328,
 	}
 
 	//

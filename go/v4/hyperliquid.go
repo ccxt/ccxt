@@ -680,7 +680,8 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterf
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	fetchDexes := r.Value
+	fetchDexesResponse := r.Value
+	var fetchDexes []any = this.InfoList(fetchDexesResponse)
 	//
 	//     [
 	//         null,
@@ -700,7 +701,7 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterf
 	//     ]
 	//
 	var perpDexesOffset map[string]any = map[string]any{}
-	var dexesCount int = GetArrayLength(fetchDexes)
+	var dexesCount int = len(fetchDexes)
 	for i := 1; i < dexesCount; i++ {
 		// builder-deployed perp dexs start at 110000
 		var secondPart int64 = (int64(i) * 10000) - 10000
@@ -719,7 +720,7 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterf
 			fetchDexesList = dexesProvided
 		}
 	} else {
-		var fetchDexesLength int = GetArrayLength(fetchDexes)
+		var fetchDexesLength int = len(fetchDexes)
 		// index 0 is the null main dex, so the loop runs 1..maxLimit to load
 		// exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
 		// python transpiler collapses every for-loop bound to an exclusive
@@ -1349,12 +1350,12 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[Balances], optiona
 	var paramsValue map[string]any = isUnifiedEnabledparamsValuePair.Value.P
 	var dex *string = this.SafeString(paramsValue, "dex")
 	var isSpot bool = ((typeVar != nil && *typeVar == "spot") || (isUnifiedEnabled == true)) && (dex == nil)
-	var ternaryStr117420 string = "clearinghouseState"
+	var ternaryStr117520 string = "clearinghouseState"
 	if isSpot {
-		ternaryStr117420 = "spotClearinghouseState"
+		ternaryStr117520 = "spotClearinghouseState"
 	}
 	var request map[string]any = map[string]any{
-		"type": ternaryStr117420,
+		"type": ternaryStr117520,
 		"user": userAddress,
 	}
 
@@ -2473,12 +2474,12 @@ func (this *Hyperliquid) approveBuilderFeeBody(ch chan AsyncResult[map[string]an
 	defer ReturnPanicError(ch)
 	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var ternaryStr199932 string = "Mainnet"
+	var ternaryStr200032 string = "Mainnet"
 	if isSandboxMode != nil && *isSandboxMode {
-		ternaryStr199932 = "Testnet"
+		ternaryStr200032 = "Testnet"
 	}
 	var payload map[string]any = map[string]any{
-		"hyperliquidChain": ternaryStr199932,
+		"hyperliquidChain": ternaryStr200032,
 		"maxFeeRate":       maxFeeRate,
 		"builder":          builder,
 		"nonce":            nonce,
@@ -2772,12 +2773,12 @@ func (this *Hyperliquid) setUserAbstractionBody(ch chan AsyncResult[map[string]a
 	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var typeVar *string = this.SafeString(paramsPublicAddress, "type", "userSetAbstraction")
-	var ternaryStr213832 string = "Mainnet"
+	var ternaryStr213932 string = "Mainnet"
 	if isSandboxMode != nil && *isSandboxMode {
-		ternaryStr213832 = "Testnet"
+		ternaryStr213932 = "Testnet"
 	}
 	var payload map[string]any = map[string]any{
-		"hyperliquidChain": ternaryStr213832,
+		"hyperliquidChain": ternaryStr213932,
 		"user":             userAddress,
 		"abstraction":      abstraction,
 		"nonce":            nonce,
@@ -2837,12 +2838,12 @@ func (this *Hyperliquid) enableUserDexAbstractionBody(ch chan AsyncResult[map[st
 	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var typeVar *string = this.SafeString(paramsPublicAddress, "type", "userDexAbstraction")
-	var ternaryStr218432 string = "Mainnet"
+	var ternaryStr218532 string = "Mainnet"
 	if isSandboxMode != nil && *isSandboxMode {
-		ternaryStr218432 = "Testnet"
+		ternaryStr218532 = "Testnet"
 	}
 	var payload map[string]any = map[string]any{
-		"hyperliquidChain": ternaryStr218432,
+		"hyperliquidChain": ternaryStr218532,
 		"user":             userAddress,
 		"enabled":          enabled,
 		"nonce":            nonce,
@@ -5631,11 +5632,11 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[[]Position], opt
 	var data []any = SafeListTyped(response, "assetPositions")
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		dataDict425455, _ := data[i].(map[string]any)
-		if dataDict425455 == nil {
-			dataDict425455 = map[string]any{}
+		dataDict425555, _ := data[i].(map[string]any)
+		if dataDict425555 == nil {
+			dataDict425555 = map[string]any{}
 		}
-		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict425455))
+		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict425555))
 		result = append(result, parsedPosition)
 	}
 
@@ -6327,12 +6328,12 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		}
 		var strAmountFinal *string = strAmount // java req
 		var toPerp bool = (toAccount == "perp") || (toAccount == "swap")
-		var ternaryStr476836 string = "Mainnet"
+		var ternaryStr476936 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr476836 = "Testnet"
+			ternaryStr476936 = "Testnet"
 		}
 		var transferPayload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr476836,
+			"hyperliquidChain": ternaryStr476936,
 			"amount":           strAmountFinal,
 			"toPerp":           toPerp,
 			"nonce":            nonce,
@@ -6410,12 +6411,12 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		}
 		var sourceDex *string = this.SafeString(paramsSendAsset, "sourceDex", defaultDex)
 		var destinationDex *string = this.SafeString(paramsSendAsset, "destinationDex", defaultDex)
-		var ternaryStr483036 string = "Mainnet"
+		var ternaryStr483136 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr483036 = "Testnet"
+			ternaryStr483136 = "Testnet"
 		}
 		var sendAssetPayload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr483036,
+			"hyperliquidChain": ternaryStr483136,
 			"destination":      masterAddress,
 			"sourceDex":        sourceDex,
 			"destinationDex":   destinationDex,
@@ -6591,12 +6592,12 @@ func (this *Hyperliquid) withdrawBody(ch chan AsyncResult[Transaction], code str
 		sig = this.SignL1Action(action, nonce)
 	} else {
 		var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-		var ternaryStr497336 string = "Mainnet"
+		var ternaryStr497436 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr497336 = "Testnet"
+			ternaryStr497436 = "Testnet"
 		}
 		var payload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr497336,
+			"hyperliquidChain": ternaryStr497436,
 			"destination":      address,
 			"amount":           this.NumberToString(amount),
 			"time":             nonce,
@@ -8333,11 +8334,11 @@ func (this *Hyperliquid) fetchAccountsBody(ch chan AsyncResult[[]Account], optio
 	var rows []any = this.InfoList(response)
 	var result []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		rowsDict615244, _ := rows[i].(map[string]any)
-		if rowsDict615244 == nil {
-			rowsDict615244 = map[string]any{}
+		rowsDict615344, _ := rows[i].(map[string]any)
+		if rowsDict615344 == nil {
+			rowsDict615344 = map[string]any{}
 		}
-		result = append(result, this.ParseAccount(rowsDict615244))
+		result = append(result, this.ParseAccount(rowsDict615344))
 	}
 
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(result)}
@@ -8854,16 +8855,16 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 		jsonText := this.Json(params)
 		requestBody = &jsonText
 	}
-	var literal654015 map[string]any = map[string]any{
+	var literal654115 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal654015["body"] = *requestBody
+		literal654115["body"] = *requestBody
 	}
-	return literal654015
+	return literal654115
 }
 func (this *Hyperliquid) CalculateRateLimiterCost(api []string, method string, path string, params any, optionalArgs ...any) any {
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})

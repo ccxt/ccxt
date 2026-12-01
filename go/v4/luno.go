@@ -530,29 +530,58 @@ func (this *Luno) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optio
 	var currenciesData []any
 	currenciesData, _ = response["data"].([]any)
 	var grouped map[string]any = this.GroupBy(currenciesData, "native_currency")
-	var values []any = nil
+	var keys []string = nil
 	if grouped != nil {
-		values = make([]any, 0, len(grouped))
-		for _, objectValue := range grouped {
-			values = append(values, objectValue)
+		keys = make([]string, 0, len(grouped))
+		for objectKey := range grouped {
+			keys = append(keys, objectKey)
 		}
 	}
-
-	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(values)}
-	return nil
-}
-func (this *Luno) ParseCurrency(rawCurrency any) map[string]any {
-	var id *string = this.SafeString(this.SafeDict(rawCurrency, 0), "native_currency") // first item is guaranteed
-	var code *string = this.SafeCurrencyCode(id)
-	var networks map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(rawCurrency); i++ {
-		var networkEntry map[string]any = SafeMapTyped(rawCurrency, i)
-		var networkId *string = this.SafeString(networkEntry, "name")
-		var networkCode *string = this.NetworkIdToCode(networkId, code)
-		if networkCode != nil {
-			networks[*networkCode] = map[string]any{
-				"id":      networkId,
-				"network": networkCode,
+	var result map[string]any = map[string]any{}
+	for i := 0; i < len(keys); i++ {
+		var key string = keys[i]
+		var chains, _ = grouped[key].([]any)
+		var id *string = this.SafeString(this.SafeDict(chains, 0), "native_currency") // first item is guaranteed
+		var code *string = this.SafeCurrencyCode(id)
+		var networks map[string]any = map[string]any{}
+		for j := 0; j < len(chains); j++ {
+			var networkEntry, _ = chains[j].(map[string]any)
+			var networkId *string = this.SafeString(networkEntry, "name")
+			var networkCode *string = this.NetworkIdToCode(networkId, code)
+			if networkCode != nil {
+				networks[*networkCode] = map[string]any{
+					"id":      networkId,
+					"network": networkCode,
+					"limits": map[string]any{
+						"withdraw": map[string]any{
+							"min": nil,
+							"max": nil,
+						},
+						"deposit": map[string]any{
+							"min": nil,
+							"max": nil,
+						},
+					},
+					"active":    nil,
+					"deposit":   nil,
+					"withdraw":  nil,
+					"fee":       nil,
+					"precision": nil,
+					"info":      networkEntry,
+				}
+			}
+		}
+		if code != nil {
+			result[*code] = this.SafeCurrencyStructure(map[string]any{
+				"id":        id,
+				"code":      code,
+				"precision": nil,
+				"type":      nil,
+				"name":      nil,
+				"active":    nil,
+				"deposit":   nil,
+				"withdraw":  nil,
+				"fee":       nil,
 				"limits": map[string]any{
 					"withdraw": map[string]any{
 						"min": nil,
@@ -563,38 +592,14 @@ func (this *Luno) ParseCurrency(rawCurrency any) map[string]any {
 						"max": nil,
 					},
 				},
-				"active":    nil,
-				"deposit":   nil,
-				"withdraw":  nil,
-				"fee":       nil,
-				"precision": nil,
-				"info":      networkEntry,
-			}
+				"networks": networks,
+				"info":     chains,
+			})
 		}
 	}
-	return this.SafeCurrencyStructure(map[string]any{
-		"id":        id,
-		"code":      code,
-		"precision": nil,
-		"type":      nil,
-		"name":      nil,
-		"active":    nil,
-		"deposit":   nil,
-		"withdraw":  nil,
-		"fee":       nil,
-		"limits": map[string]any{
-			"withdraw": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-			"deposit": map[string]any{
-				"min": nil,
-				"max": nil,
-			},
-		},
-		"networks": networks,
-		"info":     rawCurrency,
-	})
+
+	ch <- AsyncResult[map[string]any]{Value: result}
+	return nil
 }
 
 /**
@@ -976,7 +981,7 @@ func (this *Luno) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		}
 	}
 	var id *string = this.SafeString(order, "order_id")
-	var literal83231 map[string]any = map[string]any{
+	var literal83631 map[string]any = map[string]any{
 		"id":                 id,
 		"clientOrderId":      nil,
 		"datetime":           this.Iso8601(timestamp),
@@ -1000,9 +1005,9 @@ func (this *Luno) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"average":            nil,
 	}
 	if side != nil {
-		literal83231["side"] = *side
+		literal83631["side"] = *side
 	}
-	return this.SafeOrder(literal83231, marketResolved)
+	return this.SafeOrder(literal83631, marketResolved)
 }
 
 /**
@@ -1127,11 +1132,11 @@ func (this *Luno) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes90815 []any = OrdersToList(r.Value)
-	if retRes90815 == nil {
+	var retRes91215 []any = OrdersToList(r.Value)
+	if retRes91215 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes90815)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes91215)}
 	}
 	return nil
 }
@@ -1169,11 +1174,11 @@ func (this *Luno) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes92315 []any = OrdersToList(r.Value)
-	if retRes92315 == nil {
+	var retRes92715 []any = OrdersToList(r.Value)
+	if retRes92715 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes92315)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes92715)}
 	}
 	return nil
 }
@@ -1211,11 +1216,11 @@ func (this *Luno) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes93815 []any = OrdersToList(r.Value)
-	if retRes93815 == nil {
+	var retRes94215 []any = OrdersToList(r.Value)
+	if retRes94215 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes93815)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes94215)}
 	}
 	return nil
 }
@@ -1309,11 +1314,11 @@ func (this *Luno) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 		var id string = ids[i]
 		var market map[string]any = this.SafeMarket(id)
 		var symbol string = *this.SafeString(market, "symbol", "")
-		tickersDict100247, _ := tickers[id].(map[string]any)
-		if tickersDict100247 == nil {
-			tickersDict100247 = map[string]any{}
+		tickersDict100647, _ := tickers[id].(map[string]any)
+		if tickersDict100647 == nil {
+			tickersDict100647 = map[string]any{}
 		}
-		result[symbol] = TickerToMap(this.ParseTicker(tickersDict100247, market))
+		result[symbol] = TickerToMap(this.ParseTicker(tickersDict100647, market))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
@@ -1452,7 +1457,7 @@ func (this *Luno) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 	}
 	var timestamp *int64 = this.SafeInteger(trade, "timestamp")
-	var literal110731 map[string]any = map[string]any{
+	var literal111131 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           id,
 		"timestamp":    timestamp,
@@ -1471,9 +1476,9 @@ func (this *Luno) ParseTrade(trade any, optionalArgs ...any) Trade {
 		},
 	}
 	if takerOrMaker != nil {
-		literal110731["takerOrMaker"] = *takerOrMaker
+		literal111131["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafeTrade(literal110731, market)
+	return this.SafeTrade(literal111131, market)
 }
 
 /**
@@ -1945,11 +1950,11 @@ func (this *Luno) fetchLedgerByEntriesBody(ch chan AsyncResult[[]LedgerEntry], o
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes141015 []any = LedgerEntriesToList(r.Value)
-	if retRes141015 == nil {
+	var retRes141415 []any = LedgerEntriesToList(r.Value)
+	if retRes141415 == nil {
 		ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes141015)}
+		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes141415)}
 	}
 	return nil
 }
@@ -2079,14 +2084,14 @@ func (this *Luno) ParseLedgerComment(comment string) map[string]any {
 	if (typeVar != nil && *typeVar == "reserved") && (fourthWord != nil && *fourthWord == "order") {
 		referenceId = this.SafeString(words, 4)
 	}
-	var literal149615 map[string]any = map[string]any{
+	var literal150015 map[string]any = map[string]any{
 		"type":        typeVar,
 		"referenceId": nil,
 	}
 	if referenceId != nil {
-		literal149615["referenceId"] = *referenceId
+		literal150015["referenceId"] = *referenceId
 	}
-	return literal149615
+	return literal150015
 }
 func (this *Luno) ParseLedgerEntry(entry map[string]any, optionalArgs ...any) LedgerEntry {
 	// const details = this.safeValue (entry, 'details', {});

@@ -4644,17 +4644,11 @@ func (this *Backpack) Sign(path string, optionalArgs ...any) map[string]any {
 	if apiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
-	var requestParams any
-	if IsArray(params) {
-		requestParams = params
-	} else {
-		requestParams = this.Omit(params, []any{"stock", "defaultStock", "rfq", "callerMethodName"})
-	}
 	var sortedParams any
-	if IsArray(requestParams) {
-		sortedParams = requestParams
+	if IsArray(params) {
+		sortedParams = params
 	} else {
-		sortedParams = this.Keysort(requestParams)
+		sortedParams = this.Keysort(this.Omit(params, []any{"stock", "defaultStock", "rfq", "callerMethodName"}))
 	}
 	var headersSigned map[string]any = map[string]any{}
 	var bodySigned *string = nil
@@ -4667,7 +4661,13 @@ func (this *Backpack) Sign(path string, optionalArgs ...any) map[string]any {
 		var instruction string = *this.SafeString(optionPathInstructions, method, "")
 		var payload string = ""
 		if (path == "api/v1/orders") && (method == "POST") {
-			payload = this.GenerateBatchPayload(sortedParams, *ts, *recvWindow, instruction)
+			var batchParams any
+			if IsArray(sortedParams) {
+				batchParams = sortedParams
+			} else {
+				batchParams = []any{}
+			}
+			payload = this.GenerateBatchPayload(batchParams, *ts, *recvWindow, instruction)
 		} else {
 			var queryString string = this.Urlencode(sortedParams)
 			if len(queryString) > 0 {

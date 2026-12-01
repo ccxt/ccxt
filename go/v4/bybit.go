@@ -12227,7 +12227,7 @@ func (this *Bybit) getLeverageTiersPaginatedBody(ch chan AsyncResult[[]LeverageT
 		rows = append(rows, lastRow)
 	}
 
-	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(this.ToArray(rows))}
+	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(rows)}
 	return nil
 }
 

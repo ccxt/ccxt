@@ -518,67 +518,59 @@ func (this *Cryptomus) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], 
 	var coins []any
 	coins, _ = response["result"].([]any)
 	var groupedById map[string]any = this.GroupBy(coins, "currency_code")
-	var groupedArray []any = nil
+	var keys []string = nil
 	if groupedById != nil {
-		groupedArray = make([]any, 0, len(groupedById))
-		for _, objectValue := range groupedById {
-			groupedArray = append(groupedArray, objectValue)
+		keys = make([]string, 0, len(groupedById))
+		for objectKey := range groupedById {
+			keys = append(keys, objectKey)
+		}
+	}
+	var result map[string]any = map[string]any{}
+	for i := 0; i < len(keys); i++ {
+		var key string = keys[i]
+		var chains, _ = groupedById[key].([]any)
+		var id *string = this.SafeString(this.SafeDict(chains, 0), "currency_code") // all entries have same id, as they were grouped by
+		var code *string = this.SafeCurrencyCode(id)
+		var networks map[string]any = map[string]any{}
+		for j := 0; j < len(chains); j++ {
+			var networkEntry, _ = chains[j].(map[string]any)
+			var networkId *string = this.SafeString(networkEntry, "network_code")
+			var networkCode *string = this.NetworkIdToCode(networkId, code)
+			if networkCode != nil {
+				networks[*networkCode] = map[string]any{
+					"id":      networkId,
+					"network": networkCode,
+					"limits": map[string]any{
+						"withdraw": map[string]any{
+							"min": this.SafeNumber(networkEntry, "min_withdraw"),
+							"max": this.SafeNumber(networkEntry, "max_withdraw"),
+						},
+						"deposit": map[string]any{
+							"min": this.SafeNumber(networkEntry, "min_deposit"),
+							"max": this.SafeNumber(networkEntry, "max_deposit"),
+						},
+					},
+					"active":    nil,
+					"deposit":   this.SafeBool(networkEntry, "can_deposit"),
+					"withdraw":  this.SafeBool(networkEntry, "can_withdraw"),
+					"fee":       nil,
+					"precision": nil,
+					"info":      networkEntry,
+				}
+			}
+		}
+		if code != nil {
+			result[*code] = this.SafeCurrencyStructure(map[string]any{
+				"id":       id,
+				"code":     code,
+				"networks": networks,
+				"info":     chains,
+			})
 		}
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(groupedArray)}
+	ch <- AsyncResult[map[string]any]{Value: result}
 	return nil
-}
-func (this *Cryptomus) ParseCurrency(rawCurrency any) map[string]any {
-	// currency here is array of networks
-	var id *string = nil // all entries have same id, as they were grouped by
-	var code *string = nil
-	var networks map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(rawCurrency); i++ {
-		var networkEntry map[string]any = SafeMapTyped(rawCurrency, i)
-		// set ID on first loop
-		if id == nil {
-			id = this.SafeString(networkEntry, "currency_code")
-			code = this.SafeCurrencyCode(id)
-		}
-		var networkId *string = this.SafeString(networkEntry, "network_code")
-		var networkCode *string = this.NetworkIdToCode(networkId, code)
-		if networkCode != nil {
-			networks[*networkCode] = map[string]any{
-				"id":      networkId,
-				"network": networkCode,
-				"limits": map[string]any{
-					"withdraw": map[string]any{
-						"min": this.SafeNumber(networkEntry, "min_withdraw"),
-						"max": this.SafeNumber(networkEntry, "max_withdraw"),
-					},
-					"deposit": map[string]any{
-						"min": this.SafeNumber(networkEntry, "min_deposit"),
-						"max": this.SafeNumber(networkEntry, "max_deposit"),
-					},
-				},
-				"active":    nil,
-				"deposit":   this.SafeBool(networkEntry, "can_deposit"),
-				"withdraw":  this.SafeBool(networkEntry, "can_withdraw"),
-				"fee":       nil,
-				"precision": nil,
-				"info":      networkEntry,
-			}
-		}
-	}
-	var literal47343 map[string]any = map[string]any{
-		"id":       nil,
-		"code":     nil,
-		"networks": networks,
-		"info":     rawCurrency,
-	}
-	if id != nil {
-		literal47343["id"] = *id
-	}
-	if code != nil {
-		literal47343["code"] = *code
-	}
-	return this.SafeCurrencyStructure(literal47343)
 }
 
 /**
@@ -1182,11 +1174,11 @@ func (this *Cryptomus) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Or
 	result, _ = response["result"].([]any)
 	var orders []any = []any{}
 	for i := 0; i < len(result); i++ {
-		resultDict88942, _ := result[i].(map[string]any)
-		if resultDict88942 == nil {
-			resultDict88942 = map[string]any{}
+		resultDict88742, _ := result[i].(map[string]any)
+		if resultDict88742 == nil {
+			resultDict88742 = map[string]any{}
 		}
-		orders = append(orders, OrderToMap(this.ParseOrder(resultDict88942, market)))
+		orders = append(orders, OrderToMap(this.ParseOrder(resultDict88742, market)))
 	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(orders)}
