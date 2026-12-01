@@ -1160,11 +1160,6 @@ func (this *BaseExchange) SafeListSlice(dictionaryOrList any, key any, defaultVa
 	return listValueToTypedSlice(this.SafeList(dictionaryOrList, key, defaultValue))
 }
 
-// SafeListNSlice is SafeListN (no default) read as a []any: nil exactly where SafeListN answers nil.
-func (this *BaseExchange) SafeListNSlice(dictionaryOrList any, keys any) []any {
-	return listValueToTypedSlice(this.SafeListN(dictionaryOrList, keys))
-}
-
 // SafeListMapsTyped is SafeListTyped read as map rows: nil when the member is absent or not a
 // list, else one entry per element, the element's map or a nil map for any other element.
 func (this *BaseExchange) SafeListMapsTyped(m any, key any) []map[string]any {
