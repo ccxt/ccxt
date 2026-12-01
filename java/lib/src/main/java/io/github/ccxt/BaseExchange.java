@@ -7068,7 +7068,6 @@ public Map<String, Object> describe()
         Boolean parseSymbol = java.util.Objects.equals(symbol, null);
         Boolean parseSide = java.util.Objects.equals(side, null);
         Boolean shouldParseFees = Boolean.TRUE.equals(parseFee) || Boolean.TRUE.equals(parseFees);
-        List<Object> fees = this.safeList(orderDict, "fees", new ArrayList<Object>(Arrays.asList()));
         List<Object> tradeFeeCopies = new ArrayList<Object>(Arrays.asList());
         List<Object> trades = new ArrayList<Object>(Arrays.asList());
         Boolean isTriggerOrSLTpOrder = ((!java.util.Objects.equals(this.safeString(orderDict, "triggerPrice"), null) || (!java.util.Objects.equals(this.safeString(orderDict, "stopLossPrice"), null))) || (!java.util.Objects.equals(this.safeString(orderDict, "takeProfitPrice"), null)));
@@ -7173,21 +7172,21 @@ public Map<String, Object> describe()
         }
         if (Boolean.TRUE.equals(shouldParseFees))
         {
-            fees = this.arrayConcat(fees, tradeFeeCopies);
+            List<Object> fees = this.arrayConcat(this.safeList(orderDict, "fees", new ArrayList<Object>(Arrays.asList())), tradeFeeCopies);
             List<Object> reducedFees = fees;
             if (this.reduceFees)
             {
                 reducedFees = this.reduceFeesByCurrency(fees);
             }
-            if (java.util.Objects.equals(reducedFees, null))
-            {
-                reducedFees = new ArrayList<Object>(Arrays.asList());
-            }
             Integer reducedLength = reducedFees.size();
             List<Object> numericFees = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; (reducedLength != null && i < reducedLength); i++)
+            for (var i = 0; i < reducedFees.size(); i++)
             {
                 numericFees.add(this.parseFeeNumeric((reducedFees == null || i < 0 || i >= reducedFees.size() ? null : reducedFees.get(i))));
+                if (Boolean.TRUE.equals(parseFee) && (java.util.Objects.equals(reducedLength, 1)))
+                {
+                    orderDict.put("fee", BaseExchange.this.parseFeeNumeric((reducedFees == null || i < 0 || i >= reducedFees.size() ? null : reducedFees.get(i))));
+                }
             }
             if (!Boolean.TRUE.equals(parseFee) && (java.util.Objects.equals(reducedLength, 0)))
             {
@@ -7196,10 +7195,6 @@ public Map<String, Object> describe()
             } else
             {
                 orderDict.put("fees", numericFees);
-            }
-            if (Boolean.TRUE.equals(parseFee) && (java.util.Objects.equals(reducedLength, 1)))
-            {
-                orderDict.put("fee", BaseExchange.this.parseFeeNumeric((reducedFees == null || 0 >= ((List<?>)reducedFees).size() ? null : ((List<?>)reducedFees).get(0))));
             }
         }
         if (java.util.Objects.equals(amount, null))

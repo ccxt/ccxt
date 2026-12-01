@@ -939,7 +939,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        List<Object> trades = (List<Object>) (this.watchMultiHelper("trade", "trade", symbols, (Object) null, parameters)).join();
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.watchMultiHelper("trade", "trade", symbols, (Object) null, parameters)).join();
         Long limitResolved = limit;
         if (this.newUpdates)
         {
@@ -1338,17 +1338,19 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
             orderbook.reset(new HashMap<String, Object>() {{}});
-            List<String> keys = new ArrayList<String>(Arrays.asList("asks", "bids"));
-            for (var i = 0; i < keys.size(); i++)
+            io.github.ccxt.ws.OrderBookSide snapshotStoredAsks = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("asks"));
+            io.github.ccxt.ws.OrderBookSide snapshotStoredBids = (io.github.ccxt.ws.OrderBookSide) (orderbook == null ? null : orderbook.get("bids"));
+            List<Object> snapshotAsks = this.safeList(first, "asks", new ArrayList<Object>(Arrays.asList()));
+            Integer snapshotAsksLength = snapshotAsks.size();
+            if ((snapshotAsksLength != null && snapshotAsksLength > 0))
             {
-                String key = (String) (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-                Object bookside = (orderbook == null || key == null || !orderbook.containsKey(key) ? null : orderbook.get(key));
-                List<Object> deltas = this.safeList(first, key, new ArrayList<Object>(Arrays.asList()));
-                Integer deltasLength = deltas.size();
-                if ((deltasLength != null && deltasLength > 0))
-                {
-                    this.customHandleDeltas(bookside, deltas);
-                }
+                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            }
+            List<Object> snapshotBids = this.safeList(first, "bids", new ArrayList<Object>(Arrays.asList()));
+            Integer snapshotBidsLength = snapshotBids.size();
+            if ((snapshotBidsLength != null && snapshotBidsLength > 0))
+            {
+                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
             }
             orderbook.put("symbol", symbol);
         }

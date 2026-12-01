@@ -1151,7 +1151,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
             topics.add(("trade." + this.safeString(market, "id", "")));
             messageHashes.add(("trades:" + symbol));
         }
-        List<Object> trades = (List<Object>) (this.watchPublic(topics, messageHashes, this.omit(query, new ArrayList<Object>(Arrays.asList("stock", "source"))), false)).join();
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.watchPublic(topics, messageHashes, this.omit(query, new ArrayList<Object>(Arrays.asList("stock", "source"))), false)).join();
         Map<String, Object> first = this.safeDict(trades, 0, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
@@ -1607,7 +1607,7 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
         {
             topics.add("account.rfqUpdate");
         }
-        List<Object> orders = (List<Object>) (this.watchPrivate(topics, new ArrayList<Object>(Arrays.asList(messageHash)), this.omit(query, "stock"), false)).join();
+        io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) (this.watchPrivate(topics, new ArrayList<Object>(Arrays.asList(messageHash)), this.omit(query, "stock"), false)).join();
         Long limitResolved = limit;
         if (this.newUpdates)
         {

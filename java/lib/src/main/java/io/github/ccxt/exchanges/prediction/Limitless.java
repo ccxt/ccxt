@@ -605,13 +605,13 @@ public class Limitless extends LimitlessApi
             // languages (Go randomizes map iteration), so map the leg to its canonical index by
             // label rather than by loop position — otherwise Go/Java flag the wrong winner
             String labelLower = outcomeLabel.toLowerCase();
-            Object legIndex = i;
-            if (java.util.Objects.equals(labelLower, "yes"))
-            {
-                legIndex = 0;
-            } else if (java.util.Objects.equals(labelLower, "no"))
+            Object legIndex = 0;
+            if (java.util.Objects.equals(labelLower, "no"))
             {
                 legIndex = 1;
+            } else if (!java.util.Objects.equals(labelLower, "yes"))
+            {
+                legIndex = i;
             }
             Boolean winnerRaw = null;
             Integer settleFractionRaw = null;
@@ -1728,11 +1728,14 @@ public class Limitless extends LimitlessApi
             Map<String, Object> point = this.safeDict(history, i, null);
             Double pointPrice = this.safeNumber(point, "price", null);
             Long rawTs = this.safeInteger(point, "timestamp");
-            Object pointTs = rawTs;
+            Long pointTs = rawTs;
             if (java.util.Objects.equals(rawTs, null))
             {
                 String tsString = this.safeString(point, "timestamp");
-                pointTs = (((!java.util.Objects.equals(tsString, null) && !java.util.Objects.equals(tsString, "")))) ? this.parse8601(tsString) : null;
+                if ((!java.util.Objects.equals(tsString, null)) && (!java.util.Objects.equals(tsString, "")))
+                {
+                    pointTs = this.parse8601(tsString);
+                }
             } else if (((rawTs == null || rawTs < 1000000000000L)))
             {
                 // old responses may return unix seconds

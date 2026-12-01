@@ -691,7 +691,11 @@ public class Bittrade extends BittradeApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<String> symbolsResolved = (((java.util.Objects.equals(symbols, null)))) ? this.symbols : symbols;
+        List<String> symbolsResolved = symbols;
+        if (java.util.Objects.equals(symbolsResolved, null))
+        {
+            symbolsResolved = this.symbols;
+        }
         if (java.util.Objects.equals(symbolsResolved, null))
         {
             throw new ExchangeError((this.id + " markets not loaded")) ;

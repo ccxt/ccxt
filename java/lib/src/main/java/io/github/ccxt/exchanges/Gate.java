@@ -6099,6 +6099,7 @@ public class Gate extends GateApi
                 }
             }
         }
+        Boolean priceIsUndefined = (java.util.Objects.equals(price, null));
         Object priceResolved = price;
         Boolean zeroPrice = Boolean.TRUE.equals(isMarketOrder) && (java.util.Objects.equals(contract, true));
         if (Boolean.TRUE.equals(zeroPrice))
@@ -6188,7 +6189,7 @@ public class Gate extends GateApi
                         quoteAmount = this.costToPrecision(symbol, cost);
                     } else if (Boolean.TRUE.equals(createMarketBuyOrderRequiresPrice))
                     {
-                        if (java.util.Objects.equals(priceResolved, null))
+                        if (Boolean.TRUE.equals(priceIsUndefined))
                         {
                             throw new InvalidOrder((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument")) ;
                         } else

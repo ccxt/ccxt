@@ -1210,7 +1210,9 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
             put( "op", "unsubscribe" );
             put( "args", topics );
         }};
-        String url = this.safeString((marketType == null ? null : ((Map<String, Object>)((Map<String, Object>)this.urls.get("api")).get("ws")).get(marketType)), "public", "");
+        Map<String, Object> wsUrls = this.safeDict(this.urls.get("api"), "ws", null);
+        Map<String, Object> typeUrls = this.safeDict(wsUrls, "swap", null);
+        String url = this.safeString(typeUrls, "public", "");
         return (this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes, null)).join();
 
     }

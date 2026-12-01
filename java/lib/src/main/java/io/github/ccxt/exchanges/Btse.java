@@ -1237,7 +1237,7 @@ public class Btse extends BtseApi
         Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchBalance", null, parameters, "spot");
         String marketType = marketTypeparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
-        List<Object> response = null;
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
         if (java.util.Objects.equals(marketType, "spot"))
         {
             Map<String, Object> walletResponse = (this.privateGetPublicApiWalletV1UserAssets(paramsMarketType)).join();

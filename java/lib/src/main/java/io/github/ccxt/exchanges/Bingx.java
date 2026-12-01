@@ -7775,7 +7775,6 @@ public class Bingx extends BingxApi
         Map<String,Object> sortedParams = this.keysort(parameters);
         List<String> rawKeys = new ArrayList<String>(sortedParams.keySet());
         Integer rawKeysLength = rawKeys.size();
-        String adjustedValue = null;
         String result = "";
         for (var i = 0; (rawKeysLength != null && i < rawKeysLength); i++)
         {
@@ -7807,8 +7806,6 @@ public class Bingx extends BingxApi
                         arrStr = ("" + piece);
                     }
                 }
-                adjustedValue = (("[" + arrStr) + "]");
-                value = adjustedValue;
                 pair = (("[" + arrStr) + "]");
             }
             if ((i == 0))

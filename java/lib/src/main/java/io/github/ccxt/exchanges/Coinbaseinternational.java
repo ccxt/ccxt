@@ -1920,10 +1920,10 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         // }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> summaries = this.safeList(result, "summaries", null);
         if (!this.isNativeDeribitCredentials())
         {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            List<Object> summaries = this.safeList(result, "summaries", null);
             if (!java.util.Objects.equals(summaries, null))
             {
                 return this.parseBalanceList(summaries, summaries);
@@ -1931,7 +1931,11 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
             // a missing summary row has no currency, so the loop skips it
             return this.parseBalanceList(this.safeDict(result, "summaries", new ArrayList<Object>(Arrays.asList())), new ArrayList<Object>(Arrays.asList(this.safeDict(result, "summaries", new HashMap<String, Object>() {{}}))));
         }
-        return this.parseBalanceList(result, this.safeList(result, "summaries", new ArrayList<Object>(Arrays.asList(result))));
+        if (!java.util.Objects.equals(summaries, null))
+        {
+            return this.parseBalanceList(result, summaries);
+        }
+        return this.parseBalanceList(result, new ArrayList<Object>(Arrays.asList(result)));
 
     }
 

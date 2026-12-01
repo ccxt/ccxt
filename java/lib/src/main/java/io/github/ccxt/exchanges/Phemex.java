@@ -5078,7 +5078,7 @@ public class Phemex extends PhemexApi
 
     }
 
-    public Object parseFundingFeeToPrecision(Object value, Map<String, Object> market, String currencyCode)
+    public Object parseFundingFeeToPrecision(String value, Map<String, Object> market, String currencyCode)
     {
         if (java.util.Objects.equals(value, null) || java.util.Objects.equals(currencyCode, null) || java.util.Objects.equals(market, null))
         {

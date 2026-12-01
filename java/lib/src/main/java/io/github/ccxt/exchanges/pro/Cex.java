@@ -997,7 +997,8 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             {
                 return null;
             }
-            remaining = this.currencyFromPrecision((String) (market.get("base")), remainsPrecision);
+            String remainingBase = this.safeString(market, "base", "");
+            remaining = this.currencyFromPrecision(remainingBase, remainsPrecision);
         }
         String amount = this.safeString(order, "amount");
         if (!Boolean.TRUE.equals(isTransaction))
@@ -1006,7 +1007,8 @@ public class Cex extends io.github.ccxt.exchanges.Cex
             {
                 return null;
             }
-            this.currencyFromPrecision((String) (market.get("base")), amount);
+            String amountBase = this.safeString(market, "base", "");
+            this.currencyFromPrecision(amountBase, amount);
         }
         String baseId = this.safeString(order, "symbol");
         String quoteId = this.safeString(order, "symbol2");

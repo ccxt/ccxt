@@ -1398,7 +1398,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
             String symbolResolved = this.safeString(market, "symbol", "");
             String messageHash = ("uta:trades:" + symbolResolved);
             String channel = "trade";
-            List<Object> trades = (List<Object>) (this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta, null)).join();
+            io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta, null)).join();
             Map<String, Object> first = this.safeDict(trades, 0, null);
             String tradeSymbol = this.safeString(first, "symbol");
             Long limitResolved = limit;
@@ -1461,7 +1461,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
             String marketId = this.safeString(marketIds, i, "");
             subscriptionHashes.add((channelName + marketId));
         }
-        List<Object> trades = (List<Object>) (this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, parameters, null)).join();
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, parameters, null)).join();
         Map<String, Object> first = this.safeDict(trades, 0, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
