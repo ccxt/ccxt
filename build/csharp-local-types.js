@@ -14997,11 +14997,17 @@ function h28c01IsWrapper (method) {
     };
     method.body.forEachChild (visit);
     if (!ok || returns === 0) { return false; }
-    // generic only when one caller is proven (otherwise nothing changes)
+    // a generic method cannot be passed as an uninstantiated method group (e.g. this.spawn (this.watchSwapPublic, ...))
+    let methodGroup = false;
     let proven = false;
     const callers = (n) => {
-        if (proven) { return; }
-        if (n.kind === ts.SyntaxKind.VariableDeclaration && n.initializer?.kind === ts.SyntaxKind.AwaitExpression
+        if (methodGroup) { return; }
+        if (n.kind === ts.SyntaxKind.PropertyAccessExpression && n.expression?.kind === ts.SyntaxKind.ThisKeyword && n.name?.text === name
+                && !(n.parent?.kind === ts.SyntaxKind.CallExpression && n.parent.expression === n)) {
+            methodGroup = true;
+            return;
+        }
+        if (!proven && n.kind === ts.SyntaxKind.VariableDeclaration && n.initializer?.kind === ts.SyntaxKind.AwaitExpression
                 && n.initializer.expression?.kind === ts.SyntaxKind.CallExpression
                 && n.initializer.expression.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
                 && n.initializer.expression.expression.name?.text === name) {
@@ -15012,8 +15018,9 @@ function h28c01IsWrapper (method) {
         n.forEachChild (callers);
     };
     source.forEachChild (callers);
-    h28c01WrapperCache.set (method, proven);
-    return proven;
+    const admitted = !methodGroup && proven;
+    h28c01WrapperCache.set (method, admitted);
+    return admitted;
 }
 // `const r = await this.watch (..); ...; return r;` in a wrapper: the declaration of r when it is a top-level const of the body, unannotated, and read only by return statements; e...
 function h28c01WatchLocal (method, identifier) {
