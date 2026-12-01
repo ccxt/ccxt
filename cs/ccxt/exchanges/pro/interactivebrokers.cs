@@ -869,39 +869,35 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
             Int64? candleTimestamp = (this.parseToInt(((double?)timestamp / duration)) * duration);
             int length = (stored?.Count ?? 0);
-            object candle = null;
             if (length > 0)
             {
-                object lastCandle = (stored != null && (length - 1) < stored.Count ? stored[(length - 1)] : null);
-                Int64? lastTimestamp = this.safeInteger(lastCandle, 0, 0);
-                if ((lastTimestamp == candleTimestamp))
-                {
-                    candle = lastCandle;
-                } else if ((lastTimestamp != null && (candleTimestamp == null || lastTimestamp > candleTimestamp)))
+                object candle = (stored != null && (length - 1) < stored.Count ? stored[(length - 1)] : null);
+                Int64? lastTimestamp = this.safeInteger(candle, 0, 0);
+                if ((lastTimestamp != null && (candleTimestamp == null || lastTimestamp > candleTimestamp)))
                 {
                     continue;
                 }
-            }
-            if ((candle == null))
-            {
-                stored.append(new List<object>() {candleTimestamp, price, price, price, price, size});
-            } else
-            {
-                double? high = price;
-                double? prevHigh = this.safeNumber(candle, 2);
-                if (((prevHigh != null)) && ((price != null)) && (prevHigh.Value > price.Value))
+                if ((lastTimestamp == candleTimestamp))
                 {
-                    high = prevHigh;
+                    double? high = price;
+                    double? prevHigh = this.safeNumber(candle, 2);
+                    if (((prevHigh != null)) && ((price != null)) && (prevHigh.Value > price.Value))
+                    {
+                        high = prevHigh;
+                    }
+                    double? low = price;
+                    double? prevLow = this.safeNumber(candle, 3);
+                    if (((prevLow != null)) && ((price != null)) && (price.Value > prevLow.Value))
+                    {
+                        low = prevLow;
+                    }
+                    object volume = this.sum(this.safeNumber(candle, 5), size);
+                    stored.append(new List<object>() {candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume});
+                    client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
+                    continue;
                 }
-                double? low = price;
-                double? prevLow = this.safeNumber(candle, 3);
-                if (((prevLow != null)) && ((price != null)) && (price.Value > prevLow.Value))
-                {
-                    low = prevLow;
-                }
-                object volume = this.sum(this.safeNumber(candle, 5), size);
-                stored.append(new List<object>() {candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume});
             }
+            stored.append(new List<object>() {candleTimestamp, price, price, price, price, size});
             client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
         }
     }

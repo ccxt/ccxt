@@ -125,12 +125,11 @@ public partial class okx : ccxt.okx
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsRequested = symbols;
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbols == null))
         {
-            symbolsRequested = this.symbols;
+            symbolsNormalized = this.marketSymbols(this.symbols);
         }
-        IList<object> symbolsNormalized = this.marketSymbols(symbolsRequested);
         string? url = this.getUrl(channel, access);
         List<object> messageHashes = new List<object>() {};
         List<object> args = new List<object>() {};
@@ -1303,7 +1302,7 @@ public partial class okx : ccxt.okx
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr54617 && ((hxArr54617 is IList<object>) || (hxArr54617 is not null && hxArr54617.GetType().IsGenericType && hxArr54617.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr54579 && ((hxArr54579 is IList<object>) || (hxArr54579 is not null && hxArr54579.GetType().IsGenericType && hxArr54579.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")) ;
         }
@@ -1358,7 +1357,7 @@ public partial class okx : ccxt.okx
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr57093 && ((hxArr57093 is IList<object>) || (hxArr57093 is not null && hxArr57093.GetType().IsGenericType && hxArr57093.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr57055 && ((hxArr57055 is IList<object>) || (hxArr57055 is not null && hxArr57055.GetType().IsGenericType && hxArr57055.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")) ;
         }
@@ -2196,7 +2195,7 @@ public partial class okx : ccxt.okx
             { "instType", "ANY" },
         };
         string channel = "positions";
-        object newPositions = null;
+        object newPositions = new List<object>() {};
         if ((symbolsNormalized == null))
         {
             Dictionary<string, object> arg = new Dictionary<string, object>() {
@@ -2216,10 +2215,6 @@ public partial class okx : ccxt.okx
         }
         if (this.newUpdates)
         {
-            if ((newPositions == null))
-            {
-                return ccxt.BaseExchange.ToPositionList(new List<object>() {});
-            }
             return ccxt.BaseExchange.ToPositionList(newPositions);
         }
         return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true));

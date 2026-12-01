@@ -1192,7 +1192,11 @@ public partial class polymarket : PredictionExchange
             List<object> response = await this.gammaPublicGetMarkets(new Dictionary<string, object>() {
                 { "clob_token_ids", outcomeSymbol },
             });
-            List<object> rawMarkets = ((response != null)) ? response : new List<object>() {};
+            List<object> rawMarkets = new List<object>() {};
+            if ((response != null))
+            {
+                rawMarkets = response;
+            }
             int rawMarketsLength = (rawMarkets?.Count ?? 0);
             if (rawMarketsLength > 0)
             {
@@ -3365,7 +3369,7 @@ public partial class polymarket : PredictionExchange
             List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr151677 && ((hxArr151677 is IList<object>) || (hxArr151677 is not null && hxArr151677.GetType().IsGenericType && hxArr151677.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr151738 && ((hxArr151738 is IList<object>) || (hxArr151738 is not null && hxArr151738.GetType().IsGenericType && hxArr151738.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }

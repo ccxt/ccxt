@@ -2527,7 +2527,7 @@ public partial class gate : Exchange
         List<string> underlyings = await this.FetchOptionUnderlyings();
         for (int i = 0; i < (underlyings?.Count ?? 0); i++)
         {
-            string? underlying = ((string)(underlyings != null && i < underlyings.Count ? underlyings[i] : null));
+            string? underlying = this.safeString(underlyings, i, "");
             Dictionary<string, object> query = this.extend(new Dictionary<string, object>() {}, parameters);
             query["underlying"] = underlying;
             List<object> response = await this.publicOptionsGetContracts(query);
@@ -7654,7 +7654,7 @@ public partial class gate : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -8303,13 +8303,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339003))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339025))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < hxLen339003.Count; i++)
+        for (int i = 0; i < hxLen339025.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");

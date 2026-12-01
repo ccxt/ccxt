@@ -13072,7 +13072,7 @@ public partial class binance : Exchange
         {
             request["network"] = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
         }
-        request["amount"] = this.currencyToPrecision(((string)(currency.ContainsKey("code") ? currency["code"] : null)), amount, networkCode);
+        request["amount"] = this.currencyToPrecision(this.safeString(currency, "code"), amount, networkCode);
         Dictionary<string, object> response = await this.sapiPostCapitalWithdrawApply(this.extend(request, paramsNetworkCode));
         //     { id: '9a67628b16ba4988ae20d329333f16bc' }
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response, currency));
@@ -15096,7 +15096,7 @@ public partial class binance : Exchange
      * @param {boolean} [params.portfolioMargin] set to true if you would like to set the leverage for a trading pair in a portfolio margin account
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -15162,7 +15162,7 @@ public partial class binance : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -16258,10 +16258,10 @@ public partial class binance : Exchange
         {
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
-        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752546))
+        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752564))
         {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            int arrayLength = hxLen752546.Count;
+            int arrayLength = hxLen752564.Count;
             if ((arrayLength == 1))
             {
                 IDictionary<string, object> element = this.safeDict(responseParsed, 0);

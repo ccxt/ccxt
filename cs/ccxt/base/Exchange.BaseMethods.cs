@@ -1398,7 +1398,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " createDepositAddress() is not supported yet")) ;
     }
 
-    public async virtual Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         throw new NotSupported ((this.id + " setLeverage() is not supported yet")) ;
@@ -1466,7 +1466,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " fetchMarginAdjustmentHistory() is not supported yet")) ;
     }
 
-    public async virtual Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         throw new NotSupported ((this.id + " setMarginMode() is not supported yet")) ;
@@ -2129,23 +2129,23 @@ public partial class BaseExchange
             // set undefined swap/future/etc
             if ((this.safeBool(result, "spot", false) == true))
             {
-                if (((result != null && result.ContainsKey("contract") ? result["contract"] : null) == null))
+                if ((this.safeBool(result, "contract") == null))
                 {
                     result["contract"] = false;
                 }
-                if (((result != null && result.ContainsKey("swap") ? result["swap"] : null) == null))
+                if ((this.safeBool(result, "swap") == null))
                 {
                     result["swap"] = false;
                 }
-                if (((result != null && result.ContainsKey("future") ? result["future"] : null) == null))
+                if ((this.safeBool(result, "future") == null))
                 {
                     result["future"] = false;
                 }
-                if (((result != null && result.ContainsKey("option") ? result["option"] : null) == null))
+                if ((this.safeBool(result, "option") == null))
                 {
                     result["option"] = false;
                 }
-                if (((result != null && result.ContainsKey("index") ? result["index"] : null) == null))
+                if ((this.safeBool(result, "index") == null))
                 {
                     result["index"] = false;
                 }
@@ -2751,9 +2751,9 @@ public partial class BaseExchange
             return ccxt.BaseExchange.ToOrderList(new List<object>() {});
         }
         List<object> results = new List<object>() {};
-        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238530))
+        if ((((orders is IList<object>) || (orders is not null && orders.GetType().IsGenericType && orders.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && orders is System.Collections.IList hxLen238610))
         {
-            for (int i = 0; i < hxLen238530.Count; i++)
+            for (int i = 0; i < hxLen238610.Count; i++)
             {
                 ccxt.Order parsed = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}), market); // don't inline this call
                 Dictionary<string, object> order = this.extend(ccxt.BaseExchange.FromOrder(parsed), parameters);
@@ -2929,49 +2929,41 @@ public partial class BaseExchange
 
     public virtual List<object> parsedFeeAndFees(object container)
     {
+        List<object> parsedFees = new List<object>() {};
         object fee = this.safeDict(container, "fee");
-        List<object> fees = this.safeList(container, "fees");
         bool feeDefined = (fee != null);
-        bool feesDefined = (fees != null);
+        bool feesDefined = (this.safeList(container, "fees") != null);
         // parsing only if at least one of them is defined
-        bool shouldParseFees = (feeDefined || feesDefined);
-        if (shouldParseFees)
+        if (feeDefined || feesDefined)
         {
+            List<object> feeList = new List<object>() {};
             if (feeDefined)
             {
                 fee = this.parseFeeNumeric(fee);
+                feeList.Add(fee);
             }
-            if (!feesDefined)
-            {
-                // just set it directly, no further processing needed.
-                fees = new List<object>() {fee};
-            }
-            // 'fees' were set, so reparse them
-            List<object> reducedFees = fees;
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            List<object> rawFees = this.arrayConcat(this.safeList(container, "fees", feeList), new List<object>() {});
+            List<object> reducedFees = rawFees;
             if (this.reduceFees)
             {
-                reducedFees = this.reduceFeesByCurrency(fees);
-            }
-            if ((reducedFees == null))
-            {
-                reducedFees = new List<object>() {};
+                reducedFees = this.reduceFeesByCurrency(rawFees);
             }
             int reducedLength = (reducedFees?.Count ?? 0);
-            List<object> parsedFees = new List<object>() {};
-            for (int i = 0; i < reducedLength; i++)
+            for (int i = 0; i < (reducedFees?.Count ?? 0); i++)
             {
-                parsedFees.Add(this.parseFeeNumeric((reducedFees != null && i < reducedFees.Count ? reducedFees[i] : null)));
+                parsedFees.Add(this.parseFeeNumeric(reducedFees[i]));
+                if ((reducedLength == 1))
+                {
+                    fee = this.parseFeeNumeric(reducedFees[i]);
+                }
             }
-            fees = parsedFees;
-            if ((reducedLength == 1))
-            {
-                fee = this.parseFeeNumeric((reducedFees != null && 0 < reducedFees.Count ? reducedFees[0] : null));
-            } else if ((reducedLength == 0))
+            if ((reducedLength == 0))
             {
                 fee = null;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if ((fee == null))
         {
             fee = new Dictionary<string, object>() {
@@ -2979,11 +2971,7 @@ public partial class BaseExchange
                 { "currency", null },
             };
         }
-        if ((fees == null))
-        {
-            fees = new List<object>() {};
-        }
-        return new List<object>() {fee, fees};
+        return new List<object> {this.extend(new Dictionary<string, object>() {}, fee), parsedFees};
     }
 
     public virtual object parseFeeNumeric(object fee)
@@ -3770,7 +3758,7 @@ public partial class BaseExchange
             string? alias = ((string)aliasKeys[i]);
             if (((this.safeString(aliases, alias) == unifiedCode)) && (((alias != null) && (networkIdsByCodes?.ContainsKey(alias) == true))))
             {
-                return ((string?)((object)((alias != null && networkIdsByCodes.ContainsKey(alias) ? networkIdsByCodes[alias] : null))));
+                return ((string?)((object)(this.safeString(networkIdsByCodes, alias))));
             }
         }
         // fall back to scanning loaded currencies
@@ -3940,9 +3928,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285103))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285101))
         {
-            for (int i = 0; i < hxLen285103.Count; i++)
+            for (int i = 0; i < hxLen285101.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -6343,7 +6331,7 @@ public partial class BaseExchange
     public virtual string? safeCurrencyCode(object currencyId, IDictionary<string, object> currency = null)
     {
         Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
-        return ((string?)((object)((currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null))));
+        return ((string?)((object)(this.safeString(currencyResolved, "code"))));
     }
 
     public virtual List<T> filterBySymbolSinceLimit<T>(IList<T> array, string? symbol = null, Int64? since = null, Int64? limit = null, bool? tail = null)
@@ -7055,44 +7043,35 @@ public partial class BaseExchange
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
-        bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-        Dictionary<string, object> dictResponse = new Dictionary<string, object>() {};
-        int numEntries = 0;
-        if ((isArray && response is System.Collections.IList hxLen409297))
+        if ((response is System.Collections.IList hxList409198 && ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            int responseLength = hxLen409297.Count;
-            numEntries = responseLength;
-        } else
-        {
-            dictResponse = this.extend(new Dictionary<string, object>() {}, response);
-        }
-        List<object> keys = new List<object>(dictResponse.Keys);
-        if (!isArray)
-        {
-            int keysLength = keys.Count;
-            numEntries = keysLength;
-        }
-        for (int i = 0; i < numEntries; i++)
-        {
-            object dictionary = null;
-            string? currencyId = null;
-            if ((isArray && response is System.Collections.IList hxLen409791))
+            for (int i = 0; i < hxList409198.Count; i++)
             {
-                dictionary = (i < hxLen409791.Count ? hxLen409791[i] : null);
+                object dictionary = hxList409198[i];
+                string? currencyId = null;
                 if ((currencyIdKey != null))
                 {
                     currencyId = this.safeString(dictionary, currencyIdKey);
                 }
-            } else
-            {
-                currencyId = ((string)(keys != null && i < keys.Count ? keys[i] : null));
-                dictionary = (dictResponse != null && currencyId != null && dictResponse.ContainsKey(currencyId) ? dictResponse[currencyId] : null);
+                Dictionary<string, object> currency = this.safeCurrency(currencyId);
+                string? code = this.safeString(currency, "code");
+                if (((codes == null)) || (this.inArray(code, codes)))
+                {
+                    depositWithdrawFees[(string)code] = this.parseDepositWithdrawFee(dictionary, currency);
+                }
             }
+            return depositWithdrawFees;
+        }
+        Dictionary<string, object> dictResponse = this.extend(new Dictionary<string, object>() {}, response);
+        List<object> keys = new List<object>(dictResponse.Keys);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            string? currencyId = ((string)keys[i]);
             Dictionary<string, object> currency = this.safeCurrency(currencyId);
             string? code = this.safeString(currency, "code");
             if (((codes == null)) || (this.inArray(code, codes)))
             {
-                depositWithdrawFees[(string)code] = this.parseDepositWithdrawFee(dictionary, currency);
+                depositWithdrawFees[(string)code] = this.parseDepositWithdrawFee((dictResponse != null && currencyId != null && dictResponse.ContainsKey(currencyId) ? dictResponse[currencyId] : null), currency);
             }
         }
         return depositWithdrawFees;
@@ -8014,7 +7993,7 @@ public partial class BaseExchange
         {
             throw new ExchangeError ((this.id + " parseConversions() could not resolve currency")) ;
         }
-        string? currencyCode = ((string)(currency.ContainsKey("code") ? currency["code"] : null));
+        string? currencyCode = this.safeString(currency, "code");
         List<object> fromConversion = this.filterBy(sorted, "fromCurrency", currencyCode);
         List<object> toConversion = this.filterBy(sorted, "toCurrency", currencyCode);
         List<object> both = this.arrayConcat(fromConversion, toConversion);
@@ -8023,10 +8002,6 @@ public partial class BaseExchange
 
     public virtual Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
     {
-        if ((conversion == null))
-        {
-            throw new NotSupported ((this.id + " parseConversion () is not supported yet")) ;
-        }
         throw new NotSupported ((this.id + " parseConversion () is not supported yet")) ;
     }
 

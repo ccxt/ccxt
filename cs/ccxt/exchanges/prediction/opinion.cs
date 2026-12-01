@@ -1698,15 +1698,16 @@ public partial class opinion : PredictionExchange
         }
         List<object> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedTokenIds = new Dictionary<string, object>() {};
-        // copy to a plain list so the strict null checks see one shape
-        IList<object> outcomesList = ((outcomes == null)) ? new List<object>() {} : outcomes;
-        for (int i = 0; i < (outcomesList?.Count ?? 0); i++)
+        if ((outcomes != null))
         {
-            IDictionary<string, object> outcomeObj = this.outcome(outcomesList[i]);
-            string? tokenId = this.safeString(outcomeObj, "outcomeId");
-            if ((tokenId != null))
+            for (int i = 0; i < (outcomes?.Count ?? 0); i++)
             {
-                wantedTokenIds[(string)tokenId] = true;
+                IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
+                string? tokenId = this.safeString(outcomeObj, "outcomeId");
+                if ((tokenId != null))
+                {
+                    wantedTokenIds[(string)tokenId] = true;
+                }
             }
         }
         List<object> filtered = new List<object>() {};
@@ -2265,9 +2266,9 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
         Int64? marketId = this.safeInteger(info, "marketId");
         string messageHash = "orders";
-        object orders = await this.subscribeOpinionChannel<object>(messageHash, "trade.order.update", marketId);
+        ccxt.pro.ArrayCache orders = await this.subscribeOpinionChannel<ccxt.pro.ArrayCache>(messageHash, "trade.order.update", marketId);
         string? sym = this.safeString(outcomeObj, "outcome");
-        return ccxt.BaseExchange.ToOrderList(this.filterByValueSinceLimit(this.toArray(orders), "outcome", sym, since, limit, "timestamp", true));
+        return ccxt.BaseExchange.ToOrderList(this.filterByValueSinceLimit(orders, "outcome", sym, since, limit, "timestamp", true));
     }
 
     /**
@@ -2399,9 +2400,9 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
         Int64? marketId = this.safeInteger(info, "marketId");
         string messageHash = "myTrades";
-        object trades = await this.subscribeOpinionChannel<object>(messageHash, "trade.record.new", marketId);
+        ccxt.pro.ArrayCache trades = await this.subscribeOpinionChannel<ccxt.pro.ArrayCache>(messageHash, "trade.record.new", marketId);
         string? sym = this.safeString(outcomeObj, "outcome");
-        return ccxt.BaseExchange.ToTradeList(this.filterByValueSinceLimit(this.toArray(trades), "outcome", sym, since, limit, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true));
     }
 
     public virtual void handleMyTrade(WebSocketClient client, Dictionary<string, object> message)

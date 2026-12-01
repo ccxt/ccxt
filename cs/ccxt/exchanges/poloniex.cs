@@ -2441,8 +2441,8 @@ public partial class poloniex : Exchange
             {
                 throw new BadRequest ((this.id + " createOrders() requires all orders to be of the same market type, either spot or swap")) ;
             }
-            string? type = ((string)(rawOrder != null && rawOrder.ContainsKey("type") ? rawOrder["type"] : null));
-            string? side = ((string)(rawOrder != null && rawOrder.ContainsKey("side") ? rawOrder["side"] : null));
+            string? type = this.safeString(rawOrder, "type", "");
+            string? side = this.safeString(rawOrder, "side", "");
             double? amount = this.safeNumber(rawOrder, "amount");
             double? price = this.safeNumber(rawOrder, "price");
             IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
@@ -3047,9 +3047,9 @@ public partial class poloniex : Exchange
             { "datetime", null },
         };
         // for spot
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen126989))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen127011))
         {
-            for (int i = 0; i < hxLen126989.Count; i++)
+            for (int i = 0; i < hxLen127011.Count; i++)
             {
                 IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
                 List<object> balances = this.safeList(account, "balances", new List<object>() {});
@@ -4169,7 +4169,7 @@ public partial class poloniex : Exchange
      * @param {string} [params.marginMode] 'cross' or 'isolated'
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))

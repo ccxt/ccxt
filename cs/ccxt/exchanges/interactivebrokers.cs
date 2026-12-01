@@ -3248,29 +3248,33 @@ public partial class interactivebrokers : Exchange
 
     public virtual bool ibkrSnapshotReady(IList<object> response, IList<object> fieldIds)
     {
-        int numItems = response?.Count ?? 0;
-        if ((numItems == 0))
-        {
-            return false;
-        }
         int numFields = (fieldIds?.Count ?? 0);
-        for (int i = 0; i < numItems; i++)
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen145884))
         {
-            bool found = false;
-            for (int j = 0; j < numFields; j++)
-            {
-                if ((this.safeString((response != null && i < response.Count ? response[i] : null), (fieldIds != null && j < fieldIds.Count ? fieldIds[j] : null)) != null))
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found)
+            int numItems = hxLen145884.Count;
+            if ((numItems == 0))
             {
                 return false;
             }
+            for (int i = 0; i < numItems; i++)
+            {
+                bool found = false;
+                for (int j = 0; j < numFields; j++)
+                {
+                    if ((this.safeString((response != null && i < response.Count ? response[i] : null), (fieldIds != null && j < fieldIds.Count ? fieldIds[j] : null)) != null))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
+        return false;
     }
 
     /**

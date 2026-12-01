@@ -2333,10 +2333,10 @@ public partial class htx : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsValue = symbols;
+        IList<object> symbolsValue = this.marketSymbols(symbols);
         if ((symbols == null))
         {
-            symbolsValue = this.symbols;
+            symbolsValue = this.marketSymbols(this.symbols);
         }
         if ((symbolsValue == null))
         {
@@ -2962,7 +2962,7 @@ public partial class htx : Exchange
         string? askVolume = null;
         if ((ticker != null && ticker.ContainsKey("bid")))
         {
-            if (((ticker["bid"]) is var hxArr120239 && ((hxArr120239 is IList<object>) || (hxArr120239 is not null && hxArr120239.GetType().IsGenericType && hxArr120239.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if (((ticker["bid"]) is var hxArr120281 && ((hxArr120281 is IList<object>) || (hxArr120281 is not null && hxArr120281.GetType().IsGenericType && hxArr120281.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 bid = this.safeString(ticker["bid"], 0);
                 bidVolume = this.safeString(ticker["bid"], 1);
@@ -2974,7 +2974,7 @@ public partial class htx : Exchange
         }
         if ((ticker != null && ticker.ContainsKey("ask")))
         {
-            if (((ticker["ask"]) is var hxArr120606 && ((hxArr120606 is IList<object>) || (hxArr120606 is not null && hxArr120606.GetType().IsGenericType && hxArr120606.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if (((ticker["ask"]) is var hxArr120648 && ((hxArr120648 is IList<object>) || (hxArr120648 is not null && hxArr120648.GetType().IsGenericType && hxArr120648.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 ask = this.safeString(ticker["ask"], 0);
                 askVolume = this.safeString(ticker["ask"], 1);
@@ -9383,7 +9383,7 @@ public partial class htx : Exchange
      * @param {string} [params.position_side] linear swap supports 'long', 'short' and 'both', 'both' is the default
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))

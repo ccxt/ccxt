@@ -575,7 +575,7 @@ public partial class PredictionExchange : BaseExchange
             return ((string?)((object)(this.safeString(outcomeObj, "outcome"))));
         }
         IDictionary<string, object> outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol);
-        return ((string?)((object)((outcomeObjValue != null && outcomeObjValue.ContainsKey("outcome") ? outcomeObjValue["outcome"] : null))));
+        return ((string?)((object)(this.safeString(outcomeObjValue, "outcome"))));
     }
 
     public virtual string? shortenSlug(object slug)

@@ -1508,8 +1508,11 @@ public partial class kraken : ccxt.kraken
                 IDictionary<string, object> trade = this.safeDict(allTrades, i, new Dictionary<string, object>() {});
                 ccxt.Trade parsed = this.parseWsTrade(trade);
                 stored.append(ccxt.BaseExchange.FromTrade(parsed));
-                string symbol = parsed.symbol;
-                symbols[(string)symbol] = true;
+                string? symbol = parsed.symbol;
+                if ((symbol != null))
+                {
+                    symbols[(string)symbol] = true;
+                }
             }
             string name = "myTrades";
             client.resolve(this.myTrades, name);

@@ -362,10 +362,10 @@ public partial class coinbase : ccxt.coinbase
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = symbols;
+        IList<object> symbolsResolved = this.marketSymbols(symbols);
         if ((symbols == null))
         {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols(this.symbols);
         }
         string name = "ticker_batch";
         object ticker = await this.subscribeMultiple<object>(name, false, symbolsResolved, parameters);

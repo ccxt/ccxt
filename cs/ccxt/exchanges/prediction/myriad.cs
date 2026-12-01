@@ -1022,7 +1022,7 @@ public partial class myriad : PredictionExchange
         {
             parsed["price"] = price;
         }
-        if (((this.safeNumber(parsed, "amount") == null)) && ((amount != null)))
+        if ((this.safeNumber(parsed, "amount") == null))
         {
             parsed["amount"] = amount;
         }
@@ -3128,8 +3128,7 @@ public partial class myriad : PredictionExchange
             IDictionary<string, object> chartsDict = this.safeDict(selectedOutcome, "price_charts", new Dictionary<string, object>() {});
             chart = this.safeDict(chartsDict, bucketKey);
         }
-        List<object> pointsList = this.safeList(chart, "prices", this.safeList(chart, "data", ((object)chart)));
-        IList<object> points = ((pointsList != null)) ? pointsList : new List<object>() {};
+        IList<object> points = this.safeList(chart, "prices", this.safeList(chart, "data", new List<object>() {}));
         int pointsLength = (points?.Count ?? 0);
         if ((pointsLength == 0))
         {
@@ -3399,10 +3398,10 @@ public partial class myriad : PredictionExchange
         if (queriesLength > 0)
         {
             // some markets are only discoverable through the questions search endpoint
-            var hxauTask154940_0 = this.FetchRawMarketsBySearch(queries, rest);
-            var hxauTask154940_1 = this.FetchRawQuestionsBySearch(queries, rest);
-            await Task.WhenAll(hxauTask154940_0, hxauTask154940_1);
-            List<object> responses = new List<object> { hxauTask154940_0.Result, hxauTask154940_1.Result };
+            var hxauTask154829_0 = this.FetchRawMarketsBySearch(queries, rest);
+            var hxauTask154829_1 = this.FetchRawQuestionsBySearch(queries, rest);
+            await Task.WhenAll(hxauTask154829_0, hxauTask154829_1);
+            List<object> responses = new List<object> { hxauTask154829_0.Result, hxauTask154829_1.Result };
             rawMarkets = this.safeList(responses, 0, new List<object>() {});
             rawQuestions = this.safeList(responses, 1, new List<object>() {});
         } else if ((eventId != null))
@@ -3423,10 +3422,10 @@ public partial class myriad : PredictionExchange
             if ((requestedTagsLength == 0))
             {
                 // unscoped mode: fetch bounded open lists from both sources and merge
-                var hxauTask155918_0 = this.FetchRawMarketsList(rest);
-                var hxauTask155918_1 = this.FetchRawQuestionsList(rest);
-                await Task.WhenAll(hxauTask155918_0, hxauTask155918_1);
-                List<object> listResponses = new List<object> { hxauTask155918_0.Result, hxauTask155918_1.Result };
+                var hxauTask155807_0 = this.FetchRawMarketsList(rest);
+                var hxauTask155807_1 = this.FetchRawQuestionsList(rest);
+                await Task.WhenAll(hxauTask155807_0, hxauTask155807_1);
+                List<object> listResponses = new List<object> { hxauTask155807_0.Result, hxauTask155807_1.Result };
                 rawMarkets = this.safeList(listResponses, 0, new List<object>() {});
                 rawQuestions = this.safeList(listResponses, 1, new List<object>() {});
             } else
@@ -3440,10 +3439,10 @@ public partial class myriad : PredictionExchange
                 }
                 // run both searches in parallel; some events are only discoverable from questions,
                 // while market search is still the primary source for market-level data
-                var hxauTask156731_0 = this.FetchRawMarketsBySearch(tagQueries, rest);
-                var hxauTask156731_1 = this.FetchRawQuestionsBySearch(tagQueries, rest);
-                await Task.WhenAll(hxauTask156731_0, hxauTask156731_1);
-                List<object> responses = new List<object> { hxauTask156731_0.Result, hxauTask156731_1.Result };
+                var hxauTask156620_0 = this.FetchRawMarketsBySearch(tagQueries, rest);
+                var hxauTask156620_1 = this.FetchRawQuestionsBySearch(tagQueries, rest);
+                await Task.WhenAll(hxauTask156620_0, hxauTask156620_1);
+                List<object> responses = new List<object> { hxauTask156620_0.Result, hxauTask156620_1.Result };
                 rawMarkets = this.safeList(responses, 0, new List<object>() {});
                 rawQuestions = this.safeList(responses, 1, new List<object>() {});
             }

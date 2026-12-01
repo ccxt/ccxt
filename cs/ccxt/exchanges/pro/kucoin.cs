@@ -2031,7 +2031,6 @@ public partial class kucoin : ccxt.kucoin
         orderbook["timestamp"] = timestamp;
         orderbook["datetime"] = this.iso8601(timestamp);
         string? change = this.safeString(delta, "change");
-        IDictionary<string, object> changes = this.safeDict(delta, "changes", delta);
         ccxt.pro.IBids storedBids = orderbook?.bids;
         ccxt.pro.IAsks storedAsks = orderbook?.asks;
         if ((change != null))
@@ -2054,16 +2053,10 @@ public partial class kucoin : ccxt.kucoin
             {
                 (storedAsks as IOrderBookSide).storeArray(value);
             }
-        } else if ((changes != null))
-        {
-            List<object> bids = this.safeList(changes, "bids", new List<object>() {});
-            List<object> asks = this.safeList(changes, "asks", new List<object>() {});
-            this.handleBidAsks(storedBids, bids);
-            this.handleBidAsks(storedAsks, asks);
         } else
         {
-            List<object> bids = this.safeList2(delta, "bids", "b", new List<object>() {});
-            List<object> asks = this.safeList2(delta, "asks", "a", new List<object>() {});
+            List<object> bids = this.safeList(this.safeDict(delta, "changes", delta), "bids", new List<object>() {});
+            List<object> asks = this.safeList(this.safeDict(delta, "changes", delta), "asks", new List<object>() {});
             this.handleBidAsks(storedBids, bids);
             this.handleBidAsks(storedAsks, asks);
         }

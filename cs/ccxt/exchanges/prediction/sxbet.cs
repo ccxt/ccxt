@@ -383,7 +383,7 @@ public partial class sxbet : PredictionExchange
         List<object> outcomes = new List<object>() {};
         for (int oi = 0; oi < (outcomeLabels?.Count ?? 0); oi++)
         {
-            string? label = ((string)outcomeLabels[oi]);
+            string? label = this.safeString(outcomeLabels, oi);
             string? outcomeHandle = this.slugToOutcomeSymbol(eventSlug, marketSlug, label);
             string outcomeSuffix = "";
             if (oi > 0)
@@ -629,8 +629,8 @@ public partial class sxbet : PredictionExchange
             }
             for (int fi = 0; fi < (fields?.Count ?? 0); fi++)
             {
-                string? field = ((string)fields[fi]);
-                if ((field == null))
+                string? field = this.safeString(fields, fi, "");
+                if (field == "")
                 {
                     continue;
                 }
@@ -2154,13 +2154,13 @@ public partial class sxbet : PredictionExchange
         {
             throw new ArgumentsRequired ((this.id + " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list")) ;
         }
-        IList<object> outcomesList = ((outcomes == null)) ? new List<object>() {} : outcomes;
-        int outcomesLength = (outcomesList?.Count ?? 0);
+        List<object> outcomesList = new List<object>() {};
+        int outcomesLength = outcomes?.Count ?? 0;
         List<object> hashesOrder = new List<object>() {};
         Dictionary<string, object> seenHashes = new Dictionary<string, object>() {};
         for (int i = 0; i < outcomesLength; i++)
         {
-            string? outcomeItem = this.safeString(outcomesList, i, "");
+            string? outcomeItem = this.safeString(outcomes, i, "");
             await this.loadOutcome(outcomeItem);
             IDictionary<string, object> outcomeObj = this.outcome(outcomeItem);
             string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
@@ -2169,6 +2169,7 @@ public partial class sxbet : PredictionExchange
                 seenHashes[(string)marketHash] = true;
                 hashesOrder.Add(marketHash);
             }
+            outcomesList.Add(outcomeItem);
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market

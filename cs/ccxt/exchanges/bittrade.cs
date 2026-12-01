@@ -650,10 +650,10 @@ public partial class bittrade : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = symbols;
+        IList<object> symbolsResolved = this.marketSymbols(symbols);
         if ((symbolsResolved == null))
         {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols(this.symbols);
         }
         if ((symbolsResolved == null))
         {

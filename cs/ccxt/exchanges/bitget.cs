@@ -5891,11 +5891,10 @@ public partial class bitget : Exchange
             request["productType"] = productType;
             response = await this.publicMixGetV2MixMarketTickers(this.extend(request, paramsUTA));
         }
-        IList<object> symbolsResolved = symbols;
+        List<object> symbolsResolved = new List<object>() {};
         if (isStock && ((symbols == null)))
         {
             // for returning only tokenized stock symbols
-            symbolsResolved = new List<object>() {};
             List<object> allSymbols = this.symbols;
             for (int i = 0; i < (allSymbols?.Count ?? 0); i++)
             {
@@ -6029,7 +6028,11 @@ public partial class bitget : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTickers(this.parseTickers(data, symbolsResolved));
+        if (isStock && ((symbols == null)))
+        {
+            return ccxt.BaseExchange.ToTickers(this.parseTickers(data, symbolsResolved));
+        }
+        return ccxt.BaseExchange.ToTickers(this.parseTickers(data, symbols));
     }
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
@@ -12676,7 +12679,7 @@ public partial class bitget : Exchange
      * @param {boolean} [params.posSide] required for uta isolated margin, long or short
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -12737,7 +12740,7 @@ public partial class bitget : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))

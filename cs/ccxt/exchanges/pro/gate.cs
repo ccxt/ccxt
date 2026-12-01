@@ -1219,13 +1219,13 @@ public partial class gate : ccxt.gate
         for (int i = 0; i < (parsedTrades?.Count ?? 0); i++)
         {
             IDictionary<string, object> trade = ((IDictionary<string, object>)parsedTrades[i]);
-            string? symbol = ((string)(trade != null && trade.ContainsKey("symbol") ? trade["symbol"] : null));
+            string? symbol = this.safeString(trade, "symbol", "");
             ccxt.pro.ArrayCache cachedTrades = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
             if ((cachedTrades == null))
             {
                 Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
                 cachedTrades = new ArrayCache(limit);
-                if ((symbol != null))
+                if (symbol != "")
                 {
                     this.trades[(string)symbol] = cachedTrades;
                 }

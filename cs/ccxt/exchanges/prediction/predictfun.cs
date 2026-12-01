@@ -2278,12 +2278,13 @@ public partial class predictfun : PredictionExchange
     public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        int outcomesLength = 0;
+        IList<object> wantedOutcomes = new List<object>() {};
         if ((outcomes != null))
         {
-            outcomesLength = outcomes?.Count ?? 0;
             await this.loadOutcomes(outcomes);
+            wantedOutcomes = outcomes;
         }
+        int outcomesLength = (wantedOutcomes?.Count ?? 0);
         string? address = this.safeString(parameters, "address");
         Dictionary<string, object> response = null;
         if ((address != null))
@@ -2332,7 +2333,6 @@ public partial class predictfun : PredictionExchange
         List<object> parsed = this.parsePredictionPositions(rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         Dictionary<string, object> wanted = new Dictionary<string, object>() {};
-        IList<object> wantedOutcomes = outcomes;
         for (int i = 0; i < outcomesLength; i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(this.safeString(wantedOutcomes, i));
@@ -3410,13 +3410,13 @@ public partial class predictfun : PredictionExchange
             // without a request once the cache is warm
             await this.loadOutcomes();
         }
-        object orders = await this.watchWalletEvents(messageHash, parameters);
+        ccxt.pro.ArrayCache orders = await this.watchWalletEvents<ccxt.pro.ArrayCache>(messageHash, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(orders, outcomeResolved, limitResolved);
+            limitResolved = orders.getLimit(outcomeResolved, limitResolved);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterByOutcomeSinceLimit(this.toArray(orders), outcomeResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterByOutcomeSinceLimit(orders, outcomeResolved, since, limitResolved, true));
     }
 
     /**
@@ -3450,13 +3450,13 @@ public partial class predictfun : PredictionExchange
             // a synchronous handler, so the cache is warmed here rather than on the first event
             await this.loadOutcomes();
         }
-        object trades = await this.watchWalletEvents(messageHash, parameters);
+        ccxt.pro.ArrayCache trades = await this.watchWalletEvents<ccxt.pro.ArrayCache>(messageHash, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, outcomeResolved, limitResolved);
+            limitResolved = trades.getLimit(outcomeResolved, limitResolved);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterByOutcomeSinceLimit(this.toArray(trades), outcomeResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterByOutcomeSinceLimit(trades, outcomeResolved, since, limitResolved, true));
     }
 
     /**
@@ -3521,7 +3521,7 @@ public partial class predictfun : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} whatever the channel resolves with
      */
-    public async virtual Task<object> watchWalletEvents(string? messageHash, IDictionary<string, object> parameters = null)
+    public async virtual Task<T> watchWalletEvents<T>(string? messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? topic = await this.walletEventsTopic();
@@ -3539,7 +3539,7 @@ public partial class predictfun : PredictionExchange
             { "subscribeHash", "walletEvents" },
             { "messageHashes", this.walletEventMessageHashes(client, messageHash) },
         };
-        return await this.watch(url, messageHash, this.extend(request, parameters), "walletEvents", subscription);
+        return await this.watch<T>(url, messageHash, this.extend(request, parameters), "walletEvents", subscription);
     }
 
     /**

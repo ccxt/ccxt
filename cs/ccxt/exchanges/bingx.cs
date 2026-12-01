@@ -6229,7 +6229,7 @@ public partial class bingx : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -6347,7 +6347,7 @@ public partial class bingx : Exchange
         string? amountString = null;
         if ((((market.ContainsKey("inverse") ? market["inverse"] : null) as bool?) == true))
         {
-            amountString = this.currencyToPrecision(((string)(market.ContainsKey("settle") ? market["settle"] : null)), amount);
+            amountString = this.currencyToPrecision(this.safeString(market, "settle"), amount);
         } else
         {
             amountString = this.amountToPrecision(precisionSymbol, amount);
@@ -6496,7 +6496,7 @@ public partial class bingx : Exchange
      * @param {string} [params.side] hedged: ['long' or 'short']. one way: ['both']
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -6783,10 +6783,10 @@ public partial class bingx : Exchange
         {
             string? key = ((string)(rawKeys != null && i < rawKeys.Count ? rawKeys[i] : null));
             object value = (sortedParams != null && key != null && sortedParams.ContainsKey(key) ? sortedParams[key] : null);
-            if ((((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && value is System.Collections.IList hxLen312633))
+            if ((((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && value is System.Collections.IList hxLen312651))
             {
                 string arrStr = "[";
-                for (int j = 0; j < hxLen312633.Count; j++)
+                for (int j = 0; j < hxLen312651.Count; j++)
                 {
                     string? elementStr = this.safeString(value, j, "");
                     if (j > 0)
@@ -7356,12 +7356,12 @@ public partial class bingx : Exchange
             {
                 pair = flag == true ? "true" : "false";
             }
-            if ((value is System.Collections.IList hxList345824 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList345842 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string? arrStr = null;
-                for (int j = 0; j < hxList345824.Count; j++)
+                for (int j = 0; j < hxList345842.Count; j++)
                 {
-                    object arrayElement = (j < hxList345824.Count ? hxList345824[j] : null);
+                    object arrayElement = (j < hxList345842.Count ? hxList345842[j] : null);
                     bool isString = ((arrayElement is string));
                     string? piece = this.safeString(value, j, "");
                     if (isString)

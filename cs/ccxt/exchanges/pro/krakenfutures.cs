@@ -133,16 +133,15 @@ public partial class krakenfutures : ccxt.krakenfutures
         List<object> marketIds = new List<object>() {};
         string feed = this.safeString(subscribe, "feed", "");
         string messageHashSuffix = "";
-        IList<object> symbolsValue = symbols;
-        for (int i = 0; i < (symbolsValue?.Count ?? 0); i++)
+        for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
-            object symbol = symbolsValue[i];
+            object symbol = (symbols != null && i < symbols.Count ? symbols[i] : null);
             marketIds.Add(this.marketId(symbol));
         }
-        int length = (symbolsValue?.Count ?? 0);
+        int length = symbols?.Count ?? 0;
         if ((length == 1))
         {
-            Dictionary<string, object> market = this.market((symbolsValue != null && 0 < symbolsValue.Count ? symbolsValue[0] : null));
+            Dictionary<string, object> market = this.market((symbols != null && 0 < symbols.Count ? symbols[0] : null));
             string? marketSymbol = this.safeString(market, "symbol", "");
             messageHashSuffix = (":" + marketSymbol);
         }

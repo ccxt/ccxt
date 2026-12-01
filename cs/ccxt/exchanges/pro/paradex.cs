@@ -129,7 +129,7 @@ public partial class paradex : ccxt.paradex
      * @param {string} channel the channel to unsubscribe from
      * @returns {object} the unsubscribe request
      */
-    public virtual Dictionary<string, object> unsubscribeRequest(string channel)
+    public virtual Dictionary<string, object> unsubscribeRequest(object channel)
     {
         return new Dictionary<string, object>() {
             { "jsonrpc", "2.0" },
@@ -189,7 +189,7 @@ public partial class paradex : ccxt.paradex
             {
                 break;
             }
-            string? channel = ((string)(channels != null && (pending != null && 0 < pending.Count ? pending[0] : (Int64?)null) is Int64 channelsKey186_39 && channelsKey186_39 < channels.Count ? channels[(int)channelsKey186_39] : null));
+            string? channel = this.firstUnsubscribedChannel(url, channels);
             Dictionary<string, object> pendingRequest = this.subscribeRequest(channel);
             await this.sendRequest(url, this.deepExtend(pendingRequest, parameters), channel);
         }
@@ -210,13 +210,35 @@ public partial class paradex : ccxt.paradex
         return await this.watchMultiple<T>(url, messageHashes, this.deepExtend(request, parameters), new List<object>() {(channels != null && index != null && index < channels.Count ? channels[(int)index] : null)}, subscription);
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    public virtual string? firstUnsubscribedChannel(object url, IList<object> channels)
+    {
+        var client = this.client(url);
+        for (int i = 0; i < (channels?.Count ?? 0); i++)
+        {
+            if (!((client.subscriptions != null && channels[i] is string inOpKey0 && client.subscriptions.ContainsKey(inOpKey0))))
+            {
+                return ((string?)((object)(channels[i])));
+            }
+        }
+        return "";
+    }
+
     public virtual List<Int64> unsubscribedChannels(object url, IList<object> channels)
     {
         var client = this.client(url);
         List<Int64> result = new List<Int64>() {};
         for (int i = 0; i < (channels?.Count ?? 0); i++)
         {
-            if (!((client.subscriptions != null && channels[i] is string inOpKey0 && client.subscriptions.ContainsKey(inOpKey0))))
+            if (!((client.subscriptions != null && channels[i] is string inOpKey1 && client.subscriptions.ContainsKey(inOpKey1))))
             {
                 result.Add(i);
             }
@@ -270,9 +292,10 @@ public partial class paradex : ccxt.paradex
         parameters ??= new Dictionary<string, object>();
         for (int i = 0; i < (channels?.Count ?? 0); i++)
         {
+            string? channel = ((string)(channels != null && i < channels.Count ? channels[i] : null));
             try
             {
-                await this.unsubscribeChannelAt(url, topic, channels, subMessageHashes, symbols, i, parameters);
+                await this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, i, parameters);
             } catch(Exception e)
             {
                 await this.unsubscribeChannelsFrom(url, topic, channels, subMessageHashes, symbols, (i + 1L), parameters);
@@ -304,9 +327,10 @@ public partial class paradex : ccxt.paradex
         {
             if ((i >= start))
             {
+                string? channel = ((string)channels[i]);
                 try
                 {
-                    await this.unsubscribeChannelAt(url, topic, channels, subMessageHashes, symbols, i, parameters);
+                    await this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, i, parameters);
                 } catch(Exception e)
                 {
                     refused = (refused + 1);
@@ -323,17 +347,16 @@ public partial class paradex : ccxt.paradex
      * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
      * @param {string} url the websocket url
      * @param {string} topic the cache the reply clears, see cleanCache
-     * @param {string[]} channels the channels of the list
+     * @param {string} channel the channel to unsubscribe from
      * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
      * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
      * @param {int} index the index of the channel to unsubscribe from
      * @param {object} [params] extra parameters merged into the unsubscribe request
      * @returns {boolean} true once unsubscribed
      */
-    public async virtual Task<object> unsubscribeChannelAt(object url, string topic, IList<object> channels, IList<object> subMessageHashes, IList<object> symbols, Int64 index, IDictionary<string, object> parameters = null)
+    public async virtual Task<object> unsubscribeChannelAt(object url, string topic, object channel, IList<object> subMessageHashes, IList<object> symbols, Int64 index, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? channel = ((string)(channels != null && index < channels.Count ? channels[(int)index] : null));
         string? symbol = this.safeString(symbols, index);
         List<object> hashes = new List<object>() {(subMessageHashes != null && index < subMessageHashes.Count ? subMessageHashes[(int)index] : null)};
         List<object> channelSymbols = new List<object>() {};
@@ -353,7 +376,7 @@ public partial class paradex : ccxt.paradex
             { "symbols", channelSymbols },
         };
         Dictionary<string, object> request = this.unsubscribeRequest(channel);
-        return await this.sendUnsubscribe(url, ("unsubscribe:" + channel), request, subscription, parameters);
+        return await this.sendUnsubscribe(url, ("unsubscribe:" + (channel)), request, subscription, parameters);
     }
 
     /**

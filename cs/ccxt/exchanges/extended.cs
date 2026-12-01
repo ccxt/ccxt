@@ -2543,7 +2543,7 @@ public partial class extended : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -2673,18 +2673,17 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        IList<object> symbolsList = symbols;
         (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchPositionsHistory", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToPositionList(await this.fetchPaginatedCallCursorSymbols("fetchPositionsHistory", this.FetchPositionsHistory, symbolsList, since, limit, paramsPaginate, "cursor", "cursor", null, 10000));
+            return ccxt.BaseExchange.ToPositionList(await this.fetchPaginatedCallCursorSymbols("fetchPositionsHistory", this.FetchPositionsHistory, symbols, since, limit, paramsPaginate, "cursor", "cursor", null, 10000));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        if ((symbolsList != null))
+        if ((symbols != null))
         {
-            IList<object> marketIds = this.marketIds(symbolsList);
+            IList<object> marketIds = this.marketIds(symbols);
             request["market"] = marketIds;
         }
         Dictionary<string, object> response = await this.v1PrivateGetUserPositionsHistory(this.extend(request, paramsPaginate));
@@ -2730,7 +2729,7 @@ public partial class extended : Exchange
             }
             result.Add(entry);
         }
-        IList<object> positions = this.parsePositions(result, symbolsList);
+        IList<object> positions = this.parsePositions(result, symbols);
         return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(positions, since, limit, "timestamp"));
     }
 

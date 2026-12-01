@@ -2545,20 +2545,19 @@ public partial class binance : ccxt.binance
         (bool?, IDictionary<string, object>) stockparamsStockVariable = this.handleOptionBoolAndParams(paramsMethodName, methodName, "stock", false);
         bool? stock = stockparamsStockVariable.Item1;
         IDictionary<string, object> paramsStock = (stockparamsStockVariable.Item2);
-        IList<object> symbolsNormalized = symbols;
         if ((stock == true))
         {
             if ((symbols == null))
             {
                 throw new ArgumentsRequired ((this.id + " watchTickers() with stock stream requires symbols")) ;
             }
-            symbolsNormalized = this.marketSymbols(symbols, null, false, false, true);
+            IList<object> stockSymbols = this.marketSymbols(symbols, null, false, false, true);
             object stockResult = await this.watchStockMarketStream(new List<object>() {"price"}, new List<object>() {"stock:price"}, paramsStock);
             if (this.newUpdates)
             {
                 return ccxt.BaseExchange.ToTickers(stockResult);
             }
-            return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
+            return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", stockSymbols));
         }
         (string?, IDictionary<string, object>) channelNameparamsNameVariable = this.handleOptionStringAndParams(paramsStock, methodName, "name", "miniTicker");
         string? channelName = channelNameparamsNameVariable.Item1;
@@ -2567,12 +2566,12 @@ public partial class binance : ccxt.binance
         {
             throw new BadRequest ((this.id + " deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead")) ;
         }
-        object newTickers = await this.watchMultiTickerHelper("watchTickers", channelName, symbolsNormalized, paramsName);
+        object newTickers = await this.watchMultiTickerHelper("watchTickers", channelName, symbols, paramsName);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(newTickers);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbols));
     }
 
     /**
@@ -6524,7 +6523,7 @@ public partial class binance : ccxt.binance
                                 if (insertNewFeeCurrency && (this.safeString(orderFee, "currency") == this.safeString(tradeFee, "currency")))
                                 {
                                     object feeCost = this.sum((tradeFee != null && tradeFee.ContainsKey("cost") ? tradeFee["cost"] : null), (orderFee != null && orderFee.ContainsKey("cost") ? orderFee["cost"] : null));
-                                    string? feeCostString = this.currencyToPrecision(((string)(tradeFee != null && tradeFee.ContainsKey("currency") ? tradeFee["currency"] : null)), feeCost);
+                                    string? feeCostString = this.currencyToPrecision(this.safeString(tradeFee, "currency"), feeCost);
                                     if ((feeCostString == null))
                                     {
                                         feeCostString = "0";
@@ -6544,7 +6543,7 @@ public partial class binance : ccxt.binance
                             if ((this.safeString(fee, "currency") == this.safeString(tradeFee, "currency")))
                             {
                                 object feeCost = this.sum((fee != null && fee.ContainsKey("cost") ? fee["cost"] : null), (tradeFee != null && tradeFee.ContainsKey("cost") ? tradeFee["cost"] : null));
-                                string? feeCostString = this.currencyToPrecision(((string)(tradeFee != null && tradeFee.ContainsKey("currency") ? tradeFee["currency"] : null)), feeCost);
+                                string? feeCostString = this.currencyToPrecision(this.safeString(tradeFee, "currency"), feeCost);
                                 if ((feeCostString == null))
                                 {
                                     feeCostString = "0";

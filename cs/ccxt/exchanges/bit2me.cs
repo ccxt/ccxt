@@ -587,8 +587,11 @@ public partial class bit2me : Exchange
             Dictionary<string, object> currency = this.parseCurrency(this.extend(asset, new Dictionary<string, object>() {
                 { "actions", actions },
             }));
-            string? code = ((string)(currency.ContainsKey("code") ? currency["code"] : null));
-            result[(string)code] = currency;
+            string? code = this.safeString(currency, "code");
+            if ((code != null))
+            {
+                result[(string)code] = currency;
+            }
         }
         return ((IDictionary<string, object>)((object)(result)));
     }
