@@ -134,7 +134,7 @@ pub struct CaughtError {
 
 impl CaughtError {
     /// Takes a `catch_unwind` payload (`String` / `&str` panics; anything else
-    /// reads as `"panic"`, as `runtime::panic_to_value` does).
+    /// reads as `"panic"`).
     pub fn from_panic(payload: Box<dyn std::any::Any + Send>) -> Self {
         let raw = payload.downcast_ref::<String>().cloned()
             .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
@@ -198,7 +198,7 @@ mod caught_error_tests {
             assert_eq!(e.message(), want);
             assert_eq!(format!("{}", e), want);
             assert_eq!(Value::from(&e), Value::Str(want.to_string().into()));
-            assert_eq!(Value::from(e), crate::runtime::panic_to_value(Box::new(want.to_string())));
+            assert_eq!(Value::from(e), Value::Str(want.to_string().into()));
         }
     }
 

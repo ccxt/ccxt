@@ -100,19 +100,6 @@ impl KeyDictRead for HashMap<String, Value> {
     fn key_list(&self, key: &str) -> crate::value::List { if let Some(Value::Arr(a)) = self.get(key) { Arc::clone(a) } else { Arc::default() } }
 }
 
-/// Convert a `catch_unwind` panic payload into the `Value::Str` shape
-/// that transpiled `catch (e)` blocks expect. The transpiled code uses
-/// this from the catch arm emitted by `rewriteTryCatchAsync` — kept in
-/// the ccxt crate (rather than the test crate) so exchange files that
-/// catch downstream panics (e.g. pacifica `try { approveBuilderCode }
-/// catch { disable_builder_fee }`) can use it without a test-crate dep.
-pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
-    let msg = payload.downcast_ref::<String>().cloned()
-        .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
-        .unwrap_or_else(|| "panic".to_string());
-    Value::Str(msg.into())
-}
-
 /// Parse a transpiled error payload (`"[Kind] message"`) into a typed
 /// `ExchangeError`. Falls back to the generic `ExchangeError` kind when
 /// the payload doesn't carry a leading `[Kind]` marker.

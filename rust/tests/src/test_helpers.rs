@@ -156,10 +156,10 @@ pub fn exceptionMessage(exc: Value) -> Value {
 
 pub fn getTestName(s: Value) -> Value { s }
 
-/// Converts a `catch_unwind` panic payload into a `Value` — the
-/// Re-export of `ccxt::runtime::panic_to_value` so the test crate's
-/// `use crate::test_helpers::*;` pattern still resolves it.
-pub use ccxt::runtime::panic_to_value;
+/// Converts a `catch_unwind` panic payload into a `Value::Str` for the test crate.
+pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
+    Value::from(ccxt::error::CaughtError::from_panic(payload))
+}
 
 /// `getRootException(e)` — TS unwraps nested `.cause` chains; the Rust
 /// catch binding is already the rendered error, so return it as-is.
