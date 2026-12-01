@@ -557,71 +557,76 @@ public partial class lbank : Exchange
         //
         List<object> currenciesData = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, object> grouped = this.groupBy(currenciesData, "assetCode");
-        List<object> values = new List<object>(grouped.Values);
-        return this.parseCurrencies(values);
-    }
-
-    public override Dictionary<string, object> parseCurrency(object rawCurrency)
-    {
-        string? id = this.safeString(this.safeDict(rawCurrency, 0, new Dictionary<string, object>() {}), "assetCode"); // first member is guaranteed
-        string? code = this.safeCurrencyCode(id);
-        Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        for (int j = 0; j < getArrayLength(rawCurrency); j++)
+        List<object> keys = new List<object>(grouped.Keys);
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> networkEntry = this.safeDict(rawCurrency, j);
-            string? networkId = this.safeString(networkEntry, "chain");
-            if ((networkId == null))
+            string? key = ((string)keys[i]);
+            List<object> chains = ((List<object>)((key != null && grouped.ContainsKey(key) ? grouped[key] : null)));
+            string? id = this.safeString(this.safeDict(chains, 0, new Dictionary<string, object>() {}), "assetCode"); // first member is guaranteed
+            string? code = this.safeCurrencyCode(id);
+            Dictionary<string, object> networks = new Dictionary<string, object>() {};
+            for (int j = 0; j < (chains?.Count ?? 0); j++)
             {
-                networkId = this.safeString(networkEntry, "assetCode"); // use type as fallback if networkId is not present
+                IDictionary<string, object> networkEntry = this.safeDict(chains, j);
+                string? networkId = this.safeString(networkEntry, "chain");
+                if ((networkId == null))
+                {
+                    networkId = this.safeString(networkEntry, "assetCode"); // use type as fallback if networkId is not present
+                }
+                string? networkCode = this.networkIdToCode(networkId, code);
+                if ((networkCode != null))
+                {
+                    networks[(string)networkCode] = new Dictionary<string, object>() {
+                        { "id", networkId },
+                        { "network", networkCode },
+                        { "limits", new Dictionary<string, object>() {
+                            { "withdraw", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(networkEntry, "min") },
+                                { "max", null },
+                            } },
+                            { "deposit", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(networkEntry, "minTransfer") },
+                                { "max", null },
+                            } },
+                        } },
+                        { "active", null },
+                        { "deposit", null },
+                        { "withdraw", this.safeBool(networkEntry, "canWithDraw") },
+                        { "fee", this.safeNumber(networkEntry, "fee") },
+                        { "precision", this.parseNumber(this.parsePrecision(this.safeString(networkEntry, "transferAmtScale"))) },
+                        { "info", networkEntry },
+                    };
+                }
             }
-            string? networkCode = this.networkIdToCode(networkId, code);
-            if ((networkCode != null))
+            if ((code != null))
             {
-                networks[(string)networkCode] = new Dictionary<string, object>() {
-                    { "id", networkId },
-                    { "network", networkCode },
+                result[(string)code] = this.safeCurrencyStructure(new Dictionary<string, object>() {
+                    { "id", id },
+                    { "code", code },
+                    { "precision", null },
+                    { "type", null },
+                    { "name", null },
+                    { "active", null },
+                    { "deposit", null },
+                    { "withdraw", null },
+                    { "fee", null },
                     { "limits", new Dictionary<string, object>() {
                         { "withdraw", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(networkEntry, "min") },
+                            { "min", null },
                             { "max", null },
                         } },
                         { "deposit", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(networkEntry, "minTransfer") },
+                            { "min", null },
                             { "max", null },
                         } },
                     } },
-                    { "active", null },
-                    { "deposit", null },
-                    { "withdraw", this.safeBool(networkEntry, "canWithDraw") },
-                    { "fee", this.safeNumber(networkEntry, "fee") },
-                    { "precision", this.parseNumber(this.parsePrecision(this.safeString(networkEntry, "transferAmtScale"))) },
-                    { "info", networkEntry },
-                };
+                    { "networks", networks },
+                    { "info", chains },
+                });
             }
         }
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "id", id },
-            { "code", code },
-            { "precision", null },
-            { "type", null },
-            { "name", null },
-            { "active", null },
-            { "deposit", null },
-            { "withdraw", null },
-            { "fee", null },
-            { "limits", new Dictionary<string, object>() {
-                { "withdraw", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "deposit", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "networks", networks },
-            { "info", rawCurrency },
-        });
+        return ((IDictionary<string, object>)((object)(result)));
     }
 
     /**

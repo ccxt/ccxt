@@ -590,9 +590,10 @@ public partial class hyperliquid : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchHip3Markets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object fetchDexes = await this.publicPostInfo(new Dictionary<string, object>() {
+        object fetchDexesResponse = await this.publicPostInfo(new Dictionary<string, object>() {
             { "type", "perpDexs" },
         });
+        List<object> fetchDexes = this.infoList(fetchDexesResponse);
         //
         //     [
         //         null,
@@ -612,7 +613,7 @@ public partial class hyperliquid : Exchange
         //     ]
         //
         Dictionary<string, object> perpDexesOffset = new Dictionary<string, object>() {};
-        int dexesCount = getArrayLength(fetchDexes);
+        int dexesCount = (fetchDexes?.Count ?? 0);
         for (int i = 1; i < dexesCount; i++)
         {
             // builder-deployed perp dexs start at 110000
@@ -635,7 +636,7 @@ public partial class hyperliquid : Exchange
             }
         } else
         {
-            int fetchDexesLength = getArrayLength(fetchDexes);
+            int fetchDexesLength = (fetchDexes?.Count ?? 0);
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
             // python transpiler collapses every for-loop bound to an exclusive

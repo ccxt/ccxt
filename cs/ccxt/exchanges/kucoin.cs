@@ -13086,7 +13086,7 @@ public partial class kucoin : Exchange
         return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         /**
          * @ignore
@@ -13120,7 +13120,7 @@ public partial class kucoin : Exchange
         //
         IDictionary<string, object> marketCursor = market;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < getArrayLength(info); i++)
+        for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i, new Dictionary<string, object>() {});
             string? marketId = this.safeString(tier, "symbol");

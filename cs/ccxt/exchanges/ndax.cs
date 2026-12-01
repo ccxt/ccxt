@@ -890,7 +890,7 @@ public partial class ndax : Exchange
         });
     }
 
-    public override ccxt.OrderBook parseOrderBook(object orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
+    public override ccxt.OrderBook parseOrderBook(IList<object> orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
     {
         bidsKey ??= "bids";
         asksKey ??= "asks";
@@ -909,7 +909,7 @@ public partial class ndax : Exchange
         };
         List<object> bids = new List<object>() {};
         List<object> asks = new List<object>() {};
-        for (int i = 0; i < getArrayLength(orderbook); i++)
+        for (int i = 0; i < (orderbook?.Count ?? 0); i++)
         {
             List<object> level = this.safeList(orderbook, i);
             Int64? newTimestamp = this.safeInteger(level, 2);
@@ -2568,8 +2568,8 @@ public partial class ndax : Exchange
         //     }
         //
         string? depositInfoString = this.safeString(depositAddress, "DepositInfo", "[]");
-        object depositInfo = JsonHelper.Deserialize(depositInfoString);
-        int depositInfoLength = getArrayLength(depositInfo);
+        List<object> depositInfo = ((List<object>)JsonHelper.Deserialize(depositInfoString));
+        int depositInfoLength = (depositInfo?.Count ?? 0);
         string? lastString = this.safeString(depositInfo, (depositInfoLength - 1), "");
         List<object> parts = lastString.Split(new [] {"?memo="}, StringSplitOptions.None).ToList<object>();
         string? address = this.safeString(parts, 0);

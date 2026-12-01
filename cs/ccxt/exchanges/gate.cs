@@ -4183,45 +4183,45 @@ public partial class gate : Exchange
             Dictionary<string, object> market = this.market(symbol);
             request["currency_pair"] = (market.ContainsKey("id") ? market["id"] : null);
         }
-        object response = null;
+        bool isolated = (marginMode == "margin") && (type == "spot");
+        Dictionary<string, object> infoBox = new Dictionary<string, object>() {};
+        List<object> data = new List<object>() {};
         if ((isUnifiedAccount == true))
         {
-            response = await this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount));
+            infoBox["dict"] = await this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount));
         } else if ((type == "spot"))
         {
             if ((marginMode == "spot"))
             {
-                response = await this.privateSpotGetAccounts(this.extend(request, requestQuery));
+                data = await this.privateSpotGetAccounts(this.extend(request, requestQuery));
             } else if ((marginMode == "margin"))
             {
-                response = await this.privateMarginGetAccounts(this.extend(request, requestQuery));
+                data = await this.privateMarginGetAccounts(this.extend(request, requestQuery));
             } else if ((marginMode == "cross_margin"))
             {
-                response = await this.privateMarginGetCrossAccounts(this.extend(request, requestQuery));
+                infoBox["dict"] = await this.privateMarginGetCrossAccounts(this.extend(request, requestQuery));
             } else
             {
                 throw new NotSupported ((this.id + " fetchBalance() not support this marginMode")) ;
             }
         } else if ((type == "funding"))
         {
-            response = await this.privateMarginGetFundingAccounts(this.extend(request, requestQuery));
+            data = await this.privateMarginGetFundingAccounts(this.extend(request, requestQuery));
         } else if ((type == "swap"))
         {
-            response = await this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery));
+            Dictionary<string, object> response = await this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery));
+            data = new List<object>() {response};
         } else if ((type == "future"))
         {
-            response = await this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery));
+            Dictionary<string, object> response = await this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery));
+            data = new List<object>() {response};
         } else if ((type == "option"))
         {
-            response = await this.privateOptionsGetAccounts(this.extend(request, requestQuery));
+            Dictionary<string, object> response = await this.privateOptionsGetAccounts(this.extend(request, requestQuery));
+            data = new List<object>() {response};
         } else
         {
             throw new NotSupported ((this.id + " fetchBalance() not support this market type")) ;
-        }
-        bool contract = (((type == "swap")) || ((type == "future")) || ((type == "option")));
-        if (contract)
-        {
-            response = new List<object>() {response};
         }
         //
         // Spot / margin funding
@@ -4415,28 +4415,30 @@ public partial class gate : Exchange
         //         "leverage": "2"
         //     }
         //
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
-        bool isolated = (marginMode == "margin") && (type == "spot");
-        object data = response;
-        IDictionary<string, object> balances = this.safeDict(data, "balances");
-        if ((balances != null))
+        IDictionary<string, object> dictInfo = this.safeDict(infoBox, "dict");
+        if ((dictInfo != null))
         {
+            IDictionary<string, object> balances = this.safeDict(dictInfo, "balances");
             List<object> flatBalances = new List<object>() {};
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            List<object> keys = new List<object>(balances.Keys);
-            for (int i = 0; i < keys.Count; i++)
+            if ((balances != null))
             {
-                string? currencyId = ((string)keys[i]);
-                Dictionary<string, object> content = this.extend(new Dictionary<string, object>() {}, this.safeDict(balances, currencyId, new Dictionary<string, object>() {}));
-                content["currency"] = currencyId;
-                flatBalances.Add(content);
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                List<object> keys = new List<object>(balances.Keys);
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    string? currencyId = ((string)keys[i]);
+                    Dictionary<string, object> content = this.extend(new Dictionary<string, object>() {}, this.safeDict(balances, currencyId, new Dictionary<string, object>() {}));
+                    content["currency"] = currencyId;
+                    flatBalances.Add(content);
+                }
             }
             data = flatBalances;
         }
-        for (int i = 0; i < getArrayLength(data); i++)
+        Dictionary<string, object> result = new Dictionary<string, object>() {
+            { "info", ((dictInfo != null)) ? dictInfo : data },
+        };
+        for (int i = 0; i < (data?.Count ?? 0); i++)
         {
             Dictionary<string, object> entry = this.extend(new Dictionary<string, object>() {}, this.safeDict(data, i));
             if (isolated)
@@ -8300,13 +8302,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen338805))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen338949))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < hxLen338805.Count; i++)
+        for (int i = 0; i < hxLen338949.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");

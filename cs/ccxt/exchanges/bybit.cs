@@ -10621,7 +10621,7 @@ public partial class bybit : Exchange
         });
     }
 
-    public async virtual Task<object> getLeverageTiersPaginated(string? symbol = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<IList<object>> getLeverageTiersPaginated(string? symbol = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -10698,7 +10698,7 @@ public partial class bybit : Exchange
             }
             symbol = this.safeString(market, "symbol");
         }
-        object data = await this.getLeverageTiersPaginated(symbol, this.extend(new Dictionary<string, object>() {
+        IList<object> data = await this.getLeverageTiersPaginated(symbol, this.extend(new Dictionary<string, object>() {
             { "paginate", true },
             { "paginationCalls", 200 },
         }, parameters));
@@ -10745,7 +10745,7 @@ public partial class bybit : Exchange
         return tiers;
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         //
         //  [
@@ -10762,7 +10762,7 @@ public partial class bybit : Exchange
         //
         List<object> tiers = new List<object>() {};
         double? minNotional = this.parseNumber("0");
-        for (int i = 0; i < getArrayLength(info); i++)
+        for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string? marketId = this.safeString(tier, "symbol");

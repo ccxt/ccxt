@@ -3047,72 +3047,76 @@ public partial class okx : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, object> dataByCurrencyId = this.groupBy(data, "ccy");
-        List<object> currencies = new List<object>(dataByCurrencyId.Values);
-        return this.parseCurrencies(currencies);
-    }
-
-    public override Dictionary<string, object> parseCurrency(object currency)
-    {
-        // currencies are grouped by chain entries, so there is at least one entry
-        IDictionary<string, object> firstChain = this.safeDict(currency, 0, new Dictionary<string, object>() {});
-        string? currencyId = this.safeString(firstChain, "ccy");
-        string? code = this.safeCurrencyCode(currencyId);
-        Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        string type = "crypto";
-        int chainsLength = getArrayLength(currency);
-        for (int j = 0; j < chainsLength; j++)
+        List<object> keys = new List<object>(dataByCurrencyId.Keys);
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> chain = this.safeDict(currency, j);
-            // allow empty string for rare fiat-currencies, e.g. TRY
-            string? networkId = this.safeString(chain, "chain", ""); // USDT-BEP20, USDT-Avalance-C, etc
-            if (networkId == "")
+            string? key = ((string)keys[i]);
+            List<object> chains = ((List<object>)((key != null && dataByCurrencyId.ContainsKey(key) ? dataByCurrencyId[key] : null)));
+            IDictionary<string, object> firstChain = this.safeDict(chains, 0, new Dictionary<string, object>() {});
+            string? currencyId = this.safeString(firstChain, "ccy");
+            string? code = this.safeCurrencyCode(currencyId);
+            Dictionary<string, object> networks = new Dictionary<string, object>() {};
+            string currencyType = "crypto";
+            int chainsLength = (chains?.Count ?? 0);
+            for (int j = 0; j < chainsLength; j++)
             {
-                // only happens for fiat 'TRY' currency
-                type = "fiat";
+                IDictionary<string, object> chain = this.safeDict(chains, j);
+                // allow empty string for rare fiat-currencies, e.g. TRY
+                string? networkId = this.safeString(chain, "chain", ""); // USDT-BEP20, USDT-Avalance-C, etc
+                if (networkId == "")
+                {
+                    // only happens for fiat 'TRY' currency
+                    currencyType = "fiat";
+                }
+                List<object> idParts = networkId.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+                IList<object> parts = this.arraySlice(idParts, 1);
+                string chainPart = String.Join("-", parts.ToArray());
+                string? networkCode = this.networkIdToCode(chainPart, code);
+                if ((networkCode != null))
+                {
+                    networks[(string)networkCode] = new Dictionary<string, object>() {
+                        { "id", networkId },
+                        { "network", networkCode },
+                        { "active", null },
+                        { "deposit", this.safeBool(chain, "canDep") },
+                        { "withdraw", this.safeBool(chain, "canWd") },
+                        { "fee", this.safeNumber(chain, "fee") },
+                        { "precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "wdTickSz"))) },
+                        { "limits", new Dictionary<string, object>() {
+                            { "withdraw", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(chain, "minWd") },
+                                { "max", this.safeNumber(chain, "maxWd") },
+                            } },
+                        } },
+                        { "info", chain },
+                    };
+                }
             }
-            List<object> idParts = networkId.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
-            IList<object> parts = this.arraySlice(idParts, 1);
-            string chainPart = String.Join("-", parts.ToArray());
-            string? networkCode = this.networkIdToCode(chainPart, code);
-            if ((networkCode != null))
+            if ((code != null))
             {
-                networks[(string)networkCode] = new Dictionary<string, object>() {
-                    { "id", networkId },
-                    { "network", networkCode },
+                result[(string)code] = this.safeCurrencyStructure(new Dictionary<string, object>() {
+                    { "info", chains },
+                    { "code", code },
+                    { "id", currencyId },
+                    { "name", this.safeString(firstChain, "name") },
                     { "active", null },
-                    { "deposit", this.safeBool(chain, "canDep") },
-                    { "withdraw", this.safeBool(chain, "canWd") },
-                    { "fee", this.safeNumber(chain, "fee") },
-                    { "precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "wdTickSz"))) },
+                    { "deposit", null },
+                    { "withdraw", null },
+                    { "fee", null },
+                    { "precision", null },
                     { "limits", new Dictionary<string, object>() {
-                        { "withdraw", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(chain, "minWd") },
-                            { "max", this.safeNumber(chain, "maxWd") },
+                        { "amount", new Dictionary<string, object>() {
+                            { "min", null },
+                            { "max", null },
                         } },
                     } },
-                    { "info", chain },
-                };
+                    { "type", currencyType },
+                    { "networks", networks },
+                });
             }
         }
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "info", currency },
-            { "code", code },
-            { "id", currencyId },
-            { "name", this.safeString(firstChain, "name") },
-            { "active", null },
-            { "deposit", null },
-            { "withdraw", null },
-            { "fee", null },
-            { "precision", null },
-            { "limits", new Dictionary<string, object>() {
-                { "amount", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "type", type },
-            { "networks", networks },
-        });
+        return ((IDictionary<string, object>)((object)(result)));
     }
 
     /**
@@ -8297,12 +8301,12 @@ public partial class okx : Exchange
             if ((method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")))
             {
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if ((parameters is System.Collections.IList hxList373165 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((parameters is System.Collections.IList hxList373542 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     List<object> taggedOrders = new List<object>() {};
-                    for (int i = 0; i < hxList373165.Count; i++)
+                    for (int i = 0; i < hxList373542.Count; i++)
                     {
-                        object entry = hxList373165[i];
+                        object entry = hxList373542[i];
                         string? clientOrderId = this.safeString(entry, "clOrdId");
                         if ((clientOrderId == null))
                         {
@@ -9359,7 +9363,7 @@ public partial class okx : Exchange
         return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         /**
          * @ignore
@@ -9386,7 +9390,7 @@ public partial class okx : Exchange
         //    ]
         //
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < getArrayLength(info); i++)
+        for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string? marketId = this.safeString(tier, "instId");
@@ -10099,7 +10103,7 @@ public partial class okx : Exchange
         return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(data, codes));
     }
 
-    public override Dictionary<string, object> parseDepositWithdrawFees(object response, IList<object> codes = null, string? currencyIdKey = null)
+    public override Dictionary<string, object> parseDepositWithdrawFees(IList<object> response, IList<object> codes = null, string? currencyIdKey = null)
     {
         //
         // [
@@ -10124,7 +10128,7 @@ public partial class okx : Exchange
         //
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         IList<object> codesValue = this.marketCodes(codes);
-        for (int i = 0; i < getArrayLength(response); i++)
+        for (int i = 0; i < (response?.Count ?? 0); i++)
         {
             Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
             string? currencyId = this.safeString(feeInfo, "ccy");

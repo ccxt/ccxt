@@ -5482,7 +5482,7 @@ public partial class xt : Exchange
         return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
-    public override Dictionary<string, object> parseLeverageTiers(object response, IList<object> symbols = null, string marketIdKey = null)
+    public override Dictionary<string, object> parseLeverageTiers(IList<object> response, IList<object> symbols = null, string marketIdKey = null)
     {
         //
         //     {
@@ -5502,7 +5502,7 @@ public partial class xt : Exchange
         //     }
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < getArrayLength(response); i++)
+        for (int i = 0; i < (response?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i);
             string? marketId = this.safeString(entry, "symbol");

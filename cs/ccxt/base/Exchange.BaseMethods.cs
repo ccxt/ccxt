@@ -7569,7 +7569,7 @@ public partial class BaseExchange
                     }
                     paramsOmitted[(string)cursorSent] = cursorValue;
                 }
-                object response = null;
+                IList<object> response = null;
                 if (acctEp != null)
                 {
                     response = FromTyped(await acctEp(paramsOmitted));
@@ -7608,7 +7608,7 @@ public partial class BaseExchange
                 {
                     throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;
                 }
-                int responseLength = getArrayLength(response);
+                int responseLength = (response?.Count ?? 0);
                 if (this.verbose)
                 {
                     string? cursorString = this.safeString(paramsOmitted, cursorSent, "");

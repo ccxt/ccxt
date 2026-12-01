@@ -2675,66 +2675,71 @@ public partial class blofin : Exchange
         // one row per currency + chain pair, group them per currency
         List<object> data = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, object> dataByCurrencyId = this.groupBy(data, "currency");
-        List<object> currencies = new List<object>(dataByCurrencyId.Values);
-        return this.parseCurrencies(currencies);
-    }
-
-    public override Dictionary<string, object> parseCurrency(object chains)
-    {
-        IDictionary<string, object> firstChain = this.safeDict(chains, 0, new Dictionary<string, object>() {});
-        string? currencyId = this.safeString(firstChain, "currency");
-        string? code = this.safeCurrencyCode(currencyId);
-        Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        int chainsLength = getArrayLength(chains);
-        for (int i = 0; i < chainsLength; i++)
+        List<object> keys = new List<object>(dataByCurrencyId.Keys);
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> chain = this.safeDict(chains, i);
-            string? networkId = this.safeString(chain, "chain");
-            string? networkCode = this.chainIdToNetworkCode(networkId);
-            if ((networkCode == null))
+            string? key = ((string)keys[i]);
+            List<object> chains = ((List<object>)((key != null && dataByCurrencyId.ContainsKey(key) ? dataByCurrencyId[key] : null)));
+            IDictionary<string, object> firstChain = this.safeDict(chains, 0, new Dictionary<string, object>() {});
+            string? currencyId = this.safeString(firstChain, "currency");
+            string? code = this.safeCurrencyCode(currencyId);
+            Dictionary<string, object> networks = new Dictionary<string, object>() {};
+            int chainsLength = (chains?.Count ?? 0);
+            for (int j = 0; j < chainsLength; j++)
             {
-                continue;
+                IDictionary<string, object> chain = this.safeDict(chains, j);
+                string? networkId = this.safeString(chain, "chain");
+                string? networkCode = this.chainIdToNetworkCode(networkId);
+                if ((networkCode == null))
+                {
+                    continue;
+                }
+                networks[(string)networkCode] = new Dictionary<string, object>() {
+                    { "id", networkId },
+                    { "network", networkCode },
+                    { "active", null },
+                    { "deposit", (this.safeInteger(chain, "isDepositAvailable") == 1) },
+                    { "withdraw", (this.safeInteger(chain, "isWithdrawAvailable") == 1) },
+                    { "fee", this.safeNumber(chain, "withdrawFee") },
+                    { "precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "withdrawPrecision"))) },
+                    { "limits", new Dictionary<string, object>() {
+                        { "deposit", new Dictionary<string, object>() {
+                            { "min", this.safeNumber(chain, "depositMinAmount") },
+                            { "max", null },
+                        } },
+                        { "withdraw", new Dictionary<string, object>() {
+                            { "min", this.safeNumber(chain, "withdrawMinAmount") },
+                            { "max", null },
+                        } },
+                    } },
+                    { "info", chain },
+                };
             }
-            networks[(string)networkCode] = new Dictionary<string, object>() {
-                { "id", networkId },
-                { "network", networkCode },
-                { "active", null },
-                { "deposit", (this.safeInteger(chain, "isDepositAvailable") == 1) },
-                { "withdraw", (this.safeInteger(chain, "isWithdrawAvailable") == 1) },
-                { "fee", this.safeNumber(chain, "withdrawFee") },
-                { "precision", this.parseNumber(this.parsePrecision(this.safeString(chain, "withdrawPrecision"))) },
-                { "limits", new Dictionary<string, object>() {
-                    { "deposit", new Dictionary<string, object>() {
-                        { "min", this.safeNumber(chain, "depositMinAmount") },
-                        { "max", null },
+            if ((code != null))
+            {
+                result[(string)code] = this.safeCurrencyStructure(new Dictionary<string, object>() {
+                    { "info", chains },
+                    { "code", code },
+                    { "id", currencyId },
+                    { "name", null },
+                    { "active", null },
+                    { "deposit", null },
+                    { "withdraw", null },
+                    { "fee", null },
+                    { "precision", null },
+                    { "limits", new Dictionary<string, object>() {
+                        { "amount", new Dictionary<string, object>() {
+                            { "min", null },
+                            { "max", null },
+                        } },
                     } },
-                    { "withdraw", new Dictionary<string, object>() {
-                        { "min", this.safeNumber(chain, "withdrawMinAmount") },
-                        { "max", null },
-                    } },
-                } },
-                { "info", chain },
-            };
+                    { "type", "crypto" },
+                    { "networks", networks },
+                });
+            }
         }
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "info", chains },
-            { "code", code },
-            { "id", currencyId },
-            { "name", null },
-            { "active", null },
-            { "deposit", null },
-            { "withdraw", null },
-            { "fee", null },
-            { "precision", null },
-            { "limits", new Dictionary<string, object>() {
-                { "amount", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "type", "crypto" },
-            { "networks", networks },
-        });
+        return ((IDictionary<string, object>)((object)(result)));
     }
 
     /**
@@ -2842,50 +2847,56 @@ public partial class blofin : Exchange
         Dictionary<string, object> response = await this.privateGetAssetCurrencies(parameters);
         List<object> data = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, object> dataByCurrencyId = this.groupBy(data, "currency");
-        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(dataByCurrencyId, codes));
-    }
-
-    public override Dictionary<string, object> parseDepositWithdrawFee(object fee, Dictionary<string, object> currency = null)
-    {
-        //
-        // a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        //
-        Dictionary<string, object> result = this.depositWithdrawFee(fee);
-        int chainsLength = getArrayLength(fee);
-        Dictionary<string, object> networkFees = new Dictionary<string, object>() {};
-        for (int i = 0; i < chainsLength; i++)
+        IList<object> codesValue = this.marketCodes(codes);
+        List<object> keys = new List<object>(dataByCurrencyId.Keys);
+        Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> chain = this.safeDict(fee, i);
-            string? networkCode = this.chainIdToNetworkCode(this.safeString(chain, "chain"));
-            if ((networkCode == null))
+            string? currencyId = ((string)keys[i]);
+            Dictionary<string, object> currency = this.safeCurrency(currencyId);
+            string? code = this.safeString(currency, "code");
+            if (((codesValue == null)) || (this.inArray(code, codesValue)))
             {
-                continue;
+                List<object> chains = ((List<object>)((currencyId != null && dataByCurrencyId.ContainsKey(currencyId) ? dataByCurrencyId[currencyId] : null)));
+                int chainsLength = (chains?.Count ?? 0);
+                Dictionary<string, object> networkFees = new Dictionary<string, object>() {};
+                for (int j = 0; j < chainsLength; j++)
+                {
+                    IDictionary<string, object> chain = this.safeDict(chains, j);
+                    string? networkCode = this.chainIdToNetworkCode(this.safeString(chain, "chain"));
+                    if ((networkCode == null))
+                    {
+                        continue;
+                    }
+                    networkFees[(string)networkCode] = new Dictionary<string, object>() {
+                        { "withdraw", new Dictionary<string, object>() {
+                            { "fee", this.safeNumber(chain, "withdrawFee") },
+                            { "percentage", false },
+                        } },
+                        { "deposit", new Dictionary<string, object>() {
+                            { "fee", null },
+                            { "percentage", null },
+                        } },
+                    };
+                }
+                Dictionary<string, object> feeResult = this.depositWithdrawFee(chains);
+                feeResult["networks"] = networkFees;
+                if ((chainsLength == 1))
+                {
+                    // a single network means the currency-level fee is unambiguous
+                    IDictionary<string, object> networks = this.safeDict(feeResult, "networks", new Dictionary<string, object>() {});
+                    List<object> networkKeys = new List<object>(networks.Keys);
+                    string? onlyNetwork = this.safeString(networkKeys, 0);
+                    if ((onlyNetwork != null))
+                    {
+                        IDictionary<string, object> networkResolved = this.safeDict(networks, onlyNetwork, new Dictionary<string, object>() {});
+                        feeResult["withdraw"] = (networkResolved != null && networkResolved.ContainsKey("withdraw") ? networkResolved["withdraw"] : null);
+                    }
+                }
+                depositWithdrawFees[(string)code] = feeResult;
             }
-            networkFees[(string)networkCode] = new Dictionary<string, object>() {
-                { "withdraw", new Dictionary<string, object>() {
-                    { "fee", this.safeNumber(chain, "withdrawFee") },
-                    { "percentage", false },
-                } },
-                { "deposit", new Dictionary<string, object>() {
-                    { "fee", null },
-                    { "percentage", null },
-                } },
-            };
         }
-        result["networks"] = networkFees;
-        if ((chainsLength == 1))
-        {
-            // a single network means the currency-level fee is unambiguous
-            IDictionary<string, object> networks = this.safeDict(result, "networks", new Dictionary<string, object>() {});
-            List<object> networkKeys = new List<object>(networks.Keys);
-            string? onlyNetwork = this.safeString(networkKeys, 0);
-            if ((onlyNetwork != null))
-            {
-                IDictionary<string, object> networkResolved = this.safeDict(networks, onlyNetwork, new Dictionary<string, object>() {});
-                result["withdraw"] = (networkResolved != null && networkResolved.ContainsKey("withdraw") ? networkResolved["withdraw"] : null);
-            }
-        }
-        return result;
+        return ccxt.BaseExchange.ToDepositWithdrawFees(depositWithdrawFees);
     }
 
     /**
@@ -3805,10 +3816,10 @@ public partial class blofin : Exchange
         return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < getArrayLength(info); i++)
+        for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string? marketId = this.safeString(tier, "symbol");

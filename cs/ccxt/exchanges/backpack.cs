@@ -3988,8 +3988,7 @@ public partial class backpack : Exchange
         {
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
-        object requestParams = ((parameters is IList<object>) || (parameters is not null && parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? parameters : this.omit(parameters, new List<object>() {"stock", "defaultStock", "rfq", "callerMethodName"});
-        object sortedParams = ((requestParams is IList<object>) || (requestParams is not null && requestParams.GetType().IsGenericType && requestParams.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? requestParams : this.keysort(requestParams);
+        object sortedParams = ((parameters is IList<object>) || (parameters is not null && parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? parameters : this.keysort(this.omit(parameters, new List<object>() {"stock", "defaultStock", "rfq", "callerMethodName"}));
         Dictionary<string, object> headersSigned = new Dictionary<string, object>() {};
         string? bodySigned = null;
         if (apiName == "private")
@@ -4003,7 +4002,8 @@ public partial class backpack : Exchange
             string payload = "";
             if (((path == "api/v1/orders")) && ((method == "POST")))
             {
-                payload = this.generateBatchPayload(sortedParams, ts, recvWindow, instruction);
+                List<object> batchParams = ((List<object>)(((sortedParams is IList<object>) || (sortedParams is not null && sortedParams.GetType().IsGenericType && sortedParams.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? sortedParams : new List<object>() {}));
+                payload = this.generateBatchPayload(batchParams, ts, recvWindow, instruction);
             } else
             {
                 string queryString = this.urlencode(sortedParams);
@@ -4052,10 +4052,10 @@ public partial class backpack : Exchange
         };
     }
 
-    public virtual string? generateBatchPayload(object parameters, string? ts, string? recvWindow, string? instruction)
+    public virtual string? generateBatchPayload(IList<object> parameters, string? ts, string? recvWindow, string? instruction)
     {
         string payload = "";
-        int paramsLength = getArrayLength(parameters);
+        int paramsLength = (parameters?.Count ?? 0);
         for (int i = 0; i < paramsLength; i++)
         {
             IDictionary<string, object> order = this.safeDict(parameters, i, new Dictionary<string, object>() {});
