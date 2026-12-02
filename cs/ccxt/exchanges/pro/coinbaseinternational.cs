@@ -1104,16 +1104,16 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(current, 0));
             channels.Add(((("chart.trades." + this.safeString(market, "id", "")) + ".") + resolution));
         }
-        object resolved = await this.subscribe<object>(channels, channels, false, paramsResolved);
-        string? symbol = this.safeString(resolved, 0);
-        string? timeframe = this.safeString(resolved, 1);
-        object ohlcv = this.safeValue(resolved, 2);
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolved = await this.subscribe<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(channels, channels, false, paramsResolved);
+        string? symbol = resolved.Item1;
+        string? timeframe = resolved.Item2;
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = resolved.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(ohlcv, symbol, limit);
+            limitResolved = ohlcv.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(ohlcv), since, limitResolved, 0, true);
+        IList<object> filtered = this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
         return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol, timeframe, filtered));
     }
 
@@ -1192,7 +1192,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         List<object> parsed = this.parseWsOHLCV(data, market);
         stored.append(parsed);
-        List<object> resolved = new List<object>() {symbol, timeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolved = (symbol, timeframe, stored);
         client.resolve(resolved, messageHash);
     }
 
@@ -1819,6 +1819,11 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         return await this.watch(url, messageHash, request, messageHash);
     }
 
+    private async Task<T> requestWsTyped<T>(string method, IDictionary<string, object>? parameters = null, bool? isPrivate = null)
+    {
+        return (T)(await this.requestWs(method, parameters, isPrivate));
+    }
+
     /**
      * @method
      * @name coinbaseinternational#createOrderWs
@@ -2221,8 +2226,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.loadMarkets();
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols);
-        object result = await this.requestWs("private/get_positions", paramsResolved, true);
-        IList<object> positions = this.parsePositions(this.toArray(result));
+        IList<object> result = await this.requestWsTyped<IList<object>>("private/get_positions", paramsResolved, true);
+        IList<object> positions = this.parsePositions(result);
         return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(positions, "symbol", symbolsResolved));
     }
 

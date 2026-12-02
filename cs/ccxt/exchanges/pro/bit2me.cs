@@ -90,6 +90,11 @@ public partial class bit2me : ccxt.bit2me
         return await this.watch(url, messageHash, this.extend(request, parameters), name);
     }
 
+    private async Task<T> subscribePrivateTyped<T>(string name, string messageHash, IDictionary<string, object> parameters = null)
+    {
+        return (T)(await this.subscribePrivate(name, messageHash, parameters));
+    }
+
     /**
      * @method
      * @name bit2me#watchOrderBook
@@ -159,7 +164,7 @@ public partial class bit2me : ccxt.bit2me
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("trades:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribePublic<object>("public-trades", symbol, messageHash, parameters));
+        ccxt.pro.ArrayCache trades = await this.subscribePublic<ccxt.pro.ArrayCache>("public-trades", symbol, messageHash, parameters);
         Int64? finalLimit = limit;
         if (this.newUpdates)
         {
@@ -293,7 +298,7 @@ public partial class bit2me : ccxt.bit2me
             messageHash = ("orders:" + marketSymbol);
             unifiedSymbol = marketSymbol;
         }
-        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.subscribePrivate("my-orders", messageHash, parameters));
+        ccxt.pro.ArrayCache orders = await this.subscribePrivateTyped<ccxt.pro.ArrayCache>("my-orders", messageHash, parameters);
         Int64? finalLimit = limit;
         if (this.newUpdates)
         {
@@ -431,7 +436,7 @@ public partial class bit2me : ccxt.bit2me
             messageHash = ("myTrades:" + marketSymbol);
             unifiedSymbol = marketSymbol;
         }
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.subscribePrivate("my-trades", messageHash, parameters));
+        ccxt.pro.ArrayCache trades = await this.subscribePrivateTyped<ccxt.pro.ArrayCache>("my-trades", messageHash, parameters);
         Int64? finalLimit = limit;
         if (this.newUpdates)
         {

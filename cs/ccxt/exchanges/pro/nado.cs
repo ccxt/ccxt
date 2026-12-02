@@ -324,14 +324,14 @@ public partial class nado : ccxt.nado
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "granularity", this.safeInteger(this.timeframes, timeframeVar, this.parseTimeframe(timeframeVar)) },
         };
-        IList<object> result = (await this.watchPublic<object>("latest_candlestick", market, messageHash, this.extend(request, parameters)) as IList<object>);
-        object stored = (result != null && 2 < result.Count ? result[2] : null);
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) result = await this.watchPublic<(string, string, ccxt.pro.ArrayCacheByTimestamp)>("latest_candlestick", market, messageHash, this.extend(request, parameters));
+        ccxt.pro.ArrayCacheByTimestamp stored = result.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(stored, (market.ContainsKey("symbol") ? market["symbol"] : null), limit);
+            limitResolved = stored.getLimit((market.ContainsKey("symbol") ? market["symbol"] : null), limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(this.toArray(stored), since, limitResolved, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(stored, since, limitResolved, 0, true));
     }
 
     /**
@@ -369,17 +369,17 @@ public partial class nado : ccxt.nado
                 { "granularity", this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)) },
             }, parameters));
         }
-        var resultSymbolresultTimeframestoredVariable = await this.watchPublicMultiple<object>("latest_candlestick", markets, messageHashes, parameters, subscriptionParams);
-        var resultSymbol = ((IList<object>) resultSymbolresultTimeframestoredVariable)[0];
-        var resultTimeframe = ((IList<object>) resultSymbolresultTimeframestoredVariable)[1];
-        var stored = ((IList<object>) resultSymbolresultTimeframestoredVariable)[2];
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resultSymbolresultTimeframestoredVariable = await this.watchPublicMultiple<(string, string, ccxt.pro.ArrayCacheByTimestamp)>("latest_candlestick", markets, messageHashes, parameters, subscriptionParams);
+        string resultSymbol = resultSymbolresultTimeframestoredVariable.Item1;
+        string resultTimeframe = resultSymbolresultTimeframestoredVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp stored = resultSymbolresultTimeframestoredVariable.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(stored, resultSymbol, limit);
+            limitResolved = stored.getLimit(resultSymbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(stored), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(resultSymbol,((string)resultTimeframe), filtered));
+        IList<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
+        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(resultSymbol,resultTimeframe, filtered));
     }
 
     /**
@@ -1600,7 +1600,7 @@ public partial class nado : ccxt.nado
         IList<object> parsed = this.parseOHLCV(message, market);
         stored.append(parsed);
         string messageHash = ((("ohlcv:" + timeframe) + ":") + symbol);
-        client.resolve(new List<object>() {symbol, timeframe, stored}, messageHash);
+        client.resolve((symbol, timeframe, stored), messageHash);
     }
 
     public override ccxt.Order parseWsOrder(object order, IDictionary<string, object> market = null)

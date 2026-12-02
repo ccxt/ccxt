@@ -964,7 +964,7 @@ public partial class bingx : ccxt.bingx
             List<object> parsed = this.parseWsOHLCV(candle, market);
             stored.append(parsed);
         }
-        List<object> resolveData = new List<object>() {symbol, unifiedTimeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolveData = (symbol, unifiedTimeframe, stored);
         string? messageHash = this.getMessageHash("ohlcv", symbol, unifiedTimeframe);
         client.resolve(resolveData, messageHash);
         // resolve for "all"
@@ -1038,14 +1038,14 @@ public partial class bingx : ccxt.bingx
             { "interval", rawTimeframe },
             { "params", paramsSubType },
         };
-        IList<object> result = (await this.watch(url, messageHash, this.extend(request, paramsSubType), subscriptionHash, subscriptionArgs) as IList<object>);
-        object ohlcv = (result != null && 2 < result.Count ? result[2] : null);
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) result = await this.watch<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(url, messageHash, this.extend(request, paramsSubType), subscriptionHash, subscriptionArgs);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = result.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(ohlcv, symbol, limit);
+            limitResolved = ohlcv.getLimit(symbol, limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(this.toArray(ohlcv), since, limitResolved, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
     /**

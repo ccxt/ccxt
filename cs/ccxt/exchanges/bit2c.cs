@@ -571,7 +571,7 @@ public partial class bit2c : Exchange
         IList<object> responseList = new List<object>() {};
         if ((method == "publicGetExchangesPairTrades") || (method == "public_get_exchanges_pair_trades"))
         {
-            object response = await this.publicGetExchangesPairTrades(this.extend(request, parameters));
+            List<object> response = await this.publicGetExchangesPairTrades(this.extend(request, parameters));
             //
             //     [
             //         {"date":1651785980,"price":127975.68,"amount":0.3750321,"isBid":true,"tid":1261018},
@@ -579,19 +579,13 @@ public partial class bit2c : Exchange
             //         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
             //     ]
             //
-            if ((response is string))
-            {
-                throw new ExchangeError ((string)response) ;
-            }
-            responseList = this.toArray(response);
+
+            responseList = response;
         } else
         {
-            object response = await this.publicGetExchangesPairLasttrades(this.extend(request, parameters));
-            if ((response is string))
-            {
-                throw new ExchangeError ((string)response) ;
-            }
-            responseList = this.toArray(response);
+            List<object> response = await this.publicGetExchangesPairLasttrades(this.extend(request, parameters));
+
+            responseList = response;
         }
         return this.parseTrades(responseList, market, since, limit);
     }

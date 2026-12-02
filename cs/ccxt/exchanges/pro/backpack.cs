@@ -303,6 +303,11 @@ public partial class backpack : ccxt.backpack
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
     }
 
+    private async Task<T> watchPublicTyped<T>(IList<object> topics, IList<object> messageHashes, object parameters = null, bool? unwatch = null)
+    {
+        return (T)(await this.watchPublic(topics, messageHashes, parameters, unwatch));
+    }
+
     public async virtual Task<object> watchPrivate(IList<object> topics, IList<object> messageHashes, IDictionary<string, object>? parameters = null, bool? unwatch = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -839,17 +844,17 @@ public partial class backpack : ccxt.backpack
             topics.Add(((("kline." + interval) + ".") + this.safeString(market, "id", "")));
             messageHashes.Add(((("candles:" + this.safeString(market, "symbol", "")) + ":") + interval));
         }
-        var symboltimeframecandlesVariable = await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() {"stock", "source"}));
-        var symbol = ((IList<object>) symboltimeframecandlesVariable)[0];
-        var timeframe = ((IList<object>) symboltimeframecandlesVariable)[1];
-        var candles = ((IList<object>) symboltimeframecandlesVariable)[2];
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) symboltimeframecandlesVariable = await this.watchPublicTyped<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(topics, messageHashes, this.omit(query, new List<object>() {"stock", "source"}));
+        string symbol = symboltimeframecandlesVariable.Item1;
+        string timeframe = symboltimeframecandlesVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp candles = symboltimeframecandlesVariable.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(candles, symbol, limit);
+            limitResolved = candles.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(candles), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,((string)timeframe), filtered));
+        IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
+        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
     }
 
     /**
@@ -933,7 +938,7 @@ public partial class backpack : ccxt.backpack
         List<object> parsed = this.parseWsOHLCV(data);
         ohlcv.append(parsed);
         string messageHash = ((("candles:" + symbol) + ":") + timeframe);
-        client.resolve(new List<object>() {symbol, timeframe, ohlcv}, messageHash);
+        client.resolve((symbol, timeframe, ohlcv), messageHash);
     }
 
     public override List<object> parseWsOHLCV(object ohlcv, IDictionary<string, object> market = null)

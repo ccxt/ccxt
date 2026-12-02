@@ -6966,10 +6966,10 @@ public partial class bitget : Exchange
         }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
         // an empty-string response (a newly listed token) reads as no candles below
-        List<object> candles = new List<object>() {};
-        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        IList<object> candles = new List<object>() {};
+        if ((response is IList<object> hxList302232))
         {
-            candles = ((List<object>)response);
+            candles = hxList302232;
         } else
         {
             candles = this.safeList(response, "data", new List<object>() {});

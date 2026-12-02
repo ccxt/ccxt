@@ -508,16 +508,16 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        object result = await this.watchMultipleWrapper<object>(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters);
-        string? symbol = this.safeString(result, 0, "");
-        string? timeframe = this.safeString(result, 1, "");
-        object candles = this.safeValue(result, 2);
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) result = await this.watchMultipleWrapper<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters);
+        string? symbol = (result.Item1 ?? "");
+        string? timeframe = (result.Item2 ?? "");
+        ccxt.pro.ArrayCacheByTimestamp candles = result.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(candles, symbol, limit);
+            limitResolved = candles.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(candles), since, limitResolved, 0, true);
+        IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
         return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
     }
 
@@ -597,7 +597,7 @@ public partial class blofin : ccxt.blofin
             IList<object> parsed = this.parseOHLCV(candle, market);
             stored.append(parsed);
         }
-        List<object> resolveData = new List<object>() {symbol, unifiedTimeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolveData = (symbol, unifiedTimeframe, stored);
         string messageHash = ((("candle" + interval) + ":") + symbol);
         client.resolve(resolveData, messageHash);
     }
@@ -731,7 +731,7 @@ public partial class blofin : ccxt.blofin
         {
             channel = "orders-algo";
         }
-        object orders = await this.watchMultipleWrapper<object>(false, channel, "watchOrdersForSymbols", symbols, paramsOmitted);
+        ccxt.pro.ArrayCache orders = await this.watchMultipleWrapper<ccxt.pro.ArrayCache>(false, channel, "watchOrdersForSymbols", symbols, paramsOmitted);
         // every symbol shares one orders cache, so filter by the requested symbols and count
         // per symbol only when exactly one is requested
         IList<object> requestedSymbols = null;
@@ -755,19 +755,19 @@ public partial class blofin : ccxt.blofin
         {
             if ((countSymbol != null))
             {
-                limitResolved = ccxt.pro.BaseCache.getLimitOf(orders, countSymbol, limit);
+                limitResolved = orders.getLimit(countSymbol, limit);
             } else
             {
                 // updated orders move to the end of the shared cache, so the newest entries across all
                 // symbols are exactly this read's updates; take them before filtering by symbol
-                Int64? newCount = ccxt.pro.BaseCache.getLimitOf(orders, null, null);
+                Int64? newCount = orders.getLimit(null, null);
                 if ((newCount == 0))
                 {
                     // another watcher already took the count, and a limit of 0 would return the whole cache
                     newest = new List<object>() {};
                 } else
                 {
-                    newest = this.filterBySinceLimit(this.toArray(orders), null, newCount, "timestamp", true);
+                    newest = this.filterBySinceLimit(orders, null, newCount, "timestamp", true);
                 }
             }
         }

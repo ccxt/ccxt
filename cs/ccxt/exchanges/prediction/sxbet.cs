@@ -2622,10 +2622,10 @@ public partial class sxbet : PredictionExchange
             return;
         }
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
-        List<object> rows = new List<object>() {};
-        if (((data is IList<object>) || (data is not null && data.GetType().IsGenericType && data.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        IList<object> rows = new List<object>() {};
+        if ((data is IList<object> hxList125344))
         {
-            rows = ((List<object>)data);
+            rows = hxList125344;
         } else
         {
             rows = new List<object>() {data};

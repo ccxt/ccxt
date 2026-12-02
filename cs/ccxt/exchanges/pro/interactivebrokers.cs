@@ -581,7 +581,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         var client = this.client(url);
         string messageHash = ((("ohlcv::" + unifiedSymbol) + "::") + (timeframeVar));
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
-        var future = client.reusableFuture(messageHash);
+        var future = client.reusableFuture<ccxt.pro.ArrayCacheByTimestamp>(messageHash);
         // the last price stream, it builds the current candles
         (string?, IDictionary<string, object>) marketDataRequestqueryVariable = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
         string? marketDataRequest = marketDataRequestqueryVariable.Item1;
@@ -627,13 +627,13 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                 { "duration", duration },
             });
         }
-        object ohlcv = await future;
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = await future;
         Int64? resultLimit = limit;
         if (this.newUpdates)
         {
-            resultLimit = ccxt.pro.BaseCache.getLimitOf(ohlcv, unifiedSymbol, limit);
+            resultLimit = ohlcv.getLimit(unifiedSymbol, limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(this.toArray(ohlcv), since, resultLimit, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, resultLimit, 0, true));
     }
 
     /**
@@ -1172,7 +1172,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             }
         }
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
-        var future = client.reusableFuture(messageHash);
+        var future = client.reusableFuture<ccxt.pro.ArrayCache>(messageHash);
         List<object> filters = this.safeList(parameters, "filters");
         // an empty dict is json-encoded as [] in php, so the empty arguments are sent as a literal
         string requestArgs = "{}";
@@ -1186,13 +1186,13 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         await this.ibkrSubscribe(client, "sor", ("sor+" + requestArgs), new Dictionary<string, object>() {
             { "rawOrders", rawOrders },
         });
-        object orders = await future;
+        ccxt.pro.ArrayCache orders = await future;
         Int64? resultLimit = limit;
         if (this.newUpdates)
         {
-            resultLimit = ccxt.pro.BaseCache.getLimitOf(orders, unifiedSymbol, limit);
+            resultLimit = orders.getLimit(unifiedSymbol, limit);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), unifiedSymbol, since, resultLimit, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, unifiedSymbol, since, resultLimit, true));
     }
 
     /**
@@ -1317,7 +1317,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string? url = await this.ibkrConnect();
         var client = this.client(url);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
-        var future = client.reusableFuture(messageHash);
+        var future = client.reusableFuture<ccxt.pro.ArrayCache>(messageHash);
         IDictionary<string, object> options = this.safeDict(this.options, "watchMyTrades", new Dictionary<string, object>() {});
         bool? realtimeUpdatesOnly = this.safeBool(parameters, "realtimeUpdatesOnly", this.safeBool(options, "realtimeUpdatesOnly", true));
         // the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
@@ -1332,13 +1332,13 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             { "subscribedAt", this.milliseconds() },
         };
         await this.ibkrSubscribe(client, "str", ("str+" + this.json(requestParams)), subscription);
-        object trades = await future;
+        ccxt.pro.ArrayCache trades = await future;
         Int64? resultLimit = limit;
         if (this.newUpdates)
         {
-            resultLimit = ccxt.pro.BaseCache.getLimitOf(trades, unifiedSymbol, limit);
+            resultLimit = trades.getLimit(unifiedSymbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(trades), unifiedSymbol, since, resultLimit, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, unifiedSymbol, since, resultLimit, true));
     }
 
     /**

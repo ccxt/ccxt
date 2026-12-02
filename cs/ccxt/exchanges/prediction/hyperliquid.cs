@@ -2644,9 +2644,9 @@ public partial class hyperliquid : PredictionExchange
     public virtual List<object> infoList(object response)
     {
         object result = new List<object>() {};
-        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((response is IList<object> hxList108302))
         {
-            result = response;
+            result = hxList108302;
         }
         return ((List<object>)((object)(result)));
     }

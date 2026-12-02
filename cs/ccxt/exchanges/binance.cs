@@ -12073,7 +12073,7 @@ public partial class binance : Exchange
             paramsPaginate = this.omit(paramsPaginate, "until");
             request["endTime"] = until;
         }
-        object response = null;
+        List<object> response = null;
         IDictionary<string, object> currency = null;
         if ((fiatOnly == true) || (((code != null)) && ((legalMoney != null && legalMoney.ContainsKey(code)))))
         {
@@ -12111,14 +12111,11 @@ public partial class binance : Exchange
         {
             throw new NullResponse ((this.id + " method() returned empty response")) ;
         }
-        if ((response is string))
-        {
-            response = this.parseJson(response);
-        }
+
         IList<object> responseList = new List<object>() {};
         if ((response != null))
         {
-            responseList = this.toArray(response);
+            responseList = response;
         }
         for (int i = 0; i < (responseList?.Count ?? 0); i++)
         {
@@ -17512,10 +17509,10 @@ public partial class binance : Exchange
         if ((rows != null))
         {
             liquidationsList = rows;
-        } else if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        } else if ((response is IList<object> hxList804269))
         {
             // linear and inverse return the bare array, margin wraps it in 'rows'
-            liquidationsList = response;
+            liquidationsList = hxList804269;
         }
         return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(this.toArray(liquidationsList), market, since, limit));
     }

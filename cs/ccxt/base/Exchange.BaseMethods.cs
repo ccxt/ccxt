@@ -1201,10 +1201,10 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseCurrency() is not supported yet")) ;
     }
 
-    public virtual Dictionary<string, object> parseCurrencies(object rawCurrencies)
+    public virtual Dictionary<string, object> parseCurrencies(IList<object> rawCurrencies)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        IList<object> arr = this.toArray(rawCurrencies);
+        IList<object> arr = rawCurrencies;
         for (int i = 0; i < (arr?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parseCurrency(arr[i]);
@@ -2155,14 +2155,14 @@ public partial class BaseExchange
         return this.extend(cleanStructure);
     }
 
-    public virtual IDictionary<string, object> setMarkets(object markets, object currencies = null)
+    public virtual IDictionary<string, object> setMarkets(IList<object> markets, object currencies = null)
     {
         List<object> values = new List<object>() {};
         // build the id index locally and publish it in one swap, so ws handlers never see a half-built table
         Dictionary<string, List<object>> marketsById = new Dictionary<string, List<object>>() {};
         // handle marketId conflicts
         // we insert spot markets first
-        List<object> marketValues = this.sortBy(this.toArray(markets), "spot", true, true);
+        List<object> marketValues = this.sortBy(markets, "spot", true, true);
         for (int i = 0; i < (marketValues?.Count ?? 0); i++)
         {
             IDictionary<string, object> value = this.safeDict(marketValues, i, new Dictionary<string, object>() {});
@@ -6486,7 +6486,7 @@ public partial class BaseExchange
         }
         if (indexed == true)
         {
-            result = this.toArray(this.filterByArray(result, "currency", null, indexed));
+            result = new List<object>(this.indexBy(result, "currency").Values);
         }
         return result;
     }

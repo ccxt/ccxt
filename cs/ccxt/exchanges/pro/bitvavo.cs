@@ -517,7 +517,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         client.resolve(stored, messageHash);
         // watchOHLCVForSymbols needs the symbol and timeframe to assemble its result
-        client.resolve(new List<object>() {symbol, timeframe, stored}, ("multi:" + messageHash));
+        client.resolve((symbol, timeframe, stored), ("multi:" + messageHash));
     }
 
     /**
@@ -576,17 +576,17 @@ public partial class bitvavo : ccxt.bitvavo
             { "channels", channels },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        var symboltimeframecandlesVariable = await this.watchMultiple(url, messageHashes, message, messageHashes);
-        var symbol = ((IList<object>) symboltimeframecandlesVariable)[0];
-        var timeframe = ((IList<object>) symboltimeframecandlesVariable)[1];
-        var candles = ((IList<object>) symboltimeframecandlesVariable)[2];
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) symboltimeframecandlesVariable = await this.watchMultiple<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(url, messageHashes, message, messageHashes);
+        string symbol = symboltimeframecandlesVariable.Item1;
+        string timeframe = symboltimeframecandlesVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp candles = symboltimeframecandlesVariable.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(candles, symbol, limit);
+            limitResolved = candles.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(candles), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,((string)timeframe), filtered));
+        IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
+        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
     }
 
     /**
@@ -1366,8 +1366,8 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchOrdersRequest(symbol, since, limit, parameters);
-        object orders = await this.watchRequest("privateGetOrders", request);
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbol, since, limit));
+        IList<object> orders = await this.watchRequestTyped<IList<object>>("privateGetOrders", request);
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
 
     public virtual Int64? requestId()
@@ -1386,6 +1386,11 @@ public partial class bitvavo : ccxt.bitvavo
         request["requestId"] = messageHash;
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return await this.watch(url, messageHashStr, request, messageHashStr);
+    }
+
+    private async Task<T> watchRequestTyped<T>(string? action, IDictionary<string, object> request)
+    {
+        return (T)(await this.watchRequest(action, request));
     }
 
     /**
@@ -1413,8 +1418,8 @@ public partial class bitvavo : ccxt.bitvavo
             market = this.market(symbol);
             request["market"] = (market.ContainsKey("id") ? market["id"] : null);
         }
-        object orders = await this.watchRequest("privateGetOrdersOpen", this.extend(request, parameters));
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbol, since, limit));
+        IList<object> orders = await this.watchRequestTyped<IList<object>>("privateGetOrdersOpen", this.extend(request, parameters));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
 
     /**
@@ -1441,8 +1446,8 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchMyTradesRequest(symbol, since, limit, parameters);
-        object myTrades = await this.watchRequest("privateGetTrades", request);
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(myTrades), symbol, since, limit));
+        IList<object> myTrades = await this.watchRequestTyped<IList<object>>("privateGetTrades", request);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(myTrades, symbol, since, limit));
     }
 
     public virtual void handleMyTrades(WebSocketClient client, Dictionary<string, object> message)
@@ -1544,8 +1549,8 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchWithdrawalsRequest(code, since, limit, parameters);
-        object withdraws = await this.watchRequest("privateGetWithdrawalHistory", request);
-        return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(this.toArray(withdraws),code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)));
+        IList<object> withdraws = await this.watchRequestTyped<IList<object>>("privateGetWithdrawalHistory", request);
+        return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(withdraws,code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)));
     }
 
     public virtual void handleWithdraws(WebSocketClient client, Dictionary<string, object> message)
@@ -1598,8 +1603,8 @@ public partial class bitvavo : ccxt.bitvavo
         }
         Dictionary<string, object> request = this.fetchOHLCVRequest(symbol,timeframeVar, since, limit, parameters);
         string action = "getCandles";
-        object ohlcv = await this.watchRequest(action, request);
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(this.toArray(ohlcv), since, limit, 0, true));
+        IList<object> ohlcv = await this.watchRequestTyped<IList<object>>(action, request);
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limit, 0, true));
     }
 
     /**
@@ -1622,8 +1627,8 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchDepositsRequest(code, since, limit, parameters);
-        object deposits = await this.watchRequest("privateGetDepositHistory", request);
-        return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(this.toArray(deposits),code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)));
+        IList<object> deposits = await this.watchRequestTyped<IList<object>>("privateGetDepositHistory", request);
+        return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(deposits,code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)));
     }
 
     public virtual void handleDeposits(WebSocketClient client, Dictionary<string, object> message)

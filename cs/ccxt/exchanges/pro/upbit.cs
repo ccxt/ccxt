@@ -158,7 +158,7 @@ public partial class upbit : ccxt.upbit
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublicMultiple<object>(symbols, "trade"));
+        ccxt.pro.ArrayCache trades = await this.watchPublicMultiple<ccxt.pro.ArrayCache>(symbols, "trade");
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;

@@ -480,17 +480,17 @@ public partial class grvt : ccxt.grvt
             { "stream", "v1.candle" },
             { "selectors", rawHashes },
         };
-        var symboltimeframestoredVariable = await this.subscribeMultiple<object>(messageHashes, this.extend(parameters, request), rawHashes);
-        var symbol = ((IList<object>) symboltimeframestoredVariable)[0];
-        var timeframe = ((IList<object>) symboltimeframestoredVariable)[1];
-        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)((IList<object>) symboltimeframestoredVariable)[2]);
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) symboltimeframestoredVariable = await this.subscribeMultiple<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(messageHashes, this.extend(parameters, request), rawHashes);
+        string symbol = symboltimeframestoredVariable.Item1;
+        string timeframe = symboltimeframestoredVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp stored = symboltimeframestoredVariable.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
             limitResolved = stored.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,((string)timeframe), filtered));
+        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
     }
 
     public virtual void handleOHLCV(WebSocketClient client, Dictionary<string, object> message)
@@ -538,7 +538,7 @@ public partial class grvt : ccxt.grvt
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)(this.ohlcvs != null && symbol != null && this.ohlcvs.TryGetValue(symbol, out var ohlcvsRow2) && ohlcvsRow2 != null && timeframe != null && ohlcvsRow2.TryGetValue(timeframe, out var ohlcvsValue2) ? ohlcvsValue2 : null));
         List<object> parsed = this.parseWsOHLCV(data, market);
         stored.append(parsed);
-        List<object> resolveData = new List<object>() {symbol, timeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolveData = (symbol, timeframe, stored);
         client.resolve(resolveData, messageHash);
     }
 

@@ -191,6 +191,11 @@ public partial class kucoin : ccxt.kucoin
         return await this.watch(url, messageHash, message, subscriptionHash, subscription);
     }
 
+    private async Task<T> subscribeTyped<T>(object url, object messageHash, object subscriptionHash, object parameters = null, object subscription = null)
+    {
+        return (T)(await this.subscribe(url, messageHash, subscriptionHash, parameters, subscription));
+    }
+
     public async virtual Task<T> subscribePublicUta<T>(string? messageHash, string? channel, string? symbol, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -254,6 +259,11 @@ public partial class kucoin : ccxt.kucoin
             ((IDictionary<string,object>)client.subscriptions)[requestId] = subscribeHash;
         }
         return await this.watchMultiple(url, messageHashes, message, new List<object>() {subscribeHash}, subscription);
+    }
+
+    private async Task<T> subscribePrivateUtaTyped<T>(IList<object> messageHashes, object subscribeHash, string channel, object symbol = null, IDictionary<string, object>? parameters = null, object subscription = null)
+    {
+        return (T)(await this.subscribePrivateUta(messageHashes, subscribeHash, channel, symbol, parameters, subscription));
     }
 
     public async virtual Task<string?> getUtaUrl()
@@ -1024,7 +1034,7 @@ public partial class kucoin : ccxt.kucoin
         (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
         IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
-        object ohlcv = null;
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = null;
         if ((uta == true))
         {
             string channel = "kline";
@@ -1032,7 +1042,7 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> extendedParams = new Dictionary<string, object>() {
                 { "interval", period },
             };
-            ohlcv = await this.subscribePublicUta<object>(messageHash, channel, symbolValue, this.extend(extendedParams, paramsUta));
+            ohlcv = await this.subscribePublicUta<ccxt.pro.ArrayCacheByTimestamp>(messageHash, channel, symbolValue, this.extend(extendedParams, paramsUta));
         } else
         {
             bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
@@ -1043,14 +1053,14 @@ public partial class kucoin : ccxt.kucoin
                 channelName = "/contractMarket/limitCandle:";
             }
             string topic = (((channelName + this.safeString(market, "id", "")) + "_") + period);
-            ohlcv = await this.subscribe(url, messageHash, topic, paramsUta);
+            ohlcv = await this.subscribeTyped<ccxt.pro.ArrayCacheByTimestamp>(url, messageHash, topic, paramsUta);
         }
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(ohlcv, symbolValue, limit);
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(this.toArray(ohlcv), since, limitResolved, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
     /**
@@ -2232,7 +2242,7 @@ public partial class kucoin : ccxt.kucoin
         {
             messageHash = ((messageHash + ":") + symbolResolved);
         }
-        object orders = null;
+        ccxt.pro.ArrayCache orders = null;
         if ((uta == true))
         {
             Dictionary<string, object> paramsExtended = this.extend(paramsUta, new Dictionary<string, object>() {
@@ -2244,7 +2254,7 @@ public partial class kucoin : ccxt.kucoin
             {
                 channel = channel + "All";
             }
-            orders = await this.subscribePrivateUta(new List<object>() {messageHash}, messageHash, channel, symbolResolved, paramsExtended);
+            orders = await this.subscribePrivateUtaTyped<ccxt.pro.ArrayCache>(new List<object>() {messageHash}, messageHash, channel, symbolResolved, paramsExtended);
         } else
         {
             bool? trigger = this.safeBool2(paramsUta, "stop", "trigger");
@@ -2271,14 +2281,14 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "privateChannel", true },
             };
-            orders = await this.subscribe(url, messageHash, topic, this.extend(request, paramsMarketType));
+            orders = await this.subscribeTyped<ccxt.pro.ArrayCache>(url, messageHash, topic, this.extend(request, paramsMarketType));
         }
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit);
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbolResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
     public virtual string? getOrdersMessageHashSuffix(string? topic)
@@ -2702,7 +2712,7 @@ public partial class kucoin : ccxt.kucoin
         (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", utaEnabled);
         bool? uta = utaparamsUtaVariable.Item1;
         IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
-        object trades = null;
+        ccxt.pro.ArrayCache trades = null;
         if ((uta == true))
         {
             Dictionary<string, object> paramsExtended = this.extend(paramsUta, new Dictionary<string, object>() {
@@ -2710,7 +2720,7 @@ public partial class kucoin : ccxt.kucoin
             });
             messageHash = ("uta:" + messageHash);
             string channel = "execution.lite";
-            trades = await this.subscribePrivateUta(new List<object>() {messageHash}, channel, channel, null, paramsExtended);
+            trades = await this.subscribePrivateUtaTyped<ccxt.pro.ArrayCache>(new List<object>() {messageHash}, channel, channel, null, paramsExtended);
         } else
         {
             string? url = await this.negotiate(true, isFuturesMethod);
@@ -2735,14 +2745,14 @@ public partial class kucoin : ccxt.kucoin
                 string suffix = this.getMyTradesMessageHashSuffix(topic);
                 messageHash = messageHash + suffix;
             }
-            trades = await this.subscribe(url, messageHash, topic, this.extend(request, paramsTopic));
+            trades = await this.subscribeTyped<ccxt.pro.ArrayCache>(url, messageHash, topic, this.extend(request, paramsTopic));
         }
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, symbolResolved, limit);
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(trades), symbolResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
     public virtual string? getMyTradesMessageHashSuffix(string topic)

@@ -4112,10 +4112,10 @@ public partial class btse : Exchange
             this.throwBroadlyMatchedException(this.exceptionsBroad, legacyMessage, feedback);
             throw new ExchangeError (feedback) ;
         }
-        List<object> rows = new List<object>() {};
-        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        IList<object> rows = new List<object>() {};
+        if ((response is IList<object> hxList193073))
         {
-            rows = ((List<object>)response);
+            rows = hxList193073;
         } else
         {
             rows = new List<object>() {response};

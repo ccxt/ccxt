@@ -3999,7 +3999,7 @@ public partial class backpack : Exchange
             string payload = "";
             if (((path == "api/v1/orders")) && ((method == "POST")))
             {
-                List<object> batchParams = ((List<object>)(((sortedParams is IList<object>) || (sortedParams is not null && sortedParams.GetType().IsGenericType && sortedParams.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? sortedParams : new List<object>() {}));
+                IList<object> batchParams = (sortedParams is IList<object> hxList169447) ? hxList169447 : new List<object>() {};
                 payload = this.generateBatchPayload(batchParams, ts, recvWindow, instruction);
             } else
             {

@@ -713,17 +713,17 @@ public partial class weex : ccxt.weex
             channels.Add(channel);
             messageHashes.Add(messageHash);
         }
-        var symboltimeframestoredVariable = await this.subscribePublic<object>(messageHashes, channels, isContract, paramsPriceType);
-        var symbol = ((IList<object>) symboltimeframestoredVariable)[0];
-        var timeframe = ((IList<object>) symboltimeframestoredVariable)[1];
-        var stored = ((IList<object>) symboltimeframestoredVariable)[2];
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) symboltimeframestoredVariable = await this.subscribePublic<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(messageHashes, channels, isContract, paramsPriceType);
+        string symbol = symboltimeframestoredVariable.Item1;
+        string timeframe = symboltimeframestoredVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp stored = symboltimeframestoredVariable.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(stored, symbol, limit);
+            limitResolved = stored.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(stored), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,((string)timeframe), filtered));
+        IList<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
+        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
     }
 
     /**
@@ -868,7 +868,7 @@ public partial class weex : ccxt.weex
             stored.append(parsed);
         }
         string messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
-        List<object> resolveData = new List<object>() {symbol, timeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolveData = (symbol, timeframe, stored);
         client.resolve(resolveData, messageHash);
     }
 

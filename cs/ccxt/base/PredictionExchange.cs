@@ -707,12 +707,12 @@ public partial class PredictionExchange : BaseExchange
         return ((this.slugToMarketSymbol(eventSlug, marketSlug) + ":") + label);
     }
 
-    public override IDictionary<string, object> setMarkets(object markets, object currencies = null)
+    public override IDictionary<string, object> setMarkets(IList<object> markets, object currencies = null)
     {
         // prediction market rows carry only the unified `market` handle — `symbol` is
         // deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
         // so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
-        IList<object> marketsList = this.toArray(markets);
+        IList<object> marketsList = markets;
         List<object> aliased = new List<object>() {};
         for (int i = 0; i < (marketsList?.Count ?? 0); i++)
         {

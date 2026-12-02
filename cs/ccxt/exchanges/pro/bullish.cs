@@ -1043,12 +1043,12 @@ public partial class bullish : ccxt.bullish
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "topic", "derivativesPositionsV2" },
         };
-        object positions = await this.watchPrivate<object>(messageHash, subscribeHash, request, parameters);
+        IList<object> positions = await this.watchPrivate<IList<object>>(messageHash, subscribeHash, request, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.toArray(positions), symbolsNormalized, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positions, symbolsNormalized, since, limit, true));
     }
 
     /**

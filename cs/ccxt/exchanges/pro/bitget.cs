@@ -1657,12 +1657,12 @@ public partial class bitget : ccxt.bitget
         {
             args["instId"] = "default";
         }
-        object newPositions = await this.watchPrivate<object>(uta, messageHash, subscriptionHash, args, paramsRequest);
+        IList<object> newPositions = await this.watchPrivate<IList<object>>(uta, messageHash, subscriptionHash, args, paramsRequest);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.toArray(newPositions), symbolsNormalized, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true));
     }
 
     public virtual void handlePositions(WebSocketClient client, Dictionary<string, object> message)

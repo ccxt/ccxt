@@ -337,13 +337,13 @@ public partial class binance : PredictionExchange
      * @param {object[]} rawTopics raw market topic objects
      * @returns {object[]} raw market topic objects with usable nested markets
      */
-    public async virtual Task<List<object>> completeRawTopics(IList<object> rawTopics)
+    public async virtual Task<List<Dictionary<string, object>>> CompleteRawTopics(IList<object> rawTopics)
     {
-        List<object> result = new List<object>() {};
+        List<Dictionary<string, object>> result = new List<Dictionary<string, object>>() {};
         int rawTopicsLength = rawTopics?.Count ?? 0;
         for (int i = 0; i < rawTopicsLength; i++)
         {
-            IDictionary<string, object> rawTopic = ((IDictionary<string, object>)(rawTopics != null && i < rawTopics.Count ? rawTopics[i] : null));
+            Dictionary<string, object> rawTopic = ((Dictionary<string, object>)(rawTopics != null && i < rawTopics.Count ? rawTopics[i] : null));
             List<object> rawMarkets = this.safeList(rawTopic, "markets", new List<object>() {});
             int rawMarketsLength = rawMarkets.Count;
             bool hasOutcomes = false;
@@ -469,7 +469,7 @@ public partial class binance : PredictionExchange
                 }
             }
             List<object> listed = ccxt.BaseExchange.FromDictList(await this.FetchRawTopics(fetchCap, this.extend(listingRequest, rest)));
-            rawTopics = await this.completeRawTopics(listed);
+            rawTopics = ccxt.BaseExchange.FromDictList(await this.CompleteRawTopics(listed));
         }
         int rawTopicsLength = (rawTopics?.Count ?? 0);
         List<object> result = new List<object>() {};
@@ -566,7 +566,7 @@ public partial class binance : PredictionExchange
         {
             capped = this.arraySlice(collected, 0, limitResolved);
         }
-        return ccxt.BaseExchange.ToDictList(await this.completeRawTopics(capped));
+        return await this.CompleteRawTopics(capped);
     }
 
     /**

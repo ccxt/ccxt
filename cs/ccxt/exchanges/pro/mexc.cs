@@ -554,6 +554,11 @@ public partial class mexc : ccxt.mexc
         return await this.watch(url, messageHash, this.extend(request, paramsOmitted), messageHash, subscription);
     }
 
+    private async Task<T> watchSpotPublicTyped<T>(object channel, object messageHash, IDictionary<string, object> parameters = null)
+    {
+        return (T)(await this.watchSpotPublic(channel, messageHash, parameters));
+    }
+
     public async virtual Task<object> watchSpotPrivate(string? channel, string? messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -572,6 +577,11 @@ public partial class mexc : ccxt.mexc
         return await this.watch(url, messageHash, this.extend(request, parameters), channel);
     }
 
+    private async Task<T> watchSpotPrivateTyped<T>(string? channel, string? messageHash, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchSpotPrivate(channel, messageHash, parameters));
+    }
+
     public async virtual Task<object> watchSwapPublic(object channel, object messageHash, IDictionary<string, object> requestParams, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -582,6 +592,11 @@ public partial class mexc : ccxt.mexc
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         return await this.watch(url, messageHash, message, messageHash);
+    }
+
+    private async Task<T> watchSwapPublicTyped<T>(object channel, object messageHash, IDictionary<string, object> requestParams, IDictionary<string, object> parameters = null)
+    {
+        return (T)(await this.watchSwapPublic(channel, messageHash, requestParams, parameters));
     }
 
     public async virtual Task<object> watchSwapPrivate(string? messageHash, IDictionary<string, object>? parameters = null)
@@ -603,6 +618,11 @@ public partial class mexc : ccxt.mexc
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         return await this.watch(url, messageHash, message, channel);
+    }
+
+    private async Task<T> watchSwapPrivateTyped<T>(string? messageHash, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchSwapPrivate(messageHash, parameters));
     }
 
     /**
@@ -632,12 +652,12 @@ public partial class mexc : ccxt.mexc
         IDictionary<string, object> timeframes = this.safeDict(this.options, "timeframes", new Dictionary<string, object>() {});
         string? timeframeId = this.safeString(timeframes, timeframeVar);
         string messageHash = ((("candles:" + symbolValue) + ":") + (timeframeVar));
-        object ohlcv = null;
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = null;
         if ((this.safeBool(market, "spot", false) == true))
         {
             string? spotTimeframeId = this.safeString(timeframes, timeframeVar, "");
             string spotChannel = ((("spot@public.kline.v3.api.pb@" + this.safeString(market, "id", "")) + "@") + spotTimeframeId);
-            ohlcv = await this.watchSpotPublic(spotChannel, messageHash, parameters);
+            ohlcv = await this.watchSpotPublicTyped<ccxt.pro.ArrayCacheByTimestamp>(spotChannel, messageHash, parameters);
         } else
         {
             string channel = "sub.kline";
@@ -645,15 +665,15 @@ public partial class mexc : ccxt.mexc
                 { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
                 { "interval", timeframeId },
             };
-            ohlcv = await this.watchSwapPublic(channel, messageHash, requestParams, parameters);
+            ohlcv = await this.watchSwapPublicTyped<ccxt.pro.ArrayCacheByTimestamp>(channel, messageHash, requestParams, parameters);
         }
         ohlcv = this.requireValue(ohlcv, "watchOHLCV() ohlcv is required");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(ohlcv, symbolValue, limit);
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(this.toArray(ohlcv), since, limitResolved, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
     public virtual void handleOHLCV(WebSocketClient client, object message)
@@ -1083,26 +1103,26 @@ public partial class mexc : ccxt.mexc
         Dictionary<string, object> market = this.market(symbol);
         string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = ("trades:" + symbolValue);
-        object trades = null;
+        ccxt.pro.ArrayCache trades = null;
         if ((this.safeBool(market, "spot", false) == true))
         {
             string spotChannel = ("spot@public.aggre.deals.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
-            trades = await this.watchSpotPublic(spotChannel, messageHash, parameters);
+            trades = await this.watchSpotPublicTyped<ccxt.pro.ArrayCache>(spotChannel, messageHash, parameters);
         } else
         {
             string channel = "sub.deal";
             Dictionary<string, object> requestParams = new Dictionary<string, object>() {
                 { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             };
-            trades = await this.watchSwapPublic(channel, messageHash, requestParams, parameters);
+            trades = await this.watchSwapPublicTyped<ccxt.pro.ArrayCache>(channel, messageHash, requestParams, parameters);
         }
         trades = this.requireValue(trades, "watchTrades() trades is required");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, symbolValue, limit);
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     public virtual void handleTrades(WebSocketClient client, object message)
@@ -1222,22 +1242,22 @@ public partial class mexc : ccxt.mexc
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
         string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
-        object trades = null;
+        ccxt.pro.ArrayCache trades = null;
         if ((type == "spot"))
         {
             string channel = "spot@private.deals.v3.api.pb";
-            trades = await this.watchSpotPrivate(channel, messageHash, paramsMarketType);
+            trades = await this.watchSpotPrivateTyped<ccxt.pro.ArrayCache>(channel, messageHash, paramsMarketType);
         } else
         {
-            trades = await this.watchSwapPrivate(messageHash, paramsMarketType);
+            trades = await this.watchSwapPrivateTyped<ccxt.pro.ArrayCache>(messageHash, paramsMarketType);
         }
         trades = this.requireValue(trades, "watchMyTrades() trades is required");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(trades, symbolResolved, limit);
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(trades), symbolResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
     public virtual void handleMyTrade(WebSocketClient client, object message, object subscription = null)
@@ -1429,22 +1449,22 @@ public partial class mexc : ccxt.mexc
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchOrders", market, parameters);
         string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
-        object orders = null;
+        ccxt.pro.ArrayCache orders = null;
         if ((type == "spot"))
         {
             string channel = "spot@private.orders.v3.api.pb";
-            orders = await this.watchSpotPrivate(channel, messageHash, paramsMarketType);
+            orders = await this.watchSpotPrivateTyped<ccxt.pro.ArrayCache>(channel, messageHash, paramsMarketType);
         } else
         {
-            orders = await this.watchSwapPrivate(messageHash, paramsMarketType);
+            orders = await this.watchSwapPrivateTyped<ccxt.pro.ArrayCache>(messageHash, paramsMarketType);
         }
         orders = this.requireValue(orders, "watchOrders() orders is required");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit);
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbolResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
     public virtual void handleOrder(WebSocketClient client, object message)

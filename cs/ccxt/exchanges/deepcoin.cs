@@ -745,7 +745,7 @@ public partial class deepcoin : Exchange
         });
     }
 
-    public override IDictionary<string, object> setMarkets(object markets, object currencies = null)
+    public override IDictionary<string, object> setMarkets(IList<object> markets, object currencies = null)
     {
         IDictionary<string, object> result = base.setMarkets(markets, currencies);
         Dictionary<string, object> resultCopy = this.extend(new Dictionary<string, object>() {}, result);

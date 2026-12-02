@@ -386,6 +386,11 @@ public partial class binance : ccxt.binance
         return await this.watchMultiple(url, messageHashes, this.extend(request, query), messageHashes, subscribe);
     }
 
+    private async Task<T> watchStockMarketStreamTyped<T>(IList<object> streams, IList<object> messageHashes, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchStockMarketStream(streams, messageHashes, parameters));
+    }
+
     /**
      * @method
      * @name binance#watchLiquidations
@@ -1974,18 +1979,18 @@ public partial class binance : ccxt.binance
                 stockStreams.Add(((stockTickerString + "@kline_") + stockInterval));
                 stockMessageHashes.Add(((("ohlcv::" + ((stockMarket != null && stockMarket.ContainsKey("symbol") ? stockMarket["symbol"] : null))) + "::") + stockTimeframeString));
             }
-            object stockRes = await this.watchStockMarketStream(stockStreams, stockMessageHashes, paramsStock);
+            (string, string, ccxt.pro.ArrayCacheByTimestamp) stockRes = await this.watchStockMarketStreamTyped<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(stockStreams, stockMessageHashes, paramsStock);
             var stockSymbolstockTimeframestockCandlesVariable = stockRes;
-            var stockSymbol = ((IList<object>) stockSymbolstockTimeframestockCandlesVariable)[0];
-            var stockTimeframe = ((IList<object>) stockSymbolstockTimeframestockCandlesVariable)[1];
-            var stockCandles = ((IList<object>) stockSymbolstockTimeframestockCandlesVariable)[2];
+            string stockSymbol = stockSymbolstockTimeframestockCandlesVariable.Item1;
+            string stockTimeframe = stockSymbolstockTimeframestockCandlesVariable.Item2;
+            ccxt.pro.ArrayCacheByTimestamp stockCandles = stockSymbolstockTimeframestockCandlesVariable.Item3;
             Int64? stockLimit = limit;
             if (this.newUpdates)
             {
-                stockLimit = ccxt.pro.BaseCache.getLimitOf(stockCandles, stockSymbol, limit);
+                stockLimit = stockCandles.getLimit(stockSymbol, limit);
             }
-            IList<object> stockFiltered = this.filterBySinceLimit(this.toArray(stockCandles), since, stockLimit, 0, true);
-            return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(stockSymbol,((string)stockTimeframe), stockFiltered));
+            IList<object> stockFiltered = this.filterBySinceLimit(stockCandles, since, stockLimit, 0, true);
+            return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(stockSymbol,stockTimeframe, stockFiltered));
         }
         IList<object> klineTypeparamsChannelVariable = (IList<object>)this.handleParamString2(paramsStock, "channel", "name", "kline");
         string? klineType = (string)klineTypeparamsChannelVariable[0];
@@ -2051,18 +2056,18 @@ public partial class binance : ccxt.binance
             { "id", requestId },
         };
         Dictionary<string, object> paramsOmitted = this.omit(paramsTimezone, "callerMethodName");
-        object res = await this.watchMultiple(url, messageHashes, this.extend(request, paramsOmitted), subscribeHashes, subscribe);
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) res = await this.watchMultiple<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(url, messageHashes, this.extend(request, paramsOmitted), subscribeHashes, subscribe);
         var symboltimeframecandlesVariable = res;
-        var symbol = ((IList<object>) symboltimeframecandlesVariable)[0];
-        var timeframe = ((IList<object>) symboltimeframecandlesVariable)[1];
-        var candles = ((IList<object>) symboltimeframecandlesVariable)[2];
+        string symbol = symboltimeframecandlesVariable.Item1;
+        string timeframe = symboltimeframecandlesVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp candles = symboltimeframecandlesVariable.Item3;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(candles, symbol, limit);
+            limitResolved = candles.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(candles), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,((string)timeframe), filtered));
+        IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
+        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
     }
 
     /**
@@ -2260,7 +2265,7 @@ public partial class binance : ccxt.binance
             }
         }
         stored.append(parsed);
-        List<object> resolveData = new List<object>() {symbol, unifiedTimeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolveData = (symbol, unifiedTimeframe, stored);
         client.resolve(resolveData, messageHash);
     }
 
@@ -3220,11 +3225,11 @@ public partial class binance : ccxt.binance
         string? channelName = null;
         string batchMessageHash = "";
         List<object> resolvedMessageHashes = new List<object>() {};
-        List<object> rawTickers = new List<object>() {};
+        IList<object> rawTickers = new List<object>() {};
         Dictionary<string, object> newTickers = new Dictionary<string, object>() {};
-        if (((message is IList<object>) || (message is not null && message.GetType().IsGenericType && message.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((message is IList<object> hxList158869))
         {
-            rawTickers = ((List<object>)message);
+            rawTickers = hxList158869;
         } else
         {
             rawTickers.Add(message);
@@ -5045,8 +5050,8 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "method", this.handleOrdersWs },
         };
-        object orders = await this.watch(url, messageHash, message, messageHash, subscription);
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbol, since, limit));
+        IList<object> orders = await this.watch<IList<object>>(url, messageHash, message, messageHash, subscription);
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
 
     /**
@@ -5128,8 +5133,8 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "method", this.handleOrdersWs },
         };
-        object orders = await this.watch(url, messageHash, message, messageHash, subscription);
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbol, since, limit));
+        IList<object> orders = await this.watch<IList<object>>(url, messageHash, message, messageHash, subscription);
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
 
     /**
@@ -6286,8 +6291,8 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "method", this.handleTradesWs },
         };
-        object trades = await this.watch(url, messageHash, message, messageHash, subscription);
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(trades), symbol, since, limit));
+        IList<object> trades = await this.watch<IList<object>>(url, messageHash, message, messageHash, subscription);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbol, since, limit));
     }
 
     /**
@@ -6346,8 +6351,8 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "method", this.handleTradesWs },
         };
-        object trades = await this.watch(url, messageHash, message, messageHash, subscription);
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limit));
+        IList<object> trades = await this.watch<IList<object>>(url, messageHash, message, messageHash, subscription);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit));
     }
 
     public virtual void handleTradesWs(WebSocketClient client, object message)

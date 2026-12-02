@@ -1221,10 +1221,10 @@ public partial class bithumb : Exchange
                     response = this.safeValue(response, "data");
                 }
                 string? expectedMarketId = this.safeString(singleMarketIds, i);
-                List<object> tickers = new List<object>() {};
-                if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+                IList<object> tickers = new List<object>() {};
+                if ((response is IList<object> hxList51291))
                 {
-                    tickers = ((List<object>)response);
+                    tickers = hxList51291;
                 } else if (this.isDictionary(response))
                 {
                     if (((this.safeString(response, "market") != null)) || ((this.safeString(response, "trade_date") != null)) || ((this.safeString(response, "trade_timestamp") != null)))

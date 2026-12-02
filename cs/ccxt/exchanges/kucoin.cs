@@ -2825,8 +2825,8 @@ public partial class kucoin : Exchange
             response = await this.publicGetCurrencies(paramsUta);
         }
         object brokenCurrencies = this.handleOption("fetchCurrencies", "brokenCurrencies", new List<object>() {});
-        object filteredCurrencies = this.filterOutByArray(this.safeList(response, "data", new List<object>() {}), "currency", brokenCurrencies); // remove broken entries
-        return this.parseCurrencies(filteredCurrencies);
+        Dictionary<string, object> filteredCurrencies = this.filterOutByArray(this.safeList(response, "data", new List<object>() {}), "currency", brokenCurrencies); // remove broken entries
+        return this.parseCurrencies((filteredCurrencies == null ? null : new List<object>(filteredCurrencies.Values)));
     }
 
     public override Dictionary<string, object> parseCurrency(object currency)
@@ -5274,7 +5274,7 @@ public partial class kucoin : Exchange
                 }
                 bool? reduceOnly = this.safeBool(paramsOmitted, "reduceOnly", false);
                 bool? hedged = false;
-                IList<object> hedgedparamsOmittedVariable = (IList<object>)this.handleParamBool(paramsOmitted, "hedged", hedged);
+                IList<object> hedgedparamsOmittedVariable = (IList<object>)this.handleParamBool(paramsOmitted, "hedged", false);
                 hedged = (bool?)hedgedparamsOmittedVariable[0];
                 paramsOmitted = (IDictionary<string, object>)hedgedparamsOmittedVariable[1];
                 if ((hedged == true))
@@ -10899,7 +10899,7 @@ public partial class kucoin : Exchange
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @returns {object} a dictionary of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure} indexed by the market symbol
      */
-    public async virtual Task<Dictionary<string, object>> FetchBorrowRateHistories(IList<object>? codes = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, IList<object>>> FetchBorrowRateHistories(IList<object>? codes = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -11012,7 +11012,7 @@ public partial class kucoin : Exchange
         return this.parseBorrowRateHistory(rows,code, since, limit);
     }
 
-    public virtual Dictionary<string, object> parseBorrowRateHistories(IList<object> response, IList<object> codes, Int64? since, Int64? limit)
+    public virtual Dictionary<string, IList<object>> parseBorrowRateHistories(IList<object> response, IList<object> codes, Int64? since, Int64? limit)
     {
         //
         //     [
@@ -11024,7 +11024,7 @@ public partial class kucoin : Exchange
         //         }
         //     ]
         //
-        Dictionary<string, object> borrowRateHistories = new Dictionary<string, object>() {};
+        Dictionary<string, IList<object>> borrowRateHistories = new Dictionary<string, IList<object>>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(response, i);
@@ -11044,7 +11044,7 @@ public partial class kucoin : Exchange
         for (int i = 0; i < keys.Count; i++)
         {
             string? code = ((string)keys[i]);
-            borrowRateHistories[(string)code] = this.filterByCurrencySinceLimit(this.toArray((code != null && borrowRateHistories.ContainsKey(code) ? borrowRateHistories[code] : null)),code, since, limit);
+            borrowRateHistories[(string)code] = this.filterByCurrencySinceLimit((code != null && borrowRateHistories.ContainsKey(code) ? borrowRateHistories[code] : null),code, since, limit);
         }
         return borrowRateHistories;
     }

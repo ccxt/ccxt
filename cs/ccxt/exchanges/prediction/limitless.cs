@@ -1619,9 +1619,9 @@ public partial class limitless : PredictionExchange
         //     ]
         //
         object responseRows = new List<object>() {};
-        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((response is IList<object> hxList74769))
         {
-            responseRows = response;
+            responseRows = hxList74769;
         }
         List<object> rawHistory = this.safeList(response, "data", this.safeList(response, "prices", responseRows));
         List<object> history = rawHistory;
