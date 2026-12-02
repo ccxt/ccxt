@@ -10435,7 +10435,7 @@ class NewTranspiler {
                 "provenStructToMapCalls": GO_PROVEN_STRUCT_TO_MAP_CALLS,
                 "omitTupleMapMethods": goTypedMaplistTupleMethods (),
                 "asyncMapRowListCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '[]map[string]any').map (([ name ]) => name),
-                "asyncTickerMapCallees": [ ...goChan3Table () ].filter (([ name, type ]) => (type === 'map[string]Ticker') && !name.includes ('.')).map (([ name ]) => name),
+                "asyncTickerMapCallees": [ ...goChan3Table () ].filter (([ , type ]) => (type === 'map[string]Ticker')).map (([ name ]) => name),
                 "asyncStringCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === 'string').map (([ name ]) => name),
                 "asyncStringPtrCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '*string').map (([ name ]) => name),
                 "asyncStringListCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '[]string').map (([ name ]) => name),
