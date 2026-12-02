@@ -11150,6 +11150,8 @@ ${constStatements.join('\n')}
             [new RegExp(`this\\.DerivedExchange\\.(${[ 'CreateOrder', 'CancelOrder', 'EditOrder', 'FetchOrder', 'FetchTickers', 'CancelOrderWs', 'CreateOrderWs', 'FetchOrdersWs', 'FetchTickersWs',
                 'FetchPositionsHistory', 'FetchTrades', 'FetchOrders', 'FetchClosedOrders', 'FetchOHLCV', 'FetchTradingFee', 'FetchMyTrades', 'CreateOrders', 'CancelOrders',
                 'WatchMyTrades', 'WatchOHLCV', 'WatchOrders', 'WatchPositions', 'WatchTrades', 'FetchOrderBook', 'FetchStatus' ].join ('|')})${GO_ASYNC_SUFFIX}\\(`, 'g'), `this.DerivedExchange.(I$1).$1${GO_ASYNC_SUFFIX}(`],
+            // parseMarketLeverageTiers is trimmed from IDerivedExchange so list-only overrides take []any
+            [/this\.DerivedExchange\.ParseMarketLeverageTiers\(/g, 'this.DerivedExchange.(IParseMarketLeverageTiers).ParseMarketLeverageTiers('],
             // hand-written in go/v4 (exchange_safe.go *float64 SafeNumber*, exchange_market_type.go
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',

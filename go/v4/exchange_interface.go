@@ -458,7 +458,6 @@ type IDerivedExchange interface {
 	ParseOrder(order map[string]any, optionalArgs ...any) Order
 	ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
 	ParseTickers(tickers any, optionalArgs ...any) map[string]any
-	ParseOrderBook(orderbook any, symbol any, optionalArgs ...any) map[string]any
 	ParsePosition(position map[string]any, optionalArgs ...any) Position
 	SafeMarketStructure(optionalArgs ...any) map[string]any
 	ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest
@@ -468,7 +467,6 @@ type IDerivedExchange interface {
 	ParseBorrowInterest(info map[string]any, optionalArgs ...any) BorrowInterest
 	ParseOption(chain map[string]any, optionalArgs ...any) Option
 	ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[string]any
-	ParseMarketLeverageTiers(info any, optionalArgs ...any) []any
 	FetchMarginModesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]MarginMode]
 	ParseOrderBookBidsAsks(bidasks any, optionalArgs ...any) []any
 	FetchLeveragesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Leverage]
@@ -517,4 +515,8 @@ type IDerivedExchange interface {
 
 type Describer interface {
 	Describe() map[string]any
+}
+
+type IParseMarketLeverageTiers interface {
+	ParseMarketLeverageTiers(info any, optionalArgs ...any) []any
 }
