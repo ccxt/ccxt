@@ -2,6 +2,35 @@
     "exchange": "hollaex",
     "skipKeys": [],
     "methods": {
+        "fetchStatus": [
+            {
+                "description": "fetchStatus",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "name": "HollaEx",
+                    "version": "2.21.6",
+                    "host": "https://api.hollaex.com",
+                    "domain": "https://pro.hollaex.com",
+                    "basePath": "/v2",
+                    "uptime": 245186
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": null,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "name": "HollaEx",
+                        "version": "2.21.6",
+                        "host": "https://api.hollaex.com",
+                        "domain": "https://pro.hollaex.com",
+                        "basePath": "/v2",
+                        "uptime": 245186
+                    }
+                }
+            }
+        ],
         "fetchMyTrades": [
             {
                 "description": "fetch my trades for sandbox",
