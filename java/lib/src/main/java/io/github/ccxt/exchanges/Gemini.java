@@ -1188,8 +1188,14 @@ public class Gemini extends GeminiApi
                 }
             } else
             {
-                Object quoteCurrencies = this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new ArrayList<Object>(Arrays.asList()));
-                for (var i = 0; i < (switch ((Object)(quoteCurrencies)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; }); i++)
+                Object quoteCurrenciesOption = this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new ArrayList<Object>(Arrays.asList()));
+                List<Object> quoteCurrencies = new ArrayList<Object>(Arrays.asList());
+                List<Object> quoteCurrenciesList = this.safeStringList(new ArrayList<Object>(Arrays.asList(quoteCurrenciesOption)), new ArrayList<Object>(Arrays.asList(0)));
+                if (!java.util.Objects.equals(quoteCurrenciesList, null))
+                {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
+                for (var i = 0; i < quoteCurrencies.size(); i++)
                 {
                     String quoteCurrency = this.safeString(quoteCurrencies, i, "");
                     if (marketIdWithoutPerp.endsWith(quoteCurrency))
@@ -2594,10 +2600,10 @@ public class Gemini extends GeminiApi
             put( "network", networkId );
         }};
         List<Object> response = (this.privatePostV1AddressesNetwork(this.extend(request, paramsNetworkCode))).join();
-        HashMap<String, Object> j39v4 = new HashMap<String, Object>();
-        j39v4.put("network", networkCode);
-        j39v4.put("currency", codeValue);
-        List<Object> results = this.parseDepositAddresses(response, new ArrayList<String>(Arrays.asList(codeValue)), false, j39v4);
+        HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+        j39v1.put("network", networkCode);
+        j39v1.put("currency", codeValue);
+        List<Object> results = this.parseDepositAddresses(response, new ArrayList<String>(Arrays.asList(codeValue)), false, j39v1);
         // one address structure per network, like every other venue (the endpoint is scoped to a
         // single network, so the last address the venue lists for it wins — same as before)
         return this.indexBy(results, "network");

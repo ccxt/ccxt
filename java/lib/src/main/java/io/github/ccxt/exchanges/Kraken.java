@@ -3888,15 +3888,12 @@ public class Kraken extends KrakenApi
         //        }
         //     }
         //
-        List<Object> rawWithdrawals = new ArrayList<Object>(Arrays.asList());
         List<Object> resultList = this.safeList(response, "result", null);
         if (!java.util.Objects.equals(resultList, null))
         {
-            rawWithdrawals = resultList;
-        } else
-        {
-            rawWithdrawals = this.addPaginationCursorToResult(this.safeDict(response, "result", new HashMap<String, Object>() {{}}));
+            return this.parseTransactionsByType("withdrawal", resultList, code, since, limit);
         }
+        List<Object> rawWithdrawals = this.addPaginationCursorToResult(this.safeDict(response, "result", new HashMap<String, Object>() {{}}));
         return this.parseTransactionsByType("withdrawal", rawWithdrawals, code, since, limit);
 
     }

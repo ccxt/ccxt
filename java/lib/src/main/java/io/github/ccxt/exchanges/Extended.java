@@ -3690,8 +3690,7 @@ public class Extended extends ExtendedApi
     {
 
         (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-        List<Object> clientOrderIds = (List<Object>) this.safeListN(parameters, new ArrayList<Object>(Arrays.asList("clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids")), null);
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_id");
+        List<Object> clientOrderIds = this.safeStringList(parameters, new ArrayList<Object>(Arrays.asList("clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids", "clientOrderId", "client_id")));
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("clientOrderIds", "client_order_ids", "clientOrderId", "client_id", "externalOrderIds", "external_order_ids", "orderIds", "order_ids", "markets", "cancelAll", "cancel_all")));
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         Boolean hasOrderIds = !java.util.Objects.equals(ids, null);
@@ -3702,10 +3701,6 @@ public class Extended extends ExtendedApi
             {
                 request.put("orderIds", ids);
             }
-        }
-        if (java.util.Objects.equals(clientOrderIds, null) && !java.util.Objects.equals(clientOrderId, null))
-        {
-            clientOrderIds = new ArrayList<Object>(Arrays.asList(clientOrderId));
         }
         Boolean hasClientOrderIds = !java.util.Objects.equals(clientOrderIds, null);
         if (!java.util.Objects.equals(clientOrderIds, null))

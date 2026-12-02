@@ -3369,7 +3369,8 @@ public class Polymarket extends PolymarketApi
 
     public String priceToPrecision(Object symbol, Object price)
     {
-        if (java.util.Objects.equals(price, null))
+        String priceString = this.numberToString(price);
+        if (java.util.Objects.equals(priceString, null))
         {
             return null;
         }
@@ -3378,7 +3379,7 @@ public class Polymarket extends PolymarketApi
         // digit integer price coarsens to an effective step of ten
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> precision = this.safeDict(market, "precision", new HashMap<String, Object>() {{}});
-        String significant = this.decimalToPrecision(price, ROUND, 5, SIGNIFICANT_DIGITS);
+        String significant = this.decimalToPrecision(priceString, ROUND, 5, SIGNIFICANT_DIGITS);
         String result = this.decimalToPrecision(significant, ROUND, precision.get("price"), TICK_SIZE);
         if (java.util.Objects.equals(result, "0"))
         {
@@ -3390,14 +3391,15 @@ public class Polymarket extends PolymarketApi
 
     public String amountToPrecision(Object symbol, Object amount)
     {
-        if (java.util.Objects.equals(amount, null))
+        String amountString = this.numberToString(amount);
+        if (java.util.Objects.equals(amountString, null))
         {
             return null;
         }
         // quantities carry the same five significant figures cap
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> precision = this.safeDict(market, "precision", new HashMap<String, Object>() {{}});
-        String significant = this.decimalToPrecision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        String significant = this.decimalToPrecision(amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         String result = this.decimalToPrecision(significant, TRUNCATE, precision.get("amount"), TICK_SIZE);
         if (java.util.Objects.equals(result, "0"))
         {

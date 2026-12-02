@@ -6492,9 +6492,9 @@ public class Xt extends XtApi
             promisesUnresolved.add(this.privateLinearGetFutureUserV1PositionList(this.extend(request, paramsSubType)));
             promisesUnresolved.add(this.privateLinearGetFutureUserV1PositionBreakList(this.extend(request, paramsSubType)));
         }
-        var responsebreakResponseVariable = (CompletableFuture.allOf(promisesUnresolved.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promisesUnresolved.stream().<Object>map(CompletableFuture::join).toList()))).join();
-        var response = ((List<Object>) responsebreakResponseVariable).get(0);
-        var breakResponse = ((List<Object>) responsebreakResponseVariable).get(1);
+        List<Object> responses = (CompletableFuture.allOf(promisesUnresolved.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promisesUnresolved.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        Map<String, Object> response = this.safeDict(responses, 0, new HashMap<String, Object>() {{}});
+        Map<String, Object> breakResponse = this.safeDict(responses, 1, new HashMap<String, Object>() {{}});
         //
         // position/list
         //
@@ -6538,7 +6538,8 @@ public class Xt extends XtApi
         //     }
         //
         List<Object> positions = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, "result", new ArrayList<Object>(Arrays.asList())));
+        List<Object> breakList = this.safeList(breakResponse, "result", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (var i = 0; i < positions.size(); i++)
         {
             Map<String, Object> entry = (Map<String, Object>) (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
@@ -6590,9 +6591,9 @@ public class Xt extends XtApi
             promisesUnresolved.add(this.privateLinearGetFutureUserV1PositionList(paramsSubType));
             promisesUnresolved.add(this.privateLinearGetFutureUserV1PositionBreakList(paramsSubType));
         }
-        var responsebreakResponseVariable = (CompletableFuture.allOf(promisesUnresolved.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promisesUnresolved.stream().<Object>map(CompletableFuture::join).toList()))).join();
-        var response = ((List<Object>) responsebreakResponseVariable).get(0);
-        var breakResponse = ((List<Object>) responsebreakResponseVariable).get(1);
+        List<Object> responses = (CompletableFuture.allOf(promisesUnresolved.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promisesUnresolved.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        Map<String, Object> response = this.safeDict(responses, 0, new HashMap<String, Object>() {{}});
+        Map<String, Object> breakResponse = this.safeDict(responses, 1, new HashMap<String, Object>() {{}});
         //
         // position/list
         //
@@ -6636,7 +6637,8 @@ public class Xt extends XtApi
         //     }
         //
         List<Object> positions = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, "result", new ArrayList<Object>(Arrays.asList())));
+        List<Object> breakList = this.safeList(breakResponse, "result", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < positions.size(); i++)
         {

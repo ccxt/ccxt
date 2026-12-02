@@ -2277,7 +2277,7 @@ public class Bitso extends BitsoApi
         //     }
         //
         List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> first = this.safeDict(payload, 0, null);
+        Map<String, Object> first = this.safeDict(payload, 0, new HashMap<String, Object>() {{}});
         return this.parseTransaction(first, currency);
 
     }

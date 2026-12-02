@@ -1596,7 +1596,7 @@ public class Cryptocom extends CryptocomApi
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
         List<Object> data = this.safeList(result, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> orderBook = this.safeDict(data, 0, null);
+        Map<String, Object> orderBook = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
         Long timestamp = this.safeInteger(orderBook, "t");
         return this.parseOrderBook(orderBook, symbol, timestamp, "bids", "asks", 0, 1, 2);
 

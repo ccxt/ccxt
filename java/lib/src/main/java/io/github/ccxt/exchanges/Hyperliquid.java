@@ -708,17 +708,21 @@ public class Hyperliquid extends HyperliquidApi
             String dexKey = this.safeString(this.safeDict(fetchDexes, i, null), "name", "");
             perpDexesOffset.put(dexKey, offset);
         }
-        List<Object> fetchDexesList = new ArrayList<Object>(Arrays.asList());
+        List<String> fetchDexesList = new ArrayList<String>(Arrays.asList());
         Map<String, Object> options = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>() {{}});
         Map<String, Object> hip3 = this.safeDict(options, "hip3", new HashMap<String, Object>() {{}});
-        List<Object> dexesProvided = this.safeList(hip3, "dexes", new ArrayList<Object>(Arrays.asList())); // let users provide their own list of dexes to load
+        List<Object> dexesProvided = this.safeStringList(hip3, new ArrayList<Object>(Arrays.asList("dexes"))); // let users provide their own list of dexes to load
         Long maxLimit = this.safeInteger(hip3, "limit", 10);
-        Integer userProvidedDexesLength = dexesProvided.size();
+        Integer userProvidedDexesLength = 0;
+        if (!java.util.Objects.equals(dexesProvided, null))
+        {
+            userProvidedDexesLength = dexesProvided.size();
+        }
         if ((userProvidedDexesLength != null && userProvidedDexesLength > 0))
         {
-            if ((userProvidedDexesLength != null && userProvidedDexesLength > 0))
+            for (var i = 0; (userProvidedDexesLength != null && i < userProvidedDexesLength); i++)
             {
-                fetchDexesList = dexesProvided;
+                fetchDexesList.add(this.safeString(dexesProvided, i));
             }
         } else
         {
@@ -729,7 +733,6 @@ public class Hyperliquid extends HyperliquidApi
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             Long maxIteration = (maxLimit + 1L);
-            List<Object> dexNames = new ArrayList<Object>(Arrays.asList());
             for (var i = 1; (maxIteration != null && i < maxIteration); i++)
             {
                 if ((fetchDexesLength == null || i >= fetchDexesLength))
@@ -737,9 +740,8 @@ public class Hyperliquid extends HyperliquidApi
                     break;
                 }
                 String dexName = this.safeString(this.safeDict(fetchDexes, i, null), "name");
-                dexNames.add(dexName);
+                fetchDexesList.add(dexName);
             }
-            fetchDexesList = dexNames;
         }
         List<CompletableFuture<?>> rawPromises = new ArrayList<CompletableFuture<?>>();
         for (var i = 0; i < fetchDexesList.size(); i++)

@@ -1007,7 +1007,8 @@ public class Myriad extends MyriadApi
     put( "to", token );
     put( "data", allowanceData );
 }}, "latest")))).join();
-        String trimmed = this.hexToRlpBytes((String) (current));
+        String currentHex = this.safeString(new ArrayList<Object>(Arrays.asList(current)), 0);
+        String trimmed = this.hexToRlpBytes(currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if (trimmed.length() >= 50)
         {

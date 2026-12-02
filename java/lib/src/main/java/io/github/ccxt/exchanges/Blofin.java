@@ -2970,8 +2970,9 @@ public class Blofin extends BlofinApi
         //     }
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> first = this.safeDict(data, 0, null);
-        if (java.util.Objects.equals(first, null))
+        Map<String, Object> first = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
+        Integer numAddresses = data.size();
+        if (java.util.Objects.equals(numAddresses, 0))
         {
             throw new InvalidAddress(((((this.id + " fetchDepositAddress() returned no address for ") + code) + " on ") + this.safeString(request, "chain", chain))) ;
         }
@@ -3708,8 +3709,9 @@ public class Blofin extends BlofinApi
         }};
         Map<String, Object> response = (this.privateGetAccountPositions(this.extend(request, parameters))).join();
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> position = this.safeDict(data, 0, null);
-        if (java.util.Objects.equals(position, null))
+        Map<String, Object> position = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
+        Integer numPositions = data.size();
+        if (java.util.Objects.equals(numPositions, 0))
         {
             throw new NullResponse((this.id + " fetchPosition() returned empty position")) ;
         }

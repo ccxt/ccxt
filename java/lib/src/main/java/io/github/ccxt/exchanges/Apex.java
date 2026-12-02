@@ -1332,8 +1332,9 @@ public class Apex extends ApexApi
         //     }
         //
         List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> rawTicker = this.safeDict(tickers, 0, null);
-        if (java.util.Objects.equals(rawTicker, null))
+        Map<String, Object> rawTicker = this.safeDict(tickers, 0, new HashMap<String, Object>() {{}});
+        Integer numTickers = tickers.size();
+        if (java.util.Objects.equals(numTickers, 0))
         {
             throw new BadResponse(((this.id + " fetchFundingRate() returned no data for ") + symbol)) ;
         }

@@ -868,11 +868,18 @@ public class Paradex extends ParadexApi
         Map<String, Object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>() {{}});
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         Map<String, Object> typesSource = (((parameters.containsKey("types")))) ? parameters : fetchMarketsOptions;
-        Object types = this.safeList(typesSource, "types", null);
-        if (java.util.Objects.equals(types, null))
+        Object types = new ArrayList<Object>(Arrays.asList("swap", "spot", "option"));
+        String typesString = this.safeString(typesSource, "types");
+        if (!java.util.Objects.equals(typesString, null))
         {
-            String typesString = this.safeString(typesSource, "types", "swap,spot,option");
             types = new ArrayList<Object>(Arrays.asList(((String)typesString).split(java.util.regex.Pattern.quote(","))));
+        } else
+        {
+            List<Object> typesList = this.safeStringList(typesSource, new ArrayList<Object>(Arrays.asList("types")));
+            if (!java.util.Objects.equals(typesList, null))
+            {
+                types = typesList;
+            }
         }
         Map<String, Object> request = this.omit(parameters, "types");
         Map<String, Object> response = (this.publicGetMarkets(request)).join();

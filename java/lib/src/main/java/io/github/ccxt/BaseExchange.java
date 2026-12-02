@@ -11863,7 +11863,7 @@ public Map<String, Object> describe()
                         paramsMaxEntriesPerRequest.put("until", (paginationTimestamp - 1L));
                     }
                     Object response = (methodEndpoint.call(symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
-                    Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v9 -> j39v9.size(); case String j39v10 -> j39v10.length(); case Object j39v11 -> j39v11.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v11) : 0; });
+                    Integer responseLength = ((List<?>)response).size();
                     if (this.verbose)
                     {
                         String backwardMessage = ((((("Dynamic pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength));
@@ -11873,7 +11873,7 @@ public Map<String, Object> describe()
                         }
                         this.log(backwardMessage);
                     }
-                    if ((responseLength != null && responseLength == 0))
+                    if (java.util.Objects.equals(responseLength, 0))
                     {
                         shouldBreak = true;
                         break;
@@ -11896,7 +11896,7 @@ public Map<String, Object> describe()
                 {
                     // do it forwards, starting from the since
                     Object forwardResponse = (methodEndpoint.call(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
-                    Integer responseLength = (switch ((Object)(forwardResponse)) { case null -> 0; case List<?> j39v6 -> j39v6.size(); case String j39v7 -> j39v7.length(); case Object j39v8 -> j39v8.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v8) : 0; });
+                    Integer responseLength = ((List<?>)forwardResponse).size();
                     if (this.verbose)
                     {
                         String forwardMessage = ((((("Dynamic pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength));
@@ -11906,7 +11906,7 @@ public Map<String, Object> describe()
                         }
                         this.log(forwardMessage);
                     }
-                    if ((responseLength != null && responseLength == 0))
+                    if (java.util.Objects.equals(responseLength, 0))
                     {
                         shouldBreak = true;
                         break;
@@ -12236,13 +12236,13 @@ public Map<String, Object> describe()
                 paramsMaxEntriesPerRequest.put(((String)pageKey), (((long) i) + 1L));
                 Object response = (methodEndpoint.call(symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)).join();
                 errors = 0;
-                Integer responseLength = (switch ((Object)(response)) { case null -> 0; case List<?> j39v12 -> j39v12.size(); case String j39v13 -> j39v13.length(); case Object j39v14 -> j39v14.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v14) : 0; });
+                Integer responseLength = ((List<?>)response).size();
                 if (this.verbose)
                 {
                     String incrementalMessage = ((((("Incremental pagination call " + String.valueOf(((((long) i) + 1L)))) + " method ") + method) + " response length ") + String.valueOf(responseLength));
                     this.log(incrementalMessage);
                 }
-                if ((responseLength != null && responseLength == 0))
+                if (java.util.Objects.equals(responseLength, 0))
                 {
                     shouldBreak = true;
                     break;
@@ -12363,16 +12363,16 @@ public Map<String, Object> describe()
         {
             symbol = this.safeString(market, "symbol");
         }
-        HashMap<String, Object> j39v15 = new HashMap<String, Object>();
-        j39v15.put("symbol", symbol);
-        j39v15.put("baseVolume", this.safeNumber(interest, "baseVolume", null));
-        j39v15.put("quoteVolume", this.safeNumber(interest, "quoteVolume", null));
-        j39v15.put("openInterestAmount", this.safeNumber(interest, "openInterestAmount", null));
-        j39v15.put("openInterestValue", this.safeNumber(interest, "openInterestValue", null));
-        j39v15.put("timestamp", this.safeInteger(interest, "timestamp"));
-        j39v15.put("datetime", this.safeString(interest, "datetime"));
-        j39v15.put("info", this.safeValue(interest, "info"));
-        return (Map<String, Object>) (this.extend(interest, j39v15));
+        HashMap<String, Object> j39v6 = new HashMap<String, Object>();
+        j39v6.put("symbol", symbol);
+        j39v6.put("baseVolume", this.safeNumber(interest, "baseVolume", null));
+        j39v6.put("quoteVolume", this.safeNumber(interest, "quoteVolume", null));
+        j39v6.put("openInterestAmount", this.safeNumber(interest, "openInterestAmount", null));
+        j39v6.put("openInterestValue", this.safeNumber(interest, "openInterestValue", null));
+        j39v6.put("timestamp", this.safeInteger(interest, "timestamp"));
+        j39v6.put("datetime", this.safeString(interest, "datetime"));
+        j39v6.put("info", this.safeValue(interest, "info"));
+        return (Map<String, Object>) (this.extend(interest, j39v6));
     }
 
     public Map<String, Object> parseLiquidation(Object liquidation, Map<String, Object> market)

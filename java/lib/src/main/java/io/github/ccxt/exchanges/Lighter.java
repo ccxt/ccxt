@@ -622,14 +622,14 @@ public class Lighter extends LighterApi
         String strAccountIndex = this.numberToString(accountIndex);
         String strApiKeyIndex = this.numberToString(apiKeyIndex);
         this.initAuthObject(strAccountIndex, strApiKeyIndex);
-        Object signer = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>() {{}}), strAccountIndex, new HashMap<String, Object>() {{}}), strApiKeyIndex, new HashMap<String, Object>() {{}}), "signer", null);
-        if (!java.util.Objects.equals(signer, null))
+        Map<String, Object> cachedSigner = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new HashMap<String, Object>() {{}}), strAccountIndex, new HashMap<String, Object>() {{}}), strApiKeyIndex, new HashMap<String, Object>() {{}}), "signer", null);
+        if (!java.util.Objects.equals(cachedSigner, null))
         {
             return true;
         }
-        signer = (this.loadAccount(this.safeInteger(this.options, "chainId"), (String) (this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex)), strApiKeyIndex, strAccountIndex, new HashMap<String, Object>() {{}})).join();
+        boolean signer = ((this.loadAccount(this.safeInteger(this.options, "chainId"), (String) (this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex)), strApiKeyIndex, strAccountIndex, new HashMap<String, Object>() {{}})).join()) != null;
         (this.handleBuilderFeeApproval(accountIndex, apiKeyIndex)).join();
-        Boolean loaded = (!java.util.Objects.equals(signer, null));
+        Boolean loaded = (signer);
         return loaded;
 
     }

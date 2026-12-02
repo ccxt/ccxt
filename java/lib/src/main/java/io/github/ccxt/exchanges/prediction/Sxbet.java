@@ -1018,7 +1018,8 @@ public class Sxbet extends SxbetApi
         mapLiteral6.put("to", tokenAddress);
         mapLiteral6.put("data", nonceCallData);
         Object nonceResult = (this.ethRpc(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(mapLiteral6, "latest")))).join();
-        String nonceHex = this.hexToRlpBytes((String) (nonceResult));
+        String nonceResultHex = this.safeString(new ArrayList<Object>(Arrays.asList(nonceResult)), 0);
+        String nonceHex = this.hexToRlpBytes(nonceResultHex);
         String nonce = (((java.util.Objects.equals(nonceHex, "")))) ? "0" : this.numberToString(this.hexToInt(nonceHex));
         String tokenName = (this.fetchErc20Name(rpcUrl, tokenAddress)).join();
         Long defaultDeadlineSeconds = this.safeInteger(this.options, "approveDeadlineSeconds", 7200);

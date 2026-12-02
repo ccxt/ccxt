@@ -2302,17 +2302,21 @@ public class Bittrade extends BittradeApi
         //    }
         //
         String successes = this.safeString(orders, "successes");
-        List<Object> success = null;
+        Object success = new ArrayList<Object>(Arrays.asList());
         if (!java.util.Objects.equals(successes, null))
         {
             success = new ArrayList<Object>(Arrays.asList(((String)successes).split(java.util.regex.Pattern.quote(","))));
         } else
         {
-            success = this.safeList(orders, "success", new ArrayList<Object>(Arrays.asList()));
+            List<Object> successList = this.safeStringList(orders, new ArrayList<Object>(Arrays.asList("success")));
+            if (!java.util.Objects.equals(successList, null))
+            {
+                success = successList;
+            }
         }
         List<Object> failed = (List<Object>) this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < success.size(); i++)
+        for (var i = 0; i < ((List<?>)success).size(); i++)
         {
             String order = this.safeString(success, i);
             result.add(this.safeOrder(new HashMap<String, Object>() {{

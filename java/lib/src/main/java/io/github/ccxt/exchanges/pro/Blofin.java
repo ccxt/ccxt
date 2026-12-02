@@ -422,7 +422,8 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
             }
             return tickers;
         }
-        return this.filterByArray(this.tickers, "symbol", symbols, true);
+        List<String> tickerSymbols = this.marketSymbols(symbols, null, true, true, false);
+        return this.filterByArray(this.tickers, "symbol", tickerSymbols, true);
 
     }
 

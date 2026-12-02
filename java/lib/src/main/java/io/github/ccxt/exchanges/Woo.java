@@ -2883,8 +2883,9 @@ public class Woo extends WooApi
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
         List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> first = this.safeDict(rows, 0, null);
-        if (java.util.Objects.equals(first, null))
+        Map<String, Object> first = this.safeDict(rows, 0, new HashMap<String, Object>() {{}});
+        Integer numRows = rows.size();
+        if (java.util.Objects.equals(numRows, 0))
         {
             throw new BadSymbol(((this.id + " fetchTicker() could not find ticker data for ") + symbol)) ;
         }

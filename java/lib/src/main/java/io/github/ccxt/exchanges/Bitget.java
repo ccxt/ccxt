@@ -7153,11 +7153,8 @@ public class Bitget extends BitgetApi
                 }
             }
         }
-        if (java.util.Objects.equals(response, ""))
-        {
-            return new ArrayList<Object>(Arrays.asList());  // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         Object candles = new ArrayList<Object>(Arrays.asList());
         if ((response instanceof List))
         {
@@ -12736,10 +12733,16 @@ public class Bitget extends BitgetApi
             response = (this.privateMixGetV2MixAccountBill(this.extend(requestUntil, paramsUntil))).join();
         }
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        Object bills = this.safeList2(data, "bills", "list", new ArrayList<Object>(Arrays.asList()));
-        if (java.util.Objects.equals(uta, true))
+        List<Object> rawBills = (List<Object>) this.safeList2(data, "bills", "list", new ArrayList<Object>(Arrays.asList()));
+        List<Object> bills = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < rawBills.size(); i++)
         {
-            bills = this.filterByArray(bills, "type", new ArrayList<Object>(Arrays.asList("CONTRACT_MAIN_SETTLE_FEE_USER_IN", "CONTRACT_MAIN_SETTLE_FEE_USER_OUT")), false);
+            Map<String, Object> bill = this.safeDict(rawBills, i, new HashMap<String, Object>() {{}});
+            String billType = this.safeString(bill, "type", "");
+            if ((!java.util.Objects.equals(uta, true)) || (java.util.Objects.equals(billType, "CONTRACT_MAIN_SETTLE_FEE_USER_IN")) || (java.util.Objects.equals(billType, "CONTRACT_MAIN_SETTLE_FEE_USER_OUT")))
+            {
+                bills.add(bill);
+            }
         }
         return this.parseFundingHistories(bills, market, since, limit);
 

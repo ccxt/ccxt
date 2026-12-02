@@ -3723,10 +3723,12 @@ public class Grvt extends GrvtApi
         List<Object> filledAmounts = this.safeList(stateObj, "traded_size", new ArrayList<Object>(Arrays.asList()));
         List<Object> avgPrices = this.safeList(stateObj, "avg_fill_price", new ArrayList<Object>(Arrays.asList()));
         Integer primaryOrderIndex = 0;
-        Map<String, Object> firstLeg = this.safeDict(legs, primaryOrderIndex, null);
+        Map<String, Object> firstLeg = this.safeDict(legs, 0, new HashMap<String, Object>() {{}});
+        Integer numLegs = legs.size();
+        Boolean hasLeg = (numLegs != null && numLegs > 0);
         String legMarketId = this.safeString(firstLeg, "instrument");
-        Map<String, Object> marketResolved = (((!java.util.Objects.equals(firstLeg, null)))) ? this.safeMarket(legMarketId, market, null, null) : market;
-        if (!java.util.Objects.equals(firstLeg, null))
+        Map<String, Object> marketResolved = ((Boolean.TRUE.equals(hasLeg))) ? this.safeMarket(legMarketId, market, null, null) : market;
+        if (Boolean.TRUE.equals(hasLeg))
         {
             size = this.safeString(firstLeg, "size");
             Boolean isBuyingAsset = this.safeBool(firstLeg, "is_buying_asset", false);

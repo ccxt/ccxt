@@ -2538,7 +2538,7 @@ public class Digifinex extends DigifinexApi
                 throw new OrderNotFound((((this.id + " cancelOrder() ") + idValue) + " not found")) ;
             }
             List<Object> orders = this.parseCancelOrders(response, new HashMap<String, Object>() {{}});
-            Map<String, Object> canceled = this.safeDict(orders, 0, null);
+            Map<String, Object> canceled = this.safeDict(orders, 0, new HashMap<String, Object>() {{}});
             return canceled;
         } else
         {

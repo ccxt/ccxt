@@ -166,7 +166,8 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             }
             return tickers;
         }
-        return this.filterByArray(this.tickers, "symbol", symbols, true);
+        List<String> tickerSymbols = this.marketSymbols(symbols, null, true, false, false);
+        return this.filterByArray(this.tickers, "symbol", tickerSymbols, true);
 
     }
 

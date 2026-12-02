@@ -7336,7 +7336,7 @@ public class Okx extends OkxApi
         //     }
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> transaction = this.safeDict(data, 0, null);
+        Map<String, Object> transaction = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
         return this.parseTransaction(transaction, currency);
 
     }
@@ -7978,8 +7978,9 @@ public class Okx extends OkxApi
         //     }
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> position = this.safeDict(data, 0, null);
-        if (java.util.Objects.equals(position, null))
+        Map<String, Object> position = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
+        Integer numPositions = data.size();
+        if (java.util.Objects.equals(numPositions, 0))
         {
             throw new NullResponse(((this.id + " fetchPosition() could not find a position for ") + symbol)) ;
         }
@@ -8528,7 +8529,7 @@ public class Okx extends OkxApi
         //     }
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> transfer = this.safeDict(data, 0, null);
+        Map<String, Object> transfer = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
         return this.parseTransfer(transfer, null);
 
     }

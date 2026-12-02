@@ -1405,19 +1405,23 @@ public class Phemex extends PhemexApi
                 market = this.extend(market, riskLimitValues);
                 Map<String, Object> v1ProductsValues = this.safeDict(v1ProductsById, id, new HashMap<String, Object>() {{}});
                 market = this.extend(market, v1ProductsValues);
-                market = this.parseSwapMarket((Map<String, Object>) (market));
+                MarketInterface swapMarket = this.parseSwapMarket((Map<String, Object>) (market));
+                if (!java.util.Objects.equals(swapMarket, null))
+                {
+                    result.add(swapMarket);
+                }
             } else
             {
                 String baseCurrency = this.safeString(market, "baseCurrency");
                 Map<String, Object> currencyValues = this.safeDict(currenciesByCode, baseCurrency, new HashMap<String, Object>() {{}});
                 String valueScale = this.safeString(currencyValues, "valueScale", "8");
-                market = this.parseSpotMarket(this.extend(market, new HashMap<String, Object>() {{
+                MarketInterface spotMarket = this.parseSpotMarket(this.extend(market, new HashMap<String, Object>() {{
                     put( "valueScale", valueScale );
                 }}));
-            }
-            if (!java.util.Objects.equals(market, null))
-            {
-                result.add(market);
+                if (!java.util.Objects.equals(spotMarket, null))
+                {
+                    result.add(spotMarket);
+                }
             }
         }
         return result;
@@ -1622,11 +1626,11 @@ public class Phemex extends PhemexApi
 
     public Object toEn(Object n, Long scale)
     {
-        if ((java.util.Objects.equals(n, null)) || (java.util.Objects.equals(scale, null)))
+        String stringN = this.numberToString(n);
+        if ((java.util.Objects.equals(stringN, null)) || (java.util.Objects.equals(scale, null)))
         {
             return null;
         }
-        String stringN = this.numberToString(n);
         var precise = new Precise(stringN);
         precise.decimals += java.util.Objects.requireNonNullElse(this.parseToInt((scale * -1L)), 0L).intValue();
         precise.reduce();
@@ -1636,7 +1640,7 @@ public class Phemex extends PhemexApi
 
     public Object toEv(Object amount, Object market)
     {
-        if ((java.util.Objects.equals(amount, null)) || (java.util.Objects.equals(market, null)))
+        if (java.util.Objects.equals(market, null))
         {
             return amount;
         }
@@ -1645,7 +1649,7 @@ public class Phemex extends PhemexApi
 
     public Object toEp(Object price, Map<String, Object> market)
     {
-        if ((java.util.Objects.equals(price, null)) || (java.util.Objects.equals(market, null)))
+        if (java.util.Objects.equals(market, null))
         {
             return price;
         }

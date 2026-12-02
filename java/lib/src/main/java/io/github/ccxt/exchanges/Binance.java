@@ -5917,31 +5917,24 @@ public class Binance extends BinanceApi
             response = (this.dapiPrivateGetAccount(this.extend(request, query))).join();
         } else if (java.util.Objects.equals(marginMode, "isolated"))
         {
-            List<Object> paramSymbols = this.safeList(paramsSubType, "symbols", null);
+            List<Object> paramSymbols = this.safeStringList(paramsSubType, new ArrayList<Object>(Arrays.asList("symbols")));
             query = this.omit(query, "symbols");
             if (!java.util.Objects.equals(paramSymbols, null))
             {
-                if ((paramSymbols instanceof List))
+                String symbols = "";
+                for (var i = 0; i < paramSymbols.size(); i++)
                 {
-                    String symbols = "";
-                    String mid = this.marketId(this.safeString(paramSymbols, 0));
-                    if (!java.util.Objects.equals(mid, null))
+                    String id = this.marketId(this.safeString(paramSymbols, i));
+                    if (!java.util.Objects.equals(id, null))
                     {
-                        symbols = (symbols + mid);
-                    }
-                    for (var i = 1; i < paramSymbols.size(); i++)
-                    {
-                        String id = this.marketId(this.safeString(paramSymbols, i));
-                        if (!java.util.Objects.equals(id, null))
+                        if (i > 0)
                         {
-                            symbols = (symbols + ("," + id));
+                            symbols = (symbols + ",");
                         }
+                        symbols = (symbols + id);
                     }
-                    request.put("symbols", symbols);
-                } else
-                {
-                    request.put("symbols", paramSymbols);
                 }
+                request.put("symbols", symbols);
             }
             response = (this.sapiGetMarginIsolatedAccount(this.extend(request, query))).join();
         } else if ((java.util.Objects.equals(type, "margin")) || (java.util.Objects.equals(marginMode, "cross")))
@@ -16975,7 +16968,7 @@ public class Binance extends BinanceApi
         //         },
         //     ]
         //
-        Map<String, Object> rate = this.safeDict(response, 0, null);
+        Map<String, Object> rate = this.safeDict(response, 0, new HashMap<String, Object>() {{}});
         return this.parseBorrowRate(rate, null);
 
     }
