@@ -15,6 +15,7 @@ import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.OrderBooks;
 import io.github.ccxt.types.Pair;
+import io.github.ccxt.types.Status;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Tickers;
 import io.github.ccxt.types.Trade;
@@ -104,6 +105,7 @@ public class Hollaex extends HollaexApi
                 put( "fetchPositions", false );
                 put( "fetchPositionsRisk", false );
                 put( "fetchPremiumIndexOHLCV", false );
+                put( "fetchStatus", true );
                 put( "fetchTicker", true );
                 put( "fetchTickers", true );
                 put( "fetchTrades", true );
@@ -381,6 +383,41 @@ public class Hollaex extends HollaexApi
                 }} );
             }} );
         }});
+    }
+
+    /**
+     * @method
+     * @name hollaex#fetchStatus
+     * @description the latest known information on the availability of the exchange API
+     * @see https://apidocs.hollaex.com/#health
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+     */
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters)
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            Map<String, Object> response = (this.publicGetHealth(parameters)).join();
+            //
+            //     {
+            //         "name": "HollaEx",
+            //         "version": "2.21.6",
+            //         "host": "https://api.hollaex.com",
+            //         "domain": "https://pro.hollaex.com",
+            //         "basePath": "/v2",
+            //         "uptime": 245160
+            //     }
+            //
+            return new HashMap<String, Object>() {{
+                put( "status", "ok" );
+                put( "updated", null );
+                put( "eta", null );
+                put( "url", null );
+                put( "info", response );
+            }};
+        }).thenApply(Status::new);
+
     }
 
     /**

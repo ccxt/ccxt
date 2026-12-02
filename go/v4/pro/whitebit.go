@@ -544,11 +544,28 @@ func (this *Whitebit) HandleTrades(client any, message map[string]any) {
 	}
 	var data []any = ccxt.SafeListTypedDefault(params, 1, []any{})
 	var parsedTrades []any = this.ParseTrades(data, market)
-	for j := 0; j < len(parsedTrades); j++ {
-		stored.Append(parsedTrades[j])
+	// every re-subscribe replays the recent trades of the markets already subscribed
+	var storedIds map[string]any = map[string]any{}
+	for i := 0; i < ccxt.GetArrayLength(stored); i++ {
+		var storedId *string = this.SafeString(ccxt.GetValue(stored, i), "id")
+		if storedId != nil {
+			storedIds[*storedId] = true
+		}
 	}
-	var messageHash string = "trades:" + *symbol
-	client.(ccxt.ClientInterface).Resolve(stored, messageHash)
+	var appended int = 0
+	for j := 0; j < len(parsedTrades); j++ {
+		var trade any = parsedTrades[j]
+		var tradeId *string = this.SafeString(trade, "id")
+		if (tradeId != nil) && (*this.SafeBool(storedIds, tradeId, false)) {
+			continue
+		}
+		stored.Append(trade)
+		appended = appended + 1
+	}
+	if appended > 0 {
+		var messageHash string = "trades:" + *symbol
+		client.(ccxt.ClientInterface).Resolve(stored, messageHash)
+	}
 }
 
 /**

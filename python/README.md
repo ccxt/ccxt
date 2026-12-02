@@ -24,6 +24,8 @@ Current feature list:
 - ideal for AI agents, LLMs and vibe coding
 - works in Node 18+, Python 3, PHP 8.1+, netstandard2.0/2.1, Go 1.20+, Java 21+ and web browsers
 
+## Sponsored Promotion
+
 [![Bithumb](https://github.com/user-attachments/assets/c1440b76-27c7-4578-a7f8-a05868fe7479)](https://feed.bithumb.com/notice/1653746)
 
 [![Bithumb](https://github.com/user-attachments/assets/4127d4b3-284c-41bc-906f-adaef5cf180a)](https://feed.bithumb.com/notice/1653910)
@@ -269,13 +271,13 @@ console.log(version, Object.keys(exchanges));
 
 All-in-one browser bundle (dependencies included), served from a CDN of your choice:
 
-* jsDelivr: https://cdn.jsdelivr.net/npm/ccxt@4.5.94/dist/ccxt.browser.min.js
-* unpkg: https://unpkg.com/ccxt@4.5.94/dist/ccxt.browser.min.js
+* jsDelivr: https://cdn.jsdelivr.net/npm/ccxt@4.5.95/dist/ccxt.browser.min.js
+* unpkg: https://unpkg.com/ccxt@4.5.95/dist/ccxt.browser.min.js
 
 CDNs are not updated in real-time and may have delays. Defaulting to the most recent version without specifying the version number is not recommended. Please, keep in mind that we are not responsible for the correct operation of those CDN servers.
 
 ```HTML
-<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/ccxt@4.5.94/dist/ccxt.browser.min.js"></script>
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/ccxt@4.5.95/dist/ccxt.browser.min.js"></script>
 ```
 
 Creates a global `ccxt` object:

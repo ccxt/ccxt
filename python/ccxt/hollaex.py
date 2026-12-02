@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.hollaex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -88,6 +88,7 @@ class hollaex(Exchange, ImplicitAPI):
                 'fetchPositions': False,
                 'fetchPositionsRisk': False,
                 'fetchPremiumIndexOHLCV': False,
+                'fetchStatus': True,
                 'fetchTicker': True,
                 'fetchTickers': True,
                 'fetchTrades': True,
@@ -305,6 +306,34 @@ class hollaex(Exchange, ImplicitAPI):
                 },
             },
         })
+
+    def fetch_status(self, params: dict = {}) -> Status:
+        """
+        the latest known information on the availability of the exchange API
+
+        https://apidocs.hollaex.com/#health
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
+        """
+        response = self.publicGetHealth(params)
+        #
+        #     {
+        #         "name": "HollaEx",
+        #         "version": "2.21.6",
+        #         "host": "https://api.hollaex.com",
+        #         "domain": "https://pro.hollaex.com",
+        #         "basePath": "/v2",
+        #         "uptime": 245160
+        #     }
+        #
+        return {
+            'status': 'ok',
+            'updated': None,
+            'eta': None,
+            'url': None,
+            'info': response,
+        }
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """

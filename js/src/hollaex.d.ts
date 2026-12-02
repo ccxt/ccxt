@@ -1,11 +1,20 @@
 import Exchange from './abstract/hollaex.js';
-import type { Balances, Currencies, Currency, CurrencyInterface, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, OrderBooks, DepositWithdrawFees } from './base/types.js';
+import type { Balances, Currencies, Currency, CurrencyInterface, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Status, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, OrderBooks, DepositWithdrawFees } from './base/types.js';
 /**
  * @class hollaex
  * @augments Exchange
  */
 export default class hollaex extends Exchange {
     describe(): Dict;
+    /**
+     * @method
+     * @name hollaex#fetchStatus
+     * @description the latest known information on the availability of the exchange API
+     * @see https://apidocs.hollaex.com/#health
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+     */
+    fetchStatus(params?: Dict): Promise<Status>;
     /**
      * @method
      * @name hollaex#fetchMarkets

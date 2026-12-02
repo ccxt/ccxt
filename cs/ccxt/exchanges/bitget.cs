@@ -3186,6 +3186,7 @@ public partial class bitget : Exchange
                     { "invalid start time", typeof(BadRequest) },
                     { "invalid end time", typeof(BadRequest) },
                     { "20003", typeof(ExchangeError) },
+                    { "25102", typeof(MarketClosed) },
                     { "01001", typeof(ExchangeError) },
                     { "40085", typeof(PermissionDenied) },
                     { "40024", typeof(RestrictedLocation) },
@@ -6155,11 +6156,13 @@ public partial class bitget : Exchange
             string? feeCoin = this.safeString(feeStructure, "feeCoin");
             string? currencyCode = this.safeCurrencyCode(feeCoin);
             string? feeCostString = this.safeString2(feeStructure, "totalFee", "fee");
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             string? deductionString = this.safeString(feeStructure, "deduction");
-            bool deduction = (deductionString == "yes");
+            bool shouldNegate = ((deductionString != null)) && (deductionString != "yes");
             fee = new Dictionary<string, object>() {
                 { "currency", currencyCode },
-                { "cost", deduction ? feeCostString : Precise.stringNeg(feeCostString) },
+                { "cost", shouldNegate ? Precise.stringNeg(feeCostString) : feeCostString },
             };
         }
         return this.safeTrade(new Dictionary<string, object>() {

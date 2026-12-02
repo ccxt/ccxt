@@ -334,12 +334,14 @@ impl crate::exchange::DerivedExchange for Bitget {
             let mut feeCoin: Option<String> = self.safe_string_k_opt(feeStructure.clone(), "feeCoin", &[]);
             let mut currencyCode: Option<String> = self.safe_currency_code(feeCoin.map(Value::from).unwrap_or(Value::Null), None);
             let mut feeCostString: Option<String> = self.safe_string2_opt(feeStructure.clone(), Value::Str("totalFee".into()), Value::Str("fee".into()), &[]);
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             let mut deductionString: Option<String> = self.safe_string_k_opt(feeStructure, "deduction", &[]);
-            let mut deduction: bool = deductionString.as_deref() == Some("yes");
+            let mut shouldNegate: bool = (deductionString.is_some()) && (deductionString.as_deref() != Some("yes"));
             fee = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("currency".to_string(), currencyCode.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("cost".to_string(), (if deduction { feeCostString.clone().map(Value::from).unwrap_or(Value::Null) } else { crate::precise::Precise::stringNeg(&feeCostString) }));
+                    m.insert("cost".to_string(), (if shouldNegate { crate::precise::Precise::stringNeg(&feeCostString) } else { feeCostString.clone().map(Value::from).unwrap_or(Value::Null) }));
                 m
             }));
         }
@@ -7358,6 +7360,7 @@ impl Bitget {
         m.insert("invalid start time".to_string(), Value::Str("BadRequest".into()));
         m.insert("invalid end time".to_string(), Value::Str("BadRequest".into()));
         m.insert("20003".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("25102".to_string(), Value::Str("MarketClosed".into()));
         m.insert("01001".to_string(), Value::Str("ExchangeError".into()));
         m.insert("40085".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("40024".to_string(), Value::Str("RestrictedLocation".into()));

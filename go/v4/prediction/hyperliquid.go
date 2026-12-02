@@ -124,7 +124,7 @@ func (this *Hyperliquid) Describe() map[string]any {
 			"defaultType":          "prediction",
 			"loadAllOutcomes":      true,
 			"sandboxMode":          false,
-			"outcomeQuoteCurrency": "USDH",
+			"outcomeQuoteCurrency": "USDC",
 			"defaultSlippage":      0.05,
 			"zeroAddress":          "0x0000000000000000000000000000000000000000",
 			"builderFee":           true,
@@ -557,12 +557,13 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeI
 	// Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
 	var yesLabel *string = this.SafeStringUpper(this.SafeDict(sideSpecs, 0, map[string]any{}), "name", "YES")
 	var noLabel *string = this.SafeStringUpper(this.SafeDict(sideSpecs, 1, map[string]any{}), "name", "NO")
-	var quoteCurrency *string = this.SafeString(this.Options, "outcomeQuoteCurrency", "USDH")
-	var szDecimals int = 4 // outcomes use 4 decimal places
+	var quoteCurrency *string = this.SafeString(outcomeInfo, "quoteToken", this.SafeString(this.Options, "outcomeQuoteCurrency", "USDC"))
+	var szDecimals string = "4" // outcomes use 4 decimal places
 	var active bool = true
+	// outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
 	var outcomePrecision map[string]any = map[string]any{
-		"amount": this.ParseNumber(this.ParsePrecision(strconv.Itoa(szDecimals))),
-		"price":  0.0001,
+		"amount": this.ParseNumber(this.ParsePrecision(szDecimals)),
+		"price":  this.ParseNumber("0.00001"),
 	}
 	var outcomes []any = []any{map[string]any{
 		"id":        this.OutcomeCoin(yesEncoding),
@@ -646,8 +647,8 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeI
 				"max": nil,
 			},
 			"price": map[string]any{
-				"min": 0.0001,
-				"max": 0.9999,
+				"min": this.ParseNumber("0.00001"),
+				"max": this.ParseNumber("0.99999"),
 			},
 			"cost": map[string]any{
 				"min": this.ParseNumber("1"),
@@ -2694,8 +2695,8 @@ func (this *Hyperliquid) AmountToPrecision(outcome any, amount any) *string {
 }
 func (this *Hyperliquid) PriceToPrecision(outcome any, price any) *string {
 	var market map[string]any = this.Market(outcome)
-	var prec *float64 = this.SafeNumber(this.SafeDict(market, "precision", map[string]any{}), "price", 0.0001)
-	var decimals int = 4
+	var prec *float64 = this.SafeNumber(this.SafeDict(market, "precision", map[string]any{}), "price", 0.00001)
+	var decimals int = 5
 	if prec == nil {
 		panic(ccxt.ExchangeError(this.Id + " priceToPrecision() missing prec"))
 	}

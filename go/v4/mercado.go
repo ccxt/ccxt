@@ -963,9 +963,19 @@ func (this *Mercado) ParseOrder(order any, optionalArgs ...any) Order {
 	var marketId *string = this.SafeString(order, "coin_pair")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeTimestamp(order, "created_timestamp")
+	// the order fee is charged in the base currency on buys and in the quote currency on sells
+	var feeCurrency any = nil
+	if side != nil {
+		feeCurrency = func() any {
+			if side != nil && *side == "buy" {
+				return marketResolved["base"]
+			}
+			return marketResolved["quote"]
+		}()
+	}
 	var fee map[string]any = map[string]any{
 		"cost":     this.SafeString(order, "fee"),
-		"currency": marketResolved["quote"],
+		"currency": feeCurrency,
 	}
 	var price *string = this.SafeString(order, "limit_price")
 	// price = this.safeNumber (order, 'executed_price_avg', price);

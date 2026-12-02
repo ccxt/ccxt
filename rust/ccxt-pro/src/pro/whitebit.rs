@@ -666,15 +666,39 @@ impl Whitebit {
         }
         let mut data: crate::value::List = self.safe_list(&params, Value::Int(1), &[Value::from(vec![])]).into_list();
         let mut parsedTrades: crate::value::List = self.parse_trades(&data, Some(&market), &[]).into_list();
+        // every re-subscribe replays the recent trades of the markets already subscribed
+        let mut storedIds: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+            m
+        });
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_738: bool = true;
+            while { if !__for_first_738 { i += 1; } __for_first_738 = false; (i as f64) < Value::Int(CacheSlot::size(&stored)).as_f64().unwrap_or(f64::NAN) } {
+            let mut storedId: Option<String> = self.safe_string_k_opt(get_value(&Value::from(&stored), &Value::Int(i)), "id", &[]);
+            if (storedId.is_some()) {
+                storedIds.insert(storedId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
+            }
+        }
+        }
+        let mut appended: i64 = 0;
         {
                         let mut j: i64 = 0;
-            let mut __for_first_738: bool = true;
-            while { if !__for_first_738 { j += 1; } __for_first_738 = false; j < (parsedTrades.len() as i64) } {
-            stored.append(crate::value::KeyRead::read(&&parsedTrades, &Value::Int(j)));
+            let mut __for_first_739: bool = true;
+            while { if !__for_first_739 { j += 1; } __for_first_739 = false; j < (parsedTrades.len() as i64) } {
+            let mut trade: Option<crate::value::Dict> = crate::value::KeyRead::read(&&parsedTrades, &Value::Int(j)).into_opt_dict();
+            let mut tradeId: Option<String> = self.safe_string_k_opt(&trade, "id", &[]);
+            if (tradeId.is_some()) && matches!(self.safe_bool(&storedIds, tradeId.clone().map(Value::from).unwrap_or(Value::Null), &[Value::Bool(false)]), Value::Bool(true)) {
+                continue;
+            }
+            stored.append(trade.map_or(Value::Null, Value::Dict));
+            appended = (appended + 1);
         }
         }
-        let mut messageHash: String = format!("{}{}", "trades:", symbol.as_deref().unwrap_or("null"));
-        client.resolve(Value::from(&stored), messageHash.as_str());
+        if appended > 0 {
+            let mut messageHash: String = format!("{}{}", "trades:", symbol.as_deref().unwrap_or("null"));
+            client.resolve(Value::from(&stored), messageHash.as_str());
+        }
 }
 
 /*
@@ -1184,8 +1208,8 @@ impl Whitebit {
         let mut data: crate::value::List = message.get("params").cloned().unwrap_or_default().into_list();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_740: bool = true;
-            while { if !__for_first_740 { i += 1; } __for_first_740 = false; i < (data.len() as i64) } {
+            let mut __for_first_741: bool = true;
+            while { if !__for_first_741 { i += 1; } __for_first_741 = false; i < (data.len() as i64) } {
             let mut balanceDict: crate::value::Dict = self.safe_dict(&data, Value::Int(i), &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                 m
@@ -1208,8 +1232,8 @@ impl Whitebit {
                 let mut keys: Vec<Value> = Value::Array(balanceDict.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
                 {
                                         let mut j: i64 = 0;
-                    let mut __for_first_739: bool = true;
-                    while { if !__for_first_739 { j += 1; } __for_first_739 = false; j < (keys.len() as i64) } {
+                    let mut __for_first_740: bool = true;
+                    while { if !__for_first_740 { j += 1; } __for_first_740 = false; j < (keys.len() as i64) } {
                     let mut currencyId: Option<&str> = keys.get(j as usize).and_then(Value::as_str);
                     let mut rawBalance: crate::value::Dict = self.safe_dict(&balanceDict, Value::from(currencyId.as_deref()), &[Value::Map({
                         let mut m = indexmap::IndexMap::new();
@@ -1553,8 +1577,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut values: Vec<Value> = object_values(&subs).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_741: bool = true;
-            while { if !__for_first_741 { i += 1; } __for_first_741 = false; i < (values.len() as i64) } {
+            let mut __for_first_742: bool = true;
+            while { if !__for_first_742 { i += 1; } __for_first_742 = false; i < (values.len() as i64) } {
             let mut subscription: Value = values.get(i as usize).cloned().unwrap_or(Value::Null);
             if !(match &(subscription) { Value::Bool(__x) => *__x == true, __v => matches!((match __v { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), Some(__y) if __y == 1.0) }) {
                 let mut subId: Option<i64> = self.safe_integer_k(subscription.clone(), "id", &[]).as_i64();

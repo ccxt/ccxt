@@ -1786,8 +1786,8 @@ class backpack extends Exchange {
         $openInterest = $this->safe_number($interest, 'openInterest');
         return $this->safe_open_interest(array(
             'symbol' => $this->safe_string($market, 'symbol'),
-            'openInterestAmount' => null,
-            'openInterestValue' => $openInterest,
+            'openInterestAmount' => $openInterest,
+            'openInterestValue' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'info' => $interest,

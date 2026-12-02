@@ -123,7 +123,7 @@ class hyperliquid extends Exchange {
                 // a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes' => true,
                 'sandboxMode' => false,  // outcome markets currently deployed on testnet
-                'outcomeQuoteCurrency' => 'USDH',
+                'outcomeQuoteCurrency' => 'USDC',
                 'defaultSlippage' => 0.05,
                 'zeroAddress' => '0x0000000000000000000000000000000000000000',
                 'builderFee' => true,
@@ -499,12 +499,13 @@ class hyperliquid extends Exchange {
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         $yesLabel = $this->safe_string_upper($this->safe_dict($sideSpecs, 0, array()), 'name', 'YES');
         $noLabel = $this->safe_string_upper($this->safe_dict($sideSpecs, 1, array()), 'name', 'NO');
-        $quoteCurrency = $this->safe_string($this->options, 'outcomeQuoteCurrency', 'USDH');
-        $szDecimals = 4;  // outcomes use 4 decimal places
+        $quoteCurrency = $this->safe_string($outcomeInfo, 'quoteToken', $this->safe_string($this->options, 'outcomeQuoteCurrency', 'USDC'));
+        $szDecimals = '4';  // outcomes use 4 decimal places
         $active = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         $outcomePrecision = array(
-            'amount' => (string) $this->parse_number($this->parse_precision($szDecimals)),
-            'price' => 0.0001,
+            'amount' => $this->parse_number($this->parse_precision($szDecimals)),
+            'price' => $this->parse_number('0.00001'),
         );
         $outcomes = array(
             array(
@@ -584,7 +585,7 @@ class hyperliquid extends Exchange {
             'limits' => array(
                 'leverage' => array( 'min' => null, 'max' => null ),
                 'amount' => array( 'min' => null, 'max' => null ),
-                'price' => array( 'min' => 0.0001, 'max' => 0.9999 ),
+                'price' => array( 'min' => $this->parse_number('0.00001'), 'max' => $this->parse_number('0.99999') ),
                 'cost' => array( 'min' => $this->parse_number('1'), 'max' => null ),
             ),
             'outcomes' => $outcomes,
@@ -2117,8 +2118,8 @@ class hyperliquid extends Exchange {
 
     public function price_to_precision(?string $outcome, mixed $price): string {
         $market = $this->market($outcome);
-        $prec = $this->safe_number($this->safe_dict($market, 'precision', array()), 'price', 0.0001);
-        $decimals = 4;
+        $prec = $this->safe_number($this->safe_dict($market, 'precision', array()), 'price', 0.00001);
+        $decimals = 5;
         if ($prec === null) {
             throw new ExchangeError($this->id . ' priceToPrecision() missing prec');
         }

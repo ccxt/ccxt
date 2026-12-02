@@ -276,6 +276,9 @@ public partial class BaseTest
         // hand-written C#-only: throttler lock under concurrent callers (offline, mocked fetch)
         await MultithreadTest();
 
+        // hand-written C#-only: an idle throttler holds no thread and restarts without losing requests or state (offline)
+        await testThrottlerLifecycle();
+
         // hand-written C#-only: dual-stack (IPv4 + IPv6) transport checks (offline)
         testDualStack();
 

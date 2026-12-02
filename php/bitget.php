@@ -1608,6 +1608,7 @@ class bitget extends Exchange {
                     'invalid start time' => '\\ccxt\\BadRequest', // start time is a date 30 days ago; or start time is a date in the future
                     'invalid end time' => '\\ccxt\\BadRequest', // end time is a date 30 days ago; or end time is a date in the future
                     '20003' => '\\ccxt\\ExchangeError', // operation failed, {"status":"error","ts":1595730308979,"err_code":"bad-request","err_msg":"20003"}
+                    '25102' => '\\ccxt\\MarketClosed', // {"code":"25102","msg":"The symbol is currently suspended. Please refer to official announcements for the specific reopening time.","requestTime":1796138515891,"data":null}
                     '01001' => '\\ccxt\\ExchangeError', // order failed, {"status":"fail","err_code":"01001","err_msg":"系统异常，请稍后重试"}
                     '40085' => '\\ccxt\\PermissionDenied', // {"code":"40085","msg":"You are in Unified Account mode, and the Classic Account API is not supported at this time","requestTime":1790329761103,"data":null}
                     '40024' => '\\ccxt\\RestrictedLocation', // {"code":"40024","msg":"The currency is a regional currency and does not meet the purchase conditions.","requestTime":1765282460733,"data":null}
@@ -4352,11 +4353,13 @@ class bitget extends Exchange {
             $feeCoin = $this->safe_string($feeStructure, 'feeCoin');
             $currencyCode = $this->safe_currency_code($feeCoin);
             $feeCostString = $this->safe_string_2($feeStructure, 'totalFee', 'fee');
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             $deductionString = $this->safe_string($feeStructure, 'deduction');
-            $deduction = ($deductionString === 'yes');
+            $shouldNegate = ($deductionString !== null) && ($deductionString !== 'yes');
             $fee = array(
                 'currency' => $currencyCode,
-                'cost' => $deduction ? $feeCostString : Precise::string_neg($feeCostString),
+                'cost' => $shouldNegate ? Precise::string_neg($feeCostString) : $feeCostString,
             );
         }
         return $this->safe_trade(array(
