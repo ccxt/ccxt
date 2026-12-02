@@ -1213,8 +1213,7 @@ export default class foxbit extends Exchange {
         //     "instant_amount_executed": "290.0",
         //     "created_at": "2021-02-15T22:06:32.999Z",
         //     "trades_count": "2",
-        //     "remark": "A remarkable note for the order.",
-        //     "funds_received": "290.0"
+        //     "remark": "A remarkable note for the order."
         // }
         return this.parseOrder (response);
     }
@@ -1270,8 +1269,7 @@ export default class foxbit extends Exchange {
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -1883,10 +1881,7 @@ export default class foxbit extends Exchange {
         if (remaining !== undefined && filled !== undefined) {
             amount = Precise.stringAdd (remaining, filled);
         }
-        let cost = this.safeString (order, 'funds_received');
-        if ((cost === undefined) || (cost === '')) {
-            cost = Precise.stringMul (this.safeString (order, 'price_avg'), filled);
-        }
+        const cost = Precise.stringMul (this.safeString (order, 'price_avg'), filled);
         const side = this.safeStringLower (order, 'side');
         let feeCurrency = this.safeStringUpper (marketResolved, 'quoteId');
         if (side === 'buy') {
