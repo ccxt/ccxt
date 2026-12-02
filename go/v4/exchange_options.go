@@ -47,8 +47,10 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	// this.httpExceptions = SafeValue(extendedProperties, "httpExceptions",map[string]any{}).(map[string]any)
 	this.Exceptions = SafeValue(extendedProperties, "exceptions", map[string]any{}).(map[string]any)
 	this.ExceptionsExact, _ = this.Exceptions["exact"].(map[string]any)
+	this.ExceptionsBroad, _ = this.Exceptions["broad"].(map[string]any)
 	this.ExceptionsWs, _ = this.Exceptions["ws"].(map[string]any)
 	this.ExceptionsWsExact, _ = this.ExceptionsWs["exact"].(map[string]any)
+	this.ExceptionsWsBroad, _ = this.ExceptionsWs["broad"].(map[string]any)
 	propertiesMarkets := SafeValue(extendedProperties, "markets", nil)
 	if propertiesMarkets != nil {
 		this.Markets = this.Extend(propertiesMarkets)
@@ -94,4 +96,44 @@ func (this *BaseExchange) MapToSafeMap(input map[string]any) map[string]any {
 		copied[k] = v
 	}
 	return copied
+}
+
+// CheckRequiredCredentials reads each required credential from its typed string field on BaseExchange.
+func (this *BaseExchange) CheckRequiredCredentials(optionalArgs ...any) bool {
+	raise := GetArgBool(optionalArgs, 0, true)
+	for key, required := range this.RequiredCredentials {
+		if required != true {
+			continue
+		}
+		var value string
+		switch key {
+		case "apiKey":
+			value = this.ApiKey
+		case "secret":
+			value = this.Secret
+		case "password":
+			value = this.Password
+		case "uid":
+			value = this.Uid
+		case "accountId":
+			value = this.AccountId
+		case "token":
+			value = this.Token
+		case "login":
+			value = this.Login
+		case "privateKey":
+			value = this.PrivateKey
+		case "walletAddress":
+			value = this.WalletAddress
+		case "twofa":
+			value = this.Twofa
+		}
+		if value == "" {
+			if raise {
+				panic(AuthenticationError(this.Id + " requires \"" + key + "\" credential"))
+			}
+			return false
+		}
+	}
+	return true
 }

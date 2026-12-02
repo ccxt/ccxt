@@ -228,10 +228,12 @@ type BaseExchange struct {
 	UrlsApiStrings        map[string]*string
 	UrlsApiSectionStrings map[string]map[string]*string
 
-	// exceptions["exact"], exceptions["ws"], and exceptions["ws"]["exact"] (exceptions is written once, at options init)
+	// exceptions["exact"], exceptions["broad"], exceptions["ws"], exceptions["ws"]["exact"], and exceptions["ws"]["broad"] (exceptions is written once, at options init)
 	ExceptionsExact   map[string]any
+	ExceptionsBroad   map[string]any
 	ExceptionsWs      map[string]any
 	ExceptionsWsExact map[string]any
+	ExceptionsWsBroad map[string]any
 }
 
 // Exchange is the thin, public REST exchange type. All shared infrastructure lives in the

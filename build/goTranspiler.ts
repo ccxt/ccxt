@@ -5717,6 +5717,8 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
     [ [1], 'addKeyInArrayItems' ],
     [ [0], 'fetchPartialBalance' ],
+    [ [0,1,2], 'calculateFeeWithRate' ],
+    [ [1], 'getListFromObjectValues filterByArray filterOutByArray filterByArrayPositions filterByArrayTickers filterByArrayADLRanks' ],
 ]);
 GO_UNIFIED_STRING_PARAMS['pacifica.wrapAsPostAction'] = [ 0 ];
 // declared `accountId: string`; dynamic callers go through StringArg, which throws ArgumentsRequired on nil
@@ -5753,6 +5755,7 @@ const GO_UNIFIED_FLOAT64_PARAMS: { [method: string]: number[] } = goGroupedTable
     [ [2,3], 'createTwapOrder' ],
     [ [3,4], 'calculateFee' ],
     [ [3], 'createOrder createOrderWs' ],
+    [ [3,4], 'calculateFeeWithRate' ],
 ]);
 ansi.nice;
 
@@ -10415,8 +10418,8 @@ class NewTranspiler {
                 // writers cut every @SKIP_START_GO..@SKIP_END_GO span out of the printed Go
                 "baseFileStdlibImportSeamPaths": '(?:base/Exchange(?:\\.nooverloads\\.\\d+)?|base/PredictionExchange)\\.ts$',
                 "excisedSpanMarkers": [ '@SKIP_START_GO', '@SKIP_END_GO' ],
-                // base methods whose printed body the writer drops for a hand-written Go twin (exchange.go)
-                "handWrittenBaseMethods": [ 'loadOrderBook' ],
+                // base methods whose printed body the writer drops for a hand-written Go twin (exchange.go / exchange_options.go)
+                "handWrittenBaseMethods": [ 'loadOrderBook', 'checkRequiredCredentials' ],
                 "nativeStoreFields": RF_GO_6_B_NATIVE_STORE_FIELDS,
                 // the ws watch family's symbols list prints `[]string`/`[][]string`
                 "unifiedSliceParams": GO_UNIFIED_SLICE_PARAMS,
