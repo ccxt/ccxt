@@ -359,10 +359,11 @@ export default class foxbit extends foxbitRest {
         const cacheLength = cache.length;
         if (cacheLength > maxBufferedUpdates) {
             const dropped = cacheLength - maxBufferedUpdates;
-            orderbook.cache = [];
+            const kept: any[] = [];
             for (let i = 0; i < maxBufferedUpdates; i++) {
-                orderbook.cache.push (cache[this.sum (dropped, i)]);
+                kept.push (cache[this.sum (dropped, i)]);
             }
+            orderbook.cache = kept;
         }
     }
 
@@ -459,22 +460,25 @@ export default class foxbit extends foxbitRest {
      * @ignore
      * @method
      * @name foxbit#orderBookUpdatesSinceRestart
-     * @description drops the buffered updates that came before the last window of a new epoch, which start again from sequence 1
+     * @description copies the buffered updates from the last window of a new epoch on, which starts again from sequence 1, dropping the ones before it
      * @param {object[]} updates the buffered orderbook updates
-     * @returns {object[]} the updates from the last epoch reset on
+     * @returns {object[]} a new list with the updates from the last epoch reset on
      */
     orderBookUpdatesSinceRestart (updates: any[]): any[] {
         const updatesLength = updates.length;
-        let restartIndex = -1;
+        let restartIndex = 0;
         for (let i = 0; i < updatesLength; i++) {
             if (this.safeInteger (updates[i], 'first_sequence_id') === 1) {
                 restartIndex = i;
             }
         }
-        if (restartIndex < 0) {
-            return updates;
+        const result: any[] = [];
+        for (let i = 0; i < updatesLength; i++) {
+            if (i >= restartIndex) {
+                result.push (updates[i]);
+            }
         }
-        return this.arraySlice (updates, restartIndex);
+        return result;
     }
 
     /**
