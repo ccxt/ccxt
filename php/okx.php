@@ -7393,6 +7393,7 @@ class okx extends Exchange {
          */
         $accounts = $this->fetch_accounts();
         $length = count($accounts);
+        $selectedAccount = null;
         if ($length > 1) {
             $accountId = $this->safe_string($params, 'accountId');
             if ($accountId === null) {
@@ -7405,7 +7406,7 @@ class okx extends Exchange {
                 $accountsById = $this->index_by($accounts, 'id');
                 $selectedAccount = $this->safe_dict($accountsById, $accountId);
             }
-        } else {
+        } elseif ($length > 0) {
             $selectedAccount = $accounts[0];
         }
         $mainAccount = $this->extend(array(), $this->safe_dict($selectedAccount, 'info'));
@@ -8609,46 +8610,48 @@ class okx extends Exchange {
         //
         $depositWithdrawFees = array();
         $codesValue = $this->market_codes($codes);
-        for ($i = 0; $i < count($response); $i++) {
-            $feeInfo = $this->extend(array(), $this->safe_dict($response, $i));
-            $currencyId = $this->safe_string($feeInfo, 'ccy');
-            $code = $this->safe_currency_code($currencyId);
-            if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
-                $depositWithdrawFee = $this->safe_dict($depositWithdrawFees, $code);
-                if ($depositWithdrawFee === null) {
-                    $depositWithdrawFees[$code] = $this->deposit_withdraw_fee(array());
-                }
-                $feeEntry = $this->safe_dict($depositWithdrawFees, $code, array());
-                if ($currencyId !== null) {
-                    $feeEntryInfo = $this->safe_dict($feeEntry, 'info', array());
-                    $feeEntryInfo[$currencyId] = $feeInfo;
-                    $feeEntry['info'] = $feeEntryInfo;
-                }
-                $depositWithdrawFees[$code] = $feeEntry;
-                $chain = $this->safe_string($feeInfo, 'chain');
-                if ($chain === null) {
-                    continue;
-                }
-                $chainSplit = explode('-', $chain);
-                $networkId = $this->safe_string($chainSplit, 1);
-                $withdrawFee = $this->safe_number($feeInfo, 'fee');
-                $withdrawResult = array(
-                    'fee' => $withdrawFee,
-                    'percentage' => ($withdrawFee !== null) ? false : null,
-                );
-                $depositResult = array(
-                    'fee' => null,
-                    'percentage' => null,
-                );
-                $networkCode = $this->network_id_to_code($networkId, $code);
-                if ($networkCode !== null) {
-                    $feeEntryNetworks = $this->safe_dict($feeEntry, 'networks', array());
-                    $feeEntryNetworks[$networkCode] = array(
-                        'withdraw' => $withdrawResult,
-                        'deposit' => $depositResult,
-                    );
-                    $feeEntry['networks'] = $feeEntryNetworks;
+        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+            for ($i = 0; $i < count($response); $i++) {
+                $feeInfo = $this->extend(array(), $this->safe_dict($response, $i));
+                $currencyId = $this->safe_string($feeInfo, 'ccy');
+                $code = $this->safe_currency_code($currencyId);
+                if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
+                    $depositWithdrawFee = $this->safe_dict($depositWithdrawFees, $code);
+                    if ($depositWithdrawFee === null) {
+                        $depositWithdrawFees[$code] = $this->deposit_withdraw_fee(array());
+                    }
+                    $feeEntry = $this->safe_dict($depositWithdrawFees, $code, array());
+                    if ($currencyId !== null) {
+                        $feeEntryInfo = $this->safe_dict($feeEntry, 'info', array());
+                        $feeEntryInfo[$currencyId] = $feeInfo;
+                        $feeEntry['info'] = $feeEntryInfo;
+                    }
                     $depositWithdrawFees[$code] = $feeEntry;
+                    $chain = $this->safe_string($feeInfo, 'chain');
+                    if ($chain === null) {
+                        continue;
+                    }
+                    $chainSplit = explode('-', $chain);
+                    $networkId = $this->safe_string($chainSplit, 1);
+                    $withdrawFee = $this->safe_number($feeInfo, 'fee');
+                    $withdrawResult = array(
+                        'fee' => $withdrawFee,
+                        'percentage' => ($withdrawFee !== null) ? false : null,
+                    );
+                    $depositResult = array(
+                        'fee' => null,
+                        'percentage' => null,
+                    );
+                    $networkCode = $this->network_id_to_code($networkId, $code);
+                    if ($networkCode !== null) {
+                        $feeEntryNetworks = $this->safe_dict($feeEntry, 'networks', array());
+                        $feeEntryNetworks[$networkCode] = array(
+                            'withdraw' => $withdrawResult,
+                            'deposit' => $depositResult,
+                        );
+                        $feeEntry['networks'] = $feeEntryNetworks;
+                        $depositWithdrawFees[$code] = $feeEntry;
+                    }
                 }
             }
         }

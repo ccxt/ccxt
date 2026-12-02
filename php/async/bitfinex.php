@@ -2935,7 +2935,8 @@ class bitfinex extends Exchange {
         //
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $result[] = $this->parse_transaction_row($this->safe_list($response, $i, array()), $currency);
+            $row = $this->safe_list($response, $i, array());
+            $result[] = $this->parse_transaction_row($row, $currency);
         }
         $sorted = $this->sort_by($result, 'timestamp');
         return $this->filter_by_currency_since_limit($sorted, $this->safe_string($currency, 'code'), $since, $limit);
