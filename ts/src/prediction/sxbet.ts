@@ -497,7 +497,8 @@ export default class sxbet extends Exchange {
         const orderLength = order.length;
         for (let i = 0; i < orderLength; i++) {
             const fixtureId = order[i];
-            const event = this.parseEvent (fixtureId, grouped[fixtureId]);
+            const fixtureMarkets: Dict[] = grouped[fixtureId];
+            const event = this.parseEvent (fixtureId, fixtureMarkets);
             const evMarkets = this.safeList (event, 'markets', []);
             const evMarketsLength = evMarkets.length;
             for (let j = 0; j < evMarketsLength; j++) {

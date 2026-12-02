@@ -3292,19 +3292,17 @@ export default class kraken extends Exchange {
         //        }
         //     }
         //
-        let rawWithdrawals: any[] = [];
         const resultList = this.safeList (response, 'result');
         if (resultList !== undefined) {
-            rawWithdrawals = resultList;
-        } else {
-            rawWithdrawals = this.addPaginationCursorToResult (this.safeDict (response, 'result', {}));
+            return this.parseTransactionsByType ('withdrawal', resultList, code, since, limit);
         }
+        const rawWithdrawals = this.addPaginationCursorToResult (this.safeDict (response, 'result', {}));
         return this.parseTransactionsByType ('withdrawal', rawWithdrawals, code, since, limit);
     }
 
-    addPaginationCursorToResult (result: Dict): List {
+    addPaginationCursorToResult (result: Dict): Dict[] {
         const cursor = this.safeString (result, 'next_cursor');
-        const data = this.safeList (result, 'withdrawals', []);
+        const data: Dict[] = this.safeList (result, 'withdrawals', []);
         const dataLength = data.length;
         if (cursor !== undefined && dataLength > 0) {
             const last: Dict = this.extend ({}, data[dataLength - 1]);

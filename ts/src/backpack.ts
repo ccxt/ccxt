@@ -1030,7 +1030,7 @@ export default class backpack extends Exchange {
      * @returns {object[]} security metadata, not account holdings or proof of equity ownership
      */
     async fetchSecurities (params: Dict = {}): Promise<Dict[]> {
-        const response = await this.publicGetApiV1Securities (params);
+        const response: Dict[] = await this.publicGetApiV1Securities (params);
         this.options['securities'] = response;
         return response;
     }
