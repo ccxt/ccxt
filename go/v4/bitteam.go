@@ -3054,7 +3054,7 @@ func (this *Bitteam) HandleErrors(code int64, reason string, url string, method 
 		var feedback string = this.Id + " " + body
 		var message *string = this.SafeString(response, "message")
 		var responseCode *string = this.SafeString(response, "code")
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, responseCode, feedback)
 		panic(ExchangeError(feedback))
 	}

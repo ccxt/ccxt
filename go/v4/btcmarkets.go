@@ -2065,7 +2065,7 @@ func (this *Btcmarkets) HandleErrors(code int64, reason string, url string, meth
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

@@ -3511,7 +3511,7 @@ func (this *Bitfinex) ParseTransactionStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Bitfinex) ParseTransactionRow(transaction any, optionalArgs ...any) Transaction {
+func (this *Bitfinex) ParseTransactionRow(transaction []any, optionalArgs ...any) Transaction {
 	//
 	// withdraw
 	//
@@ -3565,7 +3565,7 @@ func (this *Bitfinex) ParseTransactionRow(transaction any, optionalArgs ...any) 
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var transactionLength int = GetArrayLength(transaction)
+	var transactionLength int = len(transaction)
 	var timestamp *int64 = nil
 	var updated *int64 = nil
 	var code any = nil
@@ -3911,7 +3911,12 @@ func (this *Bitfinex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	//
 	var result []any = []any{}
 	for i := 0; i < len(response); i++ {
-		result = append(result, TransactionToMap(this.ParseTransactionRow(this.SafeList(response, i, []any{}), currency)))
+		var row []any
+		row, _ = response[i].([]any)
+		if row == nil {
+			row = []any{}
+		}
+		result = append(result, TransactionToMap(this.ParseTransactionRow(row, currency)))
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 
@@ -3981,11 +3986,11 @@ func (this *Bitfinex) withdrawBody(ch chan AsyncResult[Transaction], code string
 		request["fee_deduct"] = 1
 	}
 
-	r1 := <-this.PrivatePostAuthWWithdraw(this.Extend(request, paramsOmitted2))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseRecv := <-this.PrivatePostAuthWWithdraw(this.Extend(request, paramsOmitted2))
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r1.Raw
+	var response []any = responseRecv.Value
 	//
 	//     [
 	//         1582271520931, // MTS Millisecond Time Stamp of the update
@@ -4018,16 +4023,16 @@ func (this *Bitfinex) withdrawBody(ch chan AsyncResult[Transaction], code string
 	//
 	var statusMessage *string = this.SafeString(response, 0)
 	if statusMessage != nil && *statusMessage == "error" {
-		var feedback string = this.Id + " " + this.Json(response)
+		var feedback string = this.Id + " " + this.Json(responseRecv.Raw)
 		var message *string = this.SafeString(response, 2, "")
 		// same message as in v1
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	var text *string = this.SafeString(response, 7)
 	if text == nil || *text != "success" {
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], text, text)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, text, text)
 	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransactionRow(response, currency)}
@@ -4156,9 +4161,9 @@ func (this *Bitfinex) ParsePosition(position map[string]any, optionalArgs ...any
 	var meta *string = this.SafeString(positionList, 19)
 	var tradePrice *string = this.SafeString(meta, "trade_price")
 	var tradeAmount *string = this.SafeString(meta, "trade_amount")
-	var ternaryStr304320 string = "short"
+	var ternaryStr304420 string = "short"
 	if Precise.StringGt(amount, "0") {
-		ternaryStr304320 = "long"
+		ternaryStr304420 = "long"
 	}
 	return this.SafePosition(map[string]any{
 		"info":                        positionList,
@@ -4174,7 +4179,7 @@ func (this *Bitfinex) ParsePosition(position map[string]any, optionalArgs ...any
 		"contractSize":                nil,
 		"markPrice":                   nil,
 		"lastPrice":                   nil,
-		"side":                        ternaryStr304320,
+		"side":                        ternaryStr304420,
 		"hedged":                      nil,
 		"timestamp":                   timestamp,
 		"datetime":                    this.Iso8601(timestamp),
@@ -4251,7 +4256,7 @@ func (this *Bitfinex) HandleErrors(code int64, reason string, url string, method
 			var message *string = this.SafeString2(response, "message", "error")
 			var feedback string = this.Id + " " + body
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 			panic(ExchangeError(this.Id + " " + body))
 		}
 	}
@@ -4263,7 +4268,7 @@ func (this *Bitfinex) HandleErrors(code int64, reason string, url string, method
 		var errorCode *string = this.SafeString(response, 1, "")
 		var errorText *string = this.SafeString(response, 2, "")
 		var feedback string = this.Id + " " + *errorText
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorText, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorText, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorText, feedback)
 		panic(ExchangeError(this.Id + " " + *errorText + " (#" + *errorCode + ")"))
@@ -4439,11 +4444,11 @@ func (this *Bitfinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes322319 []any = r1.Value
-		if retRes322319 == nil {
+		var retRes322419 []any = r1.Value
+		if retRes322419 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes322319)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes322419)}
 		}
 		return nil
 	}
@@ -4630,11 +4635,11 @@ func (this *Bitfinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes334819 []any = r1.Value
-		if retRes334819 == nil {
+		var retRes334919 []any = r1.Value
+		if retRes334919 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes334819)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes334919)}
 		}
 		return nil
 	}
@@ -5006,11 +5011,11 @@ func (this *Bitfinex) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes363419 []any = r1.Value
-		if retRes363419 == nil {
+		var retRes363519 []any = r1.Value
+		if retRes363519 == nil {
 			ch <- AsyncResult[[]OpenInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes363419)}
+			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes363519)}
 		}
 		return nil
 	}
@@ -5195,11 +5200,11 @@ func (this *Bitfinex) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes377919 []any = r1.Value
-		if retRes377919 == nil {
+		var retRes378019 []any = r1.Value
+		if retRes378019 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes377919)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes378019)}
 		}
 		return nil
 	}

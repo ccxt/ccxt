@@ -4427,7 +4427,7 @@ func (this *Bullish) HandleErrors(code int64, reason string, url string, method 
 		}
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		panic(ExchangeError(feedback))
 	}

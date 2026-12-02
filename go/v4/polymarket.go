@@ -1912,7 +1912,7 @@ func (this *Polymarket) createOrderBody(ch chan AsyncResult[Order], symbol strin
 		var errorId *string = this.SafeString(firstInfo, "error")
 		var feedback string = this.Id + " createOrder() rejected: " + this.Json(firstInfo)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorId, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorId, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorId, feedback)
 		panic(InvalidOrder(feedback))
 	}
 	var created map[string]any
@@ -4244,7 +4244,7 @@ func (this *Polymarket) HandleErrors(code int64, reason string, url string, meth
 	if (status != nil && *status == "err") || (error != nil) {
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, feedback)
 		if code == 400 {
 			panic(BadRequest(feedback))
 		}

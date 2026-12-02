@@ -5102,7 +5102,7 @@ func (this *Kraken) HandleErrors(code int64, reason string, url string, method s
 				for i := 0; i < numErrors; i++ {
 					var error *string = this.SafeString(errors, i)
 					this.ThrowExactlyMatchedException(this.ExceptionsExact, error, message)
-					this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, message)
+					this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, message)
 				}
 				panic(ExchangeError(message))
 			}
@@ -5117,7 +5117,7 @@ func (this *Kraken) HandleErrors(code int64, reason string, url string, method s
 					var error *string = this.SafeString(order, "error")
 					if error != nil {
 						this.ThrowExactlyMatchedException(this.ExceptionsExact, error, message)
-						this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, message)
+						this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, message)
 						panic(ExchangeError(message))
 					}
 				}

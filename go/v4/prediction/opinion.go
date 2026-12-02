@@ -3239,7 +3239,7 @@ func (this *Opinion) HandleErrors(code int64, reason string, url string, method 
 		var feedback string = this.Id + " " + body
 		var errnoStr string = *this.NumberToString(errno)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, &errnoStr, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errmsg, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errmsg, feedback)
 		panic(ccxt.ExchangeError(feedback))
 	}
 	return nil

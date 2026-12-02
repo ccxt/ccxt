@@ -2606,7 +2606,7 @@ func (this *Cex) HandleErrors(code int64, reason string, url string, method stri
 	if error != nil {
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, feedback)
 		panic(ExchangeError(feedback))
 	}
 	// check errors in order-engine (the responses are not standard, so we parse here)
@@ -2614,7 +2614,7 @@ func (this *Cex) HandleErrors(code int64, reason string, url string, method stri
 		var data map[string]any = SafeMapTyped(responseParsed, "data")
 		var rejectReason *string = this.SafeString(data, "rejectReason")
 		if rejectReason != nil {
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], rejectReason, rejectReason)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, rejectReason, rejectReason)
 			panic(ExchangeError(this.Id + " createOrder() " + *rejectReason))
 		}
 	}

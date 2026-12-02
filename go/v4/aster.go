@@ -6115,7 +6115,7 @@ func (this *Aster) HandleErrors(code int64, reason string, url string, method st
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

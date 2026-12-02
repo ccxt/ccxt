@@ -5608,7 +5608,7 @@ func (this *Poloniex) HandleErrors(code int64, reason string, url string, method
 	if (responseCode != nil) && (responseCode == nil || *responseCode != "200") {
 		var message *string = this.SafeString2(response, "message", "msg")
 		var feedback string = this.Id + " " + body
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, responseCode, feedback)
 		panic(ExchangeError(feedback))
 	}

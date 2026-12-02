@@ -1893,7 +1893,7 @@ func (this *Blockchaincom) HandleErrors(code int64, reason string, url string, m
 	// code is an int: it is never undefined, the guard was dead
 	var feedback string = this.Id + " " + this.Json(response)
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 	return nil
 }
 

@@ -4662,7 +4662,7 @@ func (this *Grvt) HandleErrors(code int64, reason string, url string, method str
 			var message *string = this.SafeString(response, "message")
 			if message != nil {
 				var feedback string = this.Id + " " + body
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 				panic(ExchangeError(feedback))
 			} else {
 				var status *string = this.SafeString(response, "status")

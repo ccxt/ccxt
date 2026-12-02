@@ -4471,7 +4471,7 @@ func (this *Deepcoin) HandleErrors(code int64, reason string, url string, method
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, messageCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, sCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, msg, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], msg, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, msg, feedback)
 		panic(ExchangeError(feedback))
 	} else {
 		var list []any = this.SafeListSlice(data, "list", []any{})

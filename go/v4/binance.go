@@ -5021,14 +5021,20 @@ func (this *Binance) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var promisesRaw []any = []any{}
-	var rawFetchMarkets any = nil
+	var rawFetchMarkets []any = nil
 	var defaultTypes []any = []any{"spot", "linear", "inverse"}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
 	if fetchMarketsOptions != nil {
-		rawFetchMarkets = this.SafeList(fetchMarketsOptions, "types", defaultTypes)
+		rawFetchMarkets, _ = fetchMarketsOptions["types"].([]any)
+		if rawFetchMarkets == nil {
+			rawFetchMarkets = defaultTypes
+		}
 	} else {
 		// for backward-compatibility
-		rawFetchMarkets = this.SafeList(this.Options, "fetchMarkets", defaultTypes)
+		rawFetchMarkets, _ = this.Options["fetchMarkets"].([]any)
+		if rawFetchMarkets == nil {
+			rawFetchMarkets = defaultTypes
+		}
 	}
 	var loadAllOptions bool = this.HandleOption("fetchMarkets", "loadAllOptions", false) == true
 	var appendOption bool = false
@@ -5041,7 +5047,7 @@ func (this *Binance) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	var demoMode *bool = this.SafeBool(this.Options, "enableDemoTrading", false)
 	var isDemoEnv bool = (demoMode != nil && *demoMode) || (sandboxMode != nil && *sandboxMode)
 	var fetchMarkets []any = []any{}
-	for i := 0; i < GetArrayLength(rawFetchMarkets); i++ {
+	for i := 0; i < len(rawFetchMarkets); i++ {
 		var typeVar *string = this.SafeString(rawFetchMarkets, i)
 		if (typeVar != nil && *typeVar == "option") && (isDemoEnv) {
 			continue
@@ -17748,7 +17754,7 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 		this.ThrowExactlyMatchedException(this.GetExceptionsByUrl(url, "exact"), message, this.Id+" "+*message)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, this.Id+" "+*message)
 		this.ThrowBroadlyMatchedException(this.GetExceptionsByUrl(url, "broad"), message, this.Id+" "+*message)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, this.Id+" "+*message)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, this.Id+" "+*message)
 	}
 	// checks against error codes
 	var error *string = this.SafeString(responseParsed, "code")

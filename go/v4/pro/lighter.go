@@ -2143,7 +2143,7 @@ func (this *Lighter) HandleErrorMessage(client ccxt.ClientInterface, message map
 				var errorMessage *string = this.SafeString(error, "message")
 				var feedback string = this.Id + " " + this.Json(message)
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}
 			return nil

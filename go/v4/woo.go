@@ -4741,7 +4741,7 @@ func (this *Woo) HandleErrors(code int64, reason string, url string, method stri
 	var errorCode *string = this.SafeString(response, "code")
 	if !(success != nil && *success) {
 		var feedback string = this.Id + " " + this.Json(response)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	}
 	return nil

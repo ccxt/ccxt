@@ -1369,11 +1369,14 @@ func (this *Mexc) HandleTrades(client ccxt.ClientInterface, message map[string]a
 		this.Trades[symbol] = stored
 	}
 	var d any = this.SafeDictN(message, []any{"d", "publicAggreDeals"})
-	var trades any = this.SafeList2(d, "deals", "dealsList", []any{d})
+	var trades []any = ccxt.SafeList2Typed(d, "deals", "dealsList", []any{d})
 	if d == nil {
-		trades = this.SafeList(message, "data", []any{})
+		trades, _ = message["data"].([]any)
+		if trades == nil {
+			trades = []any{}
+		}
 	}
-	for j := 0; j < ccxt.GetArrayLength(trades); j++ {
+	for j := 0; j < len(trades); j++ {
 		var parsedTrade any = nil
 		if *this.SafeBool(market, "spot", false) {
 			parsedTrade = this.ParseWsTrade(this.SafeDict(trades, j), market)

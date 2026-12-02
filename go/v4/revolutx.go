@@ -2169,7 +2169,7 @@ func (this *Revolutx) HandleErrors(code int64, reason string, url string, method
 		var feedback string = this.Id + " " + body
 		var errorMessage *string = this.SafeString2(response, "message", "error")
 		if errorMessage != nil {
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 		}
 		return nil
 	}

@@ -973,7 +973,7 @@ func (this *Ndax) ParseMarket(market any) map[string]any {
 		"info":    market,
 	})
 }
-func (this *Ndax) ParseOrderBook(orderbook any, symbol any, optionalArgs ...any) map[string]any {
+func (this *Ndax) ParseOrderBook(orderbook []any, symbol any, optionalArgs ...any) map[string]any {
 	timestamp := GetArg(optionalArgs, 0, nil)
 	_ = timestamp
 	var bidsKey string = GetArgString(optionalArgs, 1, "bids")
@@ -998,7 +998,7 @@ func (this *Ndax) ParseOrderBook(orderbook any, symbol any, optionalArgs ...any)
 	}
 	var bids []any = []any{}
 	var asks []any = []any{}
-	for i := 0; i < GetArrayLength(orderbook); i++ {
+	for i := 0; i < len(orderbook); i++ {
 		var level []any = SafeListTyped(orderbook, i)
 		var newTimestamp *int64 = this.SafeInteger(level, 2)
 		if (newTimestamp != nil) && ((latestTimestamp == nil) || (*newTimestamp > *latestTimestamp)) {
@@ -3716,7 +3716,7 @@ func (this *Ndax) HandleErrors(code int64, reason string, url string, method str
 	if (message != nil) && (message == nil || *message != "") {
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

@@ -1987,7 +1987,7 @@ func (this *BaseExchange) FeaturesMapper(initialFeatures map[string]any, marketT
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var featureBlock any = GetValue(featuresObj, key)
+		var featureBlock any = featuresObj[key]
 		if !this.InArray(key, []any{"sandbox"}) && (featureBlock != nil) {
 			// default "symbolRequired" to false to all methods (except `createOrder`)
 			has3Map, _ := featureBlock.(map[string]any)
@@ -2739,10 +2739,11 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 					}
 				}
 				if shouldParseFees {
-					var tradeFees any = this.SafeList(trade, "fees")
+					var tradeFees []any
+					tradeFees, _ = trade["fees"].([]any)
 					if tradeFees != nil {
-						for j := 0; j < GetArrayLength(tradeFees); j++ {
-							var tradeFee any = GetValue(tradeFees, j)
+						for j := 0; j < len(tradeFees); j++ {
+							var tradeFee any = tradeFees[j]
 							tradeFeeCopies = append(tradeFeeCopies, this.Extend(map[string]any{}, tradeFee))
 						}
 					} else {
@@ -2984,7 +2985,7 @@ func (this *BaseExchange) ParseOrders(orders any, optionalArgs ...any) []any {
 	var symbol *string = this.SafeString(market, "symbol")
 	return this.FilterBySymbolSinceLimit(results, symbol, since, limit)
 }
-func (this *BaseExchange) CalculateFeeWithRate(symbol any, typeVar any, side any, amount any, price any, optionalArgs ...any) any {
+func (this *BaseExchange) CalculateFeeWithRate(symbol string, typeVar string, side string, amount float64, price float64, optionalArgs ...any) any {
 	var takerOrMaker string = GetArgString(optionalArgs, 0, "taker")
 	_ = takerOrMaker
 	var feeRate *float64 = GetArgFloat64Ptr(optionalArgs, 1, nil)
@@ -2998,7 +2999,11 @@ func (this *BaseExchange) CalculateFeeWithRate(symbol any, typeVar any, side any
 	if markets == nil {
 		panic(ExchangeError(this.Id + " markets not loaded"))
 	}
-	var market any = this.SafeDict(markets, symbol, map[string]any{})
+	var market map[string]any
+	market, _ = markets[symbol].(map[string]any)
+	if market == nil {
+		market = map[string]any{}
+	}
 	var feeSide string = *this.SafeString(market, "feeSide", "quote")
 	var useQuote bool
 	if feeSide == "get" {
@@ -3021,7 +3026,7 @@ func (this *BaseExchange) CalculateFeeWithRate(symbol any, typeVar any, side any
 		key = "base"
 	}
 	// for derivatives, the fee is in 'settle' currency
-	if GetValue(market, "spot") != true {
+	if market["spot"] != true {
 		key = "settle"
 	}
 	// even if `takerOrMaker` argument was set to 'maker', for 'market' orders we should forcefully override it to 'taker'
@@ -3040,7 +3045,7 @@ func (this *BaseExchange) CalculateFeeWithRate(symbol any, typeVar any, side any
 	cost = Precise.StringMul(cost, rate)
 	return map[string]any{
 		"type":     takerOrMakerResolved,
-		"currency": GetValue(market, key),
+		"currency": market[key],
 		"rate":     this.ParseNumber(rate),
 		"cost":     this.ParseNumber(cost),
 	}
@@ -3216,7 +3221,7 @@ func (this *BaseExchange) AddKeyInArrayItems(obj any, keyName string) any {
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var item any = GetValue(obj, key)
+		var item any = objDict[key]
 		if item == nil {
 			continue
 		}
@@ -3720,19 +3725,39 @@ func (this *BaseExchange) ConvertOHLCVToTradingView(ohlcvs [][]any, optionalArgs
 		resultTimestamp = append(resultTimestamp, ts)
 		result[timestamp] = resultTimestamp
 		var resultOpen, _ = result[open].([]any)
-		resultOpen = append(resultOpen, GetValue(ohlcvs[i], 1))
+		if len(ohlcvs[i]) > 1 {
+			resultOpen = append(resultOpen, ohlcvs[i][1])
+		} else {
+			resultOpen = append(resultOpen, nil)
+		}
 		result[open] = resultOpen
 		var resultHigh, _ = result[high].([]any)
-		resultHigh = append(resultHigh, GetValue(ohlcvs[i], 2))
+		if len(ohlcvs[i]) > 2 {
+			resultHigh = append(resultHigh, ohlcvs[i][2])
+		} else {
+			resultHigh = append(resultHigh, nil)
+		}
 		result[high] = resultHigh
 		var resultLow, _ = result[low].([]any)
-		resultLow = append(resultLow, GetValue(ohlcvs[i], 3))
+		if len(ohlcvs[i]) > 3 {
+			resultLow = append(resultLow, ohlcvs[i][3])
+		} else {
+			resultLow = append(resultLow, nil)
+		}
 		result[low] = resultLow
 		var resultClose, _ = result[close].([]any)
-		resultClose = append(resultClose, GetValue(ohlcvs[i], 4))
+		if len(ohlcvs[i]) > 4 {
+			resultClose = append(resultClose, ohlcvs[i][4])
+		} else {
+			resultClose = append(resultClose, nil)
+		}
 		result[close] = resultClose
 		var resultVolume, _ = result[volume].([]any)
-		resultVolume = append(resultVolume, GetValue(ohlcvs[i], 5))
+		if len(ohlcvs[i]) > 5 {
+			resultVolume = append(resultVolume, ohlcvs[i][5])
+		} else {
+			resultVolume = append(resultVolume, nil)
+		}
 		result[volume] = resultVolume
 	}
 	return result
@@ -3919,7 +3944,7 @@ func (this *BaseExchange) FilterByKey(objects []any, key any, optionalArgs ...an
 	for i := 0; i < len(objects); i++ {
 		var objectValue *string = this.SafeString(objects[i], key)
 		if (value == nil) || (objectValue == value || (objectValue != nil && value != nil && *objectValue == *value)) {
-			result = append(result, GetValue(objects, i))
+			result = append(result, objects[i])
 		}
 	}
 	return result
@@ -4218,7 +4243,7 @@ func (this *BaseExchange) ParseLeverageTiers(response any, optionalArgs ...any) 
 			var contract *bool = this.SafeBool(market, "contract", false)
 			if (contract != nil && *contract) && (noSymbols || ((symbolsNormalized != nil) && this.InArray(symbol, symbolsNormalized))) {
 				if symbol != nil {
-					tiers[*symbol] = this.DerivedExchange.ParseMarketLeverageTiers(item, market)
+					tiers[*symbol] = this.DerivedExchange.(IParseMarketLeverageTiers).ParseMarketLeverageTiers(item, market)
 				}
 			}
 		}
@@ -4241,7 +4266,7 @@ func (this *BaseExchange) ParseLeverageTiers(response any, optionalArgs ...any) 
 			var contract *bool = this.SafeBool(market, "contract", false)
 			if (contract != nil && *contract) && (noSymbols || ((symbolsNormalized != nil) && this.InArray(symbol, symbolsNormalized))) {
 				if symbol != nil {
-					tiers[*symbol] = this.DerivedExchange.ParseMarketLeverageTiers(item, market)
+					tiers[*symbol] = this.DerivedExchange.(IParseMarketLeverageTiers).ParseMarketLeverageTiers(item, market)
 				}
 			}
 		}
@@ -4923,11 +4948,12 @@ func (this *BaseExchange) HandleParamBool2(params map[string]any, paramName1 any
 func (this *BaseExchange) ResolvePath(path any, params any) any {
 	return []any{this.ImplodeParams(path, params), this.Omit(params, this.ExtractParams(path))}
 }
-func (this *BaseExchange) GetListFromObjectValues(objects any, key any) []any {
+func (this *BaseExchange) GetListFromObjectValues(objects any, key string) []any {
 	var newArray []any = this.ToArray(objects)
 	var results []any = []any{}
 	for i := 0; i < len(newArray); i++ {
-		results = append(results, GetValue(newArray[i], key))
+		var item, _ = newArray[i].(map[string]any)
+		results = append(results, item[key])
 	}
 	return results
 }
@@ -4966,7 +4992,7 @@ func (this *BaseExchange) GetSymbolsForMarketType(optionalArgs ...any) any {
 	filteredMarkets = this.FilterByArray(filteredMarkets, "active", activeStatuses, false)
 	return this.GetListFromObjectValues(filteredMarkets, "symbol")
 }
-func (this *BaseExchange) FilterByArray(objects any, key any, optionalArgs ...any) any {
+func (this *BaseExchange) FilterByArray(objects any, key string, optionalArgs ...any) any {
 	values := GetArg(optionalArgs, 0, nil)
 	_ = values
 	var indexed bool = GetArgBool(optionalArgs, 1, true)
@@ -4983,7 +5009,8 @@ func (this *BaseExchange) FilterByArray(objects any, key any, optionalArgs ...an
 	}
 	var results []any = []any{}
 	for i := 0; i < len(objectsValue); i++ {
-		if this.InArray(GetValue(objectsValue[i], key), values) {
+		var item, _ = objectsValue[i].(map[string]any)
+		if this.InArray(item[key], values) {
 			results = append(results, objectsValue[i])
 		}
 	}
@@ -4993,7 +5020,7 @@ func (this *BaseExchange) FilterByArray(objects any, key any, optionalArgs ...an
 	}
 	return results
 }
-func (this *BaseExchange) FilterOutByArray(objects any, key any, optionalArgs ...any) any {
+func (this *BaseExchange) FilterOutByArray(objects any, key string, optionalArgs ...any) any {
 	values := GetArg(optionalArgs, 0, nil)
 	_ = values
 	var indexed bool = GetArgBool(optionalArgs, 1, true)
@@ -5010,7 +5037,8 @@ func (this *BaseExchange) FilterOutByArray(objects any, key any, optionalArgs ..
 	}
 	var results []any = []any{}
 	for i := 0; i < len(objectsValue); i++ {
-		if !this.InArray(GetValue(objectsValue[i], key), values) {
+		var item, _ = objectsValue[i].(map[string]any)
+		if !this.InArray(item[key], values) {
 			results = append(results, objectsValue[i])
 		}
 	}
@@ -5537,36 +5565,6 @@ func (this *BaseExchange) MarketOrNull(optionalArgs ...any) map[string]any {
 	}
 	return this.DerivedExchange.Market(symbol)
 }
-func (this *BaseExchange) CheckRequiredCredentials(optionalArgs ...any) bool {
-	/**
-	 * @ignore
-	 * @method
-	 * @param {boolean} error throw an error that a credential is required if true
-	 * @returns {boolean} true if all required credentials have been set, otherwise false or an error is thrown is param error=true
-	 */
-	var error bool = GetArgBool(optionalArgs, 0, true)
-	_ = error
-	var keys []string = nil
-	if this.RequiredCredentials != nil {
-		keys = make([]string, 0, len(this.RequiredCredentials))
-		for objectKey := range this.RequiredCredentials {
-			keys = append(keys, objectKey)
-		}
-	}
-	for i := 0; i < len(keys); i++ {
-		var key string = keys[i]
-		var credentialValue any = GetValue(this, key)
-		var credentialMissing bool = (credentialValue == nil) || (credentialValue == false) || (credentialValue == "")
-		if (this.RequiredCredentials[key] == true) && credentialMissing {
-			if error == true {
-				panic(AuthenticationError(this.Id + " requires \"" + key + "\" credential"))
-			} else {
-				return false
-			}
-		}
-	}
-	return true
-}
 func (this *BaseExchange) Oath() any {
 	if this.Twofa != "" {
 		return Totp(this.Twofa)
@@ -5916,13 +5914,13 @@ func (this *BaseExchange) ThrowExactlyMatchedException(exact map[string]any, str
 		ThrowDynamicException(exact[*string], message)
 	}
 }
-func (this *BaseExchange) ThrowBroadlyMatchedException(broad any, string *string, message any) {
-	var broadKey any = this.FindBroadlyMatchedKey(broad, string)
+func (this *BaseExchange) ThrowBroadlyMatchedException(broad map[string]any, string *string, message any) {
+	broadKey := this.FindBroadlyMatchedKey(broad, string)
 	if broadKey != nil {
-		ThrowDynamicException(GetValue(broad, broadKey), message)
+		ThrowDynamicException(broad[*broadKey], message)
 	}
 }
-func (this *BaseExchange) FindBroadlyMatchedKey(broad any, errorString *string) any {
+func (this *BaseExchange) FindBroadlyMatchedKey(broad map[string]any, errorString *string) *string {
 	// a helper for matching error strings exactly vs broadly
 	var broadDict map[string]any = this.Extend(map[string]any{}, broad)
 	var keys []string = nil
@@ -5936,7 +5934,7 @@ func (this *BaseExchange) FindBroadlyMatchedKey(broad any, errorString *string) 
 		var key string = keys[i]
 		if errorString != nil {
 			if errorString != nil && strings.Index(*errorString, key) >= 0 {
-				return key
+				return &key
 			}
 		}
 	}
@@ -7978,7 +7976,7 @@ func (this *BaseExchange) fetchTransactionsBody(ch chan AsyncResult[[]Transactio
 		panic(NotSupported(this.Id + " fetchTransactions () is not supported yet"))
 	}
 }
-func (this *BaseExchange) FilterByArrayPositions(objects any, key any, optionalArgs ...any) []any {
+func (this *BaseExchange) FilterByArrayPositions(objects any, key string, optionalArgs ...any) []any {
 	/**
 	 * @ignore
 	 * @method
@@ -7988,7 +7986,7 @@ func (this *BaseExchange) FilterByArrayPositions(objects any, key any, optionalA
 	_ = values
 	return this.ToArray(this.FilterByArray(objects, key, values, false))
 }
-func (this *BaseExchange) FilterByArrayTickers(objects any, key any, optionalArgs ...any) map[string]any {
+func (this *BaseExchange) FilterByArrayTickers(objects any, key string, optionalArgs ...any) map[string]any {
 	/**
 	 * @ignore
 	 * @method
@@ -7998,7 +7996,7 @@ func (this *BaseExchange) FilterByArrayTickers(objects any, key any, optionalArg
 	_ = values
 	return this.IndexBy(this.FilterByArray(objects, key, values, false), key)
 }
-func (this *BaseExchange) FilterByArrayADLRanks(objects any, key any, optionalArgs ...any) []any {
+func (this *BaseExchange) FilterByArrayADLRanks(objects any, key string, optionalArgs ...any) []any {
 	/**
 	 * @ignore
 	 * @method
@@ -8626,7 +8624,7 @@ func (this *BaseExchange) RemoveRepeatedElementsFromArray(input []any, optionalA
 	var uniqueDic map[string]any = map[string]any{}
 	var uniqueResult []any = []any{}
 	for i := 0; i < len(input); i++ {
-		var entry any = GetValue(input, i)
+		var entry any = input[i]
 		var uniqValue *string = this.SafeString(entry, "id")
 		if fallbackToTimestamp == true {
 			uniqValue = this.SafeStringN(entry, []any{"id", "timestamp", 0})

@@ -395,7 +395,8 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 			}
 			var candleTimestamp int64 = this.ParseToInt(float64(*timestamp)/float64(duration)) * duration
 			var parsed []any = []any{candleTimestamp, this.SafeFloat(ohlcv, 3), this.SafeFloat(ohlcv, 1), this.SafeFloat(ohlcv, 2), this.SafeFloat(ohlcv, 4), this.SafeFloat(ohlcv, 5)}
-			var stored any = this.Ohlcvs[*symbol][timeframe]
+			var stored ccxt.WsArrayCache
+			stored, _ = this.Ohlcvs[*symbol][timeframe].(ccxt.WsArrayCache)
 			if stored == nil {
 				var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 				stored = ccxt.NewArrayCacheByTimestamp(limit)
@@ -403,7 +404,7 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 					this.Ohlcvs[*symbol][timeframe] = stored
 				}
 			}
-			var length int = ccxt.GetArrayLength(stored)
+			var length int = len(stored.ToArray())
 			var previous any = this.SafeValue(stored, length-1)
 			var previousTimestamp *int64 = this.SafeInteger(previous, 0)
 			if (length > 0) && (previousTimestamp != nil) && (*previousTimestamp == candleTimestamp) {
@@ -425,7 +426,7 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 						low = previousLow
 					}
 				}
-				stored.(ccxt.Appender).Append([]any{candleTimestamp, this.SafeFloat(previous, 1), high, low, this.SafeFloat(ohlcv, 4), this.Sum(this.SafeFloat(ohlcv, 5), this.SafeFloat(previous, 5))})
+				stored.Append([]any{candleTimestamp, this.SafeFloat(previous, 1), high, low, this.SafeFloat(ohlcv, 4), this.Sum(this.SafeFloat(ohlcv, 5), this.SafeFloat(previous, 5))})
 				if marketId != nil {
 					marketUpdates[timeframe] = true
 				}
@@ -435,7 +436,7 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 						continue
 					}
 				}
-				stored.(ccxt.Appender).Append(parsed)
+				stored.Append(parsed)
 				if marketId != nil {
 					marketUpdates[timeframe] = true
 				}

@@ -6348,7 +6348,7 @@ func (this *Xt) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optio
 	ch <- AsyncResult[LeverageTiers]{Value: LeverageTiersFromMap(this.ParseLeverageTiers(data, symbolsNormalized, "symbol"))}
 	return nil
 }
-func (this *Xt) ParseLeverageTiers(response any, optionalArgs ...any) map[string]any {
+func (this *Xt) ParseLeverageTiers(response []any, optionalArgs ...any) map[string]any {
 	//
 	//     {
 	//         "symbol": "rad_usdt",
@@ -6371,8 +6371,8 @@ func (this *Xt) ParseLeverageTiers(response any, optionalArgs ...any) map[string
 	var marketIdKey *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = marketIdKey
 	var result map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(response); i++ {
-		var entry map[string]any = SafeMapTyped(response, i)
+	for i := 0; i < len(response); i++ {
+		var entry, _ = response[i].(map[string]any)
 		var marketId *string = this.SafeString(entry, "symbol")
 		var market map[string]any = this.SafeMarket(marketId, nil, "_", "contract")
 		var symbol *string = this.SafeSymbol(marketId, market)
@@ -7990,7 +7990,7 @@ func (this *Xt) HandleErrors(code int64, reason string, url string, method strin
 		var spotMessage *string = this.SafeString(response, "msgInfo")
 		var message *string = this.SafeString(error, "msg", spotMessage)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

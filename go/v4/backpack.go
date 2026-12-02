@@ -881,14 +881,18 @@ func (this *Backpack) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		panic(responseRecv.Err)
 	}
 	var response []any = responseRecv.Value
-	var securities any = []any{}
+	var securities []any = []any{}
 	if includeRfq {
 
 		r1 := <-this.FetchSecuritiesAsync()
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		securities = r1.Value
+		if r1.Value == nil {
+			securities = nil
+		} else {
+			securities = r1.Value
+		}
 	}
 	var securityById map[string]any = this.IndexBy(securities, "asset")
 	var markets []any = []any{}
@@ -931,8 +935,8 @@ func (this *Backpack) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		}
 	}
 	if includeRfq {
-		for i := 0; i < GetArrayLength(securities); i++ {
-			var security any = GetValue(securities, i)
+		for i := 0; i < len(securities); i++ {
+			var security any = securities[i]
 			var assetId *string = this.SafeString(security, "asset")
 			if assetId == nil {
 				continue
@@ -1257,25 +1261,25 @@ func (this *Backpack) HandleStockParams(methodName string, params any, optionalA
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} security metadata, not account holdings or proof of equity ownership
  */
-func (this *Backpack) FetchSecuritiesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Backpack) FetchSecuritiesAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
+	ch := make(chan AsyncResult[[]any], 1)
 	go this.fetchSecuritiesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Backpack) fetchSecuritiesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Backpack) fetchSecuritiesBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.PublicGetApiV1Securities(params)
-	if r.Err != nil {
-		panic(r.Err)
+	responseRecv := <-this.PublicGetApiV1Securities(params)
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r.Raw
+	var response []any = responseRecv.Value
 	this.Options["securities"] = response
 
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[[]any]{Value: response}
 	return nil
 }
 
@@ -2891,7 +2895,11 @@ func (this *Backpack) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			securities = r2.Value
+			if r2.Value == nil {
+				securities = nil
+			} else {
+				securities = r2.Value
+			}
 		}
 		var securityIds map[string]any = this.IndexBy(securities, "asset")
 		var balances map[string]any = map[string]any{}
@@ -4655,9 +4663,9 @@ func (this *Backpack) Sign(path string, optionalArgs ...any) map[string]any {
 		var instruction string = *this.SafeString(optionPathInstructions, method, "")
 		var payload string = ""
 		if (path == "api/v1/orders") && (method == "POST") {
-			var batchParams any
-			if _, isArr := sortedParams.([]any); isArr {
-				batchParams = sortedParams
+			var batchParams []any
+			if sortedParamsList, isArr := sortedParams.([]any); isArr {
+				batchParams = sortedParamsList
 			} else {
 				batchParams = []any{}
 			}
@@ -4709,11 +4717,14 @@ func (this *Backpack) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": headersResolved,
 	}
 }
-func (this *Backpack) GenerateBatchPayload(params any, ts string, recvWindow string, instruction string) string {
+func (this *Backpack) GenerateBatchPayload(params []any, ts string, recvWindow string, instruction string) string {
 	var payload string = ""
-	var paramsLength int = GetArrayLength(params)
+	var paramsLength int = len(params)
 	for i := 0; i < paramsLength; i++ {
-		var order map[string]any = this.SafeDictMap(params, i, map[string]any{})
+		var order, _ = params[i].(map[string]any)
+		if order == nil {
+			order = map[string]any{}
+		}
 		var sortedOrder map[string]any = this.Keysort(order)
 		var orderQuery string = this.Urlencode(sortedOrder)
 		payload += "instruction=" + instruction + "&" + orderQuery + "&"
@@ -4737,7 +4748,7 @@ func (this *Backpack) HandleErrors(code int64, reason string, url string, method
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

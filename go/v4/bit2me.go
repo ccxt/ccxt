@@ -2562,8 +2562,8 @@ func (this *Bit2me) HandleErrors(httpCode int64, reason string, url string, meth
 		var message *string = this.SafeStringN(response, []any{"message", "description", "error"})
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, payloadCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		panic(ExchangeError(feedback))
 	}

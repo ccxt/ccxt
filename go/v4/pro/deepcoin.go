@@ -1846,7 +1846,7 @@ func (this *Deepcoin) HandleErrorMessage(client ccxt.ClientInterface, message ma
 			}()
 			// try block:
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, messageText, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageText, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, messageText, feedback)
 			panic(ccxt.ExchangeError(feedback))
 
 		}(this)

@@ -5306,7 +5306,7 @@ func (this *Hitbtc) HandleErrors(code int64, reason string, url string, method s
 		var feedback string = this.Id + " " + body
 		var message *string = this.SafeString2(error, "message", "description")
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

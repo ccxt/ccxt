@@ -1389,7 +1389,7 @@ func (this *Apex) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 				var feedback string = this.Id + " " + this.Json(message)
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
 				var msg *string = this.SafeString2(message, "retMsg", "ret_msg")
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], msg, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, msg, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}
 			var success *bool = this.SafeBool(message, "success")

@@ -5610,7 +5610,7 @@ func (this *Hashkey) HandleErrors(code int64, reason string, url string, method 
 	}
 	if (code != 200) || errorInArray {
 		var feedback string = this.Id + " " + body
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], responseCodeString, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, responseCodeString, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, responseCodeString, feedback)
 		panic(ExchangeError(feedback))
 	}

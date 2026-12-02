@@ -149,12 +149,12 @@ func (this *Backpack) WsVenueMarketId(methodName string, market map[string]any, 
  * @param {boolean} [unwatch] whether to unsubscribe
  * @returns {object} unified tickers
  */
-func (this *Backpack) SubscribeWsTickersAsync(methodName string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
-	ch := make(chan ccxt.AsyncResult[any], 1)
+func (this *Backpack) SubscribeWsTickersAsync(methodName string, optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]ccxt.Ticker] {
+	ch := make(chan ccxt.AsyncResult[map[string]ccxt.Ticker], 1)
 	go this.subscribeWsTickersBody(ch, methodName, optionalArgs...)
 	return ch
 }
-func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[any], methodName string, optionalArgs ...any) any {
+func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], methodName string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -315,11 +315,11 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[any], meth
 	}
 	if bidAsk == true {
 
-		ch <- ccxt.AsyncResult[any]{Value: ccxt.TickerMapToMap(this.FilterTickersBySymbol(this.Bidsasks, symbolsResolved))}
+		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbolsResolved)}
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[any]{Value: ccxt.TickerMapToMap(this.FilterTickersBySymbol(this.Tickers, symbolsResolved))}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsResolved)}
 	return nil
 }
 func (this *Backpack) WatchPublicAsync(topics any, messageHashes []string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -490,9 +490,9 @@ func (this *Backpack) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	tickers := r.Value
+	var tickers map[string]ccxt.Ticker = r.Value
 
-	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(ccxt.GetValue(tickers, this.Symbol(&symbol)))}
+	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: tickers[this.Symbol(&symbol)]}
 	return nil
 }
 
@@ -558,7 +558,7 @@ func (this *Backpack) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(r.Value)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: r.Value}
 	return nil
 }
 
@@ -787,7 +787,7 @@ func (this *Backpack) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(r.Value)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: r.Value}
 	return nil
 }
 

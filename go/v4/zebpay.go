@@ -2887,7 +2887,7 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) map[string]any {
 }
 func (this *Zebpay) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, body)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, body)
 		return nil
 	}
 	//
@@ -2900,7 +2900,7 @@ func (this *Zebpay) HandleErrors(code int64, reason string, url string, method s
 	var errorCode *string = this.SafeString2(response, "code", "statusCode")
 	var message *string = this.SafeString2(response, "msg", "statusDescription", "")
 	var feedback string = this.Id + " " + *message
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	return nil

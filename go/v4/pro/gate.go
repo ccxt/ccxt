@@ -378,7 +378,7 @@ func (this *Gate) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 			panic(r.Err)
 		}
 	}
-	var market any = nil
+	var market map[string]any = nil
 	if symbol == nil {
 		market = nil
 	} else {
@@ -506,7 +506,7 @@ func (this *Gate) fetchOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id stri
 			panic(r.Err)
 		}
 	}
-	var market any = nil
+	var market map[string]any = nil
 	if symbol == nil {
 		market = nil
 	} else {
@@ -651,7 +651,7 @@ func (this *Gate) fetchOrdersByStatusWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 			panic(r.Err)
 		}
 	}
-	var market any = nil
+	var market map[string]any = nil
 	var symbolResolved *string = nil
 	if symbol != nil {
 		market = this.Market(symbol)
@@ -2970,7 +2970,7 @@ func (this *Gate) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 				this.ThrowExactlyMatchedException(this.ExceptionsWsExact, code, this.Json(message))
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, this.Json(errs))
 				var errorMessage *string = this.SafeString(error, "message", this.SafeString(errs, "message"))
-				this.ThrowBroadlyMatchedException(this.ExceptionsWs["broad"], errorMessage, this.Json(message))
+				this.ThrowBroadlyMatchedException(this.ExceptionsWsBroad, errorMessage, this.Json(message))
 				panic(ccxt.ExchangeError(this.Json(message)))
 
 			}(this)
@@ -3212,7 +3212,7 @@ func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]
 		}
 	}
 }
-func (this *Gate) GetUrlByMarket(market any) string {
+func (this *Gate) GetUrlByMarket(market map[string]any) string {
 	if *this.SafeBool(market, "contract", false) {
 		var settleKey string
 		if *this.SafeBool(market, "linear", false) {
@@ -3220,13 +3220,13 @@ func (this *Gate) GetUrlByMarket(market any) string {
 		} else {
 			settleKey = "btc"
 		}
-		var contractUrl string = *this.SafeString(this.SafeDict(this.Urls["api"], ccxt.GetValue(market, "type")), settleKey, "")
+		var contractUrl string = *this.SafeString(this.SafeDict(this.Urls["api"], market["type"]), settleKey, "")
 		return contractUrl
 	}
-	var spotUrl string = *this.SafeString(this.Urls["api"], ccxt.GetValue(market, "type"), "")
+	var spotUrl string = *this.SafeString(this.Urls["api"], market["type"], "")
 	return spotUrl
 }
-func (this *Gate) GetTypeByMarket(market any) string {
+func (this *Gate) GetTypeByMarket(market map[string]any) string {
 	if *this.SafeBool(market, "spot", false) {
 		return "spot"
 	} else if *this.SafeBool(market, "option", false) {

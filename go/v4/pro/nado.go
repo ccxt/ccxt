@@ -2076,17 +2076,17 @@ func (this *Nado) CreatePublicSubscriptionRequest(method string, streamType *str
 		"id":     id,
 	}
 }
-func (this *Nado) WatchPublicMultipleAsync(streamType *string, markets any, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Nado) WatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchPublicMultipleBody(ch, streamType, markets, messageHashes, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamType *string, markets any, messageHashes []any, optionalArgs ...any) any {
+func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamType *string, markets []any, messageHashes []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	subscriptionParams := ccxt.GetArg(optionalArgs, 1, nil)
+	var subscriptionParams []any = ccxt.GetArgAnySlice(optionalArgs, 1, nil)
 	_ = subscriptionParams
 	var url *string = this.SafeString(this.UrlsApi["ws"], "subscriptions")
 	var client ccxt.ClientInterface = this.Client(url)
@@ -2094,13 +2094,13 @@ func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamT
 		var messageHash string = *this.SafeString(messageHashes, i, "")
 		var clientSubscription bool = client.SubscriptionSafe(messageHash) != nil
 		if !clientSubscription {
-			var market any = ccxt.GetValue(markets, i)
+			var market any = markets[i]
 			var id int64 = this.RequestId()
 			var requestParams any
 			if subscriptionParams == nil {
 				requestParams = params
 			} else {
-				requestParams = ccxt.GetValue(subscriptionParams, i)
+				requestParams = subscriptionParams[i]
 			}
 			var request map[string]any = this.CreatePublicSubscriptionRequest("subscribe", streamType, market, id, requestParams)
 			var subscribeHash string = "subscribe:" + this.Json(request["stream"])
@@ -2168,17 +2168,17 @@ func (this *Nado) unWatchPublicBody(ch chan ccxt.AsyncResult[bool], streamType s
 	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
-func (this *Nado) UnWatchPublicMultipleAsync(streamType *string, markets any, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+func (this *Nado) UnWatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unWatchPublicMultipleBody(ch, streamType, markets, messageHashes, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], streamType *string, markets any, messageHashes []any, optionalArgs ...any) any {
+func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], streamType *string, markets []any, messageHashes []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	subscriptionParams := ccxt.GetArg(optionalArgs, 1, nil)
+	var subscriptionParams []any = ccxt.GetArgAnySlice(optionalArgs, 1, nil)
 	_ = subscriptionParams
 	var url *string = this.SafeString(this.UrlsApi["ws"], "subscriptions")
 	var client ccxt.ClientInterface = this.Client(url)
@@ -2190,9 +2190,9 @@ func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], stre
 		if subscriptionParams == nil {
 			requestParams = params
 		} else {
-			requestParams = ccxt.GetValue(subscriptionParams, i)
+			requestParams = subscriptionParams[i]
 		}
-		var request map[string]any = this.CreatePublicSubscriptionRequest("unsubscribe", streamType, ccxt.GetValue(markets, i), id, requestParams)
+		var request map[string]any = this.CreatePublicSubscriptionRequest("unsubscribe", streamType, markets[i], id, requestParams)
 		var subscription map[string]any = map[string]any{
 			"id":          id,
 			"messageHash": messageHash,

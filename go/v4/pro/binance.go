@@ -368,12 +368,12 @@ func (this *Binance) GetStockUnifiedSymbol(stockSymbol *string, optionalArgs ...
  * @param {object} params extra parameters specific to the exchange API endpoint
  * @returns {object} the raw stream subscription response
  */
-func (this *Binance) WatchStockMarketStreamAsync(streams []string, messageHashes any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Binance) WatchStockMarketStreamAsync(streams []string, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchStockMarketStreamBody(ch, streams, messageHashes, optionalArgs...)
 	return ch
 }
-func (this *Binance) watchStockMarketStreamBody(ch chan ccxt.AsyncResult[any], streams []string, messageHashes any, optionalArgs ...any) any {
+func (this *Binance) watchStockMarketStreamBody(ch chan ccxt.AsyncResult[any], streams []string, messageHashes []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})

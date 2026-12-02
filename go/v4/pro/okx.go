@@ -3761,7 +3761,7 @@ func (this *Okx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 				}
 				var messageString *string = this.SafeString(message, "msg")
 				if messageString != nil {
-					this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)
+					this.ThrowBroadlyMatchedException(this.ExceptionsBroad, messageString, feedback)
 				} else {
 					var data, _ = message["data"].([]any)
 					for i := 0; i < len(data); i++ {
@@ -3772,7 +3772,7 @@ func (this *Okx) HandleErrorMessage(client ccxt.ClientInterface, message map[str
 						}
 						messageString = this.SafeString(d, "sMsg")
 						if messageString != nil {
-							this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)
+							this.ThrowBroadlyMatchedException(this.ExceptionsBroad, messageString, feedback)
 						}
 					}
 				}

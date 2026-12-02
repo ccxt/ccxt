@@ -3830,10 +3830,16 @@ func (this *Bitget) fetchDefaultMarketsBody(ch chan AsyncResult[[]MarketInterfac
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
 	var defaultMarkets []any = []any{"spot", "swap"}
 	if fetchMarketsOptions != nil {
-		types = this.SafeListSlice(fetchMarketsOptions, "types", defaultMarkets)
+		types, _ = fetchMarketsOptions["types"].([]any)
+		if types == nil {
+			types = defaultMarkets
+		}
 	} else {
 		// for backward-compatibility
-		types = this.SafeListSlice(this.Options, "fetchMarkets", defaultMarkets)
+		types, _ = this.Options["fetchMarkets"].([]any)
+		if types == nil {
+			types = defaultMarkets
+		}
 	}
 	var promises []<-chan EndpointResult[map[string]any]
 	var fetchMargins bool = false
@@ -4902,7 +4908,7 @@ func (this *Bitget) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageT
 	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(this.ParseMarketLeverageTiers(result, market))}
 	return nil
 }
-func (this *Bitget) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
+func (this *Bitget) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []any {
 	//
 	// swap and future
 	//
@@ -4953,8 +4959,11 @@ func (this *Bitget) ParseMarketLeverageTiers(info any, optionalArgs ...any) []an
 	_ = market
 	var tiers []any = []any{}
 	var minNotional any = 0
-	for i := 0; i < GetArrayLength(info); i++ {
-		var item map[string]any = this.SafeDictMap(info, i, map[string]any{})
+	for i := 0; i < len(info); i++ {
+		var item, _ = info[i].(map[string]any)
+		if item == nil {
+			item = map[string]any{}
+		}
 		var minimumNotional *float64 = this.SafeNumber2(item, "startUnit", "minTierValue")
 		if minimumNotional != nil {
 			minNotional = minimumNotional
@@ -16830,7 +16839,7 @@ func (this *Bitget) HandleErrors(code int64, reason string, url string, method s
 	var nonEmptyMessage bool = ((message != nil) && (message == nil || *message != "") && (message == nil || *message != "success"))
 	if nonEmptyMessage {
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 	}
 	var errorCode *string = this.SafeString2(response, "code", "err_code")
 	var nonZeroErrorCode bool = (errorCode != nil) && (errorCode == nil || *errorCode != "00000")

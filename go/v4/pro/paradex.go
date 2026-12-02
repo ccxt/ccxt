@@ -194,12 +194,12 @@ func (this *Paradex) sendRequestBody(ch chan ccxt.AsyncResult[any], url string, 
  * @param {object} [params] extra parameters merged into each subscribe request
  * @returns {object} the first update
  */
-func (this *Paradex) SubscribeChannelsAsync(url string, messageHashes any, channels []string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Paradex) SubscribeChannelsAsync(url string, messageHashes []any, channels []string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.subscribeChannelsBody(ch, url, messageHashes, channels, optionalArgs...)
 	return ch
 }
-func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url string, messageHashes any, channels []string, optionalArgs ...any) any {
+func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url string, messageHashes []any, channels []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// messageHashes[i] is the hash the updates of channels[i] resolve. The channels still to subscribe are
@@ -214,7 +214,7 @@ func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url st
 	}
 	var channelsLength int = len(channels)
 	for attempt := 0; attempt < channelsLength; attempt++ {
-		var pending []any = this.UnsubscribedChannels(url, channels)
+		var pending []int = this.UnsubscribedChannels(url, channels)
 		var pendingLength int = len(pending)
 		if pendingLength < 2 {
 			break
@@ -228,7 +228,7 @@ func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url st
 		}
 	}
 	// the last one goes with the watch, so that an update sent right after it is not missed
-	var missing []any = this.UnsubscribedChannels(url, channels)
+	var missing []int = this.UnsubscribedChannels(url, channels)
 	var missingLength int = len(missing)
 	if missingLength == 0 {
 
@@ -239,15 +239,15 @@ func (this *Paradex) subscribeChannelsBody(ch chan ccxt.AsyncResult[any], url st
 		ch <- ccxt.AsyncResult[any]{Value: r2.Value}
 		return nil
 	}
-	var index any = missing[0]
-	var request map[string]any = this.SubscribeRequest(ccxt.GetValue(channels, index))
+	var index int = missing[0]
+	var request map[string]any = this.SubscribeRequest(channels[index])
 	// a failed subscribe rejects the watchers of its own channel only
 	var subscription map[string]any = map[string]any{
 		"id":            request["id"],
-		"messageHashes": []any{ccxt.GetValue(messageHashes, index)},
+		"messageHashes": []any{messageHashes[index]},
 	}
 
-	r3 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, params), []any{ccxt.GetValue(channels, index)}, subscription)
+	r3 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, params), []any{channels[index]}, subscription)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
@@ -273,9 +273,9 @@ func (this *Paradex) FirstUnsubscribedChannel(url string, channels []string) str
 	}
 	return ""
 }
-func (this *Paradex) UnsubscribedChannels(url string, channels []string) []any {
+func (this *Paradex) UnsubscribedChannels(url string, channels []string) []int {
 	var client ccxt.ClientInterface = this.Client(url)
-	var result []any = []any{}
+	var result []int = []int{}
 	for i := 0; i < len(channels); i++ {
 		if !(client.SubscriptionHas(channels[i])) {
 			result = append(result, i)
@@ -337,12 +337,12 @@ func (this *Paradex) sendUnsubscribeBody(ch chan ccxt.AsyncResult[any], url stri
  * @param {object} [params] extra parameters merged into each unsubscribe request
  * @returns {boolean} true once every channel is unsubscribed
  */
-func (this *Paradex) UnsubscribeChannelsAsync(url string, topic string, channels []string, subMessageHashes any, symbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Paradex) UnsubscribeChannelsAsync(url string, topic string, channels []string, subMessageHashes []any, symbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.unsubscribeChannelsBody(ch, url, topic, channels, subMessageHashes, symbols, optionalArgs...)
 	return ch
 }
-func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url string, topic string, channels []string, subMessageHashes any, symbols any, optionalArgs ...any) any {
+func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url string, topic string, channels []string, subMessageHashes []any, symbols any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// catch block:
@@ -400,12 +400,12 @@ func (this *Paradex) unsubscribeChannelsBody(ch chan ccxt.AsyncResult[any], url 
  * @param {object} [params] extra parameters merged into each unsubscribe request
  * @returns {int} the number of channels refused
  */
-func (this *Paradex) UnsubscribeChannelsFromAsync(url string, topic string, channels []string, subMessageHashes any, symbols any, start int, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Paradex) UnsubscribeChannelsFromAsync(url string, topic string, channels []string, subMessageHashes []any, symbols any, start int, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.unsubscribeChannelsFromBody(ch, url, topic, channels, subMessageHashes, symbols, start, optionalArgs...)
 	return ch
 }
-func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], url string, topic string, channels []string, subMessageHashes any, symbols any, start int, optionalArgs ...any) any {
+func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], url string, topic string, channels []string, subMessageHashes []any, symbols any, start int, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -460,18 +460,18 @@ func (this *Paradex) unsubscribeChannelsFromBody(ch chan ccxt.AsyncResult[any], 
  * @param {object} [params] extra parameters merged into the unsubscribe request
  * @returns {boolean} true once unsubscribed
  */
-func (this *Paradex) UnsubscribeChannelAtAsync(url string, topic string, channel string, subMessageHashes any, symbols any, index any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Paradex) UnsubscribeChannelAtAsync(url string, topic string, channel string, subMessageHashes []any, symbols any, index int, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.unsubscribeChannelAtBody(ch, url, topic, channel, subMessageHashes, symbols, index, optionalArgs...)
 	return ch
 }
-func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url string, topic string, channel string, subMessageHashes any, symbols any, index any, optionalArgs ...any) any {
+func (this *Paradex) unsubscribeChannelAtBody(ch chan ccxt.AsyncResult[any], url string, topic string, channel string, subMessageHashes []any, symbols any, index int, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var symbol *string = this.SafeString(symbols, index)
-	var hashes []any = []any{ccxt.GetValue(subMessageHashes, index)}
+	var hashes []any = []any{subMessageHashes[index]}
 	var channelSymbols []any = []any{}
 	if symbol != nil {
 		channelSymbols = append(channelSymbols, *symbol)
@@ -2742,7 +2742,7 @@ func (this *Paradex) HandleBalance(client ccxt.ClientInterface, message map[stri
 		if this.InArray(key, reserved) {
 			continue
 		}
-		this.Balance[key] = ccxt.GetValue(balance, key)
+		this.Balance[key] = balanceCopy[key]
 	}
 	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
 	client.Resolve(this.Balance, "balance")
@@ -3779,7 +3779,7 @@ func (this *Paradex) HandleErrorMessage(client ccxt.ClientInterface, message map
 			}
 			var messageString *string = this.SafeString(error, "message")
 			if messageString != nil {
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, messageString, feedback)
 			}
 			panic(ccxt.ExchangeError(feedback))
 

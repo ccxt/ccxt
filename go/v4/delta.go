@@ -5332,7 +5332,7 @@ func (this *Delta) HandleErrors(code int64, reason string, url string, method st
 	if errorCode != nil {
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorCode, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorCode, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

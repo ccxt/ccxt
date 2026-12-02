@@ -3216,7 +3216,7 @@ func (this *Coinbaseexchange) HandleErrors(code int64, reason string, url string
 				feedback = &feedbackValue
 			}
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 			panic(ExchangeError(feedback))
 		}
 		panic(ExchangeError(this.Id + " " + body))

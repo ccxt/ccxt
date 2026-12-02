@@ -2564,7 +2564,7 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 		var message *string = this.SafeString(response, "msg", "")
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ccxt.ExchangeError(feedback))
 	}
 	return nil

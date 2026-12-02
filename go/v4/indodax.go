@@ -2117,7 +2117,7 @@ func (this *Indodax) HandleErrors(code int64, reason string, url string, method 
 	}
 	var feedback string = this.Id + " " + body
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, feedback)
 	panic(ExchangeError(feedback))
 }
 

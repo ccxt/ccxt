@@ -4493,7 +4493,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		var errorMessage *string = this.SafeString(errorResponse, "message")
 		if errorResponse != nil {
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorTitle, errorMessage)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorTitle, errorMessage)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorTitle, errorMessage)
 			panic(ExchangeError(errorMessage))
 		}
 	}
@@ -7524,14 +7524,14 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 	if errorCode != nil {
 		var errorMessage *string = this.SafeString2(response, "error_description", "error")
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
 	var errorResponse map[string]any = SafeMapTyped(response, "error_response")
 	if errorResponse != nil {
 		var errorMessageInner *string = this.SafeString2(errorResponse, "preview_failure_reason", "preview_failure_reason")
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessageInner, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessageInner, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessageInner, feedback)
 		panic(ExchangeError(feedback))
 	}
 	var errors []any = this.SafeListSlice(response, "errors", []any{})
@@ -7542,7 +7542,7 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 			var errorMessage *string = this.SafeString(errors[0], "message")
 			if errorCode != nil {
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 				panic(ExchangeError(feedback))
 			}
 		}

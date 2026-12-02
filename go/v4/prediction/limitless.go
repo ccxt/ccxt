@@ -1770,16 +1770,31 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 	if responseList, isArr := response.([]any); isArr {
 		responseRows = responseList
 	}
-	var rawHistory any = this.SafeList(response, "data", this.SafeList(response, "prices", responseRows))
-	var history any = rawHistory
-	var rawHistoryLength int = ccxt.GetArrayLength(rawHistory)
+	var rawHistory []any
+	if responseMap, isMap := response.(map[string]any); isMap {
+		rawHistory, _ = responseMap["data"].([]any)
+		if rawHistory == nil {
+			rawHistory, _ = responseMap["prices"].([]any)
+		}
+	}
+	if rawHistory == nil {
+		rawHistory = responseRows
+	}
+	var history []any = rawHistory
+	var rawHistoryLength int = len(rawHistory)
 	if rawHistoryLength > 0 {
-		var first map[string]any = this.SafeDictMap(rawHistory, 0, map[string]any{})
+		var first, _ = rawHistory[0].(map[string]any)
+		if first == nil {
+			first = map[string]any{}
+		}
 		var firstPrices []any = ccxt.SafeListTyped(first, "prices")
 		if firstPrices != nil {
-			var selectedSeries any = first
+			var selectedSeries map[string]any = first
 			for i := 0; i < rawHistoryLength; i++ {
-				var series map[string]any = this.SafeDictMap(rawHistory, i, map[string]any{})
+				var series, _ = rawHistory[i].(map[string]any)
+				if series == nil {
+					series = map[string]any{}
+				}
 				var title *string = this.SafeStringUpper(series, "title", "")
 				if title == nil {
 					panic(ccxt.ExchangeError(this.Id + " fetchOHLCV() missing title"))
@@ -1789,14 +1804,14 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 					break
 				}
 			}
-			history = this.SafeList(selectedSeries, "prices", []any{})
+			history, _ = selectedSeries["prices"].([]any)
 		}
 	}
 	// the endpoint returns raw price points, not candles - bucket them into
 	// timeframe-aligned candles (single points would carry unaligned timestamps)
 	var pseudoTrades []any = []any{}
-	for i := 0; i < ccxt.GetArrayLength(history); i++ {
-		var point map[string]any = ccxt.SafeMapTyped(history, i)
+	for i := 0; i < len(history); i++ {
+		var point, _ = history[i].(map[string]any)
 		var pointPrice *float64 = this.SafeNumber(point, "price")
 		var rawTs *int64 = this.SafeInteger(point, "timestamp")
 		var pointTs *int64 = rawTs
@@ -4171,7 +4186,7 @@ func (this *Limitless) HandleErrors(code int64, reason string, url string, metho
 	if message != nil {
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 	}
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 	// a 400 is a client-side bad request (bad params, or a business rule like "market not
 	// resolved"), not a transport outage — throw ccxt.BadRequest with the exchange message instead
 	// of letting the base map the bare 400 to a retryable network-unavailable error

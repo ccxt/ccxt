@@ -2887,7 +2887,7 @@ func (this *Gemini) HandleErrors(code int64, reason string, url string, method s
 	if response == nil {
 		if true {
 			var feedback string = this.Id + " " + body
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 		}
 		return nil // fallback to default error handler
 	}
@@ -2909,7 +2909,7 @@ func (this *Gemini) HandleErrors(code int64, reason string, url string, method s
 		}
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, reasonInner, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

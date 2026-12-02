@@ -2505,7 +2505,7 @@ func (this *Dydx) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 	if code != nil {
 		currency = this.Currency(code)
 	}
-	var rows any = []any{}
+	var rows []any = []any{}
 
 	r1 := <-this.FetchTransactionsHelperAsync("fetchLedger", code, since, limit, this.Omit(params, "methodName"))
 	if r1.Err != nil {
@@ -3501,7 +3501,7 @@ func (this *Dydx) HandleErrors(code int64, reason string, url string, method str
 		if errorCodeNum > 0 {
 			var feedback string = this.Id + " " + this.Json(response)
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 			panic(ExchangeError(feedback))
 		}
 	}

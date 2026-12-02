@@ -4473,21 +4473,21 @@ func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[
 	method, query := this.HandleOptionAndParams(params, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts")
 	if method == "privateGetPortfolioSubaccounts" {
 
-		r1 := <-this.WebapiGetV1ApiPortfolioSubaccounts(query)
-		if r1.Err != nil {
-			panic(r1.Err)
+		subaccountsRecv := <-this.WebapiGetV1ApiPortfolioSubaccounts(query)
+		if subaccountsRecv.Err != nil {
+			panic(subaccountsRecv.Err)
 		}
-		var subaccounts []any = r1.Value
+		var subaccounts []any = subaccountsRecv.Value
 
 		ch <- AsyncResult[[]any]{Value: subaccounts}
 		return nil
 	}
 
-	r2 := <-this.WebapiGetV1ApiPortfolioAccounts(query)
-	if r2.Err != nil {
-		panic(r2.Err)
+	responseRecv := <-this.WebapiGetV1ApiPortfolioAccounts(query)
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	var response []any = r2.Value
+	var response []any = responseRecv.Value
 
 	//
 	//    [
@@ -6607,7 +6607,7 @@ func (this *Interactivebrokers) HandleErrors(code int64, reason string, url stri
 		var feedback string = this.Id + " " + body
 		var statusCode *string = this.SafeString(response, "statusCode")
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, statusCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

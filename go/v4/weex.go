@@ -4412,8 +4412,8 @@ func (this *Weex) HandleOrderOrPositionError(errorCode *string, errorMessage *st
 	var feedback string = this.Id + " " + this.Json(order)
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, &errorMessageValue, feedback)
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, &errorCodeValue, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &errorMessageValue, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &errorCodeValue, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &errorMessageValue, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &errorCodeValue, feedback)
 	panic(InvalidOrder(feedback))
 }
 
@@ -6166,7 +6166,7 @@ func (this *Weex) HandleErrors(code int64, reason string, url string, method str
 			return nil
 		}
 		var feedback string = this.Id + " " + body
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		panic(ExchangeError(this.Id + " " + body))

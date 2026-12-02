@@ -2213,7 +2213,7 @@ func (this *Interactivebrokers) HandleErrorMessage(client ccxt.ClientInterface, 
 				}
 			}()
 			// try block:
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 			panic(ccxt.ExchangeError(feedback))
 
 		}(this)

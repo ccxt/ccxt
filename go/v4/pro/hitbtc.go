@@ -2263,7 +2263,7 @@ func (this *Hitbtc) HandleError(client ccxt.ClientInterface, message map[string]
 					feedback = &feedbackValue
 				}
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}(this)
 			return ret__

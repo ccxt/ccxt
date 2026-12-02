@@ -4966,7 +4966,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		var spotMessage *string = this.SafeString(response, "msg")
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, spotErrorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], spotMessage, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, spotMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
 	var errorCode *string = this.SafeString(response, "errorCode")
@@ -4974,7 +4974,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		var message *string = this.SafeString(response, "message")
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	//
@@ -4995,7 +4995,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 		var legacyMessage *string = this.SafeString(response, "message")
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, legacyEnumCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], legacyMessage, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, legacyMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
 	var rows []any = []any{}
@@ -5015,7 +5015,7 @@ func (this *Btse) HandleErrors(code int64, reason string, url string, method str
 			}
 			var feedback string = this.Id + " " + body
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, status, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], rowMessage, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, rowMessage, feedback)
 		}
 	}
 	return nil

@@ -1417,7 +1417,7 @@ func (this *Coinbaseinternational) HandleBidAsk(client ccxt.ClientInterface, mes
 	var channel *string = this.SafeString(params, "channel")
 	client.Resolve(ticker, channel)
 }
-func (this *Coinbaseinternational) ParseWsBidAsk(ticker any, optionalArgs ...any) map[string]any {
+func (this *Coinbaseinternational) ParseWsBidAsk(ticker map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketId *string = this.SafeString(ticker, "instrument_name")
@@ -2232,7 +2232,7 @@ func (this *Coinbaseinternational) HandleErrorMessage(client ccxt.ClientInterfac
 			}()
 			// try block:
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 			panic(ccxt.ExchangeError(feedback))
 
 		}(this)

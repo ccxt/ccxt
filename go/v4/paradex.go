@@ -5980,7 +5980,7 @@ func (this *Paradex) HandleErrors(code int64, reason string, url string, method 
 	var feedback string = this.Id + " " + body
 	if errorCode == nil {
 		if (code >= 400) && (message != nil) {
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		}
 		return nil // fallback to default error handler
 	}
@@ -5990,7 +5990,7 @@ func (this *Paradex) HandleErrors(code int64, reason string, url string, method 
 		if (strings.Index(*message, "market") == 0) && (strings.Index(*message, "does not exist") >= 0) {
 			panic(BadSymbol(feedback))
 		}
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 	}
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	panic(ExchangeError(feedback))

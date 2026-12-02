@@ -4240,7 +4240,7 @@ func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method
 		for i := 0; i < len(errors); i++ {
 			var value *string = this.SafeString(errors, i)
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, value, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], value, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, value, feedback)
 		}
 		panic(ExchangeError(feedback))
 	}

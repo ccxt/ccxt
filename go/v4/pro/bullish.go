@@ -1541,7 +1541,7 @@ func (this *Bullish) HandleErrorMessage(client ccxt.ClientInterface, message map
 			var errorCode *string = this.SafeString(data, "errorCode")
 			var errorCodeName *string = this.SafeString(data, "errorCodeName")
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorCodeName, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorCodeName, feedback)
 			panic(ccxt.ExchangeError(feedback))
 
 		}(this)
@@ -1597,7 +1597,7 @@ func (this *Bullish) HandleUnSubscriptionError(client ccxt.ClientInterface, mess
 			var errorCode *string = this.SafeString(errorResponse, "errorCode")
 			var errorCodeName *string = this.SafeString(errorResponse, "errorCodeName")
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorCodeName, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorCodeName, feedback)
 			panic(ccxt.ExchangeError(feedback))
 
 		}(this)

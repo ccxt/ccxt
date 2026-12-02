@@ -4625,12 +4625,12 @@ func (this *Blofin) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageT
 	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(this.ParseMarketLeverageTiers(data, market))}
 	return nil
 }
-func (this *Blofin) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
+func (this *Blofin) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var tiers []any = []any{}
-	for i := 0; i < GetArrayLength(info); i++ {
-		var tier map[string]any = SafeMapTyped(info, i)
+	for i := 0; i < len(info); i++ {
+		var tier, _ = info[i].(map[string]any)
 		var marketId *string = this.SafeString(tier, "symbol")
 		tiers = append(tiers, map[string]any{
 			"tier":                  this.Sum(i, 1),
@@ -5367,7 +5367,7 @@ func (this *Blofin) HandleErrors(code int64, reason string, url string, method s
 	if (codeError != nil) && (codeError == nil || *codeError != "0") {
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	//
@@ -5388,7 +5388,7 @@ func (this *Blofin) HandleErrors(code int64, reason string, url string, method s
 	if (insideCode != nil) && (insideCode == nil || *insideCode != "0") {
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, insideCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, insideMsg, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], insideMsg, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, insideMsg, feedback)
 	}
 	return nil
 }

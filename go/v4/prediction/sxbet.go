@@ -610,7 +610,7 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 		}
 		rawMarkets = filtered
 	}
-	var grouped map[string]any = map[string]any{}
+	var grouped map[string][]any = map[string][]any{}
 	var order []string = []string{}
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
@@ -623,9 +623,7 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 			grouped[*sportXeventId] = []any{}
 			order = append(order, *sportXeventId)
 		}
-		var retRes49012, _ = grouped[*sportXeventId].([]any)
-		retRes49012 = append(retRes49012, raw)
-		grouped[*sportXeventId] = retRes49012
+		grouped[*sportXeventId] = append(grouped[*sportXeventId], raw)
 	}
 	if this.Markets == nil {
 		this.Markets = map[string]any{}
@@ -738,16 +736,16 @@ func (this *Sxbet) MatchesEventQuery(raw any, queries []string) bool {
  * @param {object[]} rawMarkets the raw sx.bet market objects belonging to this fixture
  * @returns {object} an event structure
  */
-func (this *Sxbet) ParseEvent(fixtureId string, rawMarkets any) map[string]any {
+func (this *Sxbet) ParseEvent(fixtureId string, rawMarkets []any) map[string]any {
 	var marketsList []any = []any{}
 	var anyActive bool = false
 	var earliestGameTime *int64 = this.SafeInteger(map[string]any{}, "gameTime")
 	var teamOneName *string = nil
 	var teamTwoName *string = nil
 	var leagueLabel *string = nil
-	var rawMarketsLength int = ccxt.GetArrayLength(rawMarkets)
+	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var raw any = ccxt.GetValue(rawMarkets, i)
+		var raw any = rawMarkets[i]
 		var parsed map[string]any = this.ParseSxbetMarket(raw)
 		if parsed == nil {
 			panic(ccxt.ExchangeError(this.Id + " parseEvent() could not resolve parsed market"))
@@ -2853,11 +2851,11 @@ func (this *Sxbet) ParsePredictionTicker(raw map[string]any, optionalArgs ...any
 	if outcomeTwoOdds == nil {
 		outcomeTwoOdds = map[string]any{}
 	}
-	var ownOdds any = outcomeTwoOdds
+	var ownOdds map[string]any = outcomeTwoOdds
 	if isOutcomeOne {
 		ownOdds = outcomeOneOdds
 	}
-	var oppositeOdds any = outcomeOneOdds
+	var oppositeOdds map[string]any = outcomeOneOdds
 	if isOutcomeOne {
 		oppositeOdds = outcomeTwoOdds
 	}
@@ -2961,14 +2959,22 @@ func (this *Sxbet) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOr
 		snapshot = map[string]any{}
 	}
 	var sides map[string]any = this.ParseSxbetV3BookSides(snapshot, isOutcomeOne)
-	var sortedBids any = this.SafeList(sides, "bids", []any{})
-	var sortedAsks any = this.SafeList(sides, "asks", []any{})
+	var sortedBids []any
+	sortedBids, _ = sides["bids"].([]any)
+	if sortedBids == nil {
+		sortedBids = []any{}
+	}
+	var sortedAsks []any
+	sortedAsks, _ = sides["asks"].([]any)
+	if sortedAsks == nil {
+		sortedAsks = []any{}
+	}
 	if limit != nil {
-		var bidsLength int = ccxt.GetArrayLength(sortedBids)
+		var bidsLength int = len(sortedBids)
 		if *limit < int64(bidsLength) {
 			sortedBids = this.ArraySlice(sortedBids, 0, limit)
 		}
-		var asksLength int = ccxt.GetArrayLength(sortedAsks)
+		var asksLength int = len(sortedAsks)
 		if *limit < int64(asksLength) {
 			sortedAsks = this.ArraySlice(sortedAsks, 0, limit)
 		}
@@ -2995,25 +3001,25 @@ func (this *Sxbet) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOr
  * @param {boolean} isOutcomeOne whether the book is built for the market's outcome one
  * @returns {object} a dict with sorted 'bids' and 'asks' lists
  */
-func (this *Sxbet) ParseSxbetV3BookSides(snapshot any, isOutcomeOne bool) map[string]any {
+func (this *Sxbet) ParseSxbetV3BookSides(snapshot map[string]any, isOutcomeOne bool) map[string]any {
 	var oneDenom string = "100000000000000000000"
 	var usdcDecimals string = "1000000"
-	var ownLevels any
+	var ownLevels []any
 	if isOutcomeOne {
-		ownLevels = this.SafeList(snapshot, "outcomeOne", []any{})
+		ownLevels, _ = snapshot["outcomeOne"].([]any)
 	} else {
-		ownLevels = this.SafeList(snapshot, "outcomeTwo", []any{})
+		ownLevels, _ = snapshot["outcomeTwo"].([]any)
 	}
-	var oppositeLevels any
+	var oppositeLevels []any
 	if isOutcomeOne {
-		oppositeLevels = this.SafeList(snapshot, "outcomeTwo", []any{})
+		oppositeLevels, _ = snapshot["outcomeTwo"].([]any)
 	} else {
-		oppositeLevels = this.SafeList(snapshot, "outcomeOne", []any{})
+		oppositeLevels, _ = snapshot["outcomeOne"].([]any)
 	}
 	var bids []any = []any{}
-	var ownLevelsLength int = ccxt.GetArrayLength(ownLevels)
+	var ownLevelsLength int = len(ownLevels)
 	for i := 0; i < ownLevelsLength; i++ {
-		var level map[string]any = ccxt.SafeMapTyped(ownLevels, i)
+		var level, _ = ownLevels[i].(map[string]any)
 		var percentageOdds *string = this.SafeString(level, "percentageOdds")
 		var size *string = this.SafeString(level, "size", "0")
 		var price *float64 = this.ParseNumber(ccxt.Precise.StringDiv(percentageOdds, oneDenom))
@@ -3021,9 +3027,9 @@ func (this *Sxbet) ParseSxbetV3BookSides(snapshot any, isOutcomeOne bool) map[st
 		bids = append(bids, []any{price, amount})
 	}
 	var asks []any = []any{}
-	var oppositeLevelsLength int = ccxt.GetArrayLength(oppositeLevels)
+	var oppositeLevelsLength int = len(oppositeLevels)
 	for i := 0; i < oppositeLevelsLength; i++ {
-		var level map[string]any = ccxt.SafeMapTyped(oppositeLevels, i)
+		var level, _ = oppositeLevels[i].(map[string]any)
 		var percentageOdds *string = this.SafeString(level, "percentageOdds")
 		var size *string = this.SafeString(level, "size", "0")
 		// the opposite side's resting stake mirrors into this outcome's ask - the price is the
@@ -3396,7 +3402,8 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 		if r2.Value != nil {
 			snapshot = r2.Value
 		}
-		this.ApplySxbetWsSnapshot(snapshot)
+		snapshotMap235039, _ := snapshot.(map[string]any)
+		this.ApplySxbetWsSnapshot(snapshotMap235039)
 		if this.Orderbooks[sym] == nil {
 			var emptyBook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
 			this.Orderbooks[sym] = emptyBook
@@ -3434,7 +3441,7 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
  * @param {object} snapshot the raw book publication
  * @returns {string[]} the outcome handles whose books were refreshed
  */
-func (this *Sxbet) ApplySxbetWsSnapshot(snapshot any) []any {
+func (this *Sxbet) ApplySxbetWsSnapshot(snapshot map[string]any) []any {
 	var marketHash *string = this.SafeString(snapshot, "marketHash")
 	var version *string = this.SafeString(snapshot, "version", "")
 	var refreshed []any = []any{}
@@ -3494,7 +3501,8 @@ func (this *Sxbet) HandleOrderBook(client ccxt.ClientInterface, rows []any) {
 	//
 	var rowsLength int = len(rows)
 	for i := 0; i < rowsLength; i++ {
-		var refreshed []any = this.ApplySxbetWsSnapshot(rows[i])
+		rowsMap243157, _ := rows[i].(map[string]any)
+		var refreshed []any = this.ApplySxbetWsSnapshot(rowsMap243157)
 		var refreshedLength int = len(refreshed)
 		for j := 0; j < refreshedLength; j++ {
 			var sym string = *this.SafeString(refreshed, j, "")
@@ -3926,7 +3934,7 @@ func (this *Sxbet) HandleErrors(code int64, reason string, url string, method st
 	}
 	var feedback string = this.Id + " " + body
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, messageString, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, messageString, feedback)
 	// a 400 is a client-side bad request (bad params, invalid order), not a transport outage —
 	// throw ccxt.BadRequest instead of letting the base map the bare 400 to a retryable network-unavailable error
 	if code == 400 {

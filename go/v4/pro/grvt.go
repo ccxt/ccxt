@@ -120,12 +120,12 @@ func (this *Grvt) HandleMessage(client ccxt.ClientInterface, message map[string]
 		ccxt.CallDynamically(method, client, message)
 	}
 }
-func (this *Grvt) SubscribeMultipleAsync(messageHashes any, request map[string]any, rawHashes any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Grvt) SubscribeMultipleAsync(messageHashes []any, request map[string]any, rawHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.subscribeMultipleBody(ch, messageHashes, request, rawHashes, optionalArgs...)
 	return ch
 }
-func (this *Grvt) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], messageHashes any, request map[string]any, rawHashes any, optionalArgs ...any) any {
+func (this *Grvt) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], messageHashes []any, request map[string]any, rawHashes []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var publicOrPrivate bool = ccxt.GetArgBool(optionalArgs, 0, true)
@@ -1338,7 +1338,7 @@ func (this *Grvt) HandleErrorMessage(client ccxt.ClientInterface, response map[s
 		var message *string = this.SafeString(error, "message")
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ccxt.ExchangeError(this.Id + " " + body))
 	}
 	return false

@@ -3111,7 +3111,7 @@ func (this *Alpaca) HandleErrors(code int64, reason string, url string, method s
 	var message *string = this.SafeString(response, "message")
 	if message != nil {
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		var codeAsString string = strconv.FormatInt(code, 10)
 		var statusCode int64 = this.ParseToInt(code)
 		if _, ok := this.HttpExceptions[codeAsString]; (statusCode < 400) || !ok {

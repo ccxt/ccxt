@@ -6197,7 +6197,7 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 				}
 			}
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorInfo, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 			panic(ExchangeError(feedback))
 		}
 		// {"success":false,"message":{"limit":["limit must be less than or equal to 100"]},"result":null}
@@ -6224,7 +6224,7 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 			} else {
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, &body, feedback)
 			}
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 			panic(ExchangeError(feedback))
 		}
 	}

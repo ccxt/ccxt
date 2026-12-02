@@ -2173,7 +2173,7 @@ func (this *Poloniex) HandleErrorMessage(client ccxt.ClientInterface, message ma
 				var code *string = this.SafeString(first, "code")
 				var feedback string = this.Id + " " + this.Json(message)
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}(this)
 			return ret__

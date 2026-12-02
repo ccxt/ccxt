@@ -15767,7 +15767,7 @@ func (this *Kucoin) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageT
 	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(this.ParseMarketLeverageTiers(data, market))}
 	return nil
 }
-func (this *Kucoin) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
+func (this *Kucoin) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []any {
 	/**
 	 * @ignore
 	 * @method
@@ -15802,8 +15802,11 @@ func (this *Kucoin) ParseMarketLeverageTiers(info any, optionalArgs ...any) []an
 	_ = market
 	var marketCursor map[string]any = market
 	var tiers []any = []any{}
-	for i := 0; i < GetArrayLength(info); i++ {
-		var tier map[string]any = this.SafeDictMap(info, i, map[string]any{})
+	for i := 0; i < len(info); i++ {
+		var tier, _ = info[i].(map[string]any)
+		if tier == nil {
+			tier = map[string]any{}
+		}
 		var marketId *string = this.SafeString(tier, "symbol")
 		var tierMarket map[string]any = this.SafeMarket(marketId, marketCursor)
 		marketCursor = tierMarket
@@ -16279,7 +16282,7 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 }
 func (this *Kucoin) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, body)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, body)
 		return nil
 	}
 	//
@@ -16292,7 +16295,7 @@ func (this *Kucoin) HandleErrors(code int64, reason string, url string, method s
 	var feedback string = this.Id + " " + body
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, this.SafeString2(response, "msg", "data", ""), feedback)
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 	if (errorCode == nil || *errorCode != "200000") && (errorCode == nil || *errorCode != "200") {
 		panic(ExchangeError(feedback))
 	}

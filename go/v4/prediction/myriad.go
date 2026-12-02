@@ -3866,19 +3866,31 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 		var chartsDict map[string]any = ccxt.SafeMapTyped(selectedOutcome, "price_charts")
 		chart = this.SafeDict(chartsDict, bucketKey)
 	}
-	var points any = this.SafeList(chart, "prices", this.SafeList(chart, "data", []any{}))
-	var pointsLength int = ccxt.GetArrayLength(points)
+	var points []any
+	if chartMap, isMap := chart.(map[string]any); isMap {
+		points, _ = chartMap["prices"].([]any)
+		if points == nil {
+			points, _ = chartMap["data"].([]any)
+		}
+	}
+	var pointsLength int = len(points)
 	if pointsLength == 0 {
 		var priceCharts, _ = response["price_charts"].(map[string]any)
 		var bucket map[string]any = nil
 		if bucketKey != nil {
 			bucket, _ = priceCharts[*bucketKey].(map[string]any)
 		}
-		points = this.SafeList(bucket, outcomeId, this.SafeList(bucket, "data", []any{}))
+		points = nil
+		if outcomeId != nil {
+			points, _ = bucket[*outcomeId].([]any)
+		}
+		if points == nil {
+			points, _ = bucket["data"].([]any)
+		}
 	}
 	var usablePoints []any = []any{}
-	for i := 0; i < ccxt.GetArrayLength(points); i++ {
-		var point any = ccxt.GetValue(points, i)
+	for i := 0; i < len(points); i++ {
+		var point any = points[i]
 		var pointOpen *float64 = this.SafeNumber(point, "open")
 		var pointPrice *float64 = this.SafeNumber(point, "price", this.SafeNumber(point, "value"))
 		var pointTs *int64 = this.SafeInteger(point, "timestamp")
@@ -5539,7 +5551,7 @@ func (this *Myriad) HandleErrors(code int64, reason string, url string, method s
 	}
 	var feedback string = this.Id + " " + body
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, feedback)
 	panic(ccxt.ExchangeError(feedback))
 }
 

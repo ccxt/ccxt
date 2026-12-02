@@ -1919,12 +1919,12 @@ func (this *Cryptocom) watchPublicBody(ch chan ccxt.AsyncResult[any], messageHas
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
 	return nil
 }
-func (this *Cryptocom) WatchPublicMultipleAsync(messageHashes any, topics any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Cryptocom) WatchPublicMultipleAsync(messageHashes []any, topics any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchPublicMultipleBody(ch, messageHashes, topics, optionalArgs...)
 	return ch
 }
-func (this *Cryptocom) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], messageHashes any, topics any, optionalArgs ...any) any {
+func (this *Cryptocom) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], messageHashes []any, topics any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1946,12 +1946,12 @@ func (this *Cryptocom) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], me
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
 	return nil
 }
-func (this *Cryptocom) UnWatchPublicMultipleAsync(topic string, symbols any, messageHashes any, subMessageHashes any, topics any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+func (this *Cryptocom) UnWatchPublicMultipleAsync(topic string, symbols any, messageHashes []any, subMessageHashes any, topics any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
 	go this.unWatchPublicMultipleBody(ch, topic, symbols, messageHashes, subMessageHashes, topics, optionalArgs...)
 	return ch
 }
-func (this *Cryptocom) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], topic string, symbols any, messageHashes any, subMessageHashes any, topics any, optionalArgs ...any) any {
+func (this *Cryptocom) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], topic string, symbols any, messageHashes []any, subMessageHashes any, topics any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2094,7 +2094,7 @@ func (this *Cryptocom) HandleErrorMessage(client ccxt.ClientInterface, message m
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 				var messageString *string = this.SafeString(message, "message")
 				if messageString != nil {
-					this.ThrowBroadlyMatchedException(this.Exceptions["broad"], messageString, feedback)
+					this.ThrowBroadlyMatchedException(this.ExceptionsBroad, messageString, feedback)
 				}
 				panic(ccxt.ExchangeError(feedback))
 			}

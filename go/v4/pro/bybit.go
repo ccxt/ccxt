@@ -965,12 +965,12 @@ func (this *Bybit) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalA
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
 	return nil
 }
-func (this *Bybit) ParseWsBidAsk(orderbook any, optionalArgs ...any) map[string]any {
+func (this *Bybit) ParseWsBidAsk(orderbook map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var timestamp *int64 = this.SafeInteger(orderbook, "timestamp")
-	var bids []any = this.SortBy(this.Aggregate(ccxt.GetValue(orderbook, "bids")), 0)
-	var asks []any = this.SortBy(this.Aggregate(ccxt.GetValue(orderbook, "asks")), 0)
+	var bids []any = this.SortBy(this.Aggregate(orderbook["bids"]), 0)
+	var asks []any = this.SortBy(this.Aggregate(orderbook["asks"]), 0)
 	var bestBid []any = ccxt.SafeListTyped(bids, 0)
 	var bestAsk []any = ccxt.SafeListTyped(asks, 0)
 	return ccxt.TickerToMap(this.SafeTicker(map[string]any{
@@ -3674,7 +3674,7 @@ func (this *Bybit) HandleErrorMessage(client ccxt.ClientInterface, message map[s
 				var feedback string = this.Id + " " + this.Json(message)
 				this.ThrowExactlyMatchedException(this.ExceptionsExact, code, feedback)
 				var msg *string = this.SafeString2(message, "retMsg", "ret_msg")
-				this.ThrowBroadlyMatchedException(this.Exceptions["broad"], msg, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, msg, feedback)
 				panic(ccxt.ExchangeError(feedback))
 			}
 			var success *bool = this.SafeBool(message, "success")

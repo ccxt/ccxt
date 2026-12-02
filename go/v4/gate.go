@@ -4621,7 +4621,7 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	}
 	var isolated bool = (marginMode != nil && *marginMode == "margin") && (typeVar != nil && *typeVar == "spot")
 	var infoBox map[string]any = map[string]any{}
-	var data any = []any{}
+	var data []any = []any{}
 	if isUnifiedAccount {
 		r2 := <-this.PrivateUnifiedGetAccounts(this.Extend(request, paramsUnifiedAccount))
 		if r2.Err != nil {
@@ -4631,57 +4631,57 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	} else if typeVar != nil && *typeVar == "spot" {
 		if marginMode != nil && *marginMode == "spot" {
 
-			r3 := <-this.PrivateSpotGetAccounts(this.Extend(request, requestQuery))
+			dataRecv := <-this.PrivateSpotGetAccounts(this.Extend(request, requestQuery))
+			if dataRecv.Err != nil {
+				panic(dataRecv.Err)
+			}
+			data = dataRecv.Value
+		} else if marginMode != nil && *marginMode == "margin" {
+
+			dataRecv := <-this.PrivateMarginGetAccounts(this.Extend(request, requestQuery))
+			if dataRecv.Err != nil {
+				panic(dataRecv.Err)
+			}
+			data = dataRecv.Value
+		} else if marginMode != nil && *marginMode == "cross_margin" {
+			r3 := <-this.PrivateMarginGetCrossAccounts(this.Extend(request, requestQuery))
 			if r3.Err != nil {
 				panic(r3.Err)
 			}
-			data = r3.Raw
-		} else if marginMode != nil && *marginMode == "margin" {
-
-			r4 := <-this.PrivateMarginGetAccounts(this.Extend(request, requestQuery))
-			if r4.Err != nil {
-				panic(r4.Err)
-			}
-			data = r4.Raw
-		} else if marginMode != nil && *marginMode == "cross_margin" {
-			r5 := <-this.PrivateMarginGetCrossAccounts(this.Extend(request, requestQuery))
-			if r5.Err != nil {
-				panic(r5.Err)
-			}
-			infoBox["dict"] = r5.Raw
+			infoBox["dict"] = r3.Raw
 		} else {
 			panic(NotSupported(this.Id + " fetchBalance() not support this marginMode"))
 		}
 	} else if typeVar != nil && *typeVar == "funding" {
 
-		r6 := <-this.PrivateMarginGetFundingAccounts(this.Extend(request, requestQuery))
-		if r6.Err != nil {
-			panic(r6.Err)
+		dataRecv := <-this.PrivateMarginGetFundingAccounts(this.Extend(request, requestQuery))
+		if dataRecv.Err != nil {
+			panic(dataRecv.Err)
 		}
-		data = r6.Raw
+		data = dataRecv.Value
 	} else if typeVar != nil && *typeVar == "swap" {
 
-		r7 := <-this.PrivateFuturesGetSettleAccounts(this.Extend(request, requestQuery))
-		if r7.Err != nil {
-			panic(r7.Err)
+		r4 := <-this.PrivateFuturesGetSettleAccounts(this.Extend(request, requestQuery))
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		response := r7.Raw
+		response := r4.Raw
 		data = []any{response}
 	} else if typeVar != nil && *typeVar == "future" {
 
-		r8 := <-this.PrivateDeliveryGetSettleAccounts(this.Extend(request, requestQuery))
-		if r8.Err != nil {
-			panic(r8.Err)
+		r5 := <-this.PrivateDeliveryGetSettleAccounts(this.Extend(request, requestQuery))
+		if r5.Err != nil {
+			panic(r5.Err)
 		}
-		response := r8.Raw
+		response := r5.Raw
 		data = []any{response}
 	} else if typeVar != nil && *typeVar == "option" {
 
-		r9 := <-this.PrivateOptionsGetAccounts(this.Extend(request, requestQuery))
-		if r9.Err != nil {
-			panic(r9.Err)
+		r6 := <-this.PrivateOptionsGetAccounts(this.Extend(request, requestQuery))
+		if r6.Err != nil {
+			panic(r6.Err)
 		}
-		response := r9.Raw
+		response := r6.Raw
 		data = []any{response}
 	} else {
 		panic(NotSupported(this.Id + " fetchBalance() not support this market type"))
@@ -4907,7 +4907,7 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	} else {
 		result["info"] = data
 	}
-	for i := 0; i < GetArrayLength(data); i++ {
+	for i := 0; i < len(data); i++ {
 		var entry map[string]any = this.Extend(map[string]any{}, this.SafeDict(data, i))
 		if isolated {
 			var base map[string]any = this.SafeDictMap(entry, "base", map[string]any{})
@@ -9498,13 +9498,14 @@ func (this *Gate) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any 
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if _, isArr := info.([]any); !isArr {
+	infoArr, isArr := info.([]any)
+	if !isArr {
 		return this.ParseEmulatedLeverageTiers(info, market)
 	}
 	var minNotional any = 0
 	var tiers []any = []any{}
-	for i := 0; i < GetArrayLength(info); i++ {
-		var item map[string]any = SafeMapTyped(info, i)
+	for i := 0; i < len(infoArr); i++ {
+		var item, _ = infoArr[i].(map[string]any)
 		var maxNotional *float64 = this.SafeNumber(item, "risk_limit")
 		tiers = append(tiers, map[string]any{
 			"tier":                  this.Sum(i, 1),

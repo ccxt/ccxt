@@ -3329,7 +3329,7 @@ func (this *Predictfun) HandleErrors(code int64, reason string, url string, meth
 	// distinct failures share a generic slug, notably 'unauthorized', which the venue also
 	// returns for a hash belonging to another wallet, and 'not_found' for an unknown market
 	var message *string = this.SafeString(response, "message")
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 	// the venue also answers 401 when the request was authorised but acted on someone else's
 	// order - that case is matched above and has already thrown, so reaching here with a 401
 	// means the credential itself was refused. drop the cached JWT, otherwise a token revoked

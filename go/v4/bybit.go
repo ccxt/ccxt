@@ -12312,15 +12312,15 @@ func (this *Bybit) ParseLeverageTiers(response any, optionalArgs ...any) map[str
 	//
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
-	marketIdKey := GetArg(optionalArgs, 1, nil)
+	var marketIdKey *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = marketIdKey
 	var tiers map[string]any = map[string]any{}
 	var marketIds []string = this.MarketIds(symbols)
-	var idKey any
+	var idKey string
 	if marketIdKey == nil {
 		idKey = "symbol"
 	} else {
-		idKey = marketIdKey
+		idKey = *marketIdKey
 	}
 	var filteredResults any = this.FilterByArray(response, idKey, marketIds, false)
 	var grouped map[string]any = this.GroupBy(filteredResults, idKey)
@@ -12346,7 +12346,7 @@ func (this *Bybit) ParseLeverageTiers(response any, optionalArgs ...any) map[str
 	}
 	return tiers
 }
-func (this *Bybit) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
+func (this *Bybit) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []any {
 	//
 	//  [
 	//      {
@@ -12364,8 +12364,8 @@ func (this *Bybit) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any
 	_ = market
 	var tiers []any = []any{}
 	var minNotional *float64 = this.ParseNumber("0")
-	for i := 0; i < GetArrayLength(info); i++ {
-		var tier map[string]any = SafeMapTyped(info, i)
+	for i := 0; i < len(info); i++ {
+		var tier, _ = info[i].(map[string]any)
 		var marketId *string = this.SafeString(tier, "symbol")
 		var marketResolved map[string]any = this.SafeMarket(marketId, market, nil, "contract")
 		var tierMaxNotional *float64 = this.SafeNumber(tier, "riskLimitValue")
@@ -13936,7 +13936,7 @@ func (this *Bybit) HandleErrors(code int64, reason string, url string, method st
 		if strings.Index(body, "Withdraw address chain or destination tag are not equal") > -1 {
 			feedback = feedback + "; You might also need to ensure the address is whitelisted"
 		}
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], &body, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 		panic(ExchangeError(feedback))
 	}

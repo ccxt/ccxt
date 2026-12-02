@@ -1063,23 +1063,23 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 		var negRisk *bool = this.SafeBool(market, "negRisk", false)
 		var endDate *string = this.SafeString(market, "endDate", this.SafeString(market, "end_date_iso"))
 		// Gamma API returns these arrays as JSON-encoded strings
-		var outcomeLabels any = []any{}
-		var clobTokenIds any = []any{}
-		var outcomePrices any = []any{}
+		var outcomeLabels []any = []any{}
+		var clobTokenIds []any = []any{}
+		var outcomePrices []any = []any{}
 		var parsedOutcomes any = this.ParseJson(this.SafeString(market, "outcomes", "[]"))
 		var parsedTokenIds any = this.ParseJson(this.SafeString(market, "clobTokenIds", "[]"))
 		var parsedPrices any = this.ParseJson(this.SafeString(market, "outcomePrices", "[]"))
-		if parsedOutcomes != nil {
-			outcomeLabels = parsedOutcomes
+		if parsedOutcomesList, isArr := parsedOutcomes.([]any); isArr {
+			outcomeLabels = parsedOutcomesList
 		}
-		if parsedTokenIds != nil {
-			clobTokenIds = parsedTokenIds
+		if parsedTokenIdsList, isArr := parsedTokenIds.([]any); isArr {
+			clobTokenIds = parsedTokenIdsList
 		}
-		if parsedPrices != nil {
-			outcomePrices = parsedPrices
+		if parsedPricesList, isArr := parsedPrices.([]any); isArr {
+			outcomePrices = parsedPricesList
 		}
-		var outcomeLabelsLength int = ccxt.GetArrayLength(outcomeLabels)
-		var clobTokenIdsLength int = ccxt.GetArrayLength(clobTokenIds)
+		var outcomeLabelsLength int = len(outcomeLabels)
+		var clobTokenIdsLength int = len(clobTokenIds)
 		if (outcomeLabelsLength == 0) || (clobTokenIdsLength == 0) {
 			continue
 		}
@@ -1087,7 +1087,7 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 		var marketSymbol string = this.SlugToMarketSymbol(eventSlug, marketSlug)
 		// Build outcomes array
 		var outcomes []any = []any{}
-		for oi := 0; oi < ccxt.GetArrayLength(outcomeLabels); oi++ {
+		for oi := 0; oi < len(outcomeLabels); oi++ {
 			var outcomeLabel *string = this.SafeString(outcomeLabels, oi)
 			var clobTokenId *string = this.SafeString(clobTokenIds, oi)
 			var outcomePrice *float64 = this.SafeNumber(outcomePrices, oi)
@@ -3927,7 +3927,7 @@ func (this *Polymarket) HandleErrors(code int64, reason string, url string, meth
 	if errorMessage != nil {
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessage, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 	}
 	return nil
 }

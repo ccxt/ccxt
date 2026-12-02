@@ -10081,8 +10081,8 @@ func (this *Okx) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], op
 			var accountsById map[string]any = this.IndexBy(accounts, "id")
 			selectedAccount = this.SafeDict(accountsById, accountId)
 		}
-	} else {
-		selectedAccount = GetValue(accounts, 0)
+	} else if length > 0 {
+		selectedAccount = accounts[0]
 	}
 	var mainAccount map[string]any = this.Extend(map[string]any{}, this.SafeDict(selectedAccount, "info"))
 	var posMode *string = this.SafeString(mainAccount, "posMode") // long_short_mode, net_mode
@@ -10856,7 +10856,7 @@ func (this *Okx) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageTier
 	ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(this.ParseMarketLeverageTiers(data, market))}
 	return nil
 }
-func (this *Okx) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
+func (this *Okx) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []any {
 	/**
 	 * @ignore
 	 * @method
@@ -10884,8 +10884,8 @@ func (this *Okx) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var tiers []any = []any{}
-	for i := 0; i < GetArrayLength(info); i++ {
-		var tier map[string]any = SafeMapTyped(info, i)
+	for i := 0; i < len(info); i++ {
+		var tier, _ = info[i].(map[string]any)
 		var marketId *string = this.SafeString(tier, "instId")
 		tiers = append(tiers, map[string]any{
 			"tier":                  this.SafeInteger(tier, "tier"),
@@ -11797,53 +11797,55 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 	_ = currencyIdKey
 	var depositWithdrawFees map[string]any = map[string]any{}
 	var codesValue []any = this.MarketCodes(codes)
-	for i := 0; i < GetArrayLength(response); i++ {
-		var feeInfo map[string]any = this.Extend(map[string]any{}, this.SafeDict(response, i))
-		var currencyId *string = this.SafeString(feeInfo, "ccy")
-		var code *string = this.SafeCurrencyCode(currencyId)
-		if (code != nil) && ((codesValue == nil) || (this.InArray(code, codesValue))) {
-			var depositWithdrawFee map[string]any
-			if code != nil {
-				depositWithdrawFee, _ = depositWithdrawFees[*code].(map[string]any)
-			}
-			if depositWithdrawFee == nil {
-				depositWithdrawFees[*code] = this.DepositWithdrawFee(map[string]any{})
-			}
-			var feeEntry map[string]any = this.SafeDictMap(depositWithdrawFees, code, map[string]any{})
-			if currencyId != nil {
-				var feeEntryInfo map[string]any = this.SafeDictMap(feeEntry, "info", map[string]any{})
-				feeEntryInfo[*currencyId] = feeInfo
-				feeEntry["info"] = feeEntryInfo
-			}
-			depositWithdrawFees[*code] = feeEntry
-			var chain *string = this.SafeString(feeInfo, "chain")
-			if chain == nil {
-				continue
-			}
-			var chainSplit []string = strings.Split(*chain, "-")
-			var networkId *string = this.SafeString(chainSplit, 1)
-			var withdrawFee *float64 = this.SafeNumber(feeInfo, "fee")
-			var withdrawResult map[string]any = map[string]any{
-				"fee": withdrawFee,
-			}
-			if withdrawFee != nil {
-				withdrawResult["percentage"] = false
-			} else {
-				withdrawResult["percentage"] = nil
-			}
-			var depositResult map[string]any = map[string]any{
-				"fee":        nil,
-				"percentage": nil,
-			}
-			var networkCode *string = this.NetworkIdToCode(networkId, code)
-			if networkCode != nil {
-				var feeEntryNetworks map[string]any = this.SafeDictMap(feeEntry, "networks", map[string]any{})
-				feeEntryNetworks[*networkCode] = map[string]any{
-					"withdraw": withdrawResult,
-					"deposit":  depositResult,
+	if responseList, isArr := response.([]any); isArr {
+		for i := 0; i < len(responseList); i++ {
+			var feeInfo map[string]any = this.Extend(map[string]any{}, this.SafeDict(response, i))
+			var currencyId *string = this.SafeString(feeInfo, "ccy")
+			var code *string = this.SafeCurrencyCode(currencyId)
+			if (code != nil) && ((codesValue == nil) || (this.InArray(code, codesValue))) {
+				var depositWithdrawFee map[string]any
+				if code != nil {
+					depositWithdrawFee, _ = depositWithdrawFees[*code].(map[string]any)
 				}
-				feeEntry["networks"] = feeEntryNetworks
+				if depositWithdrawFee == nil {
+					depositWithdrawFees[*code] = this.DepositWithdrawFee(map[string]any{})
+				}
+				var feeEntry map[string]any = this.SafeDictMap(depositWithdrawFees, code, map[string]any{})
+				if currencyId != nil {
+					var feeEntryInfo map[string]any = this.SafeDictMap(feeEntry, "info", map[string]any{})
+					feeEntryInfo[*currencyId] = feeInfo
+					feeEntry["info"] = feeEntryInfo
+				}
 				depositWithdrawFees[*code] = feeEntry
+				var chain *string = this.SafeString(feeInfo, "chain")
+				if chain == nil {
+					continue
+				}
+				var chainSplit []string = strings.Split(*chain, "-")
+				var networkId *string = this.SafeString(chainSplit, 1)
+				var withdrawFee *float64 = this.SafeNumber(feeInfo, "fee")
+				var withdrawResult map[string]any = map[string]any{
+					"fee": withdrawFee,
+				}
+				if withdrawFee != nil {
+					withdrawResult["percentage"] = false
+				} else {
+					withdrawResult["percentage"] = nil
+				}
+				var depositResult map[string]any = map[string]any{
+					"fee":        nil,
+					"percentage": nil,
+				}
+				var networkCode *string = this.NetworkIdToCode(networkId, code)
+				if networkCode != nil {
+					var feeEntryNetworks map[string]any = this.SafeDictMap(feeEntry, "networks", map[string]any{})
+					feeEntryNetworks[*networkCode] = map[string]any{
+						"withdraw": withdrawResult,
+						"deposit":  depositResult,
+					}
+					feeEntry["networks"] = feeEntryNetworks
+					depositWithdrawFees[*code] = feeEntry
+				}
 			}
 		}
 	}
@@ -11857,8 +11859,8 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
 		var currency map[string]any = this.Currency(&code)
-		depositWithdrawFeesMap868579, _ := depositWithdrawFees[code].(map[string]any)
-		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFeesMap868579, currency)
+		depositWithdrawFeesMap868779, _ := depositWithdrawFees[code].(map[string]any)
+		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFeesMap868779, currency)
 	}
 	return depositWithdrawFees
 }
@@ -12510,14 +12512,14 @@ func (this *Okx) closePositionBody(ch chan AsyncResult[Order], symbol string, op
 	var data []any
 	data, _ = response["data"].([]any)
 
-	var dataDict917232 map[string]any
+	var dataDict917432 map[string]any
 	if len(data) > 0 {
-		dataDict917232, _ = data[0].(map[string]any)
+		dataDict917432, _ = data[0].(map[string]any)
 	}
-	if dataDict917232 == nil {
-		dataDict917232 = map[string]any{}
+	if dataDict917432 == nil {
+		dataDict917432 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict917232, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict917432, market)}
 	return nil
 }
 
@@ -13239,7 +13241,7 @@ func (this *Okx) HandleErrors(code int64, reason string, url string, method stri
 			var errorCode *string = this.SafeString(error, "sCode")
 			var message *string = this.SafeString(error, "sMsg")
 			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		}
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		panic(ExchangeError(feedback))
