@@ -8177,7 +8177,8 @@ function goGuardedReadContainer (maskedLines: string[], fn: any, name: string, l
     const decl = goAccessSingleDeclaration (maskedFunc, maskedLines[fn.open], name);
     if ((decl === undefined) || ((decl.type !== '[]any') && (decl.type !== '[]string') && !(rowList && (decl.type === '[][]any')))) { return undefined; }
     const declareLine = (decl.index === undefined) ? -1 : (fn.open + 1 + (maskedFunc.substring (0, decl.index).split ('\n').length - 1));
-    const collected = goKeysCollectionEnd (maskedLines, declareLine, name);
+    const sliceEnd = goNativeSliceReadEnd (maskedLines, declareLine, name);
+    const collected = Math.max (goKeysCollectionEnd (maskedLines, declareLine, name), sliceEnd);
     // &xs[i] on a []string yields *string and cannot alter the slice header or len(xs)
     const elemAddr = (decl.type === '[]string') ? new RegExp ('(?<!&)&\\s*' + goAccessEscape (name) + '\\[', 'g') : undefined;
     for (let k = fn.open + 1; k < fn.close; k++) {
@@ -8186,7 +8187,20 @@ function goGuardedReadContainer (maskedLines: string[], fn: any, name: string, l
     }
     const init = ((lines !== undefined) && (declareLine >= 0)) ? lines[declareLine] : undefined;
     const header = ((lines !== undefined) && (declareLine > fn.open + 1)) ? lines[declareLine - 1] : undefined;
-    return { 'type': decl.type, 'json': (decl.line !== undefined) && GO_GUARDED_READ_SAFE_LIST.test (decl.line), 'init': init, 'header': header, 'line': declareLine };
+    return { 'type': decl.type, 'json': ((decl.line !== undefined) && GO_GUARDED_READ_SAFE_LIST.test (decl.line)) || (sliceEnd > declareLine), 'init': init, 'header': header, 'line': declareLine };
+}
+
+// the last line of the native defaulted slice read `var xs []any` / `xs, _ = m["k"].([]any)` / `if xs == nil { xs = []any{} }`
+// (a comma-ok JSON array unbox whose elements are plain JSON values, never scalar pointers), or declareLine when absent
+function goNativeSliceReadEnd (maskedLines: string[], declareLine: number, name: string): number {
+    const n = goAccessEscape (name);
+    const head = (declareLine < 0) ? null : new RegExp ('^([ \\t]*)var ' + n + ' \\[\\]any$').exec (maskedLines[declareLine] ?? '');
+    if (head === null) { return declareLine; }
+    const i = head[1];
+    const read = new RegExp ('^' + i + n + ', _ = [A-Za-z_][\\w.]*\\[ +\\]\\.\\(\\[\\]any\\)$');
+    if (!read.test (maskedLines[declareLine + 1] ?? '')) { return declareLine; }
+    const want = [ i + 'if ' + name + ' == nil {', i + '\t' + name + ' = []any{}', i + '}' ];
+    return want.every ((line: string, j: number) => maskedLines[declareLine + 2 + j] === line) ? (declareLine + 4) : declareLine;
 }
 
 // the last line of the native key collection `var ks []string = nil` / `if m != nil {` / make / `for objectKey := range m {` / append / `}` / `}`
@@ -8500,6 +8514,8 @@ function nativeGuardedListElementReadsSelfTest (ok: SelfTestOk): void {
     const g = (body: string) => nativeGuardedListElementReads ('func (this *X) f(p any) any {\n' + body + '\treturn nil\n}\n');
     ok (g (lists + '\tif len(markets) > 0 {\n' + read ('0', 'markets', 'DerefScalar(') + '\t}\n').indexOf ('var m any = markets[0]') >= 0, 'an enclosing len() guard makes the read native');
     ok (g (lists + '\tvar n int = len(markets)\n\tif n > 0 {\n' + read ('0', 'markets', 'DerefScalar(') + '\t}\n').indexOf ('var m any = markets[0]') >= 0, 'a bound local equal to len() counts');
+    const nativeSlice = '\tvar markets []any\n\tmarkets, _ = raw["markets"].([]any)\n\tif markets == nil {\n\t\tmarkets = []any{}\n\t}\n';
+    ok (g (nativeSlice + '\tvar n int = len(markets)\n\tif n > 0 {\n' + read ('0', 'markets', 'DerefScalar(') + '\t}\n').indexOf ('var m any = markets[0]') >= 0, 'a native defaulted comma-ok slice read is pointer-free and in range');
     ok (g (lists + '\tfor i := 0; i < len(markets); i++ {\n' + read ('i', 'markets', 'DerefScalar(') + '\t}\n').indexOf ('var m any = markets[i]') >= 0, 'a counting loop over len() counts');
     ok (g ('\tvar values []any = []any{}\n\tif len(values) > 0 {\n' + read ('0', 'values', 'DerefScalar(') + '\t}\n').indexOf ('var m any = DerefScalar(values[0])') >= 0, 'a non-SafeList slice keeps derefScalar');
     ok (g ('\tvar values []any = []any{}\n\tif len(values) > 0 {\n' + read ('0', 'values', 'ccxt.DerefScalar(') + '\t}\n').indexOf ('var m any = ccxt.DerefScalar(values[0])') >= 0, 'the ccxt. prefix survives');
@@ -13233,14 +13249,29 @@ function goSafeListSliceReads (content: string): string {
 }
 
 // `var xs []any = SafeListTyped(m, "k")` on a once-declared `this.Extend(map[string]any{}, this.SafeDict(..))` map (non-book key) is `m["k"].([]any)`
+// and `var xs []any = this.SafeListSlice(m, "k", []any{})` on a once-declared `this.Extend(..)` map with no prior writes is `m["k"].([]any)` + empty fallback
 function goExtendMapSafeListReads (content: string): string {
     const re = /^(\t+)var (\w+) \[\]any = (?:ccxt\.)?SafeListTyped\((\w+), "([A-Za-z0-9_]+)"\)$/gm;
-    return content.replace (re, (line: string, ind: string, name: string, mapName: string, key: string, at: number) => {
+    content = content.replace (re, (line: string, ind: string, name: string, mapName: string, key: string, at: number) => {
         if ((key === 'bids') || (key === 'asks')) { return line; }
         const body = goEnclosingFuncText (content, at);
         if (!goOnceDeclaredAs (body, mapName, 'map[string]any', 'this.Extend(map[string]any{}, this.SafeDict(')) { return line; }
         if (new RegExp ('(?:^|[^.\w])' + mapName + '\s*=(?!=)').test (body.replace ('var ' + mapName + ' map[string]any =', ''))) { return line; }
         return ind + 'var ' + name + ' []any\n' + ind + name + ', _ = ' + mapName + '["' + key + '"].([]any)';
+    });
+    const sliceRe = /^(\t+)var (\w+) \[\]any = this\.SafeListSlice\((\w+), "([A-Za-z0-9_]+)", \[\]any\{\}\)$/gm;
+    return content.replace (sliceRe, (line: string, ind: string, name: string, mapName: string, key: string, at: number) => {
+        if ((key === 'bids') || (key === 'asks') || (name === mapName)) { return line; }
+        const body = goEnclosingFuncText (content, at);
+        if (!goOnceDeclaredAs (body, mapName, 'map[string]any', 'this.Extend(')) { return line; }
+        const bodyStart = content.lastIndexOf (body, at);
+        const before = (bodyStart >= 0) ? content.substring (bodyStart, at) : '';
+        const declRx = new RegExp ('\\bvar ' + mapName + ' map\\[string\\]any = this\\.Extend\\(');
+        const declMatch = declRx.exec (before);
+        if (declMatch === null) { return line; }
+        const between = before.substring (declMatch.index + declMatch[0].length);
+        if (new RegExp ('(?:^|[^.\\w])' + mapName + '(?:\\[[^\\n\\]]*\\])?\\s*=(?!=)').test (between)) { return line; }
+        return ind + 'var ' + name + ' []any\n' + ind + name + ', _ = ' + mapName + '["' + key + '"].([]any)\n' + ind + 'if ' + name + ' == nil {\n' + ind + '\t' + name + ' = []any{}\n' + ind + '}';
     });
 }
 
