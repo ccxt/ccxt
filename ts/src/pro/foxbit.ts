@@ -335,11 +335,30 @@ export default class foxbit extends foxbitRest {
             return;
         }
         if (orderbook['nonce'] === undefined) {
-            orderbook.cache.push (data);
+            this.bufferOrderBookUpdate (orderbook, data);
             return;
         }
         if (this.handleOrderBookDelta (client, orderbook, data, requestParams)) {
             client.resolve (orderbook, messageHash);
+        }
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#bufferOrderBookUpdate
+     * @description keeps an update that arrived before the snapshot, dropping the oldest ones past options.watchOrderBook.maxBufferedUpdates, a dropped update shows as a gap when the buffer is replayed and asks for a new snapshot
+     * @param {object} orderbook the stored orderbook
+     * @param {object} data the orderbook update
+     */
+    bufferOrderBookUpdate (orderbook: any, data: Dict) {
+        const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
+        const maxBufferedUpdates = this.safeInteger (bookOptions, 'maxBufferedUpdates', 1000);
+        orderbook.cache.push (data);
+        const cache = orderbook.cache;
+        const cacheLength = cache.length;
+        if (cacheLength > maxBufferedUpdates) {
+            orderbook.cache = this.arraySlice (cache, cacheLength - maxBufferedUpdates);
         }
     }
 
