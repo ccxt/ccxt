@@ -1604,7 +1604,8 @@ func (this *Bingx) ParseMarket(market any) map[string]any {
 	if settle != nil {
 		symbol += ":" + *settle
 	}
-	var fees, _ = this.Fees[typeVar].(map[string]any)
+	var fees map[string]any
+	fees, _ = this.Fees[typeVar].(map[string]any)
 	var contractSize any = nil
 	if swap {
 		if checkIsInverse {
@@ -1935,7 +1936,9 @@ func (this *Bingx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, o
 	if ohlcvs == nil {
 		ohlcvs = []any{}
 	}
-	if (this.SafeListSlice(response, "data", nil) == nil) && (this.SafeDictMap(response, "data") != nil) {
+	var dataList, _ = response["data"].([]any)
+	responseDict, _ := response["data"].(map[string]any)
+	if (dataList == nil) && (responseDict != nil) {
 		ohlcvs = []any{this.SafeDict(response, "data")}
 	}
 
@@ -2539,9 +2542,10 @@ func (this *Bingx) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol
 	if *this.SafeBool(market, "inverse", false) {
 		var dataList []any
 		dataList, _ = response["data"].([]any)
-		data = nil
 		if 0 < len(dataList) {
 			data, _ = dataList[0].(map[string]any)
+		} else {
+			data = nil
 		}
 		if data == nil {
 			data = map[string]any{}
@@ -3810,7 +3814,7 @@ func (this *Bingx) ParseBalance(response map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var contractBalances []any = SafeListTyped(response, "data")
+	var contractBalances, _ = response["data"].([]any)
 	var firstContractBalances map[string]any
 	if 0 < len(contractBalances) {
 		firstContractBalances, _ = contractBalances[0].(map[string]any)
@@ -4967,7 +4971,11 @@ func (this *Bingx) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 		response = parsedResponse
 	}
 	var data map[string]any = SafeMapTyped(response, "data")
-	var result []any = this.SafeListSlice(data, "orders", []any{})
+	var result []any
+	result, _ = data["orders"].([]any)
+	if result == nil {
+		result = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(result, market))}
 	return nil
@@ -5336,14 +5344,16 @@ func (this *Bingx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	// the venue sends stopLoss as a dict, as stringified json or as a number (no price)
 	var stopLossString *string = this.SafeString(orderData, "stopLoss")
-	var stopLossIsDict bool = (this.SafeDictMap(orderData, "stopLoss") != nil)
+	orderDataDict, _ := orderData["stopLoss"].(map[string]any)
+	var stopLossIsDict bool = (orderDataDict != nil)
 	var stopLossPrice *string = this.OmitZero(this.SafeString(this.SafeDict(orderData, "stopLoss", map[string]any{}), "stopPrice"))
 	if !stopLossIsDict && (stopLossString != nil) && (strings.Index(*stopLossString, "{") == 0) {
 		stopLossPrice = this.OmitZero(this.SafeString(this.ParseJson(stopLossString), "stopPrice"))
 	}
 	// the venue sends takeProfit as a dict, as stringified json or as a number (no price)
 	var takeProfitString *string = this.SafeString(orderData, "takeProfit")
-	var takeProfitIsDict bool = (this.SafeDictMap(orderData, "takeProfit") != nil)
+	orderDataDict0, _ := orderData["takeProfit"].(map[string]any)
+	var takeProfitIsDict bool = (orderDataDict0 != nil)
 	var takeProfitPrice *string = this.OmitZero(this.SafeString(this.SafeDict(orderData, "takeProfit", map[string]any{}), "stopPrice"))
 	if !takeProfitIsDict && (takeProfitString != nil) && (strings.Index(*takeProfitString, "{") == 0) {
 		takeProfitPrice = this.OmitZero(this.SafeString(this.ParseJson(takeProfitString), "stopPrice"))
@@ -5729,7 +5739,7 @@ func (this *Bingx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, 
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
-	var clientOrderIds []any = SafeListTyped(params, "clientOrderIds")
+	var clientOrderIds, _ = params["clientOrderIds"].([]any)
 	var paramsOmitted map[string]any = this.OmitDict(params, "clientOrderIds")
 	var idsCount int = len(ids)
 	var idsToParse any = ids
@@ -6895,17 +6905,25 @@ func (this *Bingx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var addressStructures map[string]any = StructResultMap(r.Value, DepositAddressMapToMap)
+	var addressStructures map[string]DepositAddress = r.Value
 	if network != nil {
 
-		ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(addressStructures, network))}
+		var addressStructuresRow DepositAddress
+		if network != nil {
+			addressStructuresRow = addressStructures[*network]
+		}
+		ch <- AsyncResult[DepositAddress]{Value: addressStructuresRow}
 		return nil
 	} else {
 		var options, _ = this.Options["defaultNetworks"].(map[string]any)
 		var defaultNetworkForCurrency *string = this.SafeString(options, code)
 		if defaultNetworkForCurrency != nil {
 
-			ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(addressStructures, defaultNetworkForCurrency))}
+			var addressStructuresRow0 DepositAddress
+			if defaultNetworkForCurrency != nil {
+				addressStructuresRow0 = addressStructures[*defaultNetworkForCurrency]
+			}
+			ch <- AsyncResult[DepositAddress]{Value: addressStructuresRow0}
 			return nil
 		} else {
 			var keys []string = nil
@@ -6917,7 +6935,11 @@ func (this *Bingx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 			}
 			var key *string = this.SafeString(keys, 0)
 
-			ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(addressStructures, key))}
+			var addressStructuresRow1 DepositAddress
+			if key != nil {
+				addressStructuresRow1 = addressStructures[*key]
+			}
+			ch <- AsyncResult[DepositAddress]{Value: addressStructuresRow1}
 			return nil
 		}
 	}

@@ -4397,7 +4397,7 @@ func (this *Binance) Market(symbol *string) map[string]any {
 				return MarketTyped(market)
 			}
 		} else if _, ok := this.Markets_by_id[*symbol]; ok {
-			var markets []any = SafeListTyped(this.Markets_by_id, symbol)
+			var markets, _ = this.Markets_by_id[*symbol].([]any)
 			// begin diff
 			if isDerivative {
 				var defaultTypeStr string
@@ -5533,7 +5533,14 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 	_, has1 := filtersByType["MIN_NOTIONAL"]
 	_, has2 := filtersByType["NOTIONAL"]
 	if has1 || has2 {
-		var filter map[string]any = SafeDict2Typed(filtersByType, "MIN_NOTIONAL", "NOTIONAL")
+		var filter map[string]any
+		filter, _ = filtersByType["MIN_NOTIONAL"].(map[string]any)
+		if filter == nil {
+			filter, _ = filtersByType["NOTIONAL"].(map[string]any)
+		}
+		if filter == nil {
+			filter = map[string]any{}
+		}
 		costLimits["min"] = this.SafeNumber2(filter, "minNotional", "notional")
 		costLimits["max"] = this.SafeNumber(filter, "maxNotional")
 	}
@@ -5660,7 +5667,7 @@ func (this *Binance) ParseBalanceCustom(response map[string]any, optionalArgs ..
 			}
 		}
 	} else if isolated {
-		var assets []any = SafeListTyped(response, "assets")
+		var assets, _ = response["assets"].([]any)
 		for i := 0; i < len(assets); i++ {
 			var asset, _ = assets[i].(map[string]any)
 			var base map[string]any
@@ -5683,7 +5690,7 @@ func (this *Binance) ParseBalanceCustom(response map[string]any, optionalArgs ..
 			}
 		}
 	} else if typeVar != nil && *typeVar == "savings" {
-		var positionAmountVos []any = SafeListTyped(response, "positionAmountVos")
+		var positionAmountVos, _ = response["positionAmountVos"].([]any)
 		for i := 0; i < len(positionAmountVos); i++ {
 			var entry, _ = positionAmountVos[i].(map[string]any)
 			var currencyId *string = this.SafeString(entry, "asset")
@@ -5697,7 +5704,11 @@ func (this *Binance) ParseBalanceCustom(response map[string]any, optionalArgs ..
 			}
 		}
 	} else {
-		var assets []any = this.SafeListSlice(response, "assets", []any{})
+		var assets []any
+		assets, _ = response["assets"].([]any)
+		if assets == nil {
+			assets = []any{}
+		}
 		return this.ParseBalanceList(assets, typeVar, marginMode, false, response)
 	}
 	if timestamp != nil {
@@ -8111,7 +8122,13 @@ func (this *Binance) EditSpotOrderRequest(id string, symbol string, typeVar stri
 		}
 	}
 	request["type"] = uppercaseType
-	var validOrderTypes []any = this.SafeListSlice(market["info"], "orderTypes", []any{})
+	var validOrderTypes []any
+	if validOrderTypesParent, ok := market["info"].(map[string]any); ok {
+		validOrderTypes, _ = validOrderTypesParent["orderTypes"].([]any)
+	}
+	if validOrderTypes == nil {
+		validOrderTypes = []any{}
+	}
 	if !this.InArray(uppercaseType, validOrderTypes) {
 		if initialUppercaseType != uppercaseType {
 			panic(InvalidOrder(this.Id + " triggerPrice parameter is not allowed for " + *this.SafeString(market, "symbol", "") + " " + typeVar + " orders"))
@@ -12757,7 +12774,10 @@ func (this *Binance) fetchMyDustTradesBody(ch chan AsyncResult[[]Trade], optiona
 	var rows int64 = *this.SafeInteger(response, "total", 0)
 	var data []any = []any{}
 	for i := 0; int64(i) < rows; i++ {
-		var logs []any = SafeListTyped(this.SafeDict(results, i), "userAssetDribbletDetails")
+		var logs []any
+		if logsDict, ok := this.SafeDict(results, i).(map[string]any); ok {
+			logs, _ = logsDict["userAssetDribbletDetails"].([]any)
+		}
 		for j := 0; j < len(logs); j++ {
 			data = append(data, this.Extend(logs[j], map[string]any{
 				"isDustTrade": true,
@@ -15079,7 +15099,10 @@ func (this *Binance) ParseAccountPosition(position map[string]any, optionalArgs 
 	}
 	var contracts *float64 = this.ParseNumber(contractsStringAbs)
 	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
-	var leverageBracket []any = SafeListTyped(leverageBrackets, symbol)
+	var leverageBracket []any
+	if symbol != nil {
+		leverageBracket, _ = leverageBrackets[*symbol].([]any)
+	}
 	var maintenanceMarginPercentageString *string = nil
 	for i := 0; i < len(leverageBracket); i++ {
 		var bracket any = leverageBracket[i]
@@ -15313,7 +15336,10 @@ func (this *Binance) ParsePositionRisk(position any, optionalArgs ...any) any {
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var isolatedMarginString *string = this.SafeString(position, "isolatedMargin")
 	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
-	var leverageBracket []any = SafeListTyped(leverageBrackets, symbol)
+	var leverageBracket []any
+	if symbol != nil {
+		leverageBracket, _ = leverageBrackets[*symbol].([]any)
+	}
 	var notionalString *string = this.SafeString2(position, "notional", "notionalValue")
 	var notionalStringAbs *string = Precise.StringAbs(notionalString)
 	var maintenanceMarginPercentageString *string = nil
@@ -15546,7 +15572,7 @@ func (this *Binance) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any
 			var entry, _ = entries[i].(map[string]any)
 			var marketId *string = this.SafeString(entry, "symbol")
 			var symbol *string = this.SafeSymbol(marketId, nil, nil, "contract")
-			var brackets []any = SafeListTyped(entry, "brackets")
+			var brackets, _ = entry["brackets"].([]any)
 			var result []any = []any{}
 			for j := 0; j < len(brackets); j++ {
 				var bracket, _ = brackets[j].(map[string]any)
@@ -17476,7 +17502,10 @@ func (this *Binance) GetNetworkCodeByNetworkUrl(currencyCode *string, optionalAr
 	}
 	for i := 0; i < len(networkCodes); i++ {
 		var currentNetworkCode string = networkCodes[i]
-		var info map[string]any = SafeMapTyped(networks[currentNetworkCode], "info")
+		var info map[string]any
+		if m1, ok1 := networks[currentNetworkCode].(map[string]any); ok1 {
+			info, _ = m1["info"].(map[string]any)
+		}
 		var siteUrl *string = this.SafeString(info, "contractAddressUrl")
 		// check if url matches the field's value
 		var baseDomain *string = this.GetBaseDomainFromUrl(siteUrl)
@@ -17557,28 +17586,28 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 		}, this.HandleClientOrderId(params, apiName, path, method))
 		// handle batchOrders
 		if (path == "batchOrders") && ((method == "POST") || (method == "PUT")) {
-			var batchOrders []any = this.SafeListSlice(extendedParams, "batchOrders", []any{})
+			var batchOrders []any
+			batchOrders, _ = extendedParams["batchOrders"].([]any)
+			if batchOrders == nil {
+				batchOrders = []any{}
+			}
 			var queryBatch string = (this.Json(batchOrders))
 			extendedParams["batchOrders"] = queryBatch
 		}
 		var recvWindow *int64 = this.SafeInteger(extendedParams, "recvWindow")
 		if recvWindow != nil {
-			extendedParams["recvWindow"] = *recvWindow
+			extendedParams["recvWindow"] = recvWindow
 		} else if defaultRecvWindow != nil {
-			if defaultRecvWindow != nil {
-				extendedParams["recvWindow"] = *defaultRecvWindow
-			} else {
-				extendedParams["recvWindow"] = nil
-			}
+			extendedParams["recvWindow"] = defaultRecvWindow
 		}
 		if (apiName == "sapi") && (path == "asset/dust") {
 			query = this.UrlencodeWithArrayRepeat(extendedParams)
 		} else if (path == "batchOrders") || (strings.Index(path, "sub-account") >= 0) || (path == "capital/withdraw/apply") || (strings.Index(path, "staking") >= 0) || (strings.Index(path, "simple-earn") >= 0) {
 			if (method == "DELETE") && (path == "batchOrders") {
-				var orderidlist []any = SafeListTyped(extendedParams, "orderidlist")
+				var orderidlist, _ = extendedParams["orderidlist"].([]any)
 				var origclientorderidlist []any = SafeList2Typed(extendedParams, "origclientorderidlist", "origClientOrderIdList")
 				extendedParams = this.OmitDict(extendedParams, []any{"orderidlist", "origclientorderidlist", "origClientOrderIdList"})
-				if _, extendedParamsHas := extendedParams["symbol"]; extendedParamsHas {
+				if _, ok := extendedParams["symbol"]; ok {
 					var encodedSymbol string = this.EncodeURIComponent(this.SafeString(extendedParams, "symbol", ""))
 					extendedParams["symbol"] = encodedSymbol
 				}
@@ -17644,24 +17673,32 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 }
 func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) map[string]any {
 	// the only callers pass handleErrors' url, which is a non-nullable string everywhere
-	var marketType any = nil
+	var marketType *string = nil
 	var hostname string = "binance.com"
 	if true {
 		hostname = this.Hostname
 	}
 	if strings.HasPrefix(url, "https://api."+hostname+"/") || strings.HasPrefix(url, "https://demo-api") || strings.HasPrefix(url, "https://testnet.binance.vision") {
-		marketType = "spot"
+		marketTypeStr := "spot"
+		marketType = &marketTypeStr
 	} else if strings.HasPrefix(url, "https://dapi."+hostname+"/") || strings.HasPrefix(url, "https://demo-dapi") || strings.HasPrefix(url, "https://testnet.binancefuture.com/dapi") {
-		marketType = "inverse"
+		marketTypeStr2 := "inverse"
+		marketType = &marketTypeStr2
 	} else if strings.HasPrefix(url, "https://fapi."+hostname+"/") || strings.HasPrefix(url, "https://demo-fapi") || strings.HasPrefix(url, "https://testnet.binancefuture.com/fapi") {
-		marketType = "linear"
+		marketTypeStr3 := "linear"
+		marketType = &marketTypeStr3
 	} else if strings.HasPrefix(url, "https://eapi."+hostname+"/") {
-		marketType = "option"
+		marketTypeStr4 := "option"
+		marketType = &marketTypeStr4
 	} else if strings.HasPrefix(url, "https://papi."+hostname+"/") {
-		marketType = "portfolioMargin"
+		marketTypeStr5 := "portfolioMargin"
+		marketType = &marketTypeStr5
 	}
 	if marketType != nil {
-		var exceptionsForMarketType map[string]any = SafeMapTyped(this.Exceptions, marketType)
+		var exceptionsForMarketType map[string]any
+		if marketType != nil {
+			exceptionsForMarketType, _ = this.Exceptions[*marketType].(map[string]any)
+		}
 		if res, ok := exceptionsForMarketType[exactOrBroad].(map[string]any); ok {
 			return res
 		}
@@ -17785,7 +17822,10 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 		// cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
 		var arrayLength int = len(responseParsedList)
 		if arrayLength == 1 {
-			var element map[string]any = SafeMapTyped(responseParsed, 0)
+			var element map[string]any
+			if 0 < len(responseParsedList) {
+				element, _ = responseParsedList[0].(map[string]any)
+			}
 			var errorCode *string = this.SafeString(element, "code")
 			if errorCode != nil {
 				this.ThrowExactlyMatchedException(this.GetExceptionsByUrl(url, "exact"), errorCode, this.Id+" "+body)
@@ -17812,7 +17852,7 @@ func (this *Binance) CalculateRateLimiterCost(api []string, method string, path 
 		return config["noPoolId"]
 	} else if _, ok := config["byLimit"]; ok && has8 {
 		var limit *int64 = this.SafeInteger(params, "limit")
-		var byLimit []any = SafeListTyped(config, "byLimit")
+		var byLimit, _ = config["byLimit"].([]any)
 		for i := 0; i < len(byLimit); i++ {
 			var entry any = byLimit[i]
 			var entryLimit int64 = *this.SafeInteger(entry, 0, 0)
@@ -18335,7 +18375,7 @@ func (this *Binance) ParseIsolatedBorrowRate(info map[string]any, optionalArgs .
 	_ = market
 	var marketId *string = this.SafeString(info, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, nil, "spot")
-	var data []any = SafeListTyped(info, "data")
+	var data, _ = info["data"].([]any)
 	var baseInfo map[string]any
 	if 0 < len(data) {
 		baseInfo, _ = data[0].(map[string]any)
@@ -19904,7 +19944,7 @@ func (this *Binance) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response := r1.Raw
+		var response []any = r1.Value
 		//
 		// [
 		//     {
@@ -19920,7 +19960,14 @@ func (this *Binance) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol
 			panic(NullResponse(this.Id + " fetchMarginMode() returned empty response"))
 		}
 
-		ch <- AsyncResult[MarginMode]{Value: this.ParseMarginMode(this.SafeDictMap(response, 0, map[string]any{}), market)}
+		var responseRow map[string]any
+		if len(response) > 0 {
+			responseRow, _ = response[0].(map[string]any)
+		}
+		if responseRow == nil {
+			responseRow = map[string]any{}
+		}
+		ch <- AsyncResult[MarginMode]{Value: this.ParseMarginMode(responseRow, market)}
 		return nil
 	} else if subType != nil && *subType == "inverse" {
 
@@ -20470,7 +20517,7 @@ func (this *Binance) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id s
 	}
 	var data any = response
 	if code != nil && *code == "BUSD" {
-		var rows []any = SafeListTyped(response, "rows")
+		var rows, _ = response["rows"].([]any)
 		data = this.SafeDict(rows, 0, map[string]any{})
 	}
 	var fromCurrencyId *string = this.SafeString2(data, "deductedAsset", "fromAsset")

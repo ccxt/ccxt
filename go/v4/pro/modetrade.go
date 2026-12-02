@@ -1317,7 +1317,11 @@ func (this *Modetrade) HandleOrder(client ccxt.ClientInterface, message any, top
 		if orderId == nil {
 			order = nil
 		} else {
-			order = this.SafeDictMap(orders, orderId)
+			if orderId != nil {
+				order, _ = orders[*orderId].(map[string]any)
+			} else {
+				order = nil
+			}
 		}
 		if order != nil {
 			var fee any = this.SafeValue(order, "fee")
@@ -1718,7 +1722,8 @@ func (this *Modetrade) HandleBalance(client ccxt.ClientInterface, message map[st
 	if data == nil {
 		data = map[string]any{}
 	}
-	var balances, _ = data["balances"].(map[string]any)
+	var balances map[string]any
+	balances, _ = data["balances"].(map[string]any)
 	var keys []string = nil
 	if balances != nil {
 		keys = make([]string, 0, len(balances))

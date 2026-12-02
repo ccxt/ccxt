@@ -2373,17 +2373,17 @@ func (this *Modetrade) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	var remaining *string = Precise.StringSub(cost, filled)
 	var fee *float64 = this.SafeNumber2(order, "total_fee", "totalFee")
 	var feeCurrency *string = this.SafeString2(order, "fee_asset", "feeAsset")
-	var transactions []any = SafeListTyped(order, "Transactions")
+	var transactions, _ = order["Transactions"].([]any)
 	var triggerPrice *float64 = this.SafeNumber(order, "triggerPrice")
 	var takeProfitPrice *float64 = nil
 	var stopLossPrice *float64 = nil
-	var childOrders []any = SafeListTyped(order, "childOrders")
+	var childOrders, _ = order["childOrders"].([]any)
 	if childOrders != nil {
 		var first map[string]any
 		if 0 < len(childOrders) {
 			first, _ = childOrders[0].(map[string]any)
 		}
-		var innerChildOrders []any = SafeListTyped(first, "childOrders")
+		var innerChildOrders, _ = first["childOrders"].([]any)
 		var innerChildOrdersLength int = len(innerChildOrders)
 		if innerChildOrdersLength > 0 {
 			var takeProfitOrder, _ = innerChildOrders[0].(map[string]any)
@@ -2513,7 +2513,7 @@ func (this *Modetrade) CreateOrderRequest(symbol string, typeVar string, side *s
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
 	var algoType *string = this.SafeString(params, "algoType")
-	var paramsChildOrders []any = SafeListTyped(params, "childOrders")
+	var paramsChildOrders, _ = params["childOrders"].([]any)
 	var isConditional bool = (triggerPrice != nil) || hasStopLoss || hasTakeProfit || (paramsChildOrders != nil)
 	var isMarket bool = (orderType == "MARKET")
 	var timeInForce *string = this.SafeStringLower(params, "timeInForce")
@@ -2652,7 +2652,7 @@ func (this *Modetrade) createOrderBody(ch chan AsyncResult[Order], symbol string
 	var triggerPrice *string = this.SafeString2(params, "triggerPrice", "stopPrice")
 	var stopLoss any = this.SafeValue(params, "stopLoss")
 	var takeProfit any = this.SafeValue(params, "takeProfit")
-	var childOrders []any = SafeListTyped(params, "childOrders")
+	var childOrders, _ = params["childOrders"].([]any)
 	var isConditional bool = (triggerPrice != nil) || (stopLoss != nil) || (takeProfit != nil) || (childOrders != nil)
 	var response map[string]any = nil
 	if isConditional {
@@ -2728,7 +2728,7 @@ func (this *Modetrade) createOrdersBody(ch chan AsyncResult[[]Order], orders []m
 		var triggerPrice *string = this.SafeString2(orderParams, "triggerPrice", "stopPrice")
 		var stopLoss, _ = orderParams["stopLoss"].(map[string]any)
 		var takeProfit, _ = orderParams["takeProfit"].(map[string]any)
-		var childOrders []any = SafeListTyped(orderParams, "childOrders")
+		var childOrders, _ = orderParams["childOrders"].([]any)
 		var isConditional bool = (triggerPrice != nil) || (stopLoss != nil) || (takeProfit != nil) || (childOrders != nil)
 		if isConditional {
 			panic(NotSupported(this.Id + " createOrders() only support non-stop order"))
@@ -2820,7 +2820,7 @@ func (this *Modetrade) editOrderBody(ch chan AsyncResult[Order], id string, symb
 	if triggerPrice != nil {
 		request["triggerPrice"] = this.PriceToPrecision(&symbol, triggerPrice)
 	}
-	var childOrders []any = SafeListTyped(params, "childOrders")
+	var childOrders, _ = params["childOrders"].([]any)
 	var isConditional bool = (triggerPrice != nil) || (childOrders != nil)
 	var orderQtyKey string = "order_quantity"
 	if isConditional {
@@ -4774,7 +4774,7 @@ func (this *Modetrade) Sign(path string, optionalArgs ...any) map[string]any {
 			if !(isSandboxMode != nil && *isSandboxMode) {
 				var brokerId *string = this.SafeString(this.Options, "brokerId", "CCXTMODE")
 				if path == "batch-order" {
-					var ordersList []any = SafeListTyped(paramsSorted, "orders")
+					var ordersList, _ = paramsSorted["orders"].([]any)
 					var taggedOrders []any = []any{}
 					for i := 0; i < len(ordersList); i++ {
 						taggedOrders = append(taggedOrders, this.Extend(this.SafeDict(ordersList, i, map[string]any{}), map[string]any{

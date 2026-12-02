@@ -369,7 +369,8 @@ func (this *Extended) HandleBalance(client ccxt.ClientInterface, message map[str
 		data = map[string]any{}
 	}
 	this.Balance["info"] = data
-	var balance, _ = data["balance"].(map[string]any)
+	var balance map[string]any
+	balance, _ = data["balance"].(map[string]any)
 	if balance != nil {
 		var currencyId *string = this.SafeString(balance, "collateralName")
 		var code *string = this.SafeCurrencyCode(currencyId)
@@ -380,7 +381,7 @@ func (this *Extended) HandleBalance(client ccxt.ClientInterface, message map[str
 			this.Balance[*code] = account
 		}
 	}
-	var spotBalances []any = ccxt.SafeListTyped(data, "spotBalances")
+	var spotBalances, _ = data["spotBalances"].([]any)
 	for i := 0; i < len(spotBalances); i++ {
 		var spotBalance, _ = spotBalances[i].(map[string]any)
 		var currencyId *string = this.SafeString(spotBalance, "asset")

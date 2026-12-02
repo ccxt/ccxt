@@ -1013,7 +1013,11 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 			if sequence == nil {
 				return
 			}
-			var previousInfo map[string]any = this.SafeDictMap(previousOrder, "info", map[string]any{})
+			var previousInfo map[string]any
+			previousInfo, _ = previousOrder["info"].(map[string]any)
+			if previousInfo == nil {
+				previousInfo = map[string]any{}
+			}
 			var previousSequence *int64 = this.SafeInteger(previousInfo, "sequence")
 			if (previousSequence == nil) || (*sequence > *previousSequence) {
 				if typeVar != nil && *typeVar == "match" {
@@ -1071,7 +1075,7 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 							}
 						}
 					}
-					if this.SafeDictMap(previousOrder, "fee") == nil {
+					if previousOrderDict, _ := previousOrder["fee"].(map[string]any); previousOrderDict == nil {
 						var newFee map[string]any = map[string]any{
 							"cost":     0,
 							"currency": this.SafeString(trade["fee"], "currency"),
@@ -1080,7 +1084,11 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 							previousOrder["fee"] = newFee
 						}
 					}
-					var previousOrderFee map[string]any = this.SafeDictMap(previousOrder, "fee", map[string]any{})
+					var previousOrderFee map[string]any
+					previousOrderFee, _ = previousOrder["fee"].(map[string]any)
+					if previousOrderFee == nil {
+						previousOrderFee = map[string]any{}
+					}
 					if (this.SafeNumber(previousOrderFee, "cost") != nil) && (this.SafeNumber(trade["fee"], "cost") != nil) {
 						if ptrValue := this.ParseNumber(ccxt.Precise.StringAdd(this.SafeString(previousOrderFee, "cost"), this.SafeString(trade["fee"], "cost"))); ptrValue != nil {
 							previousOrderFee["cost"] = *ptrValue

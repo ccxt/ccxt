@@ -1146,7 +1146,11 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		//        "next_page_token": "QlRDL1VTRHxNfDIwMjItMDctMjFUMDU6MDE6MDAuMDAwMDAwMDAwWg=="
 		//     }
 		//
-		var bars map[string]any = this.SafeDictMap(response, "bars", map[string]any{})
+		var bars map[string]any
+		bars, _ = r1.Value["bars"].(map[string]any)
+		if bars == nil {
+			bars = map[string]any{}
+		}
 		ohlcvs = nil
 		if marketId != nil {
 			ohlcvs, _ = bars[*marketId].([]any)
@@ -1169,7 +1173,10 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 					panic(r2.Err)
 				}
 				response = r2.Raw
-				bars = this.SafeDictMap(response, "bars", map[string]any{})
+				bars, _ = r2.Value["bars"].(map[string]any)
+				if bars == nil {
+					bars = map[string]any{}
+				}
 				var page []any
 				if marketId != nil {
 					page, _ = bars[*marketId].([]any)
@@ -3011,7 +3018,7 @@ func (this *Alpaca) ParseBalance(response map[string]any) map[string]any {
 	//     ]
 	//
 	var account, _ = response["account"].(map[string]any)
-	var positions []any = SafeListTyped(response, "positions")
+	var positions, _ = response["positions"].([]any)
 	var result map[string]any = map[string]any{
 		"info": response,
 	}

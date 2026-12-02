@@ -2606,13 +2606,17 @@ func (this *Hibachi) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optiona
 	var request map[string]any = map[string]any{
 		"accountId": this.GetAccountId(),
 	}
+	var rawPromises []any = []any{this.PrivateGetCapitalHistory(this.Extend(request, params)), this.PrivateGetTradeAccountTradingHistory(this.Extend(request, params))}
 
-	r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](this.PrivateGetCapitalHistory(this.Extend(request, params)), this.PrivateGetTradeAccountTradingHistory(this.Extend(request, params)))
+	r1 := <-promiseAll(rawPromises)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var promises []map[string]any = r1.Value
-	var responseCapitalHistory map[string]any = promises[0]
+	var promises []any = r1.Value
+	var responseCapitalHistory map[string]any
+	if 0 < len(promises) {
+		responseCapitalHistory, _ = promises[0].(map[string]any)
+	}
 	//
 	// {
 	//     "transactions": [
@@ -2671,7 +2675,10 @@ func (this *Hibachi) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optiona
 	if rowsCapitalHistory == nil {
 		rowsCapitalHistory = []any{}
 	}
-	var responseTradingHistory map[string]any = promises[1]
+	var responseTradingHistory map[string]any
+	if 1 < len(promises) {
+		responseTradingHistory, _ = promises[1].(map[string]any)
+	}
 	//
 	// {
 	//     "tradingHistory": [

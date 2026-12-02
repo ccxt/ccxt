@@ -134,8 +134,10 @@ func (this *Cex) HandleBalance(client ccxt.ClientInterface, message map[string]a
 	if data == nil {
 		data = map[string]any{}
 	}
-	var freeBalance, _ = data["balance"].(map[string]any)
-	var usedBalance, _ = data["obalance"].(map[string]any)
+	var freeBalance map[string]any
+	freeBalance, _ = data["balance"].(map[string]any)
+	var usedBalance map[string]any
+	usedBalance, _ = data["obalance"].(map[string]any)
 	if this.Balance == nil {
 		this.Balance = map[string]any{}
 	}
@@ -1195,7 +1197,7 @@ func (this *Cex) HandleOrdersSnapshot(client ccxt.ClientInterface, message map[s
 	//     }
 	//
 	var symbol string = *this.SafeString(message, "oid", "") // symbol is set as requestId in watchOrders
-	var rawOrders []any = ccxt.SafeListTyped(message, "data")
+	var rawOrders, _ = message["data"].([]any)
 	if this.Orders == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "ordersLimit", 1000)
 		this.Orders = ccxt.NewArrayCacheBySymbolById(limit)
@@ -1993,7 +1995,7 @@ func (this *Cex) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.ParseOrders(canceledOrders, nil, nil, nil, params))}
 	return nil
 }
-func (this *Cex) ResolveData(client ccxt.ClientInterface, message any) {
+func (this *Cex) ResolveData(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//    "e": "open-orders",
 	//    "data": [
@@ -2011,7 +2013,7 @@ func (this *Cex) ResolveData(client ccxt.ClientInterface, message any) {
 	//    "ok": "ok"
 	//    }
 	//
-	var data []any = ccxt.SafeListTyped(message, "data")
+	var data, _ = message["data"].([]any)
 	var messageHash *string = this.SafeString(message, "oid")
 	client.Resolve(data, messageHash)
 }

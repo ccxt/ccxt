@@ -1136,8 +1136,18 @@ func (this *Bitvavo) HandleOrderBookMessage(client ccxt.ClientInterface, message
 	var nonce *int64 = this.SafeInteger(message, "nonce")
 	var currentNonce *int64 = this.SafeInteger(orderbook, "nonce")
 	if (nonce != nil) && (currentNonce != nil) && (*nonce > *currentNonce) {
-		this.HandleDeltas(orderbook.GetAsks(), this.SafeListSlice(message, "asks", []any{}))
-		this.HandleDeltas(orderbook.GetBids(), this.SafeListSlice(message, "bids", []any{}))
+		var deltas77612 []any
+		deltas77612, _ = message["asks"].([]any)
+		if deltas77612 == nil {
+			deltas77612 = []any{}
+		}
+		this.HandleDeltas(orderbook.GetAsks(), deltas77612)
+		var deltas77712 []any
+		deltas77712, _ = message["bids"].([]any)
+		if deltas77712 == nil {
+			deltas77712 = []any{}
+		}
+		this.HandleDeltas(orderbook.GetBids(), deltas77712)
 		orderbook.SetNonce(nonce)
 	}
 	return orderbook

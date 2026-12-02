@@ -415,7 +415,8 @@ func (this *Cryptomus) ParseMarket(market any) map[string]any {
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var fees, _ = this.Fees["trading"].(map[string]any)
+	var fees map[string]any
+	fees, _ = this.Fees["trading"].(map[string]any)
 	return this.SafeMarketStructure(map[string]any{
 		"id":             marketId,
 		"symbol":         *base + "/" + *quote,
@@ -1335,7 +1336,7 @@ func (this *Cryptomus) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	var typeVar *string = this.SafeString(order, "type")
 	var side *string = this.SafeString(order, "direction")
 	var price *float64 = this.SafeNumber(order, "price")
-	var transaction []any = SafeListTyped(deal, "transactions")
+	var transaction, _ = deal["transactions"].([]any)
 	var fee map[string]any = nil
 	var firstTx map[string]any
 	if 0 < len(transaction) {

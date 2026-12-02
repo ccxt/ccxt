@@ -590,7 +590,8 @@ func (this *Bitvavo) ParseMarkets(markets []any) []any {
 	if defaultFees == nil {
 		defaultFees = map[string]any{}
 	}
-	var feesByCategory, _ = this.Fees["byCategory"].(map[string]any)
+	var feesByCategory map[string]any
+	feesByCategory, _ = this.Fees["byCategory"].(map[string]any)
 	for i := 0; i < len(markets); i++ {
 		var market, _ = markets[i].(map[string]any)
 		var id *string = this.SafeString(market, "market")
@@ -603,7 +604,13 @@ func (this *Bitvavo) ParseMarkets(markets []any) []any {
 		}
 		var status *string = this.SafeString(market, "status")
 		var feeCategory *string = this.SafeString(market, "feeCategory")
-		var fees map[string]any = this.SafeDictMap(feesByCategory, feeCategory, defaultFees)
+		var fees map[string]any
+		if feeCategory != nil {
+			fees, _ = feesByCategory[*feeCategory].(map[string]any)
+		}
+		if fees == nil {
+			fees = defaultFees
+		}
 		result = append(result, this.SafeMarketStructure(map[string]any{
 			"id":             id,
 			"symbol":         *base + "/" + *quote,

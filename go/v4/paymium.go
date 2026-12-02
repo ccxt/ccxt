@@ -883,7 +883,7 @@ func (this *Paymium) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 	var currencyId *string = this.SafeString(transfer, "currency")
 	var updatedAt *string = this.SafeString(transfer, "updated_at")
 	var timetstamp any = this.ParseDate(updatedAt)
-	var accountOperations []any = SafeListTyped(transfer, "account_operations")
+	var accountOperations, _ = transfer["account_operations"].([]any)
 	var firstOperation map[string]any
 	if 0 < len(accountOperations) {
 		firstOperation, _ = accountOperations[0].(map[string]any)

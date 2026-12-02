@@ -984,10 +984,16 @@ func (this *Bitrue) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	var defaultTypes []any = []any{"spot", "linear", "inverse"}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
 	if fetchMarketsOptions != nil {
-		types = this.SafeListSlice(fetchMarketsOptions, "types", defaultTypes)
+		types, _ = fetchMarketsOptions["types"].([]any)
+		if types == nil {
+			types = defaultTypes
+		}
 	} else {
 		// for backward-compatibility
-		types = this.SafeListSlice(this.Options, "fetchMarkets", defaultTypes)
+		types, _ = this.Options["fetchMarkets"].([]any)
+		if types == nil {
+			types = defaultTypes
+		}
 	}
 	for i := 0; i < len(types); i++ {
 		var marketType string = *this.SafeString(types, i, "")
@@ -1325,7 +1331,10 @@ func (this *Bitrue) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 				panic(r1.Err)
 			}
 			response = r1.Value
-			result = this.SafeDictMap(response, "data", map[string]any{})
+			result, _ = response["data"].(map[string]any)
+			if result == nil {
+				result = map[string]any{}
+			}
 		} else {
 
 			r2 := <-this.FapiV2PrivateGetAccount(paramsSubType)
@@ -1333,7 +1342,10 @@ func (this *Bitrue) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 				panic(r2.Err)
 			}
 			response = r2.Value
-			result = this.SafeDictMap(response, "data", map[string]any{})
+			result, _ = response["data"].(map[string]any)
+			if result == nil {
+				result = map[string]any{}
+			}
 		}
 	} else {
 
@@ -2514,7 +2526,13 @@ func (this *Bitrue) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	} else if *this.SafeBool(market, "spot", false) {
 		request["symbol"] = market["id"]
 		request["quantity"] = this.AmountToPrecision(&symbol, amount)
-		var validOrderTypes []any = this.SafeListSlice(market["info"], "orderTypes", []any{})
+		var validOrderTypes []any
+		if validOrderTypesParent, ok := market["info"].(map[string]any); ok {
+			validOrderTypes, _ = validOrderTypesParent["orderTypes"].([]any)
+		}
+		if validOrderTypes == nil {
+			validOrderTypes = []any{}
+		}
 		if !this.InArray(uppercaseType, validOrderTypes) {
 			panic(InvalidOrder(this.Id + " " + typeVar + " is not a valid order type in market " + symbol))
 		}
@@ -4261,7 +4279,7 @@ func (this *Bitrue) CalculateRateLimiterCost(api []string, method string, path s
 		return config["noSymbol"]
 	} else if _, ok := config["byLimit"]; ok && (paramsLimit != nil) {
 		var limit *int64 = this.SafeInteger(params, "limit")
-		var byLimit []any = SafeListTyped(config, "byLimit")
+		var byLimit, _ = config["byLimit"].([]any)
 		for i := 0; i < len(byLimit); i++ {
 			var entry any = byLimit[i]
 			var threshold *int64 = this.SafeInteger(entry, 0)

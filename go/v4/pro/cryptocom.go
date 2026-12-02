@@ -213,7 +213,11 @@ func (this *Cryptocom) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccx
 	}
 	bookSubscriptionType, paramsBookSubscriptionType := this.HandleOptionStringAndParams(params, "watchOrderBook", "bookSubscriptionType", "SNAPSHOT_AND_UPDATE")
 	bookSubscriptionType2, paramsBookSubscriptionType2 := this.HandleOptionStringAndParams(paramsBookSubscriptionType, "watchOrderBookForSymbols", "bookSubscriptionType", bookSubscriptionType)
-	var bookParams map[string]any = this.SafeDictMap(paramsBookSubscriptionType2, "params", map[string]any{})
+	var bookParams map[string]any
+	bookParams, _ = paramsBookSubscriptionType2["params"].(map[string]any)
+	if bookParams == nil {
+		bookParams = map[string]any{}
+	}
 	if bookSubscriptionType2 != nil {
 		bookParams["bookSubscriptionType"] = *bookSubscriptionType2
 	} else {
@@ -224,7 +228,11 @@ func (this *Cryptocom) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccx
 	})
 	bookUpdateFrequency, paramsBookUpdateFrequency := this.HandleOptionStringAndParams(paramsWithBook, "watchOrderBook", "bookUpdateFrequency")
 	bookUpdateFrequency2, paramsBookUpdateFrequency2 := this.HandleOptionStringAndParams(paramsBookUpdateFrequency, "watchOrderBookForSymbols", "bookUpdateFrequency", bookUpdateFrequency)
-	var frequencyParams map[string]any = this.SafeDictMap(paramsBookUpdateFrequency2, "params", map[string]any{})
+	var frequencyParams map[string]any
+	frequencyParams, _ = paramsBookUpdateFrequency2["params"].(map[string]any)
+	if frequencyParams == nil {
+		frequencyParams = map[string]any{}
+	}
 	if bookUpdateFrequency2 != nil {
 		if bookUpdateFrequency2 != nil {
 			frequencyParams["bookSubscriptionType"] = *bookUpdateFrequency2
@@ -293,7 +301,11 @@ func (this *Cryptocom) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[b
 	}
 	bookSubscriptionType, paramsBookSubscriptionType := this.HandleOptionStringAndParams(params, "watchOrderBook", "bookSubscriptionType", "SNAPSHOT_AND_UPDATE")
 	bookSubscriptionType2, paramsBookSubscriptionType2 := this.HandleOptionStringAndParams(paramsBookSubscriptionType, "watchOrderBookForSymbols", "bookSubscriptionType", bookSubscriptionType)
-	var bookParams map[string]any = this.SafeDictMap(paramsBookSubscriptionType2, "params", map[string]any{})
+	var bookParams map[string]any
+	bookParams, _ = paramsBookSubscriptionType2["params"].(map[string]any)
+	if bookParams == nil {
+		bookParams = map[string]any{}
+	}
 	if bookSubscriptionType2 != nil {
 		bookParams["bookSubscriptionType"] = *bookSubscriptionType2
 	} else {
@@ -304,7 +316,11 @@ func (this *Cryptocom) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[b
 	})
 	bookUpdateFrequency, paramsBookUpdateFrequency := this.HandleOptionStringAndParams(paramsWithBook, "watchOrderBook", "bookUpdateFrequency")
 	bookUpdateFrequency2, paramsBookUpdateFrequency2 := this.HandleOptionStringAndParams(paramsBookUpdateFrequency, "watchOrderBookForSymbols", "bookUpdateFrequency", bookUpdateFrequency)
-	var frequencyParams map[string]any = this.SafeDictMap(paramsBookUpdateFrequency2, "params", map[string]any{})
+	var frequencyParams map[string]any
+	frequencyParams, _ = paramsBookUpdateFrequency2["params"].(map[string]any)
+	if frequencyParams == nil {
+		frequencyParams = map[string]any{}
+	}
 	if bookUpdateFrequency2 != nil {
 		if bookUpdateFrequency2 != nil {
 			frequencyParams["bookSubscriptionType"] = *bookUpdateFrequency2
@@ -427,8 +443,22 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 			}
 		}
 	}
-	this.HandleDeltas(orderbook.GetAsks(), this.SafeListSlice(books, "asks", []any{}))
-	this.HandleDeltas(orderbook.GetBids(), this.SafeListSlice(books, "bids", []any{}))
+	var deltas3028 []any
+	if deltas3028Map, ok := books.(map[string]any); ok {
+		deltas3028, _ = deltas3028Map["asks"].([]any)
+	}
+	if deltas3028 == nil {
+		deltas3028 = []any{}
+	}
+	this.HandleDeltas(orderbook.GetAsks(), deltas3028)
+	var deltas3038 []any
+	if deltas3038Map, ok := books.(map[string]any); ok {
+		deltas3038, _ = deltas3038Map["bids"].([]any)
+	}
+	if deltas3038 == nil {
+		deltas3038 = []any{}
+	}
+	this.HandleDeltas(orderbook.GetBids(), deltas3038)
 	orderbook.SetNonce(nonce)
 	this.Orderbooks[symbol] = orderbook
 	var messageHash string = "orderbook:" + symbol
@@ -1637,7 +1667,10 @@ func (this *Cryptocom) HandleBalance(client ccxt.ClientInterface, message map[st
 	if data == nil {
 		data = []any{}
 	}
-	var positionBalances []any = ccxt.SafeListTyped(this.SafeDict(data, 0), "position_balances")
+	var positionBalances []any
+	if positionBalancesDict, ok := this.SafeDict(data, 0).(map[string]any); ok {
+		positionBalances, _ = positionBalancesDict["position_balances"].([]any)
+	}
 	this.Balance["info"] = data
 	for i := 0; i < len(positionBalances); i++ {
 		var balance, _ = positionBalances[i].(map[string]any)
@@ -2115,7 +2148,14 @@ func (this *Cryptocom) HandleSubscribe(client ccxt.ClientInterface, message map[
 		"user.balance":          this.HandleBalance,
 		"user.position_balance": this.HandlePositions,
 	}
-	var result map[string]any = ccxt.SafeDict2Typed(message, "result", "info", map[string]any{})
+	var result map[string]any
+	result, _ = message["result"].(map[string]any)
+	if result == nil {
+		result, _ = message["info"].(map[string]any)
+	}
+	if result == nil {
+		result = map[string]any{}
+	}
 	var channel *string = this.SafeString(result, "channel")
 	if (channel != nil) && (strings.Index(*channel, "user.trade") > -1) {
 		// channel might be user.trade.BTC_USDT
@@ -2253,13 +2293,13 @@ func (this *Cryptocom) HandleUnsubscribe(client ccxt.ClientInterface, message ma
 			continue
 		}
 		if strings.HasPrefix(messageHash, "unsubscribe") {
-			var subscription any = client.SubscriptionSafe(messageHash)
+			var subscription map[string]any = client.SubscriptionDict(messageHash)
 			var subId *string = this.SafeString(subscription, "id")
 			if id != subId && (id == nil || subId == nil || *id != *subId) {
 				continue
 			}
 			var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-			var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+			var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 			if messageHashes != nil {
 				for j := 0; j < len(messageHashes); j++ {
 					var unsubHash string = messageHashes[j]

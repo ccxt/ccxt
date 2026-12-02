@@ -1036,7 +1036,13 @@ func (this *Coincheck) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradi
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
 		var market map[string]any = this.Market(&symbol)
-		var fee map[string]any = this.SafeDictMap(fees, market["id"], map[string]any{})
+		var fee map[string]any
+		if keyStr, ok := market["id"].(string); ok {
+			fee, _ = fees[keyStr].(map[string]any)
+		}
+		if fee == nil {
+			fee = map[string]any{}
+		}
 		result[symbol] = map[string]any{
 			"info":       fee,
 			"symbol":     symbol,

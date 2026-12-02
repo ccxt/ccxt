@@ -485,10 +485,7 @@ func (this *Myriad) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var rawQuestion any = nil
-		if r.Value != nil {
-			rawQuestion = r.Value
-		}
+		var rawQuestion map[string]any = r.Value
 		var orderBookEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawQuestion))
 		this.IndexEventOutcomes(orderBookEvent)
 
@@ -1548,7 +1545,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var networkId *string = this.SafeString(info, "networkId")
 	var chains, _ = this.Options["chains"].(map[string]any)
-	var chainConfig map[string]any = nil
+	var chainConfig map[string]any
 	if networkId != nil {
 		chainConfig, _ = chains[*networkId].(map[string]any)
 	}
@@ -1814,7 +1811,7 @@ func (this *Myriad) GetOrderResponseFromParams(id string, optionalArgs ...any) a
 			return keyedResponse
 		}
 	}
-	var orderResponses []any = ccxt.SafeListTyped(params, "orderResponses")
+	var orderResponses, _ = params["orderResponses"].([]any)
 	if orderResponses != nil {
 		var responsesLength int = len(orderResponses)
 		for i := 0; i < responsesLength; i++ {
@@ -2212,7 +2209,10 @@ func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	}
 	var rawOrderKeysLength int = len(rawOrderKeys)
 	if rawOrderKeysLength == 0 {
-		rawOrder = this.SafeDictMap(fetchedInfo, "order", map[string]any{})
+		rawOrder, _ = fetchedInfo["order"].(map[string]any)
+		if rawOrder == nil {
+			rawOrder = map[string]any{}
+		}
 	}
 	var networkId *string = this.SafeStringN(fetched, []any{"networkId", "network_id"})
 	if networkId == nil {
@@ -2400,7 +2400,10 @@ func (this *Myriad) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		}
 		var rawOrderKeysLength int = len(rawOrderKeys)
 		if rawOrderKeysLength == 0 {
-			rawOrder = this.SafeDictMap(fetchedInfo, "order", map[string]any{})
+			rawOrder, _ = fetchedInfo["order"].(map[string]any)
+			if rawOrder == nil {
+				rawOrder = map[string]any{}
+			}
 		}
 		var fetchedNetworkId *string = this.SafeStringN(fetched, []any{"networkId", "network_id"})
 		if fetchedNetworkId == nil {
@@ -2881,7 +2884,7 @@ func (this *Myriad) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	_ = params
 	var networkId *string = this.SafeString2(params, "network_id", "network", this.SafeString(this.Options, "defaultNetworkId", "56"))
 	var chains, _ = this.Options["chains"].(map[string]any)
-	var chainConfig map[string]any = nil
+	var chainConfig map[string]any
 	if networkId != nil {
 		chainConfig, _ = chains[*networkId].(map[string]any)
 	}
@@ -3476,7 +3479,7 @@ func (this *Myriad) ParsePredictionTicker(raw map[string]any, optionalArgs ...an
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var outcomeId *string = this.SafeString(this.SafeDict(market, "info"), "outcomeId")
-	var outcomes []any = ccxt.SafeListTyped(raw, "outcomes")
+	var outcomes, _ = raw["outcomes"].([]any)
 	var price *float64 = nil
 	var change *float64 = nil
 	// priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE percentage from it
@@ -3720,8 +3723,8 @@ func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
  * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
  */
 func (this *Myriad) ParseWeiOrderBook(response map[string]any, outcome *string) any {
-	var rawBids []any = ccxt.SafeListTyped(response, "bids")
-	var rawAsks []any = ccxt.SafeListTyped(response, "asks")
+	var rawBids, _ = response["bids"].([]any)
+	var rawAsks, _ = response["asks"].([]any)
 	var bids []any = []any{}
 	for i := 0; i < len(rawBids); i++ {
 		var row, _ = rawBids[i].([]any)
@@ -3876,7 +3879,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	var pointsLength int = len(points)
 	if pointsLength == 0 {
 		var priceCharts, _ = response["price_charts"].(map[string]any)
-		var bucket map[string]any = nil
+		var bucket map[string]any
 		if bucketKey != nil {
 			bucket, _ = priceCharts[*bucketKey].(map[string]any)
 		}
@@ -4028,7 +4031,13 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var responses []any = r1.Value
 	for i := 0; i < len(marketKeys); i++ {
 		var key string = marketKeys[i]
-		var response map[string]any = this.SafeDictMap(responses, i, map[string]any{})
+		var response map[string]any
+		if (i >= 0) && (i < len(responses)) {
+			response, _ = responses[i].(map[string]any)
+		}
+		if response == nil {
+			response = map[string]any{}
+		}
 		var grouped, _ = outcomesByMarket[key].([]any)
 		for j := 0; j < len(grouped); j++ {
 			var outcomeObj any = grouped[j]
@@ -4256,7 +4265,7 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 			rawQuestions = []any{rawQuestion}
 		}
 	} else {
-		var requestedTags []any = ccxt.SafeListTyped(params, "tags")
+		var requestedTags, _ = params["tags"].([]any)
 		var requestedTagsLength int = len(requestedTags)
 		if requestedTagsLength == 0 {
 			// unscoped mode: fetch bounded open lists from both sources and merge
@@ -4307,7 +4316,7 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 	var rawQuestionsLength int = len(rawQuestions)
 	for i := 0; i < rawQuestionsLength; i++ {
 		var ev map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawQuestions[i]))
-		var evMarkets []any = ccxt.SafeListTyped(ev, "markets")
+		var evMarkets, _ = ev["markets"].([]any)
 		var evMarketsLength int = len(evMarkets)
 		var filteredMarkets []any = []any{}
 		for j := 0; j < evMarketsLength; j++ {
@@ -4372,7 +4381,7 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
  */
 func (this *Myriad) ParseEvent(rawEvent map[string]any) map[string]any {
 	var questionSlug *string = this.SafeString(rawEvent, "slug", this.SafeString(rawEvent, "id"))
-	var rawMarkets []any = ccxt.SafeListTyped(rawEvent, "markets")
+	var rawMarkets, _ = rawEvent["markets"].([]any)
 	var marketsList []any = []any{}
 	for i := 0; i < len(rawMarkets); i++ {
 		var rawMarket any = rawMarkets[i]
@@ -4740,7 +4749,7 @@ func (this *Myriad) HandleOrderBook(client ccxt.ClientInterface, data map[string
 	var networkId *string = this.SafeString(data, "networkId")
 	var marketId *string = this.SafeString(data, "marketId")
 	var ts *int64 = this.SafeInteger(data, "ts")
-	var changes []any = ccxt.SafeListTyped(data, "changes")
+	var changes, _ = data["changes"].([]any)
 	var changesLength int = len(changes)
 	var updated map[string]any = map[string]any{}
 	for i := 0; i < changesLength; i++ {

@@ -729,7 +729,13 @@ func (this *Gemini) fetchCurrenciesFromWebBody(ch chan AsyncResult[Currencies], 
 	//    }
 	//
 	this.Options["tradingPairs"] = this.SafeList(data, "tradingPairs")
-	var currenciesArray []any = this.SafeListSlice(data, "currencies", []any{})
+	var currenciesArray []any
+	if currenciesArrayMap, ok := data.(map[string]any); ok {
+		currenciesArray, _ = currenciesArrayMap["currencies"].([]any)
+	}
+	if currenciesArray == nil {
+		currenciesArray = []any{}
+	}
 
 	ch <- AsyncResult[Currencies]{Value: CurrenciesFromMap(this.ParseCurrencies(currenciesArray))}
 	return nil
@@ -999,7 +1005,7 @@ func (this *Gemini) fetchUSDTMarketsBody(ch chan AsyncResult[[]MarketInterface],
 		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList([]any{})} // sandbox does not have usdt markets
 		return nil
 	}
-	var fetchUsdtMarkets []any = SafeListTyped(this.Options, "fetchUsdtMarkets")
+	var fetchUsdtMarkets, _ = this.Options["fetchUsdtMarkets"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(fetchUsdtMarkets); i++ {
 		var marketId *string = this.SafeString(fetchUsdtMarkets, i, "")
@@ -1086,7 +1092,7 @@ func (this *Gemini) fetchMarketsFromAPIBody(ch chan AsyncResult[[]MarketInterfac
 			var indexedTradingPairs map[string]any = this.IndexBy(tradingPairs, 0)
 			for i := 0; i < len(marketIds); i++ {
 				var marketId *string = this.SafeString(marketIds, i, "")
-				var pairInfo []any = SafeListTyped(indexedTradingPairs, strings.ToUpper(*marketId))
+				var pairInfo, _ = indexedTradingPairs[strings.ToUpper(*marketId)].([]any)
 				if (pairInfo != nil) && !this.InArray(marketId, brokenPairs) {
 					var parsed map[string]any = this.ParseMarket(pairInfo)
 					if parsed != nil {
@@ -2087,7 +2093,7 @@ func (this *Gemini) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var id *string = this.SafeString(order, "order_id")
 	var side *string = this.SafeStringLower(order, "side")
 	var clientOrderId *string = this.SafeString(order, "client_order_id")
-	var optionsArray []any = SafeListTyped(order, "options")
+	var optionsArray, _ = order["options"].([]any)
 	var option *string = this.SafeString(optionsArray, 0)
 	var timeInForce string = "GTC"
 	var postOnly bool = false
@@ -2768,10 +2774,14 @@ func (this *Gemini) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var indexedByNetwork map[string]any = StructResultMap(r1.Value, DepositAddressMapToMap)
+	var indexedByNetwork map[string]DepositAddress = r1.Value
 	networkCode, _ := this.HandleNetworkCodeAndParams(params)
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(indexedByNetwork, networkCode))}
+	var indexedByNetworkRow DepositAddress
+	if networkCode != nil {
+		indexedByNetworkRow = indexedByNetwork[*networkCode]
+	}
+	ch <- AsyncResult[DepositAddress]{Value: indexedByNetworkRow}
 	return nil
 }
 

@@ -999,7 +999,8 @@ func (this *Bitopro) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 	}
 	var response map[string]any = r1.Value
 	var tradingFeeRate, _ = response["tradingFeeRate"].(map[string]any)
-	var first map[string]any = SafeMapTyped(tradingFeeRate, 0)
+	var first map[string]any
+	first, _ = tradingFeeRate["0"].(map[string]any)
 	//
 	//     {
 	//         "tradingFeeRate":[
@@ -1567,7 +1568,7 @@ func (this *Bitopro) ParseCancelOrders(data map[string]any) []any {
 	var orders []any = []any{}
 	for i := 0; i < len(dataKeys); i++ {
 		var marketId string = dataKeys[i]
-		var orderIds []any = SafeListTyped(data, marketId)
+		var orderIds, _ = data[marketId].([]any)
 		for j := 0; j < len(orderIds); j++ {
 			orders = append(orders, OrderToMap(this.SafeOrder(map[string]any{
 				"info":   orderIds[j],

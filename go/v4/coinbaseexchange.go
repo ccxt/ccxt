@@ -1328,7 +1328,7 @@ func (this *Coinbaseexchange) fetchTickersBody(ch chan AsyncResult[map[string]Ti
 	var delimiter string = "-"
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
-		var entry []any = SafeListTyped(response, marketId)
+		var entry, _ = response[marketId].([]any)
 		var market map[string]any = this.SafeMarket(marketId, nil, delimiter)
 		var symbol string = *this.SafeString(market, "symbol", "")
 		var entryList102151 []any
@@ -2681,7 +2681,7 @@ func (this *Coinbaseexchange) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry]
 	}
 	var currency map[string]any = this.Currency(code)
 	var accountsByCurrencyCode map[string]any = this.IndexBy(this.Accounts, "code")
-	var account map[string]any = nil
+	var account map[string]any
 	if code != nil {
 		account, _ = accountsByCurrencyCode[*code].(map[string]any)
 	}
@@ -2767,7 +2767,7 @@ func (this *Coinbaseexchange) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[
 		if code != nil {
 			currency = this.Currency(code)
 			var accountsByCurrencyCode map[string]any = this.IndexBy(this.Accounts, "code")
-			var account map[string]any = nil
+			var account map[string]any
 			if code != nil {
 				account, _ = accountsByCurrencyCode[*code].(map[string]any)
 			}
@@ -3102,7 +3102,7 @@ func (this *Coinbaseexchange) createDepositAddressBody(ch chan AsyncResult[Depos
 	}
 	var currencyId *string = currency.Id
 	var accountsByCurrencyId, _ = this.Options["coinbaseAccountsByCurrencyId"].(map[string]any)
-	var account map[string]any = nil
+	var account map[string]any
 	if currencyId != nil {
 		account, _ = accountsByCurrencyId[*currencyId].(map[string]any)
 	}

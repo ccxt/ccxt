@@ -992,8 +992,8 @@ func (this *Coinone) ParseTicker(ticker map[string]any, optionalArgs ...any) Tic
 	_ = market
 	var timestamp *int64 = this.SafeInteger(ticker, "timestamp")
 	var last *string = this.SafeString(ticker, "last")
-	var asks []any = SafeListTyped(ticker, "best_asks")
-	var bids []any = SafeListTyped(ticker, "best_bids")
+	var asks, _ = ticker["best_asks"].([]any)
+	var bids, _ = ticker["best_bids"].([]any)
 	var baseId *string = this.SafeString(ticker, "target_currency")
 	var quoteId *string = this.SafeString(ticker, "quote_currency")
 	var base *string = this.SafeCurrencyCode(baseId)

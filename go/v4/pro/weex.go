@@ -928,7 +928,10 @@ func (this *Weex) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 	var paramsOmitted map[string]any = this.OmitDict(params, "callerMethodName")
 	var channels []any = []any{}
 	var messageHashes []string = []string{}
-	var firstEntry []any = ccxt.SafeListTyped(symbolsAndTimeframes, 0)
+	var firstEntry []any
+	if 0 < len(symbolsAndTimeframes) {
+		firstEntry = symbolsAndTimeframes[0]
+	}
 	var firstSymbol *string = this.SafeString(firstEntry, 0)
 	var firstMarket map[string]any = this.Market(firstSymbol)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
@@ -1039,7 +1042,10 @@ func (this *Weex) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sym
 	var channels []any = []any{}
 	var subHashes []any = []any{}
 	var unSubHashes []any = []any{}
-	var firstEntry []any = ccxt.SafeListTyped(symbolsAndTimeframes, 0)
+	var firstEntry []any
+	if 0 < len(symbolsAndTimeframes) {
+		firstEntry = symbolsAndTimeframes[0]
+	}
 	var firstSymbol *string = this.SafeString(firstEntry, 0)
 	var firstMarket map[string]any = this.Market(firstSymbol)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
@@ -2808,7 +2814,7 @@ func (this *Weex) HandleSubscriptionStatus(client ccxt.ClientInterface, message 
 	if unsubscribe != nil && *unsubscribe {
 		var subHashIsPrefix *bool = this.SafeBool(subscription, "subHashIsPrefix", false)
 		var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-		var subHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+		var subHashes, _ = subscription["subMessageHashes"].([]any)
 		if messageHashes != nil {
 			for i := 0; i < len(messageHashes); i++ {
 				var unSubHash *string = this.SafeString(messageHashes, i)

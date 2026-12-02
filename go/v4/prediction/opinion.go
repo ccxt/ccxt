@@ -252,7 +252,7 @@ func (this *Opinion) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 			var marketType *int64 = this.SafeInteger(raw, "marketType")
 			if marketType != nil && *marketType == 1 {
 				var event map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawMarkets[i]))
-				var childMarkets []any = ccxt.SafeListTyped(event, "markets")
+				var childMarkets, _ = event["markets"].([]any)
 				var childMarketsLength int = len(childMarkets)
 				for ci := 0; ci < childMarketsLength; ci++ {
 					flatMarkets = append(flatMarkets, childMarkets[ci])
@@ -591,7 +591,7 @@ func (this *Opinion) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		var event map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawEvents[i]))
 		parsedEvents = append(parsedEvents, event)
 		// register the parsed markets so populateOutcomes can index their outcomes
-		var eventMarkets []any = ccxt.SafeListTyped(event, "markets")
+		var eventMarkets, _ = event["markets"].([]any)
 		var eventMarketsLength int = len(eventMarkets)
 		for mi := 0; mi < eventMarketsLength; mi++ {
 			var m any = eventMarkets[mi]
@@ -766,7 +766,7 @@ func (this *Opinion) ParseEvent(rawEvent map[string]any) map[string]any {
 	} else {
 		eventHandle = this.ShortenSlug(slug)
 	}
-	var rawChildren []any = ccxt.SafeListTyped(rawEvent, "childMarkets")
+	var rawChildren, _ = rawEvent["childMarkets"].([]any)
 	var rawChildrenLength int = len(rawChildren)
 	var marketsList []any = []any{}
 	for i := 0; i < rawChildrenLength; i++ {
@@ -887,8 +887,8 @@ func (this *Opinion) ParsePredictionTicker(ticker map[string]any, optionalArgs .
 	var priceResult, _ = priceResponse["result"].(map[string]any)
 	var bookResponse, _ = ticker["book"].(map[string]any)
 	var bookResult, _ = bookResponse["result"].(map[string]any)
-	var bids []any = ccxt.SafeListTyped(bookResult, "bids")
-	var asks []any = ccxt.SafeListTyped(bookResult, "asks")
+	var bids, _ = bookResult["bids"].([]any)
+	var asks, _ = bookResult["asks"].([]any)
 	var bestBid map[string]any
 	if 0 < len(bids) {
 		bestBid, _ = bids[0].(map[string]any)
@@ -1998,7 +1998,7 @@ func (this *Opinion) loadTradeMarketBody(ch chan ccxt.AsyncResult[ccxt.MarketInt
 		cached = map[string]any{}
 	}
 	var idStr string = strconv.FormatInt(marketId, 10)
-	var existing map[string]any = this.SafeDictMap(cached, idStr)
+	var existing, _ = cached[idStr].(map[string]any)
 	if existing != nil {
 
 		ch <- ccxt.AsyncResult[ccxt.MarketInterface]{Value: ccxt.MarketInterfaceFromMap(existing)}
@@ -2145,7 +2145,7 @@ func (this *Opinion) ParseBalance(response map[string]any) map[string]any {
 		"info": response,
 	}
 	var data, _ = response["result"].(map[string]any)
-	var balances []any = ccxt.SafeListTyped(data, "balances")
+	var balances, _ = data["balances"].([]any)
 	var balancesLength int = len(balances)
 	for i := 0; i < balancesLength; i++ {
 		var balance, _ = balances[i].(map[string]any)
@@ -2230,8 +2230,9 @@ func (this *Opinion) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	}
 	var filtered []any = []any{}
 	for i := 0; i < len(parsed); i++ {
-		var position any = parsed[i]
-		var info map[string]any = ccxt.SafeMapTyped(position, "info")
+		var position map[string]any
+		position, _ = parsed[i].(map[string]any)
+		var info, _ = position["info"].(map[string]any)
 		var tokenId *string = this.SafeString(info, "tokenId")
 		if tokenId != nil {
 			if _, ok := wantedTokenIds[*tokenId]; ok {
@@ -2628,10 +2629,11 @@ func (this *Opinion) OpinionOutcomeByMarketIdSide(marketId *int64, outcomeSide *
 	}
 	var marketKeysLength int = len(marketKeys)
 	for i := 0; i < marketKeysLength; i++ {
-		var market map[string]any = ccxt.SafeMapTyped(this.Markets, marketKeys[i])
+		var market map[string]any
+		market, _ = this.Markets[marketKeys[i]].(map[string]any)
 		var info, _ = market["info"].(map[string]any)
 		if this.SafeInteger(info, "marketId") == marketId || (this.SafeInteger(info, "marketId") != nil && marketId != nil && *this.SafeInteger(info, "marketId") == *marketId) {
-			var outcomes []any = ccxt.SafeListTyped(market, "outcomes")
+			var outcomes, _ = market["outcomes"].([]any)
 			var index int
 			if outcomeSide != nil && *outcomeSide == 2 {
 				index = 1

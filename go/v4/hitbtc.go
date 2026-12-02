@@ -3574,7 +3574,7 @@ func (this *Hitbtc) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var symbol *string = this.SafeSymbol(marketId, marketResolved)
 	var postOnly *bool = this.SafeBool(order, "post_only")
 	var timeInForce *string = this.SafeString(order, "time_in_force")
-	var rawTrades []any = SafeListTyped(order, "trades")
+	var rawTrades, _ = order["trades"].([]any)
 	return this.SafeOrder(map[string]any{
 		"info":                order,
 		"id":                  id,
@@ -4375,7 +4375,7 @@ func (this *Hitbtc) ParsePosition(position map[string]any, optionalArgs ...any) 
 	var marginMode *string = this.SafeString(position, "type")
 	var leverage *float64 = this.SafeNumber(position, "leverage")
 	var datetime *string = this.SafeString(position, "updated_at")
-	var positions []any = SafeListTyped(position, "positions")
+	var positions, _ = position["positions"].([]any)
 	var liquidationPrice *float64 = nil
 	var entryPrice *float64 = nil
 	var contracts *float64 = nil
@@ -4385,7 +4385,7 @@ func (this *Hitbtc) ParsePosition(position map[string]any, optionalArgs ...any) 
 		entryPrice = this.SafeNumber(entry, "price_entry")
 		contracts = this.SafeNumber(entry, "quantity")
 	}
-	var currencies []any = SafeListTyped(position, "currencies")
+	var currencies, _ = position["currencies"].([]any)
 	var collateral *float64 = nil
 	for i := 0; i < len(currencies); i++ {
 		var entry, _ = currencies[i].(map[string]any)
@@ -4801,7 +4801,7 @@ func (this *Hitbtc) ParseMarginModification(data map[string]any, optionalArgs ..
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var currencies []any = SafeListTyped(data, "currencies")
+	var currencies, _ = data["currencies"].([]any)
 	var currencyInfo map[string]any
 	if 0 < len(currencies) {
 		currencyInfo, _ = currencies[0].(map[string]any)

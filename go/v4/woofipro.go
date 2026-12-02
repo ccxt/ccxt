@@ -1128,7 +1128,7 @@ func (this *Woofipro) ParseCurrency(rawCurrency any) map[string]any {
 	for j := 0; j < len(networks); j++ {
 		var networkEntry map[string]any = networks[j]
 		var networkId *string = this.SafeString(networkEntry, "chain_id")
-		var networkRow map[string]any = nil
+		var networkRow map[string]any
 		if networkId != nil {
 			networkRow, _ = indexedChains[*networkId].(map[string]any)
 		}
@@ -2463,17 +2463,17 @@ func (this *Woofipro) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	var average *string = this.OmitZero(this.SafeString2(order, "average_executed_price", "averageExecutedPrice"))
 	var fee *float64 = this.SafeNumber2(order, "total_fee", "totalFee")
 	var feeCurrency *string = this.SafeString2(order, "fee_asset", "feeAsset")
-	var transactions []any = SafeListTyped(order, "Transactions")
+	var transactions, _ = order["Transactions"].([]any)
 	var triggerPrice *float64 = this.SafeNumber(order, "triggerPrice")
 	var takeProfitPrice *float64 = nil
 	var stopLossPrice *float64 = nil
-	var childOrders []any = SafeListTyped(order, "childOrders")
+	var childOrders, _ = order["childOrders"].([]any)
 	if childOrders != nil {
 		var first map[string]any
 		if 0 < len(childOrders) {
 			first, _ = childOrders[0].(map[string]any)
 		}
-		var innerChildOrders []any = SafeListTyped(first, "childOrders")
+		var innerChildOrders, _ = first["childOrders"].([]any)
 		var innerChildOrdersLength int = len(innerChildOrders)
 		if innerChildOrdersLength > 0 {
 			var takeProfitOrder, _ = innerChildOrders[0].(map[string]any)
@@ -2594,7 +2594,7 @@ func (this *Woofipro) CreateOrderRequest(symbol *string, typeVar *string, side *
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
 	var algoType *string = this.SafeString(params, "algoType")
-	var paramsChildOrders []any = SafeListTyped(params, "childOrders")
+	var paramsChildOrders, _ = params["childOrders"].([]any)
 	var isConditional bool = (triggerPrice != nil) || hasStopLoss || hasTakeProfit || (paramsChildOrders != nil)
 	var isMarket bool = (orderType == "MARKET")
 	var timeInForce *string = this.SafeStringLower(params, "timeInForce")
@@ -2737,7 +2737,7 @@ func (this *Woofipro) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	var triggerPrice *string = this.SafeString2(params, "triggerPrice", "stopPrice")
 	var stopLoss, _ = params["stopLoss"].(map[string]any)
 	var takeProfit, _ = params["takeProfit"].(map[string]any)
-	var paramsChildOrders []any = SafeListTyped(params, "childOrders")
+	var paramsChildOrders, _ = params["childOrders"].([]any)
 	var isConditional bool = (triggerPrice != nil) || (stopLoss != nil) || (takeProfit != nil) || (paramsChildOrders != nil)
 	var response map[string]any = nil
 	if isConditional {
@@ -2810,7 +2810,7 @@ func (this *Woofipro) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		var triggerPrice *string = this.SafeString2(orderParams, "triggerPrice", "stopPrice")
 		var stopLoss, _ = orderParams["stopLoss"].(map[string]any)
 		var takeProfit, _ = orderParams["takeProfit"].(map[string]any)
-		var paramsChildOrders []any = SafeListTyped(orderParams, "childOrders")
+		var paramsChildOrders, _ = orderParams["childOrders"].([]any)
 		var isConditional bool = (triggerPrice != nil) || (stopLoss != nil) || (takeProfit != nil) || (paramsChildOrders != nil)
 		if isConditional {
 			panic(NotSupported(this.Id + " createOrders() only support non-stop order"))
@@ -2902,7 +2902,7 @@ func (this *Woofipro) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	if triggerPrice != nil {
 		request["triggerPrice"] = this.PriceToPrecision(&symbol, triggerPrice)
 	}
-	var paramsChildOrders []any = SafeListTyped(params, "childOrders")
+	var paramsChildOrders, _ = params["childOrders"].([]any)
 	var isConditional bool = (triggerPrice != nil) || (paramsChildOrders != nil)
 	var orderQtyKey string
 	if isConditional {
@@ -3105,7 +3105,11 @@ func (this *Woofipro) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 		ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(parsedResponse)), extendParams))}
 		return nil
 	}
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(data)), extendParams))}
 	return nil
@@ -3509,7 +3513,7 @@ func (this *Woofipro) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	if data == nil {
 		data = response
 	}
-	var orders []any = SafeListTyped(data, "rows")
+	var orders, _ = data["rows"].([]any)
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
 	return nil
@@ -4327,7 +4331,7 @@ func (this *Woofipro) withdrawBody(ch chan AsyncResult[Transaction], code string
 	var verifyingContractAddress *string = this.SafeString(this.Options, "verifyingContractAddress")
 	var chainId *string = this.SafeString(params, "chainId")
 	var currencyNetworks, _ = currency["networks"].(map[string]any)
-	var coinNetwork map[string]any = nil
+	var coinNetwork map[string]any
 	if chainId != nil {
 		coinNetwork, _ = currencyNetworks[*chainId].(map[string]any)
 	}
@@ -5121,7 +5125,7 @@ func (this *Woofipro) Sign(path string, optionalArgs ...any) map[string]any {
 			if !(isSandboxMode != nil && *isSandboxMode) {
 				var brokerId *string = this.SafeString(this.Options, "brokerId", "CCXT")
 				if path == "batch-order" {
-					var ordersList []any = SafeListTyped(requestParams, "orders")
+					var ordersList, _ = requestParams["orders"].([]any)
 					var taggedOrders []any = []any{}
 					var hasOrders bool = false
 					for i := 0; i < len(ordersList); i++ {

@@ -1806,7 +1806,11 @@ func (this *Deribit) ParseTicker(ticker map[string]any, optionalArgs ...any) Tic
 	var marketId *string = this.SafeString(ticker, "instrument_name")
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var last *string = this.SafeString2(ticker, "last_price", "last")
-	var stats map[string]any = this.SafeDictMap(ticker, "stats", ticker)
+	var stats map[string]any
+	stats, _ = ticker["stats"].(map[string]any)
+	if stats == nil {
+		stats = ticker
+	}
 	return this.SafeTicker(map[string]any{
 		"symbol":        symbol,
 		"timestamp":     timestamp,
@@ -2703,7 +2707,7 @@ func (this *Deribit) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	var rawType *string = this.SafeString(order, "order_type")
 	var typeVar *string = this.ParseOrderType(rawType)
 	// injected in createOrder
-	var trades []any = SafeListTyped(order, "trades")
+	var trades, _ = order["trades"].([]any)
 	var timeInForce *string = this.ParseTimeInForce(this.SafeString(order, "time_in_force"))
 	var postOnly *bool = this.SafeBool(order, "post_only")
 	return this.SafeOrder(map[string]any{

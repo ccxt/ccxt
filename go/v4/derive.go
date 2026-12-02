@@ -2728,7 +2728,13 @@ func (this *Derive) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	if maxFeeString == nil {
 		panic(ArgumentsRequired(this.Id + " createOrder() requires a max_fee argument in params"))
 	}
-	var paramsMaxFee map[string]any = this.SafeDictMap(maxFeeOptionAndParams, 1, map[string]any{})
+	var paramsMaxFee map[string]any
+	if 1 < len(maxFeeOptionAndParams) {
+		paramsMaxFee, _ = maxFeeOptionAndParams[1].(map[string]any)
+	}
+	if paramsMaxFee == nil {
+		paramsMaxFee = map[string]any{}
+	}
 	var amountString *string = this.NumberToString(amount)
 	var marketInfo, _ = market["info"].(map[string]any)
 	var tradeModuleDataHash any = this.Hash(this.EthAbiEncode([]any{"address", "uint", "int", "int", "uint", "uint", "bool"}, []any{marketInfo["base_asset_address"], this.ConvertToBigInt(marketInfo["base_asset_sub_id"]), this.ConvertToBigInt(this.ParseUnits(priceString)), this.ConvertToBigInt(this.ParseUnits(this.AmountToPrecision(&symbol, amountString))), this.ConvertToBigInt(this.ParseUnits(maxFeeString)), subaccountId, orderSideIsBuy}), keccak, "binary")
@@ -4729,11 +4735,14 @@ func (this *Derive) ParseBalanceList(response any) map[string]any {
 	for i := 0; i < len(subaccounts); i++ {
 		var subaccount, _ = subaccounts[i].(map[string]any)
 		usedUsd = Precise.StringSub(usedUsd, Precise.StringAdd(this.SafeString(subaccount, "positions_initial_margin", "0"), this.SafeString(subaccount, "open_orders_margin", "0")))
-		var collaterals []any = SafeListTyped(subaccount, "collaterals")
+		var collaterals, _ = subaccount["collaterals"].([]any)
 		for j := 0; j < len(collaterals); j++ {
 			var balance, _ = collaterals[j].(map[string]any)
 			var code *string = this.SafeCurrencyCode(this.SafeString(balance, "currency"))
-			var account map[string]any = this.SafeDictMap(result, code)
+			var account map[string]any
+			if code != nil {
+				account, _ = result[*code].(map[string]any)
+			}
 			if account == nil {
 				account = this.Account()
 				if account != nil {
@@ -4805,7 +4814,10 @@ func (this *Derive) transferBody(ch chan AsyncResult[TransferEntry], code string
 	}
 	var currency map[string]any = this.Currency(&code)
 	// the exchange reconstructs the signed payload from asset_name using the protocol spot-asset address, so signing any other address can never verify
-	var spotAssets []any = SafeListTyped(currency["info"], "spot")
+	var spotAssets []any
+	if spotAssetsDict, ok := currency["info"].(map[string]any); ok {
+		spotAssets, _ = spotAssetsDict["spot"].([]any)
+	}
 	var spotAsset map[string]any
 	if 0 < len(spotAssets) {
 		spotAsset, _ = spotAssets[0].(map[string]any)
@@ -5242,7 +5254,10 @@ func (this *Derive) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	this.CheckAddress(address)
 	var currency map[string]any = this.Currency(&code)
 	// the exchange reconstructs the signed payload from asset_name using the protocol spot-asset address, so signing any other address can never verify
-	var spotAssets []any = SafeListTyped(currency["info"], "spot")
+	var spotAssets []any
+	if spotAssetsDict, ok := currency["info"].(map[string]any); ok {
+		spotAssets, _ = spotAssetsDict["spot"].([]any)
+	}
 	var spotAsset map[string]any
 	if 0 < len(spotAssets) {
 		spotAsset, _ = spotAssets[0].(map[string]any)

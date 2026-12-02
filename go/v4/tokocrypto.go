@@ -1639,8 +1639,14 @@ func (this *Tokocrypto) fetchTickerBody(ch chan AsyncResult[Ticker], symbol stri
 		panic(r1.Err)
 	}
 	response := r1.Value
-	if _, isArr := response.([]any); isArr {
-		var firstTicker map[string]any = this.SafeDictMap(response, 0, map[string]any{})
+	if responseList, isArr := response.([]any); isArr {
+		var firstTicker map[string]any
+		if 0 < len(responseList) {
+			firstTicker, _ = responseList[0].(map[string]any)
+		}
+		if firstTicker == nil {
+			firstTicker = map[string]any{}
+		}
 
 		ch <- AsyncResult[Ticker]{Value: this.ParseTicker(firstTicker, market)}
 		return nil
@@ -3509,7 +3515,7 @@ func (this *Tokocrypto) CalculateRateLimiterCost(api []string, method string, pa
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = config
 	var paramsDict map[string]any = this.Extend(map[string]any{}, params)
-	var byLimit []any = SafeListTyped(config, "byLimit")
+	var byLimit, _ = config["byLimit"].([]any)
 	_, has1 := paramsDict["noCoin"]
 	_, has2 := paramsDict["coin"]
 	_, has3 := paramsDict["noSymbol"]

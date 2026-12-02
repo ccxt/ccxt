@@ -775,8 +775,11 @@ func (this *Latoken) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 	var merged []any = []any{}
 	for i := 0; i < len(rawCurrencies); i++ {
 		var rawCurrency any = this.SafeDict(rawCurrencies, i)
-		var bindingEntry map[string]any = SafeMapTyped(bindingsById, this.SafeString(rawCurrency, "id"))
-		var bindings []any = SafeListTyped(bindingEntry, "bindings")
+		var bindingEntry map[string]any
+		if k := this.SafeString(rawCurrency, "id"); k != nil {
+			bindingEntry, _ = bindingsById[*k].(map[string]any)
+		}
+		var bindings, _ = bindingEntry["bindings"].([]any)
 		var mergedCurrency any = rawCurrency
 		if bindings != nil {
 			mergedCurrency = this.Extend(rawCurrency, map[string]any{
@@ -922,7 +925,10 @@ func (this *Latoken) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 	var types, _ = this.Options["types"].(map[string]any)
 	var accountType *string = this.SafeString(types, typeVar, typeVar)
 	var balancesByType map[string]any = this.GroupBy(response, "type")
-	var balances []any = SafeListTyped(balancesByType, accountType)
+	var balances []any
+	if accountType != nil {
+		balances, _ = balancesByType[*accountType].([]any)
+	}
 	var firstBalance map[string]any
 	if 0 < len(balances) {
 		firstBalance, _ = balances[0].(map[string]any)

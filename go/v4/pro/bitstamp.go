@@ -267,8 +267,20 @@ func (this *Bitstamp) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta a
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
 	orderbook.SetNonce(this.SafeInteger(delta, "microtimestamp"))
-	var bids []any = this.SafeListSlice(delta, "bids", []any{})
-	var asks []any = this.SafeListSlice(delta, "asks", []any{})
+	var bids []any
+	if bidsMap, ok := delta.(map[string]any); ok {
+		bids, _ = bidsMap["bids"].([]any)
+	}
+	if bids == nil {
+		bids = []any{}
+	}
+	var asks []any
+	if asksMap, ok := delta.(map[string]any); ok {
+		asks, _ = asksMap["asks"].([]any)
+	}
+	if asks == nil {
+		asks = []any{}
+	}
 	this.HandleBidAsks(orderbook.GetBids(), bids)
 	this.HandleBidAsks(orderbook.GetAsks(), asks)
 }

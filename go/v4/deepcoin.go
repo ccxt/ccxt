@@ -558,9 +558,13 @@ func (this *Deepcoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	var types []any = []any{"spot", "swap"}
 	var fetchMarketsOption, _ = this.Options["fetchMarkets"].(map[string]any)
 	if fetchMarketsOption != nil {
-		types = this.SafeListSlice(fetchMarketsOption, "types", types)
+		if typesVal, _ := fetchMarketsOption["types"].([]any); typesVal != nil {
+			types = typesVal
+		}
 	} else {
-		types = this.SafeListSlice(this.Options, "fetchMarkets", types) // backward-support
+		if typesVal2, _ := this.Options["fetchMarkets"].([]any); typesVal2 != nil {
+			types = typesVal2
+		} // backward-support
 	}
 	var promises []any = []any{}
 	var result []any = []any{}
@@ -810,7 +814,11 @@ func (this *Deepcoin) SetMarkets(markets any, optionalArgs ...any) map[string]an
 	}
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
-		var market map[string]any = this.SafeDictMap(result, symbol, map[string]any{})
+		var market map[string]any
+		market, _ = result[symbol].(map[string]any)
+		if market == nil {
+			market = map[string]any{}
+		}
 		var isSwap *bool = this.SafeBool(market, "swap", false)
 		if isSwap != nil && *isSwap {
 			var additionalId string = *this.SafeString(market, "baseId", "") + *this.SafeString(market, "quoteId", "")
@@ -1778,7 +1786,14 @@ func (this *Deepcoin) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 		}
 	}
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(addressess, index, map[string]any{}))}
+	var addressessRow map[string]any
+	if index >= 0 && index < len(addressess) {
+		addressessRow, _ = addressess[index].(map[string]any)
+	}
+	if addressessRow == nil {
+		addressessRow = map[string]any{}
+	}
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(addressessRow)}
 	return nil
 }
 func (this *Deepcoin) ParseDepositAddress(response map[string]any, optionalArgs ...any) DepositAddress {
@@ -4342,7 +4357,7 @@ func (this *Deepcoin) closePositionBody(ch chan AsyncResult[Order], symbol strin
 	var market map[string]any = this.Market(&symbol)
 	var productGroup string = this.GetProductGroupFromMarket(market)
 	var positionId *string = this.SafeString(params, "positionId")
-	var positionIds []any = SafeListTyped(params, "positionIds")
+	var positionIds, _ = params["positionIds"].([]any)
 	var request map[string]any = map[string]any{
 		"instId":       market["id"],
 		"productGroup": productGroup,
@@ -4454,7 +4469,7 @@ func (this *Deepcoin) HandleErrors(code int64, reason string, url string, method
 	if (msg != nil && *msg == "") && (sMsg != nil) {
 		msg = sMsg
 	}
-	var errorList []any = SafeListTyped(data, "errorList")
+	var errorList, _ = data["errorList"].([]any)
 	for i := 0; i < len(errorList); i++ {
 		var entry, _ = errorList[i].(map[string]any)
 		errorCode = this.SafeString(entry, "errorCode")
@@ -4474,7 +4489,11 @@ func (this *Deepcoin) HandleErrors(code int64, reason string, url string, method
 		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, msg, feedback)
 		panic(ExchangeError(feedback))
 	} else {
-		var list []any = this.SafeListSlice(data, "list", []any{})
+		var list []any
+		list, _ = data["list"].([]any)
+		if list == nil {
+			list = []any{}
+		}
 		if _, ok := data["list"]; ok && (list == nil) {
 			panic(NullResponse(feedback))
 		}

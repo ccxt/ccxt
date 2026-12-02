@@ -96,7 +96,11 @@ func (this *Pacifica) SetupApiKeyHeaders(optionalArgs ...any) {
 	if wsOptions == nil {
 		wsOptions = map[string]any{}
 	}
-	var wsSubOptions map[string]any = this.SafeDictMap(wsOptions, "options", map[string]any{})
+	var wsSubOptions map[string]any
+	wsSubOptions, _ = wsOptions["options"].(map[string]any)
+	if wsSubOptions == nil {
+		wsSubOptions = map[string]any{}
+	}
 	wsSubOptions["headers"] = headers
 	wsOptions["options"] = wsSubOptions
 	this.Options["ws"] = wsOptions
@@ -152,7 +156,8 @@ func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -270,7 +275,8 @@ func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -364,7 +370,8 @@ func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -402,7 +409,7 @@ func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 	// }
 	//
 	var data map[string]any = ccxt.SafeMapTyped(response, "data")
-	var results []any = ccxt.SafeListTyped(data, "results")
+	var results, _ = data["results"].([]any)
 	var ordersToReturn []any = []any{}
 	for i := 0; i < len(results); i++ {
 		var order, _ = results[i].(map[string]any)
@@ -475,7 +482,8 @@ func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -566,7 +574,8 @@ func (this *Pacifica) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -636,7 +645,8 @@ func (this *Pacifica) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -698,7 +708,8 @@ func (this *Pacifica) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbo
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -858,7 +869,8 @@ func (this *Pacifica) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -922,7 +934,8 @@ func (this *Pacifica) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optiona
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1003,7 +1016,8 @@ func (this *Pacifica) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1071,7 +1085,8 @@ func (this *Pacifica) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], option
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1245,7 +1260,8 @@ func (this *Pacifica) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1309,7 +1325,8 @@ func (this *Pacifica) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1522,7 +1539,8 @@ func (this *Pacifica) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1589,7 +1607,8 @@ func (this *Pacifica) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1730,7 +1749,8 @@ func (this *Pacifica) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {
@@ -1797,7 +1817,8 @@ func (this *Pacifica) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optional
 	if isTestnet {
 		urlKey = "test"
 	}
-	var apiUrls, _ = this.Urls[urlKey].(map[string]any)
+	var apiUrls map[string]any
+	apiUrls, _ = this.Urls[urlKey].(map[string]any)
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public")
 	if url == nil {

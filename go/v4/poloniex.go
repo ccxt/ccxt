@@ -2838,7 +2838,7 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 	marginMode, paramsMarginMode := this.HandleParamString(params, "marginMode")
 	hedged, paramsHedged := this.HandleParamString(paramsMarginMode, "hedged")
 	// marginMode and hedged are consumed for contract markets only
-	var query any = params
+	var query map[string]any = params
 	if isContract {
 		query = paramsHedged
 	}
@@ -2864,7 +2864,7 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 	var upperCaseType string = strings.ToUpper(typeVar)
 	var isMarket bool = (upperCaseType == "MARKET")
 	var isPostOnly bool = this.IsPostOnly(isMarket, (upperCaseType == "LIMIT_MAKER"), query)
-	var queryOmitted any = this.Omit(query, []any{"postOnly", "triggerPrice", "stopPrice"})
+	var queryOmitted map[string]any = this.OmitDict(query, []any{"postOnly", "triggerPrice", "stopPrice"})
 	if triggerPrice != nil {
 		if !(*this.SafeBool(market, "spot", false)) {
 			panic(InvalidOrder(this.Id + " createOrder() does not support trigger orders for " + *this.SafeString(market, "type", "") + " markets"))
@@ -2885,7 +2885,7 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 			var createMarketBuyOrderRequiresPrice bool = true
 			createMarketBuyOrderRequiresPrice, queryOmitted = this.HandleOptionBoolAndParams(queryOmitted, "createOrder", "createMarketBuyOrderRequiresPrice", true)
 			var cost *float64 = this.SafeNumber(queryOmitted, "cost")
-			queryOmitted = this.Omit(queryOmitted, "cost")
+			queryOmitted = this.OmitDict(queryOmitted, "cost")
 			if cost != nil {
 				quoteAmount = this.CostToPrecision(&symbol, cost)
 			} else if createMarketBuyOrderRequiresPrice && (*this.SafeBool(market, "spot", false)) {
@@ -2932,10 +2932,10 @@ func (this *Poloniex) OrderRequest(symbol string, typeVar string, side string, a
 			clientOrderIdKey = "clientOrderId"
 		}
 		result[clientOrderIdKey] = clientOrderId
-		queryOmitted = this.Omit(queryOmitted, []any{"clientOrderId", "clOrdId"})
+		queryOmitted = this.OmitDict(queryOmitted, []any{"clientOrderId", "clOrdId"})
 	}
 	// remember the timestamp before issuing the request
-	return result, MapTyped(queryOmitted)
+	return result, queryOmitted
 }
 
 /**
@@ -3523,8 +3523,11 @@ func (this *Poloniex) ParseBalanceList(response any) map[string]any {
 	// for spot
 	if responseList, isArr := response.([]any); isArr {
 		for i := 0; i < len(responseList); i++ {
-			var account map[string]any = SafeMapTyped(response, i)
-			var balances []any = SafeListTyped(account, "balances")
+			var account map[string]any
+			if i >= 0 && i < len(responseList) {
+				account, _ = responseList[i].(map[string]any)
+			}
+			var balances, _ = account["balances"].([]any)
 			for j := 0; j < len(balances); j++ {
 				var balance, _ = balances[j].(map[string]any)
 				var currencyId *string = this.SafeString(balance, "currency")
@@ -4738,8 +4741,14 @@ func (this *Poloniex) ParseDepositWithdrawFees(response any, optionalArgs ...any
 		if (code != nil) && ((codesValue == nil) || (this.InArray(code, codesValue))) {
 			var currency map[string]any = this.Currency(code)
 			depositWithdrawFees[*code] = this.ParseDepositWithdrawFee(feeInfo, currency)
-			var parsedFee map[string]any = this.SafeDictMap(depositWithdrawFees, code, map[string]any{})
-			var childChains []any = SafeListTyped(feeInfo, "childChains")
+			var parsedFee map[string]any
+			if code != nil {
+				parsedFee, _ = depositWithdrawFees[*code].(map[string]any)
+			}
+			if parsedFee == nil {
+				parsedFee = map[string]any{}
+			}
+			var childChains, _ = feeInfo["childChains"].([]any)
 			var chainsLength int = len(childChains)
 			if chainsLength > 0 {
 				for j := 0; j < len(childChains); j++ {
@@ -5107,7 +5116,7 @@ func (this *Poloniex) ParseLeverage(leverage map[string]any, optionalArgs ...any
 	var longLeverage *int64 = nil
 	var marketId *string = nil
 	var marginMode *string = nil
-	var data []any = SafeListTyped(leverage, "data")
+	var data, _ = leverage["data"].([]any)
 	for i := 0; i < len(data); i++ {
 		var entry, _ = data[i].(map[string]any)
 		marketId = this.SafeString(entry, "symbol")

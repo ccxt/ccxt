@@ -889,11 +889,11 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 		panic(r.Err)
 	}
 
-	r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](this.PrivateTradingPostFullV1GetAuthorizedBuilders())
+	r1 := <-promiseAll([]any{this.PrivateTradingPostFullV1GetAuthorizedBuilders()})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var results []map[string]any = r1.Value
+	var results []any = r1.Value
 	//
 	// {
 	//     "results": [{
@@ -903,7 +903,10 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 	//     }]
 	// }
 	//
-	var currentBuilders map[string]any = results[0]
+	var currentBuilders map[string]any
+	if 0 < len(results) {
+		currentBuilders, _ = results[0].(map[string]any)
+	}
 	var approvedBuilder []any
 	approvedBuilder, _ = currentBuilders["results"].([]any)
 	var length int = len(approvedBuilder)
@@ -958,7 +961,7 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 				//     }
 				// }
 				//
-				var authResult map[string]any = SafeMapTyped(authResponse, "result")
+				var authResult, _ = r2.Value["result"].(map[string]any)
 				var ack *bool = this.SafeBool(authResult, "ack", false)
 				if !(ack != nil && *ack) {
 					panic(ExchangeError("Builder authorization failed, " + this.Json(authResponse)))
@@ -2717,7 +2720,12 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 		panic(r.Err)
 	}
 	var responses []any = r.Value
-	var result1 map[string]any = SafeMapTyped(responses[0], "result")
+	var result1 map[string]any
+	if 0 < len(responses) {
+		if m1, ok1 := responses[0].(map[string]any); ok1 {
+			result1, _ = m1["result"].(map[string]any)
+		}
+	}
 	var mainAccountId *string = this.SafeString(result1, "main_account_id")
 	if mainAccountId != nil {
 		this.Options["userMainAccountId"] = *mainAccountId
@@ -2725,7 +2733,15 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 		this.Options["userMainAccountId"] = nil
 	}
 	if accountIsUndefined {
-		var subAccountIds []any = this.SafeListSlice(responses[1], "sub_account_ids", []any{})
+		var subAccountIds []any
+		if len(responses) > 1 {
+			if subAccountIdsParent, ok := responses[1].(map[string]any); ok {
+				subAccountIds, _ = subAccountIdsParent["sub_account_ids"].([]any)
+			}
+		}
+		if subAccountIds == nil {
+			subAccountIds = []any{}
+		}
 		var length int = len(subAccountIds)
 		if length < 1 {
 			panic(ArgumentsRequired(this.Id + " loadAccountInfos(): no sub accounts found, you might need to create an api-key in GRVT website"))
@@ -4194,11 +4210,11 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var price *string = nil
 	var filled *string = nil
 	var avgPrice *string = nil
-	var legs []any = SafeListTyped(order, "legs")
+	var legs, _ = order["legs"].([]any)
 	var metadata, _ = order["metadata"].(map[string]any)
 	var stateObj, _ = order["state"].(map[string]any)
-	var filledAmounts []any = SafeListTyped(stateObj, "traded_size")
-	var avgPrices []any = SafeListTyped(stateObj, "avg_fill_price")
+	var filledAmounts, _ = stateObj["traded_size"].([]any)
+	var avgPrices, _ = stateObj["avg_fill_price"].([]any)
 	var primaryOrderIndex int = 0
 	var firstLeg map[string]any
 	if 0 < len(legs) {

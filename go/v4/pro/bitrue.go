@@ -560,7 +560,7 @@ func (this *Bitrue) FindSwapMarketByWsBaseQuote(wsBaseQuote string) any {
 func (this *Bitrue) ParseContractBidsAsks(bidsAsks []any, symbol string) []any {
 	var result []any = []any{}
 	for i := 0; i < len(bidsAsks); i++ {
-		var level []any = ccxt.SafeListTyped(bidsAsks, i)
+		var level, _ = bidsAsks[i].([]any)
 		var price *float64 = this.SafeNumber(level, 0)
 		var rawAmount *float64 = this.SafeNumber(level, 1)
 		var amount any = this.ConvertFromRawQuantity(symbol, rawAmount)

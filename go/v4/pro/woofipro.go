@@ -1689,7 +1689,8 @@ func (this *Woofipro) HandleBalance(client ccxt.ClientInterface, message map[str
 	if data == nil {
 		data = map[string]any{}
 	}
-	var balances, _ = data["balances"].(map[string]any)
+	var balances map[string]any
+	balances, _ = data["balances"].(map[string]any)
 	var keys []string = nil
 	if balances != nil {
 		keys = make([]string, 0, len(balances))

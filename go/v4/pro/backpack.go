@@ -1812,8 +1812,20 @@ func (this *Backpack) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta a
 	orderbook.SetTimestamp(&timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
 	orderbook.SetNonce(this.SafeInteger(delta, "u"))
-	var bids []any = this.SafeListSlice(delta, "b", []any{})
-	var asks []any = this.SafeListSlice(delta, "a", []any{})
+	var bids []any
+	if bidsMap, ok := delta.(map[string]any); ok {
+		bids, _ = bidsMap["b"].([]any)
+	}
+	if bids == nil {
+		bids = []any{}
+	}
+	var asks []any
+	if asksMap, ok := delta.(map[string]any); ok {
+		asks, _ = asksMap["a"].([]any)
+	}
+	if asks == nil {
+		asks = []any{}
+	}
 	var storedBids ccxt.IOrderBookSide = orderbook.GetBids()
 	var storedAsks ccxt.IOrderBookSide = orderbook.GetAsks()
 	this.HandleBidAsks(storedBids, bids)
@@ -2139,7 +2151,8 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	}
 	query := r.Value
 	var stock *bool = this.SafeBool(query, "stock", false)
-	if (stock != nil && *stock) && (this.SafeListSlice(this.Options, "securities", nil) == nil) {
+	var securitiesList, _ = this.Options["securities"].([]any)
+	if (stock != nil && *stock) && (securitiesList == nil) {
 
 		r1 := <-this.FetchSecuritiesAsync()
 		if r1.Err != nil {
@@ -2152,11 +2165,12 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 		panic(r2.Err)
 	}
 	response := r2.Value
-	var balances map[string]any = ccxt.SafeMapTyped(map[string]any{
+	var balances map[string]any
+	balances, _ = map[string]any{
 		"balances": response,
-	}, "balances")
+	}["balances"].(map[string]any)
 	if stock != nil && *stock {
-		var securities []any = ccxt.SafeListTyped(this.Options, "securities")
+		var securities, _ = this.Options["securities"].([]any)
 		var result map[string]any = map[string]any{
 			"timestamp": this.SafeInteger(balances, "timestamp"),
 			"datetime":  this.SafeString(balances, "datetime"),
@@ -2168,7 +2182,10 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 			if code == nil {
 				continue
 			}
-			var account map[string]any = this.SafeDictMap(balances, code)
+			var account map[string]any
+			if code != nil {
+				account, _ = balances[*code].(map[string]any)
+			}
 			if account != nil {
 				result[*code] = account
 			}
@@ -2255,9 +2272,10 @@ func (this *Backpack) HandleBalance(client ccxt.ClientInterface, message map[str
 	}
 	this.Options["wsBalanceAssets"] = assets
 	var response map[string]any = this.ParseBalance(assets)
-	var parsed map[string]any = this.SafeDictMap(map[string]any{
-		"balances": response,
-	}, "balances", map[string]any{})
+	var parsed map[string]any = response
+	if parsed == nil {
+		parsed = map[string]any{}
+	}
 	var microseconds int64 = *this.SafeInteger(data, "E", 0)
 	var timestamp int64 = this.ParseToInt(float64(microseconds) / 1000)
 	parsed["timestamp"] = timestamp

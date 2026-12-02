@@ -419,7 +419,10 @@ func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 		panic(r2.Err)
 	}
 	var orders []any = r2.Value
-	var order map[string]any = this.SafeDictMap(orders, 0)
+	var order map[string]any
+	if 0 < len(orders) {
+		order, _ = orders[0].(map[string]any)
+	}
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(order)}
 	return nil
@@ -450,7 +453,11 @@ func (this *Poloniex) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 	_ = params
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
 	if clientOrderId != nil {
-		var clientOrderIds []any = this.SafeListSlice(params, "clientOrderId", []any{})
+		var clientOrderIds []any
+		clientOrderIds, _ = params["clientOrderId"].([]any)
+		if clientOrderIds == nil {
+			clientOrderIds = []any{}
+		}
 		params["clientOrderIds"] = this.ArrayConcat(clientOrderIds, []any{clientOrderId})
 	}
 
@@ -1607,7 +1614,7 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 				var totalCost *string = &totalCostLit83
 				totalAmountLit84 := "0"
 				var totalAmount *string = &totalAmountLit84
-				var previousOrderTrades []any = ccxt.SafeListTyped(previousOrder, "trades")
+				var previousOrderTrades, _ = previousOrder["trades"].([]any)
 				for j := 0; j < len(previousOrderTrades); j++ {
 					var previousOrderTrade, _ = previousOrderTrades[j].(map[string]any)
 					var cost *string = this.NumberToString(previousOrderTrade["cost"])
@@ -1919,7 +1926,7 @@ func (this *Poloniex) HandleOrderBook(client ccxt.ClientInterface, message map[s
 			}
 			if bids != nil {
 				for j := 0; j < len(bids); j++ {
-					var bid []any = ccxt.SafeListTyped(bids, j)
+					var bid, _ = bids[j].([]any)
 					var price *float64 = this.SafeNumber(bid, 0)
 					var amount *float64 = this.SafeNumber(bid, 1)
 					var bidsSide ccxt.IOrderBookSide = orderbook.GetBids()

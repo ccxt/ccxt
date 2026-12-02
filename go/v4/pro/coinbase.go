@@ -1275,7 +1275,7 @@ func (this *Coinbase) HandleTrade(client ccxt.ClientInterface, message map[strin
 	if 0 < len(events) {
 		event, _ = events[0].(map[string]any)
 	}
-	var trades []any = ccxt.SafeListTyped(event, "trades")
+	var trades, _ = event["trades"].([]any)
 	var trade map[string]any
 	if 0 < len(trades) {
 		trade, _ = trades[0].(map[string]any)
@@ -1293,7 +1293,7 @@ func (this *Coinbase) HandleTrade(client ccxt.ClientInterface, message map[strin
 	}
 	for i := 0; i < len(events); i++ {
 		var currentEvent, _ = events[i].(map[string]any)
-		var currentTrades []any = ccxt.SafeListTyped(currentEvent, "trades")
+		var currentTrades, _ = currentEvent["trades"].([]any)
 		if currentTrades == nil {
 			continue
 		}
@@ -1347,7 +1347,7 @@ func (this *Coinbase) HandleOrder(client ccxt.ClientInterface, message map[strin
 	}
 	for i := 0; i < len(events); i++ {
 		var event, _ = events[i].(map[string]any)
-		var responseOrders []any = ccxt.SafeListTyped(event, "orders")
+		var responseOrders, _ = event["orders"].([]any)
 		if responseOrders == nil {
 			continue
 		}
@@ -1554,7 +1554,7 @@ func (this *Coinbase) HandleSubscriptionStatus(client ccxt.ClientInterface, mess
 			unSubObject = map[string]any{}
 		}
 		var messageHashes []string = this.SafeStringList(unSubObject, []any{"messageHashes"})
-		var subMessageHashes []any = ccxt.SafeListTyped(unSubObject, "subMessageHashes")
+		var subMessageHashes, _ = unSubObject["subMessageHashes"].([]any)
 		if messageHashes != nil {
 			for i := 0; i < len(messageHashes); i++ {
 				var messageHash string = messageHashes[i]

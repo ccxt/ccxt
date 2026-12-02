@@ -2330,7 +2330,10 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	} else {
 		tickersResponse = map[string]any{}
 	}
-	var tickerItems []any = SafeListTyped(this.SafeDict(tickersResponse, "data", map[string]any{}), "ticker")
+	var tickerItems []any
+	if tickerItemsDict, ok := this.SafeDict(tickersResponse, "data", map[string]any{}).(map[string]any); ok {
+		tickerItems, _ = tickerItemsDict["ticker"].([]any)
+	}
 	var tickersById map[string]any = this.IndexBy(tickerItems, "symbol")
 	var result []any = []any{}
 	for i := 0; i < len(symbolsData); i++ {
@@ -2715,8 +2718,18 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 		panic(r.Err)
 	}
 	var responses []any = r.Value
-	var data map[string]any = SafeMapTyped(responses[0], "data")
-	var contractData map[string]any = SafeMapTyped(responses[1], "data")
+	var data map[string]any
+	if 0 < len(responses) {
+		if m1, ok1 := responses[0].(map[string]any); ok1 {
+			data, _ = m1["data"].(map[string]any)
+		}
+	}
+	var contractData map[string]any
+	if 1 < len(responses) {
+		if m1, ok1 := responses[1].(map[string]any); ok1 {
+			contractData, _ = m1["data"].(map[string]any)
+		}
+	}
 	var spotData []any
 	spotData, _ = data["list"].([]any)
 	if spotData == nil {
@@ -3979,9 +3992,10 @@ func (this *Kucoin) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 		var data, _ = response["data"].(map[string]any)
 		var resultList []any
 		resultList, _ = data["list"].([]any)
-		result = nil
 		if 0 < len(resultList) {
 			result, _ = resultList[0].(map[string]any)
+		} else {
+			result = nil
 		}
 		if result == nil {
 			result = map[string]any{}
@@ -5588,7 +5602,9 @@ func (this *Kucoin) createContractOrderBody(ch chan AsyncResult[Order], symbol s
 	var market map[string]any = this.Market(&symbol)
 	var testOrder *bool = this.SafeBool(params, "test", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, "test")
-	var hasTpOrSlOrder bool = (this.SafeDictMap(paramsOmitted, "stopLoss") != nil) || (this.SafeDictMap(paramsOmitted, "takeProfit") != nil)
+	paramsOmittedDict427032_0, _ := paramsOmitted["stopLoss"].(map[string]any)
+	paramsOmittedDict427093_1, _ := paramsOmitted["takeProfit"].(map[string]any)
+	var hasTpOrSlOrder bool = (paramsOmittedDict427032_0 != nil) || (paramsOmittedDict427093_1 != nil)
 	var orderRequest map[string]any = this.CreateContractOrderRequest(symbol, typeVar, &side, &amount, price, paramsOmitted)
 	var response map[string]any = nil
 	if testOrder != nil && *testOrder {
@@ -5658,9 +5674,9 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 		request["symbol"] = *market.Id
 	}
 	var marginModeUpper *string = this.SafeStringUpper(paramsOmitted2, "marginMode")
-	var paramsOmitted any
+	var paramsOmitted map[string]any
 	if marginModeUpper != nil {
-		paramsOmitted = this.Omit(paramsOmitted2, "marginMode")
+		paramsOmitted = this.OmitDict(paramsOmitted2, "marginMode")
 	} else {
 		paramsOmitted = paramsOmitted2
 	}
@@ -5668,7 +5684,7 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 		request["marginMode"] = marginModeUpper
 	}
 	var cost *string = this.SafeString(paramsOmitted, "cost")
-	paramsOmitted = this.Omit(paramsOmitted, "cost")
+	paramsOmitted = this.OmitDict(paramsOmitted, "cost")
 	if cost != nil {
 		request["valueQty"] = this.CostToPrecision(&symbol, cost)
 	} else {
@@ -5688,8 +5704,8 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 	var triggerPrice *float64 = this.SafeNumber2(paramsOmitted, "triggerPrice", "stopPrice")
 	var stopLossPrice *float64 = this.SafeNumber(paramsOmitted, "stopLossPrice")
 	var takeProfitPrice *float64 = this.SafeNumber(paramsOmitted, "takeProfitPrice")
-	var stopLoss map[string]any = SafeMapTyped(paramsOmitted, "stopLoss")
-	var takeProfit map[string]any = SafeMapTyped(paramsOmitted, "takeProfit")
+	var stopLoss, _ = paramsOmitted["stopLoss"].(map[string]any)
+	var takeProfit, _ = paramsOmitted["takeProfit"].(map[string]any)
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
 	// const isTpAndSl = stopLossPrice && takeProfitPrice;
@@ -5700,7 +5716,7 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 	}
 	var triggerPriceType *string = this.SafeString(paramsOmitted, "triggerPriceType", "mark")
 	var triggerPriceTypeValue *string = this.SafeString(triggerPriceTypes, triggerPriceType, triggerPriceType)
-	paramsOmitted = this.Omit(paramsOmitted, []any{"stopLossPrice", "takeProfitPrice", "triggerPrice", "stopPrice", "takeProfit", "stopLoss"})
+	paramsOmitted = this.OmitDict(paramsOmitted, []any{"stopLossPrice", "takeProfitPrice", "triggerPrice", "stopPrice", "takeProfit", "stopLoss"})
 	if triggerPrice != nil {
 		if side != nil && *side == "buy" {
 			request["stop"] = "up"
@@ -5792,7 +5808,7 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 			request["positionSide"] = posSide
 		}
 	}
-	paramsOmitted = this.Omit(paramsOmitted, []any{"timeInForce", "stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "reduceOnly", "hedged"}) // Time in force only valid for limit orders, exchange error when gtc for market orders
+	paramsOmitted = this.OmitDict(paramsOmitted, []any{"timeInForce", "stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "reduceOnly", "hedged"}) // Time in force only valid for limit orders, exchange error when gtc for market orders
 	return this.Extend(request, paramsOmitted)
 }
 
@@ -5945,9 +5961,9 @@ func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side st
 	var postOnly bool
 	postOnly, paramsRequest = this.HandlePostOnly(isMarketOrder, false, paramsRequest)
 	var timeInForce *string = this.HandleTimeInForce(paramsRequest)
-	var paramsOmitted any
+	var paramsOmitted map[string]any
 	if timeInForce != nil {
-		paramsOmitted = this.Omit(paramsRequest, "timeInForce")
+		paramsOmitted = this.OmitDict(paramsRequest, "timeInForce")
 	} else {
 		paramsOmitted = paramsRequest
 	}
@@ -5969,10 +5985,10 @@ func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side st
 				}
 			}
 			var reduceOnly *bool = this.SafeBool(paramsOmitted, "reduceOnly", false)
-			var hedged any = false
+			var hedged bool = false
 			var hedgedPtr *bool = nil
-			hedgedPtr, paramsOmitted = this.HandleParamBool(paramsOmitted, "hedged", hedged)
-			hedged = nil
+			hedgedPtr, paramsOmitted = this.HandleParamBool(paramsOmitted, "hedged", false)
+			hedged = false
 			if hedgedPtr != nil {
 				hedged = *hedgedPtr
 			}
@@ -5997,8 +6013,8 @@ func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side st
 	var triggerPrice *float64 = this.SafeNumber2(paramsOmitted, "triggerPrice", "stopPrice")
 	var stopLossPrice *float64 = this.SafeNumber(paramsOmitted, "stopLossPrice")
 	var takeProfitPrice *float64 = this.SafeNumber(paramsOmitted, "takeProfitPrice")
-	var stopLoss map[string]any = SafeMapTyped(paramsOmitted, "stopLoss")
-	var takeProfit map[string]any = SafeMapTyped(paramsOmitted, "takeProfit")
+	var stopLoss, _ = paramsOmitted["stopLoss"].(map[string]any)
+	var takeProfit, _ = paramsOmitted["takeProfit"].(map[string]any)
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
 	var triggerPriceTypes map[string]any = map[string]any{
@@ -6058,7 +6074,7 @@ func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side st
 			}
 		}
 	}
-	paramsOmitted = this.Omit(paramsOmitted, []any{"triggerPrice", "stopLossPrice", "takeProfitPrice", "stopPriceType", "stopLossPriceType", "takeProfitPriceType", "triggerPriceType", "triggerDirection", "stopLoss", "takeProfit", "hedged"})
+	paramsOmitted = this.OmitDict(paramsOmitted, []any{"triggerPrice", "stopLossPrice", "takeProfitPrice", "stopPriceType", "stopLossPriceType", "takeProfitPriceType", "triggerPriceType", "triggerDirection", "stopLoss", "takeProfit", "hedged"})
 	return this.Extend(request, paramsOmitted)
 }
 
@@ -10376,7 +10392,11 @@ func (this *Kucoin) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 		var data, _ = response["data"].(map[string]any)
 		var dataList []any
 		dataList, _ = data["list"].([]any)
-		entry = this.SafeDictMap(dataList, 0)
+		if 0 < len(dataList) {
+			entry, _ = dataList[0].(map[string]any)
+		} else {
+			entry = nil
+		}
 	} else if *this.SafeBool(market, "spot", false) {
 		request["symbols"] = market["id"]
 
@@ -10399,7 +10419,11 @@ func (this *Kucoin) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 		//
 		var data []any
 		data, _ = response["data"].([]any)
-		entry = this.SafeDictMap(data, 0)
+		if 0 < len(data) {
+			entry, _ = data[0].(map[string]any)
+		} else {
+			entry = nil
+		}
 	} else {
 		request["symbol"] = market["id"]
 
@@ -11388,7 +11412,8 @@ func (this *Kucoin) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 		"datetime":  nil,
 	}
 	if isolated {
-		var data, _ = response["data"].(map[string]any)
+		var data map[string]any
+		data, _ = response["data"].(map[string]any)
 		var assets []any
 		assets, _ = data["assets"].([]any)
 		for i := 0; i < len(assets); i++ {
@@ -11413,8 +11438,9 @@ func (this *Kucoin) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 			}
 		}
 	} else if cross {
-		var data, _ = response["data"].(map[string]any)
-		var accounts []any = SafeListTyped(data, "accounts")
+		var data map[string]any
+		data, _ = response["data"].(map[string]any)
+		var accounts, _ = data["accounts"].([]any)
 		for i := 0; i < len(accounts); i++ {
 			var balance any = accounts[i]
 			var currencyId *string = this.SafeString(balance, "currency")
@@ -11424,7 +11450,7 @@ func (this *Kucoin) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 			}
 		}
 	} else {
-		var data []any = SafeListTyped(response, "data")
+		var data, _ = response["data"].([]any)
 		for i := 0; i < len(data); i++ {
 			var balance, _ = data[i].(map[string]any)
 			var balanceType *string = this.SafeString(balance, "type")
@@ -11654,7 +11680,8 @@ func (this *Kucoin) fetchUtaBalanceBody(ch chan AsyncResult[Balances], optionalA
 		}
 		response = r2.Value
 	}
-	var data, _ = response["data"].(map[string]any)
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
 	var timestamp *int64 = this.SafeInteger(data, "ts")
 	var result map[string]any = map[string]any{
 		"info":      response,
@@ -11666,7 +11693,7 @@ func (this *Kucoin) fetchUtaBalanceBody(ch chan AsyncResult[Balances], optionalA
 	if isIsolated {
 		for i := 0; i < len(accounts); i++ {
 			var entry, _ = accounts[i].(map[string]any)
-			var currencies []any = SafeListTyped(entry, "currencies")
+			var currencies, _ = entry["currencies"].([]any)
 			for j := 0; j < len(currencies); j++ {
 				var currencyEntry, _ = currencies[j].(map[string]any)
 				if currencyEntry == nil {
@@ -11684,7 +11711,7 @@ func (this *Kucoin) fetchUtaBalanceBody(ch chan AsyncResult[Balances], optionalA
 		if 0 < len(accounts) {
 			firstAccount, _ = accounts[0].(map[string]any)
 		}
-		var currencies []any = SafeListTyped(firstAccount, "currencies")
+		var currencies, _ = firstAccount["currencies"].([]any)
 		for i := 0; i < len(currencies); i++ {
 			var currencyEntry, _ = currencies[i].(map[string]any)
 			if currencyEntry == nil {
@@ -12578,7 +12605,10 @@ func (this *Kucoin) CalculateRateLimiterCost(api []string, method string, path s
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = config
 	var versions, _ = this.Options["versions"].(map[string]any)
-	var apiVersions map[string]any = SafeMapTyped(versions, this.SafeString(api, 0))
+	var apiVersions map[string]any
+	if k := this.SafeString(api, 0); k != nil {
+		apiVersions, _ = versions[*k].(map[string]any)
+	}
 	var methodVersions, _ = apiVersions[method].(map[string]any)
 	var defaultVersion *string = this.SafeString(methodVersions, path, this.Options["version"])
 	var version *string = this.SafeString(params, "version", defaultVersion)
@@ -15726,7 +15756,11 @@ func (this *Kucoin) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageT
 			panic(r1.Err)
 		}
 		var result map[string]any = StructResultMap(r1.Value, LeverageTiersToMap)
-		var tiers []any = this.SafeListSlice(result, symbol, []any{})
+		var tiers []any
+		tiers, _ = result[symbol].([]any)
+		if tiers == nil {
+			tiers = []any{}
+		}
 
 		ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(tiers)}
 		return nil
@@ -16146,7 +16180,12 @@ func (this *Kucoin) isUTAEnabledBody(ch chan AsyncResult[bool], optionalArgs ...
 	return nil
 }
 func (this *Kucoin) GetDepositAddressesVersion() string {
-	var getVersions map[string]any = SafeMapTyped(this.SafeDict(this.SafeDict(this.Options, "versions", map[string]any{}), "private", map[string]any{}), "GET")
+	var getVersions map[string]any
+	if m1, ok1 := this.Options["versions"].(map[string]any); ok1 {
+		if m2, ok2 := m1["private"].(map[string]any); ok2 {
+			getVersions, _ = m2["GET"].(map[string]any)
+		}
+	}
 	return *this.SafeString(getVersions, "deposit-addresses", "v1")
 }
 func (this *Kucoin) SetDepositAddressesVersion(version string) {
@@ -16155,8 +16194,16 @@ func (this *Kucoin) SetDepositAddressesVersion(version string) {
 	if versions == nil {
 		versions = map[string]any{}
 	}
-	var privateVersions map[string]any = this.SafeDictMap(versions, "private", map[string]any{})
-	var getVersions map[string]any = this.SafeDictMap(privateVersions, "GET", map[string]any{})
+	var privateVersions map[string]any
+	privateVersions, _ = versions["private"].(map[string]any)
+	if privateVersions == nil {
+		privateVersions = map[string]any{}
+	}
+	var getVersions map[string]any
+	getVersions, _ = privateVersions["GET"].(map[string]any)
+	if getVersions == nil {
+		getVersions = map[string]any{}
+	}
 	getVersions["deposit-addresses"] = version
 	privateVersions["GET"] = getVersions
 	versions["private"] = privateVersions
@@ -16177,7 +16224,8 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 	//
 	var versions, _ = this.Options["versions"].(map[string]any)
 	var apiVersions, _ = versions[apiName].(map[string]any)
-	var methodVersions, _ = apiVersions[method].(map[string]any)
+	var methodVersions map[string]any
+	methodVersions, _ = apiVersions[method].(map[string]any)
 	var defaultVersion *string = this.SafeString(methodVersions, path, this.Options["version"])
 	var version *string = this.SafeString(params, "version", defaultVersion)
 	var paramsOmitted any = this.Omit(params, "version")

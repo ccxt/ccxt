@@ -69,8 +69,16 @@ func (this *Mudrex) SetBrokerHeaders() {
 	if wsOptions == nil {
 		wsOptions = map[string]any{}
 	}
-	var innerOptions map[string]any = this.SafeDictMap(wsOptions, "options", map[string]any{})
-	var headers map[string]any = this.SafeDictMap(innerOptions, "headers", map[string]any{})
+	var innerOptions map[string]any
+	innerOptions, _ = wsOptions["options"].(map[string]any)
+	if innerOptions == nil {
+		innerOptions = map[string]any{}
+	}
+	var headers map[string]any
+	headers, _ = innerOptions["headers"].(map[string]any)
+	if headers == nil {
+		headers = map[string]any{}
+	}
 	if brokerId != nil {
 		headers["Partner-Id"] = *brokerId
 	} else {

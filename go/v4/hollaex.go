@@ -1040,7 +1040,13 @@ func (this *Hollaex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 	//         ]
 	//     }
 	//
-	var trades []any = this.SafeListSlice(response, market["id"], []any{})
+	var trades []any
+	if tradesKey, ok := market["id"].(string); ok {
+		trades, _ = response[tradesKey].([]any)
+	}
+	if trades == nil {
+		trades = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil

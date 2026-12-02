@@ -672,7 +672,10 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 		}
 		result = append(result, literal50325)
 	}
-	var settlementCurrencies []any = SafeListTyped(this.SafeDict(this.Options, "settlementCurrencies", map[string]any{}), "flex")
+	var settlementCurrencies []any
+	if settlementCurrenciesDict, ok := this.SafeDict(this.Options, "settlementCurrencies", map[string]any{}).(map[string]any); ok {
+		settlementCurrencies, _ = settlementCurrenciesDict["flex"].([]any)
+	}
 	var currencies []any = []any{}
 	for i := 0; i < len(settlementCurrencies); i++ {
 		var code *string = this.SafeString(settlementCurrencies, i, "")
@@ -1090,7 +1093,10 @@ func (this *Krakenfutures) fetchTradingFeesBody(ch chan AsyncResult[map[string]T
 		var symbol string = symbols[i]
 		var market map[string]any = this.Market(&symbol)
 		var uid *string = this.SafeString(market["info"], "feeScheduleUid")
-		var schedule map[string]any = SafeMapTyped(schedulesByUid, uid)
+		var schedule map[string]any
+		if uid != nil {
+			schedule, _ = schedulesByUid[*uid].(map[string]any)
+		}
 		if schedule == nil {
 			continue
 		}
@@ -1117,7 +1123,7 @@ func (this *Krakenfutures) ParseTradingFee(fee map[string]any, optionalArgs ...a
 	_ = market
 	var volume *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = volume
-	var tiers []any = SafeListTyped(fee, "tiers")
+	var tiers, _ = fee["tiers"].([]any)
 	var makerFee *string = nil
 	var takerFee *string = nil
 	for i := 0; i < len(tiers); i++ {
@@ -1412,8 +1418,11 @@ func (this *Krakenfutures) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol 
 		rawTrades = []any{}
 		var length int = len(elements)
 		for i := 0; i < length; i++ {
-			var index any = (int64(length) - 1) - int64(i)
-			var element map[string]any = SafeMapTyped(elements, index)
+			var index int64 = (int64(length) - 1) - int64(i)
+			var element map[string]any
+			if index >= 0 && int(index) < len(elements) {
+				element, _ = elements[index].(map[string]any)
+			}
 			var event, _ = element["event"].(map[string]any)
 			var executionContainer, _ = event["Execution"].(map[string]any)
 			var rawTrade map[string]any
@@ -1960,7 +1969,11 @@ func (this *Krakenfutures) editOrderBody(ch chan AsyncResult[Order], id string, 
 		panic(r1.Err)
 	}
 	response := r1.Raw
-	var editStatus map[string]any = this.SafeDictMap(response, "editStatus", map[string]any{})
+	var editStatus map[string]any
+	editStatus, _ = r1.Value["editStatus"].(map[string]any)
+	if editStatus == nil {
+		editStatus = map[string]any{}
+	}
 	var status *string = this.SafeString(editStatus, "status")
 	this.VerifyOrderActionSuccess(status, "editOrder", []any{"filled"})
 	var order map[string]any = OrderToMap(this.ParseOrder(editStatus))
@@ -2055,7 +2068,7 @@ func (this *Krakenfutures) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []
 		}
 	}
 	var orders []any = []any{}
-	var clientOrderIds []any = SafeListTyped(params, "clientOrderIds")
+	var clientOrderIds, _ = params["clientOrderIds"].([]any)
 	var clientOrderIdsLength int = len(clientOrderIds)
 	if clientOrderIdsLength > 0 {
 		for i := 0; i < len(clientOrderIds); i++ {
@@ -2404,16 +2417,16 @@ func (this *Krakenfutures) fetchOrderBody(ch chan AsyncResult[Order], id string,
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []Order = r1.Value
-	var order Order
-	if len(orders) > 0 {
-		order = orders[0]
+	var orders []any = OrdersToList(r1.Value)
+	var order map[string]any
+	if 0 < len(orders) {
+		order, _ = orders[0].(map[string]any)
 	}
-	if len(orders) == 0 {
+	if order == nil {
 		panic(OrderNotFound(this.Id + " fetchOrder could not find order id " + id))
 	}
 
-	ch <- AsyncResult[Order]{Value: order}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
 	return nil
 }
 
@@ -2488,7 +2501,11 @@ func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], o
 	for i := 0; i < len(allOrders); i++ {
 		var order, _ = allOrders[i].(map[string]any)
 		var event, _ = order["event"].(map[string]any)
-		var orderPlaced map[string]any = SafeDict2Typed(event, "OrderPlaced", "OrderTriggerActivated")
+		var orderPlaced map[string]any
+		orderPlaced, _ = event["OrderPlaced"].(map[string]any)
+		if orderPlaced == nil {
+			orderPlaced, _ = event["OrderTriggerActivated"].(map[string]any)
+		}
 		var orderUpdated, _ = event["OrderUpdated"].(map[string]any)
 		if orderPlaced != nil {
 			var innerOrder map[string]any
@@ -2591,7 +2608,11 @@ func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order],
 		var event, _ = order["event"].(map[string]any)
 		_, has1 := event["OrderTriggerCancelled"]
 		var isCancelledTriggerOrder bool = has1
-		var orderPlaced map[string]any = SafeDict2Typed(event, "OrderPlaced", "OrderTriggerCancelled")
+		var orderPlaced map[string]any
+		orderPlaced, _ = event["OrderPlaced"].(map[string]any)
+		if orderPlaced == nil {
+			orderPlaced, _ = event["OrderTriggerCancelled"].(map[string]any)
+		}
 		if orderPlaced != nil {
 			var innerOrder map[string]any
 			innerOrder, _ = orderPlaced["order"].(map[string]any)
@@ -3042,7 +3063,7 @@ func (this *Krakenfutures) ParseOrder(order map[string]any, optionalArgs ...any)
 			"trades":              nil,
 		})
 	}
-	var orderEvents []any = SafeListTyped(order, "orderEvents")
+	var orderEvents, _ = order["orderEvents"].([]any)
 	var errorStatus *string = this.SafeString(order, "status")
 	var orderEventsLength int = len(orderEvents)
 	if _, ok := order["orderEvents"]; ok && (errorStatus != nil) && (orderEventsLength == 0) {
@@ -3185,7 +3206,8 @@ func (this *Krakenfutures) ParseOrder(order map[string]any, optionalArgs ...any)
 		timeInForce = "ioc"
 	}
 	var ts *int64 = this.SafeInteger(details, "timestamp", timestamp)
-	var priceTriggerOptions, _ = details["priceTriggerOptions"].(map[string]any)
+	var priceTriggerOptions map[string]any
+	priceTriggerOptions, _ = details["priceTriggerOptions"].(map[string]any)
 	var triggerPrice *string = this.SafeString2(details, "triggerPrice", "stopPrice")
 	if triggerPrice == nil {
 		triggerPrice = this.SafeString(priceTriggerOptions, "triggerPrice")
@@ -3794,7 +3816,7 @@ func (this *Krakenfutures) fetchBalanceBody(ch chan AsyncResult[Balances], optio
 		}
 	}
 	var accountName string = this.ParseKrakenAccountName(*typeVar)
-	var accounts map[string]any = SafeMapTyped(response, "accounts")
+	var accounts, _ = r1.Value["accounts"].(map[string]any)
 	var account, _ = accounts[accountName].(map[string]any)
 	if account == nil {
 		if typeVar == nil {
@@ -3895,7 +3917,14 @@ func (this *Krakenfutures) ParseBalance(response map[string]any) map[string]any 
 	var accountType *string = this.SafeString2(response, "accountType", "type")
 	var isFlex bool = (accountType != nil && *accountType == "multiCollateralMarginAccount")
 	var isCash bool = (accountType != nil && *accountType == "cashAccount")
-	var balances map[string]any = SafeDict2Typed(response, "balances", "currencies")
+	var balances map[string]any
+	balances, _ = response["balances"].(map[string]any)
+	if balances == nil {
+		balances, _ = response["currencies"].(map[string]any)
+	}
+	if balances == nil {
+		balances = map[string]any{}
+	}
 	var result map[string]any = map[string]any{}
 	var currencyIds []string = nil
 	if balances != nil {
@@ -4326,7 +4355,12 @@ func (this *Krakenfutures) fetchPositionsHistoryBody(ch chan AsyncResult[[]Posit
 	elements, _ = response["elements"].([]any)
 	var updates []any = []any{}
 	for i := 0; i < len(elements); i++ {
-		var event map[string]any = SafeMapTyped(elements[i], "event")
+		var event map[string]any
+		if i >= 0 && i < len(elements) {
+			if m1, ok1 := elements[i].(map[string]any); ok1 {
+				event, _ = m1["event"].(map[string]any)
+			}
+		}
 		var update, _ = event["PositionUpdate"].(map[string]any)
 		if update != nil {
 			updates = append(updates, update)
@@ -4989,17 +5023,21 @@ func (this *Krakenfutures) Sign(path string, optionalArgs ...any) map[string]any
 	params := GetArg(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
-	var apiVersionsSrc, _ = this.Options["versions"].(map[string]any)
 	var apiVersions map[string]any
-	apiVersions, _ = apiVersionsSrc[apiName].(map[string]any)
-	var methodVersions, _ = apiVersions[method].(map[string]any)
+	if m1, ok1 := this.Options["versions"].(map[string]any); ok1 {
+		apiVersions, _ = m1[apiName].(map[string]any)
+	}
+	var methodVersions map[string]any
+	methodVersions, _ = apiVersions[method].(map[string]any)
 	var defaultVersion *string = this.SafeString(methodVersions, path, this.Version)
 	var version *string = this.SafeString(params, "version", defaultVersion)
 	var paramsOmitted any = this.Omit(params, "version")
-	var apiAccessSrc, _ = this.Options["access"].(map[string]any)
 	var apiAccess map[string]any
-	apiAccess, _ = apiAccessSrc[apiName].(map[string]any)
-	var methodAccess, _ = apiAccess[method].(map[string]any)
+	if m1, ok1 := this.Options["access"].(map[string]any); ok1 {
+		apiAccess, _ = m1[apiName].(map[string]any)
+	}
+	var methodAccess map[string]any
+	methodAccess, _ = apiAccess[method].(map[string]any)
 	var access string = *this.SafeString(methodAccess, path, "public")
 	var endpoint string = *version + "/" + this.ImplodeParams(path, paramsOmitted)
 	var paramsOmitted2 any = this.Omit(paramsOmitted, this.ExtractParams(path))

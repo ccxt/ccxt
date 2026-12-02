@@ -1003,7 +1003,8 @@ func (this *Pacifica) ParseMarket(market any) map[string]any {
 	if isSwap {
 		symbol = *base + "/" + *quote + ":" + *quote
 	}
-	var fees, _ = this.Fees[typeVar].(map[string]any)
+	var fees map[string]any
+	fees, _ = this.Fees[typeVar].(map[string]any)
 	var taker *float64 = this.SafeNumber(fees, "taker")
 	var maker *float64 = this.SafeNumber(fees, "maker")
 	var amountPrecision *float64 = this.SafeNumber(market, "lot_size")
@@ -1143,7 +1144,7 @@ func (this *Pacifica) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	usdcAccount["total"] = this.SafeString(data, "balance")
 	usdcAccount["used"] = this.SafeString(data, "total_margin_used")
 	result["USDC"] = usdcAccount
-	var spotBalances []any = SafeListTyped(data, "spot_balances")
+	var spotBalances, _ = data["spot_balances"].([]any)
 	for i := 0; i < len(spotBalances); i++ {
 		var balance, _ = spotBalances[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "symbol")
@@ -2559,7 +2560,7 @@ func (this *Pacifica) CancelOrdersRequest(ids []string, optionalArgs ...any) map
 		}
 		actions = append(actions, action)
 	}
-	var clientOrderIds []any = SafeListTyped(params, "clientOrderIds")
+	var clientOrderIds, _ = params["clientOrderIds"].([]any)
 	var paramsOmitted map[string]any = this.OmitDict(params, "clientOrderIds")
 	for i := 0; i < len(clientOrderIds); i++ {
 		var cloid any = clientOrderIds[i]
@@ -5196,7 +5197,7 @@ func (this *Pacifica) revokeBuilderCodeBody(ch chan AsyncResult[map[string]any],
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
 	return nil
 }
-func (this *Pacifica) HandleOriginAndSingleAddress(methodName string, params any) (*string, map[string]any) {
+func (this *Pacifica) HandleOriginAndSingleAddress(methodName string, params map[string]any) (*string, map[string]any) {
 	address, paramsAccount := this.HandleParamString2(params, "account", "address", nil) // this is for get endpoints that accept account or address
 	if address != nil {
 		return address, paramsAccount

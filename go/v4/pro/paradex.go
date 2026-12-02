@@ -525,7 +525,7 @@ func (this *Paradex) waitForPendingUnsubscribeBody(ch chan ccxt.AsyncResult[bool
 			continue
 		}
 		var unsubscription map[string]any = client.SubscriptionDict(unsubHash)
-		var pendingHashes []any = ccxt.SafeListTyped(unsubscription, "subscribeHashes")
+		var pendingHashes, _ = unsubscription["subscribeHashes"].([]any)
 		var pending bool = false
 		for j := 0; j < len(pendingHashes); j++ {
 			if this.InArray(pendingHashes[j], subscribeHashes) {
@@ -721,7 +721,7 @@ func (this *Paradex) HandleUnsubscribeReply(client ccxt.ClientInterface, request
 	}
 }
 func (this *Paradex) CleanUnsubscribed(client ccxt.ClientInterface, unsubHash string, subscription map[string]any) {
-	var subscribeHashes []any = ccxt.SafeListTyped(subscription, "subscribeHashes")
+	var subscribeHashes, _ = subscription["subscribeHashes"].([]any)
 	for j := 0; j < len(subscribeHashes); j++ {
 		var subscribeHash string = *this.SafeString(subscribeHashes, j, "")
 		if client.SubscriptionHas(subscribeHash) {
@@ -734,7 +734,7 @@ func (this *Paradex) CleanUnsubscribed(client ccxt.ClientInterface, unsubHash st
 		}
 	}
 	var prefix *bool = this.SafeBool(subscription, "prefix", false)
-	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+	var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 	for j := 0; j < len(subMessageHashes); j++ {
 		this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, j), &unsubHash, prefix)
 	}
@@ -1445,7 +1445,7 @@ func (this *Paradex) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	var levelKeys []string = []string{"inserts", "updates", "deletes"}
 	for k := 0; k < len(levelKeys); k++ {
 		var isDelete bool = (levelKeys[k] == "deletes")
-		var levels []any = ccxt.SafeListTyped(data, levelKeys[k])
+		var levels, _ = data[levelKeys[k]].([]any)
 		for i := 0; i < len(levels); i++ {
 			var level, _ = levels[i].(map[string]any)
 			var price *string = this.SafeString(level, "price")
@@ -3752,7 +3752,11 @@ func (this *Paradex) HandleErrorMessage(client ccxt.ClientInterface, message map
 									handled = true
 									client.SubscriptionDel(subscribeHash)
 									// watchMultiple subscribes per message hash, so the subscribe hash is what its watcher waits on
-									var messageHashes []any = this.SafeListSlice(subscription, "messageHashes", []any{subscribeHash})
+									var messageHashes []any
+									messageHashes, _ = subscription["messageHashes"].([]any)
+									if messageHashes == nil {
+										messageHashes = []any{subscribeHash}
+									}
 									for j := 0; j < len(messageHashes); j++ {
 										client.Reject(e, messageHashes[j])
 									}

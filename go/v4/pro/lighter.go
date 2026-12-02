@@ -1191,11 +1191,17 @@ func (this *Lighter) HandleMyTrades(client ccxt.ClientInterface, message map[str
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
 		var market map[string]any = this.SafeMarket(marketId)
-		var trades []any = ccxt.SafeListTyped(data, marketId)
+		var trades, _ = data[marketId].([]any)
 		var tradesLength int = len(trades)
 		for j := 0; j < tradesLength; j++ {
-			var jReversed any = (int64(tradesLength) - 1) - int64(j)
-			var tradeRaw map[string]any = this.SafeDictMap(trades, jReversed, map[string]any{})
+			var jReversed int64 = (int64(tradesLength) - 1) - int64(j)
+			var tradeRaw map[string]any
+			if (jReversed >= 0) && (jReversed < int64(len(trades))) {
+				tradeRaw, _ = trades[jReversed].(map[string]any)
+			}
+			if tradeRaw == nil {
+				tradeRaw = map[string]any{}
+			}
 			tradeRaw["accountIndex"] = accountIndex
 			var trade map[string]any = this.ParseWsOrderTrade(tradeRaw, market)
 			stored.Append(trade)
@@ -2037,7 +2043,7 @@ func (this *Lighter) HandleOrders(client ccxt.ClientInterface, message map[strin
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
 		var market map[string]any = this.SafeMarket(marketId)
-		var orders []any = ccxt.SafeListTyped(data, marketId)
+		var orders, _ = data[marketId].([]any)
 		for j := 0; j < len(orders); j++ {
 			ordersDict136847, _ := orders[j].(map[string]any)
 			if ordersDict136847 == nil {

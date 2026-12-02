@@ -1604,8 +1604,8 @@ func (this *Woo) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], option
 	var tokenResponsetokenNetworkResponseVariable []map[string]any = r.Value
 	var tokenResponse map[string]any = tokenResponsetokenNetworkResponseVariable[0]
 	var tokenNetworkResponse map[string]any = tokenResponsetokenNetworkResponseVariable[1]
-	var tokenRows []any = SafeListTyped(tokenResponse, "rows")
-	var tokenNetworkRows []any = SafeListTyped(tokenNetworkResponse, "rows")
+	var tokenRows, _ = tokenResponse["rows"].([]any)
+	var tokenNetworkRows, _ = tokenNetworkResponse["rows"].([]any)
 	var networksById map[string]any = this.GroupBy(tokenNetworkRows, "token")
 	var tokensById map[string]any = this.GroupBy(tokenRows, "balance_token")
 	var currencyIds []string = nil
@@ -1956,7 +1956,8 @@ func (this *Woo) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 	var isTrailingAmountOrder bool = (trailingAmount != nil)
 	var isTrailingPercentOrder bool = (trailingPercent != nil)
 	var isTrailing bool = isTrailingAmountOrder || isTrailingPercentOrder
-	var isConditional bool = isTrailing || (triggerPrice != nil) || hasStopLoss || hasTakeProfit || (this.SafeListSlice(paramsMarginMode, "childOrders", nil) != nil)
+	var childOrdersList, _ = paramsMarginMode["childOrders"].([]any)
+	var isConditional bool = isTrailing || (triggerPrice != nil) || hasStopLoss || hasTakeProfit || (childOrdersList != nil)
 	var isMarket bool = (orderType == "MARKET")
 	var timeInForce *string = this.SafeStringLower(paramsMarginMode, "timeInForce")
 	var postOnly bool = this.IsPostOnly(isMarket, false, paramsMarginMode)
@@ -2175,7 +2176,8 @@ func (this *Woo) editOrderBody(ch chan AsyncResult[Order], id string, symbol str
 	}
 	var isTrigger *bool = this.SafeBool2(params, "trigger", "stop", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"clOrdID", "clientOrderId", "client_order_id", "stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent", "trigger", "stop"})
-	var isConditional bool = (isTrigger != nil && *isTrigger) || isTrailing || (triggerPrice != nil) || (this.SafeListSlice(paramsOmitted, "childOrders", nil) != nil)
+	var childOrdersList, _ = paramsOmitted["childOrders"].([]any)
+	var isConditional bool = (isTrigger != nil && *isTrigger) || isTrailing || (triggerPrice != nil) || (childOrdersList != nil)
 	var response map[string]any = nil
 	if isConditional {
 		if isByClientOrder {
@@ -3579,12 +3581,16 @@ func (this *Woo) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs 
 		panic(r.Err)
 	}
 	var mainAccountResponsesubAccountResponseVariable []map[string]any = r.Value
-	var mainAccountResponse any = nil
+	var mainAccountResponse map[string]any = nil
 	if mainAccountResponsesubAccountResponseVariable[0] != nil {
 		mainAccountResponse = mainAccountResponsesubAccountResponseVariable[0]
 	}
 	var subAccountResponse map[string]any = mainAccountResponsesubAccountResponseVariable[1]
-	var mainData map[string]any = this.SafeDictMap(mainAccountResponse, "data", map[string]any{})
+	var mainData map[string]any
+	mainData, _ = mainAccountResponse["data"].(map[string]any)
+	if mainData == nil {
+		mainData = map[string]any{}
+	}
 	var mainRows []any = []any{mainData}
 	var subData, _ = subAccountResponse["data"].(map[string]any)
 	var subRows []any
@@ -3780,16 +3786,20 @@ func (this *Woo) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 	}), currency)}
 	return nil
 }
-func (this *Woo) GetDedicatedNetworkId(currency any, params any) []any {
+func (this *Woo) GetDedicatedNetworkId(currency map[string]any, params map[string]any) []any {
 	networkCodeRaw, paramsNetworkCode := this.HandleNetworkCodeAndParams(params)
-	var networks map[string]any = SafeMapTyped(currency, "networks")
+	var networks, _ = currency["networks"].(map[string]any)
 	var currencyCode *string = this.SafeString(currency, "code", "")
 	var networkCode *string = this.NetworkIdToCode(networkCodeRaw, currencyCode)
 	var networkEntry map[string]any
 	if networkCode == nil {
 		networkEntry = nil
 	} else {
-		networkEntry = this.SafeDictMap(networks, networkCode)
+		if networkCode != nil {
+			networkEntry, _ = networks[*networkCode].(map[string]any)
+		} else {
+			networkEntry = nil
+		}
 	}
 	if networkEntry == nil {
 		var supportedNetworks []string = nil
@@ -4016,8 +4026,8 @@ func (this *Woo) ParseLedgerEntryType(typeVar *string) *string {
 	}
 	return this.SafeString(types, typeVar, typeVar)
 }
-func (this *Woo) GetCurrencyFromChaincode(networkizedCode string, optionalArgs ...any) any {
-	currency := GetArg(optionalArgs, 0, nil)
+func (this *Woo) GetCurrencyFromChaincode(networkizedCode string, optionalArgs ...any) map[string]any {
+	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	if currency != nil {
 		return currency
@@ -4192,7 +4202,7 @@ func (this *Woo) ParseTransaction(transaction map[string]any, optionalArgs ...an
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var networkizedCode string = *this.SafeString(transaction, "token", "")
-	var currencyDefined map[string]any = MapTyped(this.GetCurrencyFromChaincode(networkizedCode, currency))
+	var currencyDefined map[string]any = this.GetCurrencyFromChaincode(networkizedCode, currency)
 	var code *string = this.SafeString(currencyDefined, "code")
 	var movementDirection *string = this.SafeStringLowerN(transaction, []any{"token_side", "tokenSide", "type"})
 	if movementDirection != nil && *movementDirection == "withdraw" {
@@ -5352,7 +5362,7 @@ func (this *Woo) ParseLeverage(leverage map[string]any, optionalArgs ...any) Lev
 	}
 	var longLeverage *int64 = spotLeverage
 	var shortLeverage *int64 = spotLeverage
-	var details []any = SafeListTyped(leverage, "details")
+	var details, _ = leverage["details"].([]any)
 	for i := 0; i < len(details); i++ {
 		var position, _ = details[i].(map[string]any)
 		var positionLeverage *int64 = this.SafeInteger(position, "leverage")

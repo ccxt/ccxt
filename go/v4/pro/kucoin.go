@@ -2697,8 +2697,26 @@ func (this *Kucoin) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any
 			storedAsks.StoreArray(value)
 		}
 	} else {
-		var bids []any = this.SafeListSlice(this.SafeDict(delta, "changes", delta), "bids", []any{})
-		var asks []any = this.SafeListSlice(this.SafeDict(delta, "changes", delta), "asks", []any{})
+		var bids []any
+		if bidsParent, ok := delta.(map[string]any); ok {
+			if bidsSub, ok := bidsParent["changes"].(map[string]any); ok {
+				bidsParent = bidsSub
+			}
+			bids, _ = bidsParent["bids"].([]any)
+		}
+		if bids == nil {
+			bids = []any{}
+		}
+		var asks []any
+		if asksParent, ok := delta.(map[string]any); ok {
+			if asksSub, ok := asksParent["changes"].(map[string]any); ok {
+				asksParent = asksSub
+			}
+			asks, _ = asksParent["asks"].([]any)
+		}
+		if asks == nil {
+			asks = []any{}
+		}
 		this.HandleBidAsks(storedBids, bids)
 		this.HandleBidAsks(storedAsks, asks)
 	}
@@ -2767,7 +2785,7 @@ func (this *Kucoin) HandleSubscriptionStatus(client ccxt.ClientInterface, messag
 	var isUnSub *bool = this.SafeBool(subscription, "unsubscribe", false)
 	if isUnSub != nil && *isUnSub {
 		var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-		var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+		var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 		if messageHashes != nil {
 			for i := 0; i < len(messageHashes); i++ {
 				var messageHash *string = this.SafeString(messageHashes, i)
@@ -2778,7 +2796,7 @@ func (this *Kucoin) HandleSubscriptionStatus(client ccxt.ClientInterface, messag
 		var topic *string = this.SafeString(subscription, "topic")
 		if topic != nil && *topic == "fundingRate" {
 			// todo: add fundingRate topic to cleanCache
-			var symbols []any = ccxt.SafeListTyped(subscription, "symbols")
+			var symbols, _ = subscription["symbols"].([]any)
 			for i := 0; i < len(symbols); i++ {
 				var symbol string = *this.SafeString(symbols, i, "")
 				if _, ok := this.FundingRates[symbol]; ok {

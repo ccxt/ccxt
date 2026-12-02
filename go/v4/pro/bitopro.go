@@ -575,7 +575,11 @@ func (this *Bitopro) Authenticate(url string) {
 	// this.options = this.extend (defaultOptions, this.options)
 	this.ExtendExchangeOptions(defaultOptions)
 	var wsOptions, _ = this.Options["ws"].(map[string]any)
-	var wsInnerOptions map[string]any = this.SafeDictMap(wsOptions, "options", map[string]any{})
+	var wsInnerOptions map[string]any
+	wsInnerOptions, _ = wsOptions["options"].(map[string]any)
+	if wsInnerOptions == nil {
+		wsInnerOptions = map[string]any{}
+	}
 	var originalHeaders any = this.SafeDict(wsInnerOptions, "headers")
 	var headers map[string]any = map[string]any{
 		"X-BITOPRO-API":       "ccxt",
@@ -684,7 +688,7 @@ func (this *Bitopro) HandleBalance(client ccxt.ClientInterface, message map[stri
 	}
 	for i := 0; i < len(currencies); i++ {
 		var currency *string = this.SafeString(currencies, i)
-		var balance map[string]any = nil
+		var balance map[string]any
 		if currency != nil {
 			balance, _ = data[*currency].(map[string]any)
 		}

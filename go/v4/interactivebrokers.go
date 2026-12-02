@@ -1771,8 +1771,12 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 	//         "orders": [ { "conid": 479624278, "side": "BUY", "status": "Submitted", "price": "80000", "remainingQuantity": 0.001, "cashCcy": "USD", ... } ]
 	//     }
 	//
-	var ledger map[string]any = this.SafeDictMap(response, "ledger", response)
-	var positions []any = SafeListTyped(response, "positions")
+	var ledger map[string]any
+	ledger, _ = response["ledger"].(map[string]any)
+	if ledger == nil {
+		ledger = response
+	}
+	var positions, _ = response["positions"].([]any)
 	var orders []map[string]any = this.SafeListMapsTyped(response, "orders")
 	var result map[string]any = map[string]any{
 		"info": response,
@@ -1803,7 +1807,11 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 	}
 	// holdings, from the positions
 	var balanceOptions, _ = this.Options["fetchBalance"].(map[string]any)
-	var positionAssetClasses []any = this.SafeListSlice(balanceOptions, "positionAssetClasses", []any{"CRYPTO"})
+	var positionAssetClasses []any
+	positionAssetClasses, _ = balanceOptions["positionAssetClasses"].([]any)
+	if positionAssetClasses == nil {
+		positionAssetClasses = []any{"CRYPTO"}
+	}
 	for i := 0; i < len(positions); i++ {
 		var position any = positions[i]
 		// portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
@@ -2010,7 +2018,11 @@ func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var types []any = this.SafeListSlice(options, "types", []any{})
+	var types []any
+	types, _ = options["types"].([]any)
+	if types == nil {
+		types = []any{}
+	}
 	var promises []any = []any{}
 	// the order matters, on symbol collisions the earlier contract keeps the plain symbol
 	if this.InArray("stock", types) {
@@ -2156,7 +2168,10 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]an
 	//     }
 	//
 	for i := 0; i < len(responses); i++ {
-		var secdefs []any = SafeListTyped(responses[i], "secdef")
+		var secdefs []any
+		if secdefsDict, ok := responses[i].(map[string]any); ok {
+			secdefs, _ = secdefsDict["secdef"].([]any)
+		}
 		for j := 0; j < len(secdefs); j++ {
 			var secdef any = secdefs[j]
 			var conid string = *this.SafeString(secdef, "conid", "")
@@ -2180,7 +2195,7 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 	_ = params
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var forexCurrencies []any = SafeListTyped(options, "forexCurrencies")
+	var forexCurrencies, _ = options["forexCurrencies"].([]any)
 	var promises []any = []any{}
 	for i := 0; i < len(forexCurrencies); i++ {
 		var fxCurrency string = *this.SafeString(forexCurrencies, i, "")
@@ -2235,7 +2250,7 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 	_ = params
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var cryptoSpotSymbols []any = SafeListTyped(options, "cryptoSpotSymbols")
+	var cryptoSpotSymbols, _ = options["cryptoSpotSymbols"].([]any)
 	var promises []any = []any{}
 	for i := 0; i < len(cryptoSpotSymbols); i++ {
 		var cryptoSymbol string = *this.SafeString(cryptoSpotSymbols, i, "")
@@ -2369,7 +2384,11 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var types []any = this.SafeListSlice(options, "types", []any{})
+	var types []any
+	types, _ = options["types"].([]any)
+	if types == nil {
+		types = []any{}
+	}
 	var cryptoCmeFutureSymbols, _ = options["cryptoCmeFutureSymbols"].(map[string]any)
 	var cryptoCboeFutureSymbols, _ = options["cryptoCboeFutureSymbols"].(map[string]any)
 
@@ -2494,7 +2513,7 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[any], op
 	_ = params
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var cfdExchanges []any = SafeListTyped(options, "cfdExchanges")
+	var cfdExchanges, _ = options["cfdExchanges"].([]any)
 	var promises []any = []any{}
 	for i := 0; i < len(cfdExchanges); i++ {
 		var request map[string]any = map[string]any{
@@ -2565,7 +2584,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 	_ = params
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var bondSymbols []any = SafeListTyped(options, "bondSymbols")
+	var bondSymbols, _ = options["bondSymbols"].([]any)
 	var bondFilters, _ = options["bondFilters"].(map[string]any)
 	var searchPromises []any = []any{}
 	for i := 0; i < len(bondSymbols); i++ {
@@ -2600,7 +2619,10 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 	for i := 0; i < len(searchResults); i++ {
 		var searchResult, _ = searchResults[i].([]any)
 		for j := 0; j < len(searchResult); j++ {
-			var issuers []any = SafeListTyped(searchResult[j], "issuers")
+			var issuers []any
+			if issuersDict, ok := searchResult[j].(map[string]any); ok {
+				issuers, _ = issuersDict["issuers"].([]any)
+			}
 			for k := 0; k < len(issuers); k++ {
 				var contractsRequest map[string]any = map[string]any{
 					"sectype":  "BOND",
@@ -2928,7 +2950,7 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[any], 
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
 	var exchangesDict, _ = options["exchanges"].(map[string]any)
-	var stockExchanges []any = SafeListTyped(exchangesDict, "STK")
+	var stockExchanges, _ = exchangesDict["STK"].([]any)
 	for j := 0; j < len(stockExchanges); j++ {
 		var exchange string = *this.SafeString(stockExchanges, j, "")
 		var stockRequest map[string]any = map[string]any{
@@ -5025,7 +5047,7 @@ func (this *Interactivebrokers) cancelOrderBody(ch chan AsyncResult[Order], id s
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Raw
+	var response map[string]any = r2.Value
 
 	//
 	//     { "msg": "Request was submitted", "order_id": 123456789, "conid": 265598, "account": "U1234567" }

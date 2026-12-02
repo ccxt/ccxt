@@ -1675,7 +1675,11 @@ func (this *Dydx) fetchDydxAccountBody(ch chan AsyncResult[map[string]any]) any 
 	var dydxAccount, _ = this.Options["dydxAccount"].(map[string]any)
 	if dydxAccount != nil {
 
-		ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "dydxAccount", map[string]any{})}
+		optionsDict, _ := this.Options["dydxAccount"].(map[string]any)
+		if optionsDict == nil {
+			optionsDict = map[string]any{}
+		}
+		ch <- AsyncResult[map[string]any]{Value: optionsDict}
 		return nil
 	}
 	if this.WalletAddress == "" {
@@ -1711,13 +1715,18 @@ func (this *Dydx) fetchDydxAccountBody(ch chan AsyncResult[map[string]any]) any 
 	if account == nil {
 		account = map[string]any{}
 	}
-	var pubKey, _ = account["pub_key"].(map[string]any)
+	var pubKey map[string]any
+	pubKey, _ = account["pub_key"].(map[string]any)
 	account["pub_key"] = map[string]any{
 		"key": pubKey["key"],
 	}
 	this.Options["dydxAccount"] = account
 
-	ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "dydxAccount", map[string]any{})}
+	optionsDict0, _ := this.Options["dydxAccount"].(map[string]any)
+	if optionsDict0 == nil {
+		optionsDict0 = map[string]any{}
+	}
+	ch <- AsyncResult[map[string]any]{Value: optionsDict0}
 	return nil
 }
 func (this *Dydx) Pow(n string, m *string) *string {
@@ -2060,7 +2069,7 @@ func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	// }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var requestValue map[string]any = SafeMapTyped(orderRequest, "value")
+	var requestValue, _ = orderRequest["value"].(map[string]any)
 	var requestOrder, _ = requestValue["order"].(map[string]any)
 	var requestOrderId, _ = requestOrder["orderId"].(map[string]any)
 
@@ -2257,7 +2266,7 @@ func (this *Dydx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 		}
 	}
 	var market map[string]any = this.Market(symbol)
-	var clientOrderIds []any = SafeListTyped(params, "clientOrderIds")
+	var clientOrderIds, _ = params["clientOrderIds"].([]any)
 	if clientOrderIds == nil {
 		panic(NotSupported(this.Id + " cancelOrders only support clientOrderIds."))
 	}

@@ -529,7 +529,13 @@ func (this *Hyperliquid) fetchCurrenciesBody(ch chan AsyncResult[map[string]any]
 	//     ]
 	//
 	// const spotMeta = await this.publicPostInfo ({ 'type': 'spotMeta' });
-	var tokens []any = this.SafeListSlice(response, "tokens", []any{})
+	var tokens []any
+	if tokensMap, ok := response.(map[string]any); ok {
+		tokens, _ = tokensMap["tokens"].([]any)
+	}
+	if tokens == nil {
+		tokens = []any{}
+	}
 	// const meta = this.safeList (response, 'universe', []);
 	this.Options["cachedCurrenciesById"] = map[string]any{} // used to map hip3 markets
 
@@ -627,7 +633,7 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface]
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
-	var types []any = SafeListTyped(options, "types")
+	var types, _ = options["types"].([]any)
 	var rawPromises []any = []any{}
 	for i := 0; i < len(types); i++ {
 		var marketType *string = this.SafeString(types, i)
@@ -756,14 +762,17 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterf
 	for i := 0; i < len(promises); i++ {
 		var dexName *string = this.SafeString(fetchDexesList, i)
 		var offset *int64 = this.SafeInteger(perpDexesOffset, dexName)
-		var response []any = SafeListTyped(promises, i)
+		var response, _ = promises[i].([]any)
 		var meta map[string]any
 		if 0 < len(response) {
 			meta, _ = response[0].(map[string]any)
 		}
 		var collateralToken *string = this.SafeString(meta, "collateralToken")
-		var universe []any = SafeListTyped(meta, "universe")
-		var assetCtxs []any = SafeListTyped(response, 1)
+		var universe, _ = meta["universe"].([]any)
+		var assetCtxs []any
+		if 1 < len(response) {
+			assetCtxs, _ = response[1].([]any)
+		}
 		var result []any = []any{}
 		// helper because some endpoints return just the coin name like: flx:crcl
 		// and we don't have the base/settle information and we can't assume it's USDC for hip3 markets
@@ -1038,7 +1047,13 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterf
 	// ]
 	//
 	var first map[string]any = SafeMapTyped(response, 0)
-	var second []any = this.SafeListSlice(response, 1, []any{})
+	var second []any
+	if secondList, ok := response.([]any); ok && len(secondList) > 1 {
+		second, _ = secondList[1].([]any)
+	}
+	if second == nil {
+		second = []any{}
+	}
 	var meta []any
 	meta, _ = first["universe"].([]any)
 	var tokens []any
@@ -1062,7 +1077,13 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterf
 			market = map[string]any{}
 		}
 		var index *int64 = this.SafeInteger(market, "index")
-		var extraData map[string]any = this.SafeDictMap(second, index, map[string]any{})
+		var extraData map[string]any
+		if (index != nil) && (*index >= 0) && (*index < int64(len(second))) {
+			extraData, _ = second[*index].(map[string]any)
+		}
+		if extraData == nil {
+			extraData = map[string]any{}
+		}
 		var marketName *string = this.SafeString(market, "name")
 		// if (marketName.indexOf ('/') < 0) {
 		//     // there are some weird spot markets in testnet, eg @2
@@ -1071,10 +1092,11 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterf
 		// const marketParts = marketName.split ('/');
 		// const baseName = this.safeString (marketParts, 0);
 		// const quoteId = this.safeString (marketParts, 1);
-		var fees, _ = this.Fees["spot"].(map[string]any)
+		var fees map[string]any
+		fees, _ = this.Fees["spot"].(map[string]any)
 		var taker *float64 = this.SafeNumber(fees, "taker")
 		var maker *float64 = this.SafeNumber(fees, "maker")
-		var tokensPos []any = SafeListTyped(market, "tokens")
+		var tokensPos, _ = market["tokens"].([]any)
 		var baseTokenIndex *string = this.SafeString(tokensPos, 0)
 		var quoteTokenIndex *string = this.SafeString(tokensPos, 1)
 		var baseTokenInfo map[string]any
@@ -1104,7 +1126,11 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterf
 			mappedSymbolValue := *mappedBase + "/" + *mappedQuote
 			mappedSymbol = &mappedSymbolValue
 		}
-		var innerBaseTokenInfo map[string]any = this.SafeDictMap(baseTokenInfo, "spec", baseTokenInfo)
+		var innerBaseTokenInfo map[string]any
+		innerBaseTokenInfo, _ = baseTokenInfo["spec"].(map[string]any)
+		if innerBaseTokenInfo == nil {
+			innerBaseTokenInfo = baseTokenInfo
+		}
 		// const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
 		var amountPrecisionStr *string = this.SafeString(innerBaseTokenInfo, "szDecimals")
 		var amountPrecision int64 = this.ParseToInt(amountPrecisionStr)
@@ -1235,7 +1261,8 @@ func (this *Hyperliquid) ParseMarket(market any) map[string]any {
 			}
 		}
 	}
-	var fees, _ = this.Fees["swap"].(map[string]any)
+	var fees map[string]any
+	fees, _ = this.Fees["swap"].(map[string]any)
 	var taker *float64 = this.SafeNumber(fees, "taker")
 	var maker *float64 = this.SafeNumber(fees, "maker")
 	var amountPrecisionStr *string = this.SafeString(market, "szDecimals")
@@ -1706,7 +1733,11 @@ func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fu
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	var method *string = this.SafeString(TupleSlice(this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")), 0)
-	var paramsMethod map[string]any = this.SafeDictMap(TupleSlice(this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")), 1, map[string]any{})
+	var paramsMethod map[string]any
+	_, paramsMethod = this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")
+	if paramsMethod == nil {
+		paramsMethod = map[string]any{}
+	}
 	if method != nil && *method == "predictedFundings" {
 
 		r1 := <-this.PublicPostInfo(this.Extend(map[string]any{
@@ -1731,11 +1762,14 @@ func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fu
 		var predictedRows []any = this.InfoList(predictedResponse)
 		var predicted []any = []any{}
 		for i := 0; i < len(predictedRows); i++ {
-			var coinEntry []any = SafeListTyped(predictedRows, i)
-			var venues []any = SafeListTyped(coinEntry, 1)
+			var coinEntry, _ = predictedRows[i].([]any)
+			var venues []any
+			if 1 < len(coinEntry) {
+				venues, _ = coinEntry[1].([]any)
+			}
 			var venuesByName map[string]any = map[string]any{}
 			for j := 0; j < len(venues); j++ {
-				var venue []any = SafeListTyped(venues, j)
+				var venue, _ = venues[j].([]any)
 				var venueName string = *this.SafeString(venue, 0, "")
 				venuesByName[venueName] = this.SafeDict(venue, 1)
 			}
@@ -1914,7 +1948,7 @@ func (this *Hyperliquid) ParseTicker(ticker map[string]any, optionalArgs ...any)
 	var name *string = this.SafeString(ticker, "name")
 	var marketId *string = this.CoinToMarketId(name)
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
-	var bidAsk []any = SafeListTyped(ticker, "impactPxs")
+	var bidAsk, _ = ticker["impactPxs"].([]any)
 	return this.SafeTicker(map[string]any{
 		"symbol":        marketResolved["symbol"],
 		"timestamp":     nil,
@@ -3009,13 +3043,13 @@ func (this *Hyperliquid) createOrderBody(ch chan AsyncResult[Order], symbol stri
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	var orders []Order = r3.Value
-	var created Order
-	if len(orders) > 0 {
-		created = orders[0]
+	var orders []any = OrdersToList(r3.Value)
+	var created map[string]any
+	if 0 < len(orders) {
+		created, _ = orders[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: created}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(created)}
 	return nil
 }
 
@@ -3418,8 +3452,10 @@ func (this *Hyperliquid) CreateOrdersRequest(orders []map[string]any, optionalAr
 		orderParams = this.Extend(orderParams, map[string]any{
 			"slippage": slippage,
 		})
-		var stopLoss map[string]any = SafeMapTyped(orderParams, "stopLoss")
-		var takeProfit map[string]any = SafeMapTyped(orderParams, "takeProfit")
+		var stopLoss map[string]any
+		stopLoss, _ = orderParams["stopLoss"].(map[string]any)
+		var takeProfit map[string]any
+		takeProfit, _ = orderParams["takeProfit"].(map[string]any)
 		var hasStopLoss bool = (stopLoss != nil)
 		var hasTakeProfit bool = (takeProfit != nil)
 		orderParams = this.OmitDict(orderParams, []any{"stopLoss", "takeProfit"})
@@ -3574,13 +3610,14 @@ func (this *Hyperliquid) cancelOrderBody(ch chan AsyncResult[Order], id string, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []Order = r1.Value
-	var canceled Order
-	if len(orders) > 0 {
-		canceled = orders[0]
+	ordersRecv, _ := OrdersToList(r1.Value), r1.Value != nil
+	var orders []any = ordersRecv
+	var canceled map[string]any
+	if 0 < len(orders) {
+		canceled, _ = orders[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: canceled}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
 	return nil
 }
 
@@ -4213,13 +4250,13 @@ func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[Order], id string, sy
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []Order = r1.Value
-	var edited Order
-	if len(orders) > 0 {
-		edited = orders[0]
+	var orders []any = OrdersToList(r1.Value)
+	var edited map[string]any
+	if 0 < len(orders) {
+		edited, _ = orders[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: edited}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(edited)}
 	return nil
 }
 
@@ -4865,7 +4902,7 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[Order], id string, o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	response, _ := r1.Value.(map[string]any)
 
 	//
 	//     {
@@ -5913,7 +5950,10 @@ func (this *Hyperliquid) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTier
 		if (symbolsLength > 0) && !this.InArray(symbol, symbolsNormalized) {
 			continue
 		}
-		var assetTable map[string]any = SafeMapTyped(tablesById, this.SafeString(asset, "marginTableId"))
+		var assetTable map[string]any
+		if k := this.SafeString(asset, "marginTableId"); k != nil {
+			assetTable, _ = tablesById[*k].(map[string]any)
+		}
 		var marginTiers any = this.SafeList(assetTable, "marginTiers")
 		if marginTiers == nil {
 			// margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
@@ -5954,7 +5994,10 @@ func (this *Hyperliquid) ParseMarketLeverageTiers(info any, optionalArgs ...any)
 		if tier == nil {
 			tier = map[string]any{}
 		}
-		var nextTier map[string]any = SafeMapTyped(marginTiers, i+1)
+		var nextTier map[string]any
+		if idx := i + 1; idx >= 0 && idx < len(marginTiers) {
+			nextTier, _ = marginTiers[idx].(map[string]any)
+		}
 		var maxLeverage *string = this.SafeString(tier, "maxLeverage")
 		// the maintenance margin rate is half of the initial margin rate at the max leverage of the tier
 		var maintenanceMarginRate *string = Precise.StringDiv("1", Precise.StringMul("2", maxLeverage))
@@ -7025,9 +7068,10 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[[]Transaction], o
 	}
 	var deposits []any = []any{}
 	for i := 0; i < len(records); i++ {
-		var record any = records[i]
+		var record map[string]any
+		record, _ = records[i].(map[string]any)
 		if this.SafeString(record, "type") != nil && *this.SafeString(record, "type") == "vaultDeposit" {
-			var delta map[string]any = SafeMapTyped(record, "delta")
+			var delta, _ = record["delta"].(map[string]any)
 			var deltaVault string = *this.SafeString(delta, "vault", "")
 			if deltaVault == "0x"+*vaultAddress {
 				deposits = append(deposits, record)
@@ -7121,9 +7165,10 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 	}
 	var withdrawals []any = []any{}
 	for i := 0; i < len(records); i++ {
-		var record any = records[i]
+		var record map[string]any
+		record, _ = records[i].(map[string]any)
 		if this.SafeString(record, "type") != nil && *this.SafeString(record, "type") == "vaultWithdraw" {
-			var delta map[string]any = SafeMapTyped(record, "delta")
+			var delta, _ = record["delta"].(map[string]any)
 			var deltaVault string = *this.SafeString(delta, "vault", "")
 			if deltaVault == "0x"+*vaultAddress {
 				withdrawals = append(withdrawals, record)
@@ -8408,7 +8453,7 @@ func (this *Hyperliquid) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[strin
 	var rows []any = this.InfoList(response)
 	var rates map[string]any = map[string]any{}
 	for i := 0; i < len(rows); i++ {
-		var reserve []any = SafeListTyped(rows, i)
+		var reserve, _ = rows[i].([]any)
 		var reserveState map[string]any
 		if 1 < len(reserve) {
 			reserveState, _ = reserve[1].(map[string]any)
@@ -8744,7 +8789,7 @@ func (this *Hyperliquid) CoinToMarketId(coin *string) *string {
 		return nil
 	}
 	var hi3TokensByname, _ = this.Options["hip3TokensByName"].(map[string]any)
-	var hip3Dict map[string]any = nil
+	var hip3Dict map[string]any
 	if coin != nil {
 		hip3Dict, _ = hi3TokensByname[*coin].(map[string]any)
 	}
@@ -8799,7 +8844,7 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 	} else {
 		var responsePayload map[string]any = SafeMapTyped(response, "response")
 		var data, _ = responsePayload["data"].(map[string]any)
-		var statuses []any = SafeListTyped(data, "statuses")
+		var statuses, _ = data["statuses"].([]any)
 		for i := 0; i < len(statuses); i++ {
 			var statusError *string = this.SafeString(statuses[i], "error")
 			if statusError != nil {

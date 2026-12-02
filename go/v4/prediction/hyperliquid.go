@@ -453,7 +453,7 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.Market
 			var fallbackKey string = strconv.FormatInt(*fallbackOutcome, 10)
 			outcomesToQuestions[fallbackKey] = question
 		}
-		var namedOutcomes []any = ccxt.SafeListTyped(question, "namedOutcomes")
+		var namedOutcomes, _ = question["namedOutcomes"].([]any)
 		for ni := 0; ni < len(namedOutcomes); ni++ {
 			var namedOutcomeId *int64 = this.SafeInteger(namedOutcomes, ni)
 			if namedOutcomeId != nil {
@@ -475,7 +475,11 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.Market
 			outcomeInfo = map[string]any{}
 		}
 		var outcomeId *int64 = this.SafeInteger(outcomeInfo, "outcome", i)
-		var linkedQuestion map[string]any = this.SafeDictMap(outcomesToQuestions, strconv.FormatInt(*outcomeId, 10), map[string]any{})
+		var linkedQuestion map[string]any
+		linkedQuestion, _ = outcomesToQuestions[strconv.FormatInt(*outcomeId, 10)].(map[string]any)
+		if linkedQuestion == nil {
+			linkedQuestion = map[string]any{}
+		}
 		var market any = this.ParseOutcomeMarket(outcomeInfo, strconv.FormatInt(*outcomeId, 10), outcomeId, linkedQuestion)
 		markets = append(markets, market)
 		// Build outcomes dictionary from market outcomes
@@ -744,9 +748,10 @@ func (this *Hyperliquid) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 	//     }
 	//
 	// l2Book returns null for coins without an order book; coerce to an empty dict
-	var tickerData map[string]any = this.SafeDictMap(map[string]any{
-		"book": response,
-	}, "book", map[string]any{})
+	var tickerData, _ = response.(map[string]any)
+	if tickerData == nil {
+		tickerData = map[string]any{}
+	}
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionTicker]{Value: ccxt.PredictionTickerFromMap(this.ParsePredictionTicker(tickerData, outcomeObj))}
 	return nil
@@ -831,7 +836,8 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 			continue
 		}
 		var outcomeObj map[string]any = this.SafeDictMap(outcomesMap, outcomeHandle, map[string]any{})
-		var info, _ = outcomeObj["info"].(map[string]any)
+		var info map[string]any
+		info, _ = outcomeObj["info"].(map[string]any)
 		var coin *string = this.SafeString(info, "coinName")
 		var mid *float64 = this.SafeNumber(mids, coin)
 		if mid == nil {
@@ -875,9 +881,15 @@ func (this *Hyperliquid) ParsePredictionTicker(raw map[string]any, optionalArgs 
 	// the 2nd arg carries the outcome object (callers pass the resolved outcome)
 	var mkt map[string]any = this.SafeOutcome(nil, market)
 	var outcome *string = this.SafeString(mkt, "outcome")
-	var levels []any = ccxt.SafeListTyped(raw, "levels")
-	var rawBids []any = ccxt.SafeListTyped(levels, 0)
-	var rawAsks []any = ccxt.SafeListTyped(levels, 1)
+	var levels, _ = raw["levels"].([]any)
+	var rawBids []any
+	if 0 < len(levels) {
+		rawBids, _ = levels[0].([]any)
+	}
+	var rawAsks []any
+	if 1 < len(levels) {
+		rawAsks, _ = levels[1].([]any)
+	}
 	var topBid map[string]any
 	if 0 < len(rawBids) {
 		topBid, _ = rawBids[0].(map[string]any)
@@ -1292,7 +1304,7 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 		response, _ = results[0].(map[string]any)
 	}
 	var midsResponse any = results[1]
-	var balances []any = ccxt.SafeListTyped(response, "balances")
+	var balances, _ = response["balances"].([]any)
 	var allMids any = this.InfoDict(midsResponse)
 	var mids map[string]any = this.SafeDictMap(allMids, "mids", allMids)
 	var positions []any = []any{}
@@ -1404,7 +1416,7 @@ func (this *Hyperliquid) ParsePredictionPosition(position map[string]any, option
 func (this *Hyperliquid) FindOutcomeInMarket(market map[string]any, optionalArgs ...any) any {
 	var sideHint *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
 	_ = sideHint
-	var outcomesList []any = ccxt.SafeListTyped(market, "outcomes")
+	var outcomesList, _ = market["outcomes"].([]any)
 	if (sideHint != nil) && (sideHint == nil || *sideHint != "") {
 		var normalizedHint string = strings.ToUpper(*sideHint)
 		for i := 0; i < len(outcomesList); i++ {
@@ -1728,13 +1740,13 @@ func (this *Hyperliquid) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []ccxt.PredictionOrder = r.Value
-	var first ccxt.PredictionOrder
-	if len(orders) > 0 {
-		first = orders[0]
+	var orders []any = ccxt.PredictionOrdersToList(r.Value)
+	var first map[string]any
+	if 0 < len(orders) {
+		first, _ = orders[0].(map[string]any)
 	}
 
-	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: first}
+	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(first)}
 	return nil
 }
 
@@ -2120,7 +2132,11 @@ func (this *Hyperliquid) ParsePredictionOrder(order map[string]any, optionalArgs
 	//
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var entry map[string]any = this.SafeDictMap(order, "order", order) // eslint-disable-line
+	var entry map[string]any
+	entry, _ = order["order"].(map[string]any)
+	if entry == nil {
+		entry = order
+	} // eslint-disable-line
 	var status *string = this.ParseOrderStatus(this.SafeString2(order, "ccxtStatus", "status"))
 	var coin *string = this.SafeString(entry, "coin")
 	var outcomeObj map[string]any = this.SafeOutcome(coin, market)
@@ -2487,11 +2503,12 @@ func (this *Hyperliquid) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	}
 	var lowerQueriesLength int = len(lowerQueries)
 	for i := 0; i < len(marketValues); i++ {
-		var mkt any = marketValues[i]
+		var mkt map[string]any
+		mkt, _ = marketValues[i].(map[string]any)
 		if !(*this.SafeBool(mkt, "prediction", false)) {
 			continue
 		}
-		var info map[string]any = ccxt.SafeMapTyped(mkt, "info")
+		var info, _ = mkt["info"].(map[string]any)
 		var parentSymbol *string = this.SafeString(info, "parentSymbol", this.SafeString2(mkt, "market", "symbol"))
 		// Apply query filter
 		if lowerQueriesLength > 0 {
@@ -2582,16 +2599,22 @@ func (this *Hyperliquid) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
  */
 func (this *Hyperliquid) ParseEvent(raw map[string]any) map[string]any {
 	var parentSymbol *string = this.SafeString(raw, "parentSymbol")
-	var markets []any = this.SafeListSlice(raw, "markets", []any{})
+	var markets []any
+	markets, _ = raw["markets"].([]any)
+	if markets == nil {
+		markets = []any{}
+	}
 	// Extract info from first market
 	var marketsLength int = len(markets)
-	var firstMarket any
+	var firstMarket map[string]any
 	if marketsLength > 0 {
-		firstMarket = markets[0]
+		if 0 < len(markets) {
+			firstMarket, _ = markets[0].(map[string]any)
+		}
 	} else {
 		firstMarket = map[string]any{}
 	}
-	var firstInfo map[string]any = ccxt.SafeMapTyped(firstMarket, "info")
+	var firstInfo, _ = firstMarket["info"].(map[string]any)
 	var desc, _ = firstInfo["parsedDescription"].(map[string]any)
 	var underlying *string = this.SafeString(desc, "underlying")
 	var targetPrice *string = this.SafeString(desc, "targetPrice")
@@ -2932,7 +2955,8 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 	var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var baseUrl *string = nil
 	if sandboxMode != nil && *sandboxMode {
-		var testUrls, _ = this.Urls["test"].(map[string]any)
+		var testUrls map[string]any
+		testUrls, _ = this.Urls["test"].(map[string]any)
 		baseUrl = this.SafeString(testUrls, apiGroup, this.SafeString(testUrls, "public", ""))
 	} else {
 		var apiUrls map[string]any = this.UrlsApi
@@ -2974,7 +2998,7 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 	// Check for error statuses in order responses
 	var responsePayload map[string]any = ccxt.SafeMapTyped(response, "response")
 	var data, _ = responsePayload["data"].(map[string]any)
-	var statuses []any = ccxt.SafeListTyped(data, "statuses")
+	var statuses, _ = data["statuses"].([]any)
 	for i := 0; i < len(statuses); i++ {
 		var message *string = this.SafeString(statuses[i], "error")
 		if message != nil {

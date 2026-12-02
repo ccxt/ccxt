@@ -1601,7 +1601,12 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 			// const checkAsks = asks.map ((elem) => [ elem['price'], elem['qty'] ])
 			// const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ])
 			for i := 0; i < 10; i++ {
-				var currentAsk []any = ccxt.SafeListTyped(checkAsks, i)
+				var currentAsk []any
+				if checkAsks != nil {
+					if currentAskData := checkAsks.GetData(); i >= 0 && i < len(currentAskData) {
+						currentAsk = currentAskData[i]
+					}
+				}
 				var currentAskLength int = len(currentAsk)
 				var formattedAsk string = ""
 				if currentAskLength > 1 {
@@ -1610,7 +1615,12 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 				payloadArray = append(payloadArray, formattedAsk)
 			}
 			for i := 0; i < 10; i++ {
-				var currentBid []any = ccxt.SafeListTyped(checkBids, i)
+				var currentBid []any
+				if checkBids != nil {
+					if currentBidData := checkBids.GetData(); i >= 0 && i < len(currentBidData) {
+						currentBid = currentBidData[i]
+					}
+				}
 				var currentBidLength int = len(currentBid)
 				var formattedBid string = ""
 				if currentBidLength > 1 {

@@ -209,7 +209,10 @@ func (this *Binance) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 		var eventsLength int = len(events)
 		var queryMarkets []any = []any{}
 		for ei := 0; ei < eventsLength; ei++ {
-			var eventMarkets []any = ccxt.SafeListTyped(events[ei], "markets")
+			var eventMarkets []any
+			if eventMarketsDict, ok := events[ei].(map[string]any); ok {
+				eventMarkets, _ = eventMarketsDict["markets"].([]any)
+			}
 			var eventMarketsLength int = len(eventMarkets)
 			for mi := 0; mi < eventMarketsLength; mi++ {
 				queryMarkets = append(queryMarkets, eventMarkets[mi])
@@ -233,7 +236,7 @@ func (this *Binance) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 	for i := 0; i < rawTopicsLength; i++ {
 		var parsedEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawTopics[i]))
 		parsedEvents = append(parsedEvents, parsedEvent)
-		var eventMarkets []any = ccxt.SafeListTyped(parsedEvent, "markets")
+		var eventMarkets, _ = parsedEvent["markets"].([]any)
 		var eventMarketsLength int = len(eventMarkets)
 		for mi := 0; mi < eventMarketsLength; mi++ {
 			flatMarkets = append(flatMarkets, eventMarkets[mi])
@@ -403,7 +406,7 @@ func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string
 		var hasOutcomes bool = false
 		if rawMarketsLength > 0 {
 			var firstMarket, _ = rawMarkets[0].(map[string]any)
-			var firstOutcomes []any = ccxt.SafeListTyped(firstMarket, "outcomes")
+			var firstOutcomes, _ = firstMarket["outcomes"].([]any)
 			var firstOutcomesLength int = len(firstOutcomes)
 			hasOutcomes = (firstOutcomesLength > 0)
 		}
@@ -465,7 +468,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 	}
 	var queries []string = this.ParseSearchQueries(params)
 	// binance has no tag taxonomy — resolve requested tags through the semantic search too
-	var tags []any = ccxt.SafeListTyped(params, "tags")
+	var tags, _ = params["tags"].([]any)
 	var tagsLength int = len(tags)
 	var allQueries []any = []any{}
 	for i := 0; i < len(queries); i++ {
@@ -561,7 +564,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 	for i := 0; i < rawTopicsLength; i++ {
 		var parsedEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawTopics[i]))
 		result = append(result, parsedEvent)
-		var parsedMarkets []any = ccxt.SafeListTyped(parsedEvent, "markets")
+		var parsedMarkets, _ = parsedEvent["markets"].([]any)
 		var parsedMarketsLength int = len(parsedMarkets)
 		for mi := 0; mi < parsedMarketsLength; mi++ {
 			var m any = parsedMarkets[mi]
@@ -742,7 +745,7 @@ func (this *Binance) ParseEvent(rawTopic map[string]any) map[string]any {
 	//         "markets": [ { "marketId": 5567895, "title": "UP", "outcomes": [ ... ] } ]
 	//     }
 	//
-	var rawMarkets []any = ccxt.SafeListTyped(rawTopic, "markets")
+	var rawMarkets, _ = rawTopic["markets"].([]any)
 	var marketsList []any = []any{}
 	var anyActive bool = false
 	var rawMarketsLength int = len(rawMarkets)
@@ -1803,7 +1806,11 @@ func (this *Binance) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.PredictionP
 	var parsedPositions []any = this.ParsePredictionPositions(positions)
 	var filteredPositions []any = this.FilterByOutcomeSinceLimit(parsedPositions, outcome, nil, nil)
 
-	ch <- ccxt.AsyncResult[ccxt.PredictionPosition]{Value: ccxt.PredictionPositionFromMap(this.SafeDictMap(filteredPositions, 0))}
+	var filteredPositionsRow map[string]any
+	if len(filteredPositions) > 0 {
+		filteredPositionsRow, _ = filteredPositions[0].(map[string]any)
+	}
+	ch <- ccxt.AsyncResult[ccxt.PredictionPosition]{Value: ccxt.PredictionPositionFromMap(filteredPositionsRow)}
 	return nil
 }
 
@@ -2137,7 +2144,8 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	if walletAddress == nil {
 		this.Options["wallet"] = this.SafeDict(wallets, 0)
 
-		ch <- ccxt.AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "wallet")}
+		optionsDict, _ := this.Options["wallet"].(map[string]any)
+		ch <- ccxt.AsyncResult[map[string]any]{Value: optionsDict}
 		return nil
 	}
 	var walletLength int = len(wallets)
@@ -2146,7 +2154,8 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 		if w == walletAddress || (w != nil && walletAddress != nil && *w == *walletAddress) {
 			this.Options["wallet"] = wallets[i]
 
-			ch <- ccxt.AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "wallet")}
+			optionsDict0, _ := this.Options["wallet"].(map[string]any)
+			ch <- ccxt.AsyncResult[map[string]any]{Value: optionsDict0}
 			return nil
 		}
 	}

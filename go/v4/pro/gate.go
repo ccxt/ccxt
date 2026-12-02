@@ -1082,8 +1082,20 @@ func (this *Gate) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) 
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
 	orderbook.SetNonce(this.SafeInteger(delta, "u"))
-	var bids []any = this.SafeListSlice(delta, "b", []any{})
-	var asks []any = this.SafeListSlice(delta, "a", []any{})
+	var bids []any
+	if bidsMap3, ok := delta.(map[string]any); ok {
+		bids, _ = bidsMap3["b"].([]any)
+	}
+	if bids == nil {
+		bids = []any{}
+	}
+	var asks []any
+	if asksMap3, ok := delta.(map[string]any); ok {
+		asks, _ = asksMap3["a"].([]any)
+	}
+	if asks == nil {
+		asks = []any{}
+	}
 	var storedBids ccxt.IOrderBookSide = orderbook.GetBids()
 	var storedAsks ccxt.IOrderBookSide = orderbook.GetAsks()
 	this.HandleBidAsks(storedBids, bids)
@@ -2574,7 +2586,12 @@ func (this *Gate) HandleOrder(client ccxt.ClientInterface, message map[string]an
 	var parsedOrders []any = this.ParseOrders(orders)
 	for i := 0; i < len(parsedOrders); i++ {
 		// inject order status
-		var info map[string]any = ccxt.SafeMapTyped(parsedOrders[i], "info")
+		var info map[string]any
+		if i >= 0 && i < len(parsedOrders) {
+			if m1, ok1 := parsedOrders[i].(map[string]any); ok1 {
+				info, _ = m1["info"].(map[string]any)
+			}
+		}
 		var event *string = this.SafeString(info, "event")
 		var statusUpdate map[string]any = map[string]any{}
 		if (event != nil && *event == "put") || (event != nil && *event == "update") {
@@ -2798,7 +2815,13 @@ func (this *Gate) HandleLiquidation(client ccxt.ClientInterface, message map[str
 		newLiquidations = append(newLiquidations, liquidation)
 		var symbol *string = this.SafeString(liquidation, "symbol")
 		if symbol != nil {
-			var symbolLiquidations []any = this.SafeListSlice(liquidationsBySymbol, symbol, []any{})
+			var symbolLiquidations []any
+			if symbol != nil {
+				symbolLiquidations, _ = liquidationsBySymbol[*symbol].([]any)
+			}
+			if symbolLiquidations == nil {
+				symbolLiquidations = []any{}
+			}
 			symbolLiquidations = append(symbolLiquidations, liquidation)
 			liquidationsBySymbol[*symbol] = symbolLiquidations
 		}
@@ -3046,13 +3069,13 @@ func (this *Gate) HandleUnSubscribe(client ccxt.ClientInterface, message map[str
 			continue
 		}
 		if strings.HasPrefix(messageHash, "unsubscribe") {
-			var subscription any = client.SubscriptionGet(messageHash)
+			var subscription map[string]any = client.SubscriptionDict(messageHash)
 			var subId *string = this.SafeString(subscription, "id")
 			if id != subId && (id == nil || subId == nil || *id != *subId) {
 				continue
 			}
 			var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-			var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+			var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 			if messageHashes != nil {
 				for j := 0; j < len(messageHashes); j++ {
 					var unsubHash string = messageHashes[j]

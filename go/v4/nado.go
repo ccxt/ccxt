@@ -513,7 +513,11 @@ func (this *Nado) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		panic(r1.Err)
 	}
 	var request map[string]any = r1.Value
-	var placeOrder map[string]any = this.SafeDictMap(request, "place_order", map[string]any{})
+	var placeOrder map[string]any
+	placeOrder, _ = request["place_order"].(map[string]any)
+	if placeOrder == nil {
+		placeOrder = map[string]any{}
+	}
 	_, has1 := placeOrder["trigger"]
 	var isTriggerOrder bool = has1
 	var response map[string]any = nil
@@ -750,7 +754,7 @@ func (this *Nado) editOrderBody(ch chan AsyncResult[Order], id string, symbol st
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Raw
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "status": "success",
@@ -922,13 +926,14 @@ func (this *Nado) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []Order = r.Value
-	var canceled Order
-	if len(orders) > 0 {
-		canceled = orders[0]
+	ordersRecv, _ := OrdersToList(r.Value), r.Value != nil
+	var orders []any = ordersRecv
+	var canceled map[string]any
+	if 0 < len(orders) {
+		canceled, _ = orders[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: canceled}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
 	return nil
 }
 
@@ -2170,7 +2175,8 @@ func (this *Nado) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 	products, _ = data["perp_products"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		var position, _ = positions[i].(map[string]any)
+		var position map[string]any
+		position, _ = positions[i].(map[string]any)
 		var balance, _ = position["balance"].(map[string]any)
 		var amount *string = this.SafeString(balance, "amount")
 		if (amount == nil) || Precise.StringEquals(amount, "0") {
@@ -2187,7 +2193,7 @@ func (this *Nado) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 		}
 		result = append(result, PositionToMap(this.ParsePosition(this.Extend(map[string]any{
 			"product": product,
-		}, positions[i]))))
+		}, position))))
 	}
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
@@ -2303,18 +2309,27 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	symbolsRequest := this.GatewayPublicGetSymbols(params)
-	pairsRequest := this.GatewayV2PublicGetPairs(params)
-	assetsRequest := this.GatewayV2PublicGetAssets(params)
+	var symbolsRequest any = this.GatewayPublicGetSymbols(params)
+	var pairsRequest any = this.GatewayV2PublicGetPairs(params)
+	var assetsRequest any = this.GatewayV2PublicGetAssets(params)
 
-	r := <-PromiseAllTyped[[]any, EndpointResult[[]any]](symbolsRequest, pairsRequest, assetsRequest)
+	r := <-promiseAll([]any{symbolsRequest, pairsRequest, assetsRequest})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var responses [][]any = r.Value
-	var symbols []any = responses[0]
-	var pairs []any = responses[1]
-	var assets []any = responses[2]
+	var responses []any = r.Value
+	var symbols []any
+	if 0 < len(responses) {
+		symbols, _ = responses[0].([]any)
+	}
+	var pairs []any
+	if 1 < len(responses) {
+		pairs, _ = responses[1].([]any)
+	}
+	var assets []any
+	if 2 < len(responses) {
+		assets, _ = responses[2].([]any)
+	}
 	// product_id is a JSON number: JS object keys are always strings but a Python
 	// dict keeps int keys, so indexBy would never match the safeString lookups below
 	var pairsById map[string]any = map[string]any{}
@@ -2393,7 +2408,13 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 		if (base == nil) || (quote == nil) {
 			continue
 		}
-		var baseAsset map[string]any = this.SafeDictMap(assetsByCode, base, asset)
+		var baseAsset map[string]any
+		if base != nil {
+			baseAsset, _ = assetsByCode[*base].(map[string]any)
+		}
+		if baseAsset == nil {
+			baseAsset = asset
+		}
 		var quoteAsset map[string]any
 		if quote != nil {
 			quoteAsset, _ = assetsByCode[*quote].(map[string]any)
@@ -2628,15 +2649,14 @@ func (this *Nado) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var tickers map[string]Ticker = r1.Value
-	var ticker Ticker
-	var tickerOk bool
-	ticker, tickerOk = tickers[symbolValue]
-	if !tickerOk {
+	var tickers map[string]any = StructResultMap(r1.Value, TickerMapToMap)
+	var ticker map[string]any
+	ticker, _ = tickers[symbolValue].(map[string]any)
+	if ticker == nil {
 		panic(BadSymbol(this.Id + " fetchTicker() ticker not found for " + symbolValue))
 	}
 
-	ch <- AsyncResult[Ticker]{Value: ticker}
+	ch <- AsyncResult[Ticker]{Value: TickerFromMap(ticker)}
 	return nil
 }
 
@@ -3900,7 +3920,14 @@ func (this *Nado) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		price = this.ParseX18(this.SafeString(order, "price_x18"))
 		status = this.SafeString(order, "status", "open")
 	} else {
-		var placeOrder map[string]any = SafeDict2Typed(order, "place_order", "order")
+		var placeOrder map[string]any
+		placeOrder, _ = order["place_order"].(map[string]any)
+		if placeOrder == nil {
+			placeOrder, _ = order["order"].(map[string]any)
+		}
+		if placeOrder == nil {
+			placeOrder = map[string]any{}
+		}
 		var rawOrder, _ = placeOrder["order"].(map[string]any)
 		var marketId *string = this.SafeString(placeOrder, "product_id")
 		marketResolved = this.SafeMarket(marketId, market)
@@ -4095,7 +4122,11 @@ func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], option
 		this.Options["gatewayContracts"] = this.SafeDict(response, "data", map[string]any{})
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "gatewayContracts", map[string]any{})}
+	optionsDict, _ := this.Options["gatewayContracts"].(map[string]any)
+	if optionsDict == nil {
+		optionsDict = map[string]any{}
+	}
+	ch <- AsyncResult[map[string]any]{Value: optionsDict}
 	return nil
 }
 func (this *Nado) OrderVerifyingContract(productId any) string {
@@ -4260,7 +4291,7 @@ func (this *Nado) CalculateRateLimiterCost(api []string, method string, path str
 			has2Map, _ := params.(map[string]any)
 			_, has2 := has2Map[queryName]
 			if has2 {
-				var weights []any = SafeListTyped(byQuery, queryName)
+				var weights, _ = byQuery[queryName].([]any)
 				var baseWeight *int64 = this.SafeInteger(weights, 0, 2)
 				var rowsPerWeight *int64 = this.SafeInteger(weights, 1)
 				if (rowsPerWeight == nil) || (*rowsPerWeight <= 0) {
@@ -4276,7 +4307,7 @@ func (this *Nado) CalculateRateLimiterCost(api []string, method string, path str
 			}
 		}
 	}
-	var byRows []any = SafeListTyped(config, "byRows")
+	var byRows, _ = config["byRows"].([]any)
 	if byRows != nil {
 		// distinct local names: the C# emitter rejects a name already used in a sibling block
 		var rowsBaseWeight *int64 = this.SafeInteger(byRows, 0, 2)

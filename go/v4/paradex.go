@@ -1088,7 +1088,8 @@ func (this *Paradex) ParseMarket(market any) map[string]any {
 	}
 	// the fee an api order pays, the market falls back to the default schedule of its type
 	var apiFee map[string]any = SafeMapTyped(this.SafeDict(market, "fee_config", map[string]any{}), "api_fee")
-	var defaultFees, _ = this.Fees[typeVar].(map[string]any)
+	var defaultFees map[string]any
+	defaultFees, _ = this.Fees[typeVar].(map[string]any)
 	var makerFee *float64 = this.SafeNumber(this.SafeDict(apiFee, "maker_fee", map[string]any{}), "fee", this.SafeNumber(defaultFees, "maker"))
 	var takerFee *float64 = this.SafeNumber(this.SafeDict(apiFee, "taker_fee", map[string]any{}), "fee", this.SafeNumber(defaultFees, "taker"))
 	// an rfq only market takes block trades and rejects orders on the book
@@ -2425,7 +2426,11 @@ func (this *Paradex) getSystemConfigBody(ch chan AsyncResult[map[string]any]) an
 		this.Options["systemConfig"] = response
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "systemConfig", map[string]any{})}
+	optionsDict, _ := this.Options["systemConfig"].(map[string]any)
+	if optionsDict == nil {
+		optionsDict = map[string]any{}
+	}
+	ch <- AsyncResult[map[string]any]{Value: optionsDict}
 	return nil
 }
 func (this *Paradex) PrepareParadexDomainAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -2500,7 +2505,11 @@ func (this *Paradex) retrieveAccountBody(ch chan AsyncResult[map[string]any]) an
 		this.Options["paradexAccount"] = account
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "paradexAccount", map[string]any{})}
+	optionsDict, _ := this.Options["paradexAccount"].(map[string]any)
+	if optionsDict == nil {
+		optionsDict = map[string]any{}
+	}
+	ch <- AsyncResult[map[string]any]{Value: optionsDict}
 	return nil
 }
 func (this *Paradex) OnboardingAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -2717,7 +2726,7 @@ func (this *Paradex) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		postOnly = (timeInForce != nil && *timeInForce == "PO")
 	}
 	var lastUpdateTimestamp *int64 = this.SafeInteger(order, "last_updated_at")
-	var flags []any = SafeListTyped(order, "flags")
+	var flags, _ = order["flags"].([]any)
 	var reduceOnly any = nil
 	if flags != nil {
 		reduceOnly = this.InArray("REDUCE_ONLY", flags)
@@ -3318,11 +3327,17 @@ func (this *Paradex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map
 	errors, _ = response["errors"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(orders); i++ {
-		var responseOrder map[string]any = SafeMapTyped(responseOrders, i)
+		var responseOrder map[string]any
+		if i >= 0 && i < len(responseOrders) {
+			responseOrder, _ = responseOrders[i].(map[string]any)
+		}
 		if responseOrder != nil {
 			result = append(result, OrderToMap(this.ParseOrder(this.Extend(map[string]any{}, responseOrder))))
 		} else {
-			var error map[string]any = SafeMapTyped(errors, i)
+			var error map[string]any
+			if i >= 0 && i < len(errors) {
+				error, _ = errors[i].(map[string]any)
+			}
 			result = append(result, OrderToMap(this.SafeOrder(map[string]any{
 				"info":   error,
 				"status": "rejected",
@@ -4109,7 +4124,14 @@ func (this *Paradex) fetchPositionBody(ch chan AsyncResult[Position], symbol str
 	}
 	var positions []any = this.ParsePositions(matching, []any{this.SafeString(market, "symbol", "")})
 
-	ch <- AsyncResult[Position]{Value: PositionFromMap(this.SafeDictMap(positions, 0, map[string]any{}))}
+	var positionsRow map[string]any
+	if len(positions) > 0 {
+		positionsRow, _ = positions[0].(map[string]any)
+	}
+	if positionsRow == nil {
+		positionsRow = map[string]any{}
+	}
+	ch <- AsyncResult[Position]{Value: PositionFromMap(positionsRow)}
 	return nil
 }
 
@@ -4814,7 +4836,12 @@ func (this *Paradex) ParseTransaction(transaction map[string]any, optionalArgs .
 func (this *Paradex) FilterTransactionsByKind(transactions []any, kind string) any {
 	var result []any = []any{}
 	for i := 0; i < len(transactions); i++ {
-		var info map[string]any = SafeMapTyped(transactions[i], "info")
+		var info map[string]any
+		if i >= 0 && i < len(transactions) {
+			if m1, ok1 := transactions[i].(map[string]any); ok1 {
+				info, _ = m1["info"].(map[string]any)
+			}
+		}
 		if this.SafeString(info, "kind") != nil && *this.SafeString(info, "kind") == kind {
 			result = append(result, transactions[i])
 		}

@@ -532,7 +532,11 @@ func (this *Extended) IndexByStringifiedNumericId(input map[string]any) any {
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var item map[string]any = this.SafeDictMap(input, key, map[string]any{})
+		var item map[string]any
+		item, _ = input[key].(map[string]any)
+		if item == nil {
+			item = map[string]any{}
+		}
 		var numericIdString *string = this.SafeString(item, "numericId")
 		if numericIdString == nil {
 			continue
@@ -2941,7 +2945,7 @@ func (this *Extended) GetExtendedCurrencyCodeById(assetId *string, optionalArgs 
 		return this.SafeString(currency, "code")
 	}
 	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
-	var currencyByNumericId map[string]any = nil
+	var currencyByNumericId map[string]any
 	if assetId != nil {
 		currencyByNumericId, _ = currenciesByNumericId[*assetId].(map[string]any)
 	}
@@ -3628,7 +3632,11 @@ func (this *Extended) fetchExtendedAccountBody(ch chan AsyncResult[map[string]an
 	var cachedAccount, _ = this.Options["account"].(map[string]any)
 	if cachedAccount != nil {
 
-		ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "account", map[string]any{})}
+		optionsDict, _ := this.Options["account"].(map[string]any)
+		if optionsDict == nil {
+			optionsDict = map[string]any{}
+		}
+		ch <- AsyncResult[map[string]any]{Value: optionsDict}
 		return nil
 	}
 
@@ -3639,7 +3647,11 @@ func (this *Extended) fetchExtendedAccountBody(ch chan AsyncResult[map[string]an
 	var accountData map[string]any = StructResultMap(r.Value, AccountToMap)
 	this.Options["account"] = this.SafeDict(accountData, "info", map[string]any{})
 
-	ch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "account", map[string]any{})}
+	optionsDict0, _ := this.Options["account"].(map[string]any)
+	if optionsDict0 == nil {
+		optionsDict0 = map[string]any{}
+	}
+	ch <- AsyncResult[map[string]any]{Value: optionsDict0}
 	return nil
 }
 func (this *Extended) CreateOrderSettlementData(isBuy bool, amountString *string, priceString *string, optionalArgs ...any) map[string]any {
@@ -3802,13 +3814,13 @@ func (this *Extended) createExtendedOrderRequestBody(ch chan AsyncResult[map[str
 	var fee *string = this.SafeString(params, "fee", "0.0005")
 	var builderFeeRate *string = nil
 	var builderId *string = nil
-	var paramsBuilder any = params
+	var paramsBuilder map[string]any = params
 	var builderEnabled *bool = this.SafeBool(this.Options, "builderFee", false)
 	if builderEnabled != nil && *builderEnabled {
 		if this.IsSandboxModeEnabled {
 			builderFeeRate = this.SafeString2(params, "builderFeeRate", "defaultBuilderFeeRate")
 			builderId = this.SafeString2(params, "builderId", "defaultBuilderId")
-			paramsBuilder = this.Omit(params, []any{"builderFeeRate", "defaultBuilderFeeRate", "builderId", "defaultBuilderId"})
+			paramsBuilder = this.OmitDict(params, []any{"builderFeeRate", "defaultBuilderFeeRate", "builderId", "defaultBuilderId"})
 		} else {
 			var paramsBuilderFeeRate map[string]any = nil
 			builderFeeRate, paramsBuilderFeeRate = this.HandleOptionStringAndParams(params, "createOrder", "builderFeeRate", "0.0001")
@@ -3898,8 +3910,8 @@ func (this *Extended) createExtendedOrderRequestBody(ch chan AsyncResult[map[str
 	var takeProfitTriggerPrice *string = this.SafeString(paramsBuilder, "takeProfitPrice")
 	var isStopLossOrder bool = (stopLossTriggerPrice != nil)
 	var isTakeProfitOrder bool = (takeProfitTriggerPrice != nil)
-	var stopLoss map[string]any = SafeMapTyped(paramsBuilder, "stopLoss")
-	var takeProfit map[string]any = SafeMapTyped(paramsBuilder, "takeProfit")
+	var stopLoss, _ = paramsBuilder["stopLoss"].(map[string]any)
+	var takeProfit, _ = paramsBuilder["takeProfit"].(map[string]any)
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
 	if hasStopLoss || hasTakeProfit {
@@ -3994,7 +4006,7 @@ func (this *Extended) createExtendedOrderRequestBody(ch chan AsyncResult[map[str
 			request["trigger"] = trigger
 		}
 	}
-	var paramsOmitted any = this.Omit(paramsBuilder, []any{"clientOrderId", "client_id", "timeInForce", "postOnly", "reduceOnly", "reduce_only", "fee", "nonce", "expiryEpochMillis", "settlementExpiration", "cancelId", "previousOrderId", "brokerId", "referralCode", "triggerPrice", "stopPrice", "triggerDirection", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsBuilder, []any{"clientOrderId", "client_id", "timeInForce", "postOnly", "reduceOnly", "reduce_only", "fee", "nonce", "expiryEpochMillis", "settlementExpiration", "cancelId", "previousOrderId", "brokerId", "referralCode", "triggerPrice", "stopPrice", "triggerDirection", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit"})
 
 	ch <- AsyncResult[map[string]any]{Value: map[string]any{
 		"request":       this.Extend(request, paramsOmitted),

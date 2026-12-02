@@ -105,8 +105,8 @@ func (this *PredictionExchange) RequireEventQuery(optionalArgs ...any) any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var query *string = this.SafeString(params, "query")
-	var queries []any = SafeListTyped(params, "queries")
-	var tags []any = SafeListTyped(params, "tags")
+	var queries, _ = params["queries"].([]any)
+	var tags, _ = params["tags"].([]any)
 	var eventId *string = this.SafeString(params, "eventId")
 	var slug *string = this.SafeString(params, "slug")
 	var queriesLength int = len(queries)
@@ -114,7 +114,7 @@ func (this *PredictionExchange) RequireEventQuery(optionalArgs ...any) any {
 	if (query != nil) || (queriesLength > 0) || (tagsLength > 0) || (eventId != nil) || (slug != nil) {
 		return nil
 	}
-	var extraScopeParams []any = SafeListTyped(this.Options, "eventScopeParams")
+	var extraScopeParams, _ = this.Options["eventScopeParams"].([]any)
 	var extraScopeParamsLength int = len(extraScopeParams)
 	var extraNames string = ""
 	for i := 0; i < extraScopeParamsLength; i++ {
@@ -305,7 +305,7 @@ func (this *PredictionExchange) FilterEventsByTags(events []any, optionalArgs ..
 	var result []any = []any{}
 	for i := 0; i < len(events); i++ {
 		var event, _ = events[i].(map[string]any)
-		var eventTags []any = SafeListTyped(event, "tags")
+		var eventTags, _ = event["tags"].([]any)
 		var matched bool = false
 		for ti := 0; ti < len(eventTags); ti++ {
 			var tag any = eventTags[ti]
@@ -489,10 +489,12 @@ func (this *PredictionExchange) Outcome(outcomeSymbol *string) map[string]any {
 		panic(ExchangeError(this.Id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first"))
 	}
 	if _, ok := this.Outcomes[*outcomeSymbol]; ok {
-		return MapTyped(this.SafeValue(this.Outcomes, outcomeSymbol))
+		var outcome, _ = this.Outcomes[*outcomeSymbol].(map[string]any)
+		return outcome
 	}
 	if _, ok := this.Outcomes_by_id[*outcomeSymbol]; (this.Outcomes_by_id != nil) && ok {
-		return MapTyped(this.SafeValue(this.Outcomes_by_id, outcomeSymbol))
+		var outcome, _ = this.Outcomes_by_id[*outcomeSymbol].(map[string]any)
+		return outcome
 	}
 	panic(BadSymbol(this.Id + " does not have outcome " + *outcomeSymbol + " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first"))
 }
@@ -512,18 +514,20 @@ func (this *PredictionExchange) HasOutcome(outcomeIdOrSymbol *string) bool {
 	return false
 }
 func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol *string, optionalArgs ...any) map[string]any {
-	market := GetArg(optionalArgs, 0, nil)
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	if outcomeIdOrSymbol != nil {
 		if _, ok := this.Outcomes[*outcomeIdOrSymbol]; (this.Outcomes != nil) && ok {
-			return MapTyped(this.SafeValue(this.Outcomes, outcomeIdOrSymbol))
+			var outcome, _ = this.Outcomes[*outcomeIdOrSymbol].(map[string]any)
+			return outcome
 		}
 		if _, ok := this.Outcomes_by_id[*outcomeIdOrSymbol]; (this.Outcomes_by_id != nil) && ok {
-			return MapTyped(this.SafeValue(this.Outcomes_by_id, outcomeIdOrSymbol))
+			var outcome, _ = this.Outcomes_by_id[*outcomeIdOrSymbol].(map[string]any)
+			return outcome
 		}
 	}
 	if market != nil {
-		return MapTyped(market)
+		return market
 	}
 	// stub for an unknown handle; it only carries the identity keys, not the market fields
 	var outcomeObjValue map[string]any = map[string]any{
@@ -1858,7 +1862,13 @@ func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalAr
 	var status *string = this.SafeString(outcomeOrder, "status")
 	var lastTradeTimestamp *int64 = this.SafeInteger(outcomeOrder, "lastTradeTimestamp")
 	// parse embedded fills with the OUTCOME-aware parser (parseTrades would drop them on the symbol filter)
-	var rawTrades []any = this.SafeListSlice(outcomeOrder, "trades", []any{})
+	var rawTrades []any
+	if rawTradesMap, ok := outcomeOrder.(map[string]any); ok {
+		rawTrades, _ = rawTradesMap["trades"].([]any)
+	}
+	if rawTrades == nil {
+		rawTrades = []any{}
+	}
 	var trades []any = this.ParsePredictionTrades(rawTrades, outcomeObj)
 	var tradesLength int = len(trades)
 	var feeList []any = []any{}
@@ -1872,7 +1882,8 @@ func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalAr
 			cost = &costStr
 		}
 		for i := 0; i < tradesLength; i++ {
-			var trade, _ = trades[i].(map[string]any)
+			var trade map[string]any
+			trade, _ = trades[i].(map[string]any)
 			var tradeAmount *string = this.SafeString(trade, "amount")
 			if tradeAmount != nil {
 				filled = Precise.StringAdd(filled, tradeAmount)

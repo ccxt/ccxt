@@ -620,7 +620,13 @@ func (this *Hollaex) HandleBalance(client ccxt.ClientInterface, message map[stri
 		var parts []string = strings.Split(key, "_")
 		var currencyId *string = this.SafeString(parts, 0)
 		var code *string = this.SafeCurrencyCode(currencyId)
-		var account map[string]any = this.SafeDictMap(this.Balance, code, this.Account())
+		var account map[string]any
+		if code != nil {
+			account, _ = this.Balance[*code].(map[string]any)
+		}
+		if account == nil {
+			account = this.Account()
+		}
 		var second *string = this.SafeString(parts, 1)
 		var freeOrTotal string
 		if second != nil && *second == "available" {

@@ -508,8 +508,20 @@ func (this *Hitbtc) HandleOrderBook(client ccxt.ClientInterface, message map[str
 			var parsedSnapshot map[string]any = this.ParseOrderBook(item, symbol, timestamp, "b", "a")
 			orderbook.Reset(parsedSnapshot)
 		} else {
-			var asks []any = this.SafeListSlice(item, "a", []any{})
-			var bids []any = this.SafeListSlice(item, "b", []any{})
+			var asks []any
+			if asksMap, ok := item.(map[string]any); ok {
+				asks, _ = asksMap["a"].([]any)
+			}
+			if asks == nil {
+				asks = []any{}
+			}
+			var bids []any
+			if bidsMap, ok := item.(map[string]any); ok {
+				bids, _ = bidsMap["b"].([]any)
+			}
+			if bids == nil {
+				bids = []any{}
+			}
 			this.HandleDeltas(orderbook.GetAsks(), asks)
 			this.HandleDeltas(orderbook.GetBids(), bids)
 		}
@@ -1060,7 +1072,14 @@ func (this *Hitbtc) HandleTrades(client ccxt.ClientInterface, message map[string
 	//        }
 	//    }
 	//
-	var data map[string]any = ccxt.SafeDict2Typed(message, "snapshot", "update")
+	var data map[string]any
+	data, _ = message["snapshot"].(map[string]any)
+	if data == nil {
+		data, _ = message["update"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 	var marketIds []string = nil
 	if data != nil {
 		marketIds = make([]string, 0, len(data))
@@ -1281,7 +1300,14 @@ func (this *Hitbtc) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	//        }
 	//    }
 	//
-	var data map[string]any = ccxt.SafeDict2Typed(message, "snapshot", "update")
+	var data map[string]any
+	data, _ = message["snapshot"].(map[string]any)
+	if data == nil {
+		data, _ = message["update"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 	var marketIds []string = nil
 	if data != nil {
 		marketIds = make([]string, 0, len(data))
@@ -1315,7 +1341,7 @@ func (this *Hitbtc) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 			}
 		}
 		// parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
-		var rawOhlcvs []any = ccxt.SafeListTyped(data, marketId)
+		var rawOhlcvs, _ = data[marketId].([]any)
 		for j := 0; j < len(rawOhlcvs); j++ {
 			var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(rawOhlcvs[j], market))
 			stored.Append(parsed)
@@ -2171,12 +2197,12 @@ func (this *Hitbtc) HandleUnSubscription(client ccxt.ClientInterface, message ma
 	var id *string = this.SafeString(message, "id")
 	var subscriptionHashes []string = client.SubscriptionKeys()
 	for i := 0; i < len(subscriptionHashes); i++ {
-		var subscription any = client.SubscriptionGet(subscriptionHashes[i])
+		var subscription map[string]any = client.SubscriptionDict(subscriptionHashes[i])
 		var isUnSubscription *bool = this.SafeBool(subscription, "unsubscribe", false)
 		var subscriptionId *string = this.SafeString(subscription, "id")
 		if (isUnSubscription != nil && *isUnSubscription) && (subscriptionId != nil) && (subscriptionId == id || (subscriptionId != nil && id != nil && *subscriptionId == *id)) {
-			var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
-			var messageHashes []any = ccxt.SafeListTyped(subscription, "messageHashes")
+			var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
+			var messageHashes, _ = subscription["messageHashes"].([]any)
 			for j := 0; j < len(subMessageHashes); j++ {
 				this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, j), this.SafeString(messageHashes, j))
 			}

@@ -3644,7 +3644,8 @@ func (this *Htx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol strin
 		panic(NullResponse(this.Id + " fetchOrderBook() returned empty response"))
 	}
 	if _, ok := response["tick"]; ok {
-		var tick, _ = response["tick"].(map[string]any)
+		var tick map[string]any
+		tick, _ = response["tick"].(map[string]any)
 		if tick == nil {
 			panic(BadSymbol(this.Id + " fetchOrderBook() returned empty response: " + this.Json(response)))
 		}
@@ -4289,7 +4290,10 @@ func (this *Htx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, op
 	data, _ = response["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var trades []any = SafeListTyped(data[i], "data")
+		var trades []any
+		if tradesDict, ok := data[i].(map[string]any); ok {
+			trades, _ = tradesDict["data"].([]any)
+		}
 		for j := 0; j < len(trades); j++ {
 			var trade map[string]any = TradeToMap(this.ParseTrade(this.SafeDict(trades, j, map[string]any{}), market))
 			result = append(result, trade)
@@ -4829,7 +4833,13 @@ func (this *Htx) ParseCurrency(rawCurrency any) map[string]any {
 			if chainIdsByNamesDict == nil {
 				chainIdsByNamesDict = map[string]any{}
 			}
-			var chainIdsByTitle map[string]any = this.SafeDictMap(chainIdsByNamesDict, code, map[string]any{})
+			var chainIdsByTitle map[string]any
+			if code != nil {
+				chainIdsByTitle, _ = chainIdsByNamesDict[*code].(map[string]any)
+			}
+			if chainIdsByTitle == nil {
+				chainIdsByTitle = map[string]any{}
+			}
 			if uniqueChainId != nil {
 				chainIdsByTitle[*title] = *uniqueChainId
 			} else {
@@ -4948,7 +4958,12 @@ func (this *Htx) NetworkCodeToId(networkCode *string, optionalArgs ...any) *stri
 	if keysLength == 0 {
 		panic(ExchangeError(this.Id + " networkCodeToId() - markets need to be loaded at first"))
 	}
-	var uniqueNetworkIds map[string]any = SafeMapTyped(this.Options["networkChainIdsByNames"], currencyCode)
+	var uniqueNetworkIds map[string]any
+	if m1, ok1 := this.Options["networkChainIdsByNames"].(map[string]any); ok1 {
+		if currencyCode != nil {
+			uniqueNetworkIds, _ = m1[*currencyCode].(map[string]any)
+		}
+	}
 	var uniqueNetworkId *string = this.SafeString(uniqueNetworkIds, networkCode)
 	if uniqueNetworkId != nil {
 		return uniqueNetworkId
@@ -5234,7 +5249,7 @@ func (this *Htx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 		if isolated {
 			for i := 0; i < len(dataRows); i++ {
 				var entry, _ = dataRows[i].(map[string]any)
-				var balances []any = SafeListTyped(entry, "list")
+				var balances, _ = entry["list"].([]any)
 				var subResult map[string]any = map[string]any{}
 				for j := 0; j < len(balances); j++ {
 					var balance any = balances[j]
@@ -6962,7 +6977,7 @@ func (this *Htx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		}
 	}
 	var average *string = this.SafeString(order, "trade_avg_price")
-	var trades []any = SafeListTyped(order, "trades")
+	var trades, _ = order["trades"].([]any)
 	var reduceOnly any = nil
 	if isLinearOrder {
 		if derefPtr := this.SafeBool(order, "reduce_only"); derefPtr != nil {
@@ -8433,7 +8448,8 @@ func (this *Htx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, op
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseCancelOrders(response))}
 		return nil
 	}
-	var data, _ = response["data"].(map[string]any)
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseCancelOrders(data))}
 	return nil
@@ -8500,7 +8516,7 @@ func (this *Htx) ParseCancelOrders(orders map[string]any) []any {
 		}
 	}
 	var failed []any = SafeList2Typed(orders, "errors", "failed")
-	var data []any = SafeListTyped(orders, "data")
+	var data, _ = orders["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
 		var order any = data[i]
@@ -8589,7 +8605,8 @@ func (this *Htx) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		//         }
 		//     }
 		//
-		var data, _ = response["data"].(map[string]any)
+		var data map[string]any
+		data, _ = response["data"].(map[string]any)
 
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 			"info": data,
@@ -8694,7 +8711,8 @@ func (this *Htx) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseCancelOrders(response))}
 			return nil
 		}
-		var data, _ = response["data"].(map[string]any)
+		var data map[string]any
+		data, _ = response["data"].(map[string]any)
 
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseCancelOrders(data))}
 		return nil
@@ -8882,9 +8900,13 @@ func (this *Htx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 		panic(r1.Err)
 	}
 	var indexedAddresses map[string]any = StructResultMap(r1.Value, DepositAddressMapToMap)
-	var selectedNetworkCode any = this.SelectNetworkKeyFromNetworks(*this.SafeString(currency, "code", ""), networkCode, indexedAddresses, true)
+	var selectedNetworkCode *string = this.SelectNetworkKeyFromNetworks(*this.SafeString(currency, "code", ""), networkCode, indexedAddresses, true)
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(indexedAddresses, selectedNetworkCode))}
+	var indexedAddressesDict map[string]any
+	if selectedNetworkCode != nil {
+		indexedAddressesDict, _ = indexedAddresses[*selectedNetworkCode].(map[string]any)
+	}
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(indexedAddressesDict)}
 	return nil
 }
 func (this *Htx) FetchWithdrawAddressesAsync(code string, optionalArgs ...any) <-chan AsyncResult[[]DepositAddress] {
@@ -9332,7 +9354,12 @@ func (this *Htx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 				currencies = r1.Value
 			}
 			this.Currencies = this.DeepExtend(this.Currencies, currencies)
-			var targetNetwork map[string]any = SafeMapTyped(currency["networks"], networkCode)
+			var targetNetwork map[string]any
+			if m1, ok1 := currency["networks"].(map[string]any); ok1 {
+				if networkCode != nil {
+					targetNetwork, _ = m1[*networkCode].(map[string]any)
+				}
+			}
 			fee = this.SafeNumber(targetNetwork, "fee")
 			if fee == nil {
 				panic(ArgumentsRequired(this.Id + " withdraw() function can not find withdraw fee for chosen network. You need to re-load markets with \"exchange.loadMarkets(true)\", or provide the \"fee\" parameter"))
@@ -9790,7 +9817,7 @@ func (this *Htx) ParseIsolatedBorrowRate(info map[string]any, optionalArgs ...an
 	_ = market
 	var marketId *string = this.SafeString(info, "symbol")
 	var symbol *string = this.SafeSymbol(marketId, market)
-	var currencies []any = SafeListTyped(info, "currencies")
+	var currencies, _ = info["currencies"].([]any)
 	var baseData map[string]any
 	if 0 < len(currencies) {
 		baseData, _ = currencies[0].(map[string]any)
@@ -10083,9 +10110,10 @@ func (this *Htx) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol s
 	if *this.SafeBool(market, "linear", false) {
 		var data []any
 		data, _ = response["data"].([]any)
-		result = nil
 		if 0 < len(data) {
 			result, _ = data[0].(map[string]any)
+		} else {
+			result = nil
 		}
 		if result == nil {
 			result = map[string]any{}
@@ -10579,7 +10607,7 @@ func (this *Htx) HandleErrors(code int64, reason string, url string, method stri
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 	}
 	var data map[string]any = SafeMapTyped(response, "data")
-	var errorsList []any = SafeListTyped(data, "errors")
+	var errorsList, _ = data["errors"].([]any)
 	if errorsList != nil {
 		var first map[string]any
 		if 0 < len(errorsList) {

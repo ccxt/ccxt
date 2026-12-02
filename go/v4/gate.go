@@ -2191,7 +2191,11 @@ func (this *Gate) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	}
 	var rawPromises []any = []any{}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
-	var types []any = this.SafeListSlice(fetchMarketsOptions, "types", []any{"spot", "swap", "future", "option"})
+	var types []any
+	types, _ = fetchMarketsOptions["types"].([]any)
+	if types == nil {
+		types = []any{"spot", "swap", "future", "option"}
+	}
 	for i := 0; i < len(types); i++ {
 		var marketType *string = this.SafeString(types, i)
 		if marketType != nil && *marketType == "spot" {
@@ -2276,7 +2280,13 @@ func (this *Gate) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	//
 	var result []any = []any{}
 	for i := 0; i < len(spotMarketsResponse); i++ {
-		var spotMarket map[string]any = this.SafeDictMap(spotMarketsResponse, i, map[string]any{})
+		var spotMarket map[string]any
+		if (i >= 0) && (i < len(spotMarketsResponse)) {
+			spotMarket, _ = spotMarketsResponse[i].(map[string]any)
+		}
+		if spotMarket == nil {
+			spotMarket = map[string]any{}
+		}
 		var id *string = this.SafeString(spotMarket, "id")
 		var marginMarket any = this.SafeDict(marginMarkets, id)
 		var market map[string]any = this.DeepExtend(marginMarket, spotMarket)
@@ -3021,7 +3031,8 @@ func (this *Gate) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optio
 	// sandbox/testnet only supports future markets
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var apiBackup, _ = this.Urls["apiBackup"].(map[string]any)
+	var apiBackup map[string]any
+	apiBackup, _ = this.Urls["apiBackup"].(map[string]any)
 	if apiBackup != nil {
 
 		ch <- AsyncResult[map[string]any]{Value: map[string]any{}}
@@ -3538,9 +3549,13 @@ func (this *Gate) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], c
 		panic(r1.Err)
 	}
 	var chainsIndexedByIdRaw map[string]any = StructResultMap(r1.Value, DepositAddressMapToMap)
-	var selectedNetworkIdOrCode any = this.SelectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw, true)
+	var selectedNetworkIdOrCode *string = this.SelectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw, true)
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(chainsIndexedByIdRaw, selectedNetworkIdOrCode))}
+	var chainsIndexedByIdRawDict map[string]any
+	if selectedNetworkIdOrCode != nil {
+		chainsIndexedByIdRawDict, _ = chainsIndexedByIdRaw[*selectedNetworkIdOrCode].(map[string]any)
+	}
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(chainsIndexedByIdRawDict)}
 	return nil
 }
 func (this *Gate) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {
@@ -4882,7 +4897,8 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	//
 	var dictInfo, _ = infoBox["dict"].(map[string]any)
 	if dictInfo != nil {
-		var balances, _ = dictInfo["balances"].(map[string]any)
+		var balances map[string]any
+		balances, _ = dictInfo["balances"].(map[string]any)
 		var flatBalances []any = []any{}
 		if balances != nil {
 			// inject currency and create an artificial balance object
@@ -4912,8 +4928,16 @@ func (this *Gate) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	for i := 0; i < len(data); i++ {
 		var entry map[string]any = this.Extend(map[string]any{}, this.SafeDict(data, i))
 		if isolated {
-			var base map[string]any = this.SafeDictMap(entry, "base", map[string]any{})
-			var quote map[string]any = this.SafeDictMap(entry, "quote", map[string]any{})
+			var base map[string]any
+			base, _ = entry["base"].(map[string]any)
+			if base == nil {
+				base = map[string]any{}
+			}
+			var quote map[string]any
+			quote, _ = entry["quote"].(map[string]any)
+			if quote == nil {
+				quote = map[string]any{}
+			}
 			var baseCode *string = this.SafeCurrencyCode(this.SafeString(base, "currency"))
 			var quoteCode *string = this.SafeCurrencyCode(this.SafeString(quote, "currency"))
 			result = this.MergeBalanceAccount(result, *baseCode, this.ParseBalanceHelper(base))
@@ -7294,7 +7318,14 @@ func (this *Gate) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 			"id":            this.SafeString(order, "id"),
 		})
 	}
-	var put map[string]any = SafeDict2Typed(order, "put", "initial")
+	var put map[string]any
+	put, _ = order["put"].(map[string]any)
+	if put == nil {
+		put, _ = order["initial"].(map[string]any)
+	}
+	if put == nil {
+		put = map[string]any{}
+	}
 	var trigger, _ = order["trigger"].(map[string]any)
 	var contract *string = this.SafeString(put, "contract")
 	var typeVar *string = this.SafeString(put, "type")
@@ -7802,7 +7833,7 @@ func (this *Gate) PrepareOrdersByStatusRequest(status *string, optionalArgs ...a
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchOrdersByStatus", market, paramsTrigger)
 	var spot bool = (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin")
 	var request map[string]any = map[string]any{}
-	var query any = map[string]any{}
+	var query map[string]any = map[string]any{}
 	if spot {
 		request, query = this.MultiOrderSpotPrepareRequest(market, trigger, paramsMarketType)
 	} else {
@@ -7830,7 +7861,7 @@ func (this *Gate) PrepareOrdersByStatusRequest(status *string, optionalArgs ...a
 		}
 		var until *int64 = this.SafeInteger(query, "until")
 		if until != nil {
-			query = this.Omit(query, "until")
+			query = this.OmitDict(query, "until")
 			request["to"] = this.ParseToInt(float64(*until) / 1000)
 		}
 	}
@@ -9984,11 +10015,17 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 		// remove the first element from params
 		var anyParams []any = this.ToArray(params)
 		query = this.ArraySlice(anyParams, 1)
-	} else if _, isArr := params.([]any); isArr {
+	} else if paramsList, isArr := params.([]any); isArr {
 		// endpoints like createOrders use an array instead of an object
 		// so we infer the settle from one of the elements
 		// they have to be all the same so relying on the first one is fine
-		var first map[string]any = this.SafeDictMap(params, 0, map[string]any{})
+		var first map[string]any
+		if 0 < len(paramsList) {
+			first, _ = paramsList[0].(map[string]any)
+		}
+		if first == nil {
+			first = map[string]any{}
+		}
 		pathImploded = this.ImplodeParams(path, first)
 	} else {
 		pathImploded = this.ImplodeParams(path, params)

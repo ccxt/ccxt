@@ -424,7 +424,12 @@ func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], option
 		panic(r.Err)
 	}
 	var responses []any = r.Value
-	var dataCurrencies []any = SafeListTyped(responses[0], "data")
+	var dataCurrencies []any
+	if 0 < len(responses) {
+		if dataCurrenciesDict, ok := responses[0].(map[string]any); ok {
+			dataCurrencies, _ = dataCurrenciesDict["data"].([]any)
+		}
+	}
 	var dataNetworks map[string]any = this.SafeDictMap(responses[1], "data", map[string]any{})
 	var currenciesIndexed map[string]any = this.IndexBy(dataCurrencies, "currency")
 	var data map[string]any = this.DeepExtend(currenciesIndexed, dataNetworks)
@@ -1300,7 +1305,14 @@ func (this *Cex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 		//
 		var data, _ = response["data"].(map[string]any)
 		var balances, _ = data["balancesPerAccounts"].(map[string]any)
-		accountBalance = this.SafeDictMap(balances, accountName, map[string]any{})
+		if accountName != nil {
+			accountBalance, _ = balances[*accountName].(map[string]any)
+		} else {
+			accountBalance = nil
+		}
+		if accountBalance == nil {
+			accountBalance = map[string]any{}
+		}
 	} else {
 
 		r1 := <-this.PrivatePostGetMyWalletBalance(paramsMethod)
@@ -1589,13 +1601,14 @@ func (this *Cex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var result []Order = r1.Value
-	var order Order
-	if len(result) > 0 {
-		order = result[0]
+	resultRecv, _ := OrdersToList(r1.Value), r1.Value != nil
+	var result []any = resultRecv
+	var order map[string]any
+	if 0 < len(result) {
+		order, _ = result[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: order}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
 	return nil
 }
 
@@ -1636,13 +1649,14 @@ func (this *Cex) fetchClosedOrderBody(ch chan AsyncResult[Order], id string, opt
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var result []Order = r1.Value
-	var order Order
-	if len(result) > 0 {
-		order = result[0]
+	resultRecv, _ := OrdersToList(r1.Value), r1.Value != nil
+	var result []any = resultRecv
+	var order map[string]any
+	if 0 < len(result) {
+		order, _ = result[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: order}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
 	return nil
 }
 func (this *Cex) ParseOrderStatus(status *string) *string {

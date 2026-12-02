@@ -661,7 +661,13 @@ func (this *Bit2me) ParseCurrency(rawCurrency any) map[string]any {
 	var enabled *bool = this.SafeBool(rawCurrency, "enabled", false)
 	var removedAt *string = this.SafeString(rawCurrency, "removedAt")
 	var active bool = (enabled != nil && *enabled) && (removedAt == nil)
-	var actions []any = this.SafeListSlice(rawCurrency, "actions", []any{})
+	var actions []any
+	if actionsMap, ok := rawCurrency.(map[string]any); ok {
+		actions, _ = actionsMap["actions"].([]any)
+	}
+	if actions == nil {
+		actions = []any{}
+	}
 	var deposit bool = this.InArray("deposit", actions)
 	var withdraw bool = this.InArray("withdrawal", actions)
 	// the exponent is only published for a handful of assets, fall back to the usual decimals
@@ -1329,8 +1335,14 @@ func (this *Bit2me) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	//         { "id": "514bf92e-...", "orderType": "stop-limit", "status": "inactive", "price": 50892.91, "stopPrice": 51630.49, "orderGroupId": "9a28690c-...", ... }
 	//     ]
 	//
-	if _, isArr := response.([]any); isArr {
-		var takeProfitLeg map[string]any = this.SafeDictMap(response, 0, map[string]any{})
+	if responseList, isArr := response.([]any); isArr {
+		var takeProfitLeg map[string]any
+		if 0 < len(responseList) {
+			takeProfitLeg, _ = responseList[0].(map[string]any)
+		}
+		if takeProfitLeg == nil {
+			takeProfitLeg = map[string]any{}
+		}
 		var ocoOrder map[string]any = OrderToMap(this.ParseOrder(takeProfitLeg, market))
 		ocoOrder["info"] = response
 

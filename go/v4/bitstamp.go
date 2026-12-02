@@ -1402,7 +1402,11 @@ func (this *Bitstamp) fetchMarketsFromCacheBody(ch chan AsyncResult[[]map[string
 		})
 	}
 	var cache, _ = this.Options["fetchMarkets"].(map[string]any)
-	var markets []any = this.SafeListSlice(cache, "response", []any{})
+	var markets []any
+	markets, _ = cache["response"].([]any)
+	if markets == nil {
+		markets = []any{}
+	}
 
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(markets)}
 	return nil
@@ -2277,7 +2281,10 @@ func (this *Bitstamp) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
 	//     ]
 	//
 	var tradingFeesByMarketId map[string]any = this.IndexBy(response, "currency_pair")
-	var tradingFee map[string]any = this.SafeDictMap(tradingFeesByMarketId, market["id"])
+	var tradingFee map[string]any
+	if keyStr, ok := market["id"].(string); ok {
+		tradingFee, _ = tradingFeesByMarketId[keyStr].(map[string]any)
+	}
 	if tradingFee == nil {
 		tradingFee = map[string]any{}
 	}
@@ -3521,7 +3528,11 @@ func (this *Bitstamp) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	var symbol *string = this.SafeSymbol(marketId, market, "/")
 	var status *string = this.ParseOrderStatus(this.SafeString(order, "status"))
 	var amount *string = this.SafeString(order, "amount")
-	var transactions []any = this.SafeListSlice(order, "transactions", []any{})
+	var transactions []any
+	transactions, _ = order["transactions"].([]any)
+	if transactions == nil {
+		transactions = []any{}
+	}
 	var price *string = this.SafeString(order, "price")
 	return this.SafeOrder(map[string]any{
 		"id":                 id,

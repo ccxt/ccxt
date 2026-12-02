@@ -1163,7 +1163,7 @@ func (this *Indodax) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 		panic(r1.Err)
 	}
 	response := r1.Raw
-	var orders map[string]any = SafeMapTyped(response, "return")
+	var orders, _ = r1.Value["return"].(map[string]any)
 	var order map[string]any = OrderToMap(this.ParseOrder(this.Extend(map[string]any{
 		"id": id,
 	}, orders["order"]), market))
@@ -1584,7 +1584,7 @@ func (this *Indodax) fetchDepositWithdrawFeeBody(ch chan AsyncResult[DepositWith
 	//         }
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "return")
+	var data, _ = r1.Value["return"].(map[string]any)
 	var result map[string]any = this.DepositWithdrawFee(response)
 	result["withdraw"] = map[string]any{
 		"fee":        this.SafeNumber(data, "withdraw_fee"),
@@ -1733,8 +1733,20 @@ func (this *Indodax) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transact
 		}
 	} else {
 		currency = this.Currency(code)
-		var withdraws []any = this.SafeListSlice(withdraw, currency["id"], []any{})
-		var deposits []any = this.SafeListSlice(deposit, currency["id"], []any{})
+		var withdraws []any
+		if withdrawsKey, ok := currency["id"].(string); ok {
+			withdraws, _ = withdraw[withdrawsKey].([]any)
+		}
+		if withdraws == nil {
+			withdraws = []any{}
+		}
+		var deposits []any
+		if depositsKey, ok := currency["id"].(string); ok {
+			deposits, _ = deposit[depositsKey].([]any)
+		}
+		if deposits == nil {
+			deposits = []any{}
+		}
 		transactions = this.ArrayConcat(withdraws, deposits)
 	}
 

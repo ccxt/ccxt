@@ -852,7 +852,11 @@ func (this *Backpack) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		defaultTypes = append(defaultTypes, "PERP")
 		defaultTypes = append(defaultTypes, "RFQ")
 	}
-	var requestedTypes []any = this.SafeListSlice(query, "marketType", defaultTypes)
+	var requestedTypes []any
+	requestedTypes, _ = query["marketType"].([]any)
+	if requestedTypes == nil {
+		requestedTypes = defaultTypes
+	}
 	var aliases map[string]any = map[string]any{
 		"spot":  "SPOT",
 		"swap":  "PERP",
@@ -1117,7 +1121,7 @@ func (this *Backpack) ParseMarket(market any) map[string]any {
 		typeVar = "spot"
 		if rfq {
 			symbol = *base + ".RFQ/" + *quote
-			var sessions []any = SafeListTyped(security, "sessions")
+			var sessions, _ = security["sessions"].([]any)
 			var stepSize *string = nil
 			var minimum *string = nil
 			var maximum *string = nil
@@ -1346,7 +1350,7 @@ func (this *Backpack) fetchStockIndicativeQuoteBody(ch chan AsyncResult[any], sy
  * @param {string} toCode destination currency code
  * @returns {object} resolved stock RFQ market
  */
-func (this *Backpack) RfqConversionMarket(fromCode string, toCode string) any {
+func (this *Backpack) RfqConversionMarket(fromCode string, toCode string) map[string]any {
 	var fromIsStock bool = strings.HasSuffix(fromCode, ".US") || strings.HasSuffix(fromCode, ".HK")
 	var toIsStock bool = strings.HasSuffix(toCode, ".US") || strings.HasSuffix(toCode, ".HK")
 	if fromIsStock == toIsStock {
@@ -1359,7 +1363,7 @@ func (this *Backpack) RfqConversionMarket(fromCode string, toCode string) any {
 		quoteCode = fromCode
 	}
 	var symbol string = stockCode + ".RFQ/" + quoteCode
-	var market any = this.SafeDict(this.Markets, symbol)
+	var market, _ = this.Markets[symbol].(map[string]any)
 	if (market == nil) || (this.SafeString(market, "executionModel") == nil || *this.SafeString(market, "executionModel") != "rfq") || !(*this.SafeBool(market, "stock", false)) {
 		panic(BadSymbol(this.Id + " conversion requires a listed stock RFQ market: " + symbol))
 	}
@@ -1386,7 +1390,7 @@ func (this *Backpack) ParseConversion(order any, optionalArgs ...any) Conversion
 	if (fromCode == nil) || (toCode == nil) {
 		panic(ArgumentsRequired(this.Id + " parseConversion() requires source and destination currencies"))
 	}
-	var market map[string]any = MapTyped(this.RfqConversionMarket(*fromCode, *toCode))
+	var market map[string]any = this.RfqConversionMarket(*fromCode, *toCode)
 	var fromIsBase bool = (fromCode == this.SafeString(market, "base") || (fromCode != nil && this.SafeString(market, "base") != nil && *fromCode == *this.SafeString(market, "base")))
 	var filled *float64 = this.SafeNumber(order, "filled")
 	var cost *float64 = this.SafeNumber(order, "cost")
@@ -1448,7 +1452,7 @@ func (this *Backpack) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = MapTyped(this.RfqConversionMarket(fromCode, toCode))
+	var market map[string]any = this.RfqConversionMarket(fromCode, toCode)
 	var marketSymbol *string = this.SafeString(market, "symbol")
 	var fromIsBase bool = (this.SafeString(market, "base") != nil && *this.SafeString(market, "base") == fromCode)
 	var side string
@@ -1588,7 +1592,7 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market any = this.RfqConversionMarket(fromCode, toCode)
+	var market map[string]any = this.RfqConversionMarket(fromCode, toCode)
 	_, query := this.HandleStockParams("createConvertTrade", params, market)
 	var quoteId *string = this.SafeString(query, "quoteId")
 	if quoteId != nil {
@@ -1664,7 +1668,7 @@ func (this *Backpack) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 		}
 		var quoteCost *string = Precise.StringMul(quantity, this.NumberToString(price))
 		if Precise.StringGt(quoteCost, this.NumberToString(amount)) {
-			var precision map[string]any = SafeMapTyped(market, "precision")
+			var precision, _ = market["precision"].(map[string]any)
 			var stepSize *string = this.NumberToString(this.SafeNumber(precision, "amount"))
 			if !Precise.StringGt(stepSize, "0") {
 				panic(InvalidOrder(this.Id + " createConvertTrade() cannot safely round stock quantity to the quote-currency budget"))

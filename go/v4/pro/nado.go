@@ -1709,7 +1709,7 @@ func (this *Nado) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids
 	//     }
 	//
 	var data, _ = response["data"].(map[string]any)
-	var cancelledOrders []any = ccxt.SafeListTyped(data, "cancelled_orders")
+	var cancelledOrders, _ = data["cancelled_orders"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(cancelledOrders); i++ {
 		result = append(result, ccxt.OrderToMap(this.ParseOrder(this.Extend(map[string]any{
@@ -1779,7 +1779,7 @@ func (this *Nado) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 	}
 	var response map[string]any = r2.Value
 	var data, _ = response["data"].(map[string]any)
-	var cancelledOrders []any = ccxt.SafeListTyped(data, "cancelled_orders")
+	var cancelledOrders, _ = data["cancelled_orders"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(cancelledOrders); i++ {
 		result = append(result, ccxt.OrderToMap(this.ParseOrder(this.Extend(map[string]any{

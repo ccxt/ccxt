@@ -856,7 +856,16 @@ func (this *Blofin) ParseMarket(market any) map[string]any {
 		}
 	}
 	var tickSize *string = this.SafeString(market, "tickSize")
-	var fees map[string]any = SafeDict2Typed(this.Fees, typeVar, "trading")
+	var fees map[string]any
+	if typeVar != nil {
+		fees, _ = this.Fees[*typeVar].(map[string]any)
+	}
+	if fees == nil {
+		fees, _ = this.Fees["trading"].(map[string]any)
+	}
+	if fees == nil {
+		fees = map[string]any{}
+	}
 	var taker *float64 = this.SafeNumber(fees, "taker")
 	var maker *float64 = this.SafeNumber(fees, "maker")
 	var maxLeverage *string = this.SafeString(market, "maxLeverage", "100")
@@ -1725,7 +1734,7 @@ func (this *Blofin) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 	return nil
 }
 func (this *Blofin) ParseBalanceByType(response map[string]any) map[string]any {
-	var data []any = SafeListTyped(response, "data")
+	var data, _ = response["data"].([]any)
 	if data != nil {
 		return this.ParseFundingBalance(response)
 	} else {
@@ -1768,7 +1777,7 @@ func (this *Blofin) ParseBalance(response map[string]any) map[string]any {
 	}
 	var data, _ = response["data"].(map[string]any)
 	var timestamp *int64 = this.SafeInteger(data, "ts")
-	var details []any = SafeListTyped(data, "details")
+	var details, _ = data["details"].([]any)
 	for i := 0; i < len(details); i++ {
 		var balance, _ = details[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "currency")
@@ -1811,7 +1820,7 @@ func (this *Blofin) ParseFundingBalance(response map[string]any) map[string]any 
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var data []any = SafeListTyped(response, "data")
+	var data, _ = response["data"].([]any)
 	for i := 0; i < len(data); i++ {
 		var balance, _ = data[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "currency")
@@ -1946,8 +1955,10 @@ func (this *Blofin) CreateOrderRequest(symbol *string, typeVar *string, side *st
 	if postOnly {
 		request["type"] = "post_only"
 	}
-	var stopLoss, _ = query["stopLoss"].(map[string]any)
-	var takeProfit, _ = query["takeProfit"].(map[string]any)
+	var stopLoss map[string]any
+	stopLoss, _ = query["stopLoss"].(map[string]any)
+	var takeProfit map[string]any
+	takeProfit, _ = query["takeProfit"].(map[string]any)
 	query = this.OmitDict(query, []any{"stopLoss", "takeProfit", "hedged"})
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
@@ -2376,13 +2387,13 @@ func (this *Blofin) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var tpslResponse []Order = r1.Value
-		var first Order
-		if len(tpslResponse) > 0 {
-			first = tpslResponse[0]
+		var tpslResponse []any = OrdersToList(r1.Value)
+		var first map[string]any
+		if 0 < len(tpslResponse) {
+			first, _ = tpslResponse[0].(map[string]any)
 		}
 
-		ch <- AsyncResult[Order]{Value: first}
+		ch <- AsyncResult[Order]{Value: OrderFromMap(first)}
 		return nil
 	} else if isTrigger != nil && *isTrigger {
 
@@ -3086,7 +3097,7 @@ func (this *Blofin) NetworkCodeToChainId(networkCode string, optionalArgs ...any
 	// loaded, since some ids are currency-specific (USDT on Optimism)
 	if currency != nil {
 		var currencyNetworks, _ = currency["networks"].(map[string]any)
-		var currencyNetwork map[string]any = nil
+		var currencyNetwork map[string]any
 		if unifiedCode != nil {
 			currencyNetwork, _ = currencyNetworks[*unifiedCode].(map[string]any)
 		}
@@ -3482,7 +3493,7 @@ func (this *Blofin) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]
 				}
 				var onlyNetwork *string = this.SafeString(networkKeys, 0)
 				if onlyNetwork != nil {
-					var networkResolved map[string]any = nil
+					var networkResolved map[string]any
 					if onlyNetwork != nil {
 						networkResolved, _ = networks[*onlyNetwork].(map[string]any)
 					}
@@ -3547,7 +3558,13 @@ func (this *Blofin) fetchDepositBody(ch chan AsyncResult[Transaction], id string
 	// venue ignores the filter and returns the latest records instead
 	var dataLength int = len(data)
 	for i := 0; i < dataLength; i++ {
-		var entry map[string]any = this.SafeDictMap(data, i, map[string]any{})
+		var entry map[string]any
+		if (i >= 0) && (i < len(data)) {
+			entry, _ = data[i].(map[string]any)
+		}
+		if entry == nil {
+			entry = map[string]any{}
+		}
 		if this.SafeString(entry, "depositId") != nil && *this.SafeString(entry, "depositId") == depositId {
 
 			ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(entry, currency)}
@@ -3615,7 +3632,13 @@ func (this *Blofin) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id str
 	// case the venue ignores the filter and returns the latest records
 	var dataLength int = len(data)
 	for i := 0; i < dataLength; i++ {
-		var entry map[string]any = this.SafeDictMap(data, i, map[string]any{})
+		var entry map[string]any
+		if (i >= 0) && (i < len(data)) {
+			entry, _ = data[i].(map[string]any)
+		}
+		if entry == nil {
+			entry = map[string]any{}
+		}
 		var matches bool = false
 		if hasId {
 			matches = (this.SafeString(entry, "withdrawId") != nil && *this.SafeString(entry, "withdrawId") == withdrawId)

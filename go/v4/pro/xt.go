@@ -1817,8 +1817,8 @@ func (this *Xt) HandleOrderBook(client ccxt.ClientInterface, message map[string]
 		}
 		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(marketId, nil, nil, tradeType))
 		var symbol string = market.Symbol
-		var obAsks []any = ccxt.SafeListTyped(data, "a")
-		var obBids []any = ccxt.SafeListTyped(data, "b")
+		var obAsks, _ = data["a"].([]any)
+		var obBids, _ = data["b"].([]any)
 		var messageHash string = event + "::" + tradeType
 		if !(this.Orderbooks[symbol] != nil) {
 			var subscription map[string]any = client.SubscriptionDict(messageHash)
@@ -2265,7 +2265,7 @@ func (this *Xt) HandleSubscriptionStatus(client ccxt.ClientInterface, message ma
 }
 func (this *Xt) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
 	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+	var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 	if messageHashes != nil {
 		for j := 0; j < len(messageHashes); j++ {
 			var unsubHash string = messageHashes[j]

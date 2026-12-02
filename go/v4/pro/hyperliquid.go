@@ -252,7 +252,7 @@ func (this *Hyperliquid) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], i
 	// response is the same as in this.editOrder
 	var responseObject map[string]any = ccxt.SafeMapTyped(response, "response")
 	var dataObject, _ = responseObject["data"].(map[string]any)
-	var statuses []any = ccxt.SafeListTyped(dataObject, "statuses")
+	var statuses, _ = dataObject["statuses"].([]any)
 	var first map[string]any
 	if 0 < len(statuses) {
 		first, _ = statuses[0].(map[string]any)
@@ -315,7 +315,7 @@ func (this *Hyperliquid) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	response := r1.Value
 	var responseObj map[string]any = ccxt.SafeMapTyped(response, "response")
 	var data, _ = responseObj["data"].(map[string]any)
-	var statuses []any = ccxt.SafeListTyped(data, "statuses")
+	var statuses, _ = data["statuses"].([]any)
 	var orders []any = []any{}
 	for i := 0; i < len(statuses); i++ {
 		var statusDict, _ = statuses[i].(map[string]any)

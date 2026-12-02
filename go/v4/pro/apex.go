@@ -631,8 +631,12 @@ func (this *Apex) HandleTicker(client ccxt.ClientInterface, message map[string]a
 		var marketId *string = this.SafeString(topicParts, topicLength-1)
 		var market map[string]any = this.SafeMarket(marketId, nil, nil)
 		symbol = this.SafeString(market, "symbol")
-		var ticker any = ccxt.TickerToMap(this.Tickers[*symbol])
-		var rawTicker map[string]any = this.SafeDictMap(ticker, "info", map[string]any{})
+		var ticker map[string]any = ccxt.TickerToMap(this.Tickers[*symbol])
+		var rawTicker map[string]any
+		rawTicker, _ = ticker["info"].(map[string]any)
+		if rawTicker == nil {
+			rawTicker = map[string]any{}
+		}
 		var merged map[string]any = this.Extend(rawTicker, data)
 		parsed = ccxt.TickerToMap(this.ParseTicker(merged))
 	} else {

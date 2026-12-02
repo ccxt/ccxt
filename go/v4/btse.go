@@ -874,7 +874,10 @@ func (this *Btse) ParseMarket(market any) map[string]any {
 		fees = map[string]any{}
 	}
 	if isSpot {
-		fees = this.SafeDictMap(this.Fees, "spot", map[string]any{})
+		fees, _ = this.Fees["spot"].(map[string]any)
+		if fees == nil {
+			fees = map[string]any{}
+		}
 	}
 	var literal75341 map[string]any = map[string]any{
 		"id":             id,
@@ -1370,11 +1373,11 @@ func (this *Btse) ParseBalanceList(response []any) map[string]any {
 	var useds map[string]any = map[string]any{}
 	for i := 0; i < len(response); i++ {
 		var row, _ = response[i].(map[string]any)
-		var assets []any = SafeListTyped(row, "assets")
+		var assets, _ = row["assets"].([]any)
 		if assets != nil {
 			// futures wallet row: per-currency totals in assets, locked amounts in assetsInUse
 			// several wallet rows can report the same currency, so amounts are aggregated
-			var inUse []any = SafeListTyped(row, "assetsInUse")
+			var inUse, _ = row["assetsInUse"].([]any)
 			for j := 0; j < len(inUse); j++ {
 				var usedRow, _ = inUse[j].(map[string]any)
 				var usedCode *string = this.SafeCurrencyCode(this.SafeString(usedRow, "currency"))
@@ -1703,7 +1706,16 @@ func (this *Btse) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 	// a single-symbol query returns data as one object, a multi-symbol or bare query returns an array
 	var rows []any
 	rows, _ = response["data"].([]any)
-	var data map[string]any = this.SafeDictMap(response, "data", this.SafeDict(rows, 0, map[string]any{}))
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		if 0 < len(rows) {
+			data, _ = rows[0].(map[string]any)
+		}
+		if data == nil {
+			data = map[string]any{}
+		}
+	}
 
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(data, market)}
 	return nil
@@ -1793,7 +1805,16 @@ func (this *Btse) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbo
 	var response map[string]any = r1.Value
 	var rows []any
 	rows, _ = response["data"].([]any)
-	var interest map[string]any = this.SafeDictMap(response, "data", this.SafeDict(rows, 0, map[string]any{}))
+	var interest map[string]any
+	interest, _ = response["data"].(map[string]any)
+	if interest == nil {
+		if 0 < len(rows) {
+			interest, _ = rows[0].(map[string]any)
+		}
+		if interest == nil {
+			interest = map[string]any{}
+		}
+	}
 
 	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(interest, market)}
 	return nil
@@ -1904,7 +1925,16 @@ func (this *Btse) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol 
 	var response map[string]any = r1.Value
 	var rows []any
 	rows, _ = response["data"].([]any)
-	var data map[string]any = this.SafeDictMap(response, "data", this.SafeDict(rows, 0, map[string]any{}))
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		if 0 < len(rows) {
+			data, _ = rows[0].(map[string]any)
+		}
+		if data == nil {
+			data = map[string]any{}
+		}
+	}
 
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(data, market)}
 	return nil
@@ -3741,9 +3771,10 @@ func (this *Btse) requestWalletHistoryRowsBody(ch chan AsyncResult[[]any], metho
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	var typesList []any = this.SafeListSlice(map[string]any{
-		"types": StringSliceToList(historyTypes),
-	}, "types", []any{})
+	var typesList []any = StringSliceToList(historyTypes)
+	if typesList == nil {
+		typesList = []any{}
+	}
 
 	r := <-this.LoadMarketsAsync()
 	if r.Err != nil {
@@ -3811,7 +3842,12 @@ func (this *Btse) requestWalletHistoryRowsBody(ch chan AsyncResult[[]any], metho
 	//         "success": true
 	//     }
 	//
-	var rawRows []any = this.SafeListSlice(response, "data", response)
+	var rawRows []any
+	if rawRowsMap, ok := response.(map[string]any); ok {
+		rawRows, _ = rawRowsMap["data"].([]any)
+	} else {
+		rawRows, _ = response.([]any)
+	}
 	// the requested types are also filtered client side over both the legacy
 	// and the unified enum vocabularies as the legacy endpoint ignored the
 	// filter and returned the whole mixed ledger

@@ -2386,14 +2386,21 @@ func (this *Bybit) isUnifiedEnabledBody(ch chan AsyncResult[[]any], optionalArgs
 			ch <- AsyncResult[[]any]{Value: []any{this.Options["enableUnifiedMargin"], this.Options["enableUnifiedAccount"]}}
 			return nil
 		}
+		var rawPromises []any = []any{this.PrivateGetV5UserQueryApi(params), this.PrivateGetV5AccountInfo(params)}
 
-		r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](this.PrivateGetV5UserQueryApi(params), this.PrivateGetV5AccountInfo(params))
+		r := <-promiseAll(rawPromises)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var promises []map[string]any = r.Value
-		var response map[string]any = promises[0]
-		var accountInfo map[string]any = promises[1]
+		var promises []any = r.Value
+		var response map[string]any
+		if 0 < len(promises) {
+			response, _ = promises[0].(map[string]any)
+		}
+		var accountInfo map[string]any
+		if 1 < len(promises) {
+			accountInfo, _ = promises[1].(map[string]any)
+		}
 		//
 		//     {
 		//         "retCode": 0,
@@ -2945,10 +2952,16 @@ func (this *Bybit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 	var defaultTypes []any = []any{"spot", "linear", "inverse", "option"}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
 	if fetchMarketsOptions != nil {
-		types = this.SafeListSlice(fetchMarketsOptions, "types", defaultTypes)
+		types, _ = fetchMarketsOptions["types"].([]any)
+		if types == nil {
+			types = defaultTypes
+		}
 	} else {
 		// for backward-compatibility
-		types = this.SafeListSlice(this.Options, "fetchMarkets", defaultTypes)
+		types, _ = this.Options["fetchMarkets"].([]any)
+		if types == nil {
+			types = defaultTypes
+		}
 	}
 	for i := 0; i < len(types); i++ {
 		var marketType *string = this.SafeString(types, i)
@@ -2963,7 +2976,11 @@ func (this *Bybit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 				"category": "inverse",
 			}))
 		} else if marketType != nil && *marketType == "option" {
-			var optionsCurrencies []any = this.SafeListSlice(fetchMarketsOptions, "options", []any{"BTC", "ETH", "SOL"})
+			var optionsCurrencies []any
+			optionsCurrencies, _ = fetchMarketsOptions["options"].([]any)
+			if optionsCurrencies == nil {
+				optionsCurrencies = []any{"BTC", "ETH", "SOL"}
+			}
 			for j := 0; j < len(optionsCurrencies); j++ {
 				var currency any = optionsCurrencies[j]
 				promisesUnresolved = append(promisesUnresolved, this.FetchOptionMarketsAsync(map[string]any{
@@ -3174,11 +3191,19 @@ func (this *Bybit) fetchFutureMarketsBody(ch chan AsyncResult[[]MarketInterface]
 			panic(r1.Err)
 		}
 		var promises []any = r1.Value
-		response = this.SafeDictMap(promises, 0, map[string]any{})
+		if 0 < len(promises) {
+			response, _ = promises[0].(map[string]any)
+		} else {
+			response = nil
+		}
+		if response == nil {
+			response = map[string]any{}
+		}
 		preLaunchMarkets = this.SafeDict(promises, 1, map[string]any{})
 	}
-	var data, _ = response["result"].(map[string]any)
-	var markets []any = SafeListTyped(data, "list")
+	var data map[string]any
+	data, _ = response["result"].(map[string]any)
+	var markets, _ = data["list"].([]any)
 	var paginationCursor *string = this.SafeString(data, "nextPageCursor")
 	if paginationCursor != nil {
 		for paginationCursor != nil {
@@ -3258,12 +3283,17 @@ func (this *Bybit) fetchFutureMarketsBody(ch chan AsyncResult[[]MarketInterface]
 	//     }
 	//
 	var preLaunchData map[string]any = SafeMapTyped(preLaunchMarkets, "result")
-	var preLaunchMarketsList []any = this.SafeListSlice(preLaunchData, "list", []any{})
+	var preLaunchMarketsList []any
+	preLaunchMarketsList, _ = preLaunchData["list"].([]any)
+	if preLaunchMarketsList == nil {
+		preLaunchMarketsList = []any{}
+	}
 	markets = this.ArrayConcat(markets, preLaunchMarketsList)
 	var result []any = []any{}
 	var category *string = this.SafeString(data, "category")
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market map[string]any
+		market, _ = markets[i].(map[string]any)
 		if category == nil {
 			category = this.SafeString(market, "category")
 		}
@@ -3294,9 +3324,9 @@ func (this *Bybit) fetchFutureMarketsBody(ch chan AsyncResult[[]MarketInterface]
 			settle = this.SafeCurrencyCode(settleId)
 		}
 		var symbol any = *base + "/" + *quote
-		var lotSizeFilter map[string]any = SafeMapTyped(market, "lotSizeFilter")
-		var priceFilter map[string]any = SafeMapTyped(market, "priceFilter")
-		var leverage map[string]any = SafeMapTyped(market, "leverageFilter")
+		var lotSizeFilter, _ = market["lotSizeFilter"].(map[string]any)
+		var priceFilter, _ = market["priceFilter"].(map[string]any)
+		var leverage, _ = market["leverageFilter"].(map[string]any)
 		var status *string = this.SafeString(market, "status")
 		var swap bool = linearPerpetual || (contractType != nil && *contractType == "InversePerpetual")
 		var future bool = inverseFutures || linearFutures
@@ -3503,7 +3533,8 @@ func (this *Bybit) fetchOptionMarketsBody(ch chan AsyncResult[[]MarketInterface]
 	//
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market map[string]any
+		market, _ = markets[i].(map[string]any)
 		var id *string = this.SafeString(market, "symbol")
 		var baseId *string = this.SafeString(market, "baseCoin")
 		var quoteId *string = this.SafeString(market, "quoteCoin")
@@ -3514,8 +3545,8 @@ func (this *Bybit) fetchOptionMarketsBody(ch chan AsyncResult[[]MarketInterface]
 			continue
 		}
 		var settle *string = this.SafeCurrencyCode(settleId)
-		var lotSizeFilter map[string]any = SafeMapTyped(market, "lotSizeFilter")
-		var priceFilter map[string]any = SafeMapTyped(market, "priceFilter")
+		var lotSizeFilter, _ = market["lotSizeFilter"].(map[string]any)
+		var priceFilter, _ = market["priceFilter"].(map[string]any)
 		var status *string = this.SafeString(market, "status")
 		var expiry *int64 = this.SafeInteger(market, "deliveryTime")
 		if id == nil {
@@ -4230,7 +4261,8 @@ func (this *Bybit) ParseFundingRate(ticker map[string]any, optionalArgs ...any) 
 	var fundingTimestamp *int64 = this.SafeInteger(tickerOmitted, "nextFundingTime")
 	var markPrice *float64 = this.SafeNumber(tickerOmitted, "markPrice")
 	var indexPrice *float64 = this.SafeNumber(tickerOmitted, "indexPrice")
-	var info map[string]any = SafeMapTyped(this.SafeMarket(marketId, market, nil, "swap"), "info")
+	var info map[string]any
+	info, _ = this.SafeMarket(marketId, market, nil, "swap")["info"].(map[string]any)
 	var fundingInterval *int64 = this.SafeInteger(info, "fundingInterval")
 	var intervalString *string = nil
 	if fundingInterval != nil {
@@ -5088,7 +5120,7 @@ func (this *Bybit) ParseBalance(response map[string]any) map[string]any {
 			var entry, _ = currencyList[i].(map[string]any)
 			var accountType *string = this.SafeString(entry, "accountType")
 			if (accountType != nil && *accountType == "UNIFIED") || (accountType != nil && *accountType == "CONTRACT") || (accountType != nil && *accountType == "SPOT") {
-				var coins []any = SafeListTyped(entry, "coin")
+				var coins, _ = entry["coin"].([]any)
 				for j := 0; j < len(coins); j++ {
 					var account map[string]any = this.Account()
 					var coinEntry, _ = coins[j].(map[string]any)
@@ -7564,7 +7596,7 @@ func (this *Bybit) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, opt
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var result []Order = r1.Value
+	var result []any = OrdersToList(r1.Value)
 	var length int = len(result)
 	if length == 0 {
 		var isTrigger *bool = this.SafeBool2(params, "trigger", "stop", false)
@@ -7579,12 +7611,12 @@ func (this *Bybit) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, opt
 	if length > 1 {
 		panic(InvalidOrder(this.Id + " returned more than one order"))
 	}
-	var order Order
-	if len(result) > 0 {
-		order = result[0]
+	var order map[string]any
+	if 0 < len(result) {
+		order, _ = result[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: order}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
 	return nil
 }
 
@@ -8327,9 +8359,13 @@ func (this *Bybit) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 		panic(r1.Err)
 	}
 	var indexedAddresses map[string]any = StructResultMap(r1.Value, DepositAddressMapToMap)
-	var selectedNetworkCode any = this.SelectNetworkKeyFromNetworks(*this.SafeString(currency, "code", ""), networkCode, indexedAddresses, true)
+	var selectedNetworkCode *string = this.SelectNetworkKeyFromNetworks(*this.SafeString(currency, "code", ""), networkCode, indexedAddresses, true)
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(indexedAddresses, selectedNetworkCode))}
+	var indexedAddressesDict map[string]any
+	if selectedNetworkCode != nil {
+		indexedAddressesDict, _ = indexedAddresses[*selectedNetworkCode].(map[string]any)
+	}
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(indexedAddressesDict)}
 	return nil
 }
 
@@ -9658,10 +9694,7 @@ func (this *Bybit) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol strin
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var position any = nil
-	if !StructAbsent(r1.Value) {
-		position = StructBox(r1.Value, PositionToMap)
-	}
+	var position map[string]any = StructResultMap(r1.Value, PositionToMap)
 
 	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(this.Extend(map[string]any{}, position), market)}
 	return nil
@@ -12215,7 +12248,13 @@ func (this *Bybit) getLeverageTiersPaginatedBody(ch chan AsyncResult[[]LeverageT
 	}
 	var total int = len(result)
 	var lastIndex int64 = int64(total) - 1
-	var last map[string]any = this.SafeDictMap(result, lastIndex, map[string]any{})
+	var last map[string]any
+	if (lastIndex >= 0) && (lastIndex < int64(len(result))) {
+		last, _ = result[lastIndex].(map[string]any)
+	}
+	if last == nil {
+		last = map[string]any{}
+	}
 	var cursorValue *string = this.SafeString(first, "nextPageCursor")
 	var lastRow map[string]any = this.Extend(last, map[string]any{
 		"info": map[string]any{

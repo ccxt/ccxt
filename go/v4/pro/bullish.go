@@ -593,7 +593,7 @@ func (this *Bullish) HandleTicker(client ccxt.ClientInterface, message map[strin
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var parsed map[string]any = ccxt.TickerToMap(this.ParseTicker(data, market))
 	if updateType == "update" {
-		var ticker any = ccxt.TickerToMap(this.Tickers[symbol])
+		var ticker map[string]any = ccxt.TickerToMap(this.Tickers[symbol])
 		parsed = ccxt.TickerToMap(this.ParseTicker(this.Extend(this.SafeDict(ticker, "info", map[string]any{}), data), market))
 	}
 	this.Tickers[symbol] = ccxt.TickerFromMap(parsed)

@@ -2888,7 +2888,7 @@ func (this *Foxbit) HandleErrors(code int64, reason string, url string, method s
 	}
 	var error map[string]any = SafeMapTyped(response, "error")
 	var codeError *string = this.SafeString(error, "code")
-	var details []any = SafeListTyped(error, "details")
+	var details, _ = error["details"].([]any)
 	var message *string = this.SafeString(error, "message", "")
 	var detailsString string = ""
 	if details != nil {

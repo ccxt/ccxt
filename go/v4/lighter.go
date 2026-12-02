@@ -503,7 +503,16 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	this.InitAuthObject(*accountIndex, *apiKeyIndex)
-	var cachedAuths map[string]any = SafeMapTyped(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), accountIndex, map[string]any{}), apiKeyIndex)
+	var cachedAuths map[string]any
+	if m1, ok1 := this.Options["auths"].(map[string]any); ok1 {
+		if accountIndex != nil {
+			if m2, ok2 := m1[*accountIndex].(map[string]any); ok2 {
+				if apiKeyIndex != nil {
+					cachedAuths, _ = m2[*apiKeyIndex].(map[string]any)
+				}
+			}
+		}
+	}
 	signer, _ := cachedAuths["signer"].(LighterSigner)
 	if signer != nil {
 
@@ -614,7 +623,18 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	var strAccountIndex *string = this.NumberToString(accountIndex)
 	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
 	this.InitAuthObject(*strAccountIndex, *strApiKeyIndex)
-	var cachedSigner map[string]any = SafeMapTyped(this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), strAccountIndex, map[string]any{}), strApiKeyIndex, map[string]any{}), "signer")
+	var cachedSigner map[string]any
+	if m1, ok1 := this.Options["auths"].(map[string]any); ok1 {
+		if strAccountIndex != nil {
+			if m2, ok2 := m1[*strAccountIndex].(map[string]any); ok2 {
+				if strApiKeyIndex != nil {
+					if m3, ok3 := m2[*strApiKeyIndex].(map[string]any); ok3 {
+						cachedSigner, _ = m3["signer"].(map[string]any)
+					}
+				}
+			}
+		}
+	}
 	if cachedSigner != nil {
 
 		ch <- AsyncResult[bool]{Value: true}
@@ -787,11 +807,11 @@ func (this *Lighter) CreateAuth(optionalArgs ...any) any {
 		accountIndex = this.SafeString(res, 0)
 	}
 	var auths, _ = this.Options["auths"].(map[string]any)
-	var accountAuths map[string]any = nil
+	var accountAuths map[string]any
 	if accountIndex != nil {
 		accountAuths, _ = auths[*accountIndex].(map[string]any)
 	}
-	var cachedAuth map[string]any = nil
+	var cachedAuth map[string]any
 	if apiKeyIndex != nil {
 		cachedAuth, _ = accountAuths[*apiKeyIndex].(map[string]any)
 	}
@@ -1279,18 +1299,30 @@ func (this *Lighter) CreateOrderRequest(symbol *string, typeVar string, side str
 		var takeProfitOrderLimitPrice *float64 = this.SafeNumber2(takeProfit, "price", "takeProfitPrice", takeProfitOrderTriggerPrice)
 		// amount should be 0 for child orders
 		if stopLoss != nil {
-			var orderObj map[string]any = this.SafeDictMap(this.CreateOrderRequest(symbol, *stopLossOrderType, triggerOrderSide, 0, stopLossOrderLimitPrice, this.Extend(paramsRequest, map[string]any{
+			var orderObj map[string]any
+			if sliceRes := this.CreateOrderRequest(symbol, *stopLossOrderType, triggerOrderSide, 0, stopLossOrderLimitPrice, this.Extend(paramsRequest, map[string]any{
 				"stopLossPrice": stopLossOrderTriggerPrice,
 				"reduceOnly":    true,
-			})), 0, map[string]any{})
+			})); 0 < len(sliceRes) {
+				orderObj, _ = sliceRes[0].(map[string]any)
+			}
+			if orderObj == nil {
+				orderObj = map[string]any{}
+			}
 			orderObj["client_order_index"] = 0
 			orders = append(orders, orderObj)
 		}
 		if takeProfit != nil {
-			var orderObj map[string]any = this.SafeDictMap(this.CreateOrderRequest(symbol, *takeProfitOrderType, triggerOrderSide, 0, takeProfitOrderLimitPrice, this.Extend(paramsRequest, map[string]any{
+			var orderObj map[string]any
+			if sliceRes := this.CreateOrderRequest(symbol, *takeProfitOrderType, triggerOrderSide, 0, takeProfitOrderLimitPrice, this.Extend(paramsRequest, map[string]any{
 				"takeProfitPrice": takeProfitOrderTriggerPrice,
 				"reduceOnly":      true,
-			})), 0, map[string]any{})
+			})); 0 < len(sliceRes) {
+				orderObj, _ = sliceRes[0].(map[string]any)
+			}
+			if orderObj == nil {
+				orderObj = map[string]any{}
+			}
 			orderObj["client_order_index"] = 0
 			orders = append(orders, orderObj)
 		}
@@ -2712,7 +2744,7 @@ func (this *Lighter) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 	for i := 0; i < len(accounts); i++ {
 		var account, _ = accounts[i].(map[string]any)
 		if typeVar != nil && *typeVar == "spot" {
-			var assets []any = SafeListTyped(account, "assets")
+			var assets, _ = account["assets"].([]any)
 			for j := 0; j < len(assets); j++ {
 				var asset, _ = assets[j].(map[string]any)
 				var codeId *string = this.SafeString(asset, "symbol")

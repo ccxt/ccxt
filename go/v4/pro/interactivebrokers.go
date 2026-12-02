@@ -456,7 +456,7 @@ func (this *Interactivebrokers) IbkrMarketDataRequest(marketId string, optionalA
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var options, _ = this.Options["watchTickers"].(map[string]any)
-	var defaultFields []any = ccxt.SafeListTyped(options, "fields")
+	var defaultFields, _ = options["fields"].([]any)
 	var fields any = this.SafeList(params, "fields", defaultFields)
 	var query map[string]any = this.Extend(map[string]any{}, this.Omit(params, "fields"))
 	var request string = "smd+" + marketId + "+" + this.Json(map[string]any{
@@ -784,11 +784,15 @@ func (this *Interactivebrokers) HandleTicker(client ccxt.ClientInterface, messag
 	var symbol string = *this.SafeString(market, "symbol", "")
 	// the updates are deltas (only the changed fields are sent), they are merged into the previous raw ticker,
 	// the bidsasks cache is the fallback in case the tickers cache was cleaned by unWatchTickers
-	var previous any = ccxt.TickerToMap(this.Tickers[symbol])
+	var previous map[string]any = ccxt.TickerToMap(this.Tickers[symbol])
 	if previous == nil {
 		previous = ccxt.TickerToMap(this.Bidsasks[symbol])
 	}
-	var previousInfo map[string]any = this.SafeDictMap(previous, "info", map[string]any{})
+	var previousInfo map[string]any
+	previousInfo, _ = previous["info"].(map[string]any)
+	if previousInfo == nil {
+		previousInfo = map[string]any{}
+	}
 	var merged map[string]any = this.Extend(previousInfo, message)
 	if this.SafeInteger(message, "_updated") == nil {
 		merged["_updated"] = this.Milliseconds()
@@ -1176,7 +1180,8 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 	if lastString == nil {
 		return
 	}
-	var ohlcvsBySymbol map[string]any = ccxt.SafeMapTyped(this.Ohlcvs, symbol)
+	var ohlcvsBySymbol map[string]any
+	ohlcvsBySymbol = this.Ohlcvs[symbol]
 	if ohlcvsBySymbol == nil {
 		return
 	}
@@ -1404,7 +1409,11 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 	}
 	// the ladder state, indexed by row, the 'r' prefix keeps the keys strings (php turns numeric string keys into
 	// integer keys, which are renumbered when the dict is copied)
-	var ladder map[string]any = this.SafeDictMap(subscription, "ladder", map[string]any{})
+	var ladder map[string]any
+	ladder, _ = subscription["ladder"].(map[string]any)
+	if ladder == nil {
+		ladder = map[string]any{}
+	}
 	var data []map[string]any = this.SafeListMapsTyped(message, "data")
 	for i := 0; i < len(data); i++ {
 		var entry map[string]any = data[i]
@@ -1415,7 +1424,8 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		var rowId string = "r" + *rowNumber
 		var price *string = this.SafeString(entry, "price")
 		if price == nil {
-			var previousRow, _ = ladder[rowId].(map[string]any)
+			var previousRow map[string]any
+			previousRow, _ = ladder[rowId].(map[string]any)
 			price = this.SafeString(previousRow, "price")
 		}
 		ladder[rowId] = map[string]any{
@@ -1438,7 +1448,7 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		}
 	}
 	for i := 0; i < len(rowIds); i++ {
-		var row, _ = ladder[rowIds[i]].(map[string]any)
+		var row map[string]any = ccxt.MapTyped(ladder[rowIds[i]])
 		var rawPrice *string = this.SafeString(row, "price")
 		if rawPrice == nil {
 			continue
@@ -1592,7 +1602,7 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 	}
 	// reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
-	var filters []any = ccxt.SafeListTyped(params, "filters")
+	var filters, _ = params["filters"].([]any)
 	// an empty dict is json-encoded as [] in php, so the empty arguments are sent as a literal
 	var requestArgs string = "{}"
 	if filters != nil {
@@ -1714,14 +1724,24 @@ func (this *Interactivebrokers) HandleOrders(client ccxt.ClientInterface, messag
 	// the updates are partial, e.g. { "acct": "U1234567", "orderId": 1911471157, "status": "Cancelled" } without the conid,
 	// they are merged into the previous raw order of the same orderId
 	var subscription map[string]any = client.SubscriptionDict("sor")
-	var rawOrders map[string]any = this.SafeDictMap(subscription, "rawOrders", map[string]any{})
+	var rawOrders map[string]any
+	rawOrders, _ = subscription["rawOrders"].(map[string]any)
+	if rawOrders == nil {
+		rawOrders = map[string]any{}
+	}
 	var symbols map[string]any = map[string]any{}
 	for i := 0; i < len(args); i++ {
 		var rawOrder any = args[i]
 		var orderId *string = this.SafeString(rawOrder, "orderId")
 		var merged any = rawOrder
 		if orderId != nil {
-			var previous map[string]any = this.SafeDictMap(rawOrders, orderId, map[string]any{})
+			var previous map[string]any
+			if orderId != nil {
+				previous, _ = rawOrders[*orderId].(map[string]any)
+			}
+			if previous == nil {
+				previous = map[string]any{}
+			}
 			merged = this.Extend(previous, rawOrder)
 			rawOrders[*orderId] = merged
 		}
@@ -2028,10 +2048,7 @@ func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.B
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			var snapshot any = nil
-			if !ccxt.StructAbsent(r2.Value) {
-				snapshot = ccxt.StructBox(r2.Value, ccxt.BalancesToMap)
-			}
+			var snapshot map[string]any = ccxt.StructResultMap(r2.Value, ccxt.BalancesToMap)
 			// typed copy: the statically typed ports keep this.balance as a dictionary
 			var emptyBalance map[string]any = map[string]any{}
 			this.Balance = this.Extend(emptyBalance, snapshot)
@@ -2141,7 +2158,13 @@ func (this *Interactivebrokers) HandleBalance(client ccxt.ClientInterface, messa
 			continue
 		}
 		var code *string = this.SafeCurrencyCode(currencyId)
-		var account map[string]any = this.SafeDictMap(this.Balance, code, this.Account())
+		var account map[string]any
+		if code != nil {
+			account, _ = this.Balance[*code].(map[string]any)
+		}
+		if account == nil {
+			account = this.Account()
+		}
 		account["total"] = *cash
 		account["free"] = nil // recomputed from total - used
 		if code != nil {

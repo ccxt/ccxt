@@ -1360,7 +1360,10 @@ func (this *Digifinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol
 	var timestamp *int64 = nil
 	var orderBook map[string]any = nil
 	if marketType != nil && *marketType == "swap" {
-		orderBook = this.SafeDictMap(response, "data", map[string]any{})
+		orderBook, _ = response["data"].(map[string]any)
+		if orderBook == nil {
+			orderBook = map[string]any{}
+		}
 		timestamp = this.SafeInteger(orderBook, "timestamp")
 	} else {
 		orderBook = response
@@ -2354,7 +2357,11 @@ func (this *Digifinex) createOrdersBody(ch chan AsyncResult[[]Order], orders []m
 		var side *string = this.SafeString(rawOrder, "side")
 		var amount *float64 = this.SafeNumber(rawOrder, "amount")
 		var price *float64 = this.SafeNumber(rawOrder, "price")
-		var orderParams map[string]any = this.SafeDictMap(rawOrder, "params", map[string]any{})
+		var orderParams map[string]any
+		orderParams, _ = rawOrder["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
+		}
 		marginResultSlot0, _ := this.HandleMarginModeAndParams("createOrders", orderParams)
 		var currentMarginMode *string = marginResultSlot0
 		if currentMarginMode != nil {
@@ -4328,7 +4335,11 @@ func (this *Digifinex) ParseTransfer(transfer map[string]any, optionalArgs ...an
 	_ = currency
 	var fromAccount *string = nil
 	var toAccount *string = nil
-	var data map[string]any = this.SafeDictMap(transfer, "data", transfer)
+	var data map[string]any
+	data, _ = transfer["data"].(map[string]any)
+	if data == nil {
+		data = transfer
+	}
 	var typeVar *int64 = this.SafeInteger(data, "type")
 	if typeVar != nil && *typeVar == 1 {
 		fromAccountStr := "spot"
@@ -5225,7 +5236,7 @@ func (this *Digifinex) fetchPositionsBody(ch chan AsyncResult[[]Position], optio
 	if marketType != nil && *marketType == "swap" {
 		positionRequest = "data"
 	}
-	var positions []any = SafeListTyped(response, positionRequest)
+	var positions, _ = response[positionRequest].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
 		positionsDict387855, _ := positions[i].(map[string]any)
@@ -5355,7 +5366,7 @@ func (this *Digifinex) fetchPositionBody(ch chan AsyncResult[Position], symbol s
 	if marketType != nil && *marketType == "swap" {
 		dataRequest = "data"
 	}
-	var data []any = SafeListTyped(response, dataRequest)
+	var data, _ = response[dataRequest].([]any)
 	var dataDict397645 map[string]any
 	if len(data) > 0 {
 		dataDict397645, _ = data[0].(map[string]any)

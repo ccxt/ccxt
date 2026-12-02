@@ -474,7 +474,11 @@ func (this *Zebpay) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	var promisesUnresolved []any = []any{}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
 	var defaultMarkets []any = []any{"spot", "swap"}
-	var types []any = this.SafeListSlice(fetchMarketsOptions, "types", defaultMarkets)
+	var types []any
+	types, _ = fetchMarketsOptions["types"].([]any)
+	if types == nil {
+		types = defaultMarkets
+	}
 	for i := 0; i < len(types); i++ {
 		var typeVar string = *this.SafeString(types, i, "")
 		if typeVar == "spot" {
@@ -754,9 +758,10 @@ func (this *Zebpay) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 		//
 		var responseData []any
 		responseData, _ = response["data"].([]any)
-		data = nil
 		if 0 < len(responseData) {
 			data, _ = responseData[0].(map[string]any)
+		} else {
+			data = nil
 		}
 		if data == nil {
 			data = map[string]any{}

@@ -828,8 +828,12 @@ func (this *Bybit) HandleTicker(client ccxt.ClientInterface, message map[string]
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, typeVar)
 		symbol = *this.SafeString(market, "symbol", "")
 		// update the info in place
-		var ticker any = ccxt.TickerToMap(this.Tickers[symbol])
-		var rawTicker map[string]any = this.SafeDictMap(ticker, "info", map[string]any{})
+		var ticker map[string]any = ccxt.TickerToMap(this.Tickers[symbol])
+		var rawTicker map[string]any
+		rawTicker, _ = ticker["info"].(map[string]any)
+		if rawTicker == nil {
+			rawTicker = map[string]any{}
+		}
 		tickerInput = this.Extend(rawTicker, data)
 	}
 	var parsed map[string]any = ccxt.TickerToMap(this.ParseTicker(this.Extend(map[string]any{}, tickerInput)))
@@ -971,8 +975,14 @@ func (this *Bybit) ParseWsBidAsk(orderbook map[string]any, optionalArgs ...any) 
 	var timestamp *int64 = this.SafeInteger(orderbook, "timestamp")
 	var bids []any = this.SortBy(this.Aggregate(orderbook["bids"]), 0)
 	var asks []any = this.SortBy(this.Aggregate(orderbook["asks"]), 0)
-	var bestBid []any = ccxt.SafeListTyped(bids, 0)
-	var bestAsk []any = ccxt.SafeListTyped(asks, 0)
+	var bestBid []any
+	if 0 < len(bids) {
+		bestBid, _ = bids[0].([]any)
+	}
+	var bestAsk []any
+	if 0 < len(asks) {
+		bestAsk, _ = asks[0].([]any)
+	}
 	return ccxt.TickerToMap(this.SafeTicker(map[string]any{
 		"symbol":    this.SafeString(market, "symbol"),
 		"timestamp": timestamp,
@@ -3283,7 +3293,13 @@ func (this *Bybit) HandleBalance(client ccxt.ClientInterface, message map[string
 		account = &accountStr
 		var data, _ = message["data"].([]any)
 		for i := 0; i < len(data); i++ {
-			var B []any = this.SafeListSlice(data[i], "B", []any{})
+			var B []any
+			if BParent, ok := data[i].(map[string]any); ok {
+				B, _ = BParent["B"].([]any)
+			}
+			if B == nil {
+				B = []any{}
+			}
 			rawBalances = this.ArrayConcat(rawBalances, B)
 		}
 		info = rawBalances
@@ -3311,10 +3327,20 @@ func (this *Bybit) HandleBalance(client ccxt.ClientInterface, message map[string
 		this.ParseWsBalance(rawBalancesDict236133, account)
 	}
 	if account != nil {
-		if this.SafeDictMap(this.Balance, account) == nil {
+		var balanceDict map[string]any
+		if account != nil {
+			balanceDict, _ = this.Balance[*account].(map[string]any)
+		}
+		if balanceDict == nil {
 			this.Balance[*account] = map[string]any{}
 		}
-		var balance map[string]any = this.SafeDictMap(this.Balance, account, map[string]any{})
+		var balance map[string]any
+		if account != nil {
+			balance, _ = this.Balance[*account].(map[string]any)
+		}
+		if balance == nil {
+			balance = map[string]any{}
+		}
 		balance["info"] = info
 		var timestamp *int64 = this.SafeInteger(message, "ts")
 		if timestamp != nil {
@@ -3442,7 +3468,7 @@ func (this *Bybit) watchTopicsBody(ch chan ccxt.AsyncResult[any], url string, me
 		var subscriptionHashes []string = client.SubscriptionKeys()
 		for i := 0; i < len(subscriptionHashes); i++ {
 			var existing map[string]any = client.SubscriptionDict(subscriptionHashes[i])
-			var recordedTopics []any = ccxt.SafeListTyped(existing, "topics")
+			var recordedTopics, _ = existing["topics"].([]any)
 			var recordedLength int = len(recordedTopics)
 			for j := 0; j < recordedLength; j++ {
 				var recordedTopic string = *this.SafeString(recordedTopics, j, "")
@@ -3879,13 +3905,13 @@ func (this *Bybit) HandleUnSubscribe(client ccxt.ClientInterface, message map[st
 			continue
 		}
 		if strings.HasPrefix(messageHash, "unsubscribe") {
-			var subscription any = client.SubscriptionGet(messageHash)
+			var subscription map[string]any = client.SubscriptionDict(messageHash)
 			var subId *string = this.SafeString(subscription, "id")
 			if reqId != subId && (reqId == nil || subId == nil || *reqId != *subId) {
 				continue
 			}
 			var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-			var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+			var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 			if messageHashes != nil {
 				for j := 0; j < len(messageHashes); j++ {
 					var unsubHash string = messageHashes[j]

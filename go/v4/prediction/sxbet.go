@@ -536,7 +536,7 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 	var leagueId *string = this.SafeString(params, "leagueId")
 	var sportId *string = this.SafeString(params, "sportId")
 	var queries []string = this.ParseSearchQueries(params)
-	var tags []any = ccxt.SafeListTyped(params, "tags")
+	var tags, _ = params["tags"].([]any)
 	var tagsLength int = len(tags)
 	for i := 0; i < tagsLength; i++ {
 		queries = append(queries, *this.SafeString(tags, i, ""))
@@ -633,7 +633,7 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 	for i := 0; i < orderLength; i++ {
 		var fixtureId string = order[i]
 		var event map[string]any = this.ParseEvent(fixtureId, grouped[fixtureId])
-		var evMarkets []any = ccxt.SafeListTyped(event, "markets")
+		var evMarkets, _ = event["markets"].([]any)
 		var evMarketsLength int = len(evMarkets)
 		for j := 0; j < evMarketsLength; j++ {
 			var m any = evMarkets[j]
@@ -1066,7 +1066,10 @@ func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optiona
 		panic(ccxt.BadRequest(this.Id + " approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender"))
 	}
 	var chains, _ = this.Options["chains"].(map[string]any)
-	var chainConfig map[string]any = ccxt.SafeMapTyped(chains, this.NumberToString(chainId))
+	var chainConfig map[string]any
+	if k := this.NumberToString(chainId); k != nil {
+		chainConfig, _ = chains[*k].(map[string]any)
+	}
 	var rpcUrl *string = this.SafeString(paramsSpender, "rpcUrl", this.SafeString(chainConfig, "rpcUrl"))
 	if rpcUrl == nil {
 		if messagePiece := this.NumberToString(chainId); messagePiece != nil {
@@ -1458,7 +1461,7 @@ func (this *Sxbet) ParseSxbetCancelResponse(response map[string]any) any {
 			"info":   response,
 		}))
 	}
-	var notCancelled []any = ccxt.SafeListTyped(data, "notCancelled")
+	var notCancelled, _ = data["notCancelled"].([]any)
 	var notCancelledLength int = len(notCancelled)
 	for i := 0; i < notCancelledLength; i++ {
 		// the venue reports why (e.g. NOT_FOUND) - the order was not cancelled, report it honestly
@@ -1468,7 +1471,7 @@ func (this *Sxbet) ParseSxbetCancelResponse(response map[string]any) any {
 			"info":   response,
 		}))
 	}
-	var unconfirmed []any = ccxt.SafeListTyped(data, "unconfirmed")
+	var unconfirmed, _ = data["unconfirmed"].([]any)
 	var unconfirmedLength int = len(unconfirmed)
 	for i := 0; i < unconfirmedLength; i++ {
 		result = append(result, this.SafePredictionOrder(map[string]any{
@@ -3273,7 +3276,7 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
 	if pendingRequests == nil {
 		pendingRequests = map[string]any{}
 	}
-	var pendingEntry map[string]any = nil
+	var pendingEntry map[string]any
 	if requestIdString != nil {
 		pendingEntry, _ = pendingRequests[*requestIdString].(map[string]any)
 	}

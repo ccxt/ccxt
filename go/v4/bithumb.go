@@ -690,22 +690,22 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 				quotes = append(quotes, objectKey)
 			}
 		}
-		var promises []<-chan EndpointResult[map[string]any]
+		var promises []any = []any{}
 		for i := 0; i < len(quotes); i++ {
 			request["quoteId"] = quotes[i]
 			promises = append(promises, this.PublicGetPublicTickerALLQuoteId(this.Extend(request, paramsGeneration)))
 		}
 
-		r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
+		r := <-promiseAll(promises)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var results []map[string]any = r.Value
+		var results []any = r.Value
 		for i := 0; i < len(quotes); i++ {
 			var quote string = quotes[i]
 			var response map[string]any
 			if i >= 0 && i < len(results) {
-				response = results[i]
+				response, _ = results[i].(map[string]any)
 			}
 			var data, _ = response["data"].(map[string]any)
 			var extension map[string]any
@@ -1302,7 +1302,7 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		responses := r1.Value
+		var responses []any = r1.Value
 		var responsesLength int = len(responses)
 		for i := 0; i < responsesLength; i++ {
 			var response any = this.SafeValue(responses, i)
@@ -1398,10 +1398,13 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		responses := r2.Value
+		var responses []any = r2.Value
 		for i := 0; i < len(quotes); i++ {
 			var quote string = quotes[i]
-			var response map[string]any = SafeMapTyped(responses, i)
+			var response map[string]any
+			if i >= 0 && i < len(responses) {
+				response, _ = responses[i].(map[string]any)
+			}
 			var data map[string]any
 			data, _ = response["data"].(map[string]any)
 			if data == nil {
@@ -2505,9 +2508,10 @@ func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 			//
 			var orders []any
 			orders, _ = response["orders"].([]any)
-			data = nil
 			if 0 < len(orders) {
 				data, _ = orders[0].(map[string]any)
+			} else {
+				data = nil
 			}
 			if data == nil {
 				data = map[string]any{}
@@ -2600,7 +2604,7 @@ func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 		//         }
 		//     }
 		//
-		data = this.SafeDictMap(response, "data")
+		data, _ = response["data"].(map[string]any)
 	}
 	var orderData map[string]any = map[string]any{
 		"order_id": id,
@@ -3630,7 +3634,7 @@ func (this *Bithumb) ParseTransactionStatusByType(status *string, optionalArgs .
 			"CANCELLED":  "canceled",
 		},
 	}
-	var statuses map[string]any = nil
+	var statuses map[string]any
 	if typeVar != nil {
 		statuses, _ = statusesByType[*typeVar].(map[string]any)
 	}

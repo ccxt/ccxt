@@ -1193,8 +1193,20 @@ func (this *Toobit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	//            },
 	//          ...
 	//
-	var symbols []any = this.SafeListSlice(response, "symbols", []any{})
-	var contracts []any = this.SafeListSlice(response, "contracts", []any{})
+	var symbols []any
+	if symbolsMap, ok := response.(map[string]any); ok {
+		symbols, _ = symbolsMap["symbols"].([]any)
+	}
+	if symbols == nil {
+		symbols = []any{}
+	}
+	var contracts []any
+	if contractsMap, ok := response.(map[string]any); ok {
+		contracts, _ = contractsMap["contracts"].([]any)
+	}
+	if contracts == nil {
+		contracts = []any{}
+	}
 	var all []any = this.ArrayConcat(symbols, contracts)
 	var result []any = []any{}
 	for i := 0; i < len(all); i++ {
@@ -2193,7 +2205,12 @@ func (this *Toobit) ParseBalanceList(response any) map[string]any {
 		"timestamp": nil,
 		"datetime":  nil,
 	}
-	var balances []any = this.SafeListSlice(response, "balances", response)
+	var balances []any
+	if balancesMap, ok := response.(map[string]any); ok {
+		balances, _ = balancesMap["balances"].([]any)
+	} else {
+		balances, _ = response.([]any)
+	}
 	for i := 0; i < len(balances); i++ {
 		var balance, _ = balances[i].(map[string]any)
 		var code *string = this.SafeCurrencyCode(this.SafeString(balance, "asset"))
@@ -2378,8 +2395,8 @@ func (this *Toobit) CreateContractOrderRequest(symbol string, typeVar string, si
 	if triggerPrice != nil {
 		request["stopPrice"] = triggerPrice
 	}
-	var stopLoss map[string]any = SafeMapTyped(paramsTrigger, "stopLoss")
-	var takeProfit map[string]any = SafeMapTyped(paramsTrigger, "takeProfit")
+	var stopLoss, _ = paramsTrigger["stopLoss"].(map[string]any)
+	var takeProfit, _ = paramsTrigger["takeProfit"].(map[string]any)
 	var hasStopLoss bool = (stopLoss != nil)
 	var hasTakeProfit bool = (takeProfit != nil)
 	var triggerPriceTypes map[string]any = map[string]any{

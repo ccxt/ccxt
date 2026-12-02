@@ -684,7 +684,7 @@ func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawB
 	// read-modify-write: the cached entry is copied out, updated, and stored back whole
 	var currentBidAsk map[string]any = map[string]any{}
 	if _, ok := this.Bidsasks[*symbol]; ok {
-		var cachedBidAsk any = ccxt.TickerToMap(this.Bidsasks[*symbol])
+		var cachedBidAsk map[string]any = ccxt.TickerToMap(this.Bidsasks[*symbol])
 		currentBidAsk = this.Extend(map[string]any{}, cachedBidAsk)
 	} else {
 		currentBidAsk = this.Extend(ccxt.TickerToMap(this.ParseTicker(map[string]any{})))

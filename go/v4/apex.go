@@ -660,13 +660,13 @@ func (this *Apex) ParseCurrency(currency any) map[string]any {
 	var code *string = this.SafeCurrencyCode(currencyId)
 	var name *string = this.SafeString(currency, "displayName")
 	var networks map[string]any = map[string]any{}
-	var chains []any = SafeListTyped(this.Options, "_temp_currencies_chains")
+	var chains, _ = this.Options["_temp_currencies_chains"].([]any)
 	for j := 0; j < len(chains); j++ {
 		var chain, _ = chains[j].(map[string]any)
 		if chain == nil {
 			chain = map[string]any{}
 		}
-		var tokens []any = SafeListTyped(chain, "tokens")
+		var tokens, _ = chain["tokens"].([]any)
 		for f := 0; f < len(tokens); f++ {
 			var token, _ = tokens[f].(map[string]any)
 			var tokenName *string = this.SafeString(token, "token")
@@ -1977,7 +1977,8 @@ func (this *Apex) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 			orderPrice = nil
 		}
 	}
-	var fees, _ = this.Fees["swap"].(map[string]any)
+	var fees map[string]any
+	fees, _ = this.Fees["swap"].(map[string]any)
 	var taker *string = this.SafeString(fees, "taker", "0.0005")
 	var maker *string = this.SafeString(fees, "maker", "0.0002")
 	var pricePrecision *float64 = this.SafeNumber(market["precision"], "price")

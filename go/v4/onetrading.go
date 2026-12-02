@@ -887,8 +887,16 @@ func (this *Onetrading) fetchPublicTradingFeesBody(ch chan AsyncResult[map[strin
 	}
 	var spotTiers map[string]any = this.ParseFeeTiers(spotFeeTiers)
 	var futuresTiers map[string]any = this.ParseFeeTiers(futuresFeeTiers)
-	var firstSpotTier map[string]any = this.SafeDictMap(spotTiers, 0, map[string]any{})
-	var firstFuturesTier map[string]any = this.SafeDictMap(futuresTiers, 0, map[string]any{})
+	var firstSpotTier map[string]any
+	firstSpotTier, _ = spotTiers["0"].(map[string]any)
+	if firstSpotTier == nil {
+		firstSpotTier = map[string]any{}
+	}
+	var firstFuturesTier map[string]any
+	firstFuturesTier, _ = futuresTiers["0"].(map[string]any)
+	if firstFuturesTier == nil {
+		firstFuturesTier = map[string]any{}
+	}
 	var result map[string]any = map[string]any{}
 	var symbols []string = this.Symbols
 	for i := 0; i < len(symbols); i++ {
@@ -1550,7 +1558,7 @@ func (this *Onetrading) ParseTrade(trade any, optionalArgs ...any) Trade {
 	return this.SafeTrade(literal122831, market)
 }
 func (this *Onetrading) ParseBalance(response map[string]any) map[string]any {
-	var balances []any = SafeListTyped(response, "balances")
+	var balances, _ = response["balances"].([]any)
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
@@ -1704,7 +1712,11 @@ func (this *Onetrading) ParseOrder(order map[string]any, optionalArgs ...any) Or
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var rawOrder map[string]any = this.SafeDictMap(order, "order", order)
+	var rawOrder map[string]any
+	rawOrder, _ = order["order"].(map[string]any)
+	if rawOrder == nil {
+		rawOrder = order
+	}
 	var id *string = this.SafeString(rawOrder, "order_id")
 	var clientOrderId *string = this.SafeString(rawOrder, "client_id")
 	var timestamp *int64 = this.Parse8601(this.SafeString(rawOrder, "time"))

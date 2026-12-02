@@ -784,7 +784,8 @@ func (this *Bittrade) ParseTradingLimits(limits map[string]any, optionalArgs ...
 	}
 }
 func (this *Bittrade) CostToPrecision(symbol *string, cost any) *string {
-	var precision map[string]any = SafeMapTyped(this.Market(symbol), "precision")
+	var precision map[string]any
+	precision, _ = this.Market(symbol)["precision"].(map[string]any)
 	retStrVal := this.DecimalToPrecision(cost, TRUNCATE, precision["cost"], this.PrecisionMode)
 	return &retStrVal
 }
@@ -985,7 +986,7 @@ func (this *Bittrade) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 	var bidVolume *string = nil
 	var ask *string = nil
 	var askVolume *string = nil
-	var bidList []any = SafeListTyped(ticker, "bid")
+	var bidList, _ = ticker["bid"].([]any)
 	if bidList != nil {
 		bid = this.SafeString(bidList, 0)
 		bidVolume = this.SafeString(bidList, 1)
@@ -995,7 +996,7 @@ func (this *Bittrade) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 			bidVolume = this.SafeString(ticker, "bidSize")
 		}
 	}
-	var askList []any = SafeListTyped(ticker, "ask")
+	var askList, _ = ticker["ask"].([]any)
 	if askList != nil {
 		ask = this.SafeString(askList, 0)
 		askVolume = this.SafeString(askList, 1)
@@ -1112,7 +1113,7 @@ func (this *Bittrade) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	has1Map, _ := response.(map[string]any)
 	_, has1 := has1Map["tick"]
 	if has1 {
-		var tick map[string]any = SafeMapTyped(response, "tick")
+		var tick, _ = r1.Value["tick"].(map[string]any)
 		if tick == nil {
 			panic(BadSymbol(this.Id + " fetchOrderBook() returned empty response: " + this.Json(response)))
 		}
@@ -1526,7 +1527,10 @@ func (this *Bittrade) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	data, _ = response["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var trades []any = SafeListTyped(data[i], "data")
+		var trades []any
+		if tradesDict, ok := data[i].(map[string]any); ok {
+			trades, _ = tradesDict["data"].([]any)
+		}
 		for j := 0; j < len(trades); j++ {
 			var trade map[string]any = TradeToMap(this.ParseTrade(this.SafeDict(trades, j, map[string]any{}), market))
 			result = append(result, trade)
@@ -1784,7 +1788,13 @@ func (this *Bittrade) ParseBalance(response map[string]any) map[string]any {
 		var balance map[string]any = balances[i]
 		var currencyId *string = this.SafeString(balance, "currency")
 		var code *string = this.SafeCurrencyCode(currencyId)
-		var account map[string]any = this.SafeDictMap(result, code, this.Account())
+		var account map[string]any
+		if code != nil {
+			account, _ = result[*code].(map[string]any)
+		}
+		if account == nil {
+			account = this.Account()
+		}
 		if this.SafeString(balance, "type") != nil && *this.SafeString(balance, "type") == "trade" {
 			if ptrValue := this.SafeString(balance, "balance"); ptrValue != nil {
 				account["free"] = *ptrValue
@@ -1836,7 +1846,10 @@ func (this *Bittrade) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 		panic(r1.Err)
 	}
 	var method string = *this.SafeString(this.Options["fetchBalance"], "method", "privateGetAccountAccountsIdBalance")
-	var account map[string]any = SafeMapTyped(this.Accounts, 0)
+	var account map[string]any
+	if 0 < len(this.Accounts) {
+		account, _ = this.Accounts[0].(map[string]any)
+	}
 	var request map[string]any = map[string]any{
 		"id": account["id"],
 	}
@@ -2416,7 +2429,10 @@ func (this *Bittrade) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		panic(r1.Err)
 	}
 	var market map[string]any = this.Market(&symbol)
-	var account map[string]any = SafeMapTyped(this.Accounts, 0)
+	var account map[string]any
+	if 0 < len(this.Accounts) {
+		account, _ = this.Accounts[0].(map[string]any)
+	}
 	var request map[string]any = map[string]any{
 		"account-id": account["id"],
 		"symbol":     market["id"],
@@ -2758,7 +2774,11 @@ func (this *Bittrade) ParseDepositAddress(depositAddress map[string]any, optiona
 	var currencyResolved map[string]any = this.SafeCurrency(currencyId, currency)
 	var code *string = this.SafeCurrencyCode(currencyId, currencyResolved)
 	var networkId *string = this.SafeString(depositAddress, "chain")
-	var networks map[string]any = this.SafeDictMap(currencyResolved, "networks", map[string]any{})
+	var networks map[string]any
+	networks, _ = currencyResolved["networks"].(map[string]any)
+	if networks == nil {
+		networks = map[string]any{}
+	}
 	var networksById map[string]any = this.IndexBy(networks, "id")
 	var networkEntry map[string]any
 	if networkId != nil {

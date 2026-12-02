@@ -1212,7 +1212,11 @@ func (this *Krakenfutures) HandleOrder(client ccxt.ClientInterface, message map[
 					"currency": this.NumberToString(this.SafeString(trade["fee"], "currency")),
 				})
 			}
-			var previousFee map[string]any = this.SafeDictMap(previousOrder, "fee", map[string]any{})
+			var previousFee map[string]any
+			previousFee, _ = previousOrder["fee"].(map[string]any)
+			if previousFee == nil {
+				previousFee = map[string]any{}
+			}
 			if (this.SafeString(previousFee, "cost") != nil) && (this.SafeNumber(trade["fee"], "cost") != nil) {
 				var stringOrderCost *string = this.NumberToString(previousFee["cost"])
 				var stringTradeCost *string = this.NumberToString(this.SafeNumber(trade["fee"], "cost"))

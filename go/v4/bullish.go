@@ -1061,7 +1061,8 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 			}
 		}
 	}
-	var tradingFees, _ = this.Fees["trading"].(map[string]any)
+	var tradingFees map[string]any
+	tradingFees, _ = this.Fees["trading"].(map[string]any)
 	var literal85341 map[string]any = map[string]any{
 		"id":             id,
 		"symbol":         symbol,
@@ -3185,7 +3186,7 @@ func (this *Bullish) ParseTransaction(transaction map[string]any, optionalArgs .
 	var currencyId *string = this.SafeString(transaction, "symbol")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var status *string = this.SafeString(transaction, "status")
-	var sources []any = SafeListTyped(transactionDetails, "sources")
+	var sources, _ = transactionDetails["sources"].([]any)
 	var source map[string]any
 	if 0 < len(sources) {
 		source, _ = sources[0].(map[string]any)

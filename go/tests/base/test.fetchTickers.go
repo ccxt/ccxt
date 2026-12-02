@@ -36,7 +36,7 @@ func testFetchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	results := r1.Value
+	var results []any = r1.Value
 	FetchTickersAmountsTest(exchange, skippedProperties, GetValue(results, 0))
 
 	ch <- ccxt.AsyncResult[any]{Value: results}

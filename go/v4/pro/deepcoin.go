@@ -7,6 +7,8 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 
 import "strings"
 
+import "strconv"
+
 type Deepcoin struct {
 	*ccxt.Deepcoin
 	base *ccxt.Deepcoin
@@ -1783,7 +1785,10 @@ func (this *Deepcoin) HandleSubscriptionStatus(client ccxt.ClientInterface, mess
 	if action != nil && *action == "0" {
 		var subscriptionsById map[string]any = this.IndexBy(client.SubscriptionsSnapshot(), "id")
 		var subId *int64 = this.SafeInteger(data, "L")
-		var subscription map[string]any = ccxt.SafeMapTyped(subscriptionsById, subId) // original watch subscription
+		var subscription map[string]any
+		if subId != nil {
+			subscription, _ = subscriptionsById[strconv.FormatInt(*subId, 10)].(map[string]any)
+		} // original watch subscription
 		var subHash string = *this.SafeString(subscription, "subHash", "")
 		var unsubHash string = "unsubscribe::" + subHash
 		var unsubsciption map[string]any = client.SubscriptionDict(unsubHash)
@@ -1826,7 +1831,10 @@ func (this *Deepcoin) HandleErrorMessage(client ccxt.ClientInterface, message ma
 	var data, _ = first["d"].(map[string]any)
 	var requestId *int64 = this.SafeInteger(data, "L")
 	var subscriptionsById map[string]any = this.IndexBy(client.SubscriptionsSnapshot(), "id")
-	var subscription map[string]any = ccxt.SafeMapTyped(subscriptionsById, requestId)
+	var subscription map[string]any
+	if requestId != nil {
+		subscription, _ = subscriptionsById[strconv.FormatInt(*requestId, 10)].(map[string]any)
+	}
 	var messageHash *string = this.SafeString(subscription, "subHash")
 	var feedback string = this.Id + " " + this.Json(message)
 

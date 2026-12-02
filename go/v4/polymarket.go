@@ -769,17 +769,16 @@ func (this *Polymarket) fetchTickerBody(ch chan AsyncResult[Ticker], symbol stri
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var tickers map[string]Ticker = r1.Value
-	var ticker Ticker
-	var tickerOk bool
+	var tickers map[string]any = StructResultMap(r1.Value, TickerMapToMap)
+	var ticker map[string]any
 	if symbolResolved != nil {
-		ticker, tickerOk = tickers[*symbolResolved]
+		ticker, _ = tickers[*symbolResolved].(map[string]any)
 	}
-	if !tickerOk {
+	if ticker == nil {
 		panic(BadSymbol(this.Id + " fetchTicker() could not find a ticker for " + *symbolResolved))
 	}
 
-	ch <- AsyncResult[Ticker]{Value: ticker}
+	ch <- AsyncResult[Ticker]{Value: TickerFromMap(ticker)}
 	return nil
 }
 
@@ -1355,17 +1354,16 @@ func (this *Polymarket) fetchFundingRateBody(ch chan AsyncResult[FundingRate], s
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var fundingRates map[string]FundingRate = r1.Value
-	var fundingRate FundingRate
-	var fundingRateOk bool
+	var fundingRates map[string]any = StructResultMap(r1.Value, FundingRateMapToMap)
+	var fundingRate map[string]any
 	if symbolResolved != nil {
-		fundingRate, fundingRateOk = fundingRates[*symbolResolved]
+		fundingRate, _ = fundingRates[*symbolResolved].(map[string]any)
 	}
-	if !fundingRateOk {
+	if fundingRate == nil {
 		panic(BadSymbol(this.Id + " fetchFundingRate() could not find the funding rate for " + *symbolResolved))
 	}
 
-	ch <- AsyncResult[FundingRate]{Value: fundingRate}
+	ch <- AsyncResult[FundingRate]{Value: FundingRateFromMap(fundingRate)}
 	return nil
 }
 
@@ -1730,7 +1728,13 @@ func (this *Polymarket) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trad
 		var symbol *string = this.SafeString(this.Symbols, i, "")
 		var market map[string]any = this.Market(symbol)
 		var category *string = this.SafeString(market["info"], "category")
-		var entry map[string]any = this.SafeDictMap(byCategory, category, fallback)
+		var entry map[string]any
+		if category != nil {
+			entry, _ = byCategory[*category].(map[string]any)
+		}
+		if entry == nil {
+			entry = fallback
+		}
 		if symbol != nil {
 			result[*symbol] = map[string]any{
 				"info":       entry,
@@ -1897,7 +1901,8 @@ func (this *Polymarket) createOrderBody(ch chan AsyncResult[Order], symbol strin
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []any = OrdersToList(r1.Value)
+	ordersRecv, _ := OrdersToList(r1.Value), r1.Value != nil
+	var orders []any = ordersRecv
 	var first map[string]any
 	if 0 < len(orders) {
 		first, _ = orders[0].(map[string]any)
@@ -2006,7 +2011,13 @@ func (this *Polymarket) createOrdersBody(ch chan AsyncResult[[]Order], orders []
 		} else {
 			marketInner = nil
 		}
-		var echo map[string]any = this.SafeDictMap(ordersEntries, i, map[string]any{})
+		var echo map[string]any
+		if (i >= 0) && (i < len(ordersEntries)) {
+			echo, _ = ordersEntries[i].(map[string]any)
+		}
+		if echo == nil {
+			echo = map[string]any{}
+		}
 		var status *string = this.SafeString(ack, "status")
 		var merged map[string]any = this.Extend(echo, map[string]any{
 			"oid":  this.SafeInteger(ack, "oid"),
@@ -2054,13 +2065,14 @@ func (this *Polymarket) cancelOrderBody(ch chan AsyncResult[Order], id string, o
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []Order = r.Value
-	var canceled Order
-	if len(orders) > 0 {
-		canceled = orders[0]
+	ordersRecv, _ := OrdersToList(r.Value), r.Value != nil
+	var orders []any = ordersRecv
+	var canceled map[string]any
+	if 0 < len(orders) {
+		canceled, _ = orders[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Order]{Value: canceled}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
 	return nil
 }
 
@@ -2389,7 +2401,11 @@ func (this *Polymarket) editOrderBody(ch chan AsyncResult[Order], id string, sym
 		ch <- AsyncResult[Order]{Value: OrderFromMap(rejected)}
 		return nil
 	}
-	var order map[string]any = this.SafeDictMap(first, "order", map[string]any{})
+	var order map[string]any
+	order, _ = first["order"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
 	return nil
@@ -2685,13 +2701,13 @@ func (this *Polymarket) fetchPositionBody(ch chan AsyncResult[Position], symbol 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []Position = r.Value
-	var position Position
-	if len(positions) > 0 {
-		position = positions[0]
+	var positions []any = PositionsToList(r.Value)
+	var position map[string]any
+	if 0 < len(positions) {
+		position, _ = positions[0].(map[string]any)
 	}
 
-	ch <- AsyncResult[Position]{Value: position}
+	ch <- AsyncResult[Position]{Value: PositionFromMap(position)}
 	return nil
 }
 func (this *Polymarket) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -4150,7 +4166,7 @@ func (this *Polymarket) CalculateRateLimiterCost(api []string, method string, pa
 	}
 	if (path == "trade/orders") || (path == "trade/orders-coid") {
 		var op map[string]any = SafeMapTyped(params, "op")
-		var args []any = SafeListTyped(op, "args")
+		var args, _ = op["args"].([]any)
 		return 1 + this.ParseToInt(float64(len(args))/20)
 	}
 	if path == "info/book" {

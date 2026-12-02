@@ -405,11 +405,11 @@ func (this *Polymarket) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 	}
 	var request map[string]any = this.SendSubscription("sub", channels, messageHashes, messageHashes, map[string]any{}, params, messageHashes)
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var newTicker map[string]any = ccxt.MapTyped(r1.Value)
+	var newTicker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var newTickerSymbol *string = this.SafeString(newTicker, "symbol")
@@ -504,11 +504,11 @@ func (this *Polymarket) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]cc
 	}
 	var request map[string]any = this.SendSubscription("sub", channels, messageHashes, messageHashes, map[string]any{}, params, messageHashes)
 
-	r1 := <-this.WatchMultiple(url, messageHashes, request, messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, request, messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var ticker map[string]any = ccxt.MapTyped(r1.Value)
+	var ticker map[string]any = r1.Value
 	if this.NewUpdates {
 		var result map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -1457,10 +1457,7 @@ func (this *Polymarket) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var balance any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		balance = ccxt.StructBox(r.Value, ccxt.BalancesToMap)
-	}
+	var balance map[string]any = ccxt.StructResultMap(r.Value, ccxt.BalancesToMap)
 	this.Balance = this.Extend(this.Balance, balance)
 	// don't remove the future from the .futures cache
 	if _, ok := client.GetFutures()[messageHash]; ok {
@@ -1606,8 +1603,8 @@ func (this *Polymarket) HandleAck(client ccxt.ClientInterface, message map[strin
 		return
 	}
 	client.SubscriptionDel(key)
-	var messageHashes []any = ccxt.SafeListTyped(pending, "messageHashes")
-	var subMessageHashes []any = ccxt.SafeListTyped(pending, "subMessageHashes")
+	var messageHashes, _ = pending["messageHashes"].([]any)
+	var subMessageHashes, _ = pending["subMessageHashes"].([]any)
 	var action *string = this.SafeString(pending, "method")
 	var errorMessage *string = nil
 	var rows, _ = message["data"].([]any)

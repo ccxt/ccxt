@@ -849,7 +849,11 @@ func (this *Delta) IndexByStringifiedNumericId(input map[string]any) any {
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var item map[string]any = this.SafeDictMap(input, key, map[string]any{})
+		var item map[string]any
+		item, _ = input[key].(map[string]any)
+		if item == nil {
+			item = map[string]any{}
+		}
 		var numericIdString *string = this.SafeString(item, "numericId")
 		if numericIdString == nil {
 			continue
@@ -2084,7 +2088,7 @@ func (this *Delta) ParseBalance(response map[string]any) map[string]any {
 	for i := 0; i < len(balances); i++ {
 		var balance, _ = balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "asset_id")
-		var currency map[string]any = nil
+		var currency map[string]any
 		if currencyId != nil {
 			currency, _ = currenciesByNumericId[*currencyId].(map[string]any)
 		}
@@ -2433,7 +2437,13 @@ func (this *Delta) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	var marketId *string = this.SafeString(order, "product_id")
 	var marketsByNumericId, _ = this.Options["marketsByNumericId"].(map[string]any)
-	var marketValue map[string]any = this.SafeDictMap(marketsByNumericId, marketId, market)
+	var marketValue map[string]any
+	if marketId != nil {
+		marketValue, _ = marketsByNumericId[*marketId].(map[string]any)
+	}
+	if marketValue == nil {
+		marketValue = market
+	}
 	var symbol *string = nil
 	if marketValue == nil {
 		symbol = marketId
@@ -2456,7 +2466,8 @@ func (this *Delta) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	if feeCostString != nil {
 		var feeCurrencyCode *string = nil
 		if marketValue != nil {
-			var marketInfo, _ = marketValue["info"].(map[string]any)
+			var marketInfo map[string]any
+			marketInfo, _ = marketValue["info"].(map[string]any)
 			var settlingAsset, _ = marketInfo["settling_asset"].(map[string]any)
 			var feeCurrencyId *string = this.SafeString(settlingAsset, "symbol")
 			feeCurrencyCode = this.SafeCurrencyCode(feeCurrencyId)

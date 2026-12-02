@@ -1330,13 +1330,17 @@ func (this *Btcmarkets) createOrderBody(ch chan AsyncResult[Order], symbol strin
 		"side":     ternaryStr97420,
 	}
 	var lowercaseType string = strings.ToLower(typeVar)
-	var orderTypes map[string]any = this.SafeDictMap(this.Options, "orderTypes", map[string]any{
-		"limit":       "Limit",
-		"market":      "Market",
-		"stop":        "Stop",
-		"stop limit":  "Stop Limit",
-		"take profit": "Take Profit",
-	})
+	var orderTypes map[string]any
+	orderTypes, _ = this.Options["orderTypes"].(map[string]any)
+	if orderTypes == nil {
+		orderTypes = map[string]any{
+			"limit":       "Limit",
+			"market":      "Market",
+			"stop":        "Stop",
+			"stop limit":  "Stop Limit",
+			"take profit": "Take Profit",
+		}
+	}
 	request["type"] = this.SafeString(orderTypes, lowercaseType, typeVar)
 	var priceIsRequired bool = false
 	var triggerPriceIsRequired bool = false

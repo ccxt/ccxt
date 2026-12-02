@@ -1003,7 +1003,11 @@ func (this *Derive) HandleOrder(client ccxt.ClientInterface, message map[string]
 			if orderId == nil {
 				order = nil
 			} else {
-				order = this.SafeDictMap(orders, orderId)
+				if orderId != nil {
+					order, _ = orders[*orderId].(map[string]any)
+				} else {
+					order = nil
+				}
 			}
 			if order != nil {
 				var fee, _ = order["fee"].(map[string]any)
@@ -1465,7 +1469,7 @@ func (this *Derive) HandlePositionDelta(subaccountIdKey string, entry map[string
 			cache.Append(opposite)
 		}
 	}
-	var position map[string]any = this.SafeDictMap(symbolPositions, side)
+	var position, _ = symbolPositions[side].(map[string]any)
 	if position == nil {
 		// the position is freshly opened by the current fill, so the local clock approximates the open time
 		var timestamp int64 = this.Milliseconds()
@@ -1521,7 +1525,13 @@ func (this *Derive) HandleBalance(client ccxt.ClientInterface, message map[strin
 	if this.Balance == nil {
 		this.Balance = map[string]any{}
 	}
-	var subBalance map[string]any = this.SafeDictMap(this.Balance, subaccountIdKey, map[string]any{})
+	var subBalance map[string]any
+	if subaccountIdKey != nil {
+		subBalance, _ = this.Balance[*subaccountIdKey].(map[string]any)
+	}
+	if subBalance == nil {
+		subBalance = map[string]any{}
+	}
 	var updated bool = false
 	var positionUpdates []any = []any{}
 	for i := 0; i < len(data); i++ {
@@ -1542,7 +1552,10 @@ func (this *Derive) HandleBalance(client ccxt.ClientInterface, message map[strin
 		if code == nil {
 			continue
 		}
-		var account map[string]any = this.SafeDictMap(subBalance, code)
+		var account map[string]any
+		if code != nil {
+			account, _ = subBalance[*code].(map[string]any)
+		}
 		if account == nil {
 			account = this.Account()
 		}

@@ -4654,7 +4654,11 @@ func (this *Mexc) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		//         "code": "0"
 		//     }
 		//
-		var data []any = this.SafeListSlice(swapResponse, "data", []any{})
+		var data []any
+		data, _ = swapResponse["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
 
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market))}
 		return nil
@@ -5216,8 +5220,16 @@ func (this *Mexc) CustomParseBalance(response map[string]any, marketType string)
 	if isMarginType {
 		for i := 0; i < len(wallet); i++ {
 			var entry, _ = wallet[i].(map[string]any)
-			var base map[string]any = this.SafeDictMap(entry, "baseAsset", map[string]any{})
-			var quote map[string]any = this.SafeDictMap(entry, "quoteAsset", map[string]any{})
+			var base map[string]any
+			base, _ = entry["baseAsset"].(map[string]any)
+			if base == nil {
+				base = map[string]any{}
+			}
+			var quote map[string]any
+			quote, _ = entry["quoteAsset"].(map[string]any)
+			if quote == nil {
+				quote = map[string]any{}
+			}
 			var baseCode *string = this.SafeCurrencyCode(this.SafeString(base, "asset"))
 			var quoteCode *string = this.SafeCurrencyCode(this.SafeString(quote, "asset"))
 			if baseCode != nil {
@@ -5307,7 +5319,7 @@ func (this *Mexc) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 		var parsedSymbols *string = nil
 		var symbol *string = this.SafeString(paramsOmitted2, "symbol")
 		if symbol == nil {
-			var symbols []any = SafeListTyped(paramsOmitted2, "symbols")
+			var symbols, _ = paramsOmitted2["symbols"].([]any)
 			if symbols != nil {
 				var symbolIds []string = this.MarketIds(symbols)
 				parsedSymbolsStr := strings.Join(symbolIds, ",")
@@ -6392,7 +6404,7 @@ func (this *Mexc) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map[str
 			_, networkUnifiedInNetworks = networks[*networkUnified]
 		}
 		if (networkUnified != nil) && (networkUnifiedInNetworks) {
-			var network map[string]any = nil
+			var network map[string]any
 			if networkUnified != nil {
 				network, _ = networks[*networkUnified].(map[string]any)
 			}
@@ -6474,7 +6486,7 @@ func (this *Mexc) createDepositAddressBody(ch chan AsyncResult[DepositAddress], 
 		_, networkUnifiedInNetworks = networks[*networkUnified]
 	}
 	if (networkUnified != nil) && (networkUnifiedInNetworks) {
-		var network map[string]any = nil
+		var network map[string]any
 		if networkUnified != nil {
 			network, _ = networks[*networkUnified].(map[string]any)
 		}
@@ -6530,7 +6542,7 @@ func (this *Mexc) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], c
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var addressStructures map[string]any = StructResultMap(r.Value, DepositAddressMapToMap)
+	var addressStructures map[string]DepositAddress = r.Value
 	var key *string = nil
 	if network != nil {
 		key = this.NetworkIdToCode(network, code)
@@ -6550,7 +6562,11 @@ func (this *Mexc) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], c
 			key = this.SafeString(keys, 0)
 		}
 	}
-	if (key == nil) || (this.SafeDictMap(addressStructures, key) == nil) {
+	var addressStructuresOk bool
+	if key != nil {
+		_, addressStructuresOk = addressStructures[*key]
+	}
+	if (key == nil) || !addressStructuresOk {
 		if network != nil {
 			messageText := this.Id + " fetchDepositAddress() cannot find a deposit address for " + code + ", and network" + *network + "consider creating one using .createDepositAddress() method or in MEXC website"
 			panic(InvalidAddress(messageText))
@@ -6558,7 +6574,11 @@ func (this *Mexc) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], c
 		panic(InvalidAddress(nil))
 	}
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(addressStructures, key))}
+	var addressStructuresRow DepositAddress
+	if key != nil {
+		addressStructuresRow = addressStructures[*key]
+	}
+	ch <- AsyncResult[DepositAddress]{Value: addressStructuresRow}
 	return nil
 }
 

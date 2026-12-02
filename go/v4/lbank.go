@@ -1757,7 +1757,7 @@ func (this *Lbank) ParseBalance(response map[string]any) map[string]any {
 		return this.SafeBalance(result).(map[string]any)
 	}
 	// from spotPrivatePostSupplementUserInfoAccount
-	var balances []any = SafeListTyped(data, "balances")
+	var balances, _ = data["balances"].([]any)
 	if balances != nil {
 		for i := 0; i < len(balances); i++ {
 			var item, _ = balances[i].(map[string]any)

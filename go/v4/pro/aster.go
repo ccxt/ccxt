@@ -2273,7 +2273,7 @@ func (this *Aster) HandleBalance(client ccxt.ClientInterface, message map[string
 	if messageValue == nil {
 		messageValue = message
 	}
-	var B []any = ccxt.SafeListTyped(messageValue, "B")
+	var B, _ = messageValue["B"].([]any)
 	var wallet string = *this.SafeString(this.Options, "wallet", "wb")
 	for i := 0; i < len(B); i++ {
 		var entry any = B[i]
@@ -2761,8 +2761,8 @@ func (this *Aster) HandleMyTrade(client ccxt.ClientInterface, message map[string
 				}
 				if order != nil {
 					// accumulate order fees
-					var fees []any = ccxt.SafeListTyped(order, "fees")
-					var fee map[string]any = this.SafeDictMap(order, "fee")
+					var fees, _ = order["fees"].([]any)
+					var fee, _ = order["fee"].(map[string]any)
 					var tradeFeeCurrency *string = this.SafeString(tradeFee, "currency")
 					var tradeFeeCost *float64 = this.SafeNumber(tradeFee, "cost")
 					if !this.IsEmpty(fees) {
@@ -2828,7 +2828,11 @@ func (this *Aster) HandleMyTrade(client ccxt.ClientInterface, message map[string
 						}
 					}
 					// save this trade in the order
-					var orderTrades []any = this.SafeListSlice(order, "trades", []any{})
+					var orderTrades []any
+					orderTrades, _ = order["trades"].([]any)
+					if orderTrades == nil {
+						orderTrades = []any{}
+					}
 					orderTrades = append(orderTrades, trade)
 					if order != nil {
 						order["trades"] = orderTrades

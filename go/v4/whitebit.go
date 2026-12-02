@@ -1033,11 +1033,11 @@ func (this *Whitebit) ParseCurrency(rawCurrency any) map[string]any {
 	for j := 0; j < len(allNetworks); j++ {
 		var networkId *string = this.SafeString(allNetworks, j, "")
 		var networkCode *string = this.NetworkIdToCode(networkId, code)
-		var networkDepositLimits map[string]any = nil
+		var networkDepositLimits map[string]any
 		if networkId != nil {
 			networkDepositLimits, _ = depositLimits[*networkId].(map[string]any)
 		}
-		var networkWithdrawLimits map[string]any = nil
+		var networkWithdrawLimits map[string]any
 		if networkId != nil {
 			networkWithdrawLimits, _ = withdrawLimits[*networkId].(map[string]any)
 		}
@@ -1346,8 +1346,18 @@ func (this *Whitebit) ParseDepositWithdrawFees(response any, optionalArgs ...any
 			if depositWithdrawFee == nil {
 				depositWithdrawFees[*code] = this.DepositWithdrawFee(map[string]any{})
 			}
-			var feeEntry map[string]any = this.SafeDictMap(depositWithdrawFees, code, map[string]any{})
-			var feeEntryInfo map[string]any = this.SafeDictMap(feeEntry, "info", map[string]any{})
+			var feeEntry map[string]any
+			if code != nil {
+				feeEntry, _ = depositWithdrawFees[*code].(map[string]any)
+			}
+			if feeEntry == nil {
+				feeEntry = map[string]any{}
+			}
+			var feeEntryInfo map[string]any
+			feeEntryInfo, _ = feeEntry["info"].(map[string]any)
+			if feeEntryInfo == nil {
+				feeEntryInfo = map[string]any{}
+			}
 			feeEntryInfo[entry] = feeInfo
 			feeEntry["info"] = feeEntryInfo
 			var networkId *string = this.SafeString(splitEntry, 1)
@@ -1379,7 +1389,11 @@ func (this *Whitebit) ParseDepositWithdrawFees(response any, optionalArgs ...any
 				}
 				var networkCode *string = this.NetworkIdToCode(networkIdPart, code)
 				if networkCode != nil {
-					var feeEntryNetworks map[string]any = this.SafeDictMap(feeEntry, "networks", map[string]any{})
+					var feeEntryNetworks map[string]any
+					feeEntryNetworks, _ = feeEntry["networks"].(map[string]any)
+					if feeEntryNetworks == nil {
+						feeEntryNetworks = map[string]any{}
+					}
 					feeEntryNetworks[*networkCode] = map[string]any{
 						"withdraw": withdrawResult,
 						"deposit":  depositResult,
@@ -1462,7 +1476,13 @@ func (this *Whitebit) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
 		var market map[string]any = this.Market(&symbol)
-		var fee map[string]any = this.SafeDictMap(response, market["baseId"], map[string]any{})
+		var fee map[string]any
+		if keyStr, ok := market["baseId"].(string); ok {
+			fee, _ = response[keyStr].(map[string]any)
+		}
+		if fee == nil {
+			fee = map[string]any{}
+		}
 		var makerFee *string = this.SafeString(fee, "maker_fee")
 		var takerFee *string = this.SafeString(fee, "taker_fee")
 		makerFee = Precise.StringDiv(makerFee, "100")
@@ -1763,8 +1783,10 @@ func (this *Whitebit) fetchFundingLimitsBody(ch chan AsyncResult[map[string]any]
 		}
 		// Add fee information if available
 		if feeData != nil {
-			var depositFee, _ = feeData["deposit"].(map[string]any)
-			var withdrawFee, _ = feeData["withdraw"].(map[string]any)
+			var depositFee map[string]any
+			depositFee, _ = feeData["deposit"].(map[string]any)
+			var withdrawFee map[string]any
+			withdrawFee, _ = feeData["withdraw"].(map[string]any)
 			if depositFee != nil {
 				var depositFeeData map[string]any = map[string]any{
 					"fixed": this.SafeNumber(depositFee, "fixed"),
@@ -2118,7 +2140,7 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 				if r1.Err != nil {
 					panic(r1.Err)
 				}
-				response := r1.Raw
+				var response map[string]any = r1.Value
 				// Search for order in executed orders response (object format)
 				var executedById map[string]any = this.Extend(map[string]any{}, response)
 				var marketIds []string = nil
@@ -2131,7 +2153,7 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 				for i := 0; i < len(marketIds); i++ {
 					var marketId string = marketIds[i]
 					var marketNew map[string]any = this.SafeMarket(marketId, nil, "_")
-					var marketOrders []any = SafeListTyped(response, marketId)
+					var marketOrders, _ = response[marketId].([]any)
 					for j := 0; j < len(marketOrders); j++ {
 						var order any = marketOrders[j]
 						var orderId *string = this.SafeString(order, "id", "")
@@ -2550,7 +2572,13 @@ func (this *Whitebit) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 		for i := 0; i < len(keys); i++ {
 			var marketId string = keys[i]
 			var marketNew map[string]any = this.SafeMarket(marketId, nil, "_")
-			var rawTrades []any = this.SafeListSlice(response, marketId, []any{})
+			var rawTrades []any
+			if rawTradesMap, ok := response.(map[string]any); ok {
+				rawTrades, _ = rawTradesMap[marketId].([]any)
+			}
+			if rawTrades == nil {
+				rawTrades = []any{}
+			}
 			var parsed []any = this.ParseTrades(rawTrades, marketNew, since, limit)
 			results = this.ArrayConcat(results, parsed)
 		}
@@ -3732,7 +3760,7 @@ func (this *Whitebit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], option
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
 		var marketNew map[string]any = this.SafeMarket(marketId, nil, "_")
-		var orders []any = SafeListTyped(response, marketId)
+		var orders, _ = response[marketId].([]any)
 		for j := 0; j < len(orders); j++ {
 			ordersDict259347, _ := orders[j].(map[string]any)
 			if ordersDict259347 == nil {
@@ -6192,7 +6220,10 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 				var errorsLength int = len(errorKeys)
 				if errorsLength > 0 {
 					var errorKey *string = this.SafeString(errorKeys, 0, "")
-					var errorMessageArray []any = SafeListTyped(errorObject, errorKey)
+					var errorMessageArray []any
+					if errorKey != nil {
+						errorMessageArray, _ = errorObject[*errorKey].([]any)
+					}
 					errorInfo = this.SafeString(errorMessageArray, 0, body)
 				}
 			}
@@ -6215,7 +6246,10 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 			var errorInfo *string = nil
 			if errKeysLength > 0 {
 				var errorKey *string = this.SafeString(errKeys, 0, "")
-				var errorMessageArray []any = SafeListTyped(errMsg, errorKey)
+				var errorMessageArray []any
+				if errorKey != nil {
+					errorMessageArray, _ = errMsg[*errorKey].([]any)
+				}
 				errorInfo = this.SafeString(errorMessageArray, 0, body)
 			}
 			var feedback string = this.Id + " " + body

@@ -1185,8 +1185,20 @@ func (this *Weex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	var spotResponsecontractResponseVariable []any = r1.Value
 	spotResponse := spotResponsecontractResponseVariable[0]
 	contractResponse := spotResponsecontractResponseVariable[1]
-	var spotArray []any = this.SafeListSlice(spotResponse, "symbols", []any{})
-	var contractArray []any = this.SafeListSlice(contractResponse, "symbols", []any{})
+	var spotArray []any
+	if spotArrayMap, ok := spotResponse.(map[string]any); ok {
+		spotArray, _ = spotArrayMap["symbols"].([]any)
+	}
+	if spotArray == nil {
+		spotArray = []any{}
+	}
+	var contractArray []any
+	if contractArrayMap, ok := contractResponse.(map[string]any); ok {
+		contractArray, _ = contractArrayMap["symbols"].([]any)
+	}
+	if contractArray == nil {
+		contractArray = []any{}
+	}
 	var result []any = this.ArrayConcat(spotArray, contractArray)
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(result))}
@@ -1289,7 +1301,8 @@ func (this *Weex) ParseMarket(market any) map[string]any {
 	if isSpot {
 		feesKey = "spot"
 	}
-	var fees, _ = this.Fees[feesKey].(map[string]any)
+	var fees map[string]any
+	fees, _ = this.Fees[feesKey].(map[string]any)
 	if id == nil {
 		panic(ExchangeError(this.Id + " method() missing id"))
 	}
@@ -1741,7 +1754,7 @@ func (this *Weex) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string,
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "symbol": "ETHUSDT",
@@ -2746,7 +2759,12 @@ func (this *Weex) ParseBalanceList(response any) map[string]any {
 		"info": response,
 	}
 	var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var balances []any = this.SafeListSlice(response, "balances", response)
+	var balances []any
+	if balancesMap, ok := response.(map[string]any); ok {
+		balances, _ = balancesMap["balances"].([]any)
+	} else {
+		balances, _ = response.([]any)
+	}
 	for i := 0; i < len(balances); i++ {
 		var entry, _ = balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(entry, "asset")

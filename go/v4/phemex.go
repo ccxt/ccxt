@@ -1315,7 +1315,7 @@ func (this *Phemex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	var v2Productsv1ProductsVariable []map[string]any = r.Value
 	var v2Products map[string]any = v2Productsv1ProductsVariable[0]
 	var v1Products map[string]any = v2Productsv1ProductsVariable[1]
-	var v1ProductsData []any = SafeListTyped(v1Products, "data")
+	var v1ProductsData, _ = v1Products["data"].([]any)
 	//
 	//     {
 	//         "code":0,
@@ -1532,7 +1532,7 @@ func (this *Phemex) CustomParseBidAsk(bidask any, optionalArgs ...any) []any {
 	}
 	return []any{this.ParseNumber(this.FromEp(this.SafeString(bidask, priceKey), market)), this.ParseNumber(amount)}
 }
-func (this *Phemex) CustomParseOrderBook(orderbook any, symbol *string, optionalArgs ...any) map[string]any {
+func (this *Phemex) CustomParseOrderBook(orderbook map[string]any, symbol *string, optionalArgs ...any) map[string]any {
 	var timestamp *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
 	_ = timestamp
 	var bidsKey string = GetArgString(optionalArgs, 1, "bids")
@@ -1555,7 +1555,7 @@ func (this *Phemex) CustomParseOrderBook(orderbook any, symbol *string, optional
 	for i := 0; i < len(sides); i++ {
 		var side string = sides[i]
 		var orders []any = []any{}
-		var bidasks []any = SafeListTyped(orderbook, side)
+		var bidasks, _ = orderbook[side].([]any)
 		for k := 0; k < len(bidasks); k++ {
 			orders = append(orders, this.CustomParseBidAsk(bidasks[k], priceKey, amountKey, market))
 		}
@@ -1651,7 +1651,14 @@ func (this *Phemex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var book map[string]any = SafeDict2Typed(result, "book", "orderbook_p", map[string]any{})
+	var book map[string]any
+	book, _ = result["book"].(map[string]any)
+	if book == nil {
+		book, _ = result["orderbook_p"].(map[string]any)
+	}
+	if book == nil {
+		book = map[string]any{}
+	}
 	var timestamp *int64 = this.SafeIntegerProduct(result, "timestamp", 0.000001)
 	var orderbook map[string]any = this.CustomParseOrderBook(book, &symbol, timestamp, "bids", "asks", 0, 1, market)
 	var nonce *int64 = this.SafeInteger(result, "sequence")
@@ -4564,7 +4571,13 @@ func (this *Phemex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 			data = []any{}
 		}
 	} else {
-		data = this.SafeListSlice(this.SafeDict(response, "data", map[string]any{}), "rows", []any{})
+		data = nil
+		if dataParent, ok := response["data"].(map[string]any); ok {
+			data, _ = dataParent["rows"].([]any)
+		}
+		if data == nil {
+			data = []any{}
+		}
 	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limitResolved))}
@@ -5599,7 +5612,11 @@ func (this *Phemex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 	//         }
 	//     }
 	//
-	var result map[string]any = this.SafeDictMap(response, "result", map[string]any{})
+	var result map[string]any
+	result, _ = response["result"].(map[string]any)
+	if result == nil {
+		result = map[string]any{}
+	}
 
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(result, market)}
 	return nil
@@ -6041,7 +6058,10 @@ func (this *Phemex) ParseMarketLeverageTiers(info any, optionalArgs ...any) []an
 	_ = market
 	var marketId *string = this.SafeString(info, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
-	var riskLimits []any = SafeListTyped(marketResolved["info"], "riskLimits")
+	var riskLimits []any
+	if riskLimitsDict, ok := marketResolved["info"].(map[string]any); ok {
+		riskLimits, _ = riskLimitsDict["riskLimits"].([]any)
+	}
 	var tiers []any = []any{}
 	var minNotional any = 0
 	for i := 0; i < len(riskLimits); i++ {

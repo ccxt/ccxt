@@ -588,7 +588,13 @@ func (this *Bigone) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	//     ],
 	// }
 	//
-	var currenciesData []any = this.SafeListSlice(data, "data", []any{})
+	var currenciesData []any
+	if currenciesDataMap, ok := data.(map[string]any); ok {
+		currenciesData, _ = currenciesDataMap["data"].([]any)
+	}
+	if currenciesData == nil {
+		currenciesData = []any{}
+	}
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(currenciesData)}
 	return nil
@@ -2655,8 +2661,11 @@ func (this *Bigone) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 		panic(ExchangeError(this.Id + " fetchDepositAddress() returned empty address response"))
 	}
 	var chainsIndexedById map[string]any = this.IndexBy(data, "chain")
-	var selectedNetworkId any = this.SelectNetworkKeyFromNetworks(code, networkCode, chainsIndexedById, false)
-	var addressObject map[string]any = SafeMapTyped(chainsIndexedById, selectedNetworkId)
+	var selectedNetworkId *string = this.SelectNetworkKeyFromNetworks(code, networkCode, chainsIndexedById, false)
+	var addressObject map[string]any
+	if selectedNetworkId != nil {
+		addressObject, _ = chainsIndexedById[*selectedNetworkId].(map[string]any)
+	}
 	var address *string = this.SafeString(addressObject, "value")
 	var tag *string = this.SafeString(addressObject, "memo")
 	this.CheckAddress(address)

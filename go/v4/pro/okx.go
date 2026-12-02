@@ -1612,7 +1612,7 @@ func (this *Okx) ParseWsLiquidation(liquidation map[string]any, optionalArgs ...
 	//
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var details []any = ccxt.SafeListTyped(liquidation, "details")
+	var details, _ = liquidation["details"].([]any)
 	var liquidationDetails map[string]any
 	if 0 < len(details) {
 		liquidationDetails, _ = details[0].(map[string]any)

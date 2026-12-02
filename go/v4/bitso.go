@@ -512,7 +512,7 @@ func (this *Bitso) ParseLedgerEntry(item map[string]any, optionalArgs ...any) Le
 	_ = currency
 	var operation *string = this.SafeString(item, "operation")
 	var typeVar *string = this.ParseLedgerEntryType(operation)
-	var balanceUpdates []any = SafeListTyped(item, "balance_updates")
+	var balanceUpdates, _ = item["balance_updates"].([]any)
 	var firstBalance map[string]any
 	if 0 < len(balanceUpdates) {
 		firstBalance, _ = balanceUpdates[0].(map[string]any)
@@ -640,7 +640,7 @@ func (this *Bitso) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 		var makerString *string = this.SafeString(flatRate, "maker")
 		var taker *float64 = this.ParseNumber(Precise.StringDiv(takerString, "100"))
 		var maker *float64 = this.ParseNumber(Precise.StringDiv(makerString, "100"))
-		var feeTiers []any = SafeListTyped(fees, "structure")
+		var feeTiers, _ = fees["structure"].([]any)
 		var fee map[string]any = map[string]any{
 			"taker":      taker,
 			"maker":      maker,
@@ -666,7 +666,7 @@ func (this *Bitso) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 			"maker": makerFees,
 		}
 		fee["tiers"] = tiers
-		var baseCurrency map[string]any = nil
+		var baseCurrency map[string]any
 		if base != nil {
 			baseCurrency, _ = currencies[*base].(map[string]any)
 		}

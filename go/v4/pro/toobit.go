@@ -414,7 +414,10 @@ func (this *Toobit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 	}
 	var url string = *this.SafeString(this.UrlsApi["ws"], "common", "") + "/quote/ws/v1"
 	var messageHashes []any = []any{}
-	var timeframes map[string]any = ccxt.SafeMapTyped(this.Options["ws"], "timeframes")
+	var timeframes map[string]any
+	if m1, ok1 := this.Options["ws"].(map[string]any); ok1 {
+		timeframes, _ = m1["timeframes"].(map[string]any)
+	}
 	var marketIds []string = []string{}
 	var selectedTimeframe string = ""
 	for i := 0; i < len(symbolsAndTimeframes); i++ {
@@ -889,7 +892,7 @@ func (this *Toobit) HandleOrderBookPartialSnapshot(client ccxt.ClientInterface, 
 	this.SetOrderBookSnapshot(client, message, "depth")
 }
 func (this *Toobit) SetOrderBookSnapshot(client ccxt.ClientInterface, message map[string]any, channel string) {
-	var data []any = ccxt.SafeListTyped(message, "data")
+	var data, _ = message["data"].([]any)
 	var length int = len(data)
 	if length == 0 {
 		return

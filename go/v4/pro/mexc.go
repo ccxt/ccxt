@@ -883,8 +883,19 @@ func (this *Mexc) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 		timeframe = this.FindTimeframe(timeframeId, this.SafeDict(this.Options, "timeframes"))
 		parsed = ccxt.OHLCVToList(this.ParseWsOHLCV(data, market))
 	} else {
-		var d map[string]any = ccxt.SafeDict2Typed(message, "d", "data", map[string]any{})
-		var rawOhlcv map[string]any = this.SafeDictMap(d, "k", d)
+		var d map[string]any
+		d, _ = message["d"].(map[string]any)
+		if d == nil {
+			d, _ = message["data"].(map[string]any)
+		}
+		if d == nil {
+			d = map[string]any{}
+		}
+		var rawOhlcv map[string]any
+		rawOhlcv, _ = d["k"].(map[string]any)
+		if rawOhlcv == nil {
+			rawOhlcv = d
+		}
 		var timeframeId *string = this.SafeString2(rawOhlcv, "i", "interval")
 		var timeframes map[string]any
 		timeframes, _ = this.Options["timeframes"].(map[string]any)
@@ -1233,8 +1244,20 @@ func (this *Mexc) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) 
 		return
 	}
 	orderbook.SetNonce(deltaNonce)
-	var asks []any = this.SafeListSlice(delta, "asks", []any{})
-	var bids []any = this.SafeListSlice(delta, "bids", []any{})
+	var asks []any
+	if asksMap3, ok := delta.(map[string]any); ok {
+		asks, _ = asksMap3["asks"].([]any)
+	}
+	if asks == nil {
+		asks = []any{}
+	}
+	var bids []any
+	if bidsMap3, ok := delta.(map[string]any); ok {
+		bids, _ = bidsMap3["bids"].([]any)
+	}
+	if bids == nil {
+		bids = []any{}
+	}
 	var asksOrderSide ccxt.IOrderBookSide = orderbook.GetAsks()
 	var bidsOrderSide ccxt.IOrderBookSide = orderbook.GetBids()
 	this.HandleBooksideDelta(asksOrderSide, asks)

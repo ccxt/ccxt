@@ -617,7 +617,14 @@ func (this *Coinspot) ParseBalance(response map[string]any) map[string]any {
 			}
 		}
 	} else {
-		var balancesDict map[string]any = SafeDict2Typed(response, "balance", "balances")
+		var balancesDict map[string]any
+		balancesDict, _ = response["balance"].(map[string]any)
+		if balancesDict == nil {
+			balancesDict, _ = response["balances"].(map[string]any)
+		}
+		if balancesDict == nil {
+			balancesDict = map[string]any{}
+		}
 		var currencyIdsMap []string = nil
 		if balancesDict != nil {
 			currencyIdsMap = make([]string, 0, len(balancesDict))

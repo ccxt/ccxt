@@ -743,7 +743,8 @@ func (this *Upbit) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var tradingFeesByQuoteCurrency, _ = this.Options["tradingFeesByQuoteCurrency"].(map[string]any)
-	var tradingFees, _ = this.Fees["trading"].(map[string]any)
+	var tradingFees map[string]any
+	tradingFees, _ = this.Fees["trading"].(map[string]any)
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,
 		"symbol":         *base + "/" + *quote,
@@ -2551,7 +2552,10 @@ func (this *Upbit) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var numTrades int = len(trades)
 	if numTrades > 0 {
 		// the timestamp in fetchOrder trades is missing
-		var lastTrade map[string]any = SafeMapTyped(trades, numTrades-1)
+		var lastTrade map[string]any
+		if idx := numTrades - 1; idx >= 0 && idx < len(trades) {
+			lastTrade, _ = trades[idx].(map[string]any)
+		}
 		lastTradeTimestamp = this.SafeInteger(lastTrade, "timestamp")
 		var getFeesFromTrades bool = false
 		if feeCost == nil {

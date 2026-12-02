@@ -676,7 +676,7 @@ func (this *Bingx) HandleTrades(client ccxt.ClientInterface, message map[string]
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "trade::" + symbol
 	var trades []any = nil
-	if this.SafeDictMap(message, "data") == nil {
+	if messageDict, _ := message["data"].(map[string]any); messageDict == nil {
 		trades = this.ParseTrades(dataList, market)
 	} else {
 		trades = []any{ccxt.TradeToMap(this.ParseTrade(this.SafeDict(message, "data", map[string]any{}), market))}
@@ -1153,7 +1153,10 @@ func (this *Bingx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 	if url == nil {
 		panic(ccxt.BadRequest(this.Id + " watchOHLCV is not supported for " + *marketType + " markets."))
 	}
-	var options map[string]any = ccxt.SafeMapTyped(this.Options, marketType)
+	var options map[string]any
+	if marketType != nil {
+		options, _ = this.Options[*marketType].(map[string]any)
+	}
 	var timeframes, _ = options["timeframes"].(map[string]any)
 	var rawTimeframe *string = this.SafeString(timeframes, timeframe, timeframe)
 	var messageHash string = this.GetMessageHash("ohlcv", this.SafeString(market, "symbol"), timeframe)
@@ -2220,7 +2223,14 @@ func (this *Bingx) HandleOrder(client ccxt.ClientInterface, message map[string]a
 	//
 	_, has1 := message["dataType"]
 	var isSpot bool = has1
-	var data map[string]any = ccxt.SafeDict2Typed(message, "data", "o", map[string]any{})
+	var data map[string]any
+	data, _ = message["data"].(map[string]any)
+	if data == nil {
+		data, _ = message["o"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 	if this.Orders == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "ordersLimit", 1000)
 		this.Orders = ccxt.NewArrayCacheBySymbolById(limit)
@@ -2324,7 +2334,14 @@ func (this *Bingx) HandleMyTrades(client ccxt.ClientInterface, message map[strin
 	//
 	_, has1 := message["dataType"]
 	var isSpot bool = has1
-	var result map[string]any = ccxt.SafeDict2Typed(message, "data", "o", map[string]any{})
+	var result map[string]any
+	result, _ = message["data"].(map[string]any)
+	if result == nil {
+		result, _ = message["o"].(map[string]any)
+	}
+	if result == nil {
+		result = map[string]any{}
+	}
 	var cachedTrades ccxt.WsArrayCache = this.MyTrades
 	if cachedTrades == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
@@ -2528,8 +2545,8 @@ func (this *Bingx) HandleSubscriptionStatus(client ccxt.ClientInterface, message
 	return message
 }
 func (this *Bingx) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
-	var messageHashes []any = ccxt.SafeListTyped(subscription, "messageHashes")
-	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+	var messageHashes, _ = subscription["messageHashes"].([]any)
+	var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 	for i := 0; i < len(messageHashes); i++ {
 		var unsubHash *string = this.SafeString(messageHashes, i, "")
 		var subHash *string = this.SafeString(subMessageHashes, i, "")

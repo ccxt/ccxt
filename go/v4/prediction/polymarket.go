@@ -755,7 +755,10 @@ func (this *Polymarket) fetchRawEventsBySearchBody(ch chan ccxt.AsyncResult[[]ma
 			allEvents = append(allEvents, firstEvents[fi])
 		}
 		for ri := 0; ri < len(restResponses); ri++ {
-			var pageEvents []any = ccxt.SafeListTyped(restResponses[ri], "events")
+			var pageEvents []any
+			if pageEventsDict, ok := restResponses[ri].(map[string]any); ok {
+				pageEvents, _ = pageEventsDict["events"].([]any)
+			}
 			for ei := 0; ei < len(pageEvents); ei++ {
 				allEvents = append(allEvents, pageEvents[ei])
 			}
@@ -856,7 +859,7 @@ func (this *Polymarket) fetchRawEventsListBody(ch chan ccxt.AsyncResult[[]map[st
 	// push requested tags server-side (gamma accepts one tag_slug per request) so a tags-only
 	// fetchEvents returns the tagged events rather than filtering the top-volume listing down
 	// to nothing; multiple tags run one listing per tag, unioned and deduped by event id
-	var requestedTags []any = ccxt.SafeListTyped(params, "tags")
+	var requestedTags, _ = params["tags"].([]any)
 	var requestedTagsLength int = len(requestedTags)
 	if requestedTagsLength > 1 {
 		var seen map[string]any = map[string]any{}
@@ -923,7 +926,7 @@ func (this *Polymarket) fetchRawEventsListBody(ch chan ccxt.AsyncResult[[]map[st
 		for p := 1; maxPages > float64(p); p++ {
 			offsets = append(offsets, (int64(p) * *pageSize))
 		}
-		var restPromises []<-chan ccxt.EndpointResult[[]any]
+		var restPromises []any = []any{}
 		for oi := 0; oi < len(offsets); oi++ {
 			var pageRequest map[string]any = map[string]any{
 				"offset": offsets[oi],
@@ -932,13 +935,13 @@ func (this *Polymarket) fetchRawEventsListBody(ch chan ccxt.AsyncResult[[]map[st
 			restPromises = append(restPromises, this.GammaPublicGetEvents(pageRequest))
 		}
 
-		r1 := <-ccxt.PromiseAllTyped[[]any, ccxt.EndpointResult[[]any]](restPromises...)
+		r1 := <-ccxt.PromiseAll(restPromises)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var restPages [][]any = r1.Value
+		var restPages []any = r1.Value
 		for ri := 0; ri < len(restPages); ri++ {
-			var page []any = restPages[ri]
+			var page, _ = restPages[ri].([]any)
 			var pageLength int = len(page)
 			for pi := 0; pi < pageLength; pi++ {
 				allRawEvents = append(allRawEvents, page[pi])
@@ -1274,7 +1277,8 @@ func (this *Polymarket) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 			this.PopulateOutcomes()
 			if this.SafeDict(this.Outcomes_by_id, outcomeSymbol) != nil {
 
-				ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(this.SafeDictMap(this.Outcomes_by_id, outcomeSymbol))}
+				outcomes_by_idDict, _ := this.Outcomes_by_id[outcomeSymbol].(map[string]any)
+				ch <- ccxt.AsyncResult[ccxt.PredictionOutcome]{Value: ccxt.PredictionOutcomeFromMap(outcomes_by_idDict)}
 				return nil
 			}
 		}
@@ -1619,8 +1623,8 @@ func (this *Polymarket) ParsePredictionTicker(ticker map[string]any, optionalArg
 	var midpointData, _ = ticker["midpoint"].(map[string]any)
 	var bookData, _ = ticker["book"].(map[string]any)
 	var mid *float64 = this.SafeNumber(midpointData, "mid")
-	var bids []any = ccxt.SafeListTyped(bookData, "bids")
-	var asks []any = ccxt.SafeListTyped(bookData, "asks")
+	var bids, _ = bookData["bids"].([]any)
+	var asks, _ = bookData["asks"].([]any)
 	var bidsLength int = len(bids)
 	var asksLength int = len(asks)
 	// the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
@@ -2333,7 +2337,7 @@ func (this *Polymarket) fetchOrderTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 		var trade any = trades[i]
 		var info map[string]any = ccxt.SafeMapTyped(trade, "info")
 		var belongs bool = (this.SafeString(trade, "order") != nil && *this.SafeString(trade, "order") == id) || (this.SafeString(info, "taker_order_id") != nil && *this.SafeString(info, "taker_order_id") == id)
-		var makerOrders []any = ccxt.SafeListTyped(info, "maker_orders")
+		var makerOrders, _ = info["maker_orders"].([]any)
 		for j := 0; j < len(makerOrders); j++ {
 			var makerOrder, _ = makerOrders[j].(map[string]any)
 			if this.SafeString(makerOrder, "order_id") != nil && *this.SafeString(makerOrder, "order_id") == id {
@@ -2559,8 +2563,9 @@ func (this *Polymarket) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	}
 	var result []any = []any{}
 	for i := 0; i < len(parsed); i++ {
-		var position any = parsed[i]
-		var info map[string]any = ccxt.SafeMapTyped(position, "info")
+		var position map[string]any
+		position, _ = parsed[i].(map[string]any)
+		var info, _ = position["info"].(map[string]any)
 		var assetId *string = this.SafeString(info, "asset")
 		if assetId != nil {
 			if _, ok := wantedIds[*assetId]; ok {
@@ -3256,7 +3261,13 @@ func (this *Polymarket) PolymarketOrderRawAmounts(side string, size *float64, pr
 			"amount": 6,
 		},
 	}
-	var cfg map[string]any = this.SafeDictMap(configs, tickSize, this.SafeDict(configs, "0.01"))
+	var cfg map[string]any
+	if tickSize != nil {
+		cfg, _ = configs[*tickSize].(map[string]any)
+	}
+	if cfg == nil {
+		cfg, _ = configs["0.01"].(map[string]any)
+	}
 	var priceDecimals *int64 = this.SafeInteger(cfg, "price")
 	var sizeDecimals *int64 = this.SafeInteger(cfg, "size")
 	var amountDecimals *int64 = this.SafeInteger(cfg, "amount")
@@ -3864,7 +3875,7 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 	// — filterEventsByTags reads event['tags'], not event.info.tags — can actually match.
 	// prefer the human-readable label ("Fed Rates") over the slug — matching is
 	// normalized (normalizeTagKey), so the display form is free to be the friendly one
-	var rawTags []any = ccxt.SafeListTyped(rawEvent, "tags")
+	var rawTags, _ = rawEvent["tags"].([]any)
 	var rawTagsLength int = len(rawTags)
 	var parsedTags []any = []any{}
 	for ti := 0; ti < rawTagsLength; ti++ {

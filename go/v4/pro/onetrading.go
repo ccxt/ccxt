@@ -927,7 +927,10 @@ func (this *Onetrading) HandleOrders(client ccxt.ClientInterface, message map[st
 		var symbol string = *this.SafeString(order, "symbol", "")
 		orders.Append(order)
 		client.Resolve(this.Orders, "orders:"+symbol)
-		var rawTrades []any = ccxt.SafeListTyped(rawOrders[i], "trades")
+		var rawTrades []any
+		if rawTradesDict, ok := rawOrders[i].(map[string]any); ok {
+			rawTrades, _ = rawTradesDict["trades"].([]any)
+		}
 		for ii := 0; ii < len(rawTrades); ii++ {
 			var trade map[string]any = ccxt.TradeToMap(this.ParseTrade(this.SafeDict(rawTrades, ii, map[string]any{})))
 			symbol = *this.SafeString(trade, "symbol", symbol)
@@ -1210,7 +1213,8 @@ func (this *Onetrading) HandleAccountUpdate(client ccxt.ClientInterface, message
 	// update balance
 	var balanceKeys []string = []string{"locked", "unlocked", "spent", "spent_on_fees", "credited", "deducted"}
 	for i := 0; i < len(balanceKeys); i++ {
-		var newBalance map[string]any = ccxt.SafeMapTyped(update, balanceKeys[i])
+		var newBalance map[string]any
+		newBalance, _ = update[balanceKeys[i]].(map[string]any)
 		if newBalance != nil {
 			this.UpdateBalance(newBalance)
 		}
@@ -1297,7 +1301,8 @@ func (this *Onetrading) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 	}
 	var url *string = this.SafeString(this.Urls["api"], "ws")
 	var timeframes, _ = this.Options["timeframes"].(map[string]any)
-	var timeframeId, _ = timeframes[timeframe].(map[string]any)
+	var timeframeId map[string]any
+	timeframeId, _ = timeframes[timeframe].(map[string]any)
 	if timeframeId == nil {
 		panic(ccxt.NotSupported(this.Id + " this interval is not supported, please provide one of the supported timeframes"))
 	}
@@ -1324,7 +1329,11 @@ func (this *Onetrading) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 			subscription = map[string]any{}
 		}
 	}
-	var marketTimeframes map[string]any = this.SafeDictMap(subscription, marketId, map[string]any{})
+	var marketTimeframes map[string]any
+	marketTimeframes, _ = subscription[marketId].(map[string]any)
+	if marketTimeframes == nil {
+		marketTimeframes = map[string]any{}
+	}
 	marketTimeframes[timeframe] = true
 	var added map[string]any = map[string]any{}
 	added[marketId] = marketTimeframes
@@ -1339,7 +1348,8 @@ func (this *Onetrading) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 		}
 	}
 	for i := 0; i < len(marketIds); i++ {
-		var marketSubscription map[string]any = ccxt.SafeMapTyped(subscription, marketIds[i])
+		var marketSubscription map[string]any
+		marketSubscription, _ = subscription[marketIds[i]].(map[string]any)
 		var marketIdtimeframes []string = nil
 		if marketSubscription != nil {
 			marketIdtimeframes = make([]string, 0, len(marketSubscription))

@@ -908,17 +908,24 @@ func (this *Upbit) HandleOrder(client ccxt.ClientInterface, message map[string]a
 		this.Orders = ccxt.NewArrayCacheBySymbolById(limit)
 	}
 	var cachedOrders ccxt.WsArrayCache = this.Orders
-	var orders any
+	var orders map[string]any
 	if symbol == nil {
 		orders = map[string]any{}
 	} else {
-		orders = this.SafeDict(cachedOrders.(*ccxt.ArrayCache).Hashmap, symbol, map[string]any{})
+		orders = cachedOrders.(*ccxt.ArrayCache).Hashmap[*symbol]
+		if orders == nil {
+			orders = map[string]any{}
+		}
 	}
 	var order map[string]any
 	if orderId == nil {
 		order = nil
 	} else {
-		order = this.SafeDictMap(orders, orderId)
+		if orderId != nil {
+			order, _ = orders[*orderId].(map[string]any)
+		} else {
+			order = nil
+		}
 	}
 	if order != nil {
 		// paid_fee is cumulative, so the cached fee is only a fallback

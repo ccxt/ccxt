@@ -507,7 +507,10 @@ func (this *Phemex) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var candles []any = ccxt.SafeList2Typed(message, "kline", "kline_p", []any{})
-	var first []any = ccxt.SafeListTyped(candles, 0)
+	var first []any
+	if 0 < len(candles) {
+		first, _ = candles[0].([]any)
+	}
 	var interval *string = this.SafeString(first, 1)
 	var timeframe *string = this.FindTimeframe(interval)
 	if timeframe != nil {
@@ -1143,7 +1146,14 @@ func (this *Phemex) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var nonce *int64 = this.SafeInteger(message, "sequence")
 	var timestamp *int64 = this.SafeIntegerProduct(message, "timestamp", 0.000001)
 	if typeVar != nil && *typeVar == "snapshot" {
-		var book map[string]any = ccxt.SafeDict2Typed(message, "book", "orderbook_p", map[string]any{})
+		var book map[string]any
+		book, _ = message["book"].(map[string]any)
+		if book == nil {
+			book, _ = message["orderbook_p"].(map[string]any)
+		}
+		if book == nil {
+			book = map[string]any{}
+		}
 		var snapshot map[string]any = this.CustomParseOrderBook(book, &symbol, timestamp, "bids", "asks", 0, 1, market)
 		snapshot["nonce"] = nonce
 		// reset the existing orderbook instead of replacing it: a consumer
@@ -1158,7 +1168,14 @@ func (this *Phemex) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	} else {
 		if this.Orderbooks[symbol] != nil {
 			var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
-			var changes map[string]any = ccxt.SafeDict2Typed(message, "book", "orderbook_p")
+			var changes map[string]any
+			changes, _ = message["book"].(map[string]any)
+			if changes == nil {
+				changes, _ = message["orderbook_p"].(map[string]any)
+			}
+			if changes == nil {
+				changes = map[string]any{}
+			}
 			var asks []any
 			asks, _ = changes["asks"].([]any)
 			if asks == nil {
@@ -1641,7 +1658,14 @@ func (this *Phemex) HandleOrders(client ccxt.ClientInterface, message map[string
 	// spot and swap send 'orders' / 'orders_p' as a dict, perpetual sends 'orders_p' as a list
 	var trades []any = []any{}
 	var parsedOrders []any = []any{}
-	var ordersDict map[string]any = ccxt.SafeDict2Typed(message, "orders", "orders_p")
+	var ordersDict map[string]any
+	ordersDict, _ = message["orders"].(map[string]any)
+	if ordersDict == nil {
+		ordersDict, _ = message["orders_p"].(map[string]any)
+	}
+	if ordersDict == nil {
+		ordersDict = map[string]any{}
+	}
 	_, has1 := ordersDict["closed"]
 	_, has2 := ordersDict["fills"]
 	_, has3 := ordersDict["open"]

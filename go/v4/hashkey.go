@@ -1015,8 +1015,20 @@ func (this *Hashkey) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	//         ]
 	//     }
 	//
-	var spotMarkets []any = this.SafeListSlice(response, "symbols", []any{})
-	var swapMarkets []any = this.SafeListSlice(response, "contracts", []any{})
+	var spotMarkets []any
+	if spotMarketsMap, ok := response.(map[string]any); ok {
+		spotMarkets, _ = spotMarketsMap["symbols"].([]any)
+	}
+	if spotMarkets == nil {
+		spotMarkets = []any{}
+	}
+	var swapMarkets []any
+	if swapMarketsMap, ok := response.(map[string]any); ok {
+		swapMarkets, _ = swapMarketsMap["contracts"].([]any)
+	}
+	if swapMarkets == nil {
+		swapMarkets = []any{}
+	}
 	var markets []any = this.ArrayConcat(spotMarkets, swapMarkets)
 	if this.IsEmpty(markets) {
 		markets = []any{response} // if user provides params.symbol the exchange returns a single object instead of list of objects
@@ -1234,7 +1246,10 @@ func (this *Hashkey) ParseMarket(market any) map[string]any {
 				first, _ = riskLimits[0].(map[string]any)
 			}
 			var arrayLength int = len(riskLimits)
-			var last map[string]any = SafeMapTyped(riskLimits, arrayLength-1)
+			var last map[string]any
+			if idx := arrayLength - 1; idx >= 0 && idx < len(riskLimits) {
+				last, _ = riskLimits[idx].(map[string]any)
+			}
 			var minInitialMargin any
 			if derefPtr := this.SafeString(first, "initialMargin"); derefPtr != nil {
 				minInitialMargin = *derefPtr
@@ -1254,7 +1269,8 @@ func (this *Hashkey) ParseMarket(market any) map[string]any {
 			maxLeverage = &maxLeverageValue
 		}
 	}
-	var tradingFees, _ = this.Fees["trading"].(map[string]any)
+	var tradingFees map[string]any
+	tradingFees, _ = this.Fees["trading"].(map[string]any)
 	var feeKey string = "swap"
 	if isSpot {
 		feeKey = "spot"
@@ -2241,7 +2257,7 @@ func (this *Hashkey) ParseBalance(balance map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": balance,
 	}
-	var balances []any = SafeListTyped(balance, "balances")
+	var balances, _ = balance["balances"].([]any)
 	for i := 0; i < len(balances); i++ {
 		var balanceEntry, _ = balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(balanceEntry, "asset")

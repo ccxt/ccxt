@@ -3123,9 +3123,9 @@ func (this *Bitget) HandleBalance(client ccxt.ClientInterface, message map[strin
 	var instType *string = this.SafeStringLower(arg, "instType")
 	var data, _ = message["data"].([]any)
 	for i := 0; i < len(data); i++ {
-		var rawBalance any = data[i]
+		var rawBalance, _ = data[i].(map[string]any)
 		if instType != nil && *instType == "uta" {
-			var coins []any = ccxt.SafeListTyped(rawBalance, "coin")
+			var coins, _ = rawBalance["coin"].([]any)
 			for j := 0; j < len(coins); j++ {
 				var entry, _ = coins[j].(map[string]any)
 				var currencyId *string = this.SafeString(entry, "coin")

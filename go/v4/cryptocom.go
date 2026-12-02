@@ -1766,7 +1766,10 @@ func (this *Cryptocom) ParseBalance(response map[string]any) map[string]any {
 	var responseResult, _ = response["result"].(map[string]any)
 	var data []any
 	data, _ = responseResult["data"].([]any)
-	var positionBalances []any = SafeListTyped(this.SafeDict(data, 0), "position_balances")
+	var positionBalances []any
+	if positionBalancesDict, ok := this.SafeDict(data, 0).(map[string]any); ok {
+		positionBalances, _ = positionBalancesDict["position_balances"].([]any)
+	}
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
@@ -3079,21 +3082,21 @@ func (this *Cryptocom) fetchDepositAddressBody(ch chan AsyncResult[DepositAddres
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var depositAddressesRaw any = nil
-	if !StructAbsent(r.Value) {
-		depositAddressesRaw = StructBox(r.Value, DepositAddressMapToMap)
-	}
-	var depositAddresses any = depositAddressesRaw
+	var depositAddresses map[string]any = StructResultMap(r.Value, DepositAddressMapToMap)
 	if networkParam != nil {
 		var network *string = this.SafeString(this.NetworkAliases, networkParam, networkParam)
-		has1Map, _ := depositAddresses.(map[string]any)
+		has1Map := depositAddresses
 		var has1 bool
 		if network != nil {
 			_, has1 = has1Map[*network]
 		}
 		if has1 {
 
-			ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(depositAddresses, network))}
+			var depositAddressesDict map[string]any
+			if network != nil {
+				depositAddressesDict, _ = depositAddresses[*network].(map[string]any)
+			}
+			ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(depositAddressesDict)}
 			return nil
 		}
 	}
@@ -3106,7 +3109,12 @@ func (this *Cryptocom) fetchDepositAddressBody(ch chan AsyncResult[DepositAddres
 		}
 	}
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(depositAddresses, this.SafeString(keys, 0)))}
+	var safeKey *string = this.SafeString(keys, 0)
+	var depositAddressesDict0 map[string]any
+	if safeKey != nil {
+		depositAddressesDict0, _ = depositAddresses[*safeKey].(map[string]any)
+	}
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(depositAddressesDict0)}
 	return nil
 }
 
@@ -3517,7 +3525,7 @@ func (this *Cryptocom) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	var created *int64 = this.SafeInteger(order, "create_time")
 	var marketId *string = this.SafeString(order, "instrument_name")
 	var symbol *string = this.SafeSymbol(marketId, market)
-	var execInst []any = SafeListTyped(order, "exec_inst")
+	var execInst, _ = order["exec_inst"].([]any)
 	var postOnly any = nil
 	if execInst != nil {
 		postOnly = false
@@ -3716,7 +3724,13 @@ func (this *Cryptocom) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var networkList []any = this.SafeListSlice(fee, "network_list", []any{})
+	var networkList []any
+	if networkListMap, ok := fee.(map[string]any); ok {
+		networkList, _ = networkListMap["network_list"].([]any)
+	}
+	if networkList == nil {
+		networkList = []any{}
+	}
 	var networkListLength int = len(networkList)
 	var networks map[string]any = map[string]any{}
 	var withdrawFees map[string]any = map[string]any{

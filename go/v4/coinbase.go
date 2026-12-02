@@ -692,7 +692,10 @@ func (this *Coinbase) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ..
 		//         }
 		//     }
 		//
-		response = this.SafeDictMap(response, "data", map[string]any{})
+		response, _ = response["data"].(map[string]any)
+		if response == nil {
+			response = map[string]any{}
+		}
 	} else {
 
 		r1 := <-this.V3PublicGetBrokerageTime(paramsOmitted)
@@ -1645,14 +1648,20 @@ func (this *Coinbase) ParseTransaction(transaction map[string]any, optionalArgs 
 	var feeObject map[string]any = nil
 	var network, _ = transaction["network"].(map[string]any)
 	if transactionType != nil && *transactionType == "send" {
-		amountAndCurrencyObject = this.SafeDictMap(network, "transaction_amount")
-		feeObject = this.SafeDictMap(network, "transaction_fee", map[string]any{})
+		amountAndCurrencyObject, _ = network["transaction_amount"].(map[string]any)
+		feeObject, _ = network["transaction_fee"].(map[string]any)
+		if feeObject == nil {
+			feeObject = map[string]any{}
+		}
 	} else {
-		amountAndCurrencyObject = this.SafeDictMap(transaction, "subtotal")
-		feeObject = this.SafeDictMap(transaction, "fee", map[string]any{})
+		amountAndCurrencyObject, _ = transaction["subtotal"].(map[string]any)
+		feeObject, _ = transaction["fee"].(map[string]any)
+		if feeObject == nil {
+			feeObject = map[string]any{}
+		}
 	}
 	if amountAndCurrencyObject == nil {
-		amountAndCurrencyObject = this.SafeDictMap(transaction, "amount")
+		amountAndCurrencyObject, _ = transaction["amount"].(map[string]any)
 	}
 	var amountString *string = this.SafeString(amountAndCurrencyObject, "amount")
 	var amountStringAbs *string = Precise.StringAbs(amountString)
@@ -1950,9 +1959,12 @@ func (this *Coinbase) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface],
 	var response map[string]any = StructResultMap(r.Value, CurrenciesToMap)
 	var currencies, _ = response["currencies"].(map[string]any)
 	var exchangeRates, _ = response["exchangeRates"].(map[string]any)
-	var data []any = SafeListTyped(currencies, "data")
+	var data, _ = currencies["data"].([]any)
 	var dataById map[string]any = this.IndexBy(data, "id")
-	var rates map[string]any = SafeMapTyped(this.SafeDict(exchangeRates, "data", map[string]any{}), "rates")
+	var rates map[string]any
+	if m1, ok1 := exchangeRates["data"].(map[string]any); ok1 {
+		rates, _ = m1["rates"].(map[string]any)
+	}
 	var baseIds []string = nil
 	if rates != nil {
 		baseIds = make([]string, 0, len(rates))
@@ -2153,7 +2165,7 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 		}(this)
 
 	}
-	var contractPromises any = nil
+	var contractPromises []any = nil
 
 	{
 		func(this *Coinbase) (ret_ any) {
@@ -2188,8 +2200,14 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 	if 1 < len(promises) {
 		fees, _ = promises[1].(map[string]any)
 	}
-	var expiringFutures map[string]any = SafeMapTyped(contractPromises, 0)
-	var perpetualFutures map[string]any = SafeMapTyped(contractPromises, 1)
+	var expiringFutures map[string]any
+	if 0 < len(contractPromises) {
+		expiringFutures, _ = contractPromises[0].(map[string]any)
+	}
+	var perpetualFutures map[string]any
+	if 1 < len(contractPromises) {
+		perpetualFutures, _ = contractPromises[1].(map[string]any)
+	}
 	//
 	//     {
 	//         "total_volume": 0,
@@ -2227,7 +2245,7 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 			result = append(result, spotMarket)
 		}
 	}
-	var futureData []any = SafeListTyped(expiringFutures, "products")
+	var futureData, _ = expiringFutures["products"].([]any)
 	for i := 0; i < len(futureData); i++ {
 		futureDataDict161759, _ := futureData[i].(map[string]any)
 		if futureDataDict161759 == nil {
@@ -2238,7 +2256,7 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 			result = append(result, futureMarket)
 		}
 	}
-	var perpetualData []any = SafeListTyped(perpetualFutures, "products")
+	var perpetualData, _ = perpetualFutures["products"].([]any)
 	for i := 0; i < len(perpetualData); i++ {
 		perpetualDataDict162462, _ := perpetualData[i].(map[string]any)
 		if perpetualDataDict162462 == nil {
@@ -2251,9 +2269,10 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 	}
 	var newMarkets []any = []any{}
 	for i := 0; i < len(result); i++ {
-		var market any = result[i]
-		var info map[string]any = SafeMapTyped(market, "info")
-		var realMarketIds []any = SafeListTyped(info, "alias_to")
+		var market map[string]any
+		market, _ = result[i].(map[string]any)
+		var info, _ = market["info"].(map[string]any)
+		var realMarketIds, _ = info["alias_to"].([]any)
 		var length int = len(realMarketIds)
 		if length > 0 {
 			newMarkets = append(newMarkets, this.Extend(market, map[string]any{
@@ -2626,13 +2645,17 @@ func (this *Coinbase) fetchCurrenciesFromCacheBody(ch chan AsyncResult[Currencie
 	var expires int64 = *this.SafeInteger(options, "expires", 1000)
 	var now int64 = this.Milliseconds()
 	if (timestamp == nil) || ((now - *timestamp) > expires) {
+		var promises []any = []any{this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params)}
 
-		r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params))
+		r := <-promiseAll(promises)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var promisesResult []map[string]any = r.Value
-		var fiatResponse map[string]any = promisesResult[0]
+		var promisesResult []any = r.Value
+		var fiatResponse map[string]any
+		if 0 < len(promisesResult) {
+			fiatResponse, _ = promisesResult[0].(map[string]any)
+		}
 		//
 		//    [
 		//        "data": {
@@ -2643,7 +2666,10 @@ func (this *Coinbase) fetchCurrenciesFromCacheBody(ch chan AsyncResult[Currencie
 		//        ...
 		//    ]
 		//
-		var cryptoResponse map[string]any = promisesResult[1]
+		var cryptoResponse map[string]any
+		if 1 < len(promisesResult) {
+			cryptoResponse, _ = promisesResult[1].(map[string]any)
+		}
 		//
 		//    {
 		//        asset_id: '9476e3be-b731-47fa-82be-347fabc573d9',
@@ -2679,7 +2705,11 @@ func (this *Coinbase) fetchCurrenciesFromCacheBody(ch chan AsyncResult[Currencie
 		})
 	}
 
-	ch <- AsyncResult[Currencies]{Value: CurrenciesFromMap(this.SafeDictMap(this.Options, "fetchCurrencies", map[string]any{}))}
+	optionsDict, _ := this.Options["fetchCurrencies"].(map[string]any)
+	if optionsDict == nil {
+		optionsDict = map[string]any{}
+	}
+	ch <- AsyncResult[Currencies]{Value: CurrenciesFromMap(optionsDict)}
 	return nil
 }
 
@@ -2702,13 +2732,17 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
+	var promises []any = []any{this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params), this.V2PublicGetExchangeRates(params)}
 
-	r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params), this.V2PublicGetExchangeRates(params))
+	r := <-promiseAll(promises)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promisesResult []map[string]any = r.Value
-	var fiatResponse map[string]any = promisesResult[0]
+	var promisesResult []any = r.Value
+	var fiatResponse map[string]any
+	if 0 < len(promisesResult) {
+		fiatResponse, _ = promisesResult[0].(map[string]any)
+	}
 	//
 	//    [
 	//        "data": [
@@ -2719,7 +2753,10 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//            },
 	//        ...
 	//
-	var cryptoResponse map[string]any = promisesResult[1]
+	var cryptoResponse map[string]any
+	if 1 < len(promisesResult) {
+		cryptoResponse, _ = promisesResult[1].(map[string]any)
+	}
 	//
 	//     [
 	//        "data": [
@@ -2735,7 +2772,10 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//           },
 	//          ...
 	//
-	var ratesResponse map[string]any = promisesResult[2]
+	var ratesResponse map[string]any
+	if 2 < len(promisesResult) {
+		ratesResponse, _ = promisesResult[2].(map[string]any)
+	}
 	var fiatData []any
 	fiatData, _ = fiatResponse["data"].([]any)
 	if fiatData == nil {
@@ -3329,9 +3369,9 @@ func (this *Coinbase) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 	var ask *float64 = this.SafeNumber(ticker, "ask")
 	var bidVolume *float64 = nil
 	var askVolume *float64 = nil
-	var bids []any = SafeListTyped(ticker, "bids")
+	var bids, _ = ticker["bids"].([]any)
 	if bids != nil {
-		var asks []any = SafeListTyped(ticker, "asks")
+		var asks, _ = ticker["asks"].([]any)
 		var firstBid map[string]any
 		if 0 < len(bids) {
 			firstBid, _ = bids[0].(map[string]any)
@@ -3715,7 +3755,11 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 		var pagination, _ = response["pagination"].(map[string]any)
 		var cursor *string = this.SafeString(pagination, "next_starting_after")
 		if (cursor != nil) && (cursor == nil || *cursor != "") {
-			var lastInfo map[string]any = this.SafeDictMap(last, "info", map[string]any{})
+			var lastInfo map[string]any
+			lastInfo, _ = last["info"].(map[string]any)
+			if lastInfo == nil {
+				lastInfo = map[string]any{}
+			}
 			if cursor != nil {
 				lastInfo["next_starting_after"] = *cursor
 			} else {
@@ -6337,7 +6381,14 @@ func (this *Coinbase) depositBody(ch chan AsyncResult[Transaction], code string,
 	//     }
 	//
 	// https://github.com/ccxt/ccxt/issues/25484
-	var data map[string]any = SafeDict2Typed(response, "data", "transfer", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data, _ = response["transfer"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(data)}
 	return nil
@@ -6437,7 +6488,14 @@ func (this *Coinbase) fetchDepositBody(ch chan AsyncResult[Transaction], id stri
 	//     }
 	//
 	// https://github.com/ccxt/ccxt/issues/25484
-	var data map[string]any = SafeDict2Typed(response, "data", "transfer", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data, _ = response["transfer"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(data)}
 	return nil
@@ -7533,7 +7591,13 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessageInner, feedback)
 		panic(ExchangeError(feedback))
 	}
-	var errors []any = this.SafeListSlice(response, "errors", []any{})
+	var errors []any
+	if errorsMap, ok := response.(map[string]any); ok {
+		errors, _ = errorsMap["errors"].([]any)
+	}
+	if errors == nil {
+		errors = []any{}
+	}
 	if errors != nil {
 		var numErrors int = len(errors)
 		if numErrors > 0 {

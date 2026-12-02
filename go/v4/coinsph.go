@@ -844,7 +844,7 @@ func (this *Coinsph) CalculateRateLimiterCost(api []string, method string, path 
 	} else if _, ok := config["byNumberOfSymbols"]; ok && hasSymbolsParam {
 		var symbols []any = SafeListTyped(params, "symbols")
 		var symbolsAmount int = len(symbols)
-		var byNumberOfSymbols []any = SafeListTyped(config, "byNumberOfSymbols")
+		var byNumberOfSymbols, _ = config["byNumberOfSymbols"].([]any)
 		for i := 0; i < len(byNumberOfSymbols); i++ {
 			var entry any = byNumberOfSymbols[i]
 			var threshold *int64 = this.SafeInteger(entry, 0)
@@ -853,7 +853,7 @@ func (this *Coinsph) CalculateRateLimiterCost(api []string, method string, path 
 			}
 		}
 	} else if _, ok := config["byLimit"]; ok && (limit != nil) {
-		var byLimit []any = SafeListTyped(config, "byLimit")
+		var byLimit, _ = config["byLimit"].([]any)
 		for i := 0; i < len(byLimit); i++ {
 			var entry any = byLimit[i]
 			var threshold *int64 = this.SafeInteger(entry, 0)
@@ -2297,7 +2297,7 @@ func (this *Coinsph) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	var marketId *string = this.SafeString(order, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeInteger2(order, "time", "transactTime")
-	var trades []any = SafeListTyped(order, "fills")
+	var trades, _ = order["fills"].([]any)
 	var triggerPrice *string = this.SafeString(order, "stopPrice")
 	if Precise.StringEq(triggerPrice, "0") {
 		triggerPrice = nil

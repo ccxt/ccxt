@@ -2753,9 +2753,13 @@ func (this *Okx) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], option
 	var types []any = []any{"spot", "future", "swap", "option"}
 	var fetchMarketsOption, _ = this.Options["fetchMarkets"].(map[string]any)
 	if fetchMarketsOption != nil {
-		types = this.SafeListSlice(fetchMarketsOption, "types", types)
+		if typesVal, _ := fetchMarketsOption["types"].([]any); typesVal != nil {
+			types = typesVal
+		}
 	} else {
-		types = this.SafeListSlice(this.Options, "fetchMarkets", types) // backward-support
+		if typesVal2, _ := this.Options["fetchMarkets"].([]any); typesVal2 != nil {
+			types = typesVal2
+		} // backward-support
 	}
 	var promises []any = []any{}
 	var result []any = []any{}
@@ -3007,21 +3011,28 @@ func (this *Okx) fetchMarketsByTypeBody(ch chan AsyncResult[[]MarketInterface], 
 		"instType": this.ConvertToInstrumentType(&typeVar),
 	}
 	if typeVar == "option" {
-		var optionsUnderlying []any = this.SafeListSlice(this.Options, "defaultUnderlying", []any{"BTC-USD", "ETH-USD"})
-		var promises []<-chan EndpointResult[map[string]any]
+		var optionsUnderlying []any
+		optionsUnderlying, _ = this.Options["defaultUnderlying"].([]any)
+		if optionsUnderlying == nil {
+			optionsUnderlying = []any{"BTC-USD", "ETH-USD"}
+		}
+		var promises []any = []any{}
 		for i := 0; i < len(optionsUnderlying); i++ {
 			request["uly"] = this.SafeString(optionsUnderlying, i)
 			promises = append(promises, this.PublicGetPublicInstruments(this.Extend(request, params)))
 		}
 
-		r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
+		r := <-promiseAll(promises)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var promisesResult []map[string]any = r.Value
+		var promisesResult []any = r.Value
 		var markets []any = []any{}
 		for i := 0; i < len(promisesResult); i++ {
-			var res map[string]any = promisesResult[i]
+			var res map[string]any
+			if i >= 0 && i < len(promisesResult) {
+				res, _ = promisesResult[i].(map[string]any)
+			}
 			var options []any
 			options, _ = res["data"].([]any)
 			if options == nil {
@@ -4340,17 +4351,17 @@ func (this *Okx) ParseBalanceByType(typeVar *string, response map[string]any) ma
 		return this.ParseTradingBalance(response)
 	}
 }
-func (this *Okx) ParseTradingBalance(response any) map[string]any {
+func (this *Okx) ParseTradingBalance(response map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var data []any = SafeListTyped(response, "data")
+	var data, _ = response["data"].([]any)
 	var first map[string]any
 	if 0 < len(data) {
 		first, _ = data[0].(map[string]any)
 	}
 	var timestamp *int64 = this.SafeInteger(first, "uTime")
-	var details []any = SafeListTyped(first, "details")
+	var details, _ = first["details"].([]any)
 	for i := 0; i < len(details); i++ {
 		var balance, _ = details[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "ccy")
@@ -4378,7 +4389,7 @@ func (this *Okx) ParseFundingBalance(response map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var data []any = SafeListTyped(response, "data")
+	var data, _ = response["data"].([]any)
 	for i := 0; i < len(data); i++ {
 		var balance, _ = data[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "ccy")
@@ -5669,13 +5680,13 @@ func (this *Okx) cancelOrderBody(ch chan AsyncResult[Order], id string, optional
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var orderInner []Order = r.Value
-		var canceledInner Order
-		if len(orderInner) > 0 {
-			canceledInner = orderInner[0]
+		var orderInner []any = OrdersToList(r.Value)
+		var canceledInner map[string]any
+		if 0 < len(orderInner) {
+			canceledInner, _ = orderInner[0].(map[string]any)
 		}
 
-		ch <- AsyncResult[Order]{Value: canceledInner}
+		ch <- AsyncResult[Order]{Value: OrderFromMap(canceledInner)}
 		return nil
 	}
 	if this.Markets == nil {
@@ -7850,11 +7861,7 @@ func (this *Okx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responseRaw any = nil
-	if !StructAbsent(r1.Value) {
-		responseRaw = StructBox(r1.Value, DepositAddressMapToMap)
-	}
-	var response any = responseRaw
+	var response map[string]any = StructResultMap(r1.Value, DepositAddressMapToMap)
 	if network != nil {
 		var result map[string]any = SafeMapTyped(response, network)
 		if result == nil {
@@ -7865,14 +7872,18 @@ func (this *Okx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 		return nil
 	}
 	var codeNetwork *string = this.NetworkIdToCode(codeValue, codeValue)
-	has1Map, _ := response.(map[string]any)
+	has1Map := response
 	var has1 bool
 	if codeNetwork != nil {
 		_, has1 = has1Map[*codeNetwork]
 	}
 	if (codeNetwork != nil) && has1 {
 
-		ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(response, codeNetwork))}
+		var responseDict0 map[string]any
+		if codeNetwork != nil {
+			responseDict0, _ = response[*codeNetwork].(map[string]any)
+		}
+		ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(responseDict0)}
 		return nil
 	}
 	// if the network is not specified, return the first address
@@ -7886,7 +7897,8 @@ func (this *Okx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 	}
 	var first string = *this.SafeString(keys, 0, "")
 
-	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(this.SafeDictMap(response, first))}
+	responseDict1, _ := response[first].(map[string]any)
+	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(responseDict1)}
 	return nil
 }
 
@@ -11810,9 +11822,19 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 				if depositWithdrawFee == nil {
 					depositWithdrawFees[*code] = this.DepositWithdrawFee(map[string]any{})
 				}
-				var feeEntry map[string]any = this.SafeDictMap(depositWithdrawFees, code, map[string]any{})
+				var feeEntry map[string]any
+				if code != nil {
+					feeEntry, _ = depositWithdrawFees[*code].(map[string]any)
+				}
+				if feeEntry == nil {
+					feeEntry = map[string]any{}
+				}
 				if currencyId != nil {
-					var feeEntryInfo map[string]any = this.SafeDictMap(feeEntry, "info", map[string]any{})
+					var feeEntryInfo map[string]any
+					feeEntryInfo, _ = feeEntry["info"].(map[string]any)
+					if feeEntryInfo == nil {
+						feeEntryInfo = map[string]any{}
+					}
 					feeEntryInfo[*currencyId] = feeInfo
 					feeEntry["info"] = feeEntryInfo
 				}
@@ -11838,7 +11860,11 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 				}
 				var networkCode *string = this.NetworkIdToCode(networkId, code)
 				if networkCode != nil {
-					var feeEntryNetworks map[string]any = this.SafeDictMap(feeEntry, "networks", map[string]any{})
+					var feeEntryNetworks map[string]any
+					feeEntryNetworks, _ = feeEntry["networks"].(map[string]any)
+					if feeEntryNetworks == nil {
+						feeEntryNetworks = map[string]any{}
+					}
 					feeEntryNetworks[*networkCode] = map[string]any{
 						"withdraw": withdrawResult,
 						"deposit":  depositResult,
@@ -12029,7 +12055,7 @@ func (this *Okx) fetchMySettlementHistoryBody(ch chan AsyncResult[[]map[string]a
 		}
 		response = r2.Value
 	}
-	var data []any = SafeListTyped(response, "data")
+	var data, _ = response["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
 		result = append(result, this.ParseSettlement(this.Extend(map[string]any{}, data[i]), market))
@@ -12089,7 +12115,7 @@ func (this *Okx) ParseSettlements(settlements []any, market map[string]any) []an
 	for i := 0; i < len(settlements); i++ {
 		var entry, _ = settlements[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(entry, "ts")
-		var details []any = SafeListTyped(entry, "details")
+		var details, _ = entry["details"].([]any)
 		for j := 0; j < len(details); j++ {
 			var settlement map[string]any = this.ParseSettlement(this.Extend(map[string]any{}, details[j]), market)
 			result = append(result, this.Extend(settlement, map[string]any{
@@ -12320,7 +12346,8 @@ func (this *Okx) fetchAllGreeksBody(ch chan AsyncResult[map[string]Greeks], opti
 			market = this.Market(&symbolsNormalized[0])
 			var marketId string = *this.SafeString(market, "id", "")
 			var optionParts []string = strings.Split(marketId, "-")
-			var marketInfo, _ = market["info"].(map[string]any)
+			var marketInfo map[string]any
+			marketInfo, _ = market["info"].(map[string]any)
 			request["uly"] = marketInfo["uly"]
 			request["instFamily"] = marketInfo["instFamily"]
 			request["expTime"] = this.SafeString(optionParts, 2)

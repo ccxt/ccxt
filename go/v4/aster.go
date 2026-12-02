@@ -1254,7 +1254,7 @@ func (this *Aster) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 	if 1 < len(results) {
 		fapiResult, _ = results[1].(map[string]any)
 	}
-	var fapiRows []any = SafeListTyped(fapiResult, "symbols")
+	var fapiRows, _ = fapiResult["symbols"].([]any)
 	//
 	// example:
 	//
@@ -1372,7 +1372,8 @@ func (this *Aster) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var active bool = (this.SafeString(market, "status") != nil && *this.SafeString(market, "status") == "TRADING")
-	var tradingFees, _ = this.Fees["trading"].(map[string]any)
+	var tradingFees map[string]any
+	tradingFees, _ = this.Fees["trading"].(map[string]any)
 	var spot bool
 	var symbol any = nil
 	var settle *string = nil
@@ -1406,7 +1407,11 @@ func (this *Aster) ParseMarket(market any) map[string]any {
 	// filters
 	var filters []any = SafeListTyped(market, "filters")
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
-	var filterNotional map[string]any = SafeDict2Typed(filtersByType, "MIN_NOTIONAL", "NOTIONAL")
+	var filterNotional map[string]any
+	filterNotional, _ = filtersByType["MIN_NOTIONAL"].(map[string]any)
+	if filterNotional == nil {
+		filterNotional, _ = filtersByType["NOTIONAL"].(map[string]any)
+	}
 	var filterPrice, _ = filtersByType["PRICE_FILTER"].(map[string]any)
 	var filterLotSize, _ = filtersByType["LOT_SIZE"].(map[string]any)
 	var filterMarketLotSize, _ = filtersByType["MARKET_LOT_SIZE"].(map[string]any)
@@ -4860,7 +4865,10 @@ func (this *Aster) ParsePositionRisk(position any, optionalArgs ...any) any {
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var isolatedMarginString *string = this.SafeString(position, "isolatedMargin")
 	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
-	var leverageBracket []any = SafeListTyped(leverageBrackets, symbol)
+	var leverageBracket []any
+	if symbol != nil {
+		leverageBracket, _ = leverageBrackets[*symbol].([]any)
+	}
 	var notionalString *string = this.SafeString2(position, "notional", "notionalValue")
 	var notionalStringAbs *string = Precise.StringAbs(notionalString)
 	var maintenanceMarginPercentageString *string = nil
@@ -5245,7 +5253,10 @@ func (this *Aster) ParseAccountPosition(position map[string]any, optionalArgs ..
 	}
 	var contracts *float64 = this.ParseNumber(contractsStringAbs)
 	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
-	var leverageBracket []any = SafeListTyped(leverageBrackets, symbol)
+	var leverageBracket []any
+	if symbol != nil {
+		leverageBracket, _ = leverageBrackets[*symbol].([]any)
+	}
 	var maintenanceMarginPercentageString *string = nil
 	for i := 0; i < len(leverageBracket); i++ {
 		if Precise.StringLt(notionalStringAbs, this.SafeString(leverageBracket[i], 0)) {

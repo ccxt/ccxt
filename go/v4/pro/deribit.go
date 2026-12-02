@@ -107,7 +107,7 @@ func (this *Deribit) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	}
 	var messageHash string = "balance"
 	var url *string = this.UrlsApiStrings["ws"]
-	var currencies []any = ccxt.SafeListTyped(this.Options, "currencies")
+	var currencies, _ = this.Options["currencies"].([]any)
 	var channels []any = []any{}
 	for i := 0; i < len(currencies); i++ {
 		var currencyCode string = *this.SafeString(currencies, i, "")
@@ -948,11 +948,11 @@ func (this *Deribit) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	client.Resolve(storedOrderBook, messageHash)
 }
 func (this *Deribit) CleanOrderBook(data map[string]any) map[string]any {
-	var bids []any = ccxt.SafeListTyped(data, "bids")
-	var asks []any = ccxt.SafeListTyped(data, "asks")
+	var bids, _ = data["bids"].([]any)
+	var asks, _ = data["asks"].([]any)
 	var cleanedBids []any = []any{}
 	for i := 0; i < len(bids); i++ {
-		var bid []any = ccxt.SafeListTyped(bids, i)
+		var bid, _ = bids[i].([]any)
 		cleanedBids = append(cleanedBids, []any{func() any {
 			if 1 >= 0 && 1 < len(bid) {
 				return bid[1]
@@ -967,7 +967,7 @@ func (this *Deribit) CleanOrderBook(data map[string]any) map[string]any {
 	}
 	var cleanedAsks []any = []any{}
 	for i := 0; i < len(asks); i++ {
-		var ask []any = ccxt.SafeListTyped(asks, i)
+		var ask, _ = asks[i].([]any)
 		cleanedAsks = append(cleanedAsks, []any{func() any {
 			if 1 >= 0 && 1 < len(ask) {
 				return ask[1]

@@ -822,7 +822,11 @@ func (this *Bithumb) HandleTrades(client ccxt.ClientInterface, message map[strin
 	//     }
 	//
 	var content, _ = message["content"].(map[string]any)
-	var rawTrades []any = this.SafeListSlice(content, "list", []any{message})
+	var rawTrades []any
+	rawTrades, _ = content["list"].([]any)
+	if rawTrades == nil {
+		rawTrades = []any{message}
+	}
 	for i := 0; i < len(rawTrades); i++ {
 		var rawTrade any = rawTrades[i]
 		var marketId *string = this.SafeString2(rawTrade, "symbol", "code")
@@ -1097,7 +1101,11 @@ func (this *Bithumb) BuildGen2SubscriptionRequest(subscriptionType string, subsc
 	if wsOptions == nil {
 		wsOptions = map[string]any{}
 	}
-	var subscriptions map[string]any = this.SafeDictMap(wsOptions, "gen2Subscriptions", map[string]any{})
+	var subscriptions map[string]any
+	subscriptions, _ = wsOptions["gen2Subscriptions"].(map[string]any)
+	if subscriptions == nil {
+		subscriptions = map[string]any{}
+	}
 	subscriptions[subscriptionType] = subscription
 	wsOptions["gen2Subscriptions"] = subscriptions
 	this.Options["ws"] = wsOptions
@@ -1206,7 +1214,11 @@ func (this *Bithumb) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 	var wsUrls, _ = urlsApi["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "privateGen2", "")
 	var messageHash string = "myOrder"
-	var codes []any = this.SafeListSlice(params, "codes", []any{})
+	var codes []any
+	codes, _ = params["codes"].([]any)
+	if codes == nil {
+		codes = []any{}
+	}
 	var request []any = this.BuildGen2SubscriptionRequest(messageHash, map[string]any{
 		"type":  messageHash,
 		"codes": codes,

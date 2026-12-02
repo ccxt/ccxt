@@ -980,7 +980,7 @@ func (this *Mercado) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	var amount *string = this.SafeString(order, "quantity")
 	var filled *string = this.SafeString(order, "executed_quantity")
 	var lastTradeTimestamp *int64 = this.SafeTimestamp(order, "updated_timestamp")
-	var operations []any = SafeListTyped(order, "operations")
+	var operations, _ = order["operations"].([]any)
 	var rawTrades []any = []any{}
 	for i := 0; i < len(operations); i++ {
 		// operations carry no side, parseTrade reads it from 'type' like in public trades
@@ -1442,7 +1442,10 @@ func (this *Mercado) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 func (this *Mercado) OrdersToTrades(orders []any) any {
 	var result []any = []any{}
 	for i := 0; i < len(orders); i++ {
-		var trades []any = SafeListTyped(this.SafeDict(orders, i), "trades")
+		var trades []any
+		if tradesDict, ok := this.SafeDict(orders, i).(map[string]any); ok {
+			trades, _ = tradesDict["trades"].([]any)
+		}
 		for y := 0; y < len(trades); y++ {
 			result = append(result, trades[y])
 		}

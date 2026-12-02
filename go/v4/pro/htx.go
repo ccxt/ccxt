@@ -3303,7 +3303,7 @@ func (this *Htx) HandleMyTrade(client ccxt.ClientInterface, message map[string]a
 			} else {
 				market = nil
 			}
-			var dataList []any = ccxt.SafeListTyped(message, "data")
+			var dataList, _ = message["data"].([]any)
 			for i := 0; i < len(dataList); i++ {
 				var parsed map[string]any = this.ParseWsTrade(dataList[i], market)
 				var symbol *string = this.SafeString(parsed, "symbol")
@@ -3327,7 +3327,7 @@ func (this *Htx) HandleMyTrade(client ccxt.ClientInterface, message map[string]a
 		} else {
 			// this trades object is artificially created
 			// in handleOrder
-			var rawTrades []any = ccxt.SafeListTyped(message, "trades")
+			var rawTrades, _ = message["trades"].([]any)
 			var marketId *string = this.SafeString(message, "symbol")
 			var market map[string]any = this.Market(marketId)
 			for i := 0; i < len(rawTrades); i++ {
@@ -3499,15 +3499,21 @@ func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 		}
 		url = this.ImplodeParams(hostnameURL, hostname)
 	} else {
-		var typeUrls map[string]any = nil
+		var typeUrls map[string]any
 		if typeVar != nil {
 			typeUrls, _ = typeUrlsByApi[*typeVar].(map[string]any)
 		}
 		var subTypeUrl map[string]any = nil
 		if isLinear == true {
-			subTypeUrl = this.SafeDictMap(typeUrls, "linear", map[string]any{})
+			subTypeUrl, _ = typeUrls["linear"].(map[string]any)
+			if subTypeUrl == nil {
+				subTypeUrl = map[string]any{}
+			}
 		} else {
-			subTypeUrl = this.SafeDictMap(typeUrls, "inverse", map[string]any{})
+			subTypeUrl, _ = typeUrls["inverse"].(map[string]any)
+			if subTypeUrl == nil {
+				subTypeUrl = map[string]any{}
+			}
 		}
 		if isPrivate == true {
 			if (isV5 == true) && (isLinear == true) {
@@ -3662,7 +3668,8 @@ func (this *Htx) subscribePrivateBody(ch chan ccxt.AsyncResult[any], channel any
 	var isLinear bool = (subtype != nil && *subtype == "linear")
 	var isV5 *bool = this.SafeBool(subscriptionParams, "isV5", false)
 	var url any = this.GetUrlByMarketType(typeVar, isLinear, true, false, isV5)
-	var hostnames, _ = this.Urls["hostnames"].(map[string]any)
+	var hostnames map[string]any
+	hostnames, _ = this.Urls["hostnames"].(map[string]any)
 	var hostname *string = nil
 	if typeVar != nil && *typeVar == "spot" {
 		hostname = this.SafeString(hostnames, "spot")

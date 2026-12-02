@@ -393,7 +393,10 @@ func (this *Kalshi) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInter
 		var eventsLength int = len(events)
 		var queryMarkets []any = []any{}
 		for ei := 0; ei < eventsLength; ei++ {
-			var eventMarkets []any = ccxt.SafeListTyped(events[ei], "markets")
+			var eventMarkets []any
+			if eventMarketsDict, ok := events[ei].(map[string]any); ok {
+				eventMarkets, _ = eventMarketsDict["markets"].([]any)
+			}
 			var eventMarketsLength int = len(eventMarkets)
 			for mi := 0; mi < eventMarketsLength; mi++ {
 				queryMarkets = append(queryMarkets, eventMarkets[mi])
@@ -1514,8 +1517,8 @@ func (this *Kalshi) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		book = response
 	}
 	// Kalshi uses YES-side perspective: `yes` = bids, `no` = asks (inverted)
-	var rawYes []any = ccxt.SafeListTyped(book, "yes_dollars")
-	var rawNo []any = ccxt.SafeListTyped(book, "no_dollars")
+	var rawYes, _ = book["yes_dollars"].([]any)
+	var rawNo, _ = book["no_dollars"].([]any)
 	// Convert [price_cents, size] → [price, size]
 	var bids []any = []any{}
 	var asks []any = []any{}
@@ -1705,12 +1708,13 @@ func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	var candles, _ = response["candlesticks"].([]any)
 	var usableCandles []any = []any{}
 	for i := 0; i < len(candles); i++ {
-		var candle, _ = candles[i].(map[string]any)
+		var candle map[string]any
+		candle, _ = candles[i].(map[string]any)
 		var priceObj, _ = candle["price"].(map[string]any)
 		var openPrice *float64 = this.SafeNumber(priceObj, "open_dollars")
 		var previousPrice *float64 = this.SafeNumber(priceObj, "previous_dollars")
 		if (openPrice != nil) || (previousPrice != nil) {
-			usableCandles = append(usableCandles, candles[i])
+			usableCandles = append(usableCandles, candle)
 		}
 	}
 	// kalshi candles carry only the period-END timestamp; thread the candle duration through so
@@ -2191,8 +2195,9 @@ func (this *Kalshi) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	}
 	var result []any = []any{}
 	for i := 0; i < len(parsed); i++ {
-		var position any = parsed[i]
-		var positionInfo map[string]any = ccxt.SafeMapTyped(position, "info")
+		var position map[string]any
+		position, _ = parsed[i].(map[string]any)
+		var positionInfo, _ = position["info"].(map[string]any)
 		var positionTicker *string = this.SafeString(positionInfo, "ticker")
 		if positionTicker != nil {
 			if _, ok := wantedTickers[*positionTicker]; ok {
@@ -3334,8 +3339,7 @@ func (this *Kalshi) fetchRawEventByTickerBody(ch chan ccxt.AsyncResult[map[strin
 	response := r.Raw
 	// a typed copy of the event row: the caller-facing dict is never the raw response
 	var fullEvent map[string]any = this.Extend(map[string]any{}, this.SafeDict(response, "event", response))
-	var nestedMarkets []any
-	nestedMarkets, _ = fullEvent["markets"].([]any)
+	var nestedMarkets, _ = fullEvent["markets"].([]any)
 	if nestedMarkets == nil {
 		fullEvent["markets"] = this.SafeList(response, "markets", []any{})
 	}
@@ -3364,7 +3368,7 @@ func (this *Kalshi) resolveEventSeriesTickersBody(ch chan ccxt.AsyncResult[[]str
 	_ = params
 	var collected []any = []any{}
 	// tags / category -> documented /series listing
-	var tags []any = ccxt.SafeListTyped(params, "tags")
+	var tags, _ = params["tags"].([]any)
 	var tagsLength int = len(tags)
 	for ti := 0; ti < tagsLength; ti++ {
 
@@ -3620,7 +3624,7 @@ func (this *Kalshi) ParseEvent(rawEvent map[string]any) map[string]any {
 	//         "sub_title": "During Trump's term",
 	//         "title": "Will Trump balance the budget?"
 	// }
-	var rawMarkets []any = ccxt.SafeListTyped(rawEvent, "markets")
+	var rawMarkets, _ = rawEvent["markets"].([]any)
 	var marketsList []any = []any{}
 	// aggregate volume/liquidity from the markets and derive the creation time so sort works
 	// kalshi event payloads carry no status/end_date_iso/resolved of their own, so active,

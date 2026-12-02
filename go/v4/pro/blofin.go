@@ -574,7 +574,14 @@ func (this *Blofin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	var firstMarket map[string]any = this.Market(&symbolsList[0])
 	var channel string = "tickers"
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("watchBidsAsks", firstMarket, params)
-	var typeUrls map[string]any = ccxt.SafeMapTyped(this.UrlsApi["ws"], marketType)
+	var typeUrls map[string]any
+	if m1, ok1 := this.Urls["api"].(map[string]any); ok1 {
+		if m2, ok2 := m1["ws"].(map[string]any); ok2 {
+			if marketType != nil {
+				typeUrls, _ = m2[*marketType].(map[string]any)
+			}
+		}
+	}
 	var url *string = this.SafeString(typeUrls, "public")
 	var messageHashes []any = []any{}
 	var args []any = []any{}
@@ -717,7 +724,11 @@ func (this *Blofin) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var symbolsLength int = len(symbolsAndTimeframes)
-	if (symbolsLength == 0) || (this.SafeListSlice(symbolsAndTimeframes, 0, nil) == nil) {
+	var symbolsAndTimeframesEntry []any
+	if len(symbolsAndTimeframes) > 0 {
+		symbolsAndTimeframesEntry = symbolsAndTimeframes[0]
+	}
+	if (symbolsLength == 0) || (symbolsAndTimeframesEntry == nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"))
 	}
 	if this.Markets == nil {
@@ -907,7 +918,14 @@ func (this *Blofin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		"channel": "account",
 	}
 	var request map[string]any = this.GetSubscriptionRequest([]any{sub})
-	var typeUrls map[string]any = ccxt.SafeMapTyped(this.UrlsApi["ws"], marketType)
+	var typeUrls map[string]any
+	if m1, ok1 := this.Urls["api"].(map[string]any); ok1 {
+		if m2, ok2 := m1["ws"].(map[string]any); ok2 {
+			if marketType != nil {
+				typeUrls, _ = m2[*marketType].(map[string]any)
+			}
+		}
+	}
 	var url *string = this.SafeString(typeUrls, "private")
 
 	r2 := <-this.Watch(url, messageHash, this.DeepExtend(request, paramsMarketType), messageHash)
@@ -1275,7 +1293,14 @@ func (this *Blofin) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRa
 		"instId":  market["id"],
 	}
 	var request map[string]any = this.GetSubscriptionRequest([]any{requestParams})
-	var typeUrls map[string]any = ccxt.SafeMapTyped(this.UrlsApi["ws"], marketType)
+	var typeUrls map[string]any
+	if m1, ok1 := this.Urls["api"].(map[string]any); ok1 {
+		if m2, ok2 := m1["ws"].(map[string]any); ok2 {
+			if marketType != nil {
+				typeUrls, _ = m2[*marketType].(map[string]any)
+			}
+		}
+	}
 	var url *string = this.SafeString(typeUrls, "public")
 
 	r1 := <-this.Watch(url, messageHash, this.DeepExtend(request, paramsMarketType), messageHash)
@@ -1404,7 +1429,14 @@ func (this *Blofin) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], isPu
 	if isPublic == true {
 		privateOrPublic = "public"
 	}
-	var typeUrls map[string]any = ccxt.SafeMapTyped(this.UrlsApi["ws"], marketType)
+	var typeUrls map[string]any
+	if m1, ok1 := this.Urls["api"].(map[string]any); ok1 {
+		if m2, ok2 := m1["ws"].(map[string]any); ok2 {
+			if marketType != nil {
+				typeUrls, _ = m2[*marketType].(map[string]any)
+			}
+		}
+	}
 	var url *string = this.SafeString(typeUrls, privateOrPublic)
 
 	r1 := <-this.WatchMultiple(url, messageHashes, this.DeepExtend(request, paramsMarketType), messageHashes)
@@ -1594,9 +1626,12 @@ func (this *Blofin) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	this.CheckRequiredCredentials()
 	var messageHash string = "authenticate_hash"
 	var marketType string = "swap" // for now
-	var typeUrlsSrc, _ = this.UrlsApi["ws"].(map[string]any)
 	var typeUrls map[string]any
-	typeUrls, _ = typeUrlsSrc[marketType].(map[string]any)
+	if m1, ok1 := this.Urls["api"].(map[string]any); ok1 {
+		if m2, ok2 := m1["ws"].(map[string]any); ok2 {
+			typeUrls, _ = m2[marketType].(map[string]any)
+		}
+	}
 	var url *string = this.SafeString(typeUrls, "private")
 	var client ccxt.ClientInterface = this.Client(url)
 	var future *ccxt.Future = client.ReusableFuture(messageHash)

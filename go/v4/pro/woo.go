@@ -2292,8 +2292,8 @@ func (this *Woo) HandleUnSubscription(client ccxt.ClientInterface, message map[s
 	if subscription == nil {
 		subscription = map[string]any{}
 	}
-	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
-	var unsubMessageHashes []any = ccxt.SafeListTyped(subscription, "unsubMessageHashes")
+	var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
+	var unsubMessageHashes, _ = subscription["unsubMessageHashes"].([]any)
 	for i := 0; i < len(subMessageHashes); i++ {
 		var subHash *string = this.SafeString(subMessageHashes, i)
 		var unsubHash *string = this.SafeString(unsubMessageHashes, i)

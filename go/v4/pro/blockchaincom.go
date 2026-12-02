@@ -362,7 +362,7 @@ func (this *Blockchaincom) HandleTicker(client ccxt.ClientInterface, message map
 	} else if event != nil && *event == "snapshot" {
 		ticker = ccxt.TickerToMap(this.ParseTicker(message, market))
 	} else if event != nil && *event == "updated" {
-		var lastTicker any = ccxt.TickerToMap(this.Tickers[symbol])
+		var lastTicker map[string]any = ccxt.TickerToMap(this.Tickers[symbol])
 		ticker = this.ParseWsUpdatedTicker(message, lastTicker, market)
 	}
 	var messageHash string = "ticker:" + symbol

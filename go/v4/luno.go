@@ -2008,7 +2008,7 @@ func (this *Luno) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 		}
 		currency = this.Currency(code)
 		var accountsByCurrencyCode map[string]any = this.IndexBy(this.Accounts, "currency")
-		var account map[string]any = nil
+		var account map[string]any
 		if code != nil {
 			account, _ = accountsByCurrencyCode[*code].(map[string]any)
 		}

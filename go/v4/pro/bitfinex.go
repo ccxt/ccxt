@@ -399,7 +399,10 @@ func (this *Bitfinex) HandleOHLCV(client ccxt.ClientInterface, message []any, su
 	if data == nil {
 		data = []any{}
 	}
-	var first []any = ccxt.SafeListTyped(data, 0)
+	var first []any
+	if 0 < len(data) {
+		first, _ = data[0].([]any)
+	}
 	var channel string = *this.SafeString(subscription, "channel", "")
 	var key string = *this.SafeString(subscription, "key", "")
 	var keyParts []string = strings.Split(key, ":")
@@ -791,7 +794,13 @@ func (this *Bitfinex) ParseWsTrade(tradeResult any, optionalArgs ...any) map[str
 	//
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var trade []any = this.SafeListSlice(tradeResult, "result", []any{})
+	var trade []any
+	if tradeMap, ok := tradeResult.(map[string]any); ok {
+		trade, _ = tradeMap["result"].([]any)
+	}
+	if trade == nil {
+		trade = []any{}
+	}
 	var numFields int = len(trade)
 	var isPublic bool = (numFields <= 8)
 	var marketId *string = nil
@@ -1105,7 +1114,7 @@ func (this *Bitfinex) HandleOrderBook(client ccxt.ClientInterface, message []any
 				deltas, _ = message[1].([]any)
 			}
 			for i := 0; i < len(deltas); i++ {
-				var delta []any = ccxt.SafeListTyped(deltas, i)
+				var delta, _ = deltas[i].([]any)
 				var deltaAmount *float64 = this.SafeNumber(delta, 2)
 				if deltaAmount == nil {
 					continue
@@ -1201,14 +1210,17 @@ func (this *Bitfinex) HandleChecksum(client ccxt.ClientInterface, message []any,
 	var symbol *string = this.SafeSymbol(marketId)
 	var channel string = "book"
 	var messageHash string = channel + ":" + marketId
-	var book map[string]any = ccxt.SafeMapTyped(this.Orderbooks, symbol)
+	var book ccxt.OrderBookInterface
+	if symbol != nil {
+		book = this.Orderbooks[*symbol]
+	}
 	if book == nil {
 		return
 	}
 	var depth int = 25 // covers the first 25 bids and asks
 	var stringArray []string = []string{}
-	var bids any = book["bids"]
-	var asks any = book["asks"]
+	var bids ccxt.IOrderBookSide = book.GetBids()
+	var asks ccxt.IOrderBookSide = book.GetAsks()
 	var prec string = *this.SafeString(subscription, "prec", "P0")
 	var isRaw bool = (prec == "R0")
 	var idToCheck int
@@ -1219,8 +1231,18 @@ func (this *Bitfinex) HandleChecksum(client ccxt.ClientInterface, message []any,
 	}
 	// pepperoni pizza from bitfinex
 	for i := 0; i < depth; i++ {
-		var bid []any = ccxt.SafeListTyped(bids, i)
-		var ask []any = ccxt.SafeListTyped(asks, i)
+		var bid []any
+		if bids != nil {
+			if bidData := bids.GetData(); i >= 0 && i < len(bidData) {
+				bid = bidData[i]
+			}
+		}
+		var ask []any
+		if asks != nil {
+			if askData := asks.GetData(); i >= 0 && i < len(askData) {
+				ask = askData[i]
+			}
+		}
 		if bid != nil {
 			var bidId *string = this.NumberToString(this.SafeNumber(bid, idToCheck))
 			if bidId != nil {
@@ -1382,7 +1404,13 @@ func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, 
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var balance any = this.ParseWsBalance(rawBalance)
 		var balanceType *string = this.SafeString(rawBalance, 0)
-		var oldBalance map[string]any = this.SafeDictMap(this.Balance, balanceType, map[string]any{})
+		var oldBalance map[string]any
+		if balanceType != nil {
+			oldBalance, _ = this.Balance[*balanceType].(map[string]any)
+		}
+		if oldBalance == nil {
+			oldBalance = map[string]any{}
+		}
 		if code != nil {
 			oldBalance[*code] = balance
 		}
@@ -1453,7 +1481,7 @@ func (this *Bitfinex) HandleUnsubscriptionStatus(client ccxt.ClientInterface, me
 	var subscription map[string]any = client.SubscriptionDict("unsubscribe:" + subMessageHash)
 	client.SubscriptionDel(unSubChannel)
 	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+	var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 	if messageHashes != nil {
 		for i := 0; i < len(messageHashes); i++ {
 			var messageHash string = messageHashes[i]
