@@ -2365,7 +2365,7 @@ function goChan3StructPass (content: string, table: Map<string, string>): string
 function goChan3Pass (content: string, table: Map<string, string> = goChan3Table ()): string {
     GO_CHAN_BASE_EPOCH++;
     const shadow = goChan3Shadow (table);
-    return goChan3StructRowNilReads (goChan3StructRowReads (goChan3StructRowRecv (goChan3StructListPass (goChan3StructPass (goChan3LowerAbsent (goChan3PassMarked (content, shadow), shadow), table), table))));
+    return goChan3WatchMultipleMapReads (goChan3StructRowNilReads (goChan3StructRowReads (goChan3StructRowRecv (goChan3StructListPass (goChan3StructPass (goChan3LowerAbsent (goChan3PassMarked (content, shadow), shadow), table), table)))));
 }
 
 // a struct receive boxed to a map / list only to pick one row back into the same struct (`TFromMap(SafeMapTyped(box, k))`):
@@ -11272,8 +11272,8 @@ ${constStatements.join('\n')}
             [/(var \w+ any = )(this\.SafeBool(?:2|N)?\((?:[^()]|\([^()]*\))*\))/g, '$1DerefScalar($2)'],
         ]);
         // outcome/safeOutcome (: PredictionOutcomeMarket) and parseSearchQueries (: string[]) have no venue override
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'Outcome', undefined, true);
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'SafeOutcome', undefined, true);
+        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'Outcome', (expr: string) => expr === 'outcome', false);
+        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'SafeOutcome', (expr: string) => (expr === 'outcome') || (expr === 'market') || (expr === 'outcomeObjValue'), false);
         baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'ParseSearchQueries', undefined, true, '[]string');
         // applyEventFetchParams (: any[]) has no venue override: every return is the events list (ListTyped), so fetchEvents cores send []any
         baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'ApplyEventFetchParams', undefined, true, '[]any');
@@ -11937,7 +11937,7 @@ ${caseStatements.join('\n')}
                 newBody = scanned.text;
             } else {
                 const returns = body.match (/^[ \t]*return .*$/gm) || [];
-                if ((returns.length !== 1) || (!accept (returns[0].trim ().replace (/\s+/g, ' ').replace (/^return /, '')))) { return content; }
+                if ((returns.length === 0) || ((returns.length > 1) && /\bfunc\s*\(/.test (body)) || !returns.every ((r) => accept (r.trim ().replace (/\s+/g, ' ').replace (/^return /, '')))) { return content; }
             }
             const head = content.substring (headStart, open);
             out += content.substring (cursor, headStart) + head.replace (/\s+any\s*$/, ' ' + goType + ' ') + '{' + newBody;
@@ -19222,4 +19222,41 @@ function goGetLimitLocalRetype (content: string): string {
             return ((binds.length === 1) && (uses === known + 1) && !new RegExp ('[(,]\\s*' + name + ' ').test (header)) ? (head + '*int64' + tail) : m;
         });
     });
+}
+
+// ---- H105-G01: WatchMultiple receives whose sole Value read is MapTyped(rN.Value) read WatchMultipleMap directly
+function goChan3WatchMultipleMapReads (content: string): string {
+    if ((content.indexOf ('<-this.WatchMultiple(') < 0) || (content.indexOf ('MapTyped(') < 0)) { return content; }
+    const masked = goMaskGoCode (content);
+    const edits: Edit[] = [];
+    const site = /^\t+(r\d*) := <-this\.WatchMultiple\(/gm;
+    for (let m = site.exec (masked); m !== null; m = site.exec (masked)) {
+        const name = m[1];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index);
+        const fn = masked.substring (fs0, fe0);
+        const binds = fn.match (new RegExp ('\\n\\t*' + name + ' := ', 'g')) ?? [];
+        if (binds.length !== 1) { continue; }
+        const callAt = m.index + m[0].length - 1;
+        const scope = masked.substring (callAt, fe0);
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\.Value\\b', 'g');
+        const uses: { start: number, end: number }[] = [];
+        let allMapTyped = true;
+        for (let u = useRe.exec (scope); u !== null; u = useRe.exec (scope)) {
+            const at = callAt + u.index;
+            const end = at + u[0].length;
+            const ls = masked.lastIndexOf ('\n', at) + 1;
+            const le = masked.indexOf ('\n', at);
+            const before = masked.substring (ls, at);
+            const after = masked.substring (end, le);
+            const wrap = /((?:ccxt\.)?)MapTyped\($/.exec (before);
+            if ((wrap === null) || (after[0] !== ')')) { allMapTyped = false; break; }
+            uses.push ({ 'start': at - wrap[0].length, 'end': end + 1 });
+        }
+        if (!allMapTyped || (uses.length === 0)) { continue; }
+        edits.push ({ 'start': callAt, 'end': callAt, 'text': 'Map' });
+        for (const u of uses) {
+            edits.push ({ 'start': u.start, 'end': u.end, 'text': name + '.Value' });
+        }
+    }
+    return goChan3Splice (content, edits);
 }

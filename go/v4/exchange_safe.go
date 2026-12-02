@@ -1112,7 +1112,8 @@ func (this *BaseExchange) SafeIntegerProductN(obj any, keys []any, multiplier an
 // SafeDictMap is SafeDict read as map[string]any
 // (absent, or a non-map value/default, is a nil map).
 func (this *BaseExchange) SafeDictMap(dictionaryOrList any, key any, optionalArgs ...any) map[string]any {
-	return MapTyped(this.SafeDict(dictionaryOrList, key, optionalArgs...))
+	asMap, _ := derefScalar(this.SafeDict(dictionaryOrList, key, optionalArgs...)).(map[string]any)
+	return asMap
 }
 
 // SafeList2Strings and SafeListNStrings are SafeList2 / SafeListN read as the []string a string-list

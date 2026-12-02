@@ -88,8 +88,29 @@ func (this *BaseExchange) HandleUntilOption(key string, request map[string]any, 
 // tuple spelled as two Go results: the option value as GetValue reads it and the params map
 // (without the option keys, or without callerMethodName); the transpiled copy is dropped.
 func (this *BaseExchange) HandleOptionAndParams(params any, methodName any, optionName any, optionalArgs ...any) (any, map[string]any) {
-	value, rest := this.optionAndParams(params, methodName, optionName, GetArg(optionalArgs, 0, nil))
-	return value, MapTyped(rest)
+	return this.optionAndParamsMap(params, methodName, optionName, GetArg(optionalArgs, 0, nil))
+}
+
+// optionAndParamsMap is optionAndParams when the caller returns a map[string]any params copy.
+func (this *BaseExchange) optionAndParamsMap(params any, methodName any, optionName any, defaultValue any) (any, map[string]any) {
+	paramsMap, _ := derefScalar(params).(map[string]any)
+	defaultOptionName := "default" + this.Capitalize(optionName)
+	if value := this.SafeValue2(paramsMap, optionName, defaultOptionName); value != nil {
+		return derefScalar(value), this.OmitDict(paramsMap, []any{optionName, defaultOptionName})
+	}
+	callerMethodName := this.SafeString(paramsMap, "callerMethodName", methodName)
+	paramsCallerMethodName := paramsMap
+	if callerMethodName != nil {
+		paramsCallerMethodName = this.OmitDict(paramsMap, "callerMethodName")
+	}
+	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
+	if derefScalar(value) == nil {
+		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
+	}
+	if derefScalar(value) == nil {
+		value = defaultValue
+	}
+	return derefScalar(value), paramsCallerMethodName
 }
 
 // optionAndParams keeps params as given (a list request body passes through the Nullable twins).
@@ -115,8 +136,15 @@ func (this *BaseExchange) optionAndParams(params any, methodName any, optionName
 
 // HandleOptionAndParams2 is HandleOptionAndParams over two option names.
 func (this *BaseExchange) HandleOptionAndParams2(params any, methodName1 any, optionName1 any, optionName2 any, optionalArgs ...any) (any, map[string]any) {
-	value, rest := this.optionAndParams2(params, methodName1, optionName1, optionName2, GetArg(optionalArgs, 0, nil))
-	return value, MapTyped(rest)
+	return this.optionAndParams2Map(params, methodName1, optionName1, optionName2, GetArg(optionalArgs, 0, nil))
+}
+
+func (this *BaseExchange) optionAndParams2Map(params any, methodName1 any, optionName1 any, optionName2 any, defaultValue any) (any, map[string]any) {
+	value, paramsOption1 := this.optionAndParamsMap(params, methodName1, optionName1, nil)
+	if value != nil {
+		return value, this.OmitDict(paramsOption1, optionName2)
+	}
+	return this.optionAndParamsMap(paramsOption1, methodName1, optionName2, defaultValue)
 }
 
 func (this *BaseExchange) optionAndParams2(params any, methodName1 any, optionName1 any, optionName2 any, defaultValue any) (any, any) {

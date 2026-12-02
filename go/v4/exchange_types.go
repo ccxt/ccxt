@@ -96,29 +96,6 @@ func SafeListTyped(m any, key any) []any {
 	return asSlice
 }
 
-// SafeDict2Typed mirrors SafeDict2's admit-set for a local declared map[string]any: the first
-// member key1/key2 holds that IsDictionary admits, the caller's default otherwise, handed back as a
-// plain map like MapTyped.
-func SafeDict2Typed(m any, key1 any, key2 any, optionalArgs ...any) map[string]any {
-	defaultValue := GetArg(optionalArgs, 0, nil)
-	isDict := func(v any) bool {
-		switch derefScalar(v).(type) {
-		case map[string]any, Dict, map[any]any, OrderBookInterface:
-			return true
-		}
-		return false
-	}
-	value := SafeValue(m, key1, nil)
-	if isDict(value) {
-		return MapTyped(value)
-	}
-	value = SafeValue(m, key2, nil)
-	if isDict(value) {
-		return MapTyped(value)
-	}
-	return MapTyped(defaultValue)
-}
-
 // SafeList2Typed mirrors SafeList2's admit-set for a local declared []any: the first member
 // key1/key2 holds that is neither nil nor a non-array, the caller's default otherwise.
 func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {
