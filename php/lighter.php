@@ -394,17 +394,17 @@ class lighter extends Exchange {
     public function load_account(mixed $chainId, ?string $privateKey, string $apiKeyIndex, string $accountIndex, $params = array()) {
         $this->init_auth_object($accountIndex, $apiKeyIndex);
         $cachedAuths = $this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $accountIndex, array()), $apiKeyIndex);
-        $cachedSigner = $this->safe_value($cachedAuths, 'signer');
-        if ($cachedSigner !== null) {
-            return $cachedSigner;
+        $signer = $this->safe_value($cachedAuths, 'signer');
+        if ($signer !== null) {
+            return $signer;
         }
         $libraryPath = $this->handle_option_string_and_params($params, 'loadAccount', 'libraryPath')[0];
         $lighterPrivateKeyIsSet = ($privateKey !== null) && ($privateKey !== '');
         if ($lighterPrivateKeyIsSet && ($libraryPath !== null) && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
             // load lighter library, and create lighter client
-            $loadedSigner = $this->load_lighter_library($libraryPath, $chainId, $privateKey, $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), true);
-            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $loadedSigner ));
-            return $loadedSigner;
+            $signer = $this->load_lighter_library($libraryPath, $chainId, $privateKey, $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), true);
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $signer ));
+            return $signer;
         }
         $privateKeyIsSet = ($this->privateKey !== null) && ($this->privateKey !== '');
         if ($privateKeyIsSet && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
@@ -412,13 +412,13 @@ class lighter extends Exchange {
                 throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details => https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
-            $unloadedSigner = $this->load_lighter_library($libraryPath, $chainId, '', $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), false);
-            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $unloadedSigner ));
+            $signer = $this->load_lighter_library($libraryPath, $chainId, '', $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), false);
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $signer ));
             $res = $this->change_api_key();
             $this->handle_builder_fee_approval($this->parse_to_int($accountIndex), $this->parse_to_int($apiKeyIndex));
             return $res;
         }
-        return null;
+        return $signer;
     }
 
     public function set_auth_entry(string $accIdx, string $keyIdx, array $entry) {
