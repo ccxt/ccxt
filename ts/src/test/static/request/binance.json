@@ -2027,7 +2027,20 @@
                     "USDBRL/USDT:USDT"
                 ],
                 "output": null
-            }
+            },
+          {
+            "description": "Portfolio margin linear conditional fetchOrder",
+            "method": "fetchOrder",
+            "url": "https://binance.com",
+            "input": [
+              "999888777",
+              "BTC/USDT:USDT",
+              {
+                "portfolioMargin": true,
+                "stop": true
+              }
+            ]
+          }
         ],
         "fetchOpenOrders": [
             {
