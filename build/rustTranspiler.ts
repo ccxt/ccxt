@@ -7339,6 +7339,7 @@ const RUST_TYPED_DICT_PRODUCERS: Array<[string, 'dict' | 'opt' | 'built']> = [
     ['fetch_ticker_v1', 'opt'],
     ['fetch_ticker_v2', 'opt'],
     ['fetch_account', 'opt'],
+    ['parse_currencies', 'built'],
 ];
 function rustTypedDictProducers (content: string): string {
     const parseOrder = '<Self as crate::exchange::DerivedExchange>::parse_order(', boxOrder = '.map_or(Value::Null, Value::Dict)';
