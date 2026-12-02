@@ -5459,6 +5459,7 @@ const RUST_PARSE_LIST_FNS = [
     'parse_ledger', 'arrays_concat', 'fetch_ledger_entries_by_ids',
     'fetch_orders_by_ids', 'parse_prediction_orders', 'filter_by_outcome_since_limit',
     'fetch_paginated_call_cursor', 'fetch_orders_classic',
+    'get_leverage_tiers_paginated',
 ];
 // venue-declared members of the list above: typed only in a file whose own declaration passes the proof
 const RUST_VENUE_LIST_FNS = new Set(RUST_PARSE_LIST_FNS.slice(RUST_PARSE_LIST_FNS.indexOf('get_asset_history_rows')));
