@@ -30,7 +30,7 @@ public class Throttler
     //  thread and nothing keeps an unused instance alive.
     private readonly ConcurrentQueue<ThrottleRequest> arrivals = new ConcurrentQueue<ThrottleRequest>();
 
-    //  1 while an owner is draining, 0 otherwise; only changed through Interlocked/Volatile
+    //  1 while an owner is draining, 0 otherwise; only changed through Interlocked
     private int running = 0;
 
     //  rate-limit state, kept on the instance so it outlives each owner
@@ -77,8 +77,12 @@ public class Throttler
             {
                 return true;
             }
-            Volatile.Write(ref this.running, 0);
-            //  a request posted after the peek above and before the write saw an owner
+            //  Interlocked, not Volatile.Write: the release must be visible to callers before
+            //  the queue is read again below. A plain store can still sit in the CPU's store
+            //  buffer (x86/x64) while that read runs, and a caller posting in between would
+            //  see an owner, start none, and have its request stranded.
+            Interlocked.Exchange(ref this.running, 0);
+            //  a request posted after the peek above and before the release saw an owner
             //  and started none, so look again; whoever wins the flag drains it
             if (this.arrivals.IsEmpty || Interlocked.CompareExchange(ref this.running, 1, 0) != 0)
             {
