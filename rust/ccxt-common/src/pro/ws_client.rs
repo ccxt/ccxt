@@ -1716,7 +1716,7 @@ mod tests {
         let hashes = vec!["ticker24h".to_string()];
         client.note_futures(&hashes);
         let payload: List = std::sync::Arc::new(vec![Value::Int(42)]);
-        ClientHandle::from_value(&client_value(url)).resolve_list(payload.clone(), hashes[0].as_str());
+        ClientHandle::from_value(&client_value(url)).resolve_list(std::sync::Arc::clone(&payload), hashes[0].as_str());
         assert_eq!(client.take_settled(&hashes), None);
         let got = client.take_settled_as::<List>(&hashes).expect("settled").expect("resolved");
         assert_eq!(got, payload);

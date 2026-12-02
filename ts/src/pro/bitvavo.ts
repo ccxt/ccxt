@@ -1940,9 +1940,9 @@ export default class bitvavo extends bitvavoRest {
             'fill': this.handleMyTrade,
         };
         const event = this.safeString (message, 'event');
-        const eventMethod = this.safeValue (eventMethods, event);
-        if (eventMethod !== undefined) {
-            eventMethod.call (this, client, message);
+        let method = this.safeValue (eventMethods, event);
+        if (method !== undefined) {
+            method.call (this, client, message);
             return;
         }
         const actionMethods: Dict = {
@@ -1965,9 +1965,9 @@ export default class bitvavo extends bitvavoRest {
             'getMarkets': this.handleMarkets,
         };
         const action = this.safeString (message, 'action');
-        const actionMethod = this.safeValue (actionMethods, action);
-        if (actionMethod !== undefined) {
-            actionMethod.call (this, client, message);
+        method = this.safeValue (actionMethods, action);
+        if (method !== undefined) {
+            method.call (this, client, message);
         }
     }
 }
