@@ -693,11 +693,11 @@ export default class foxbit extends foxbitRest {
      * @ignore
      * @method
      * @name foxbit#retryOrderBookSnapshot
-     * @description asks again for an orderbook snapshot that came empty, unless the book synced in the meantime
+     * @description asks again for an orderbook snapshot after the backoff of an empty or untrusted snapshot or of a repeated resync, unless the book synced in the meantime
      * @param {string} url the url of the public websocket connection
      * @param {object} requestParams the channel and the market of the orderbook subscription
      * @param {string} retryId the id of this retry, stored on the subscription that scheduled it
-     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed or the connection that scheduled the retry is gone
+     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed, the connection that scheduled the retry is gone or a newer retry replaced this one
      */
     async retryOrderBookSnapshot (url: string, requestParams: Dict, retryId: string) {
         if (this.safeValue (this.clients, url) === undefined) {
