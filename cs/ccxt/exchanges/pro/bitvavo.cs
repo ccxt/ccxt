@@ -2129,17 +2129,26 @@ public partial class bitvavo : ccxt.bitvavo
         {
             this.handleErrorMessage(client, message);
         }
-        Dictionary<string, object> methods = new Dictionary<string, object>() {
+        Dictionary<string, object> eventMethods = new Dictionary<string, object>() {
             { "subscribed", this.handleSubscriptionStatus },
             { "unsubscribed", this.handleUnsubscriptionStatus },
             { "book", this.handleOrderBook },
-            { "getBook", this.handleOrderBookSnapshot },
             { "trade", this.handleTrade },
             { "candle", this.handleOHLCV },
             { "ticker24h", this.handleTicker },
             { "authenticate", this.handleAuthenticationMessage },
             { "order", this.handleOrder },
             { "fill", this.handleMyTrade },
+        };
+        string? eventVar = this.safeString(message, "event");
+        object method = this.safeValue(eventMethods, eventVar);
+        if ((method != null))
+        {
+            DynamicInvoker.InvokeMethod(method, new object[] { client, message});
+            return;
+        }
+        Dictionary<string, object> actionMethods = new Dictionary<string, object>() {
+            { "getBook", this.handleOrderBookSnapshot },
             { "privateCreateOrder", this.handleSingleOrder },
             { "privateUpdateOrder", this.handleSingleOrder },
             { "privateGetBalance", this.handleFetchBalance },
@@ -2157,17 +2166,9 @@ public partial class bitvavo : ccxt.bitvavo
             { "getCandles", this.handleFetchOHLCV },
             { "getMarkets", this.handleMarkets },
         };
-        string? eventVar = this.safeString(message, "event");
-        object method = this.safeValue(methods, eventVar);
-        if ((method == null))
-        {
-            string? action = this.safeString(message, "action");
-            method = this.safeValue(methods, action);
-            if ((method != null))
-            {
-                DynamicInvoker.InvokeMethod(method, new object[] { client, message});
-            }
-        } else
+        string? action = this.safeString(message, "action");
+        method = this.safeValue(actionMethods, action);
+        if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
         }
