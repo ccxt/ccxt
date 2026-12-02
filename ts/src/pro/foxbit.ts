@@ -907,11 +907,41 @@ export default class foxbit extends foxbitRest {
         return message;
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#errorFeedback
+     * @description describes an error frame for an exception from its event, routing params, code and message, leaving out the frame the client sent, which the exchange echoes back in input
+     * @param {object} message the error frame
+     * @param {string} [errorMessage] the error message of the frame
+     * @returns {string} the exception message
+     */
+    errorFeedback (message: Dict, errorMessage: Str): string {
+        const requestParams = this.safeDict (message, 'params', {});
+        const routing: Dict = {};
+        const keys = [ 'channel', 'market_symbol', 'type' ];
+        for (let i = 0; i < keys.length; i++) {
+            const value = this.safeString (requestParams, keys[i]);
+            if (value !== undefined) {
+                routing[keys[i]] = value;
+            }
+        }
+        const error = this.safeDict (message, 'error', {});
+        const context: Dict = {
+            'type': this.safeString (message, 'type'),
+            'event': this.safeString (message, 'event'),
+            'params': routing,
+            'code': this.safeString (error, 'code'),
+            'message': errorMessage,
+        };
+        return this.id + ' ' + this.json (context);
+    }
+
     handleErrorMessage (client: Client, message: Dict) {
         const data = this.safeDict (message, 'data', {});
         const error = this.safeDict (message, 'error', {});
         const errorMessage = this.safeStringN (message, [ 'message', 'details' ], this.safeString2 (data, 'message', 'details', this.safeString (error, 'details')));
-        const feedback = this.id + ' ' + this.json (message);
+        const feedback = this.errorFeedback (message, errorMessage);
         let exception = undefined;
         try {
             this.throwExactlyMatchedException (this.exceptions['ws']['exact'], this.safeString (error, 'code'), feedback);
@@ -925,7 +955,7 @@ export default class foxbit extends foxbitRest {
         const messageHash = this.messageHashFromParams (requestParams);
         if (messageHash === undefined) {
             if (exception instanceof BadSymbol) {
-                exception = new ExchangeError (this.id + ' ' + this.json (message));
+                exception = new ExchangeError (feedback);
             }
             const waitingHashes = Object.keys (client.futures);
             for (let i = 0; i < waitingHashes.length; i++) {
