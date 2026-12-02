@@ -409,6 +409,8 @@ class Proof {
         // another local (or its clone) proves like that local; a branch value proves when both arms do
         const other = t.match(/^([a-z][A-Za-z0-9_]*)(?:\.clone\(\))?$/);
         if (other !== null) return other[1] === self || this.localTagFree(other[1], body, region, depth + 1);
+        const nativeDictRow = t.match(/^\(?if let Some\(Value::Dict\(__m\)\) = ([A-Za-z_]\w*)(?:\.(?:as_deref|as_array)\(\)\.map\(Vec::as_slice\)\.unwrap_or_default\(\))?\.get\([^)]+\) \{ std::sync::Arc::clone\(__m\) \} else \{ Default::default\(\) \}\)?$/);
+        if (nativeDictRow !== null) return this.wireRead(nativeDictRow[1], body, region, depth + 1);
         const arms = ifElseArms(t);
         if (arms !== undefined) return arms.every(a => this.srcTagFree(a, body, region, depth + 1, self));
         if (/^\(\{\s*let mut m = indexmap::IndexMap::new\(\);[\s\S]*\n\s*m\s*\}\)$/.test(t)) return true;
@@ -5567,14 +5569,16 @@ function typeDictPushLists(content: string): string {
         const rest = content.slice(at + d[0].length, end < 0 ? content.length : at + end);
         const read = new RegExp(String.raw`\b${v}\.get\((\w+) as usize\)\.cloned\(\)\.unwrap_or\(Value::Null\)\.into_dict\(\)`, 'g');
         const sdt = new RegExp(String.raw`self\.safe_dict_t\(&${v}, Value::Int\((\w+)\)\)`, 'g');
+        const nat = new RegExp(String.raw`\(if let Some\(Value::Dict\(__m\)\) = ${v}\.get\((\w+) as usize\) \{ std::sync::Arc::clone\(__m\) \} else \{ Default::default\(\) \}\)`, 'g');
         const uses = [...rest.matchAll(new RegExp(String.raw`\b${v}\b`, 'g'))];
         const ok = uses.every((u) => {
-            const r = rest.slice(u.index!, u.index! + 120);
+            const r = rest.slice(u.index!, u.index! + 140);
             return new RegExp(String.raw`^${v}\.(?:push\(Value::Dict\(\w+\)\);|len\(\) as i64)`).test(r) || rustDictPushEnd(rest, u.index!, v) > 0
                 || new RegExp(String.raw`^${v}\.get\(\w+ as usize\)\.cloned\(\)\.unwrap_or\(Value::Null\)\.into_dict\(\)`).test(r)
-                || new RegExp(String.raw`^${v}, Value::Int\(\w+\)\)`).test(r) && rest.slice(u.index! - 18, u.index!) === 'self.safe_dict_t(&';
+                || new RegExp(String.raw`^${v}, Value::Int\(\w+\)\)`).test(r) && rest.slice(u.index! - 18, u.index!) === 'self.safe_dict_t(&'
+                || new RegExp(String.raw`^${v}\.get\(\w+ as usize\) \{ std::sync::Arc::clone\(__m\) \} else \{ Default::default\(\) \}\)`).test(r) && rest.slice(u.index! - 33, u.index!) === '(if let Some(Value::Dict(__m)) = ';
         });
-        if (!ok || !(read.test(rest) || sdt.test(rest))) continue;
+        if (!ok || !(read.test(rest) || sdt.test(rest) || nat.test(rest))) continue;
         const init = d[2] === 'Vec::new()' ? d[2] : d[2].replace('.into_iter().map(Value::Dict).collect()', '');
         let pushed = rest;
         for (let k = pushed.indexOf(`${v}.push(Value::Dict(`); k >= 0; k = pushed.indexOf(`${v}.push(Value::Dict(`, k + 1)) {
@@ -5583,7 +5587,8 @@ function typeDictPushLists(content: string): string {
         }
         const typedRest = pushed.replace(new RegExp(String.raw`\b${v}\.push\(Value::Dict\((\w+)\)\);`, 'g'), `${v}.push($1);`)
             .replace(read, `${v}.get($1 as usize).cloned().unwrap_or_default()`)
-            .replace(sdt, `${v}.get($1 as usize).cloned().unwrap_or_default()`);
+            .replace(sdt, `${v}.get($1 as usize).cloned().unwrap_or_default()`)
+            .replace(nat, `${v}.get($1 as usize).cloned().unwrap_or_default()`);
         content = content.slice(0, at) + `let mut ${v}: Vec<crate::value::Dict> = ${init};` + typedRest + content.slice(at + d[0].length + rest.length);
     }
     return content;
@@ -6984,11 +6989,10 @@ function typeUntilOptionTupleReturn(content: string): string {
 }
 // slot 0 of a `dict_` pair return: a boxed map literal or Dict moves out unboxed, any other value unboxes natively
 function rustDictPairSlot0(v: string): string { const m = /^Value::(?:Map\((\w+)\)|Dict\((\w+)\))$/.exec(v); return m === null ? rustH105R04UnboxDict(v) : m[1] !== undefined ? `std::sync::Arc::new(${m[1]})` : m[2]; }
-// a venue `[x, Dict]` tuple re-boxed only to read slot 1 through safe_dict*: slot 1 is always a Dict, so read `.1`
+// a venue/base `[x, Dict]` tuple re-boxed only to read slot 1 through safe_dict*: slot 1 is always a Dict, so read `.1`
 function readVenueTupleDictSlot(content: string): string {
-    if (!RUST_TUPLE_VENUE_FNS.some(r => content.includes(r[0] + '('))) return content;
-    const names = RUST_TUPLE_VENUE_FNS.map(r => r[0]).join('|');
-    const re = new RegExp(String.raw`self\.(safe_dict_t|safe_dict_or|safe_dict_or_o|safe_dict)\(\{ let __t = ((?:self|exchange)(?:\.parent)?\.(?:${names})\()`, 'g');
+    if (!content.includes('{ let __t = ')) return content;
+    const re = new RegExp(String.raw`self\.(safe_dict_t|safe_dict_or|safe_dict_or_o|safe_dict)\(\{ let __t = ((?:self|exchange)(?:\.parent)?\.(?:${RUST_TUPLE_FN_NAME})\()`, 'g');
     let out = '', last = 0;
     for (let m: RegExpExecArray | null; (m = re.exec(content)) !== null;) {
         const callEnd = rustCloseParen(content, m.index + m[0].length);
