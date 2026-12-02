@@ -1269,14 +1269,14 @@ impl crate::exchange::DerivedExchange for Phemex {
         //
         let marketId: Option<String> = self.safe_string_k_opt(info, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
-        let riskLimits: crate::value::List = self.safe_list_k_t(crate::value::KeyRead::key_read(&&marketResolved, "info"), "riskLimits");
+        let riskLimits: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(crate::value::KeyRead::key_read(&&marketResolved, "info"), "riskLimits"));
         let mut tiers: Vec<Value> = Vec::new();
         let mut minNotional: Option<i64> = Some(0);
         {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (riskLimits.len() as i64) } {
-            let mut tier: Option<crate::value::Dict> = self.safe_dict_o(&riskLimits, Value::Int(i));
+            let tier: crate::value::Dict = riskLimits.get(i as usize).cloned().unwrap_or_default();
             let maxNotional: Option<i64> = self.safe_integer_k(&tier, "limit", &[]).as_i64();
             let minNotionalResponse: Option<i64> = minNotional; // java req
             tiers.push(Value::Map({
@@ -1288,7 +1288,7 @@ impl crate::exchange::DerivedExchange for Phemex {
                     m.insert("maxNotional".to_string(), Value::from(maxNotional));
                     m.insert("maintenanceMarginRate".to_string(), self.safe_number_k(&tier, "maintenanceMargin", &[]));
                     m.insert("maxLeverage".to_string(), Value::Null);
-                    m.insert("info".to_string(), tier.map_or(Value::Null, Value::Dict));
+                    m.insert("info".to_string(), Value::from(&tier));
                 m
             }));
             minNotional = maxNotional;
@@ -3273,7 +3273,7 @@ impl Phemex {
         //     }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let currencies: crate::value::List = self.safe_list_k_t(&data, "currencies");
-        return self.parse_currencies(&currencies);
+        return Value::Dict(self.parse_currencies(&currencies));
         Value::Null
         }).await?))
     }
@@ -7262,7 +7262,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             result.push(<Self as crate::exchange::DerivedExchange>::parse_adl_rank(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_77).as_ref(), None).map_or(Value::Null, Value::Dict));
         }
         }
-        return self.filter_by_array_adl_ranks(Value::from(result), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr), Value::Bool(false)]);
+        return self.filter_by_array_adl_ranks(Value::from(result), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
         Value::Null
         }).await?))
     }

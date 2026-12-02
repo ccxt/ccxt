@@ -4365,13 +4365,13 @@ impl Krakenfutures {
         }
         let marketIds: Option<crate::value::List> = self.market_ids(symbols.as_array());
         let response: crate::value::Dict = self.call_method_t("public_get_tickers", &[&params]).await;
-        let tickers: crate::value::List = self.safe_list_k_t(&response, "tickers");
+        let tickers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "tickers"));
         let mut fundingRates: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_16: bool = true;
             while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (tickers.len() as i64) } {
-            let entry: Option<crate::value::Dict> = self.safe_dict_o(&tickers, Value::Int(i));
+            let entry: crate::value::Dict = tickers.get(i as usize).cloned().unwrap_or_default();
             let entry_symbol: Option<String> = self.safe_string_k_opt(&entry, "symbol", &[]);
             if (marketIds.is_some()) {
                 if !self.in_array(&entry_symbol, &marketIds) {
@@ -4379,7 +4379,7 @@ impl Krakenfutures {
                 }
             }
             let market: crate::types::Market = self.safe_market(entry_symbol.as_deref(), None, &[]);
-            let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, entry.as_ref(), Some(&market)).unwrap_or_default();
+            let parsed: crate::value::Dict = <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, Some(&entry), Some(&market)).unwrap_or_default();
             fundingRates.push(Value::Dict(parsed));
         }
         }
@@ -4439,17 +4439,17 @@ impl Krakenfutures {
         //        ]
         //    }
         //
-        let rates: crate::value::List = self.safe_list_k_t(&response, "rates");
+        let rates: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "rates"));
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_17: bool = true;
             while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (rates.len() as i64) } {
-            let item: Option<crate::value::Dict> = self.safe_dict_o(&rates, Value::Int(i));
+            let item: crate::value::Dict = rates.get(i as usize).cloned().unwrap_or_default();
             let datetime: Option<String> = self.safe_string_k_opt(&item, "timestamp", &[]);
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), item.clone().map_or(Value::Null, Value::Dict));
+                    m.insert("info".to_string(), Value::from(&item));
                     m.insert("symbol".to_string(), symbol.clone());
                     m.insert("fundingRate".to_string(), self.safe_number_k(&item, "relativeFundingRate", &[]));
                     m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));

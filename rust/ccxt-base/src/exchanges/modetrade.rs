@@ -2341,7 +2341,7 @@ impl Modetrade {
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let tokenRows: crate::value::List = self.safe_list_k_t(&data, "rows");
-        return self.parse_currencies(&tokenRows);
+        return Value::Dict(self.parse_currencies(&tokenRows));
         Value::Null
         }).await?))
     }

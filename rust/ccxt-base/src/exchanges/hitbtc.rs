@@ -2387,7 +2387,7 @@ impl Hitbtc {
         //    }
         //
         let enhancedArray: crate::value::List = self.add_key_in_array_items(response, Value::Str("_coin_id".into()));
-        return self.parse_currencies(&enhancedArray);
+        return Value::Dict(self.parse_currencies(&enhancedArray));
         Value::Null
         }).await?))
     }

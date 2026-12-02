@@ -886,7 +886,7 @@ impl crate::exchange_generated::ExchangeBase for Bitstamp {
                 "is_fiat" => crate::Value::from(self.is_fiat(args.get(0).and_then(crate::Value::as_text).as_deref())),
                 "nonce" => crate::Value::from(self.nonce()),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
-                "parse_currencies" => self.parse_currencies(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "parse_currencies" => Value::Dict(self.parse_currencies(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate" => Value::Dict(self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_funding_rate_history" => Value::Dict(self.parse_funding_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -2947,12 +2947,12 @@ impl Bitstamp {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let response: Option<crate::value::List> = Some(self.fetch_markets_from_cache(&[Value::Dict(params)]).await);
-        return self.parse_currencies(&response);
+        return Value::Dict(self.parse_currencies(&response));
         Value::Null
         }).await?))
     }
 
-    pub fn parse_currencies(&mut self, rawCurrencies: impl Into<crate::Value>) -> Value {
+    pub fn parse_currencies(&mut self, rawCurrencies: impl Into<crate::Value>) -> crate::value::Dict {
         let rawCurrencies: Value = rawCurrencies.into();
         // each market row yields two currencies so the accumulation happens
         // in a local dictionary here instead of a temp key inside this.options
@@ -2995,9 +2995,9 @@ impl Bitstamp {
             }
         }
         }
-        return Value::Map(result);
+        return std::sync::Arc::new(result);
 
-    Value::Null
+    Default::default()
 }
 
 /*

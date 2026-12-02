@@ -602,7 +602,7 @@ impl Hitbtc {
             let item: crate::value::Dict = crate::value::KeyRead::read(&&data, &Value::from(marketId)).into_dict();
             let messageHash: String = format!("{}{}", "orderbooks::", symbol.as_deref().unwrap_or("null"));
             if !(self.orderbooks.has(&symbol)) {
-                let subscription: crate::value::Dict = self.safe_dict_t(&(client).subscriptions, Value::from(messageHash.as_str()));
+                let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let limit: Option<i64> = self.safe_integer_k(&subscription, "limit", &[]).as_i64();
                 { let __cv = self.order_book(&[Value::Map({
     let m = indexmap::IndexMap::new();

@@ -2392,7 +2392,7 @@ impl Whitebit {
         // }
         //
         let enhancedArray: crate::value::List = self.add_key_in_array_items(response, Value::Str("_coin_id".into()));
-        return self.parse_currencies(&enhancedArray);
+        return Value::Dict(self.parse_currencies(&enhancedArray));
         Value::Null
         }).await?))
     }
@@ -2568,7 +2568,7 @@ impl Whitebit {
         let feesById: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[&response]);
+        }), &[response]);
         let currencyIds: Vec<Value> = Value::Array(feesById.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
@@ -2577,7 +2577,7 @@ impl Whitebit {
             let entry: Option<&str> = currencyIds.get(i as usize).and_then(Value::as_str);
             let splitEntry: crate::value::List = crate::value::List::new(if let Some(__s) = entry.as_deref() { __s.split(" ").map(Value::from).collect() } else { Vec::new() });
             let currencyId: Option<String> = splitEntry.get(0).and_then(Value::as_str).map(str::to_owned);
-            let feeInfo: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::from(entry.as_deref()));
+            let feeInfo: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = feesById.get(entry.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
                 let depositWithdrawFee: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = depositWithdrawFees.get(code.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });

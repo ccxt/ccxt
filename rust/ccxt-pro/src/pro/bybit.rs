@@ -3459,7 +3459,7 @@ impl Bybit {
                     if !(__ch.has_subscription(messageHash.as_deref())) {
                         continue;
                     }
-                    let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(messageHash.as_deref()));
+                    let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(messageHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let subId: Option<String> = self.safe_string_k_opt(&subscription, "id", &[]);
                     if (reqId == subId) {
                         foundSubscription = true;

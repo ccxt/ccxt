@@ -338,7 +338,7 @@ impl Deepcoin {
         let url: String = self.safe_string(crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public"), &marketType, &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let requestId: i64 = self.request_id();
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_str()));
-        let existingSubscription: Option<crate::value::Dict> = self.safe_dict_o(&(client).subscriptions, Value::from(messageHash));
+        let existingSubscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (existingSubscription.is_none()) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", self.id, " no subscription for ").into()), Value::from(messageHash))));
         }
@@ -1693,12 +1693,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let data: crate::value::Dict = self.safe_dict_k_t(&first, "d");
         let action: Option<String> = self.safe_string_k_opt(&data, "A", &[]); // 1 = subscribe, 0 = unsubscribe
         if (action.as_deref() == Some("0")) {
-            let subscriptionsById: crate::value::Dict = self.index_by(__ch.subscriptions.clone(), Value::Str("id".into()));
+            let subscriptionsById: crate::value::Dict = self.index_by(&__ch.subscriptions, Value::Str("id".into()));
             let subId: Option<i64> = self.safe_integer_k(&data, "L", &[]).as_i64();
             let subscription: crate::value::Dict = self.safe_dict_t(&subscriptionsById, subId); // original watch subscription
             let subHash: String = self.safe_string_k(&subscription, "subHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let unsubHash: String = format!("{}{}", "unsubscribe::", subHash);
-            let unsubsciption: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(unsubHash)); // unWatch subscription
+            let unsubsciption: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(unsubHash.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() }); // unWatch subscription
             self.handle_un_subscription(client, Value::Dict(unsubsciption));
         }
 }
@@ -1737,7 +1737,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let first: crate::value::Dict = response.get(0).cloned().unwrap_or_default();
         let data: crate::value::Dict = self.safe_dict_k_t(&first, "d");
         let requestId: Option<i64> = self.safe_integer_k(&data, "L", &[]).as_i64();
-        let subscriptionsById: crate::value::Dict = self.index_by(__ch.subscriptions.clone(), Value::Str("id".into()));
+        let subscriptionsById: crate::value::Dict = self.index_by(&__ch.subscriptions, Value::Str("id".into()));
         let subscription: crate::value::Dict = self.safe_dict_t(&subscriptionsById, requestId);
         let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "subHash", &[]);
         let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));

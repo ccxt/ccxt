@@ -1476,7 +1476,8 @@ impl Blofin {
                     m.insert("symbols".to_string(), Value::from(vec![Value::from(symbol.as_deref())]));
                 m
             }));
-            self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
+            let unsubHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+            self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::from(unsubHash), &[]);
         }  else if (channel.starts_with("candle")) {
             let interval: String = channel.replace("candle", "");
             let timeframe: Option<String> = self.find_timeframe(Value::from(interval), &[]);
@@ -1488,7 +1489,8 @@ impl Blofin {
                     m
                 }));
             }
-            self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
+            let unsubHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+            self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(unsubHash), &[]);
         }
 }
 

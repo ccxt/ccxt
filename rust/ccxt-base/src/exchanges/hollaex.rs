@@ -1432,7 +1432,7 @@ impl Hollaex {
             m
         })]).as_map().cloned().unwrap_or_default();
         let mut values: crate::value::List = crate::value::List::new(coins.values().cloned().collect());
-        return self.parse_currencies(&values);
+        return Value::Dict(self.parse_currencies(&values));
         Value::Null
         }).await?))
     }

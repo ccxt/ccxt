@@ -1358,8 +1358,8 @@ impl Binanceusdm {
     }
 
     /// Auto-generated wrapper for the `sapiGetEquityTradeHistory` implicit endpoint.
-    pub async fn sapi_get_equity_trade_history(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("sapi_get_equity_trade_history".into()), optional_args).await
+    pub async fn sapi_get_equity_trade_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("sapi_get_equity_trade_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `sapiGetEquityTokenizedConvertStatus` implicit endpoint.

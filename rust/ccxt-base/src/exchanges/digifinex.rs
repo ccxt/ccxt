@@ -1014,14 +1014,14 @@ impl crate::exchange::DerivedExchange for Digifinex {
         //     }
         //
         let mut tiers: Vec<Value> = Vec::new();
-        let brackets: crate::value::List = self.safe_list_k_t(&info, "open_max_limits");
+        let brackets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&info, "open_max_limits"));
         let marketId: Option<String> = self.safe_string_k_opt(info, "instrument_id", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         {
                         let mut i: i64 = 0;
             let mut __for_first_17: bool = true;
             while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (brackets.len() as i64) } {
-            let mut tier: Option<crate::value::Dict> = self.safe_dict_o(&brackets, Value::Int(i));
+            let tier: crate::value::Dict = brackets.get(i as usize).cloned().unwrap_or_default();
             tiers.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("tier".to_string(), Value::Int((i + 1)));
@@ -1031,7 +1031,7 @@ impl crate::exchange::DerivedExchange for Digifinex {
                     m.insert("maxNotional".to_string(), self.safe_number_k(&tier, "max_limit", &[]));
                     m.insert("maintenanceMarginRate".to_string(), Value::Null);
                     m.insert("maxLeverage".to_string(), self.safe_number_k(&tier, "leverage", &[]));
-                    m.insert("info".to_string(), tier.map_or(Value::Null, Value::Dict));
+                    m.insert("info".to_string(), Value::from(&tier));
                 m
             }));
         }
@@ -2189,7 +2189,7 @@ impl Digifinex {
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
         let groupedById: crate::value::Dict = self.group_by(Value::Arr(data), Value::Str("currency".into()), &[]);
         let mut values: crate::value::List = crate::value::List::new(groupedById.values().cloned().collect());
-        return self.parse_currencies(&values);
+        return Value::Dict(self.parse_currencies(&values));
         Value::Null
         }).await?))
     }
@@ -6036,12 +6036,12 @@ impl Digifinex {
             m
         });
         let codesValue: Option<crate::value::List> = self.market_codes(&[codes]);
-        let rows: crate::value::List = self.to_array_t(response);
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(response));
         {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (rows.len() as i64) } {
-            let entry: Option<crate::value::Dict> = self.safe_dict_o(&rows, Value::Int(i));
+            let entry: crate::value::Dict = rows.get(i as usize).cloned().unwrap_or_default();
             let mut code: Option<String> = self.safe_currency_code(self.safe_string_k(&entry, "currency", &[]).as_str(), None);
             if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
                 if !(matches!(code.as_deref(), Some(__k) if depositWithdrawFees.contains_key(__k))) {
@@ -6054,7 +6054,7 @@ impl Digifinex {
                 }
                 let depositWithdrawFee: Value = depositWithdrawFees.get(code.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
                 let mut depositWithdrawInfo: Value = depositWithdrawFee.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null);
-                if let Value::Arr(__a) = &mut depositWithdrawInfo { std::sync::Arc::make_mut(__a).push(entry.clone().map_or(Value::Null, Value::Dict)); }
+                if let Value::Arr(__a) = &mut depositWithdrawInfo { std::sync::Arc::make_mut(__a).push(Value::from(&entry)); }
                 let networkId: Option<String> = self.safe_string_k_opt(&entry, "chain", &[]);
                 let withdrawFee: Option<f64> = self.safe_number_k(&entry, "min_withdraw_fee", &[]).as_f64();
                 let withdrawResult: indexmap::IndexMap<String, Value> = ({

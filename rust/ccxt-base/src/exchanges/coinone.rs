@@ -1166,7 +1166,7 @@ impl Coinone {
         //     }
         //
         let currencies: crate::value::List = self.safe_list_k_t(&response, "currencies");
-        return self.parse_currencies(&currencies);
+        return Value::Dict(self.parse_currencies(&currencies));
         Value::Null
         }).await?))
     }
@@ -1229,13 +1229,13 @@ impl Coinone {
         //         ]
         //     }
         //
-        let tickers: crate::value::List = self.safe_list_k_t(&response, "tickers");
+        let tickers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "tickers"));
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (tickers.len() as i64) } {
-            let mut entry: Option<crate::value::Dict> = self.safe_dict_o(&tickers, Value::Int(i));
+            let entry: crate::value::Dict = tickers.get(i as usize).cloned().unwrap_or_default();
             let id: Option<String> = self.safe_string_k_opt(&entry, "id", &[]);
             let baseId: Option<String> = self.safe_string_upper_k_opt(&entry, "target_currency", &[]);
             let quoteId: Option<String> = self.safe_string_upper_k_opt(&entry, "quote_currency", &[]);
@@ -1305,7 +1305,7 @@ impl Coinone {
     m
 }));
                     m.insert("created".to_string(), Value::Null);
-                    m.insert("info".to_string(), entry.map_or(Value::Null, Value::Dict));
+                    m.insert("info".to_string(), Value::Dict(entry));
                 m
             }));
         }

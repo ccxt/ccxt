@@ -1712,7 +1712,7 @@ impl Bitteam {
         //
         statusesResponse = Value::Dict(self.index_by(statusesResponse, Value::Str("unified_cryptoasset_id".into())));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("_temp_currencies_statuses".into(), statusesResponse); }
-        let result: crate::value::Dict = self.parse_currencies(&currencies).into_dict();
+        let result: crate::value::Dict = self.parse_currencies(&currencies);
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).shift_remove("_temp_currencies_statuses"); }
         return Value::Dict(result);
         Value::Null

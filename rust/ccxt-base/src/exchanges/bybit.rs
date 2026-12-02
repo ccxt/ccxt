@@ -2441,7 +2441,7 @@ impl crate::exchange_generated::ExchangeBase for Bybit {
                 "get_amount" => crate::Value::from(self.get_amount(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_f64))),
                 "get_bybit_type" => { let __t = self.get_bybit_type(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>());
                     Value::from(vec![__t.0, Value::Dict(__t.1)]) },
-                "get_leverage_tiers_paginated" => self.get_leverage_tiers_paginated(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..]).await,
+                "get_leverage_tiers_paginated" => Value::Arr(self.get_leverage_tiers_paginated(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..]).await),
                 "get_price" => self.get_price(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref()),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
@@ -6213,7 +6213,7 @@ impl Bybit {
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let rows: crate::value::List = self.safe_list_k_t(&data, "rows");
-        return self.parse_currencies(&rows);
+        return Value::Dict(self.parse_currencies(&rows));
         Value::Null
         }).await?))
     }
@@ -12609,7 +12609,7 @@ impl Bybit {
     }
 
 
-    pub async fn get_leverage_tiers_paginated(&mut self, symbol: Option<&str>, optional_args: &[Value]) -> Value {
+    pub async fn get_leverage_tiers_paginated(&mut self, symbol: Option<&str>, optional_args: &[Value]) -> crate::value::List {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -12625,7 +12625,7 @@ impl Bybit {
         let paginate: bool = paginateparamsPaginateVariable.0 == Some(true);
         let paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.1;
         if paginate {
-            return Value::Arr(self.fetch_paginated_call_cursor(Value::Str("getLeverageTiersPaginated".into()), &[&Value::from(symbol), &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await);
+            return self.fetch_paginated_call_cursor(Value::Str("getLeverageTiersPaginated".into()), &[&Value::from(symbol), &Value::Null, &Value::Null, &Value::from(&paramsPaginate), &Value::Str("nextPageCursor".into()), &Value::Str("cursor".into()), &Value::Null, &Value::Int(100)]).await;
         }
         let subTypeparamsSubTypeVariable = self.handle_sub_type_and_params(Value::Str("getLeverageTiersPaginated".into()), market.as_ref(), &[&Value::from(&paramsPaginate), &Value::Str("linear".into())]);
         let subType: Option<String> = subTypeparamsSubTypeVariable.0.as_str().map(str::to_owned);
@@ -12666,9 +12666,7 @@ impl Bybit {
         if total > 0 {
             rows.push(Value::Dict(lastRow));
         }
-        return Value::from(rows);
-
-    Value::Null
+        return std::sync::Arc::new(rows);
 }
 
 /*
@@ -12707,7 +12705,7 @@ impl Bybit {
         m.insert("paginationCalls".to_string(), Value::Int(200));
     m
 }), &[&params]);
-        let data: Option<crate::value::List> = self.get_leverage_tiers_paginated(symbol.as_deref(), &[__ws_arg_79]).await.into_opt_list();
+        let data: Option<crate::value::List> = Some(self.get_leverage_tiers_paginated(symbol.as_deref(), &[__ws_arg_79]).await);
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         return Value::Dict(self.parse_leverage_tiers(&data, &[symbolsNormalized.map_or(Value::Null, Value::Arr), Value::Str("symbol".into())]));
         Value::Null

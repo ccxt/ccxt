@@ -1522,7 +1522,7 @@ impl Bigone {
         // }
         //
         let currenciesData: crate::value::List = self.safe_list_k_t(&data, "data");
-        return self.parse_currencies(&currenciesData);
+        return Value::Dict(self.parse_currencies(&currenciesData));
         Value::Null
         }).await?))
     }

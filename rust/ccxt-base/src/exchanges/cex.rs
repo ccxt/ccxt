@@ -1222,7 +1222,7 @@ impl Cex {
         let dataNetworks: crate::value::Dict = self.safe_dict_k_t(responses.get(1).cloned().unwrap_or(Value::Null), "data");
         let currenciesIndexed: crate::value::Dict = self.index_by(Value::Arr(dataCurrencies), Value::Str("currency".into()));
         let data: crate::value::Dict = self.deep_extend_t(currenciesIndexed, &[&dataNetworks]);
-        return self.parse_currencies(self.to_array(&data));
+        return Value::Dict(self.parse_currencies(self.to_array(&data)));
         Value::Null
         }).await?))
     }

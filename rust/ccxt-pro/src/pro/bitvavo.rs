@@ -2327,7 +2327,7 @@ impl Bitvavo {
         //
         let messageHash: Option<String> = (match message.get("requestId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let response: crate::value::List = message.key_list("response");
-        let currencies: crate::value::Dict = self.parse_currencies(&response).into_dict();
+        let currencies: crate::value::Dict = self.parse_currencies(&response);
         client.resolve(Value::Dict(currencies), messageHash.as_deref());
 }
 

@@ -1629,7 +1629,7 @@ impl Coinsph {
 });
         }
         let response: crate::value::List = self.private_get_openapi_wallet_v1_config_getall(&[&params]).await.unwrap_or_default();
-        return self.parse_currencies(&response);
+        return Value::Dict(self.parse_currencies(&response));
         Value::Null
         }).await?))
     }

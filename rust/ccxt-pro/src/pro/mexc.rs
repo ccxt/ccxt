@@ -447,18 +447,7 @@ impl Mexc {
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str("ticker".into()));
         }
         let __ws_arg_1 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        let ticker: crate::value::List = self.watch_multiple(&url, &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await.into_list();
-        if isSpot && self.newUpdates.as_bool() == Some(true) {
-            let mut result: indexmap::IndexMap<String, Value> = ({
-                let m = indexmap::IndexMap::new();
-                m
-            });
-            let tickerSymbol: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
-            if (tickerSymbol.is_some()) {
-                result.insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), Value::Arr(ticker));
-            }
-            return Value::Map(result);
-        }
+        self.watch_multiple(&url, &messageHashes, __ws_arg_1, &messageHashes, Value::Null).await;
         return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
@@ -1254,7 +1243,7 @@ impl Mexc {
         let marketId: Option<String> = self.safe_string2_opt(&message, Value::Str("s".into()), Value::Str("symbol".into()), &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
         let messageHash: String = format!("{}{}", "orderbook:", symbol.as_deref().unwrap_or("null"));
-        let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(messageHash.as_str()));
+        let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(messageHash.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let limit: Option<i64> = self.safe_integer_k(&subscription, "limit", &[]).as_i64();
         if !(self.orderbooks.has(&symbol)) {
             { let __cv = self.order_book(&[]); CacheStore::put(&mut self.orderbooks, &symbol, __cv); }

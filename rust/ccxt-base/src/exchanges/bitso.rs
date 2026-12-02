@@ -1436,7 +1436,7 @@ impl Bitso {
         let payload: crate::value::Dict = self.safe_dict_k_t(&catalogues, "payload");
         let currencies: crate::value::Dict = self.safe_dict_k_t(&payload, "currencies");
         let metadata: crate::value::List = self.safe_list_k_t(&currencies, "metadata");
-        return self.parse_currencies(&metadata);
+        return Value::Dict(self.parse_currencies(&metadata));
         Value::Null
         }).await?))
     }

@@ -618,8 +618,8 @@ impl Btse {
     }
 
     /// Auto-generated wrapper for the `privateDeleteFuturesApiV23Order` implicit endpoint.
-    pub async fn private_delete_futures_api_v23_order(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("private_delete_futures_api_v23_order".into()), optional_args).await
+    pub async fn private_delete_futures_api_v23_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_delete_futures_api_v23_order", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteSpotApiV33UserWalletAddress` implicit endpoint.

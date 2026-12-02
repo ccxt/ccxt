@@ -1523,7 +1523,7 @@ pub trait ExchangeBase:
     Default::default()
 }
 
-    fn parse_currencies(&mut self, rawCurrencies: impl Into<crate::Value>) -> Value {
+    fn parse_currencies(&mut self, rawCurrencies: impl Into<crate::Value>) -> crate::value::Dict {
         let rawCurrencies: Value = rawCurrencies.into();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -1544,9 +1544,9 @@ pub trait ExchangeBase:
             }
         }
         }
-        return Value::Map(result);
+        return std::sync::Arc::new(result);
 
-    Value::Null
+    Default::default()
 }
 
     fn parse_market(&self, mut market: Value) -> crate::value::Dict {
@@ -9235,8 +9235,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 
     fn filter_by_array_adl_ranks(&self, mut objects: Value, mut key: Value, optional_args: &[Value]) -> Value {
         let values = get_arg(optional_args, 0, Value::Null);
-        let indexed = get_arg(optional_args, 1, Value::Bool(true));
-        return self.to_array(self.filter_by_array(objects, key, values, &[indexed]));
+        return self.to_array(Value::Arr(self.filter_by_array_list(objects, key, values)));
 
     Value::Null
 }
@@ -11599,6 +11598,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 }));
+        if (amount == Value::Null) {
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " editOrderWs() requires an amount argument")));
+        }
         if let Err(__e) = self.cancel_order_ws(id.as_str().unwrap_or_default(), symbol.as_str(), Value::Null).await { panic!("{}", __e) }
         return crate::types::IntoRaw::into_raw(self.create_order_ws(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), amount.as_f64().unwrap_or_default(), price.as_f64(), params).await);
         Value::Null
@@ -12043,6 +12045,9 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 }));
+        if (amount == Value::Null) {
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " editOrder() requires an amount argument")));
+        }
         if let Err(__e) = self.cancel_order(id.as_str().unwrap_or_default(), symbol.as_str(), Value::Null).await { panic!("{}", __e) }
         return crate::types::IntoRaw::into_raw(self.create_order(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), amount.as_f64().unwrap_or_default(), price.as_f64(), params).await);
         Value::Null
@@ -13708,7 +13713,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "parse_borrow_rate_history" => Value::Arr(self.parse_borrow_rate_history(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null))),
             "parse_conversion" => <Self as crate::exchange_generated::ExchangeBase>::parse_conversion(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
             "parse_conversions" => self.parse_conversions(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-            "parse_currencies" => self.parse_currencies(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+            "parse_currencies" => Value::Dict(self.parse_currencies(args.get(0).cloned().unwrap_or(crate::Value::Null))),
             "parse_currency" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_currency(self, args.get(0).cloned().unwrap_or(crate::Value::Null))),
             "parse_deposit_address" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::parse_deposit_address(self, args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
             "parse_deposit_addresses" => self.parse_deposit_addresses(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),

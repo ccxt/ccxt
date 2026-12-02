@@ -7223,7 +7223,7 @@ impl Htx {
     let m = indexmap::IndexMap::new();
     m
 })); }
-        return self.parse_currencies(&data);
+        return Value::Dict(self.parse_currencies(&data));
         Value::Null
         }).await?))
     }

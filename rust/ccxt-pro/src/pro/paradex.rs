@@ -681,7 +681,7 @@ if _try_result.is_err() {
             if (((if let (Some(__h), Some(__n)) = (unsubHash.as_deref(), Some("unsubscribe:")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) != 0) {
                 continue;
             }
-            let unsubscription: crate::value::Dict = self.safe_dict_t(&(client).subscriptions, Value::from(unsubHash.as_deref()));
+            let unsubscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(unsubHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let pendingHashes: crate::value::List = self.safe_list_k_t(&unsubscription, "subscribeHashes");
             let mut pending: bool = false;
             {
@@ -842,7 +842,7 @@ if _try_result.is_err() {
             if (((if let (Some(__h), Some(__n)) = (unsubHash.as_deref(), Some("unsubscribe:")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) != 0) {
                 continue;
             }
-            let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(unsubHash.as_deref()));
+            let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(unsubHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&subscription, "id", &[]).as_str() == Some(requestId)) {
                 self.clean_unsubscribed(client, unsubHash.as_deref().unwrap_or_default(), &subscription);
             }
@@ -1756,7 +1756,8 @@ if _try_result.is_err() {
                 let mut __for_first_21: bool = true;
                 while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (subMessageHashes.len() as i64) } {
                 let subHash: String = self.safe_string(&subMessageHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-                self.clean_unsubscription(&client.as_value(), Value::from(subHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subHash).into()), &[]);
+                let unsubscribeHash: String = format!("{}{}", "unsubscribe:", subHash);
+                self.clean_unsubscription(&client.as_value(), Value::from(subHash), Value::from(unsubscribeHash), &[]);
             }
             }
             self.clean_cache(Value::Map({
@@ -3647,7 +3648,7 @@ if _try_result.is_err() {
                     let mut __for_first_38: bool = true;
                     while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (subscribeHashes.len() as i64) } {
                     let subscribeHash: Option<String> = subscribeHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                    let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(subscribeHash.as_deref()));
+                    let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(subscribeHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                     if ((requestId.as_deref() == self.safe_string_k(&subscription, "id", &[]).as_str())) {
                         handled = true;
                         __ch.remove_subscription(subscribeHash.as_deref());

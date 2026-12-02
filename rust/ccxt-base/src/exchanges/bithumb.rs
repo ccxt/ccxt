@@ -2258,7 +2258,7 @@ impl Bithumb {
                             let mut __for_first_9: bool = true;
                             while { if !__for_first_9 { j += 1; } __for_first_9 = false; j < (ids.len() as i64) } {
                             let id: Option<&str> = ids.get(j as usize).and_then(Value::as_str);
-                            let mut ticker: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::from(id.as_deref()));
+                            let mut ticker: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = responseDict.get(id.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
                             if (ticker.is_some()) {
                                 { let __be_tmp = self.safe_string_k(&ticker, "market", &[Value::from(id.as_deref())]); if let Some(__d) = &mut ticker { std::sync::Arc::make_mut(__d).insert("market".into(), __be_tmp); }; }
                                 std::sync::Arc::make_mut(&mut tickers).push(ticker.map_or(Value::Null, Value::Dict));

@@ -2173,7 +2173,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let resultData: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let currencyMap: crate::value::Dict = self.safe_dict_k_t(&resultData, "currency_map");
         let enhancedArray: crate::value::List = self.add_key_in_array_items(Value::Dict(currencyMap), Value::Str("_coin_id".into()));
-        return self.parse_currencies(&enhancedArray);
+        return Value::Dict(self.parse_currencies(&enhancedArray));
         Value::Null
         }).await?))
     }
@@ -3903,7 +3903,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let addresses: crate::value::List = self.safe_list_k_t(&data, "deposit_address_list");
+        let addresses: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&data, "deposit_address_list"));
         let addressesLength: i64 = addresses.len() as i64;
         if (addressesLength == 0) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchDepositAddressesByNetwork() generating address...")));
@@ -3916,7 +3916,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < addressesLength } {
-            let mut value: Option<crate::value::Dict> = self.safe_dict_o(&addresses, Value::Int(i));
+            let value: crate::value::Dict = addresses.get(i as usize).cloned().unwrap_or_default();
             let addressString: Option<String> = self.safe_string_k_opt(&value, "address", &[]);
             let currencyId: Option<String> = self.safe_string_k_opt(&value, "currency", &[]);
             let responseCode: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -3929,7 +3929,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if (network.is_some()) {
                 result.insert(network.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), value.map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::Dict(value));
         m.insert("currency".to_string(), responseCode.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::from(network.as_deref()));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));

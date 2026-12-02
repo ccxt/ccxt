@@ -1744,7 +1744,7 @@ impl Poloniex {
             let symbol: Option<String> = crate::value::KeyRead::key_read(&&market, "symbol").as_str().map(str::to_owned);
             let name: String = "book_lv2".to_string();
             let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", name, "::").into()), symbol.as_deref().unwrap_or("null"));
-            let subscription: crate::value::Dict = self.safe_dict_t(&(client).subscriptions, Value::from(messageHash.as_str()));
+            let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
             let limit: Option<i64> = self.safe_integer_k(&subscription, "limit", &[]).as_i64();
             let timestamp: Option<i64> = self.safe_integer_k(&item, "ts", &[]).as_i64();
             let asks: crate::value::List = self.safe_list_k_t(&item, "asks");
@@ -1964,7 +1964,8 @@ impl Poloniex {
                         m.insert("symbols".to_string(), Value::from(vec![Value::from(symbol.as_deref())]));
                     m
                 }));
-                self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
+                let unsubHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+                self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::from(unsubHash), &[]);
             }  else if (timeframe.is_some()) {
                 self.clean_cache(Value::Map({
                     let mut m = indexmap::IndexMap::new();
@@ -1972,7 +1973,8 @@ impl Poloniex {
                         m.insert("symbolsAndTimeframes".to_string(), Value::from(vec![Value::from(vec![symbol.map(Value::from).unwrap_or(Value::Null), Value::from(timeframe.as_deref())])]));
                     m
                 }));
-                self.clean_unsubscription(client, Value::from(subMessageHash.as_str()), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
+                let unsubHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+                self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(unsubHash), &[]);
             }
         }
         }

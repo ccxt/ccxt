@@ -1987,7 +1987,7 @@ impl Ndax {
         });
         let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.public_get_get_products(&[&__ws_arg_2]).await.unwrap_or_default();
-        return self.parse_currencies(&response);
+        return Value::Dict(self.parse_currencies(&response));
         Value::Null
         }).await?))
     }

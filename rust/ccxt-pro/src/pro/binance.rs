@@ -1767,7 +1767,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         //     }
         //
         let id: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let subscriptionsById: crate::value::Dict = self.index_by(__ch.subscriptions.clone(), Value::Str("id".into()));
+        let subscriptionsById: crate::value::Dict = self.index_by(&__ch.subscriptions, Value::Str("id".into()));
         let subscription: Value = self.safe_dict(&subscriptionsById, id.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
@@ -7514,7 +7514,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         // user subscription wraps message in subscriptionId and event
         let id: Option<String> = self.safe_string_k_opt(&messageValue, "id", &[]);
-        let subscriptions: crate::value::Dict = self.safe_dict_t(&(client).subscriptions, id.map(Value::from).unwrap_or(Value::Null));
+        let subscriptions: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut method: Option<String> = self.safe_value_k(&subscriptions, "method", &[]).as_str().map(str::to_owned);
         if (method.is_some()) {
             self.dispatch_ws_handler(&method, &[&client.as_value(), &messageValue]);

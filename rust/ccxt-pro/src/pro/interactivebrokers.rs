@@ -337,13 +337,13 @@ impl Interactivebrokers {
         }
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let awaitAuthenticated: bool = self.safe_bool_k_opt(&self.options, "awaitAuthenticated", &[Value::Bool(true)]).unwrap_or(true);
-        let isAuthenticated: bool = self.safe_bool_k_opt((client).subscriptions.clone(), "ibkrAuthenticated", &[Value::Bool(false)]).unwrap_or(false);
+        let isAuthenticated: bool = self.safe_bool_k_opt(&(client).subscriptions, "ibkrAuthenticated", &[Value::Bool(false)]).unwrap_or(false);
         // watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
         if awaitAuthenticated && !isAuthenticated {
             // resolved by the sts message
             let messageHash: String = "authenticated".to_string();
             self.watch(url.as_deref(), &messageHash[..], Value::Null, &messageHash[..], Value::Null).await;
-        }  else if !matches!(self.safe_bool_k((client).subscriptions.clone(), "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
+        }  else if !matches!(self.safe_bool_k(&(client).subscriptions, "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
             // resolved by the first system message, sent by IBKR right after the connection opens
             let messageHash: String = "connected".to_string();
             self.watch(url.as_deref(), messageHash.as_str(), Value::Null, messageHash.as_str(), Value::Null).await;
@@ -466,7 +466,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (subHashes.len() as i64) } {
             let subHash: String = self.safe_string(subHashes, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            self.clean_unsubscription(client, Value::from(subHash.as_str()), Value::Str(format!("{}{}", "unsubscribe::", subHash).into()), &[]);
+            let unsubHash: String = format!("{}{}", "unsubscribe::", subHash);
+            self.clean_unsubscription(client, Value::from(subHash), Value::from(unsubHash), &[]);
         }
         }
         self.clean_cache(subscription);
@@ -2038,7 +2039,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return;
         }
         let topic: String = (match __pro_message.get("topic").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
-        if (topic == "system") && !matches!(self.safe_bool_k(__ch.subscriptions.clone(), "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
+        if (topic == "system") && !matches!(self.safe_bool_k(&__ch.subscriptions, "ibkrConnected", &[Value::Bool(false)]), Value::Bool(true)) {
             __ch.add_subscription(&Value::Str("ibkrConnected".into()), Value::Bool(true));
             client.resolve(Value::Bool(true), "connected");
         }

@@ -1655,7 +1655,7 @@ impl Bitvavo {
     m
 }));
         let response: crate::value::List = self.public_get_assets(&[&params]).await.unwrap_or_default();
-        return self.parse_currencies(&response);
+        return Value::Dict(self.parse_currencies(&response));
         Value::Null
         }).await?))
     }

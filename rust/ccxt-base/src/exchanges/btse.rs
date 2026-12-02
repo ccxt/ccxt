@@ -1504,7 +1504,11 @@ impl Btse {
         m.insert("delete".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot/api/v3.3/order".to_string(), Value::Int(1));
-        m.insert("futures/api/v2.3/order".to_string(), Value::Int(1));
+        m.insert("futures/api/v2.3/order".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("cost".to_string(), Value::Int(1));
+    m
+}));
         m.insert("spot/api/v3.3/user/wallet/address".to_string(), Value::Int(15));
         m.insert("spot/api/v4/trade/orders".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -3742,7 +3746,7 @@ impl Btse {
             let m = indexmap::IndexMap::new();
             m
         });
-        let mut response: Value = Value::Null;
+        let mut response: Option<crate::value::List> = None;
         if (marketTypeOption.as_deref() == Some("spot")) {
             // the literal ALL value cancels every open order across all pairs
             request.insert("symbol".into(), Value::Str("ALL".into()));
@@ -3750,7 +3754,7 @@ impl Btse {
                 request.insert("symbol".into(), self.safe_string_k(&market, "id", &[]));
             }
             let __ws_arg_23 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.call_method(Value::Str("private_delete_spot_api_v4_trade_orders_all".into()), &[&__ws_arg_23]).await;
+            response = self.private_delete_spot_api_v4_trade_orders_all(&[&__ws_arg_23]).await;
         }  else {
             if (symbol == Value::Null) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " cancelAllOrders() requires a symbol argument for contract markets")));
@@ -3762,7 +3766,7 @@ impl Btse {
             let __ws_arg_24 = self.extend(Value::Map(request), &[&paramsMarketType]);
             response = self.private_delete_futures_api_v23_order(&[&__ws_arg_24]).await;
         }
-        return Value::Arr(self.parse_orders(self.to_array(response), market.as_ref(), &[]));
+        return Value::Arr(self.parse_orders(&response, market.as_ref(), &[]));
         Value::Null
         }).await?))
     }

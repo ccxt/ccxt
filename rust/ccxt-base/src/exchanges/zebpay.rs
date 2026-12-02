@@ -1327,7 +1327,7 @@ impl Zebpay {
         //     }
         //
         let rows: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_currencies(&rows);
+        return Value::Dict(self.parse_currencies(&rows));
         Value::Null
         }).await?))
     }

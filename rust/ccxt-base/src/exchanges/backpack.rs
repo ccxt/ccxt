@@ -3971,12 +3971,7 @@ impl Backpack {
         })]);
         if (self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ")) {
             let rfqResponse: crate::value::Dict = self.create_rfq_order(symbol.as_str().unwrap_or_default(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Value::from(amount), price, &[&Value::from(&orderParams)]).await.unwrap_or_default();
-            let mut rfqOrder: Option<crate::value::Dict> = self.safe_dict_o(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("order".to_string(), Value::Dict(rfqResponse));
-    m
-}), Value::Str("order".into()));
-            return rfqOrder.map_or(Value::Null, Value::Dict);
+            return Value::Dict(rfqResponse);
         }
         let orderRequest: crate::value::Dict = self.create_order_request(symbol.as_str(), type_var.as_str(), side.as_str(), Some(amount), price, &[&Value::Dict(orderParams)]);
         let response: crate::value::Dict = self.private_post_api_v1_order(&[&Value::Dict(orderRequest)]).await.unwrap_or_default();

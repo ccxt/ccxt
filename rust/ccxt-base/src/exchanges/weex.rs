@@ -940,18 +940,18 @@ impl crate::exchange::DerivedExchange for Weex {
             let m = indexmap::IndexMap::new();
             m
         });
-        let chains: crate::value::List = self.safe_list_k_t(&rawCurrency, "networkList");
+        let chains: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&rawCurrency, "networkList"));
         {
                         let mut j: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
-            let chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+            let chain: crate::value::Dict = chains.get(j as usize).cloned().unwrap_or_default();
             let networkId: Option<String> = self.safe_string_k_opt(&chain, "network", &[]);
             let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
             if (networkCode.is_some()) {
                 networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), chain.clone().map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::from(&chain));
         m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::from(networkCode.as_deref()));
         m.insert("active".to_string(), Value::Null);
@@ -2621,7 +2621,7 @@ impl Weex {
     m
 }));
         let response: crate::value::List = self.public_get_api_v3_coins(&[&params]).await.unwrap_or_default();
-        return self.parse_currencies(&response);
+        return Value::Dict(self.parse_currencies(&response));
         Value::Null
         }).await?))
     }

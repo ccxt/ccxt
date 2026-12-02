@@ -2238,7 +2238,7 @@ impl Delta {
         //     }
         //
         let currencies: crate::value::List = self.safe_list_k_t(&response, "result");
-        return self.parse_currencies(&currencies);
+        return Value::Dict(self.parse_currencies(&currencies));
         Value::Null
         }).await?))
     }

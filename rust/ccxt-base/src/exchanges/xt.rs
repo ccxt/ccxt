@@ -7398,7 +7398,8 @@ impl Xt {
  * @param {object} breakBySymbolSide the result of indexPositionBreakList()
  */
     pub fn merge_position_break_info(&self, mut entry: Value, breakBySymbolSide: &indexmap::IndexMap<String, Value>) -> crate::value::Dict {
-        let breakEntry: Option<crate::value::Dict> = self.safe_dict_o(&breakBySymbolSide, Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&entry, "symbol", &[Value::Str("".into())]), Value::Str("_".into())).into()), self.safe_string_k(&entry, "positionSide", &[Value::Str("".into())])).into()));
+        let breakKey: String = format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&entry, "symbol", &[Value::Str("".into())]), Value::Str("_".into())).into()), self.safe_string_k(&entry, "positionSide", &[Value::Str("".into())]));
+        let breakEntry: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = breakBySymbolSide.get(breakKey.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         let mut extra: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m

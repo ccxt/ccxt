@@ -1391,12 +1391,12 @@ impl Latoken {
         let currencies: crate::value::Dict = self.safe_dict_k_t(&self.options, "cachedCurrencies");
         let currenciesById: crate::value::Dict = self.index_by(Value::Dict(currencies), Value::Str("id".into()));
         let mut result: Vec<Value> = Vec::new();
-        let rawMarkets: crate::value::List = self.to_array_t(&response);
+        let rawMarkets: Vec<crate::value::Dict> = crate::value::dict_rows(self.to_array_t(&response));
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (rawMarkets.len() as i64) } {
-            let mut market: Option<crate::value::Dict> = self.safe_dict_o(&rawMarkets, Value::Int(i));
+            let market: crate::value::Dict = rawMarkets.get(i as usize).cloned().unwrap_or_default();
             let id: Option<String> = self.safe_string_k_opt(&market, "id", &[]);
             // the exchange shows them inverted
             let baseId: Option<String> = self.safe_string_k_opt(&market, "baseCurrency", &[]);
@@ -1474,7 +1474,7 @@ impl Latoken {
     m
 }));
                         m.insert("created".to_string(), self.safe_integer_k(&market, "created", &[]));
-                        m.insert("info".to_string(), market.map_or(Value::Null, Value::Dict));
+                        m.insert("info".to_string(), Value::from(&market));
                     m
                 }));
             }
@@ -1581,7 +1581,7 @@ impl Latoken {
             merged.push(mergedCurrency.map_or(Value::Null, Value::Dict));
         }
         }
-        return self.parse_currencies(Value::from(merged));
+        return Value::Dict(self.parse_currencies(Value::from(merged)));
         Value::Null
         }).await?))
     }

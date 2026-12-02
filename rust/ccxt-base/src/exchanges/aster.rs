@@ -2729,7 +2729,7 @@ impl Aster {
 }));
         let sapiResult: crate::value::Dict = self.call_method_t("sapi_public_get_v3_exchange_info", &[&params]).await;
         let sapiRows: crate::value::List = self.safe_list_k_t(&sapiResult, "assets");
-        return self.parse_currencies(&sapiRows);
+        return Value::Dict(self.parse_currencies(&sapiRows));
         Value::Null
         }).await?))
     }
@@ -5152,13 +5152,18 @@ impl Aster {
             let position: crate::value::Dict = positions.get(i as usize).cloned().unwrap_or_default();
             let marketId: Option<String> = self.safe_string_k_opt(&position, "symbol", &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, Value::Str("contract".into())]);
-            let code: Value = (if ((market).linear == Some(true)) { crate::value::KeyRead::key_read(&&market, "quote") } else { crate::value::KeyRead::key_read(&&market, "base") });
+            let mut code: Option<String> = None;
+            if ((market).linear == Some(true)) {
+                code = self.safe_string_k_opt(&market, "quote", &[]);
+            }  else {
+                code = self.safe_string_k_opt(&market, "base", &[]);
+            }
             let maintenanceMargin: Option<String> = self.safe_string_k_opt(&position, "maintMargin", &[]);
             // check for maintenance margin so empty positions are not returned
             let isPositionOpen: bool = (maintenanceMargin.as_deref() != Some("0")) && (maintenanceMargin.as_deref() != Some("0.00000000"));
             if !filterClosed || isPositionOpen {
                 // sometimes not all the codes are correctly returned...
-                let balance: Option<crate::value::Dict> = self.safe_dict_o(&balances, code);
+                let balance: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = balances.get(code.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
                 if (balance.is_some()) {
                     let __ws_arg_45 = self.extend(position, &[Value::Map({
                         let mut m = indexmap::IndexMap::new();

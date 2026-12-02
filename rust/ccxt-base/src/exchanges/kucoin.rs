@@ -644,19 +644,19 @@ if _try_result.is_err() {
             let m = indexmap::IndexMap::new();
             m
         });
-        let chains: crate::value::List = self.safe_list2_t(&currency, Value::Str("chains".into()), Value::Str("items".into()));
+        let chains: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list2_t(&currency, Value::Str("chains".into()), Value::Str("items".into())));
         let chainsLength: i64 = chains.len() as i64;
         {
                         let mut j: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { j += 1; } __for_first_3 = false; j < chainsLength } {
-            let chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+            let chain: crate::value::Dict = chains.get(j as usize).cloned().unwrap_or_default();
             let chainId: Option<String> = self.safe_string_k_opt(&chain, "chainId", &[]);
             let networkCode: Option<String> = self.network_id_to_code(chainId.as_deref(), code.as_deref());
             if (networkCode.is_some()) {
                 networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), chain.clone().map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::from(&chain));
         m.insert("id".to_string(), chainId.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&chain, "chainName", &[]));
         m.insert("code".to_string(), Value::from(networkCode.as_deref()));
@@ -5562,7 +5562,7 @@ impl Kucoin {
         }
         let brokenCurrencies: Value = self.handle_option(Value::Str("fetchCurrencies".into()), Value::Str("brokenCurrencies".into()), &[Value::from(vec![])]);
         let filteredCurrencies: Value = self.filter_out_by_array(self.safe_list_k(&response, "data", &[Value::from(vec![])]), Value::Str("currency".into()), &[brokenCurrencies]); // remove broken entries
-        return self.parse_currencies(filteredCurrencies);
+        return Value::Dict(self.parse_currencies(filteredCurrencies));
         Value::Null
         }).await?))
     }
@@ -10697,21 +10697,17 @@ impl Kucoin {
         //         ]
         //     }
         //
-        let data: Value = self.safe_dict_k(&response, "data", &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]);
+        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
-        let mut trades: Value = Value::Null;
+        let mut trades: Option<crate::value::List> = None;
         if parseResponseData {
-            trades = data;
+            trades = self.safe_list_k_or_o(&response, "data", Value::from(vec![]));
         }  else {
-            trades = self.safe_list_k(&data, "items", &[Value::from(vec![])]);
+            trades = self.safe_list_k_or_o(&data, "items", Value::from(vec![]));
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
         let mut tradesList: crate::value::List = std::sync::Arc::new(Vec::new());
-        if (trades != Value::Null) {
-            tradesList = self.to_array_t(trades);
+        if (trades.is_some()) {
+            tradesList = trades.unwrap_or_default();
         }
         return Value::Arr(self.parse_trades(&tradesList, market.as_ref(), &[&Value::from(since), &Value::from(limit)]));
 

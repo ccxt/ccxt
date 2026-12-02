@@ -2738,7 +2738,7 @@ impl Hashkey {
 }));
         let response: crate::value::Dict = self.public_get_api_v1_exchange_info(&[&params]).await.unwrap_or_default();
         let coins: crate::value::List = self.safe_list_k_t(&response, "coins");
-        return self.parse_currencies(&coins);
+        return Value::Dict(self.parse_currencies(&coins));
         Value::Null
         }).await?))
     }
@@ -5238,10 +5238,9 @@ impl Hashkey {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let methodName: String = "fetchTradingFee".to_string();
-        let mut response: Value = Value::Null;
         if (market).spot {
-            response = crate::types::IntoRaw::into_raw(self.fetch_trading_fees(params.clone()).await);
-            let mut fee: Option<crate::value::Dict> = self.safe_dict_o(&response, symbol);
+            let fees: crate::types::TradingFees = (match self.fetch_trading_fees(params.clone()).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            let mut fee: Option<crate::value::Dict> = crate::types::RecordRows::row_dict(&fees, &symbol);
             return fee.map_or(Value::Null, Value::Dict);
         }  else if (market).swap {
             let __ws_arg_44 = self.extend(Value::Map({

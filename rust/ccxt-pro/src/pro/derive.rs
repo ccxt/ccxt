@@ -680,7 +680,8 @@ impl Derive {
         if (self.orderbooks.has(&symbol)) {
             CacheStore::forget(&mut self.orderbooks, &symbol);
         }
-        self.clean_unsubscription(client, Value::from(topic), Value::Str(format!("{}{}", "unwatch", Value::from(topic)).into()), &[]);
+        let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
+        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[]);
 }
 
     pub fn handle_trades_un_subscription(&mut self, client: &Value, topic: &str) {
@@ -691,7 +692,8 @@ impl Derive {
         if (self.trades.has(&symbol)) {
             CacheStore::forget(&mut self.trades, &symbol);
         }
-        self.clean_unsubscription(client, Value::from(topic), Value::Str(format!("{}{}", "unwatch", Value::from(topic)).into()), &[]);
+        let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
+        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[]);
 }
 
     pub fn handle_ticker_un_subscription(&mut self, client: &Value, topic: &str) {
@@ -712,17 +714,20 @@ impl Derive {
             let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), bidAskHash));
             client.reject(error, bidAskHash.as_str());
         }
-        self.clean_unsubscription(client, Value::from(topic), Value::Str(format!("{}{}", "unwatch", Value::from(topic)).into()), &[]);
+        let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
+        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[]);
 }
 
     pub fn handle_orders_un_subscription(&mut self, client: &Value, topic: &str) {
         self.orders = None;
-        self.clean_unsubscription(client, Value::from(topic), Value::Str(format!("{}{}", "unwatch", Value::from(topic)).into()), &[Value::Bool(true)]);
+        let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
+        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[Value::Bool(true)]);
 }
 
     pub fn handle_my_trades_un_subscription(&mut self, client: &Value, topic: &str) {
         self.myTrades = None;
-        self.clean_unsubscription(client, Value::from(topic), Value::Str(format!("{}{}", "unwatch", Value::from(topic)).into()), &[Value::Bool(true)]);
+        let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
+        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[Value::Bool(true)]);
 }
 
     pub fn handle_un_subscribe(&mut self, client: &Value, message: &crate::value::Dict) -> crate::value::Dict {

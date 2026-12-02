@@ -1511,7 +1511,7 @@ impl Bullish {
         if (messageId.is_none()) || !(__ch.has_subscription((&messageId).as_deref())) {
             return;
         }
-        let subscription: Option<crate::value::Dict> = self.safe_dict_o(&__ch.subscriptions, Value::from(messageId.as_deref()));
+        let subscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(messageId.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (subscription.is_none()) || !matches!(self.safe_bool_k(&subscription, "unsubscribe", &[Value::Bool(false)]), Value::Bool(true)) {
             return;
         }

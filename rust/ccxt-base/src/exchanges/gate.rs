@@ -1990,7 +1990,7 @@ impl crate::exchange_generated::ExchangeBase for Gate {
                 "fetch_underlying_assets" => crate::Value::Arr(self.fetch_underlying_assets(&args[..].iter().collect::<Vec<_>>()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "get_margin_mode" => { let __t = self.get_margin_mode(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
-                "get_settlement_currencies" => self.get_settlement_currencies(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref()),
+                "get_settlement_currencies" => crate::Value::Arr(self.get_settlement_currencies(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref())),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "is_gate_futures_contract_with_decimal_size" => crate::Value::from(self.is_gate_futures_contract_with_decimal_size(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref())),
@@ -5385,7 +5385,7 @@ if _try_result.is_err() {
     m
 }));
         let mut result: Vec<Value> = Vec::new();
-        let mut swapSettlementCurrencies: Value = self.get_settlement_currencies(Some("swap"), Some("fetchMarkets"));
+        let mut swapSettlementCurrencies: Value = Value::Arr(self.get_settlement_currencies(Some("swap"), Some("fetchMarkets")));
         if matches!(self.safe_bool_k(&self.options, "sandboxMode", &[Value::Bool(false)]), Value::Bool(true)) {
             swapSettlementCurrencies = Value::from(vec![Value::Str("usdt".into())]); // gate sandbox only has usdt-margined swaps
         }
@@ -5426,7 +5426,7 @@ if _try_result.is_err() {
             return Value::from(vec![]);
         }
         let mut result: Vec<Value> = Vec::new();
-        let futureSettlementCurrencies: crate::value::List = self.get_settlement_currencies(Some("future"), Some("fetchMarkets")).into_list();
+        let futureSettlementCurrencies: crate::value::List = self.get_settlement_currencies(Some("future"), Some("fetchMarkets"));
         {
                         let mut c: i64 = 0;
             let mut __for_first_5: bool = true;
@@ -5977,13 +5977,11 @@ if _try_result.is_err() {
         return (marginMode.map(Value::from).unwrap_or(Value::Null), paramsUnifiedAccount);
 }
 
-    pub fn get_settlement_currencies(&self, type_var: Option<&str>, method: Option<&str>) -> Value {
+    pub fn get_settlement_currencies(&self, type_var: Option<&str>, method: Option<&str>) -> crate::value::List {
         let options: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.options.get(type_var.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() }); // [ 'BTC', 'USDT' ] unified codes
         let fetchMarketsContractOptions: crate::value::Dict = (if let Some(Value::Dict(__m)) = options.get(method.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let defaultSettle: Value = (if (type_var == Some("swap")) { Value::from(vec![Value::Str("usdt".into())]) } else { Value::from(vec![Value::Str("btc".into())]) });
-        return self.safe_list_k(&fetchMarketsContractOptions, "settlementCurrencies", &[defaultSettle]);
-
-    Value::Null
+        return self.safe_list_k_or(&fetchMarketsContractOptions, "settlementCurrencies", &defaultSettle);
 }
 
 /*
@@ -6013,7 +6011,7 @@ if _try_result.is_err() {
 });
         }
         let response: crate::value::List = self.public_spot_get_currencies(&[&params]).await.unwrap_or_default();
-        return self.parse_currencies(&response);
+        return Value::Dict(self.parse_currencies(&response));
         Value::Null
         }).await?))
     }

@@ -2538,7 +2538,7 @@ impl Nado {
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (subscriptions.len() as i64) } {
                 let subscriptionHash: Option<String> = subscriptions.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(subscriptionHash.as_deref()));
+                let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(subscriptionHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let streamType: Option<String> = self.safe_string_k_opt(&subscription, "streamType", &[]);
                 let subscriptionSymbol: Option<String> = self.safe_string_k_opt(&subscription, "symbol", &[]);
                 if (streamType.as_deref() == Some("book_depth")) && (subscriptionSymbol == symbol) {
@@ -2600,7 +2600,7 @@ impl Nado {
         if (id.is_none()) {
             return;
         }
-        let subscription: Option<crate::value::Dict> = self.safe_dict_o(&__ch.subscriptions, Value::Str(format!("{}{}", "subscription:", id.as_deref().unwrap_or("null")).into()));
+        let subscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(format!("{}{}", "subscription:", id.as_deref().unwrap_or("null")).as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (subscription.is_some()) {
             let subscribeHash: Option<String> = self.safe_string_k_opt(&subscription, "subscribeHash", &[]);
             __ch.remove_subscription(&(Value::Str(format!("{}{}", "subscription:", id.as_deref().unwrap_or("null")).into())));
@@ -2626,7 +2626,7 @@ impl Nado {
     pub fn handle_unsubscription(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
         let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let id: String = (match message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => __s.to_string(), Some(Value::Int(__n)) => __n.to_string(), Some(Value::Float(__f)) => __f.to_string(), _ => "".to_string() });
-        let unsubscription: Option<crate::value::Dict> = self.safe_dict_o(&__ch.subscriptions, Value::Str(format!("{}{}", "unsubscription:", id).into()));
+        let unsubscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(format!("{}{}", "unsubscription:", id).as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (unsubscription.is_some()) {
             let messageHash: Option<String> = self.safe_string_k_opt(&unsubscription, "messageHash", &[]);
             let unsubscribeHash: Option<String> = self.safe_string_k_opt(&unsubscription, "unsubscribeHash", &[]);
@@ -2773,7 +2773,7 @@ impl Nado {
                 return true;
             }
         }
-        let subscription: Option<crate::value::Dict> = self.safe_dict_o(&__ch.subscriptions, Value::Str(format!("{}{}", "subscription:", id).into()));
+        let subscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(format!("{}{}", "subscription:", id).as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (subscription.is_some()) {
             let subscribeHash: Option<String> = self.safe_string_k_opt(&subscription, "subscribeHash", &[]);
             __ch.remove_subscription(&(Value::Str(format!("{}{}", "subscription:", id).into())));
@@ -2811,7 +2811,7 @@ impl Nado {
                 self.handle_authentication(&client.as_value(), message);
                 return;
             }
-            let subscription: Option<crate::value::Dict> = self.safe_dict_o(&(client).subscriptions, Value::Str(format!("{}{}", "subscription:", id.as_deref().unwrap_or("null")).into()));
+            let subscription: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(format!("{}{}", "subscription:", id.as_deref().unwrap_or("null")).as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
             if (subscription.is_some()) {
                 self.handle_subscription(&client.as_value(), message);
                 return;

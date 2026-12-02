@@ -1463,7 +1463,7 @@ impl crate::exchange::DerivedExchange for Bitget {
         let entry: Value = rawCurrency;
         let id: Option<String> = self.safe_string_k_opt(&entry, "coin", &[]); // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
         let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
-        let chains: crate::value::List = self.safe_list_k_t(&entry, "chains");
+        let chains: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&entry, "chains"));
         let mut networks: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -1475,7 +1475,7 @@ impl crate::exchange::DerivedExchange for Bitget {
                         let mut j: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { j += 1; } __for_first_8 = false; j < chainsLength } {
-            let chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+            let chain: crate::value::Dict = chains.get(j as usize).cloned().unwrap_or_default();
             let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
             let mut network: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
             if (network.is_none()) {
@@ -1492,7 +1492,7 @@ impl crate::exchange::DerivedExchange for Bitget {
             let precision: Option<String> = self.parse_precision(&[withdrawMinScale.map(Value::from).unwrap_or(Value::Null)]).as_str().map(str::to_owned);
             networks.insert(network.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), chain.clone().map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::from(&chain));
         m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::from(network.as_deref()));
         m.insert("limits".to_string(), Value::Map({
@@ -8542,7 +8542,7 @@ if _try_result.is_err() {
         //            ...
         //
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_currencies(&data);
+        return Value::Dict(self.parse_currencies(&data));
         Value::Null
         }).await?))
     }

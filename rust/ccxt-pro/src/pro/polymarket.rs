@@ -1535,7 +1535,7 @@ impl Polymarket {
             // through its pending entry, anything else counts like a pong
             if (id.is_some()) {
                 let postKey: String = format!("{}{}", "req:", id.as_deref().unwrap_or("null"));
-                let postPending: Option<crate::value::Dict> = self.safe_dict_o(&__ch.subscriptions, Value::from(postKey.as_str()));
+                let postPending: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(postKey.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
                 if (postPending.is_some()) {
                     __ch.remove_subscription(postKey.as_str());
                     let postAction: Option<String> = self.safe_string_k_opt(&postPending, "method", &[]);
@@ -1567,7 +1567,7 @@ impl Polymarket {
             return;
         }
         let key: String = format!("{}{}", "req:", id.as_deref().unwrap_or("null"));
-        let pending: Option<crate::value::Dict> = self.safe_dict_o(&__ch.subscriptions, Value::from(key.as_str()));
+        let pending: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(key.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (pending.is_none()) {
             return;
         }
@@ -1643,8 +1643,9 @@ impl Polymarket {
                                 let mut i: i64 = 0;
                 let mut __for_first_13: bool = true;
                 while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (messageHashes.len() as i64) } {
+                let unsubHash: Option<String> = self.safe_string_opt(&messageHashes, Value::Int(i), &[]);
                 let __ws_arg_1 = self.safe_string(&subMessageHashes, Value::Int(i), &[]);
-                self.clean_unsubscription(&client, __ws_arg_1, messageHashes.get(i as usize).cloned().unwrap_or(Value::Null), &[]);
+                self.clean_unsubscription(&client, __ws_arg_1, unsubHash.map(Value::from).unwrap_or(Value::Null), &[]);
             }
             }
         }

@@ -250,7 +250,8 @@ if _try_result.is_err() {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         self.clean_cache(subscription);
-        self.clean_unsubscription(&client.as_value(), subHash.clone(), Value::Str(format!("{}{}", "unsubscribe:", subHash).into()), &[]);
+        let unsubHash: String = format!("{}{}", "unsubscribe:", subHash);
+        self.clean_unsubscription(&client.as_value(), subHash, Value::from(unsubHash), &[]);
         return Value::Bool(true);
 
     Value::Null

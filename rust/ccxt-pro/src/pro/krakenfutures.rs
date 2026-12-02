@@ -910,14 +910,14 @@ impl Krakenfutures {
                 CacheStore::put(&mut self.trades, &symbol, tradesArray.clone());
             }
             if (channel.as_deref() == Some("trade_snapshot")) {
-                let trades: crate::value::List = __pro_message.key_list("trades");
+                let trades: Vec<crate::value::Dict> = crate::value::dict_rows(__pro_message.key_list("trades"));
                 let length: i64 = trades.len() as i64;
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_3: bool = true;
                     while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < length } {
                     // need reverse to correct chronology
-                    let item: crate::value::Dict = trades.get(((length - 1) - i) as usize).cloned().unwrap_or(Value::Null).into_dict();
+                    let item: crate::value::Dict = trades.get(((length - 1) - i) as usize).cloned().unwrap_or_default();
                     let trade: crate::value::Dict = self.parse_ws_trade(&item, None);
                     tradesArray.append(Value::Dict(trade));
                 }
@@ -1669,7 +1669,7 @@ impl Krakenfutures {
         let marketId: Option<String> = (match __pro_message.get("product_id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[]).as_str().map(str::to_owned);
         let messageHash: Option<String> = self.get_message_hash("orderbook", &[&Value::Null, &Value::from(symbol.as_deref())]);
-        let subscription: crate::value::Dict = self.safe_dict_t(&(client).subscriptions, Value::from(messageHash.as_deref()));
+        let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let limit: Option<i64> = self.safe_integer_k(&subscription, "limit", &[]).as_i64();
         let timestamp: Option<i64> = self.safe_integer_k(&message, "timestamp", &[]).as_i64();
         if !(self.orderbooks.has(&symbol)) {

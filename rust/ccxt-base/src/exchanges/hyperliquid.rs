@@ -1943,7 +1943,7 @@ impl Hyperliquid {
     let m = indexmap::IndexMap::new();
     m
 })); }; // used to map hip3 markets
-        return self.parse_currencies(&tokens);
+        return Value::Dict(self.parse_currencies(&tokens));
         Value::Null
         }).await?))
     }

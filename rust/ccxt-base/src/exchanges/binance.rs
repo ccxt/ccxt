@@ -14416,6 +14416,7 @@ impl Binance {
             }
         }
         let mut response: Value = Value::Null;
+        let mut stockResponse: Option<crate::value::Dict> = None;
         if (type_var.as_deref() == Some("option")) {
             let __ws_arg_132 = self.extend(Value::Map(request), &[&paramsPaginate]);
             response = self.call_method(Value::Str("eapi_private_get_user_trades".into()), &[&__ws_arg_132]).await;
@@ -14435,7 +14436,7 @@ impl Binance {
                     request.insert("startTime".into(), Value::from((if let Some(__l) = endTimeResolved { Some(__l - oneWeek) } else { None })));
                 }
                 let __ws_arg_133 = self.extend(Value::Map(request), &[&paramsPaginate]);
-                response = self.sapi_get_equity_trade_history(&[&__ws_arg_133]).await;
+                stockResponse = self.sapi_get_equity_trade_history(&[&__ws_arg_133]).await;
             }  else if (type_var.as_deref() == Some("spot")) || (type_var.as_deref() == Some("margin")) {
                 if (isPortfolioMargin == Some(true)) {
                     let __ws_arg_134 = self.extend(Value::Map(request), &[&paramsPaginate]);
@@ -14619,15 +14620,14 @@ impl Binance {
         //             }
         //         ]
         //     }
-        let mut responseList: crate::value::List = std::sync::Arc::new(Vec::new());
-        if (response != Value::Null) {
-            if stock {
-                responseList = self.safe_list_k_t(&response, "rows");
-            }  else {
-                responseList = self.to_array_t(response);
-            }
+        let mut responseList: Value = Value::from(vec![]);
+        if stock {
+            let rows: Value = self.safe_list_k(&stockResponse, "rows", &[Value::from(vec![])]);
+            responseList = rows;
+        }  else if (response != Value::Null) {
+            responseList = response;
         }
-        return Value::Arr(self.parse_trades(&responseList, market.as_ref(), &[&Value::from(since), &Value::from(limitResolved)]));
+        return Value::Arr(self.parse_trades(responseList, market.as_ref(), &[&Value::from(since), &Value::from(limitResolved)]));
         Value::Null
         }).await?))
     }

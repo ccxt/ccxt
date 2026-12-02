@@ -2187,7 +2187,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let orderResponsesById: Option<crate::value::Dict> = self.safe_dict_k_o(&params, "orderResponses");
         if (orderResponsesById.is_some()) {
-            let mut keyedResponse: Option<crate::value::Dict> = self.safe_dict_o(&orderResponsesById, Value::from(id));
+            let mut keyedResponse: Option<crate::value::Dict> = (if let Some(__d) = &orderResponsesById { if let Some(Value::Dict(__m)) = __d.get(id.unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             if (keyedResponse.is_some()) {
                 return keyedResponse.map_or(Value::Null, Value::Dict);
             }

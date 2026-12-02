@@ -2212,7 +2212,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (subscriptionHashes.len() as i64) } {
                 let subscriptionHash: Option<String> = subscriptionHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                 if (subscriptionHash.as_deref().unwrap_or_default().starts_with("ticker")) {
-                    let subscription: crate::value::Dict = self.safe_dict_t(&__ch.subscriptions, Value::from(subscriptionHash.as_deref()));
+                    let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(subscriptionHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let subscriptionParams: crate::value::Dict = self.safe_dict_k_t(&subscription, "params");
                     let subscribedChannel: Option<String> = self.safe_string_k_opt(&subscriptionParams, "channel", &[]);
                     if (subscribedChannel.as_deref() == Some("market_stats/all")) {

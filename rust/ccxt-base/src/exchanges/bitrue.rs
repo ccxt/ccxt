@@ -2268,7 +2268,7 @@ impl Bitrue {
         //     }
         //
         let coins: crate::value::List = self.safe_list_k_t(&response, "coins");
-        return self.parse_currencies(&coins);
+        return Value::Dict(self.parse_currencies(&coins));
         Value::Null
         }).await?))
     }

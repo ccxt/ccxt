@@ -407,8 +407,8 @@ impl crate::exchange::DerivedExchange for Polymarket {
             let queryKeys: crate::value::List = crate::value::List::new(query.as_map().map(|__m| __m.keys().map(|__k| Value::from(__k.as_str())).collect()).unwrap_or_default());
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_44: bool = true;
-                while { if !__for_first_44 { i += 1; } __for_first_44 = false; i < (queryKeys.len() as i64) } {
+                let mut __for_first_43: bool = true;
+                while { if !__for_first_43 { i += 1; } __for_first_43 = false; i < (queryKeys.len() as i64) } {
                 if (matches!(&(if let (Some(__m), Some(__k)) = (query.as_map(), queryKeys.get(i as usize).and_then(Value::as_str)) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }), Value::Arr(_))) {
                     hasArrayParam = true;
                 }
@@ -2371,35 +2371,15 @@ impl Polymarket {
             }
             }
             let promises: crate::value::List = std::sync::Arc::new(vec![self.call_method(Value::Str("clob_public_post_books".into()), &[&Value::from(bookParams.clone())]).await, self.clob_public_post_midpoints(&[&Value::from(bookParams.clone())]).await, self.call_method(Value::Str("clob_public_post_last_trades_prices".into()), &[&Value::from(bookParams)]).await]);
-            let responses: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
-            let booksResponse: Value = responses.get(0).cloned().unwrap_or(Value::Null);
-            let midpoints: Value = responses.get(1).cloned().unwrap_or(Value::Null);
-            let lastTradesResponse: Value = responses.get(2).cloned().unwrap_or(Value::Null);
-            let booksIsArray: bool = matches!(&booksResponse, Value::Arr(_));
-            let books: Vec<crate::value::Dict> = crate::value::dict_rows((if (booksIsArray) { booksResponse } else { Value::from(vec![]) }).into_list());
-            let lastTradesIsArray: bool = matches!(&lastTradesResponse, Value::Arr(_));
-            let lastTrades: Vec<crate::value::Dict> = crate::value::dict_rows((if (lastTradesIsArray) { lastTradesResponse } else { Value::from(vec![]) }).into_list());
-            let mut lastTradesByTokenId: indexmap::IndexMap<String, Value> = ({
-                let m = indexmap::IndexMap::new();
-                m
-            });
-            let lastTradesLength: i64 = lastTrades.len() as i64;
-            {
-                                let mut li: i64 = 0;
-                let mut __for_first_26: bool = true;
-                while { if !__for_first_26 { li += 1; } __for_first_26 = false; li < lastTradesLength } {
-                let lastTradeEntry: crate::value::Dict = lastTrades.get(li as usize).cloned().unwrap_or_default();
-                let lastTradeTokenId: Option<String> = self.safe_string_k_opt(&lastTradeEntry, "token_id", &[]);
-                if (lastTradeTokenId.is_some()) {
-                    lastTradesByTokenId.insert(lastTradeTokenId.as_deref().unwrap_or("null").to_string(), Value::Dict(lastTradeEntry));
-                }
-            }
-            }
+            let responses: crate::value::List = promise_all(&Value::Arr(promises)).await;
+            let midpoints: Value = crate::value::KeyRead::read(&&responses, &Value::Int(1));
+            let books: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(0)));
+            let lastTradesByTokenId: crate::value::Dict = self.index_by(self.safe_list(&responses, Value::Int(2), &[Value::from(vec![])]), Value::Str("token_id".into()));
             let booksLength: i64 = books.len() as i64;
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_27: bool = true;
-                while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < booksLength } {
+                let mut __for_first_26: bool = true;
+                while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < booksLength } {
                 let book: crate::value::Dict = books.get(i as usize).cloned().unwrap_or_default();
                 let mut tokenId: Option<String> = self.safe_string_k_opt(&book, "asset_id", &[]);
                 if (tokenId.is_none()) || !(matches!(tokenId.as_deref(), Some(__k) if outcomesByTokenId.contains_key(__k))) {
@@ -2587,8 +2567,8 @@ impl Polymarket {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_28: bool = true;
-            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (history.len() as i64) } {
+            let mut __for_first_27: bool = true;
+            while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (history.len() as i64) } {
             let item: crate::value::Dict = history.get(i as usize).cloned().unwrap_or_default();
             let t: Option<i64> = self.safe_integer_k(&item, "t", &[]).as_i64();
             let price: Option<f64> = self.safe_number_k(&item, "p", &[]).as_f64();
@@ -2636,8 +2616,8 @@ impl Polymarket {
         let mut unsortedCandles: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_29: bool = true;
-            while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (bucketKeys.len() as i64) } {
+            let mut __for_first_28: bool = true;
+            while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < (bucketKeys.len() as i64) } {
             unsortedCandles.push(buckets.as_map().and_then(|__m| bucketKeys.get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null));
         }
         }
@@ -2852,8 +2832,8 @@ impl Polymarket {
         let mut filteredTrades: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_30: bool = true;
-            while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (rawTrades.len() as i64) } {
+            let mut __for_first_29: bool = true;
+            while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (rawTrades.len() as i64) } {
             let trade: crate::value::Dict = rawTrades.get(i as usize).cloned().unwrap_or_default();
             let tradeAsset: Option<String> = self.safe_string_k_opt(&trade, "asset", &[]);
             if (tradeAsset.as_deref() == Some(tokenId.as_str())) {
@@ -2937,16 +2917,16 @@ impl Polymarket {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_32: bool = true;
-            while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (trades.len() as i64) } {
+            let mut __for_first_31: bool = true;
+            while { if !__for_first_31 { i += 1; } __for_first_31 = false; i < (trades.len() as i64) } {
             let trade: Option<&crate::types::Trade> = trades.get(i as usize);
             let info: crate::value::Dict = self.safe_dict_k_t(&trade, "info");
             let mut belongs: bool = (self.safe_string_k(&trade, "order", &[]).as_str() == id.as_str()) || (self.safe_string_k(&info, "taker_order_id", &[]).as_str() == id.as_str());
             let makerOrders: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&info, "maker_orders"));
             {
                                 let mut j: i64 = 0;
-                let mut __for_first_31: bool = true;
-                while { if !__for_first_31 { j += 1; } __for_first_31 = false; j < (makerOrders.len() as i64) } {
+                let mut __for_first_30: bool = true;
+                while { if !__for_first_30 { j += 1; } __for_first_30 = false; j < (makerOrders.len() as i64) } {
                 let makerOrder: crate::value::Dict = makerOrders.get(j as usize).cloned().unwrap_or_default();
                 if (self.safe_string_k(&makerOrder, "order_id", &[]).as_str() == id.as_str()) {
                     belongs = true;
@@ -3065,8 +3045,8 @@ impl Polymarket {
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_33: bool = true;
-            while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (outcomes.len() as i64) } {
+            let mut __for_first_32: bool = true;
+            while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (outcomes.len() as i64) } {
             let outcomeObj: Option<crate::types::Market> = self.outcome((outcomes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
             let outcomeId: String = self.safe_string_k(&outcomeObj, "outcomeId", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             wantedIds.insert(outcomeId, Value::Bool(true));
@@ -3075,8 +3055,8 @@ impl Polymarket {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_34: bool = true;
-            while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < (parsed.len() as i64) } {
+            let mut __for_first_33: bool = true;
+            while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (parsed.len() as i64) } {
             let position: crate::value::Dict = parsed.get(i as usize).cloned().unwrap_or_default();
             let info: crate::value::Dict = self.safe_dict_k_t(&position, "info");
             let mut assetId: Option<String> = self.safe_string_k_opt(&info, "asset", &[]);
@@ -3312,8 +3292,8 @@ impl Polymarket {
         let mut orderOutcomes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_35: bool = true;
-            while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (orders.len() as i64) } {
+            let mut __for_first_34: bool = true;
+            while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < (orders.len() as i64) } {
             let o: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let __oc: Option<String> = self.safe_string_k_opt(&o, "outcome", &[]);
             if (__oc.is_some()) {
@@ -3327,8 +3307,8 @@ impl Polymarket {
         let mut requests: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
-            let mut __for_first_36: bool = true;
-            while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < (orders.len() as i64) } {
+            let mut __for_first_35: bool = true;
+            while { if !__for_first_35 { i += 1; } __for_first_35 = false; i < (orders.len() as i64) } {
             let o: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let mut orderParams: crate::value::Dict = self.safe_dict_k_t(&o, "params");
             if (self.safe_string_k(&orderParams, "salt", &[]) == Value::Null) {
@@ -3361,8 +3341,8 @@ impl Polymarket {
         if (response.is_some()) {
             {
                                 let mut i: i64 = 0;
-                let mut __for_first_37: bool = true;
-                while { if !__for_first_37 { i += 1; } __for_first_37 = false; i < (response.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+                let mut __for_first_36: bool = true;
+                while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < (response.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                 // request echo first so the response's real orderID/status win on overlap
                 let rawItem: Value = response.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
                 let __ws_arg_15 = self.safe_dict(&requests, Value::Int(i), &[]);
@@ -3913,8 +3893,8 @@ impl Polymarket {
         let mut orders: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_38: bool = true;
-            while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (canceled.len() as i64) } {
+            let mut __for_first_37: bool = true;
+            while { if !__for_first_37 { i += 1; } __for_first_37 = false; i < (canceled.len() as i64) } {
             orders.push(Value::Dict(self.safe_prediction_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string(&canceled, Value::Int(i), &[]));
@@ -3970,8 +3950,8 @@ impl Polymarket {
         let mut orders: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_39: bool = true;
-            while { if !__for_first_39 { i += 1; } __for_first_39 = false; i < (canceled.len() as i64) } {
+            let mut __for_first_38: bool = true;
+            while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (canceled.len() as i64) } {
             orders.push(Value::Dict(self.safe_prediction_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("id".to_string(), self.safe_string(&canceled, Value::Int(i), &[]));
@@ -4061,8 +4041,8 @@ impl Polymarket {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut rei: i64 = 0;
-            let mut __for_first_41: bool = true;
-            while { if !__for_first_41 { rei += 1; } __for_first_41 = false; rei < (rawEvents.len() as i64) } {
+            let mut __for_first_40: bool = true;
+            while { if !__for_first_40 { rei += 1; } __for_first_40 = false; rei < (rawEvents.len() as i64) } {
             let mut rawEvent: Value = rawEvents.get(rei as usize).cloned().unwrap_or(Value::Null);
             let mut ccxtMarkets: Value = Value::Arr(self.parse_event_to_markets(rawEvent.clone()));
             let ccxtMarketsLength: i64 = ccxtMarkets.len() as i64;
@@ -4091,8 +4071,8 @@ impl Polymarket {
             }
             {
                                 let mut mi: i64 = 0;
-                let mut __for_first_40: bool = true;
-                while { if !__for_first_40 { mi += 1; } __for_first_40 = false; mi < (ccxtMarkets.len() as i64) } {
+                let mut __for_first_39: bool = true;
+                while { if !__for_first_39 { mi += 1; } __for_first_39 = false; mi < (ccxtMarkets.len() as i64) } {
                 let m: Value = self.safe_dict(&ccxtMarkets, Value::Int(mi), &[]);
                 if (m == Value::Null) {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchEvents() missing m")));
@@ -4262,8 +4242,8 @@ impl Polymarket {
         let mut parsedTags: Vec<Value> = Vec::new();
         {
                         let mut ti: i64 = 0;
-            let mut __for_first_42: bool = true;
-            while { if !__for_first_42 { ti += 1; } __for_first_42 = false; ti < rawTagsLength } {
+            let mut __for_first_41: bool = true;
+            while { if !__for_first_41 { ti += 1; } __for_first_41 = false; ti < rawTagsLength } {
             let tagLabel: Option<String> = self.safe_string2_opt(rawTags.get(ti as usize).cloned().unwrap_or(Value::Null), Value::Str("label".into()), Value::Str("slug".into()), &[]);
             if (tagLabel.is_some()) {
                 parsedTags.push(tagLabel.map(Value::from).unwrap_or(Value::Null));
@@ -4322,8 +4302,8 @@ impl Polymarket {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_43: bool = true;
-            while { if !__for_first_43 { i += 1; } __for_first_43 = false; i < (rawEvents.len() as i64) } {
+            let mut __for_first_42: bool = true;
+            while { if !__for_first_42 { i += 1; } __for_first_42 = false; i < (rawEvents.len() as i64) } {
             let __ws_arg_33 = self.extend(Value::Map({
                 let m = indexmap::IndexMap::new();
                 m
@@ -4381,8 +4361,8 @@ impl Polymarket {
         let mut result: String = "".to_string();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_45: bool = true;
-            while { if !__for_first_45 { i += 1; } __for_first_45 = false; i < (addrChars.len() as i64) } {
+            let mut __for_first_44: bool = true;
+            while { if !__for_first_44 { i += 1; } __for_first_44 = false; i < (addrChars.len() as i64) } {
             let ch: Option<String> = addrChars.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             let hashCh: Option<String> = hashChars.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             if ((if let (Some(__h), Some(__n)) = (Some(upperNibbles.as_str()), hashCh.as_deref()) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) >= 0 {
@@ -4592,8 +4572,8 @@ if _try_result.is_err() {
         let message: &[Value] = &message;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_46: bool = true;
-            while { if !__for_first_46 { i += 1; } __for_first_46 = false; i < (message.len() as i64) } {
+            let mut __for_first_45: bool = true;
+            while { if !__for_first_45 { i += 1; } __for_first_45 = false; i < (message.len() as i64) } {
             // a non-object element reads as {}, which carries no event_type and is ignored
             let __ws_arg_36 = self.safe_dict(message, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -4642,8 +4622,8 @@ if _try_result.is_err() {
         let mut bids: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_47: bool = true;
-            while { if !__for_first_47 { i += 1; } __for_first_47 = false; i < (rawBids.len() as i64) } {
+            let mut __for_first_46: bool = true;
+            while { if !__for_first_46 { i += 1; } __for_first_46 = false; i < (rawBids.len() as i64) } {
             let b: crate::value::Dict = rawBids.get(i as usize).cloned().unwrap_or_default();
             bids.push(Value::from(vec![self.safe_number_k(&b, "price", &[]), self.safe_number_k(&b, "size", &[])]));
         }
@@ -4651,8 +4631,8 @@ if _try_result.is_err() {
         let mut asks: Vec<Value> = Vec::new();
         {
                         let mut j: i64 = 0;
-            let mut __for_first_48: bool = true;
-            while { if !__for_first_48 { j += 1; } __for_first_48 = false; j < (rawAsks.len() as i64) } {
+            let mut __for_first_47: bool = true;
+            while { if !__for_first_47 { j += 1; } __for_first_47 = false; j < (rawAsks.len() as i64) } {
             let a: crate::value::Dict = rawAsks.get(j as usize).cloned().unwrap_or_default();
             asks.push(Value::from(vec![self.safe_number_k(&a, "price", &[]), self.safe_number_k(&a, "size", &[])]));
         }
@@ -4683,8 +4663,8 @@ if _try_result.is_err() {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_49: bool = true;
-            while { if !__for_first_49 { i += 1; } __for_first_49 = false; i < (changes.len() as i64) } {
+            let mut __for_first_48: bool = true;
+            while { if !__for_first_48 { i += 1; } __for_first_48 = false; i < (changes.len() as i64) } {
             let change: crate::value::Dict = changes.get(i as usize).cloned().unwrap_or_default();
             let tokenId: Option<String> = self.safe_string_k_opt(&change, "asset_id", &[]);
             let outcome: Option<String> = self.token_id_to_symbol(tokenId.as_deref());
@@ -4707,8 +4687,8 @@ if _try_result.is_err() {
         let updatedSymbols: Vec<Value> = Value::Array(updated.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut k: i64 = 0;
-            let mut __for_first_50: bool = true;
-            while { if !__for_first_50 { k += 1; } __for_first_50 = false; k < (updatedSymbols.len() as i64) } {
+            let mut __for_first_49: bool = true;
+            while { if !__for_first_49 { k += 1; } __for_first_49 = false; k < (updatedSymbols.len() as i64) } {
             let outcome: Option<String> = updatedSymbols.get(k as usize).and_then(Value::as_str).map(str::to_owned);
             let orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&outcome);
             client.resolve(Value::from(&orderbook), &(Value::Str(format!("{}{}", "orderbook::", outcome.as_deref().unwrap_or("null")).into())));

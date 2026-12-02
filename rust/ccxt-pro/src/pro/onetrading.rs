@@ -1743,7 +1743,7 @@ impl Onetrading {
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let messageHash: String = "authenticated".to_string();
         let future: crate::pro::ws_client::Flight = client.reusable_future(Value::Str("authenticated".into()));
-        let authenticated: Option<crate::value::Dict> = self.safe_dict_o(&(client).subscriptions, Value::from(messageHash.as_str()));
+        let authenticated: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (authenticated.is_none()) {
             self.check_required_credentials(&[]);
             let request: indexmap::IndexMap<String, Value> = ({

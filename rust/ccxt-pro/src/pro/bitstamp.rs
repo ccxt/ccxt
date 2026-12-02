@@ -849,7 +849,7 @@ impl Bitstamp {
         //
         let channel: Option<String> = (match message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let data: crate::value::Dict = message.key_dict("data");
-        let subscription: Option<crate::value::Dict> = (if (channel.is_none()) { None } else { self.safe_dict_o(&(client).subscriptions, Value::from(channel.as_deref())) });
+        let subscription: Option<crate::value::Dict> = (if (channel.is_none()) { None } else { (if let Some(Value::Dict(__m)) = (client).subscriptions.get(channel.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         let symbol: Option<String> = self.safe_string_k_opt(&subscription, "symbol", &[]);
         if (symbol.is_none()) {
             return;
@@ -950,7 +950,7 @@ impl Bitstamp {
     let m = indexmap::IndexMap::new();
     m
 }) }).as_map().cloned().unwrap_or_default();
-        let subscription: Option<crate::value::Dict> = (if (channel.is_none()) { None } else { self.safe_dict_o(&(client).subscriptions, Value::from(channel.as_deref())) });
+        let subscription: Option<crate::value::Dict> = (if (channel.is_none()) { None } else { (if let Some(Value::Dict(__m)) = (client).subscriptions.get(channel.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None }) });
         let symbol: Option<String> = self.safe_string_k_opt(&subscription, "symbol", &[]);
         if (symbol.is_none()) {
             return;

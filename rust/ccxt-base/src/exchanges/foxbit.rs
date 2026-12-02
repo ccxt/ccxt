@@ -1221,7 +1221,7 @@ impl Foxbit {
         //   ]
         // }
         let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        return self.parse_currencies(&data);
+        return Value::Dict(self.parse_currencies(&data));
         Value::Null
         }).await?))
     }

@@ -2406,7 +2406,7 @@ if _try_result.is_err() {
         //            ..
         //
         let responseResult: crate::value::List = self.safe_list_k_t(&response, "result");
-        return self.parse_currencies(&responseResult);
+        return Value::Dict(self.parse_currencies(&responseResult));
         Value::Null
         }).await?))
     }

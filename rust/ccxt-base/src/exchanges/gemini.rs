@@ -1902,7 +1902,7 @@ impl Gemini {
         //
         { let __be_tmp = self.safe_list_k(&data, "tradingPairs", &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("tradingPairs".into(), __be_tmp); } }
         let currenciesArray: crate::value::List = self.safe_list_k_t(&data, "currencies");
-        return self.parse_currencies(&currenciesArray);
+        return Value::Dict(self.parse_currencies(&currenciesArray));
 
     Value::Null
 }

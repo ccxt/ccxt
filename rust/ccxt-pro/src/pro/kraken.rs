@@ -1547,7 +1547,7 @@ impl Kraken {
             orderbook.set_book_meta("datetime", datetime.map(Value::from).unwrap_or(Value::Null));
         }  else {
             // snapshot
-            let subscription: crate::value::Dict = self.safe_dict_t(&(client).subscriptions, Value::from(messageHash.as_deref()));
+            let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             // size the book from the subscribed depth (10 by default), not from
             // the level count of this snapshot: a thin market's snapshot can
             // carry fewer levels than the subscription and must not cap the book
@@ -2365,14 +2365,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let channel: Option<String> = self.safe_string_k_opt(&result, "channel", &[]);
         let symbol: Option<String> = self.safe_symbol(self.safe_string_k(&result, "symbol", &[]).as_str(), None, &[]).as_str().map(str::to_owned);
         if (channel.as_deref() == Some("trade")) {
-            let subMessageHash: Value = self.get_message_hash(Value::Str("trade".into()), None, &[&Value::from(symbol.as_deref())]).map(Value::from).unwrap_or(Value::Null);
+            let subMessageHash: Option<String> = self.get_message_hash(Value::Str("trade".into()), None, &[&Value::from(symbol.as_deref())]);
             self.clean_cache(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("topic".to_string(), Value::Str("trades".into()));
                     m.insert("symbols".to_string(), Value::from(vec![Value::from(symbol.as_deref())]));
                 m
             }));
-            self.clean_unsubscription(client, subMessageHash.clone(), Value::Str(format!("{}{}", "unsubscribe:", subMessageHash).into()), &[]);
+            let unsubHash: String = format!("{}{}", "unsubscribe:", subMessageHash.as_deref().unwrap_or("null"));
+            self.clean_unsubscription(client, subMessageHash.map(Value::from).unwrap_or(Value::Null), Value::from(unsubHash), &[]);
         }  else if (channel.as_deref() == Some("ohlc")) {
             let interval: Option<String> = self.safe_string_k_opt(&result, "interval", &[]);
             let timeframe: Option<String> = self.find_timeframe(Value::from(interval.as_deref()), &[]);

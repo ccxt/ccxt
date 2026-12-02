@@ -1711,14 +1711,14 @@ impl Bitget {
             stored = Some(ArrayCache::new(Value::from(limit)));
             CacheStore::put(&mut self.trades, &symbol, stored.clone());
         }
-        let data: crate::value::List = message.key_list("data");
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(message.key_list("data"));
         let length: i64 = data.len() as i64;
         {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < length } {
             let index: i64 = (((length - i)) - 1);
-            let rawTrade: crate::value::Dict = crate::value::KeyRead::read(&&data, &Value::from(index)).into_dict();
+            let rawTrade: crate::value::Dict = data.get(index as usize).cloned().unwrap_or_default();
             let parsed: crate::value::Dict = self.parse_ws_trade(&rawTrade, Some(&market));
             stored.append(Value::Dict(parsed));
         }

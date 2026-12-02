@@ -394,7 +394,8 @@ impl Backpack {
             })]);
             if unwatch {
                 subscriptions = self.omit(subscriptions, messageHash.clone(), &[]);
-                self.clean_unsubscription(&client.as_value(), messageHash.clone(), Value::Str(format!("{}{}", "unsubscribe:", messageHash).into()), &[]);
+                let unsubHash: String = format!("{}{}", "unsubscribe:", messageHash);
+                self.clean_unsubscription(&client.as_value(), messageHash, Value::from(unsubHash), &[]);
                 if bidAsk.as_bool() == Some(true) {
                     if let (Value::Dict(__d), Some(__k)) = (&mut self.bidsasks, Some(symbol.as_str())) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
                 }  else {

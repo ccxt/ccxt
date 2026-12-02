@@ -506,12 +506,12 @@ impl crate::exchange::DerivedExchange for Apex {
             let m = indexmap::IndexMap::new();
             m
         });
-        let chains: crate::value::List = self.safe_list_k_t(&self.options, "_temp_currencies_chains");
+        let chains: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&self.options, "_temp_currencies_chains"));
         {
                         let mut j: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { j += 1; } __for_first_1 = false; j < (chains.len() as i64) } {
-            let chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+            let chain: crate::value::Dict = chains.get(j as usize).cloned().unwrap_or_default();
             let tokens: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&chain, "tokens"));
             {
                                 let mut f: i64 = 0;
@@ -525,7 +525,7 @@ impl crate::exchange::DerivedExchange for Apex {
                     if (networkCode.is_some()) {
                         networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), chain.clone().map_or(Value::Null, Value::Dict));
+        m.insert("info".to_string(), Value::from(&chain));
         m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::from(networkCode.as_deref()));
         m.insert("active".to_string(), Value::Null);
@@ -1493,7 +1493,7 @@ impl Apex {
         let rows: crate::value::List = self.safe_list_k_t(&spotConfig, "assets");
         let chains: crate::value::List = self.safe_list_k_t(&multiChain, "chains");
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("_temp_currencies_chains".into(), Value::Arr(chains)); }
-        let result: crate::value::Dict = self.parse_currencies(&rows).into_dict();
+        let result: crate::value::Dict = self.parse_currencies(&rows);
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).shift_remove("_temp_currencies_chains"); }
         return Value::Dict(result);
         Value::Null
