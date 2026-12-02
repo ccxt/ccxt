@@ -592,7 +592,8 @@ impl Blofin {
             }
             return Value::Map(tickers);
         }
-        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), symbols));
+        let tickerSymbols: Option<crate::value::List> = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(true), &Value::Bool(true)]);
+        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &tickerSymbols));
         Value::Null
         }).await?))
     }

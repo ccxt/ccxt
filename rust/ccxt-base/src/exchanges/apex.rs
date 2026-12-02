@@ -1882,16 +1882,17 @@ impl Apex {
         //         ]
         //     }
         //
-        let tickers: crate::value::List = self.safe_list_k_t(&response, "data");
-        let rawTicker: Option<crate::value::Dict> = self.safe_dict_o(&tickers, Value::Int(0));
-        if (rawTicker.is_none()) {
+        let tickers: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let rawTicker: crate::value::Dict = tickers.get(0).cloned().unwrap_or_default();
+        let numTickers: i64 = tickers.len() as i64;
+        if (numTickers == 0) {
             panic!("{}", crate::exchange_errors::bad_response(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchFundingRate() returned no data for ").into()), symbol)));
         }
         let responseMarketId: String = self.safe_string_k(&rawTicker, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if ((Some(responseMarketId.as_str()) != self.safe_string_k(&market, "id2", &[]).as_str())) {
             panic!("{}", crate::exchange_errors::bad_response(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchFundingRate() returned a ticker for ").into()), responseMarketId).into()), " while ").into()), symbol).into()), " was requested")));
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, rawTicker.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, Some(&rawTicker), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

@@ -1566,7 +1566,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("data".to_string(), Value::from(allowanceData));
     m
 }), Value::Str("latest".into())])).await;
-        let trimmed: Option<String> = self.hex_to_rlp_bytes(current).as_str().map(str::to_owned);
+        let currentHex: Option<String> = self.safe_string_opt(Value::from(vec![current]), Value::Int(0), &[]);
+        let trimmed: Option<String> = self.hex_to_rlp_bytes(currentHex.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if ((trimmed.as_deref().unwrap_or_default().chars().count() as i64)) >= 50 {
             return Value::Null;

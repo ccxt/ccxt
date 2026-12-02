@@ -10632,29 +10632,24 @@ impl Binance {
             let __ws_arg_5 = self.extend(Value::Map(request), &[&query]);
             response = self.dapi_private_get_account(&[&__ws_arg_5]).await;
         }  else if (marginMode.as_deref() == Some("isolated")) {
-            let mut paramSymbols: Option<crate::value::List> = self.safe_list_k_o(&paramsSubType, "symbols");
+            let paramSymbols: Option<crate::value::List> = self.safe_string_list(&paramsSubType, Value::from(vec![Value::Str("symbols".into())]));
             query = self.omit_t(&query, Value::Str("symbols".into()), &[]);
             if (paramSymbols.is_some()) {
-                if (paramSymbols.is_some()) {
-                    let mut symbols: String = "".to_string();
-                    let mid: Option<String> = self.market_id(self.safe_string(&paramSymbols, Value::Int(0), &[]).as_str()).as_str().map(str::to_owned);
-                    if (mid.is_some()) {
-                        symbols.push_str(mid.as_deref().unwrap_or("null"));
-                    }
-                    {
-                                                let mut i: i64 = 1;
-                        let mut __for_first_14: bool = true;
-                        while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (paramSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                        let id: Option<String> = self.market_id(self.safe_string(&paramSymbols, Value::Int(i), &[]).as_str()).as_str().map(str::to_owned);
-                        if (id.is_some()) {
-                            symbols.push_str(&format!("{}{}", ",", id.as_deref().unwrap_or("null")));
+                let mut symbols: String = "".to_string();
+                {
+                                        let mut i: i64 = 0;
+                    let mut __for_first_14: bool = true;
+                    while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (paramSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+                    let id: Option<String> = self.market_id(self.safe_string(&paramSymbols, Value::Int(i), &[]).as_str()).as_str().map(str::to_owned);
+                    if (id.is_some()) {
+                        if i > 0 {
+                            symbols.push_str(",");
                         }
+                        symbols.push_str(id.as_deref().unwrap_or("null"));
                     }
-                    }
-                    request.insert("symbols".into(), Value::from(symbols));
-                }  else {
-                    request.insert("symbols".into(), paramSymbols.map_or(Value::Null, Value::Arr));
                 }
+                }
+                request.insert("symbols".into(), Value::from(symbols));
             }
             let __ws_arg_6 = self.extend(Value::Map(request), &[&query]);
             response = self.sapi_get_margin_isolated_account(&[&__ws_arg_6]).await;
@@ -18519,7 +18514,7 @@ if _try_result.is_err() {
             m
         });
         let __ws_arg_195 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.sapi_get_margin_interest_rate_history(&[&__ws_arg_195]).await.unwrap_or_default();
+        let response: Vec<crate::value::Dict> = crate::value::dict_rows(self.sapi_get_margin_interest_rate_history(&[&__ws_arg_195]).await.unwrap_or_default());
         //
         //     [
         //         {
@@ -18530,8 +18525,8 @@ if _try_result.is_err() {
         //         },
         //     ]
         //
-        let mut rate: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::Int(0));
-        return Value::Dict(self.parse_borrow_rate(rate.map_or(Value::Null, Value::Dict), None));
+        let rate: crate::value::Dict = response.get(0).cloned().unwrap_or_default();
+        return Value::Dict(self.parse_borrow_rate(Value::Dict(rate), None));
         Value::Null
         }).await?))
     }

@@ -4523,16 +4523,14 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //        }
         //     }
         //
-        let mut rawWithdrawals: crate::value::List = std::sync::Arc::new(Vec::new());
         let resultList: Option<crate::value::List> = self.safe_list_k_o(&response, "result");
         if (resultList.is_some()) {
-            rawWithdrawals = resultList.unwrap_or_default();
-        }  else {
-            rawWithdrawals = self.add_pagination_cursor_to_result(self.safe_dict_k(&response, "result", &[Value::Map({
+            return self.parse_transactions_by_type("withdrawal", &resultList, code.as_str(), since, limit);
+        }
+        let rawWithdrawals: crate::value::List = self.add_pagination_cursor_to_result(self.safe_dict_k(&response, "result", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]));
-        }
         return self.parse_transactions_by_type("withdrawal", &rawWithdrawals, code.as_str(), since, limit);
         Value::Null
         }).await?))

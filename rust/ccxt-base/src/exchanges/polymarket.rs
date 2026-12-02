@@ -3941,7 +3941,8 @@ impl Polymarket {
 
     pub fn price_to_precision(&self, symbol: Option<&str>, price: impl crate::value::ScalarArg) -> Option<String> {
         let price: Value = Value::from(crate::value::ScalarArg::scalar(&price));
-        if (price == Value::Null) {
+        let priceString: Option<String> = self.number_to_string(price);
+        if (priceString.is_none()) {
             return None;
         }
         // the venue caps prices at five significant figures on top of the
@@ -3952,7 +3953,7 @@ impl Polymarket {
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let significant: Option<String> = self.decimal_to_precision(price, Value::Int(crate::runtime::ROUND), Value::Int(5), &[Value::Int(crate::runtime::SIGNIFICANT_DIGITS)]).as_str().map(str::to_owned);
+        let significant: Option<String> = self.decimal_to_precision(priceString.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::ROUND), Value::Int(5), &[Value::Int(crate::runtime::SIGNIFICANT_DIGITS)]).as_str().map(str::to_owned);
         let result: Option<String> = self.decimal_to_precision(significant.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[Value::Int(crate::runtime::TICK_SIZE)]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
             let minPrecision: String = self.safe_string_k(&precision, "price", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -3963,7 +3964,8 @@ impl Polymarket {
 
     pub fn amount_to_precision(&self, symbol: Option<&str>, amount: impl crate::value::ScalarArg) -> Option<String> {
         let amount: Value = crate::value::ScalarArg::scalar(&amount).to_value();
-        if (amount == Value::Null) {
+        let amountString: Option<String> = self.number_to_string(amount);
+        if (amountString.is_none()) {
             return None;
         }
         // quantities carry the same five significant figures cap
@@ -3972,7 +3974,7 @@ impl Polymarket {
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let significant: Option<String> = self.decimal_to_precision(amount, Value::Int(crate::runtime::TRUNCATE), Value::Int(5), &[Value::Int(crate::runtime::SIGNIFICANT_DIGITS)]).as_str().map(str::to_owned);
+        let significant: Option<String> = self.decimal_to_precision(amountString.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), Value::Int(5), &[Value::Int(crate::runtime::SIGNIFICANT_DIGITS)]).as_str().map(str::to_owned);
         let result: Option<String> = self.decimal_to_precision(significant.map(Value::from).unwrap_or(Value::Null), Value::Int(crate::runtime::TRUNCATE), precision.get("amount").cloned().unwrap_or(Value::Null), &[Value::Int(crate::runtime::TICK_SIZE)]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
             let minPrecision: String = self.safe_string_k(&precision, "amount", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

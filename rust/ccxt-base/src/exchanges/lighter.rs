@@ -1620,7 +1620,7 @@ impl Lighter {
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         self.init_auth_object(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default());
-        let mut signer: Value = self.safe_dict(self.safe_dict(self.safe_dict(self.safe_dict_k(&self.options, "auths", &[Value::Map({
+        let cachedSigner: Option<crate::value::Dict> = self.safe_dict_o(self.safe_dict(self.safe_dict(self.safe_dict_k(&self.options, "auths", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]), Value::from(strAccountIndex.as_deref()), &[Value::Map({
@@ -1629,11 +1629,11 @@ impl Lighter {
 })]), Value::from(strApiKeyIndex.as_deref()), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), Value::Str("signer".into()), &[]);
-        if (signer != Value::Null) {
+})]), Value::Str("signer".into()));
+        if (cachedSigner.is_some()) {
             return Value::Bool(true);
         }
-        signer = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[]).await;
+        let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[]).await;
         self.handle_builder_fee_approval(Value::from(accountIndex), Value::from(apiKeyIndex)).await;
         let loaded: Value = (Value::Bool(signer != Value::Null));
         return loaded;

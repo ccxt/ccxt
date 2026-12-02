@@ -4169,9 +4169,10 @@ impl Woo {
         //     }
         //
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let rows: crate::value::List = self.safe_list_k_t(&data, "rows");
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&rows, Value::Int(0));
-        if (first.is_none()) {
+        let rows: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&data, "rows"));
+        let first: crate::value::Dict = rows.get(0).cloned().unwrap_or_default();
+        let numRows: i64 = rows.len() as i64;
+        if (numRows == 0) {
             panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchTicker() could not find ticker data for ").into()), symbol)));
         }
         let __ws_arg_18 = self.safe_integer_k(&response, "timestamp", &[]);

@@ -2936,11 +2936,14 @@ impl Bittrade {
         //    }
         //
         let successes: Option<String> = self.safe_string_k_opt(&orders, "successes", &[]);
-        let mut success: Value = Value::Null;
+        let mut success: crate::value::List = std::sync::Arc::new(Vec::new());
         if (successes.is_some()) {
-            success = Value::Array(if let Some(__s) = successes.as_deref() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
+            success = crate::value::List::new(if let Some(__s) = successes.as_deref() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
         }  else {
-            success = self.safe_list_k(&orders, "success", &[Value::from(vec![])]);
+            let successList: Option<crate::value::List> = self.safe_string_list(&orders, Value::from(vec![Value::Str("success".into())]));
+            if (successList.is_some()) {
+                success = successList.unwrap_or_default();
+            }
         }
         let failed: crate::value::List = self.safe_list2_t(&orders, Value::Str("errors".into()), Value::Str("failed".into()));
         let mut result: Vec<Value> = Vec::new();

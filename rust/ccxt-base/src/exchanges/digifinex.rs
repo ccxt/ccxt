@@ -3717,9 +3717,9 @@ impl Digifinex {
             if (numCanceledOrders != 1) {
                 panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " cancelOrder() ").into()), idValue.as_deref().unwrap_or("null")).into()), " not found")));
             }
-            let orders: crate::value::List = self.parse_cancel_orders(&response, &[]);
-            let mut canceled: Option<crate::value::Dict> = self.safe_dict_o(&orders, Value::Int(0));
-            return canceled.map_or(Value::Null, Value::Dict);
+            let orders: Vec<crate::value::Dict> = crate::value::dict_rows(self.parse_cancel_orders(&response, &[]));
+            let canceled: crate::value::Dict = orders.get(0).cloned().unwrap_or_default();
+            return Value::Dict(canceled);
         }  else {
             return Value::Dict(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();

@@ -2828,8 +2828,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     }
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
-        let data: crate::value::List = self.safe_list_k_t(&result, "data");
-        let orderBook: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&result, "data"));
+        let orderBook: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
         let timestamp: Option<i64> = self.safe_integer_k(&orderBook, "t", &[]).as_i64();
         return Value::Dict(self.parse_order_book(&orderBook, symbol, &[Value::from(timestamp)]));
         Value::Null

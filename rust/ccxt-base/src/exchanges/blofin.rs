@@ -3955,12 +3955,13 @@ impl Blofin {
         //         ]
         //     }
         //
-        let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
-        if (first.is_none()) {
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let first: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
+        let numAddresses: i64 = data.len() as i64;
+        if (numAddresses == 0) {
             panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchDepositAddress() returned no address for ").into()), code).into()), " on ").into()), self.safe_string_k(&request, "chain", &[chain.map(Value::from).unwrap_or(Value::Null)]))));
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, first.as_ref(), Some(&currency)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, Some(&first), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -4581,12 +4582,13 @@ impl Blofin {
         });
         let __ws_arg_34 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.private_get_account_positions(&[&__ws_arg_34]).await.unwrap_or_default();
-        let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        let position: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
-        if (position.is_none()) {
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let position: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
+        let numPositions: i64 = data.len() as i64;
+        if (numPositions == 0) {
             panic!("{}", crate::exchange_errors::null_response(format!("{}{}", self.id, " fetchPosition() returned empty position")));
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_position(self, position.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_position(self, Some(&position), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

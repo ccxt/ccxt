@@ -290,16 +290,18 @@ impl crate::exchange::DerivedExchange for Grvt {
         let mut price: Option<String> = None;
         let mut filled: Option<String> = None;
         let mut avgPrice: Option<String> = None;
-        let legs: crate::value::List = self.safe_list_k_t(&order, "legs");
+        let legs: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&order, "legs"));
         let metadata: crate::value::Dict = self.safe_dict_k_t(&order, "metadata");
         let stateObj: crate::value::Dict = self.safe_dict_k_t(&order, "state");
         let filledAmounts: crate::value::List = self.safe_list_k_t(&stateObj, "traded_size");
         let avgPrices: crate::value::List = self.safe_list_k_t(&stateObj, "avg_fill_price");
         let primaryOrderIndex: i64 = 0;
-        let firstLeg: Option<crate::value::Dict> = self.safe_dict_o(&legs, primaryOrderIndex);
+        let firstLeg: crate::value::Dict = legs.get(0).cloned().unwrap_or_default();
+        let numLegs: i64 = legs.len() as i64;
+        let hasLeg: bool = numLegs > 0;
         let legMarketId: Option<String> = self.safe_string_k_opt(&firstLeg, "instrument", &[]);
-        let marketResolved: Option<crate::types::Market> = (if (firstLeg.is_some()) { Some(self.safe_market(legMarketId.as_deref(), market, &[])) } else { market.cloned() });
-        if (firstLeg.is_some()) {
+        let marketResolved: Option<crate::types::Market> = (if hasLeg { Some(self.safe_market(legMarketId.as_deref(), market, &[])) } else { market.cloned() });
+        if hasLeg {
             size = self.safe_string_k_opt(&firstLeg, "size", &[]);
             let isBuyingAsset: bool = self.safe_bool_k_opt(&firstLeg, "is_buying_asset", &[Value::Bool(false)]).unwrap_or(false);
             side = (if isBuyingAsset { Some("buy".to_string()) } else { Some("sell".to_string()) });

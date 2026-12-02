@@ -2419,16 +2419,18 @@ impl Paradex {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let fetchMarketsOptions: Value = self.safe_dict_k(&self.options, "fetchMarkets", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]);
+        let fetchMarketsOptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "fetchMarkets");
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
-        let typesSource: crate::value::Dict = (if (matches!(&params, Value::Dict(__d) if __d.contains_key("types"))) { params.clone() } else { fetchMarketsOptions }).into_dict();
-        let mut types: Value = self.safe_list_k(&typesSource, "types", &[]);
-        if (types == Value::Null) {
-            let typesString: Value = self.safe_string_k(&typesSource, "types", &[Value::Str("swap,spot,option".into())]);
-            types = Value::Array(if let Some(__s) = typesString.as_str() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
+        let typesSource: crate::value::Dict = (if (matches!(&params, Value::Dict(__d) if __d.contains_key("types"))) { params.clone() } else { Value::Dict(fetchMarketsOptions) }).into_dict();
+        let mut types: crate::value::List = std::sync::Arc::new(vec![Value::Str("swap".into()), Value::Str("spot".into()), Value::Str("option".into())]);
+        let typesString: Option<String> = self.safe_string_k_opt(&typesSource, "types", &[]);
+        if (typesString.is_some()) {
+            types = crate::value::List::new(if let Some(__s) = typesString.as_deref() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
+        }  else {
+            let typesList: Option<crate::value::List> = self.safe_string_list(Value::Dict(typesSource), Value::from(vec![Value::Str("types".into())]));
+            if (typesList.is_some()) {
+                types = typesList.unwrap_or_default();
+            }
         }
         let request: crate::value::Dict = self.omit_t(params, Value::Str("types".into()), &[]);
         let response: crate::value::Dict = self.call_method_t("public_get_markets", &[&Value::Dict(request)]).await;

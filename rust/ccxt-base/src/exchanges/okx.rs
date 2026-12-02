@@ -9448,9 +9448,9 @@ impl Okx {
         //         ]
         //     }
         //
-        let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        let transaction: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
-        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, transaction.as_ref(), Some(&currency)).map_or(Value::Null, Value::Dict);
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let transaction: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
+        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&transaction), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -9969,12 +9969,13 @@ impl Okx {
         //         ]
         //     }
         //
-        let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        let position: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
-        if (position.is_none()) {
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let position: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
+        let numPositions: i64 = data.len() as i64;
+        if (numPositions == 0) {
             panic!("{}", crate::exchange_errors::null_response(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchPosition() could not find a position for ").into()), symbol)));
         }
-        return <Self as crate::exchange::DerivedExchange>::parse_position(self, position.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict);
+        return <Self as crate::exchange::DerivedExchange>::parse_position(self, Some(&position), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
@@ -10259,9 +10260,9 @@ impl Okx {
         //         "msg": ""
         //     }
         //
-        let data: crate::value::List = self.safe_list_k_t(&response, "data");
-        let transfer: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
-        return <Self as crate::exchange::DerivedExchange>::parse_transfer(self, transfer.as_ref(), None).map_or(Value::Null, Value::Dict);
+        let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
+        let transfer: crate::value::Dict = data.get(0).cloned().unwrap_or_default();
+        return <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&transfer), None).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }

@@ -2124,8 +2124,8 @@ impl crate::exchange::DerivedExchange for Bitget {
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_23: bool = true;
-            while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < chainsLength } {
+            let mut __for_first_24: bool = true;
+            while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < chainsLength } {
             let chain: crate::value::Dict = chains.get(i as usize).cloned().unwrap_or_default();
             let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
             let currencyCode: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
@@ -10526,10 +10526,8 @@ if _try_result.is_err() {
                 }
             }
         }
-        if (response.as_str() == Some("")) {
-            return Value::from(vec![]);
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         let mut candles: crate::value::List = std::sync::Arc::new(Vec::new());
         if let Value::Arr(__a) = response {
             candles = __a;
@@ -14990,11 +14988,20 @@ if _try_result.is_err() {
             response = self.private_mix_get_v2_mix_account_bill(&[&__ws_arg_126]).await;
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let mut bills: Option<crate::value::List> = self.safe_list2_or_o(&data, Value::Str("bills".into()), Value::Str("list".into()), Value::from(vec![]));
-        if (uta) {
-            bills = Some(self.filter_by_array_list(&bills, Value::Str("type".into()), Value::from(vec![Value::Str("CONTRACT_MAIN_SETTLE_FEE_USER_IN".into()), Value::Str("CONTRACT_MAIN_SETTLE_FEE_USER_OUT".into())])));
+        let rawBills: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list2_t(&data, Value::Str("bills".into()), Value::Str("list".into())));
+        let mut bills: Vec<Value> = Vec::new();
+        {
+                        let mut i: i64 = 0;
+            let mut __for_first_22: bool = true;
+            while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (rawBills.len() as i64) } {
+            let bill: crate::value::Dict = rawBills.get(i as usize).cloned().unwrap_or_default();
+            let billType: Option<String> = self.safe_string_k_opt(&bill, "type", &[&Value::Str("".into())]);
+            if (!uta) || (billType.as_deref() == Some("CONTRACT_MAIN_SETTLE_FEE_USER_IN")) || (billType.as_deref() == Some("CONTRACT_MAIN_SETTLE_FEE_USER_OUT")) {
+                bills.push(Value::Dict(bill));
+            }
         }
-        return Value::Arr(self.parse_funding_histories(&bills, Some(&market), &[Value::from(since), Value::from(limit)]));
+        }
+        return Value::Arr(self.parse_funding_histories(Value::from(bills), Some(&market), &[Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
     }
@@ -15049,8 +15056,8 @@ if _try_result.is_err() {
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_22: bool = true;
-            while { if !__for_first_22 { i += 1; } __for_first_22 = false; i < (contracts.len() as i64) } {
+            let mut __for_first_23: bool = true;
+            while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < (contracts.len() as i64) } {
             let contract: crate::value::Dict = self.safe_dict_t(contracts, Value::Int(i));
             // for non-uta, we've set bussinessType in request payload. Not sure why this existed.
             // const business = this.safeString (contract, 'businessType');
@@ -17000,8 +17007,8 @@ if _try_result.is_err() {
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "data"));
         {
                         let mut i: i64 = 0;
-            let mut __for_first_24: bool = true;
-            while { if !__for_first_24 { i += 1; } __for_first_24 = false; i < (data.len() as i64) } {
+            let mut __for_first_25: bool = true;
+            while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (data.len() as i64) } {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let id: Option<String> = self.safe_string_k_opt(&entry, "coin", &[]);
             let code: Option<String> = self.safe_currency_code(id.as_deref(), None);

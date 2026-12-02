@@ -427,7 +427,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "fetch_ticker" => crate::types::IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_tickers" => crate::types::IntoRaw::into_raw(self.fetch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "find_outcome_in_market" => self.find_outcome_in_market(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref()),
+                "find_outcome_in_market" => Value::Dict(self.find_outcome_in_market(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref(), args.get(1).and_then(crate::Value::as_text).as_deref())),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "handle_public_address" => { let __t = self.handle_public_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)); Value::from(vec![__t.0, Value::Dict(__t.1)]) },
@@ -440,7 +440,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "parse_event" => Value::Dict(self.parse_event(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_outcome_description" => crate::Value::Dict(self.parse_outcome_description(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
-                "parse_outcome_market" => self.parse_outcome_market(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>()),
+                "parse_outcome_market" => Value::Dict(self.parse_outcome_market(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_prediction_order" => Value::Dict(self.parse_prediction_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_prediction_position" => Value::Dict(self.parse_prediction_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_prediction_ticker" => Value::Dict(self.parse_prediction_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1015,7 +1015,7 @@ impl Hyperliquid {
             let outcomeInfo: crate::value::Dict = outcomesList.get(i as usize).cloned().unwrap_or_default();
             let outcomeId: Value = self.safe_integer_k(&outcomeInfo, "outcome", &[Value::Int(i)]);
             let linkedQuestion: crate::value::Dict = self.safe_dict_t(&outcomesToQuestions, Value::Str(format!("{}", outcomeId).into()));
-            let market: crate::value::Dict = self.parse_outcome_market(&outcomeInfo, Value::Str(format!("{}", outcomeId).into()), outcomeId, &[&Value::Dict(linkedQuestion)]).into_dict();
+            let market: crate::value::Dict = self.parse_outcome_market(&outcomeInfo, Value::Str(format!("{}", outcomeId).into()), outcomeId, &[&Value::Dict(linkedQuestion)]);
             markets.push(Value::from(&market));
             // Build outcomes dictionary from market outcomes
             let marketOutcomes: crate::value::List = self.safe_list_k_t(&market, "outcomes");
@@ -1055,7 +1055,7 @@ impl Hyperliquid {
  * @param {object} [question] linked question object from outcomeMeta questions array
  * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
  */
-    pub fn parse_outcome_market(&self, outcomeInfo: impl Into<crate::Value>, mut outcomeKey: Value, mut outcomeId: Value, optional_args: &[&Value]) -> Value {
+    pub fn parse_outcome_market(&self, outcomeInfo: impl Into<crate::Value>, mut outcomeKey: Value, mut outcomeId: Value, optional_args: &[&Value]) -> crate::value::Dict {
         let outcomeInfo: Value = outcomeInfo.into();
         let question = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -1231,9 +1231,9 @@ impl Hyperliquid {
         m.insert("created".to_string(), Value::Null);
     m
 })]));
-        return self.omit(marketRow, Value::Str("symbol".into()), &[]);
+        return self.omit_t(marketRow, Value::Str("symbol".into()), &[]);
 
-    Value::Null
+    Default::default()
 }
 
 /*
@@ -1755,7 +1755,7 @@ impl Hyperliquid {
  * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
  */
 
-    pub fn find_outcome_in_market(&self, market: Option<&crate::types::Market>, sideHint: Option<&str>) -> Value {
+    pub fn find_outcome_in_market(&self, market: Option<&crate::types::Market>, sideHint: Option<&str>) -> crate::value::Dict {
         let outcomesList: crate::value::List = self.safe_list_k_t(&market, "outcomes");
         if (sideHint.is_some()) && (sideHint != Some("")) {
             let normalizedHint: Option<String> = sideHint.map(str::to_owned).as_deref().map(str::to_uppercase);
@@ -1767,7 +1767,7 @@ impl Hyperliquid {
                 let ocSymbol: Value = self.safe_string2(&oc, Value::Str("outcome".into()), Value::Str("symbol".into()), &[Value::Str("".into())]);
                 let ocLabel: Option<String> = self.safe_string_upper_k_opt(&oc, "label", &[]);
                 if (ocLabel == normalizedHint) || (ocSymbol.as_str().zip((Value::Str(format!("{}{}", ":", normalizedHint.as_deref().unwrap_or("null")).into())).as_str()).is_some_and(|(__s, __p)| __s.ends_with(__p))) {
-                    return Value::Dict(oc);
+                    return oc;
                 }
             }
             }
@@ -1779,16 +1779,16 @@ impl Hyperliquid {
             let oc: crate::value::Dict = (if let Some(Value::Dict(__m)) = outcomesList.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let info: crate::value::Dict = self.safe_dict_k_t(&oc, "info");
             if (self.safe_integer_k(&info, "side", &[]).as_f64() == Some(0.0)) {
-                return Value::Dict(oc);
+                return oc;
             }
         }
         }
-        return self.safe_dict(&outcomesList, Value::Int(0), &[Value::Map({
+        return self.safe_dict_or(&outcomesList, Value::Int(0), Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]);
+}));
 
-    Value::Null
+    Default::default()
 }
 
     pub fn parse_outcome_input_side_hint(&self, outcomeInput: &str) -> Option<String> {
@@ -1874,7 +1874,7 @@ impl Hyperliquid {
             if (sideHint.is_some()) {
                 sideHintOrDefault = sideHint;
             }
-            let found: crate::value::Dict = self.find_outcome_in_market(Some(&market), sideHintOrDefault.as_deref()).into_dict();
+            let found: crate::value::Dict = self.find_outcome_in_market(Some(&market), sideHintOrDefault.as_deref());
             if ((Value::Array(found.keys().cloned().map(Value::from).collect()).len() as i64) as f64) > ((0i64) as f64) {
                 return Value::Dict(found);
             }

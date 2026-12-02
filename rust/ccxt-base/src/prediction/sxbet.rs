@@ -1462,7 +1462,8 @@ impl Sxbet {
         m.insert("data".to_string(), Value::from(nonceCallData));
     m
 }), Value::Str("latest".into())])).await;
-        let nonceHex: Option<String> = self.hex_to_rlp_bytes(nonceResult).as_str().map(str::to_owned);
+        let nonceResultHex: Option<String> = self.safe_string_opt(Value::from(vec![nonceResult]), Value::Int(0), &[]);
+        let nonceHex: Option<String> = self.hex_to_rlp_bytes(nonceResultHex.map(Value::from).unwrap_or(Value::Null)).as_str().map(str::to_owned);
         let nonce: Option<String> = (if (nonceHex.as_deref() == Some("")) { Some("0".to_string()) } else { self.number_to_string(self.hex_to_int(nonceHex.as_deref().unwrap_or_default())) });
         let tokenName: Option<String> = self.fetch_erc20_name(rpcUrl.as_deref(), tokenAddress.as_deref().unwrap_or_default()).await.as_str().map(str::to_owned);
         let defaultDeadlineSeconds: i64 = self.safe_integer_k(&self.options, "approveDeadlineSeconds", &[Value::Int(7200)]).as_i64().unwrap_or(7200);

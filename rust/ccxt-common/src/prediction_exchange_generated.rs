@@ -879,7 +879,7 @@ pub trait PredictionBase: crate::exchange_generated::ExchangeBase {
                 // on a real collision of same handle but different outcomeId, disambiguate the
                 // second one deterministically instead of silently overwriting the first —
                 // trading the wrong market would otherwise be indistinguishable
-                let existing: Option<crate::value::Dict> = self.safe_dict_o(&self.pred().outcomes, Value::from(ocSymbol.as_deref()));
+                let existing: Option<crate::value::Dict> = (if let Some(__d) = &self.pred().outcomes { if let Some(Value::Dict(__m)) = __d.get(ocSymbol.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 if (existing.is_some()) {
                     let existingId: Option<String> = self.safe_string_k_opt(&existing, "outcomeId", &[]);
                     if (existingId.is_some()) && (ocId != Value::Null) && ((existingId.as_deref() != ocId.as_str())) {

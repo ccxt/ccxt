@@ -471,7 +471,12 @@ impl crate::exchange::DerivedExchange for Gemini {
                     settleId = self.safe_string_k_opt(&conflictingMarket, "quote", &[]);
                 }
             }  else {
-                let quoteCurrencies: Vec<Value> = self.handle_option(Value::Str("fetchMarketsFromAPI".into()), Value::Str("quoteCurrencies".into()), &[Value::from(vec![])]).as_array().cloned().unwrap_or_default();
+                let quoteCurrenciesOption: Value = self.handle_option(Value::Str("fetchMarketsFromAPI".into()), Value::Str("quoteCurrencies".into()), &[Value::from(vec![])]);
+                let mut quoteCurrencies: crate::value::List = std::sync::Arc::new(Vec::new());
+                let quoteCurrenciesList: Option<crate::value::List> = self.safe_string_list(Value::from(vec![quoteCurrenciesOption]), Value::from(vec![Value::Int(0)]));
+                if (quoteCurrenciesList.is_some()) {
+                    quoteCurrencies = quoteCurrenciesList.unwrap_or_default();
+                }
                 {
                                         let mut i: i64 = 0;
                     let mut __for_first_7: bool = true;

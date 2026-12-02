@@ -3217,7 +3217,10 @@ impl Phemex {
                 market = self.extend(&market, &[&riskLimitValues]);
                 let v1ProductsValues: crate::value::Dict = (if let Some(Value::Dict(__m)) = v1ProductsById.get(id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                 market = self.extend(&market, &[&v1ProductsValues]);
-                market = self.parse_swap_market(market);
+                let swapMarket: Value = self.parse_swap_market(market);
+                if (swapMarket != Value::Null) {
+                    result.push(swapMarket);
+                }
             }  else {
                 let baseCurrency: Option<String> = self.safe_string_k_opt(&market, "baseCurrency", &[]);
                 let currencyValues: crate::value::Dict = (if let Some(Value::Dict(__m)) = currenciesByCode.get(baseCurrency.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
@@ -3227,10 +3230,10 @@ impl Phemex {
                         m.insert("valueScale".to_string(), Value::from(valueScale));
                     m
                 })]);
-                market = self.parse_spot_market(__ws_arg_0);
-            }
-            if (market != Value::Null) {
-                result.push(market);
+                let spotMarket: Value = self.parse_spot_market(__ws_arg_0);
+                if (spotMarket != Value::Null) {
+                    result.push(spotMarket);
+                }
             }
         }
         }
@@ -3413,10 +3416,10 @@ impl Phemex {
     }
 
     pub fn to_en(&self, mut n: Value, mut scale: Value) -> Value {
-        if (n == Value::Null) || (scale == Value::Null) {
+        let stringN: Value = Value::from(self.number_to_string(n));
+        if (stringN == Value::Null) || (scale == Value::Null) {
             return Value::Null;
         }
-        let stringN: Value = Value::from(self.number_to_string(n));
         let mut precise = Precise::new(stringN);
         (precise).decimals += self.parse_to_int((match (&(scale), &(Value::Int(-1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })).unwrap_or(0);
         precise.reduce();
@@ -3429,7 +3432,7 @@ impl Phemex {
     pub fn to_ev(&self, amount: impl Into<crate::Value>, optional_args: &[&Value]) -> Value {
         let amount: Value = amount.into();
         let market = get_arg(optional_args, 0, Value::Null);
-        if (amount == Value::Null) || (market == Value::Null) {
+        if (market == Value::Null) {
             return amount;
         }
         return self.to_en(amount, self.safe_integer(self.safe_dict_k(market, "info", &[]), Value::Str("valueScale".into()), &[]));
@@ -3439,7 +3442,7 @@ impl Phemex {
 
     pub fn to_ep(&self, price: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
         let price: Value = price.into();
-        if (price == Value::Null) || (market.is_none()) {
+        if (market.is_none()) {
             return price;
         }
         return self.to_en(price, self.safe_integer_k(self.safe_dict_k(&market, "info", &[]), "priceScale", &[]));

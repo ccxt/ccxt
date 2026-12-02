@@ -286,7 +286,8 @@ impl Upbit {
             }
             return Value::Map(tickers);
         }
-        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), Value::from(symbols)));
+        let tickerSymbols: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
+        return Value::Dict(self.filter_by_array_dict(&self.tickers, Value::Str("symbol".into()), &tickerSymbols));
         Value::Null
         }).await?))
     }

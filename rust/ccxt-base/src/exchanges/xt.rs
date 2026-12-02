@@ -7368,7 +7368,8 @@ impl Xt {
  * @method
  * @param {object[]} breakList the "result" array of a position/break-list response
  */
-    pub fn index_position_break_list(&self, mut breakList: Value) -> crate::value::Dict {
+    pub fn index_position_break_list(&self, breakList: impl Into<crate::Value>) -> crate::value::Dict {
+        let mut breakList: Value = breakList.into();
         let __breakList_empty = Vec::new();
         let breakList = breakList.as_array().unwrap_or(&__breakList_empty);
         let mut breakBySymbolSide: indexmap::IndexMap<String, Value> = ({
@@ -7456,9 +7457,9 @@ impl Xt {
             let __ws_arg_101 = self.extend(Value::Map(request), &[&paramsSubType]);
             promisesUnresolved.push(self.private_linear_get_future_user_v1_position_break_list(&[&__ws_arg_101]).await);
         }
-        let responsebreakResponseVariable: Vec<Value> = promise_all(&Value::from(promisesUnresolved)).await.to_vec();
-        let response: Value = responsebreakResponseVariable.get(0).cloned().unwrap_or(Value::Null);
-        let breakResponse: Value = responsebreakResponseVariable.get(1).cloned().unwrap_or(Value::Null);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promisesUnresolved)).await);
+        let response: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
+        let breakResponse: crate::value::Dict = responses.get(1).cloned().unwrap_or_default();
         //
         // position/list
         //
@@ -7501,8 +7502,9 @@ impl Xt {
         //         ]
         //     }
         //
-        let positions: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "result"));
-        let breakBySymbolSide: crate::value::Dict = self.index_position_break_list(self.safe_list_k(breakResponse, "result", &[Value::from(vec![])]));
+        let positions: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "result"));
+        let breakList: crate::value::List = self.safe_list_k_t(&breakResponse, "result");
+        let breakBySymbolSide: crate::value::Dict = self.index_position_break_list(&breakList);
         {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
@@ -7557,9 +7559,9 @@ impl Xt {
             promisesUnresolved.push(self.private_linear_get_future_user_v1_position_list(&[&Value::from(&paramsSubType)]).await);
             promisesUnresolved.push(self.private_linear_get_future_user_v1_position_break_list(&[&Value::Dict(paramsSubType)]).await);
         }
-        let responsebreakResponseVariable: Vec<Value> = promise_all(&Value::from(promisesUnresolved)).await.to_vec();
-        let response: Value = responsebreakResponseVariable.get(0).cloned().unwrap_or(Value::Null);
-        let breakResponse: Value = responsebreakResponseVariable.get(1).cloned().unwrap_or(Value::Null);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promisesUnresolved)).await);
+        let response: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
+        let breakResponse: crate::value::Dict = responses.get(1).cloned().unwrap_or_default();
         //
         // position/list
         //
@@ -7602,8 +7604,9 @@ impl Xt {
         //         ]
         //     }
         //
-        let positions: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(response, "result"));
-        let breakBySymbolSide: crate::value::Dict = self.index_position_break_list(self.safe_list_k(breakResponse, "result", &[Value::from(vec![])]));
+        let positions: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "result"));
+        let breakList: crate::value::List = self.safe_list_k_t(&breakResponse, "result");
+        let breakBySymbolSide: crate::value::Dict = self.index_position_break_list(&breakList);
         let mut result: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;

@@ -2784,9 +2784,9 @@ impl Bitso {
         //         ]
         //     }
         //
-        let payload: crate::value::List = self.safe_list_k_t(&response, "payload");
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&payload, Value::Int(0));
-        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, first.as_ref(), Some(&currency)).map_or(Value::Null, Value::Dict);
+        let payload: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "payload"));
+        let first: crate::value::Dict = payload.get(0).cloned().unwrap_or_default();
+        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&first), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
     }
