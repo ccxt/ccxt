@@ -5521,8 +5521,7 @@ func (this *Coinbase) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	//         ]
 	//     }
 	//
-	var candles []any
-	candles, _ = response["candles"].([]any)
+	var candles, _ = response["candles"].([]any)
 	if candles == nil {
 		candles = []any{}
 	}

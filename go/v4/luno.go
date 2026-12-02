@@ -1821,7 +1821,7 @@ func (this *Luno) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 		"pair": market["id"],
 	}
 	var response map[string]any = nil
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	if typeVar == "market" {
 		request["type"] = strings.ToUpper(side)
 		// todo add createMarketBuyOrderRequires price logic as it is implemented in the other exchanges

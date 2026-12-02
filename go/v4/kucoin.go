@@ -4368,8 +4368,7 @@ func (this *Kucoin) fetchUTAOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	//     }
 	//
 	var data, _ = response["data"].(map[string]any)
-	var result []any
-	result, _ = data["list"].([]any)
+	var result, _ = data["list"].([]any)
 	if result == nil {
 		result = []any{}
 	}
@@ -15481,7 +15480,7 @@ func (this *Kucoin) setMarginModeBody(ch chan AsyncResult[MarginMode], marginMod
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " setMarginMode() requires a symbol argument"))
 	}
-	this.CheckRequiredArgument("setMarginMode", marginMode, "marginMode", []any{"cross", "isolated"})
+	this.CheckRequiredArgument("setMarginMode", &marginMode, "marginMode", []any{"cross", "isolated"})
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync()

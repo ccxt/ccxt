@@ -1540,7 +1540,7 @@ func (this *Extended) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHisto
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseFundingHistories(result, market, since, limit))}
 	return nil
 }
-func (this *Extended) ParseFundingHistory(history map[string]any, optionalArgs ...any) any {
+func (this *Extended) ParseFundingHistory(history map[string]any, optionalArgs ...any) map[string]any {
 	//
 	//     {
 	//         "id": 8341,

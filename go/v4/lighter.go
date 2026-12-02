@@ -492,22 +492,22 @@ func (this *Lighter) Describe() map[string]any {
 		},
 	})
 }
-func (this *Lighter) LoadAccountAsync(chainId any, privateKey *string, apiKeyIndex *string, accountIndex *string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Lighter) LoadAccountAsync(chainId any, privateKey *string, apiKeyIndex *string, accountIndex *string, optionalArgs ...any) <-chan AsyncResult[LighterSigner] {
+	ch := make(chan AsyncResult[LighterSigner], 1)
 	go this.loadAccountBody(ch, chainId, privateKey, apiKeyIndex, accountIndex, optionalArgs...)
 	return ch
 }
-func (this *Lighter) loadAccountBody(ch chan AsyncResult[any], chainId any, privateKey *string, apiKeyIndex *string, accountIndex *string, optionalArgs ...any) any {
+func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId any, privateKey *string, apiKeyIndex *string, accountIndex *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	this.InitAuthObject(*accountIndex, *apiKeyIndex)
 	var cachedAuths map[string]any = SafeMapTyped(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), accountIndex, map[string]any{}), apiKeyIndex)
-	var signer any = this.SafeValue(cachedAuths, "signer")
-	if signer != nil {
+	cachedSigner, _ := cachedAuths["signer"].(LighterSigner)
+	if cachedSigner != nil {
 
-		ch <- AsyncResult[any]{Value: signer}
+		ch <- AsyncResult[LighterSigner]{Value: cachedSigner}
 		return nil
 	}
 	libraryPath, _ := this.HandleOptionStringAndParams(params, "loadAccount", "libraryPath")
@@ -519,12 +519,12 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[any], chainId any, priv
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		signer = r.Value
+		var loadedSigner LighterSigner = r.Value
 		this.SetAuthEntry(*accountIndex, *apiKeyIndex, map[string]any{
-			"signer": signer,
+			"signer": loadedSigner,
 		})
 
-		ch <- AsyncResult[any]{Value: signer}
+		ch <- AsyncResult[LighterSigner]{Value: loadedSigner}
 		return nil
 	}
 	var privateKeyIsSet bool = (this.PrivateKey != "")
@@ -538,9 +538,9 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[any], chainId any, priv
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		signer = r1.Value
+		var unloadedSigner LighterSigner = r1.Value
 		this.SetAuthEntry(*accountIndex, *apiKeyIndex, map[string]any{
-			"signer": signer,
+			"signer": unloadedSigner,
 		})
 
 		r2 := <-this.ChangeApiKeyAsync()
@@ -554,11 +554,10 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[any], chainId any, priv
 			panic(r3.Err)
 		}
 
-		ch <- AsyncResult[any]{Value: res}
+		ch <- AsyncResult[LighterSigner]{Value: res}
 		return nil
 	}
 
-	ch <- AsyncResult[any]{Value: signer}
 	return nil
 }
 func (this *Lighter) SetAuthEntry(accIdx string, keyIdx string, entry map[string]any) {
@@ -625,13 +624,13 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	signer := r.Value
+	var signer LighterSigner = r.Value
 
 	r1 := <-this.HandleBuilderFeeApprovalAsync(accountIndex, apiKeyIndex)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var loaded bool = (!IsEqual(signer, nil))
+	var loaded bool = (signer != nil)
 
 	ch <- AsyncResult[bool]{Value: loaded}
 	return nil
@@ -756,7 +755,7 @@ func (this *Lighter) createSubAccountBody(ch chan AsyncResult[map[string]any], n
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 	txTypetxInfoVariable := this.LighterSignCreateSubAccount(signer, this.Extend(signRaw, paramsAccountIndex))
 	txType := txTypetxInfoVariable[0]
 	txInfo := txTypetxInfoVariable[1]
@@ -1002,9 +1001,11 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	signer := r.Value
+	var signer LighterSigner = r.Value
+	var accountIndexInt int64 = this.ParseToInt(accountIndex)
+	var apiKeyIndexInt int64 = this.ParseToInt(apiKeyIndex)
 
-	r1 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex, this.Extend(params, map[string]any{
+	r1 := <-this.FetchNonceAsync(accountIndexInt, apiKeyIndexInt, this.Extend(params, map[string]any{
 		"skipNonce": false,
 	}))
 	if r1.Err != nil {
@@ -1040,12 +1041,12 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
 }
-func (this *Lighter) ChangeApiKeyAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Lighter) ChangeApiKeyAsync(optionalArgs ...any) <-chan AsyncResult[LighterSigner] {
+	ch := make(chan AsyncResult[LighterSigner], 1)
 	go this.changeApiKeyBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[LighterSigner], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1078,7 +1079,7 @@ func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[any], optionalArgs ...
 		"account_index": accountIndex,
 	}
 	// create lighter client
-	var signer any = this.LighterCreateClient(signerNotLoad, this.SafeInteger(this.Options, "chainId"), privateKey, apiKeyIndex, accountIndex)
+	var signer LighterSigner = this.LighterCreateClient(signerNotLoad, this.SafeInteger(this.Options, "chainId"), privateKey, apiKeyIndex, accountIndex)
 	txTypetxInfomessageToSignVariable := this.LighterSignChangePubkey(signer, this.Extend(signRaw, paramsAccountIndex))
 	txType := txTypetxInfomessageToSignVariable[0]
 	txInfo := txTypetxInfomessageToSignVariable[1]
@@ -1103,7 +1104,7 @@ func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[any], optionalArgs ...
 		panic(r2.Err)
 	}
 
-	ch <- AsyncResult[any]{Value: signer}
+	ch <- AsyncResult[LighterSigner]{Value: signer}
 	return nil
 }
 func (this *Lighter) SetSandboxMode(enable bool) {
@@ -1295,17 +1296,17 @@ func (this *Lighter) CreateOrderRequest(symbol *string, typeVar string, side str
 	}
 	return orders
 }
-func (this *Lighter) FetchNonceAsync(accountIndex any, apiKeyIndex any, optionalArgs ...any) <-chan AsyncResult[int64] {
+func (this *Lighter) FetchNonceAsync(accountIndex int64, apiKeyIndex int64, optionalArgs ...any) <-chan AsyncResult[int64] {
 	ch := make(chan AsyncResult[int64], 1)
 	go this.fetchNonceBody(ch, accountIndex, apiKeyIndex, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex any, apiKeyIndex any, optionalArgs ...any) any {
+func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex int64, apiKeyIndex int64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if (IsEqual(accountIndex, nil)) || (IsEqual(apiKeyIndex, nil)) {
+	if false {
 		panic(ArgumentsRequired(this.Id + " fetchNonce() requires accountIndex and apiKeyIndex."))
 	}
 	if _, ok := params["nonce"]; ok {
@@ -1375,7 +1376,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 
 	{
 		func(this *Lighter) (ret_ any) {
@@ -1575,7 +1576,7 @@ func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 	var market map[string]any = this.Market(&symbol)
 	var marketInfo, _ = market["info"].(map[string]any)
 	var amountScale *string = this.Pow("10", marketInfo["size_decimals"])
@@ -1666,12 +1667,12 @@ func (this *Lighter) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs .
 	//     }
 	//
 	var status *string = this.SafeString(response, "status")
-	var ternaryStr114022 string = "error"
+	var ternaryStr114222 string = "error"
 	if status != nil && *status == "200" {
-		ternaryStr114022 = "ok"
+		ternaryStr114222 = "ok"
 	}
 	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
-		"status":  ternaryStr114022,
+		"status":  ternaryStr114222,
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
@@ -1880,7 +1881,7 @@ func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			return this.ParseNumber(this.ParsePrecision(priceDecimals))
 		}()
 		var quoteMultiplier *float64 = this.SafeNumber(market, "quote_multiplier")
-		var literal129225 map[string]any = map[string]any{
+		var literal129425 map[string]any = map[string]any{
 			"id":             id,
 			"symbol":         symbol,
 			"base":           base,
@@ -1930,16 +1931,16 @@ func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			"info":    market,
 		}
 		if typeVar != nil && *typeVar == "swap" {
-			literal129225["linear"] = true
+			literal129425["linear"] = true
 		} else {
-			literal129225["linear"] = nil
+			literal129425["linear"] = nil
 		}
 		if typeVar != nil && *typeVar == "swap" {
-			literal129225["inverse"] = false
+			literal129425["inverse"] = false
 		} else {
-			literal129225["inverse"] = nil
+			literal129425["inverse"] = nil
 		}
-		result = append(result, literal129225)
+		result = append(result, literal129425)
 	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
@@ -2316,14 +2317,14 @@ func (this *Lighter) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	}
 	var tickers []any = this.ArrayConcat(spotTickers, swapTickers)
 
-	var tickersDict164133 map[string]any
+	var tickersDict164333 map[string]any
 	if len(tickers) > 0 {
-		tickersDict164133, _ = tickers[0].(map[string]any)
+		tickersDict164333, _ = tickers[0].(map[string]any)
 	}
-	if tickersDict164133 == nil {
-		tickersDict164133 = map[string]any{}
+	if tickersDict164333 == nil {
+		tickersDict164333 = map[string]any{}
 	}
-	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(tickersDict164133, market)}
+	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(tickersDict164333, market)}
 	return nil
 }
 
@@ -3084,13 +3085,13 @@ func (this *Lighter) ParseAccount(account map[string]any) map[string]any {
 	//     }
 	//
 	var accountType *string = this.SafeString(account, "account_type")
-	var ternaryStr220020 string = "subaccount"
+	var ternaryStr220220 string = "subaccount"
 	if accountType != nil && *accountType == "0" {
-		ternaryStr220020 = "main"
+		ternaryStr220220 = "main"
 	}
 	return map[string]any{
 		"id":   this.SafeString(account, "account_index"),
-		"type": ternaryStr220020,
+		"type": ternaryStr220220,
 		"code": nil,
 		"info": account,
 	}
@@ -3578,7 +3579,7 @@ func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 	var currency map[string]any = this.Currency(&code)
 	var currencyCode string = *this.SafeString(currency, "code", "")
 	if (currencyCode != "USDC") && (currencyCode != "ETH") {
@@ -3684,11 +3685,11 @@ func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes261719 []any = r1.Value
-		if retRes261719 == nil {
+		var retRes261919 []any = r1.Value
+		if retRes261919 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes261719)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes261919)}
 		}
 		return nil
 	}
@@ -3847,11 +3848,11 @@ func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes272019 []any = r1.Value
-		if retRes272019 == nil {
+		var retRes272219 []any = r1.Value
+		if retRes272219 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes272019)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes272219)}
 		}
 		return nil
 	}
@@ -3964,11 +3965,11 @@ func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes278219 []any = r.Value
-		if retRes278219 == nil {
+		var retRes278419 []any = r.Value
+		if retRes278419 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes278219)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes278419)}
 		}
 		return nil
 	}
@@ -4159,7 +4160,7 @@ func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string,
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 	var currency map[string]any = this.Currency(&code)
 	var currencyCode string = *this.SafeString(currency, "code", "")
 	if (currencyCode != "USDC") && (currencyCode != "ETH") {
@@ -4327,11 +4328,11 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes301019 []any = r1.Value
-		if retRes301019 == nil {
+		var retRes301219 []any = r1.Value
+		if retRes301219 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes301019)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes301219)}
 		}
 		return nil
 	}
@@ -4511,7 +4512,7 @@ func (this *Lighter) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 		takerOrMaker = &takerOrMakerStr
 	}
-	var literal313231 map[string]any = map[string]any{
+	var literal313431 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           this.SafeString(trade, "trade_id"),
 		"timestamp":    timestamp,
@@ -4527,9 +4528,9 @@ func (this *Lighter) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          nil,
 	}
 	if orderId != nil {
-		literal313231["order"] = *orderId
+		literal313431["order"] = *orderId
 	}
-	return this.SafeTrade(literal313231, marketResolved)
+	return this.SafeTrade(literal313431, marketResolved)
 }
 
 /**
@@ -4568,11 +4569,11 @@ func (this *Lighter) setLeverageBody(ch chan AsyncResult[map[string]any], levera
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes316915 map[string]any = r.Value
-	if retRes316915 == nil {
+	var retRes317115 map[string]any = r.Value
+	if retRes317115 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes316915}
+		ch <- AsyncResult[map[string]any]{Value: retRes317115}
 	}
 	return nil
 }
@@ -4613,11 +4614,11 @@ func (this *Lighter) setMarginModeBody(ch chan AsyncResult[map[string]any], marg
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes319215 map[string]any = r.Value
-	if retRes319215 == nil {
+	var retRes319415 map[string]any = r.Value
+	if retRes319415 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes319215}
+		ch <- AsyncResult[map[string]any]{Value: retRes319415}
 	}
 	return nil
 }
@@ -4660,7 +4661,7 @@ func (this *Lighter) modifyLeverageAndMarginModeBody(ch chan AsyncResult[map[str
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 	var market map[string]any = this.Market(symbol)
 
 	r2 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex, paramsAccountIndex)
@@ -4739,7 +4740,7 @@ func (this *Lighter) signAndCancelOrderBody(ch chan AsyncResult[[]map[string]any
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 
 	r2 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex, paramsOmitted)
 	if r2.Err != nil {
@@ -4846,7 +4847,7 @@ func (this *Lighter) signAndCancelAllOrdersBody(ch chan AsyncResult[[]map[string
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 
 	r2 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex, paramsAccountIndex)
 	if r2.Err != nil {
@@ -4963,7 +4964,7 @@ func (this *Lighter) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 
 	r2 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex, paramsAccountIndex)
 	if r2.Err != nil {
@@ -5115,7 +5116,7 @@ func (this *Lighter) setMarginBody(ch chan AsyncResult[MarginModification], symb
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	signer := r1.Value
+	var signer LighterSigner = r1.Value
 	var market map[string]any = this.Market(&symbol)
 
 	r2 := <-this.FetchNonceAsync(accountIndex, apiKeyIndex, paramsAccountIndex)
@@ -5272,7 +5273,7 @@ func (this *Lighter) CreateSubAccount(name string, options ...CreateSubAccountOp
 	var res map[string]any = r.Value
 	return res, nil
 }
-func (this *Lighter) FetchNonce(accountIndex any, apiKeyIndex any, options ...FetchNonceOptions) (int64, error) {
+func (this *Lighter) FetchNonce(accountIndex int64, apiKeyIndex int64, options ...FetchNonceOptions) (int64, error) {
 
 	opts := FetchNonceOptionsStruct{}
 

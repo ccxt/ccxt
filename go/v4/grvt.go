@@ -2526,8 +2526,8 @@ func (this *Grvt) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 	var currency map[string]any = this.Currency(&code)
 	var defaultFromAccountId *string = this.SafeString(this.Options, "userMainAccountId")
 	var isInternal bool = this.InArray(fromAccount, []any{"trading", "funding"}) && this.InArray(toAccount, []any{"trading", "funding"})
-	var fromSubAccount any = fromAccount
-	var toSubAccount any = toAccount
+	var fromSubAccount *string = nil
+	var toSubAccount *string = nil
 	var paramsFundingAccountId map[string]any = params
 	if isInternal {
 		tradingAccountId, paramsTradingAccountId := this.HandleOptionStringAndParams(params, "transfer", "tradingAccountId")
@@ -2547,16 +2547,23 @@ func (this *Grvt) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 		}
 		paramsFundingAccountId = paramsFunding
 	}
+	var isFromFundingAccount bool = (fromSubAccount != nil && *fromSubAccount == "funding") || ((fromSubAccount == nil) && (fromAccount == "funding"))
 	var request map[string]any = map[string]any{
 		"from_account_id":     this.SafeString(paramsFundingAccountId, "from_account_id", defaultFromAccountId),
-		"from_sub_account_id": this.SafeString(paramsFundingAccountId, "from_sub_account_id", fromSubAccount),
+		"from_sub_account_id": this.SafeString(paramsFundingAccountId, "from_sub_account_id", fromAccount),
 		"to_account_id":       this.SafeString(paramsFundingAccountId, "to_account_id", defaultFromAccountId),
-		"to_sub_account_id":   this.SafeString(paramsFundingAccountId, "to_sub_account_id", toSubAccount),
+		"to_sub_account_id":   this.SafeString(paramsFundingAccountId, "to_sub_account_id", toAccount),
 		"currency":            currency["id"],
 		"num_tokens":          this.CurrencyToPrecision(&code, amount),
 		"signature":           this.DefaultSignature(),
 		"transfer_type":       "STANDARD",
 		"transfer_metadata":   nil,
+	}
+	if (fromSubAccount != nil) && (this.SafeString(paramsFundingAccountId, "from_sub_account_id") == nil) {
+		request["from_sub_account_id"] = fromSubAccount
+	}
+	if (toSubAccount != nil) && (this.SafeString(paramsFundingAccountId, "to_sub_account_id") == nil) {
+		request["to_sub_account_id"] = toSubAccount
 	}
 	var response map[string]any = nil
 
@@ -2570,7 +2577,6 @@ func (this *Grvt) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 					ret_ = func(this *Grvt) any {
 						// catch block:
 						var msg string = this.ExceptionMessage(error)
-						var isFromFundingAccount bool = IsEqual(fromSubAccount, "funding")
 						if isFromFundingAccount && (strings.Index(msg, "You are not authorized") >= 0) {
 							panic(PermissionDenied(this.Id + " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: " + msg))
 						}
@@ -3172,11 +3178,11 @@ func (this *Grvt) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs .
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes229719 []any = r1.Value
-		if retRes229719 == nil {
+		var retRes230319 []any = r1.Value
+		if retRes230319 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes229719)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes230319)}
 		}
 		return nil
 	}
@@ -3655,11 +3661,11 @@ func (this *Grvt) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes263619 []any = r1.Value
-		if retRes263619 == nil {
+		var retRes264219 []any = r1.Value
+		if retRes264219 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes263619)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes264219)}
 		}
 		return nil
 	}
@@ -4223,7 +4229,7 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	var timestamp *int64 = this.SafeIntegerProduct(metadata, "create_time", 0.000001)
 	// const triggerDetails = this.safeDict (metadata, 'trigger', {});
-	var literal307431 map[string]any = map[string]any{
+	var literal308031 map[string]any = map[string]any{
 		"id":                  this.SafeString(order, "order_id"),
 		"clientOrderId":       this.SafeString(metadata, "client_order_id"),
 		"timestamp":           timestamp,
@@ -4249,18 +4255,18 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"info":                order,
 	}
 	if price != nil {
-		literal307431["price"] = *price
+		literal308031["price"] = *price
 	}
 	if avgPrice != nil {
-		literal307431["average"] = *avgPrice
+		literal308031["average"] = *avgPrice
 	}
 	if size != nil {
-		literal307431["amount"] = *size
+		literal308031["amount"] = *size
 	}
 	if filled != nil {
-		literal307431["filled"] = *filled
+		literal308031["filled"] = *filled
 	}
-	return this.SafeOrder(literal307431, marketResolved)
+	return this.SafeOrder(literal308031, marketResolved)
 }
 func (this *Grvt) ParseTimeInForce(typeVar *string) *string {
 	var types map[string]any = map[string]any{
@@ -4532,9 +4538,9 @@ func (this *Grvt) FormatSignatureRS(value string) string {
 func (this *Grvt) DefaultSignature() map[string]any {
 	var expirationSeconds int64 = *this.SafeInteger(this.Options, "expirationSeconds", 30)
 	var expiration int64 = (this.Milliseconds() * 1000000) + (1000000*expirationSeconds)*1000
-	var ternaryStr331524 string = "325"
+	var ternaryStr332124 string = "325"
 	if this.IsSandboxModeEnabled {
-		ternaryStr331524 = "326"
+		ternaryStr332124 = "326"
 	}
 	return map[string]any{
 		"signer":     "",
@@ -4543,7 +4549,7 @@ func (this *Grvt) DefaultSignature() map[string]any {
 		"v":          0,
 		"expiration": strconv.FormatInt(expiration, 10),
 		"nonce":      this.Nonce(),
-		"chain_id":   ternaryStr331524,
+		"chain_id":   ternaryStr332124,
 	}
 }
 func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, optionalArgs ...any) (map[string]any, map[string]any) {

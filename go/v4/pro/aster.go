@@ -2923,7 +2923,7 @@ func (this *Aster) HandleOrder(client ccxt.ClientInterface, message any) {
 	//     }
 	//
 	var messageHash string = "orders"
-	var market any = this.GetMarketFromOrder(client, message)
+	var market map[string]any = this.GetMarketFromOrder(client, message)
 	if this.Orders == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "ordersLimit", 1000)
 		this.Orders = ccxt.NewArrayCacheBySymbolById(limit)
@@ -3006,7 +3006,7 @@ func (this *Aster) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		"trades":              nil,
 	}))
 }
-func (this *Aster) GetMarketFromOrder(client ccxt.ClientInterface, order any) any {
+func (this *Aster) GetMarketFromOrder(client ccxt.ClientInterface, order any) map[string]any {
 	var marketId *string = this.SafeString(order, "s")
 	var marketType string = this.GetAccountTypeFromUrl(client.GetUrl())
 	return this.SafeMarket(marketId, nil, nil, marketType)

@@ -2445,7 +2445,7 @@ func (this *Mexc) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 		"symbol":   market["id"],
 		"interval": timeframeValue,
 	}
-	var candles any = []any{}
+	var candles []any = []any{}
 	var until *int64 = this.SafeInteger2(paramsPaginate, "until", "endTime")
 	var omitUntil bool = (until != nil) && (since == nil)
 	var paramsUntil map[string]any = paramsPaginate

@@ -2060,8 +2060,7 @@ func (this *Xt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opti
 	//         ]
 	//     }
 	//
-	var ohlcvs []any
-	ohlcvs, _ = response["result"].([]any)
+	var ohlcvs, _ = response["result"].([]any)
 	if ohlcvs == nil {
 		ohlcvs = []any{}
 	}

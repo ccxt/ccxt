@@ -899,7 +899,7 @@ func (this *Bitbns) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var targetRate *string = this.SafeString(params, "target_rate")
 	var trailRate *string = this.SafeString(params, "trail_rate")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"triggerPrice", "stopPrice", "trail_rate", "target_rate", "t_rate"})
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
 		"side":     strings.ToUpper(side),
 		"symbol":   market["uppercaseId"],

@@ -5733,7 +5733,7 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 			panic(r1.Err)
 		}
 	}
-	var market any = nil
+	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
@@ -5750,8 +5750,12 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	var method *string = this.SafeString(params, "method", defaultMethod)
 	var query map[string]any = this.OmitDict(params, "method")
 	if method != nil && *method == "privatePostPaTransactions" {
+		if symbol == nil {
+			panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"))
+		}
+		var txMarket map[string]any = this.Market(symbol)
 
-		r2 := <-this.FetchMyTradesFromTransactionsAsync(market, since, limit, query)
+		r2 := <-this.FetchMyTradesFromTransactionsAsync(txMarket, since, limit, query)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -5811,12 +5815,12 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Interactivebrokers) FetchMyTradesFromTransactionsAsync(market any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Interactivebrokers) FetchMyTradesFromTransactionsAsync(market map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
 	go this.fetchMyTradesFromTransactionsBody(ch, market, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncResult[[]Trade], market any, optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncResult[[]Trade], market map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -5825,7 +5829,7 @@ func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncR
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if IsEqual(market, nil) {
+	if market == nil {
 		panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"))
 	}
 	var options, _ = this.Options["fetchMyTrades"].(map[string]any)
@@ -6007,7 +6011,7 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 			"currency": resolved["quote"],
 		}
 	}
-	var literal423631 map[string]any = map[string]any{
+	var literal424031 map[string]any = map[string]any{
 		"id":           this.SafeString(trade, "execution_id"),
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -6023,9 +6027,9 @@ func (this *Interactivebrokers) ParseTrade(trade any, optionalArgs ...any) Trade
 		"fee":          fee,
 	}
 	if side != nil {
-		literal423631["side"] = *side
+		literal424031["side"] = *side
 	}
-	return this.SafeTrade(literal423631, resolved)
+	return this.SafeTrade(literal424031, resolved)
 }
 
 /**
@@ -6180,11 +6184,11 @@ func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[
 	}
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		positionsDict434349, _ := positions[i].(map[string]any)
-		if positionsDict434349 == nil {
-			positionsDict434349 = map[string]any{}
+		positionsDict434749, _ := positions[i].(map[string]any)
+		if positionsDict434749 == nil {
+			positionsDict434749 = map[string]any{}
 		}
-		var position map[string]any = PositionToMap(this.ParsePosition(positionsDict434349, market))
+		var position map[string]any = PositionToMap(this.ParsePosition(positionsDict434749, market))
 		if Precise.StringGt(this.SafeString(position, "contracts", "0"), "0") {
 			result = append(result, position)
 		}
@@ -6208,7 +6212,7 @@ func (this *Interactivebrokers) ParsePosition(position map[string]any, optionalA
 		sideStr2 := "short"
 		side = &sideStr2
 	}
-	var literal436234 map[string]any = map[string]any{
+	var literal436634 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      resolved["symbol"],
@@ -6239,9 +6243,9 @@ func (this *Interactivebrokers) ParsePosition(position map[string]any, optionalA
 		"lastUpdateTimestamp":         nil,
 	}
 	if side != nil {
-		literal436234["side"] = *side
+		literal436634["side"] = *side
 	}
-	return this.SafePosition(literal436234)
+	return this.SafePosition(literal436634)
 }
 func (this *Interactivebrokers) IbkrEncrypt(value string) string {
 	// RFC 3986 percent-encoding (also escapes !'()*), as required by the oauth 1.0a signature base string
@@ -7361,7 +7365,7 @@ func (this *Interactivebrokers) FetchMyTrades(options ...FetchMyTradesOptions) (
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Interactivebrokers) FetchMyTradesFromTransactions(market MarketInterface, options ...FetchMyTradesFromTransactionsOptions) ([]Trade, error) {
+func (this *Interactivebrokers) FetchMyTradesFromTransactions(market map[string]any, options ...FetchMyTradesFromTransactionsOptions) ([]Trade, error) {
 
 	opts := FetchMyTradesFromTransactionsOptionsStruct{}
 

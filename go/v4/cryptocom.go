@@ -1675,8 +1675,7 @@ func (this *Cryptocom) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var data []any
-	data, _ = result["data"].([]any)
+	var data, _ = result["data"].([]any)
 	if data == nil {
 		data = []any{}
 	}

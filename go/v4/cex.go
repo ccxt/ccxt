@@ -1781,7 +1781,7 @@ func (this *Cex) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
 		"clientOrderId": this.Uuid(),
 		"currency1":     market["baseId"],

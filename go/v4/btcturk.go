@@ -1034,7 +1034,7 @@ func (this *Btcturk) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(rows, market, timeframe, since, limitResolved))}
 	return nil
 }
-func (this *Btcturk) ParseOHLCVs(ohlcvs any, optionalArgs ...any) []any {
+func (this *Btcturk) ParseOHLCVs(ohlcvs []any, optionalArgs ...any) []any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var timeframe string = GetArgString(optionalArgs, 1, "1m")

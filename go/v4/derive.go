@@ -2318,8 +2318,7 @@ func (this *Derive) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		}
 		response = r3.Value
 	}
-	var result []any
-	result, _ = response["result"].([]any)
+	var result, _ = response["result"].([]any)
 	if result == nil {
 		result = []any{}
 	}

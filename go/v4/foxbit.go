@@ -1340,7 +1340,7 @@ func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var timeInForce *string = this.SafeStringUpper(params, "timeInForce")
 	var postOnly *bool = this.SafeBool(params, "postOnly", false)
 	var triggerPrice *float64 = this.SafeNumber(params, "triggerPrice")
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
 		"market_symbol": market["id"],
 		"side":          strings.ToUpper(side),
@@ -2227,7 +2227,7 @@ func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	this.CheckRequiredArgument("editOrder", symbol, "symbol")
+	this.CheckRequiredArgument("editOrder", &symbol, "symbol")
 	var typeValue string = strings.ToUpper(typeVar)
 	if (typeValue != "LIMIT") && (typeValue != "MARKET") && (typeValue != "STOP_MARKET") && (typeValue != "INSTANT") {
 		panic(InvalidOrder("Invalid order type: " + typeValue + ". Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT."))
@@ -2240,7 +2240,7 @@ func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	this.CheckRequiredArgument("editOrder", side, "side")
+	this.CheckRequiredArgument("editOrder", &side, "side")
 	var createRequest map[string]any = map[string]any{
 		"type":          typeValue,
 		"side":          strings.ToUpper(side),

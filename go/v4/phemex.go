@@ -2424,7 +2424,7 @@ func (this *Phemex) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var costString any = nil
 	var typeVar *string = nil
 	var fee map[string]any = nil
-	var feeCostString any = nil
+	var feeCostString *string = nil
 	var feeRateString any = nil
 	var feeCurrencyCode *string = nil
 	var marketId *string = this.SafeString(trade, "symbol")
@@ -2535,8 +2535,8 @@ func (this *Phemex) ParseTrade(trade any, optionalArgs ...any) Trade {
 				amountString = nil
 			}
 			costString = this.FromEr(this.SafeString2(trade, "execQuoteQtyEv", "execValueEv"), marketResolved)
-			feeCostString = this.FromEr(this.OmitZero(this.SafeString(trade, "execFeeEv")), marketResolved)
-			if !IsEqual(feeCostString, nil) {
+			feeCostString = this.OmitZero(this.FromEr(this.SafeString(trade, "execFeeEv"), marketResolved))
+			if feeCostString != nil {
 				feeRateString = this.FromEr(this.SafeString(trade, "feeRateEr"), marketResolved)
 				if *this.SafeBool(marketResolved, "spot", false) {
 					feeCurrencyCode = this.SafeCurrencyCode(this.SafeString(trade, "feeCurrency"))

@@ -1186,7 +1186,7 @@ func (this *Coinspot) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			panic(r.Err)
 		}
 	}
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var sideUpper string = strings.ToUpper(side)
 	if typeVar == "market" {
 		panic(ExchangeError(this.Id + " createOrder() allows limit orders only"))

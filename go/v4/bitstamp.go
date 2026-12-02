@@ -1762,7 +1762,7 @@ func (this *Bitstamp) GetCurrencyIdFromTransaction(transaction map[string]any) *
 	}
 	return nil
 }
-func (this *Bitstamp) GetMarketFromTrade(trade any) any {
+func (this *Bitstamp) GetMarketFromTrade(trade any) map[string]any {
 	var tradeOmitted map[string]any = this.Extend(map[string]any{}, this.Omit(trade, []any{"fee", "price", "datetime", "tid", "type", "order_id", "side"}))
 	var currencyIds []string = nil
 	if tradeOmitted != nil {
@@ -1839,7 +1839,7 @@ func (this *Bitstamp) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var costString *string = this.SafeString(trade, "cost")
 	var rawMarketId any = nil
 	// resolved in the key scan below, falling back to the passed market
-	var marketResolved any = market
+	var marketResolved map[string]any = market
 	if market == nil {
 		var tradeCopy map[string]any = this.Extend(map[string]any{}, trade)
 		var keys []string = nil
@@ -2148,8 +2148,7 @@ func (this *Bitstamp) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	//     }
 	//
 	var data, _ = response["data"].(map[string]any)
-	var ohlc []any
-	ohlc, _ = data["ohlc"].([]any)
+	var ohlc, _ = data["ohlc"].([]any)
 	if ohlc == nil {
 		ohlc = []any{}
 	}

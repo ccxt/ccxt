@@ -2381,8 +2381,7 @@ func (this *Woofipro) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	//     }
 	// }
 	//
-	var rows []any
-	rows, _ = data["rows"].([]any)
+	var rows, _ = data["rows"].([]any)
 	if rows == nil {
 		rows = []any{}
 	}
@@ -2925,7 +2924,7 @@ func (this *Woofipro) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent"})
 	var response map[string]any = nil
-	this.CheckRequiredArgument("editOrder", side, "side")
+	this.CheckRequiredArgument("editOrder", &side, "side")
 	if isConditional {
 
 		r1 := <-this.V1PrivatePutAlgoOrder(this.Extend(request, paramsOmitted))

@@ -871,8 +871,7 @@ func (this *Bitbank) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	if 0 < len(candlestick) {
 		first, _ = candlestick[0].(map[string]any)
 	}
-	var ohlcv []any
-	ohlcv, _ = first["ohlcv"].([]any)
+	var ohlcv, _ = first["ohlcv"].([]any)
 	if ohlcv == nil {
 		ohlcv = []any{}
 	}

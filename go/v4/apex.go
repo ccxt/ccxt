@@ -1966,7 +1966,7 @@ func (this *Apex) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	}
 	var market map[string]any = this.Market(&symbol)
 	var orderType string = strings.ToUpper(typeVar)
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var orderSide string = strings.ToUpper(side)
 	var orderSize *string = this.AmountToPrecision(&symbol, amount)
 	var orderPrice any = "0"

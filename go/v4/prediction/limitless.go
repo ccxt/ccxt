@@ -2736,7 +2736,7 @@ func (this *Limitless) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		"buy":  0,
 		"sell": 1,
 	}
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var sideValue *int64 = this.SafeInteger(sides, strings.ToLower(side))
 	var rank, _ = accountInfo["rank"].(map[string]any)
 	// signatureType: 0 = EOA, 2 = smart-wallet (the embedded owner signs on behalf of the safe)

@@ -815,7 +815,7 @@ func (this *Blockchaincom) createOrderBody(ch chan AsyncResult[Order], symbol st
 	var uppercaseOrderType string = strings.ToUpper(*orderType)
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "clOrdId", this.Uuid16())
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"ordType", "clientOrderId", "clOrdId"})
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
 		"ordType":  uppercaseOrderType,
 		"symbol":   market["id"],

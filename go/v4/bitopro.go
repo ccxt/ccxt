@@ -1186,21 +1186,22 @@ func (this *Bitopro) InsertMissingCandles(candles []any, distanceInMs int64, sin
 	var result []any = []any{}
 	var firstCandle any = this.SafeList(candles, 0, []any{})
 	var copyFrom any = firstCandle
-	var timestamp any = nil
+	var timestamp int64 = 0
 	if since == nil {
-		if derefPtr := this.SafeInteger(firstCandle, 0); derefPtr != nil {
-			timestamp = *derefPtr
-		} else {
-			timestamp = nil
+		var firstTimestamp *int64 = this.SafeInteger(firstCandle, 0)
+		if firstTimestamp == nil {
+			return candles
 		}
+		timestamp = this.ParseToInt(firstTimestamp)
 	} else {
-		timestamp = since
+		timestamp = this.ParseToInt(since)
 	}
 	var i int = 0
 	var candleLength int = len(candles)
 	var resultLength int = 0
 	for (int64(resultLength) < limit) && (i < candleLength) {
-		if IsEqual(this.SafeInteger(this.SafeList(candles, i, []any{}), 0), timestamp) {
+		var candleTimestamp *int64 = this.SafeInteger(this.SafeList(candles, i, []any{}), 0)
+		if candleTimestamp != nil && *candleTimestamp == timestamp {
 			result = append(result, this.SafeList(candles, i, []any{}))
 			i = i + 1
 		} else {
@@ -1208,7 +1209,7 @@ func (this *Bitopro) InsertMissingCandles(candles []any, distanceInMs int64, sin
 			var closeValue any = this.SafeValue(copyFrom, 4)
 			result = append(result, []any{timestamp, closeValue, closeValue, closeValue, closeValue, this.ParseNumber("0")})
 		}
-		timestamp = this.Sum(timestamp, distanceInMs)
+		timestamp = this.ParseToInt(timestamp + distanceInMs)
 		resultLength = len(result)
 		copyFrom = this.SafeList(result, resultLength-1)
 	}
@@ -1966,11 +1967,11 @@ func (this *Bitopro) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes150115 []any = OrdersToList(r.Value)
-	if retRes150115 == nil {
+	var retRes150615 []any = OrdersToList(r.Value)
+	if retRes150615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes150115)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes150615)}
 	}
 	return nil
 }
@@ -2619,16 +2620,16 @@ func (this *Bitopro) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var fullUrl string = *apiUrl + url
-	var literal196615 map[string]any = map[string]any{
+	var literal197115 map[string]any = map[string]any{
 		"url":     fullUrl,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal196615["body"] = *requestBody
+		literal197115["body"] = *requestBody
 	}
-	return literal196615
+	return literal197115
 }
 func (this *Bitopro) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {

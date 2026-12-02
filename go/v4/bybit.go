@@ -4186,8 +4186,7 @@ func (this *Bybit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, o
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var ohlcvs []any
-	ohlcvs, _ = result["list"].([]any)
+	var ohlcvs, _ = result["list"].([]any)
 	if ohlcvs == nil {
 		ohlcvs = []any{}
 	}
@@ -6428,7 +6427,7 @@ func (this *Bybit) editOrderBody(ch chan AsyncResult[Order], id string, symbol s
 			panic(r.Err)
 		}
 	}
-	this.CheckRequiredArgument("editOrder", symbol, "symbol")
+	this.CheckRequiredArgument("editOrder", &symbol, "symbol")
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = this.EditOrderRequest(&id, &symbol, &typeVar, &side, amount, price, params)
 
@@ -6890,24 +6889,19 @@ func (this *Bybit) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orde
 		panic(NotSupported(this.Id + " cancelOrdersForSymbols() supports UTA accounts only"))
 	}
 	var ordersRequests []any = []any{}
-	var category any = nil
+	var category *string = nil
 	// getBybitType consumes its options from the params threaded through every order
 	var query map[string]any = params
 	for i := 0; i < len(orders); i++ {
 		var order map[string]any = orders[i]
 		var symbol *string = this.SafeString(order, "symbol")
 		var market map[string]any = this.Market(symbol)
-		var currentCategory any = nil
-		var currentCategoryPtr *string = nil
-		currentCategoryPtr, query = this.GetBybitType("cancelOrders", market, query)
-		currentCategory = nil
-		if currentCategoryPtr != nil {
-			currentCategory = *currentCategoryPtr
-		}
-		if currentCategory == "inverse" {
+		currentCategory, currentQuery := this.GetBybitType("cancelOrders", market, query)
+		query = currentQuery
+		if currentCategory != nil && *currentCategory == "inverse" {
 			panic(NotSupported(this.Id + " cancelOrdersForSymbols does not allow inverse orders"))
 		}
-		if (category != nil) && (!IsEqual(category, currentCategory)) {
+		if (category != nil) && (category != currentCategory && (category == nil || currentCategory == nil || *category != *currentCategory)) {
 			panic(ExchangeError(this.Id + " cancelOrdersForSymbols requires all orders to be of the same category (linear, spot or option))"))
 		}
 		category = currentCategory
@@ -6928,8 +6922,11 @@ func (this *Bybit) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orde
 		ordersRequests = append(ordersRequests, orderItem)
 	}
 	var request map[string]any = map[string]any{
-		"category": category,
+		"category": nil,
 		"request":  ordersRequests,
+	}
+	if category != nil {
+		request["category"] = *category
 	}
 
 	r2 := <-this.PrivatePostV5OrderCancelBatch(this.Extend(request, query))

@@ -2290,8 +2290,7 @@ func (this *Modetrade) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	//     }
 	// }
 	//
-	var rows []any
-	rows, _ = data["rows"].([]any)
+	var rows, _ = data["rows"].([]any)
 	if rows == nil {
 		rows = []any{}
 	}

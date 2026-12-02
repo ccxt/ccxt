@@ -4684,7 +4684,7 @@ func (this *Delta) setMarginModeBody(ch chan AsyncResult[map[string]any], margin
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredArgument("setMarginMode", marginMode, "marginMode", []any{"isolated", "portfolio"})
+	this.CheckRequiredArgument("setMarginMode", &marginMode, "marginMode", []any{"isolated", "portfolio"})
 	var subaccountUserId *string = this.SafeString(params, "subaccount_user_id")
 	this.CheckRequiredArgument("setMarginMode", subaccountUserId, "params[\"subaccount_user_id\"]")
 	var request map[string]any = map[string]any{

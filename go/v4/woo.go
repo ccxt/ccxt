@@ -3306,8 +3306,7 @@ func (this *Woo) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opt
 	//     }
 	//
 	var data, _ = response["data"].(map[string]any)
-	var rows []any
-	rows, _ = data["rows"].([]any)
+	var rows, _ = data["rows"].([]any)
 	if rows == nil {
 		rows = []any{}
 	}

@@ -4573,8 +4573,7 @@ func (this *Htx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opt
 	//         ]
 	//     }
 	//
-	var data []any
-	data, _ = response["data"].([]any)
+	var data, _ = response["data"].([]any)
 	if data == nil {
 		data = []any{}
 	}

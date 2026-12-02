@@ -697,9 +697,9 @@ func (this *BaseExchange) CheckWsProxySettings() any {
 	}
 	return []any{wsProxy, wssProxy, wsSocksProxy}
 }
-func (this *BaseExchange) CheckConflictingProxies(proxyAgentSet *string, proxyUrlSet any) {
+func (this *BaseExchange) CheckConflictingProxies(proxyAgentSet *string, proxyUrlSet *string) {
 	var proxyAgentIsSet bool = (proxyAgentSet != nil) && (proxyAgentSet == nil || *proxyAgentSet != "")
-	var proxyUrlIsSet bool = (!IsEqual(proxyUrlSet, nil)) && (proxyUrlSet != "")
+	var proxyUrlIsSet bool = (proxyUrlSet != nil) && (proxyUrlSet == nil || *proxyUrlSet != "")
 	if proxyAgentIsSet && proxyUrlIsSet {
 		panic(InvalidProxySettings(this.Id + " you have multiple conflicting proxy settings, please use only one from : proxyUrl, httpProxy, httpsProxy, socksProxy"))
 	}
@@ -788,7 +788,7 @@ func (this *BaseExchange) FilterBySinceLimit(array any, optionalArgs ...any) []a
 	_ = key
 	var tail bool = GetArgBool(optionalArgs, 3, false)
 	_ = tail
-	if IsEqual(array, nil) {
+	if array == nil {
 		return []any{}
 	}
 	var sinceIsDefined bool = (since != nil)
@@ -2390,7 +2390,7 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 	// we insert spot markets first
 	var marketValues []any = this.SortBy(this.ToArray(markets), "spot", true, true)
 	for i := 0; i < len(marketValues); i++ {
-		var value, _ = marketValues[i].(map[string]any)
+		var value map[string]any = MarketTyped(marketValues[i])
 		if value == nil {
 			value = map[string]any{}
 		}
@@ -2414,8 +2414,8 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 		}
 		for j := 0; j < len(valueKeys); j++ {
 			var valueKey string = valueKeys[j]
-			if !IsEqual(value[valueKey], nil) {
-				valueDefined[valueKey] = GetValue(value, valueKey)
+			if value[valueKey] != nil {
+				valueDefined[valueKey] = value[valueKey]
 			}
 		}
 		var market map[string]any = this.DeepExtend(this.SafeMarketStructure(), map[string]any{
@@ -2965,7 +2965,7 @@ func (this *BaseExchange) ParseOrders(orders any, optionalArgs ...any) []any {
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if IsEqual(orders, nil) {
+	if orders == nil {
 		return []any{}
 	}
 	var results []any = []any{}
@@ -3660,7 +3660,7 @@ func (this *BaseExchange) watchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 	_ = params
 	panic(NotSupported(this.Id + " watchOHLCV() is not supported yet"))
 }
-func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs any, optionalArgs ...any) any {
+func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs any, optionalArgs ...any) []any {
 	var timestamp string = GetArgString(optionalArgs, 0, "t")
 	_ = timestamp
 	var open string = GetArgString(optionalArgs, 1, "o")
@@ -3675,7 +3675,7 @@ func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs any, optionalArgs ...
 	_ = volume
 	var ms bool = GetArgBool(optionalArgs, 6, false)
 	_ = ms
-	var result [][]any = [][]any{}
+	var result []any = []any{}
 	var timestamps []any = SafeListTyped(ohlcvs, timestamp)
 	var opens []any = SafeListTyped(ohlcvs, open)
 	var highs []any = SafeListTyped(ohlcvs, high)
@@ -3839,7 +3839,7 @@ func (this *BaseExchange) fetchWebEndpointBody(ch chan AsyncResult[any], method 
 					break // this is needed because of GO
 				}
 			}
-			if IsEqual(response, nil) {
+			if response == nil {
 				panic(NullResponse(this.Id + " fetchWebEndpoint() returned empty content"))
 			}
 			responseStr, isResponseStr := response.(string)
@@ -4193,7 +4193,7 @@ func (this *BaseExchange) ParseOrderBookL3(orderbook any, symbol any, optionalAr
 		"nonce":     nil,
 	}
 }
-func (this *BaseExchange) ParseOHLCVs(ohlcvs any, optionalArgs ...any) []any {
+func (this *BaseExchange) ParseOHLCVs(ohlcvs []any, optionalArgs ...any) []any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var timeframe string = GetArgString(optionalArgs, 1, "1m")
@@ -4204,12 +4204,12 @@ func (this *BaseExchange) ParseOHLCVs(ohlcvs any, optionalArgs ...any) []any {
 	_ = limit
 	var tail bool = GetArgBool(optionalArgs, 4, false)
 	_ = tail
-	if IsEqual(ohlcvs, nil) {
+	if ohlcvs == nil {
 		return []any{}
 	}
 	var results []any = []any{}
-	for i := 0; i < GetArrayLength(ohlcvs); i++ {
-		results = append(results, OHLCVToList(this.DerivedExchange.ParseOHLCV(GetValue(ohlcvs, i), market)))
+	for i := 0; i < len(ohlcvs); i++ {
+		results = append(results, OHLCVToList(this.DerivedExchange.ParseOHLCV(ohlcvs[i], market)))
 	}
 	var sorted []any = this.SortBy(results, 0)
 	return this.FilterBySinceLimit(sorted, since, limit, 0, tail)
@@ -4966,9 +4966,9 @@ func (this *BaseExchange) GetListFromArrayIndex(rows any, index any) []any {
 	return results
 }
 func (this *BaseExchange) GetSymbolsForMarketType(optionalArgs ...any) any {
-	marketType := GetArg(optionalArgs, 0, nil)
+	var marketType *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = marketType
-	subType := GetArg(optionalArgs, 1, nil)
+	var subType *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = subType
 	var symbolWithActiveStatus bool = GetArgBool(optionalArgs, 2, true)
 	_ = symbolWithActiveStatus
@@ -5368,7 +5368,7 @@ func (this *BaseExchange) ParseTradingViewOHLCV(ohlcvs any, optionalArgs ...any)
 	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 3, nil)
 	_ = limit
-	var result any = this.ConvertTradingViewToOHLCV(ohlcvs)
+	var result []any = this.ConvertTradingViewToOHLCV(ohlcvs)
 	return this.ParseOHLCVs(result, market, timeframe, since, limit)
 }
 func (this *BaseExchange) FetchBorrowInterestAsync(optionalArgs ...any) <-chan AsyncResult[[]BorrowInterest] {
@@ -5865,7 +5865,7 @@ func (this *BaseExchange) fetchIsolatedBorrowRateBody(ch chan AsyncResult[Isolat
 func (this *BaseExchange) RequireValue(value any, optionalArgs ...any) any {
 	var message *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = message
-	if IsEqual(value, nil) {
+	if value == nil {
 		var errorMessage string
 		if message != nil {
 			errorMessage = *message
@@ -6742,23 +6742,25 @@ func (this *BaseExchange) IsLeveragedCurrency(currencyCode string, optionalArgs 
 	return false
 }
 func (this *BaseExchange) CostToPrecision(symbol *string, cost any) *string {
-	if IsEqual(cost, nil) {
+	var costStr *string = this.ForceString(cost)
+	if costStr == nil {
 		return nil
 	}
 
 	var market map[string]any = this.DerivedExchange.Market(symbol)
-	retStrVal := this.DecimalToPrecision(cost, TRUNCATE, this.SafeString2(market["precision"], "cost", "price"), this.PrecisionMode, this.PaddingMode)
+	retStrVal := this.DecimalToPrecision(*costStr, TRUNCATE, this.SafeString2(market["precision"], "cost", "price"), this.PrecisionMode, this.PaddingMode)
 	return &retStrVal
 }
 func (this *BaseExchange) PriceToPrecision(symbol *string, price any) *string {
-	if IsEqual(price, nil) {
+	var priceStr *string = this.ForceString(price)
+	if priceStr == nil {
 		return nil
 	}
 
 	var market map[string]any = this.DerivedExchange.Market(symbol)
 	var marketSymbol string = *this.SafeString(market, "symbol", "")
 	var precision, _ = market["precision"].(map[string]any)
-	var result string = this.DecimalToPrecision(price, ROUND, precision["price"], this.PrecisionMode, this.PaddingMode)
+	var result string = this.DecimalToPrecision(*priceStr, ROUND, precision["price"], this.PrecisionMode, this.PaddingMode)
 	if result == "0" {
 		var pricePrecision *string = this.NumberToString(precision["price"])
 		if pricePrecision == nil {
@@ -6769,14 +6771,15 @@ func (this *BaseExchange) PriceToPrecision(symbol *string, price any) *string {
 	return &result
 }
 func (this *BaseExchange) AmountToPrecision(symbol *string, amount any) *string {
-	if IsEqual(amount, nil) {
+	var amountStr *string = this.ForceString(amount)
+	if amountStr == nil {
 		return nil
 	}
 
 	var market map[string]any = this.DerivedExchange.Market(symbol)
 	var marketSymbol string = *this.SafeString(market, "symbol", "")
 	var precision, _ = market["precision"].(map[string]any)
-	var result string = this.DecimalToPrecision(amount, TRUNCATE, precision["amount"], this.PrecisionMode, this.PaddingMode)
+	var result string = this.DecimalToPrecision(*amountStr, TRUNCATE, precision["amount"], this.PrecisionMode, this.PaddingMode)
 	if result == "0" {
 		var amountPrecision *string = this.NumberToString(precision["amount"])
 		if amountPrecision == nil {
@@ -6787,13 +6790,14 @@ func (this *BaseExchange) AmountToPrecision(symbol *string, amount any) *string 
 	return &result
 }
 func (this *BaseExchange) FeeToPrecision(symbol *string, fee any) *string {
-	if IsEqual(fee, nil) {
+	var feeStr *string = this.ForceString(fee)
+	if feeStr == nil {
 		return nil
 	}
 
 	var market map[string]any = this.DerivedExchange.Market(symbol)
 	var precision, _ = market["precision"].(map[string]any)
-	retStrVal := this.DecimalToPrecision(fee, ROUND, precision["price"], this.PrecisionMode, this.PaddingMode)
+	retStrVal := this.DecimalToPrecision(*feeStr, ROUND, precision["price"], this.PrecisionMode, this.PaddingMode)
 	return &retStrVal
 }
 func (this *BaseExchange) CurrencyToPrecision(code *string, fee any, optionalArgs ...any) *string {
@@ -7733,7 +7737,7 @@ func (this *BaseExchange) ConvertTypeToAccount(account string) string {
 		return account
 	}
 }
-func (this *BaseExchange) CheckRequiredArgument(methodName string, argument any, argumentName string, optionalArgs ...any) {
+func (this *BaseExchange) CheckRequiredArgument(methodName string, argument *string, argumentName string, optionalArgs ...any) {
 	/**
 	 * @ignore
 	 * @method
@@ -7746,7 +7750,7 @@ func (this *BaseExchange) CheckRequiredArgument(methodName string, argument any,
 	var options []string = GetArgStringSlice(optionalArgs, 0, []string{})
 	_ = options
 	var optionsLength int = len(options)
-	if (IsEqual(argument, nil)) || ((optionsLength > 0) && (!(this.InArray(argument, options)))) {
+	if (argument == nil) || ((optionsLength > 0) && (!(this.InArray(argument, options)))) {
 		var messageOptions string = strings.Join(options, ", ")
 		var message string = this.Id + " " + methodName + "() requires a " + argumentName + " argument"
 		if messageOptions != "" {
@@ -8410,7 +8414,7 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 						paramsOmitted[*cursorSent] = cursorValue
 					}
 				}
-				var response any = nil
+				var response []any = nil
 				if method == "fetchAccounts" {
 
 					r := <-this.DerivedExchange.FetchAccountsAsync(paramsOmitted)
@@ -8428,7 +8432,7 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 					if r1.Err != nil {
 						panic(r1.Err)
 					}
-					response = r1.Value
+					response, _ = r1.Value.([]any)
 				} else if method == "fetchOpenInterestHistory" {
 					if _, isStr := symbol.(string); !isStr {
 						panic(ArgumentsRequired(this.Id + " fetchPaginatedCallCursor() requires a symbol argument"))
@@ -8441,20 +8445,20 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 					if r2.Err != nil {
 						panic(r2.Err)
 					}
-					response = r2.Value
+					response, _ = r2.Value.([]any)
 				} else {
 
 					r3 := <-this.CallDynamically(method, symbol, since, maxEntriesPerRequestOption, paramsOmitted)
 					if r3.Err != nil {
 						panic(r3.Err)
 					}
-					response = r3.Value
+					response, _ = r3.Value.([]any)
 				}
 				errors = 0
-				if IsEqual(response, nil) {
+				if response == nil {
 					panic(NullResponse(this.Id + " fetchPaginatedCallCursor() returned empty response"))
 				}
-				var responseLength int = GetArrayLength(response)
+				var responseLength int = len(response)
 				if this.Verbose {
 					var cursorString string = *this.SafeString(paramsOmitted, cursorSent, "")
 					var cursorMessage string = "Cursor pagination call " + strconv.Itoa((i + 1)) + " method " + method + " response length " + strconv.Itoa(responseLength) + " cursor " + cursorString

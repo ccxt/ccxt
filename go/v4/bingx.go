@@ -1931,7 +1931,10 @@ func (this *Bingx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, o
 	//        ]
 	//    }
 	//
-	var ohlcvs any = this.SafeList(response, "data", []any{})
+	var ohlcvs, _ = response["data"].([]any)
+	if ohlcvs == nil {
+		ohlcvs = []any{}
+	}
 	if (this.SafeListSlice(response, "data", nil) == nil) && (this.SafeDictMap(response, "data") != nil) {
 		ohlcvs = []any{this.SafeDict(response, "data")}
 	}
