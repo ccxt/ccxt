@@ -1140,15 +1140,18 @@ class phemex extends Exchange {
                 $market = $this->extend($market, $riskLimitValues);
                 $v1ProductsValues = $this->safe_dict($v1ProductsById, $id, array());
                 $market = $this->extend($market, $v1ProductsValues);
-                $market = $this->parse_swap_market($market);
+                $swapMarket = $this->parse_swap_market($market);
+                if ($swapMarket !== null) {
+                    $result[] = $swapMarket;
+                }
             } else {
                 $baseCurrency = $this->safe_string($market, 'baseCurrency');
                 $currencyValues = $this->safe_dict($currenciesByCode, $baseCurrency, array());
                 $valueScale = $this->safe_string($currencyValues, 'valueScale', '8');
-                $market = $this->parse_spot_market($this->extend($market, array( 'valueScale' => $valueScale )));
-            }
-            if ($market !== null) {
-                $result[] = $market;
+                $spotMarket = $this->parse_spot_market($this->extend($market, array( 'valueScale' => $valueScale )));
+                if ($spotMarket !== null) {
+                    $result[] = $spotMarket;
+                }
             }
         }
         return $result;
@@ -1329,10 +1332,10 @@ class phemex extends Exchange {
     }
 
     public function to_en(mixed $n, ?int $scale): ?float {
-        if (($n === null) || ($scale === null)) {
+        $stringN = $this->number_to_string($n);
+        if (($stringN === null) || ($scale === null)) {
             return null;
         }
-        $stringN = $this->number_to_string($n);
         $precise = new Precise($stringN);
         $precise->decimals = $this->sum($precise->decimals, $this->parse_to_int($scale * -1));
         $precise->reduce();
@@ -1341,14 +1344,14 @@ class phemex extends Exchange {
     }
 
     public function to_ev(mixed $amount, ?array $market = null) {
-        if (($amount === null) || ($market === null)) {
+        if ($market === null) {
             return $amount;
         }
         return $this->to_en($amount, $this->safe_integer($this->safe_dict($market, 'info'), 'valueScale'));
     }
 
     public function to_ep(mixed $price, ?array $market = null) {
-        if (($price === null) || ($market === null)) {
+        if ($market === null) {
             return $price;
         }
         return $this->to_en($price, $this->safe_integer($this->safe_dict($market, 'info'), 'priceScale'));

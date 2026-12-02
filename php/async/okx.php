@@ -5913,7 +5913,7 @@ class okx extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $transaction = $this->safe_dict($data, 0);
+        $transaction = $this->safe_dict($data, 0, array());
         return $this->parse_transaction($transaction, $currency);
     }
 
@@ -6494,8 +6494,9 @@ class okx extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $position = $this->safe_dict($data, 0);
-        if ($position === null) {
+        $position = $this->safe_dict($data, 0, array());
+        $numPositions = count($data);
+        if ($numPositions === 0) {
             throw new NullResponse($this->id . ' fetchPosition() could not find a position for ' . $symbol);
         }
         return $this->parse_position($position, $market);
@@ -7000,7 +7001,7 @@ class okx extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $transfer = $this->safe_dict($data, 0);
+        $transfer = $this->safe_dict($data, 0, array());
         return $this->parse_transfer($transfer);
     }
 

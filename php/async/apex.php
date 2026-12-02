@@ -1183,8 +1183,9 @@ class apex extends Exchange {
         //     }
         //
         $tickers = $this->safe_list($response, 'data', array());
-        $rawTicker = $this->safe_dict($tickers, 0);
-        if ($rawTicker === null) {
+        $rawTicker = $this->safe_dict($tickers, 0, array());
+        $numTickers = count($tickers);
+        if ($numTickers === 0) {
             throw new BadResponse($this->id . ' fetchFundingRate() returned no data for ' . $symbol);
         }
         $responseMarketId = $this->safe_string($rawTicker, 'symbol', '');

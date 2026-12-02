@@ -125,7 +125,8 @@ class upbit extends \ccxt\async\upbit {
             }
             return $tickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        $tickerSymbols = $this->market_symbols($symbols);
+        return $this->filter_by_array($this->tickers, 'symbol', $tickerSymbols);
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {

@@ -865,7 +865,12 @@ class gemini extends Exchange {
                     $settleId = $this->safe_string($conflictingMarket, 'quote');
                 }
             } else {
-                $quoteCurrencies = $this->handle_option('fetchMarketsFromAPI', 'quoteCurrencies', array());
+                $quoteCurrenciesOption = $this->handle_option('fetchMarketsFromAPI', 'quoteCurrencies', array());
+                $quoteCurrencies = array();
+                $quoteCurrenciesList = $this->safe_string_list(array( $quoteCurrenciesOption ), array( 0 ));
+                if ($quoteCurrenciesList !== null) {
+                    $quoteCurrencies = $quoteCurrenciesList;
+                }
                 for ($i = 0; $i < count($quoteCurrencies); $i++) {
                     $quoteCurrency = $this->safe_string($quoteCurrencies, $i, '');
                     if (str_ends_with($marketIdWithoutPerp, $quoteCurrency)) {

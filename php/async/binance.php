@@ -4230,25 +4230,20 @@ class binance extends Exchange {
             $type = 'inverse';
             $response = Async\await($this->dapiPrivateGetAccount($this->extend($request, $query)));
         } elseif ($marginMode === 'isolated') {
-            $paramSymbols = $this->safe_list($paramsSubType, 'symbols');
+            $paramSymbols = $this->safe_string_list($paramsSubType, array( 'symbols' ));
             $query = $this->omit($query, 'symbols');
             if ($paramSymbols !== null) {
-                if ((gettype($paramSymbols) === 'array' && array_keys($paramSymbols) === array_keys(array_keys($paramSymbols)))) {
-                    $symbols = '';
-                    $mid = $this->market_id($this->safe_string($paramSymbols, 0));
-                    if ($mid !== null) {
-                        $symbols .= $mid;
-                    }
-                    for ($i = 1; $i < count($paramSymbols); $i++) {
-                        $id = $this->market_id($this->safe_string($paramSymbols, $i));
-                        if ($id !== null) {
-                            $symbols .= ',' . $id;
+                $symbols = '';
+                for ($i = 0; $i < count($paramSymbols); $i++) {
+                    $id = $this->market_id($this->safe_string($paramSymbols, $i));
+                    if ($id !== null) {
+                        if ($i > 0) {
+                            $symbols .= ',';
                         }
+                        $symbols .= $id;
                     }
-                    $request['symbols'] = $symbols;
-                } else {
-                    $request['symbols'] = $paramSymbols;
                 }
+                $request['symbols'] = $symbols;
             }
             $response = Async\await($this->sapiGetMarginIsolatedAccount($this->extend($request, $query)));
         } elseif (($type === 'margin') || ($marginMode === 'cross')) {
@@ -14118,7 +14113,7 @@ class binance extends Exchange {
         //         },
         //     ]
         //
-        $rate = $this->safe_dict($response, 0);
+        $rate = $this->safe_dict($response, 0, array());
         return $this->parse_borrow_rate($rate);
     }
 

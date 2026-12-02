@@ -351,7 +351,8 @@ class blofin extends \ccxt\async\blofin {
             }
             return $tickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        $tickerSymbols = $this->market_symbols($symbols, null, true, true);
+        return $this->filter_by_array($this->tickers, 'symbol', $tickerSymbols);
     }
 
     public function handle_ticker(Client $client, array $message) {

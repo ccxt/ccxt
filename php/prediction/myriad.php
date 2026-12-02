@@ -816,7 +816,8 @@ class myriad extends Exchange {
         // allowance(owner, spender)
         $allowanceData = '0xdd62ed3e' . $this->pad_hex_address($owner) . $this->pad_hex_address($spender);
         $current = Async\await($this->eth_rpc($rpcUrl, 'eth_call', array( array( 'to' => $token, 'data' => $allowanceData ), 'latest' )));
-        $trimmed = $this->hex_to_rlp_bytes($current);
+        $currentHex = $this->safe_string(array( $current ), 0);
+        $trimmed = $this->hex_to_rlp_bytes($currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if (strlen($trimmed) >= 50) {
             return null;

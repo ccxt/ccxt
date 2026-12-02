@@ -2945,7 +2945,8 @@ class polymarket extends Exchange {
     }
 
     public function price_to_precision(?string $symbol, mixed $price): ?string {
-        if ($price === null) {
+        $priceString = $this->number_to_string($price);
+        if ($priceString === null) {
             return null;
         }
         // the venue caps prices at five significant figures on top of the
@@ -2953,7 +2954,7 @@ class polymarket extends Exchange {
         // digit integer price coarsens to an effective step of ten
         $market = $this->market($symbol);
         $precision = $this->safe_dict($market, 'precision', array());
-        $significant = $this->decimal_to_precision($price, ROUND, 5, SIGNIFICANT_DIGITS);
+        $significant = $this->decimal_to_precision($priceString, ROUND, 5, SIGNIFICANT_DIGITS);
         $result = $this->decimal_to_precision($significant, ROUND, $precision['price'], TICK_SIZE);
         if ($result === '0') {
             $minPrecision = $this->safe_string($precision, 'price', '');
@@ -2963,13 +2964,14 @@ class polymarket extends Exchange {
     }
 
     public function amount_to_precision(?string $symbol, mixed $amount): ?string {
-        if ($amount === null) {
+        $amountString = $this->number_to_string($amount);
+        if ($amountString === null) {
             return null;
         }
         // quantities carry the same five significant figures cap
         $market = $this->market($symbol);
         $precision = $this->safe_dict($market, 'precision', array());
-        $significant = $this->decimal_to_precision($amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        $significant = $this->decimal_to_precision($amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         $result = $this->decimal_to_precision($significant, TRUNCATE, $precision['amount'], TICK_SIZE);
         if ($result === '0') {
             $minPrecision = $this->safe_string($precision, 'amount', '');

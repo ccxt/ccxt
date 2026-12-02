@@ -1735,11 +1735,14 @@ class bittrade extends Exchange {
         //    }
         //
         $successes = $this->safe_string($orders, 'successes');
-        $success = null;
+        $success = array();
         if ($successes !== null) {
             $success = explode(',', $successes);
         } else {
-            $success = $this->safe_list($orders, 'success', array());
+            $successList = $this->safe_string_list($orders, array( 'success' ));
+            if ($successList !== null) {
+                $success = $successList;
+            }
         }
         $failed = $this->safe_list_2($orders, 'errors', 'failed', array());
         $result = array();

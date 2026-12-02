@@ -3184,8 +3184,7 @@ class extended extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         Async\await($this->load_markets());
-        $clientOrderIds = $this->safe_list_n($params, array( 'clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids' ));
-        $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_id');
+        $clientOrderIds = $this->safe_string_list($params, array( 'clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids', 'clientOrderId', 'client_id' ));
         $paramsOmitted = $this->omit($params, array( 'clientOrderIds', 'client_order_ids', 'clientOrderId', 'client_id', 'externalOrderIds', 'external_order_ids', 'orderIds', 'order_ids', 'markets', 'cancelAll', 'cancel_all' ));
         $request = array();
         $hasOrderIds = $ids !== null;
@@ -3194,9 +3193,6 @@ class extended extends Exchange {
             if ($idsLength > 0) {
                 $request['orderIds'] = $ids;
             }
-        }
-        if ($clientOrderIds === null && $clientOrderId !== null) {
-            $clientOrderIds = array( $clientOrderId );
         }
         $hasClientOrderIds = $clientOrderIds !== null;
         if ($clientOrderIds !== null) {

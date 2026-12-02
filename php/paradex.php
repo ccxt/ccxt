@@ -558,10 +558,15 @@ class paradex extends Exchange {
         $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets', array());
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         $typesSource = (is_array($params) && array_key_exists('types' ?? '', $params)) ? $params : $fetchMarketsOptions;
-        $types = $this->safe_list($typesSource, 'types');
-        if ($types === null) {
-            $typesString = $this->safe_string($typesSource, 'types', 'swap,spot,option');
+        $types = array( 'swap', 'spot', 'option' );
+        $typesString = $this->safe_string($typesSource, 'types');
+        if ($typesString !== null) {
             $types = explode(',', $typesString);
+        } else {
+            $typesList = $this->safe_string_list($typesSource, array( 'types' ));
+            if ($typesList !== null) {
+                $types = $typesList;
+            }
         }
         $request = $this->omit($params, 'types');
         $response = $this->publicGetMarkets($request);

@@ -5284,7 +5284,9 @@ class xt extends Exchange {
             $promisesUnresolved[] = $this->privateLinearGetFutureUserV1PositionList($this->extend($request, $paramsSubType));
             $promisesUnresolved[] = $this->privateLinearGetFutureUserV1PositionBreakList($this->extend($request, $paramsSubType));
         }
-        list($response, $breakResponse) = $promisesUnresolved;
+        $responses = $promisesUnresolved;
+        $response = $this->safe_dict($responses, 0, array());
+        $breakResponse = $this->safe_dict($responses, 1, array());
         //
         // position/list
         //
@@ -5328,7 +5330,8 @@ class xt extends Exchange {
         //     }
         //
         $positions = $this->safe_list($response, 'result', array());
-        $breakBySymbolSide = $this->index_position_break_list($this->safe_list($breakResponse, 'result', array()));
+        $breakList = $this->safe_list($breakResponse, 'result', array());
+        $breakBySymbolSide = $this->index_position_break_list($breakList);
         for ($i = 0; $i < count($positions); $i++) {
             $entry = $positions[$i];
             $marketId = $this->safe_string($entry, 'symbol');
@@ -5365,7 +5368,9 @@ class xt extends Exchange {
             $promisesUnresolved[] = $this->privateLinearGetFutureUserV1PositionList($paramsSubType);
             $promisesUnresolved[] = $this->privateLinearGetFutureUserV1PositionBreakList($paramsSubType);
         }
-        list($response, $breakResponse) = $promisesUnresolved;
+        $responses = $promisesUnresolved;
+        $response = $this->safe_dict($responses, 0, array());
+        $breakResponse = $this->safe_dict($responses, 1, array());
         //
         // position/list
         //
@@ -5409,7 +5414,8 @@ class xt extends Exchange {
         //     }
         //
         $positions = $this->safe_list($response, 'result', array());
-        $breakBySymbolSide = $this->index_position_break_list($this->safe_list($breakResponse, 'result', array()));
+        $breakList = $this->safe_list($breakResponse, 'result', array());
+        $breakBySymbolSide = $this->index_position_break_list($breakList);
         $result = array();
         for ($i = 0; $i < count($positions); $i++) {
             $entry = $positions[$i];

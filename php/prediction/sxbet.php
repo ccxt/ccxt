@@ -849,7 +849,8 @@ class sxbet extends Exchange {
         $owner = $this->walletAddress;
         $nonceCallData = '0x7ecebe00' . $this->pad_hex_address($owner); // nonces(address)
         $nonceResult = Async\await($this->eth_rpc($rpcUrl, 'eth_call', array( array( 'to' => $tokenAddress, 'data' => $nonceCallData ), 'latest' )));
-        $nonceHex = $this->hex_to_rlp_bytes($nonceResult);
+        $nonceResultHex = $this->safe_string(array( $nonceResult ), 0);
+        $nonceHex = $this->hex_to_rlp_bytes($nonceResultHex);
         $nonce = ($nonceHex === '') ? '0' : $this->number_to_string($this->hex_to_int($nonceHex));
         $tokenName = Async\await($this->fetch_erc20_name($rpcUrl, $tokenAddress));
         $defaultDeadlineSeconds = $this->safe_integer($this->options, 'approveDeadlineSeconds', 7200);

@@ -3421,13 +3421,11 @@ class kraken extends Exchange {
         //        }
         //     }
         //
-        $rawWithdrawals = array();
         $resultList = $this->safe_list($response, 'result');
         if ($resultList !== null) {
-            $rawWithdrawals = $resultList;
-        } else {
-            $rawWithdrawals = $this->add_pagination_cursor_to_result($this->safe_dict($response, 'result', array()));
+            return $this->parse_transactions_by_type('withdrawal', $resultList, $code, $since, $limit);
         }
+        $rawWithdrawals = $this->add_pagination_cursor_to_result($this->safe_dict($response, 'result', array()));
         return $this->parse_transactions_by_type('withdrawal', $rawWithdrawals, $code, $since, $limit);
     }
 

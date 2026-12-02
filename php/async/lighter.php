@@ -481,8 +481,8 @@ class lighter extends Exchange {
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
         $this->init_auth_object($strAccountIndex, $strApiKeyIndex);
-        $signer = $this->safe_dict($this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $strAccountIndex, array()), $strApiKeyIndex, array()), 'signer');
-        if ($signer !== null) {
+        $cachedSigner = $this->safe_dict($this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $strAccountIndex, array()), $strApiKeyIndex, array()), 'signer');
+        if ($cachedSigner !== null) {
             return true;
         }
         $signer = Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex));

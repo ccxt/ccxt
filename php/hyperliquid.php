@@ -601,12 +601,15 @@ class hyperliquid extends Exchange {
         $fetchDexesList = array();
         $options = $this->safe_dict($this->options, 'fetchMarkets', array());
         $hip3 = $this->safe_dict($options, 'hip3', array());
-        $dexesProvided = $this->safe_list($hip3, 'dexes', array()); // let users provide their own list of dexes to load
+        $dexesProvided = $this->safe_string_list($hip3, array( 'dexes' )); // let users provide their own list of dexes to load
         $maxLimit = $this->safe_integer($hip3, 'limit', 10);
-        $userProvidedDexesLength = count($dexesProvided);
+        $userProvidedDexesLength = 0;
+        if ($dexesProvided !== null) {
+            $userProvidedDexesLength = count($dexesProvided);
+        }
         if ($userProvidedDexesLength > 0) {
-            if ($userProvidedDexesLength > 0) {
-                $fetchDexesList = $dexesProvided;
+            for ($i = 0; $i < $userProvidedDexesLength; $i++) {
+                $fetchDexesList[] = $this->safe_string($dexesProvided, $i);
             }
         } else {
             $fetchDexesLength = count($fetchDexes);
@@ -616,15 +619,13 @@ class hyperliquid extends Exchange {
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             $maxIteration = $this->sum($maxLimit, 1);
-            $dexNames = array();
             for ($i = 1; $i < $maxIteration; $i++) {
                 if ($i >= $fetchDexesLength) {
                     break;
                 }
                 $dexName = $this->safe_string($this->safe_dict($fetchDexes, $i), 'name');
-                $dexNames[] = $dexName;
+                $fetchDexesList[] = $dexName;
             }
-            $fetchDexesList = $dexNames;
         }
         $rawPromises = array();
         for ($i = 0; $i < count($fetchDexesList); $i++) {

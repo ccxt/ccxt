@@ -1209,7 +1209,7 @@ class cryptocom extends Exchange {
         //
         $result = $this->safe_dict($response, 'result', array());
         $data = $this->safe_list($result, 'data', array());
-        $orderBook = $this->safe_dict($data, 0);
+        $orderBook = $this->safe_dict($data, 0, array());
         $timestamp = $this->safe_integer($orderBook, 't');
         return $this->parse_order_book($orderBook, $symbol, $timestamp);
     }

@@ -3049,10 +3049,12 @@ class grvt extends Exchange {
         $filledAmounts = $this->safe_list($stateObj, 'traded_size', array());
         $avgPrices = $this->safe_list($stateObj, 'avg_fill_price', array());
         $primaryOrderIndex = 0;
-        $firstLeg = $this->safe_dict($legs, $primaryOrderIndex);
+        $firstLeg = $this->safe_dict($legs, 0, array());
+        $numLegs = count($legs);
+        $hasLeg = $numLegs > 0;
         $legMarketId = $this->safe_string($firstLeg, 'instrument');
-        $marketResolved = ($firstLeg !== null) ? $this->safe_market($legMarketId, $market) : $market;
-        if ($firstLeg !== null) {
+        $marketResolved = $hasLeg ? $this->safe_market($legMarketId, $market) : $market;
+        if ($hasLeg) {
             $size = $this->safe_string($firstLeg, 'size');
             $isBuyingAsset = $this->safe_bool($firstLeg, 'is_buying_asset', false);
             $side = $isBuyingAsset ? 'buy' : 'sell';

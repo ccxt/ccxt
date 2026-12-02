@@ -2433,8 +2433,9 @@ class woo extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $rows = $this->safe_list($data, 'rows', array());
-        $first = $this->safe_dict($rows, 0);
-        if ($first === null) {
+        $first = $this->safe_dict($rows, 0, array());
+        $numRows = count($rows);
+        if ($numRows === 0) {
             throw new BadSymbol($this->id . ' fetchTicker() could not find ticker data for ' . $symbol);
         }
         $ticker = $this->extend(array( 'timestamp' => $this->safe_integer($response, 'timestamp') ), $first);

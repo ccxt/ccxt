@@ -2117,7 +2117,7 @@ class digifinex extends Exchange {
                 throw new OrderNotFound($this->id . ' cancelOrder() ' . $idValue . ' not found');
             }
             $orders = $this->parse_cancel_orders($response);
-            $canceled = $this->safe_dict($orders, 0);
+            $canceled = $this->safe_dict($orders, 0, array());
             return $canceled;
         } else {
             return $this->safe_order(array(

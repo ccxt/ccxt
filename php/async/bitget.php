@@ -5128,10 +5128,8 @@ class bitget extends Exchange {
                 }
             }
         }
-        if ($response === '') {
-            return array(); // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         $candles = array();
         if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
             $candles = $response;
@@ -10167,9 +10165,14 @@ class bitget extends Exchange {
             //
         }
         $data = $this->safe_dict($response, 'data', array());
-        $bills = $this->safe_list_2($data, 'bills', 'list', array());
-        if ($uta === true) {
-            $bills = $this->filter_by_array($bills, 'type', array( 'CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT' ), false);
+        $rawBills = $this->safe_list_2($data, 'bills', 'list', array());
+        $bills = array();
+        for ($i = 0; $i < count($rawBills); $i++) {
+            $bill = $this->safe_dict($rawBills, $i, array());
+            $billType = $this->safe_string($bill, 'type', '');
+            if (($uta !== true) || ($billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') || ($billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT')) {
+                $bills[] = $bill;
+            }
         }
         return $this->parse_funding_histories($bills, $market, $since, $limit);
     }

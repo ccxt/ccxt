@@ -1973,7 +1973,7 @@ class bitso extends Exchange {
         //     }
         //
         $payload = $this->safe_list($response, 'payload', array());
-        $first = $this->safe_dict($payload, 0);
+        $first = $this->safe_dict($payload, 0, array());
         return $this->parse_transaction($first, $currency);
     }
 

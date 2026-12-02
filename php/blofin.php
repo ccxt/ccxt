@@ -2378,8 +2378,9 @@ class blofin extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $first = $this->safe_dict($data, 0);
-        if ($first === null) {
+        $first = $this->safe_dict($data, 0, array());
+        $numAddresses = count($data);
+        if ($numAddresses === 0) {
             throw new InvalidAddress($this->id . ' fetchDepositAddress() returned no address for ' . $code . ' on ' . $this->safe_string($request, 'chain', $chain));
         }
         return $this->parse_deposit_address($first, $currency);
@@ -2982,8 +2983,9 @@ class blofin extends Exchange {
         );
         $response = $this->privateGetAccountPositions($this->extend($request, $params));
         $data = $this->safe_list($response, 'data', array());
-        $position = $this->safe_dict($data, 0);
-        if ($position === null) {
+        $position = $this->safe_dict($data, 0, array());
+        $numPositions = count($data);
+        if ($numPositions === 0) {
             throw new NullResponse($this->id . ' fetchPosition() returned empty position');
         }
         return $this->parse_position($position, $market);
