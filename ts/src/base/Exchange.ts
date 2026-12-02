@@ -8815,13 +8815,13 @@ export class BaseExchange {
         return this.indexBy (this.filterByArray (objects, key, values, false), key) as Dictionary<Ticker>;
     }
 
-    filterByArrayADLRanks (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined, indexed = true): ADL[] {
+    filterByArrayADLRanks (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined): ADL[] {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
          */
-        return this.toArray (this.filterByArray (objects, key, values, indexed)) as ADL[];
+        return this.toArray (this.filterByArray (objects, key, values, false)) as ADL[];
     }
 
     createOHLCVObject (symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>> {

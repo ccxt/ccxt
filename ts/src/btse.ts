@@ -336,7 +336,7 @@ export default class btse extends Exchange {
                     },
                     'delete': {
                         'spot/api/v3.3/order': 1, // done
-                        'futures/api/v2.3/order': 1, // done
+                        'futures/api/v2.3/order': { 'cost': 1 } as Endpoint<List>, // done
                         'spot/api/v3.3/user/wallet/address': 15,
                         'spot/api/v4/trade/orders': { 'cost': 1 } as Endpoint<List>, // done
                         'spot/api/v4/trade/orders/all': { 'cost': 1 } as Endpoint<List>, // done
@@ -2525,7 +2525,7 @@ export default class btse extends Exchange {
             request['symbol'] = this.futuresRequestId (this.market (symbol));
             response = await this.privateDeleteFuturesApiV23Order (this.extend (request, paramsMarketType));
         }
-        return this.parseOrders (this.toArray (response), market);
+        return this.parseOrders (response, market);
     }
 
     /**

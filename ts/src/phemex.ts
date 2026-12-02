@@ -5765,7 +5765,7 @@ export default class phemex extends Exchange {
         for (let i = 0; i < ranks.length; i++) {
             result.push (this.parseADLRank (this.extend ({}, ranks[i])));
         }
-        return this.filterByArrayADLRanks (result, 'symbol', symbolsNormalized, false);
+        return this.filterByArrayADLRanks (result, 'symbol', symbolsNormalized);
     }
 
     override parseADLRank (info: Dict, market: Market = undefined): ADL {

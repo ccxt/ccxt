@@ -9585,7 +9585,7 @@ export function patchJavaNonNullLongSubtract (transpiler) {
 // These (method, position) slots default to a boolean literal, are never written, and receive only literals or other slots: they print `Boolean` and conditions read `requireNonNul...
 const JAVA_BOOLEAN_PARAMS = {
     'checkRequiredCredentials': [ 0 ], 'checkRequiredUid': [ 0 ], 'convertOHLCVToTradingView': [ 7 ], 'convertTradingViewToOHLCV': [ 7 ], 'createPublicRequest': [ 4 ], 'fetchPaginatedCallDynamic': [ 6 ],
-    'filterByArray': [ 3 ], 'filterByArrayADLRanks': [ 3 ], 'filterByArrayPositions': [ 3 ], 'filterByArrayTickers': [ 3 ], 'filterByCurrencySinceLimit': [ 4 ], 'filterByOutcomeSinceLimit': [ 4 ],
+    'filterByArray': [ 3 ], 'filterByArrayPositions': [ 3 ], 'filterByArrayTickers': [ 3 ], 'filterByCurrencySinceLimit': [ 4 ], 'filterByOutcomeSinceLimit': [ 4 ],
     'filterByOutcomesSinceLimit': [ 4 ], 'filterBySymbolSinceLimit': [ 4 ], 'filterBySymbolsSinceLimit': [ 4 ], 'filterByValueSinceLimit': [ 6 ], 'filterOutByArray': [ 3 ], 'filterTransfersByType': [ 2 ],
     'getSymbolsForMarketType': [ 2, 3 ], 'handleTriggerDirectionAndParams': [ 2 ], 'handleTriggerPricesAndParams': [ 2 ], 'handleUTAAndParams': [ 2 ], 'isLeveragedCurrency': [ 1 ], 'loadAccountSettings': [ 0 ],
     'loadAccounts': [ 0 ], 'loadEvents': [ 0 ], 'loadEventsHelper': [ 0 ], 'loadLeverageBrackets': [ 0 ], 'loadMigrationStatus': [ 0 ], 'loadOutcome': [ 1 ], 'loadOutcomes': [ 1 ], 'loadTradingLimits': [ 1 ],

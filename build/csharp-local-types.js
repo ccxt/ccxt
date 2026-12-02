@@ -11723,7 +11723,7 @@ export const CSHARP_BOOLEAN_PARAMS = {
     'conditionalTokensAddress': { 0: 'bool?', 1: 'bool?' }, 'constructPhantomAgent': { 1: 'bool?' }, 'convertOHLCVToTradingView': { 7: 'bool?' }, 'convertTradingViewToOHLCV': { 7: 'bool?' },
     'createAuthToken': { 3: 'bool?' }, 'createOrderAppendix': { 0: 'bool' }, 'createOrderSettlementData': { 0: 'bool' }, 'createPublicRequest': { 4: 'bool?' }, 'enableDemoTrading': { 0: 'bool' },
     'enableUserDexAbstraction': { 0: 'bool' }, 'exchangeAddress': { 0: 'bool?', 1: 'bool?' }, 'fetchPaginatedCallDynamic': { 6: 'bool?' }, 'filterByArray': { 3: 'bool?' },
-    'filterByArrayADLRanks': { 3: 'bool?' }, 'filterByArrayPositions': { 3: 'bool?' }, 'filterByArrayTickers': { 3: 'bool?' }, 'filterByCurrencySinceLimit': { 4: 'bool?' }, 'filterByLimit': { 3: 'bool?' },
+    'filterByArrayPositions': { 3: 'bool?' }, 'filterByArrayTickers': { 3: 'bool?' }, 'filterByCurrencySinceLimit': { 4: 'bool?' }, 'filterByLimit': { 3: 'bool?' },
     'filterByOutcomeSinceLimit': { 4: 'bool?' }, 'filterByOutcomesSinceLimit': { 4: 'bool?' }, 'filterBySinceLimit': { 4: 'bool?' }, 'filterBySymbolSinceLimit': { 4: 'bool?' },
     'filterBySymbolsSinceLimit': { 4: 'bool?' }, 'filterByValueSinceLimit': { 6: 'bool?' }, 'filterOutByArray': { 3: 'bool?' }, 'filterTransfersByType': { 2: 'bool?' }, 'getInstType': { 2: 'bool?' },
     'getListenKey': { 0: 'bool' }, 'getMarginMode': { 0: 'bool?' }, 'getSymbolsForMarketType': { 2: 'bool?', 3: 'bool?' }, 'handleParamBool': { 2: 'bool?' }, 'handleParamBool2': { 3: 'bool?' },
