@@ -762,8 +762,12 @@ public CompletableFuture<Order> closePosition(String symbol, String side, Map<St
     private Object editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
 
+        if (java.util.Objects.equals(amount, null))
+        {
+            throw new ArgumentsRequired((this.id + " editOrderWs() requires an amount argument")) ;
+        }
         (this.cancelOrderWs(id, symbol, new HashMap<String, Object>() {{}})).join();
-        return (this.createOrderWs(symbol, type, side, (Double) (amount), price, parameters)).join();
+        return (this.createOrderWs(symbol, type, side, amount, price, parameters)).join();
 
     }
 
@@ -1025,8 +1029,12 @@ public CompletableFuture<Order> closePosition(String symbol, String side, Map<St
     private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
 
+        if (java.util.Objects.equals(amount, null))
+        {
+            throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument")) ;
+        }
         (this.cancelOrder(id, symbol, new HashMap<String, Object>() {{}})).join();
-        return (this.createOrder(symbol, type, side, (Double) (amount), price, parameters)).join();
+        return (this.createOrder(symbol, type, side, amount, price, parameters)).join();
 
     }
 

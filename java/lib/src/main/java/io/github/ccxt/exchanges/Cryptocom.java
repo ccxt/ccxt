@@ -2734,7 +2734,7 @@ public class Cryptocom extends CryptocomApi
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         for (var i = 0; (addressesLength != null && i < addressesLength); i++)
         {
-            Map<String, Object> value = this.safeDict(addresses, i, null);
+            Map<String, Object> value = this.safeDict(addresses, i, new HashMap<String, Object>() {{}});
             String addressString = this.safeString(value, "address");
             String currencyId = this.safeString(value, "currency");
             String responseCode = this.safeCurrencyCode(currencyId, null);

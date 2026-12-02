@@ -11785,14 +11785,14 @@ public Map<String, Object> describe()
         return this.indexBy(this.filterByArray(objects, key, values, false), key);
     }
 
-    public Object filterByArrayADLRanks(Object objects, String key, Object values, Boolean indexed)
+    public Object filterByArrayADLRanks(Object objects, String key, Object values)
     {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
          */
-        return this.toArray(this.filterByArray(objects, key, values, java.util.Objects.requireNonNullElse(indexed, true)));
+        return this.toArray(this.filterByArray(objects, key, values, false));
     }
 
     public Map<String, Object> createOHLCVObject(Object symbol, Object timeframe, Object data)

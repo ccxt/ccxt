@@ -6442,7 +6442,8 @@ public class Xt extends XtApi
      */
     public Object mergePositionBreakInfo(Map<String, Object> entry, Map<String, Object> breakBySymbolSide)
     {
-        Map<String, Object> breakEntry = this.safeDict(breakBySymbolSide, ((this.safeString(entry, "symbol", "") + "_") + this.safeString(entry, "positionSide", "")), null);
+        String breakKey = ((this.safeString(entry, "symbol", "") + "_") + this.safeString(entry, "positionSide", ""));
+        Map<String, Object> breakEntry = this.safeDict(breakBySymbolSide, breakKey, null);
         Map<String, Object> extra = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(breakEntry, null))
         {

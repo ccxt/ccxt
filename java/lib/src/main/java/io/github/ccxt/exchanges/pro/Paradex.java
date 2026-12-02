@@ -1501,7 +1501,8 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex
             for (var i = 0; i < subMessageHashes.size(); i++)
             {
                 String subHash = this.safeString(subMessageHashes, i, "");
-                this.cleanUnsubscription(client, subHash, ("unsubscribe:" + subHash), false);
+                String unsubscribeHash = ("unsubscribe:" + subHash);
+                this.cleanUnsubscription(client, subHash, unsubscribeHash, false);
             }
             this.cleanCache(new HashMap<String, Object>() {{
                 put( "topic", "ticker" );

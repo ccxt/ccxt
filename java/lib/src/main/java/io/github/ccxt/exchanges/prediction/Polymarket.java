@@ -1500,24 +1500,9 @@ public class Polymarket extends PolymarketApi
             }
             List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)));
             List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
-            Object booksResponse = (responses == null || 0 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(0));
             Object midpoints = (responses == null || 1 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(1));
-            Object lastTradesResponse = (responses == null || 2 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(2));
-            Boolean booksIsArray = (booksResponse instanceof List);
-            List<Object> books = (List<Object>) (((Boolean.TRUE.equals(booksIsArray))) ? booksResponse : new ArrayList<Object>(Arrays.asList()));
-            Boolean lastTradesIsArray = (lastTradesResponse instanceof List);
-            List<Object> lastTrades = (List<Object>) (((Boolean.TRUE.equals(lastTradesIsArray))) ? lastTradesResponse : new ArrayList<Object>(Arrays.asList()));
-            Map<String, Object> lastTradesByTokenId = new HashMap<String, Object>() {{}};
-            Integer lastTradesLength = lastTrades.size();
-            for (var li = 0; (lastTradesLength != null && li < lastTradesLength); li++)
-            {
-                Object lastTradeEntry = (lastTrades == null || li < 0 || li >= lastTrades.size() ? null : lastTrades.get(li));
-                String lastTradeTokenId = this.safeString(lastTradeEntry, "token_id");
-                if (!java.util.Objects.equals(lastTradeTokenId, null))
-                {
-                    lastTradesByTokenId.put(lastTradeTokenId, lastTradeEntry);
-                }
-            }
+            List<Object> books = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+            Map<String,Object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList())), "token_id");
             Integer booksLength = books.size();
             for (var i = 0; (booksLength != null && i < booksLength); i++)
             {

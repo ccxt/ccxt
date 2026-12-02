@@ -5256,7 +5256,7 @@ public class Digifinex extends DigifinexApi
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         for (var i = 0; i < brackets.size(); i++)
         {
-            Map<String, Object> tier = this.safeDict(brackets, i, null);
+            Map<String, Object> tier = this.safeDict(brackets, i, new HashMap<String, Object>() {{}});
             HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
             mapLiteral12.put("tier", this.sum(i, 1));
             mapLiteral12.put("symbol", this.safeSymbol(marketId, marketResolved, null, "swap"));
@@ -5387,7 +5387,7 @@ public class Digifinex extends DigifinexApi
         List<Object> rows = this.toArray(response);
         for (var i = 0; i < rows.size(); i++)
         {
-            Map<String, Object> entry = this.safeDict(rows, i, null);
+            Map<String, Object> entry = this.safeDict(rows, i, new HashMap<String, Object>() {{}});
             String code = this.safeCurrencyCode(this.safeString(entry, "currency"), null);
             if ((!java.util.Objects.equals(code, null)) && ((java.util.Objects.equals(codesValue, null)) || (this.inArray(code, codesValue))))
             {

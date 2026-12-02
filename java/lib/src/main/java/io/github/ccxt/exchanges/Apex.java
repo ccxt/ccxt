@@ -644,7 +644,7 @@ public class Apex extends ApexApi
         List<Object> chains = this.safeList(this.options, "_temp_currencies_chains", new ArrayList<Object>(Arrays.asList()));
         for (var j = 0; j < chains.size(); j++)
         {
-            Map<String, Object> chain = this.safeDict(chains, j, null);
+            Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>() {{}});
             List<Object> tokens = this.safeList(chain, "tokens", new ArrayList<Object>(Arrays.asList()));
             for (var f = 0; f < tokens.size(); f++)
             {

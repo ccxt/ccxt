@@ -3139,10 +3139,7 @@ public class Backpack extends BackpackApi
         if (java.util.Objects.equals(this.safeString(market.get("info"), "marketType"), "RFQ"))
         {
             Map<String, Object> rfqResponse = (this.createRfqOrder(symbol, type, side, amount, price, orderParams)).join();
-            Map<String, Object> rfqOrder = this.safeDict(new HashMap<String, Object>() {{
-                put( "order", rfqResponse );
-            }}, "order", null);
-            return rfqOrder;
+            return rfqResponse;
         }
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
         Map<String, Object> response = (this.privatePostApiV1Order(orderRequest)).join();

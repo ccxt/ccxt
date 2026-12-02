@@ -2278,8 +2278,12 @@ public CompletableFuture<PredictionOrder> editOrder(String id, String symbol, St
     private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
 
+        if (java.util.Objects.equals(amount, null))
+        {
+            throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument")) ;
+        }
         (this.cancelOrder(id, symbol, new HashMap<String, Object>() {{}})).join();
-        return (this.createOrder(symbol, type, side, (Double) (amount), price, parameters)).join();
+        return (this.createOrder(symbol, type, side, amount, price, parameters)).join();
 
     }
 

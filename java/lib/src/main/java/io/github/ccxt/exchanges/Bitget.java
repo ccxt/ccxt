@@ -4564,7 +4564,7 @@ public class Bitget extends BitgetApi
         Integer chainsLength = chains.size();
         for (var j = 0; (chainsLength != null && j < chainsLength); j++)
         {
-            Map<String, Object> chain = this.safeDict(chains, j, null);
+            Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>() {{}});
             String networkId = this.safeString(chain, "chain");
             String network = this.networkIdToCode(networkId, code);
             if (java.util.Objects.equals(network, null))

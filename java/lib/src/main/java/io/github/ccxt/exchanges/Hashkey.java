@@ -4870,11 +4870,10 @@ public class Hashkey extends HashkeyApi
         }
         Map<String, Object> market = this.market(symbol);
         String methodName = "fetchTradingFee";
-        Object response = null;
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
         {
-            response = (this.fetchTradingFees(parameters)).join();
-            Map<String, Object> fee = this.safeDict(response, symbol, null);
+            TradingFees fees = (this.fetchTradingFees(parameters)).join();
+            Map<String, Object> fee = this.safeDict(fees, symbol, null);
             return fee;
         } else if (Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
         {

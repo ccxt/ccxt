@@ -1094,7 +1094,7 @@ public class Weex extends WeexApi
         List<Object> chains = this.safeList(rawCurrency, "networkList", new ArrayList<Object>(Arrays.asList()));
         for (var j = 0; j < chains.size(); j++)
         {
-            Map<String, Object> chain = this.safeDict(chains, j, null);
+            Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>() {{}});
             String networkId = this.safeString(chain, "network");
             String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))

@@ -281,17 +281,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
             request.put("params", new HashMap<String, Object>() {{}});
             messageHashes.add("ticker");
         }
-        Object ticker = (this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, null)).join();
-        if ((Boolean.TRUE.equals(isSpot) && this.newUpdates))
-        {
-            Map<String, Object> result = new HashMap<String, Object>() {{}};
-            String tickerSymbol = this.safeString(ticker, "symbol");
-            if (!java.util.Objects.equals(tickerSymbol, null))
-            {
-                result.put(tickerSymbol, ticker);
-            }
-            return result;
-        }
+        (this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, null)).join();
         return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
 
     }

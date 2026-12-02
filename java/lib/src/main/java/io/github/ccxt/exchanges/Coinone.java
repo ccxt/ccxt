@@ -583,7 +583,7 @@ public class Coinone extends CoinoneApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < tickers.size(); i++)
         {
-            Map<String, Object> entry = this.safeDict(tickers, i, null);
+            Map<String, Object> entry = this.safeDict(tickers, i, new HashMap<String, Object>() {{}});
             String id = this.safeString(entry, "id");
             String baseId = this.safeStringUpper(entry, "target_currency");
             String quoteId = this.safeStringUpper(entry, "quote_currency");

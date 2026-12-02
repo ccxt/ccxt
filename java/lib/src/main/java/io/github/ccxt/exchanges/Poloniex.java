@@ -1587,7 +1587,7 @@ public class Poloniex extends PoloniexApi
         Integer chainsLength = chains.size();
         for (var j = 0; (chainsLength != null && j < chainsLength); j++)
         {
-            Map<String, Object> chain = this.safeDict(chains, j, null);
+            Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>() {{}});
             String chainId = this.safeString(chain, "blockchain");
             String networkCode = this.networkIdToCode(chainId, code);
             if (!java.util.Objects.equals(networkCode, null))

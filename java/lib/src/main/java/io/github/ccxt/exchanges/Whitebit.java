@@ -1289,7 +1289,7 @@ public class Whitebit extends WhitebitApi
             String entry = (currencyIds == null || i < 0 || i >= currencyIds.size() ? null : currencyIds.get(i));
             List<Object> splitEntry = new ArrayList<Object>(Arrays.asList(entry.split(java.util.regex.Pattern.quote(" "))));
             String currencyId = (String) (splitEntry == null || 0 >= splitEntry.size() ? null : splitEntry.get(0));
-            Map<String, Object> feeInfo = this.safeDict(response, entry, null);
+            Map<String, Object> feeInfo = this.safeDict(feesById, entry, null);
             String code = this.safeCurrencyCode(currencyId, null);
             if ((!java.util.Objects.equals(code, null)) && ((java.util.Objects.equals(codesValue, null)) || (this.inArray(code, codesValue))))
             {

@@ -1290,7 +1290,7 @@ public class Bithumb extends BithumbApi
                         for (var j = 0; j < ids.size(); j++)
                         {
                             String id = (ids == null || j < 0 || j >= ids.size() ? null : ids.get(j));
-                            Map<String, Object> ticker = this.safeDict(response, id, null);
+                            Map<String, Object> ticker = this.safeDict(responseDict, id, null);
                             if (!java.util.Objects.equals(ticker, null))
                             {
                                 ticker.put("market", this.safeString(ticker, "market", id));

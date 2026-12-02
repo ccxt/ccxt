@@ -3604,7 +3604,7 @@ public class Krakenfutures extends KrakenfuturesApi
         List<Map<String, Object>> fundingRates = new ArrayList<Map<String, Object>>();
         for (var i = 0; i < tickers.size(); i++)
         {
-            Map<String, Object> entry = this.safeDict(tickers, i, null);
+            Map<String, Object> entry = this.safeDict(tickers, i, new HashMap<String, Object>() {{}});
             String entry_symbol = this.safeString(entry, "symbol");
             if (!java.util.Objects.equals(marketIds, null))
             {
@@ -3748,7 +3748,7 @@ public class Krakenfutures extends KrakenfuturesApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < rates.size(); i++)
         {
-            Map<String, Object> item = this.safeDict(rates, i, null);
+            Map<String, Object> item = this.safeDict(rates, i, new HashMap<String, Object>() {{}});
             String datetime = this.safeString(item, "timestamp");
             HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
             mapLiteral10.put("info", item);

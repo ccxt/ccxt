@@ -2115,7 +2115,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken
                 put( "topic", "trades" );
                 put( "symbols", new ArrayList<Object>(Arrays.asList(symbol)) );
             }});
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
+            String unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash, false);
         } else if (java.util.Objects.equals(channel, "ohlc"))
         {
             String interval = this.safeString(result, "interval");

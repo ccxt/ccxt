@@ -2941,7 +2941,7 @@ public class Kucoin extends KucoinApi
         Integer chainsLength = chains.size();
         for (var j = 0; (chainsLength != null && j < chainsLength); j++)
         {
-            Map<String, Object> chain = this.safeDict(chains, j, null);
+            Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>() {{}});
             String chainId = this.safeString(chain, "chainId");
             String networkCode = this.networkIdToCode(chainId, code);
             if (!java.util.Objects.equals(networkCode, null))
@@ -8387,19 +8387,18 @@ public class Kucoin extends KucoinApi
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
-        Object trades = null;
+        List<Object> trades = null;
         if (Boolean.TRUE.equals(parseResponseData))
         {
-            trades = data;
+            trades = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         } else
         {
-            trades = this.safeList(data, "items", new ArrayList<Object>(Arrays.asList()));
+            trades = (List<Object>) this.safeList(data, "items", new ArrayList<Object>(Arrays.asList()));
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
         List<Object> tradesList = new ArrayList<Object>(Arrays.asList());
         if (!java.util.Objects.equals(trades, null))
         {
-            tradesList = this.toArray(trades);
+            tradesList = trades;
         }
         return this.parseTrades(tradesList, market, since, limit, new HashMap<String, Object>() {{}});
 

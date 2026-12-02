@@ -249,7 +249,8 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack
             if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(unwatch, false)))
             {
                 subscriptions = this.omit(subscriptions, messageHash);
-                this.cleanUnsubscription(client, messageHash, ("unsubscribe:" + messageHash), false);
+                String unsubHash = ("unsubscribe:" + messageHash);
+                this.cleanUnsubscription(client, messageHash, unsubHash, false);
                 if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(bidAsk, false)))
                 {
                     this.bidsasks.remove((String)symbol);

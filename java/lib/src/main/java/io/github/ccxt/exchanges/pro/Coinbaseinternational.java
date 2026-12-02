@@ -290,7 +290,8 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         for (var i = 0; (channelsLength != null && i < channelsLength); i++)
         {
             String channel = this.safeString(channels, i, "");
-            this.cleanUnsubscription(client, channel, this.safeString(unWatchMessageHashes, i, ""), false);
+            String unWatchHash = this.safeString(unWatchMessageHashes, i, "");
+            this.cleanUnsubscription(client, channel, unWatchHash, false);
         }
         return true;
 

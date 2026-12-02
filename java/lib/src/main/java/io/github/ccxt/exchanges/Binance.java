@@ -11817,7 +11817,8 @@ public class Binance extends BinanceApi
                 request.put("limit", limitResolved);
             }
         }
-        Object response = null;
+        List<Object> response = null;
+        Map<String, Object> stockResponse = null;
         if (java.util.Objects.equals(type, "option"))
         {
             response = (this.eapiPrivateGetUserTrades(this.extend(request, paramsPaginate))).join();
@@ -11844,7 +11845,7 @@ public class Binance extends BinanceApi
                     Integer oneWeek = 604800000; // 7 * 24 * 60 * 60 * 1000
                     request.put("startTime", (endTimeResolved - ((long) oneWeek)));
                 }
-                response = (this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate))).join();
+                stockResponse = (this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate))).join();
             } else if (java.util.Objects.equals(type, "spot") || java.util.Objects.equals(type, "margin"))
             {
                 if (Boolean.TRUE.equals(isPortfolioMargin))
@@ -12033,16 +12034,13 @@ public class Binance extends BinanceApi
         //         ]
         //     }
         List<Object> responseList = new ArrayList<Object>(Arrays.asList());
-        if (!java.util.Objects.equals(response, null))
+        if (Boolean.TRUE.equals(stock))
         {
-            if (Boolean.TRUE.equals(stock))
-            {
-                List<Object> rows = this.safeList(response, "rows", new ArrayList<Object>(Arrays.asList()));
-                responseList = rows;
-            } else
-            {
-                responseList = this.toArray(response);
-            }
+            List<Object> rows = this.safeList(stockResponse, "rows", new ArrayList<Object>(Arrays.asList()));
+            responseList = rows;
+        } else if (!java.util.Objects.equals(response, null))
+        {
+            responseList = response;
         }
         return this.parseTrades(responseList, market, since, limitResolved, new HashMap<String, Object>() {{}});
 

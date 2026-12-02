@@ -494,7 +494,8 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         {
             this.orderbooks.remove(symbol);
         }
-        this.cleanUnsubscription(client, topic, ("unwatch" + topic), false);
+        String unwatchHash = ("unwatch" + topic);
+        this.cleanUnsubscription(client, topic, unwatchHash, false);
     }
 
     public void handleTradesUnSubscription(Client client, String topic)
@@ -507,7 +508,8 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         {
             ((Map<String,Object>)this.trades).remove((String)symbol);
         }
-        this.cleanUnsubscription(client, topic, ("unwatch" + topic), false);
+        String unwatchHash = ("unwatch" + topic);
+        this.cleanUnsubscription(client, topic, unwatchHash, false);
     }
 
     public void handleTickerUnSubscription(Client client, String topic)
@@ -531,19 +533,22 @@ public class Derive extends io.github.ccxt.exchanges.Derive
             var error = new UnsubscribeError(((this.id + " ") + bidAskHash));
             client.reject(error, bidAskHash);
         }
-        this.cleanUnsubscription(client, topic, ("unwatch" + topic), false);
+        String unwatchHash = ("unwatch" + topic);
+        this.cleanUnsubscription(client, topic, unwatchHash, false);
     }
 
     public void handleOrdersUnSubscription(Client client, String topic)
     {
         this.orders = null;
-        this.cleanUnsubscription(client, topic, ("unwatch" + topic), true);
+        String unwatchHash = ("unwatch" + topic);
+        this.cleanUnsubscription(client, topic, unwatchHash, true);
     }
 
     public void handleMyTradesUnSubscription(Client client, String topic)
     {
         this.myTrades = null;
-        this.cleanUnsubscription(client, topic, ("unwatch" + topic), true);
+        String unwatchHash = ("unwatch" + topic);
+        this.cleanUnsubscription(client, topic, unwatchHash, true);
     }
 
     public Map<String, Object> handleUnSubscribe(Client client, Map<String, Object> message)

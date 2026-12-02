@@ -461,7 +461,9 @@ public class Btse extends BtseApi
                     }} );
                     put( "delete", new HashMap<String, Object>() {{
                         put( "spot/api/v3.3/order", 1 );
-                        put( "futures/api/v2.3/order", 1 );
+                        put( "futures/api/v2.3/order", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
                         put( "spot/api/v3.3/user/wallet/address", 15 );
                         put( "spot/api/v4/trade/orders", new HashMap<String, Object>() {{
                             put( "cost", 1 );
@@ -2991,7 +2993,7 @@ public class Btse extends BtseApi
         String marketTypeOption = marketTypeOptionparamsMarketTypeVariable.first();
         Map<String, Object> paramsMarketType = marketTypeOptionparamsMarketTypeVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{}};
-        Object response = null;
+        List<Object> response = null;
         if (java.util.Objects.equals(marketTypeOption, "spot"))
         {
             // the literal ALL value cancels every open order across all pairs
@@ -3013,7 +3015,7 @@ public class Btse extends BtseApi
             request.put("symbol", this.futuresRequestId((Map<String, Object>) (this.market(symbol))));
             response = (this.privateDeleteFuturesApiV23Order(this.extend(request, paramsMarketType))).join();
         }
-        return this.parseOrders(this.toArray(response), market, null, null, new HashMap<String, Object>() {{}});
+        return this.parseOrders(response, market, null, null, new HashMap<String, Object>() {{}});
 
     }
 

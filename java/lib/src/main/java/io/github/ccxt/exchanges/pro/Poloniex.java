@@ -1807,14 +1807,16 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex
                     put( "topic", "trades" );
                     put( "symbols", new ArrayList<Object>(Arrays.asList(symbol)) );
                 }});
-                this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
+                String unsubHash = ("unsubscribe:" + subMessageHash);
+                this.cleanUnsubscription(client, subMessageHash, unsubHash, false);
             } else if (!java.util.Objects.equals(timeframe, null))
             {
                 HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
                 mapLiteral2.put("topic", "ohlcv");
                 mapLiteral2.put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(symbol, timeframe)))));
                 this.cleanCache(mapLiteral2);
-                this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
+                String unsubHash = ("unsubscribe:" + subMessageHash);
+                this.cleanUnsubscription(client, subMessageHash, unsubHash, false);
             }
         }
     }

@@ -321,7 +321,8 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
         for (var i = 0; i < subHashes.size(); i++)
         {
             String subHash = this.safeString(subHashes, i, "");
-            this.cleanUnsubscription(client, subHash, ("unsubscribe::" + subHash), false);
+            String unsubHash = ("unsubscribe::" + subHash);
+            this.cleanUnsubscription(client, subHash, unsubHash, false);
         }
         this.cleanCache(subscription);
         if (!java.util.Objects.equals(request, null))

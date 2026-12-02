@@ -605,7 +605,7 @@ public class Latoken extends LatokenApi
         List<Object> rawMarkets = this.toArray(response);
         for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Map<String, Object> market = this.safeDict(rawMarkets, i, null);
+            Map<String, Object> market = this.safeDict(rawMarkets, i, new HashMap<String, Object>() {{}});
             String id = this.safeString(market, "id");
             // the exchange shows them inverted
             String baseId = this.safeString(market, "baseCurrency");

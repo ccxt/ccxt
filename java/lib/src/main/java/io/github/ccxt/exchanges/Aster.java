@@ -4691,7 +4691,14 @@ public class Aster extends AsterApi
             Object position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
             String marketId = this.safeString(position, "symbol");
             Map<String, Object> market = this.safeMarket(marketId, null, null, "contract");
-            Object code = ((Boolean.TRUE.equals((this.safeBool(market, "linear", false))))) ? market.get("quote") : market.get("base");
+            String code = null;
+            if (Boolean.TRUE.equals(this.safeBool(market, "linear", false)))
+            {
+                code = this.safeString(market, "quote");
+            } else
+            {
+                code = this.safeString(market, "base");
+            }
             String maintenanceMargin = this.safeString(position, "maintMargin");
             // check for maintenance margin so empty positions are not returned
             Boolean isPositionOpen = (!java.util.Objects.equals(maintenanceMargin, "0")) && (!java.util.Objects.equals(maintenanceMargin, "0.00000000"));

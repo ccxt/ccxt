@@ -5548,7 +5548,7 @@ public class Phemex extends PhemexApi
         Long minNotional = 0L;
         for (var i = 0; i < riskLimits.size(); i++)
         {
-            Map<String, Object> tier = this.safeDict(riskLimits, i, null);
+            Map<String, Object> tier = this.safeDict(riskLimits, i, new HashMap<String, Object>() {{}});
             Long maxNotional = this.safeInteger(tier, "limit");
             Long minNotionalResponse = minNotional; // java req
             HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
@@ -6590,7 +6590,7 @@ public class Phemex extends PhemexApi
         {
             result.add(this.parseADLRank(this.extend(new HashMap<String, Object>() {{}}, (ranks == null || i < 0 || i >= ranks.size() ? null : ranks.get(i))), null));
         }
-        return this.filterByArrayADLRanks(result, "symbol", symbolsNormalized, false);
+        return this.filterByArrayADLRanks(result, "symbol", symbolsNormalized);
 
     }
 

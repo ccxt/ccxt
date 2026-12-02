@@ -1240,7 +1240,8 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
                 put( "topic", "trades" );
                 put( "symbols", new ArrayList<Object>(Arrays.asList(symbol)) );
             }});
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
+            String unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash, false);
         } else if (channel.startsWith("candle"))
         {
             String interval = channel.replaceFirst("candle", "");
@@ -1252,7 +1253,8 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin
                 mapLiteral3.put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(symbol, timeframe)))));
                 this.cleanCache(mapLiteral3);
             }
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash), false);
+            String unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash, false);
         }
     }
 

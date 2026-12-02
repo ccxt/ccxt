@@ -1425,7 +1425,8 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
             }
             for (var i = 0; i < messageHashes.size(); i++)
             {
-                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), (String) ((messageHashes == null || i < 0 || i >= messageHashes.size() ? null : messageHashes.get(i))), false);
+                String unsubHash = this.safeString(messageHashes, i);
+                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), unsubHash, false);
             }
         }
     }
