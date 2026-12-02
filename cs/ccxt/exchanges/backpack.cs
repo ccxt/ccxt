@@ -2939,10 +2939,7 @@ public partial class backpack : Exchange
         if ((this.safeString((market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
             Dictionary<string, object> rfqResponse = await this.createRfqOrder(symbol, type, side, amount, price, orderParams);
-            IDictionary<string, object> rfqOrder = this.safeDict(new Dictionary<string, object>() {
-                { "order", rfqResponse },
-            }, "order");
-            return ccxt.BaseExchange.ToOrder(rfqOrder);
+            return ccxt.BaseExchange.ToOrder(rfqResponse);
         }
         Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
         Dictionary<string, object> response = await this.privatePostApiV1Order(orderRequest);

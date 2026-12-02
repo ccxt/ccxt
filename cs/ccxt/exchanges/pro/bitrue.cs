@@ -561,7 +561,8 @@ public partial class bitrue : ccxt.bitrue
         // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache(subscription);
-        this.cleanUnsubscription(client, subHash, ("unsubscribe:" + (subHash)));
+        string unsubHash = ("unsubscribe:" + (subHash));
+        this.cleanUnsubscription(client, subHash, unsubHash);
         return true;
     }
 

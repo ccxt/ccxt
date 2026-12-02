@@ -417,7 +417,8 @@ public partial class derive : ccxt.derive
         {
             ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
         }
-        this.cleanUnsubscription(client, topic, ("unwatch" + (topic)));
+        string unwatchHash = ("unwatch" + (topic));
+        this.cleanUnsubscription(client, topic, unwatchHash);
     }
 
     public virtual void handleTradesUnSubscription(WebSocketClient client, object topic)
@@ -430,7 +431,8 @@ public partial class derive : ccxt.derive
         {
             this.trades.Remove(symbol);
         }
-        this.cleanUnsubscription(client, topic, ("unwatch" + (topic)));
+        string unwatchHash = ("unwatch" + (topic));
+        this.cleanUnsubscription(client, topic, unwatchHash);
     }
 
     public virtual void handleTickerUnSubscription(WebSocketClient client, object topic)
@@ -454,19 +456,22 @@ public partial class derive : ccxt.derive
             var error = new UnsubscribeError(((this.id + " ") + bidAskHash));
             client.reject(error, bidAskHash);
         }
-        this.cleanUnsubscription(client, topic, ("unwatch" + (topic)));
+        string unwatchHash = ("unwatch" + (topic));
+        this.cleanUnsubscription(client, topic, unwatchHash);
     }
 
     public virtual void handleOrdersUnSubscription(WebSocketClient client, string? topic)
     {
         this.orders = null;
-        this.cleanUnsubscription(client, topic, ("unwatch" + topic), true);
+        string unwatchHash = ("unwatch" + topic);
+        this.cleanUnsubscription(client, topic, unwatchHash, true);
     }
 
     public virtual void handleMyTradesUnSubscription(WebSocketClient client, object topic)
     {
         this.myTrades = null;
-        this.cleanUnsubscription(client, topic, ("unwatch" + (topic)), true);
+        string unwatchHash = ("unwatch" + (topic));
+        this.cleanUnsubscription(client, topic, unwatchHash, true);
     }
 
     public virtual IDictionary<string, object> handleUnSubscribe(WebSocketClient client, IDictionary<string, object> message)
@@ -1027,7 +1032,7 @@ public partial class derive : ccxt.derive
             };
             Dictionary<string, object> snapshotParams = this.extend(snapshotRequest, paramsDeriveSubaccountId);
             List<object> positionsSnapshot = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, snapshotParams));
-            ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.safeValue(this.positionsByType, subaccountIdKey));
+            ccxt.pro.ArrayCache cache = (this.positionsByType != null && subaccountIdKey != null && this.positionsByType.ContainsKey(subaccountIdKey) ? this.positionsByType[subaccountIdKey] : null);
             for (int i = 0; i < (positionsSnapshot?.Count ?? 0); i++)
             {
                 IDictionary<string, object> snapshotPosition = this.safeDict(positionsSnapshot, i);
@@ -1055,7 +1060,7 @@ public partial class derive : ccxt.derive
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.toArray(this.safeValue(this.positionsByType, subaccountIdKey)), symbolsResolved, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit((this.positionsByType != null && subaccountIdKey != null && this.positionsByType.ContainsKey(subaccountIdKey) ? this.positionsByType[subaccountIdKey] : null), symbolsResolved, since, limit, true));
     }
 
     public virtual IDictionary<string, object> handlePositionDelta(string subaccountIdKey, IDictionary<string, object> entry)
@@ -1067,7 +1072,7 @@ public partial class derive : ccxt.derive
         bool isShort = Precise.stringLt(newSize, "0");
         string side = isShort ? "short" : "long";
         string? contracts = Precise.stringAbs(newSize);
-        ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.safeValue(this.positionsByType, subaccountIdKey));
+        ccxt.pro.ArrayCache cache = (this.positionsByType != null && subaccountIdKey != null && this.positionsByType.ContainsKey(subaccountIdKey) ? this.positionsByType[subaccountIdKey] : null);
         IDictionary<string, object> symbolPositions = this.safeDict((cache as ArrayCache).hashmap, symbol, new Dictionary<string, object>() {});
         // a fill through zero flattens the opposite side first
         string oppositeSide = isShort ? "long" : "short";

@@ -1503,7 +1503,7 @@ public partial class poloniex : Exchange
         int chainsLength = chains.Count;
         for (int j = 0; j < chainsLength; j++)
         {
-            IDictionary<string, object> chain = this.safeDict(chains, j);
+            IDictionary<string, object> chain = this.safeDict(chains, j, new Dictionary<string, object>() {});
             string? chainId = this.safeString(chain, "blockchain");
             string? networkCode = this.networkIdToCode(chainId, code);
             if ((networkCode != null))
@@ -3047,9 +3047,9 @@ public partial class poloniex : Exchange
             { "datetime", null },
         };
         // for spot
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen127011))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen127015))
         {
-            for (int i = 0; i < hxLen127011.Count; i++)
+            for (int i = 0; i < hxLen127015.Count; i++)
             {
                 IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
                 List<object> balances = this.safeList(account, "balances", new List<object>() {});

@@ -1750,7 +1750,7 @@ public partial class bitget : ccxt.bitget
         {
             this.positionsByType[instType] = new ArrayCacheBySymbolBySide();
         }
-        ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)(this.positionsByType != null && instType != null && this.positionsByType.ContainsKey(instType) ? this.positionsByType[instType] : null));
+        ccxt.pro.ArrayCache cache = (this.positionsByType != null && instType != null && this.positionsByType.ContainsKey(instType) ? this.positionsByType[instType] : null);
         List<object> rawPositions = this.safeList(message, "data", new List<object>() {});
         List<object> newPositions = new List<object>() {};
         for (int i = 0; i < rawPositions.Count; i++)

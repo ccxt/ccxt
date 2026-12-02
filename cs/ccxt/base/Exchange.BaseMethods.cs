@@ -395,7 +395,7 @@ public partial class BaseExchange
         this.ohlcvs = this.createSafeDictionary<IDictionary<string, object>>(true);
         this.myTrades = null;
         this.positions = null;
-        this.positionsByType = new Dictionary<string, object>() {};
+        this.positionsByType = new Dictionary<string, ccxt.pro.ArrayCache>() {};
     }
 
     public virtual object beforeClose()
@@ -7230,15 +7230,14 @@ public partial class BaseExchange
         return this.indexBy(this.filterByArray(objects,key, values, false), key);
     }
 
-    public virtual object filterByArrayADLRanks(object objects, string key, object values = null, bool? indexed = null)
+    public virtual object filterByArrayADLRanks(object objects, string key, object values = null)
     {
         /**
-        * @ignore
-        * @method
-        * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
-        */
-        indexed ??= true;
-        return this.toArray(this.filterByArray(objects,key, values, indexed));
+         * @ignore
+         * @method
+         * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
+         */
+        return this.filterByArray(objects,key, values, false);
     }
 
     public virtual Dictionary<string, object> createOHLCVObject(object symbol, string timeframe, IList<object> data)

@@ -2838,7 +2838,7 @@ public partial class kucoin : Exchange
         int chainsLength = chains.Count;
         for (int j = 0; j < chainsLength; j++)
         {
-            IDictionary<string, object> chain = this.safeDict(chains, j);
+            IDictionary<string, object> chain = this.safeDict(chains, j, new Dictionary<string, object>() {});
             string? chainId = this.safeString(chain, "chainId");
             string? networkCode = this.networkIdToCode(chainId, code);
             if ((networkCode != null))
@@ -7983,19 +7983,18 @@ public partial class kucoin : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
-        object trades = null;
+        List<object> trades = null;
         if (parseResponseData)
         {
-            trades = data;
+            trades = this.safeList(response, "data", new List<object>() {});
         } else
         {
             trades = this.safeList(data, "items", new List<object>() {});
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
-        IList<object> tradesList = new List<object>() {};
+        List<object> tradesList = new List<object>() {};
         if ((trades != null))
         {
-            tradesList = this.toArray(trades);
+            tradesList = trades;
         }
         return this.parseTrades(tradesList, market, since, limit);
     }

@@ -4943,7 +4943,7 @@ public partial class digifinex : Exchange
         Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         for (int i = 0; i < brackets.Count; i++)
         {
-            IDictionary<string, object> tier = this.safeDict(brackets, i);
+            IDictionary<string, object> tier = this.safeDict(brackets, i, new Dictionary<string, object>() {});
             tiers.Add(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved, null, "swap") },
@@ -5069,7 +5069,7 @@ public partial class digifinex : Exchange
         IList<object> rows = this.toArray(response);
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
-            IDictionary<string, object> entry = this.safeDict(rows, i);
+            IDictionary<string, object> entry = this.safeDict(rows, i, new Dictionary<string, object>() {});
             string? code = this.safeCurrencyCode(this.safeString(entry, "currency"));
             if (((code != null)) && (((codesValue == null)) || (this.inArray(code, codesValue))))
             {

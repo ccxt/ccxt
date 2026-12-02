@@ -1299,7 +1299,8 @@ public partial class polymarket : ccxt.polymarket
             }
             for (int i = 0; i < messageHashes.Count; i++)
             {
-                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), messageHashes[i]);
+                string? unsubHash = this.safeString(messageHashes, i);
+                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), unsubHash);
             }
         }
     }

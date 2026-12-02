@@ -512,6 +512,10 @@ public partial class Exchange
     public async virtual Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
+        if ((amount == null))
+        {
+            throw new ArgumentsRequired ((this.id + " editOrderWs() requires an amount argument")) ;
+        }
         ccxt.BaseExchange.FromOrder(await this.CancelOrderWs(id, symbol));
         return await this.CreateOrderWs(symbol,type,side, (amount ?? 0d), price, parameters);
     }
@@ -699,6 +703,10 @@ public partial class Exchange
     public async virtual Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
+        if ((amount == null))
+        {
+            throw new ArgumentsRequired ((this.id + " editOrder() requires an amount argument")) ;
+        }
         ccxt.BaseExchange.FromOrder(await this.CancelOrder(id, symbol));
         return await this.CreateOrder(symbol,type,side, (amount ?? 0d), price, parameters);
     }

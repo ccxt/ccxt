@@ -1428,25 +1428,10 @@ public partial class polymarket : PredictionExchange
             }
             List<object> promises = new List<object> {this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)};
             List<object> responses = await promiseAll(promises);
-            object booksResponse = (responses != null && 0 < responses.Count ? responses[0] : null);
             object midpoints = (responses != null && 1 < responses.Count ? responses[1] : null);
-            object lastTradesResponse = (responses != null && 2 < responses.Count ? responses[2] : null);
-            bool booksIsArray = ((booksResponse is IList<object>) || (booksResponse is not null && booksResponse.GetType().IsGenericType && booksResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-            List<object> books = ((List<object>)(booksIsArray ? booksResponse : new List<object>() {}));
-            bool lastTradesIsArray = ((lastTradesResponse is IList<object>) || (lastTradesResponse is not null && lastTradesResponse.GetType().IsGenericType && lastTradesResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-            List<object> lastTrades = ((List<object>)(lastTradesIsArray ? lastTradesResponse : new List<object>() {}));
-            Dictionary<string, object> lastTradesByTokenId = new Dictionary<string, object>() {};
-            int lastTradesLength = (lastTrades?.Count ?? 0);
-            for (int li = 0; li < lastTradesLength; li++)
-            {
-                IDictionary<string, object> lastTradeEntry = ((IDictionary<string, object>)(lastTrades != null && li < lastTrades.Count ? lastTrades[li] : null));
-                string? lastTradeTokenId = this.safeString(lastTradeEntry, "token_id");
-                if ((lastTradeTokenId != null))
-                {
-                    lastTradesByTokenId[(string)lastTradeTokenId] = lastTradeEntry;
-                }
-            }
-            int booksLength = (books?.Count ?? 0);
+            List<object> books = this.safeList(responses, 0, new List<object>() {});
+            Dictionary<string, object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new List<object>() {}), "token_id");
+            int booksLength = books.Count;
             for (int i = 0; i < booksLength; i++)
             {
                 IDictionary<string, object> book = ((IDictionary<string, object>)(books != null && i < books.Count ? books[i] : null));
@@ -3369,7 +3354,7 @@ public partial class polymarket : PredictionExchange
             List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr151738 && ((hxArr151738 is IList<object>) || (hxArr151738 is not null && hxArr151738.GetType().IsGenericType && hxArr151738.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr151041 && ((hxArr151041 is IList<object>) || (hxArr151041 is not null && hxArr151041.GetType().IsGenericType && hxArr151041.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }

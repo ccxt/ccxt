@@ -1096,7 +1096,8 @@ public partial class blofin : ccxt.blofin
                 { "topic", "trades" },
                 { "symbols", new List<object>() {symbol} },
             });
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+            string unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         } else if (channel.StartsWith("candle"))
         {
             string interval = channel.Replace("candle", (string)"");
@@ -1108,7 +1109,8 @@ public partial class blofin : ccxt.blofin
                     { "symbolsAndTimeframes", new List<object>() {new List<object>() {symbol, timeframe}} },
                 });
             }
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+            string unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         }
     }
 

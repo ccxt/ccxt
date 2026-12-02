@@ -211,7 +211,8 @@ public partial class backpack : ccxt.backpack
             if (unwatch == true)
             {
                 subscriptions = this.omit(subscriptions, messageHash);
-                this.cleanUnsubscription(client, messageHash, ("unsubscribe:" + messageHash));
+                string unsubHash = ("unsubscribe:" + messageHash);
+                this.cleanUnsubscription(client, messageHash, unsubHash);
                 if (bidAsk == true)
                 {
                     this.bidsasks.Remove(symbol);
@@ -818,7 +819,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr35501 && ((hxArr35501 is IList<object>) || (hxArr35501 is not null && hxArr35501.GetType().IsGenericType && hxArr35501.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr35546 && ((hxArr35546 is IList<object>) || (hxArr35546 is not null && hxArr35546.GetType().IsGenericType && hxArr35546.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")) ;
         }
@@ -867,7 +868,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr38021 && ((hxArr38021 is IList<object>) || (hxArr38021 is not null && hxArr38021.GetType().IsGenericType && hxArr38021.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr38066 && ((hxArr38066 is IList<object>) || (hxArr38066 is not null && hxArr38066.GetType().IsGenericType && hxArr38066.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']")) ;
         }

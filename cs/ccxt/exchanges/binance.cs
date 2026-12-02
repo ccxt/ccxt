@@ -11554,7 +11554,8 @@ public partial class binance : Exchange
                 request["limit"] = limitResolved;
             }
         }
-        object response = null;
+        List<object> response = null;
+        Dictionary<string, object> stockResponse = null;
         if (type == "option")
         {
             response = await this.eapiPrivateGetUserTrades(this.extend(request, paramsPaginate));
@@ -11581,7 +11582,7 @@ public partial class binance : Exchange
                     Int64 oneWeek = 604800000; // 7 * 24 * 60 * 60 * 1000
                     request["startTime"] = (endTimeResolved - oneWeek);
                 }
-                response = await this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate));
+                stockResponse = await this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate));
             } else if (type == "spot" || type == "margin")
             {
                 if ((isPortfolioMargin == true))
@@ -11769,17 +11770,14 @@ public partial class binance : Exchange
         //             }
         //         ]
         //     }
-        IList<object> responseList = new List<object>() {};
-        if ((response != null))
+        List<object> responseList = new List<object>() {};
+        if ((stock == true))
         {
-            if ((stock == true))
-            {
-                List<object> rows = this.safeList(response, "rows", new List<object>() {});
-                responseList = rows;
-            } else
-            {
-                responseList = this.toArray(response);
-            }
+            List<object> rows = this.safeList(stockResponse, "rows", new List<object>() {});
+            responseList = rows;
+        } else if ((response != null))
+        {
+            responseList = response;
         }
         return this.parseTrades(responseList, market, since, limitResolved);
     }
@@ -16258,10 +16256,10 @@ public partial class binance : Exchange
         {
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
-        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752564))
+        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752553))
         {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            int arrayLength = hxLen752564.Count;
+            int arrayLength = hxLen752553.Count;
             if ((arrayLength == 1))
             {
                 IDictionary<string, object> element = this.safeDict(responseParsed, 0);

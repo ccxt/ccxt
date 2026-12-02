@@ -6140,7 +6140,8 @@ public partial class xt : Exchange
      */
     public virtual Dictionary<string, object> mergePositionBreakInfo(object entry, IDictionary<string, object> breakBySymbolSide)
     {
-        IDictionary<string, object> breakEntry = this.safeDict(breakBySymbolSide, ((this.safeString(entry, "symbol", "") + "_") + this.safeString(entry, "positionSide", "")));
+        string breakKey = ((this.safeString(entry, "symbol", "") + "_") + this.safeString(entry, "positionSide", ""));
+        IDictionary<string, object> breakEntry = this.safeDict(breakBySymbolSide, breakKey);
         Dictionary<string, object> extra = new Dictionary<string, object>() {};
         if ((breakEntry != null))
         {

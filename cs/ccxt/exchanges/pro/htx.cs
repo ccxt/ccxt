@@ -1874,7 +1874,7 @@ public partial class htx : ccxt.htx
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.toArray(this.safeValue(this.positionsByType, cacheKey)), symbolsNormalized, since, limit, false));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit((this.positionsByType != null && cacheKey != null && this.positionsByType.ContainsKey(cacheKey) ? this.positionsByType[cacheKey] : null), symbolsNormalized, since, limit, false));
     }
 
     public virtual void handlePositions(WebSocketClient client, Dictionary<string, object> message)
@@ -1991,7 +1991,7 @@ public partial class htx : ccxt.htx
             {
                 marginMode = defaultMarginMode;
             }
-            object cache = this.safeValue(this.positionsByType, marginMode);
+            ccxt.pro.ArrayCache cache = (this.positionsByType != null && marginMode != null && this.positionsByType.ContainsKey(marginMode) ? this.positionsByType[marginMode] : null);
             if ((cache == null))
             {
                 cache = new ArrayCacheBySymbolBySide();
@@ -2004,7 +2004,7 @@ public partial class htx : ccxt.htx
             {
                 isolatedPositions.Add(position);
             }
-            ccxt.pro.BaseCache.appendTo(cache, position);
+            cache.append(position);
         }
         int crossLength = (crossPositions?.Count ?? 0);
         if (crossLength > 0)

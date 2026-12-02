@@ -1025,7 +1025,7 @@ public partial class weex : Exchange
         List<object> chains = this.safeList(rawCurrency, "networkList", new List<object>() {});
         for (int j = 0; j < chains.Count; j++)
         {
-            IDictionary<string, object> chain = this.safeDict(chains, j);
+            IDictionary<string, object> chain = this.safeDict(chains, j, new Dictionary<string, object>() {});
             string? networkId = this.safeString(chain, "network");
             string? networkCode = this.networkIdToCode(networkId, code);
             if ((networkCode != null))

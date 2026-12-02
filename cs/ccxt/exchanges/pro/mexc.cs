@@ -242,17 +242,7 @@ public partial class mexc : ccxt.mexc
             request["params"] = new Dictionary<string, object>() {};
             messageHashes.Add("ticker");
         }
-        object ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        if (isSpot && this.newUpdates)
-        {
-            Dictionary<string, object> result = new Dictionary<string, object>() {};
-            string? tickerSymbol = this.safeString(ticker, "symbol");
-            if ((tickerSymbol != null))
-            {
-                result[(string)tickerSymbol] = ticker;
-            }
-            return ccxt.BaseExchange.ToTickers(result);
-        }
+        await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
     }
 
@@ -1040,9 +1030,9 @@ public partial class mexc : ccxt.mexc
         for (int i = 0; i < (bidasks?.Count ?? 0); i++)
         {
             object bidask = bidasks[i];
-            if (((bidask is IList<object>) || (bidask is not null && bidask.GetType().IsGenericType && bidask.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            if ((bidask is IList<object> bidaskAsList))
             {
-                (bookside as IOrderBookSide).storeArray(this.toArray(bidask));
+                (bookside as IOrderBookSide).storeArray(bidaskAsList);
             } else
             {
                 double? price = this.safeFloat2(bidask, "p", "price");

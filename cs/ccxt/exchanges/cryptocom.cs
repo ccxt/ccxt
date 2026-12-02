@@ -2576,7 +2576,7 @@ public partial class cryptocom : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < addressesLength; i++)
         {
-            IDictionary<string, object> value = this.safeDict(addresses, i);
+            IDictionary<string, object> value = this.safeDict(addresses, i, new Dictionary<string, object>() {});
             string? addressString = this.safeString(value, "address");
             string? currencyId = this.safeString(value, "currency");
             string? responseCode = this.safeCurrencyCode(currencyId);
@@ -3996,9 +3996,9 @@ public partial class cryptocom : Exchange
             string? key = this.safeString(paramsKeys, i, "");
             returnString = returnString + key;
             object value = (objectDict != null && key != null && objectDict.ContainsKey(key) ? objectDict[key] : null);
-            if ((value is System.Collections.IList hxList165711 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList165715 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                for (int j = 0; j < hxList165711.Count; j++)
+                for (int j = 0; j < hxList165715.Count; j++)
                 {
                     string? itemString = this.safeString(value, j, "");
                     if (itemString != "")
@@ -4006,7 +4006,7 @@ public partial class cryptocom : Exchange
                         returnString = returnString + itemString;
                     } else
                     {
-                        returnString = returnString + this.paramsToString((j < hxList165711.Count ? hxList165711[j] : null), (depth + 1));
+                        returnString = returnString + this.paramsToString((j < hxList165715.Count ? hxList165715[j] : null), (depth + 1));
                     }
                 }
             } else

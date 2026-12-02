@@ -252,7 +252,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         for (int i = 0; i < channelsLength; i++)
         {
             string? channel = this.safeString(channels, i, "");
-            this.cleanUnsubscription(client, channel, this.safeString(unWatchMessageHashes, i, ""));
+            string? unWatchHash = this.safeString(unWatchMessageHashes, i, "");
+            this.cleanUnsubscription(client, channel, unWatchHash);
         }
         return true;
     }
@@ -1086,7 +1087,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOHLCVForSymbols", parameters);
         int symbolsAndTimeframesLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsAndTimeframesLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr50136 && ((hxArr50136 is IList<object>) || (hxArr50136 is not null && hxArr50136.GetType().IsGenericType && hxArr50136.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsAndTimeframesLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr50181 && ((hxArr50181 is IList<object>) || (hxArr50181 is not null && hxArr50181.GetType().IsGenericType && hxArr50181.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]")) ;
         }

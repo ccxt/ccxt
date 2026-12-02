@@ -269,7 +269,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         for (int i = 0; i < (subHashes?.Count ?? 0); i++)
         {
             string? subHash = this.safeString(subHashes, i, "");
-            this.cleanUnsubscription(client, subHash, ("unsubscribe::" + subHash));
+            string unsubHash = ("unsubscribe::" + subHash);
+            this.cleanUnsubscription(client, subHash, unsubHash);
         }
         this.cleanCache(subscription);
         if ((request != null))

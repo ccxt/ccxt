@@ -4469,7 +4469,7 @@ public partial class bitget : Exchange
         int chainsLength = chains.Count;
         for (int j = 0; j < chainsLength; j++)
         {
-            IDictionary<string, object> chain = this.safeDict(chains, j);
+            IDictionary<string, object> chain = this.safeDict(chains, j, new Dictionary<string, object>() {});
             string? networkId = this.safeString(chain, "chain");
             string? network = this.networkIdToCode(networkId, code);
             if ((network == null))

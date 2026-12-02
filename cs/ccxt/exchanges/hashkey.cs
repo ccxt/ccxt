@@ -4544,11 +4544,10 @@ public partial class hashkey : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string methodName = "fetchTradingFee";
-        object response = null;
         if ((this.safeBool(market, "spot", false) == true))
         {
-            response = ccxt.BaseExchange.FromTradingFees(await this.FetchTradingFees(parameters));
-            IDictionary<string, object> fee = this.safeDict(response, symbol);
+            object fees = ccxt.BaseExchange.FromTradingFees(await this.FetchTradingFees(parameters));
+            IDictionary<string, object> fee = this.safeDict(fees, symbol);
             return ccxt.BaseExchange.ToTradingFeeInterface(fee);
         } else if ((this.safeBool(market, "swap", false) == true))
         {

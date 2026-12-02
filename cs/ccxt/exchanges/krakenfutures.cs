@@ -3423,7 +3423,7 @@ public partial class krakenfutures : Exchange
         List<object> fundingRates = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            IDictionary<string, object> entry = this.safeDict(tickers, i);
+            IDictionary<string, object> entry = this.safeDict(tickers, i, new Dictionary<string, object>() {});
             string? entry_symbol = this.safeString(entry, "symbol");
             if ((marketIds != null))
             {
@@ -3559,7 +3559,7 @@ public partial class krakenfutures : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < rates.Count; i++)
         {
-            IDictionary<string, object> item = this.safeDict(rates, i);
+            IDictionary<string, object> item = this.safeDict(rates, i, new Dictionary<string, object>() {});
             string? datetime = this.safeString(item, "timestamp");
             result.Add(new Dictionary<string, object>() {
                 { "info", item },

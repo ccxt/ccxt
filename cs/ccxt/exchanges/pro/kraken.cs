@@ -1952,7 +1952,8 @@ public partial class kraken : ccxt.kraken
                 { "topic", "trades" },
                 { "symbols", new List<object>() {symbol} },
             });
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+            string unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         } else if (channel == "ohlc")
         {
             string? interval = this.safeString(result, "interval");

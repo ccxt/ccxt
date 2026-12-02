@@ -1237,7 +1237,7 @@ public partial class bithumb : Exchange
                         for (int j = 0; j < ids.Count; j++)
                         {
                             string? id = ((string)ids[j]);
-                            IDictionary<string, object> ticker = this.safeDict(response, id);
+                            IDictionary<string, object> ticker = this.safeDict(responseDict, id);
                             if ((ticker != null))
                             {
                                 ticker["market"] = this.safeString(ticker, "market", id);
@@ -3664,12 +3664,12 @@ public partial class bithumb : Exchange
         {
             string? key = ((string)keys[i]);
             object value = this.safeValue(query, key);
-            if ((value is System.Collections.IList hxList161785 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList161789 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string encodedKey = (this.encodeURIComponent(key) + "[]");
-                for (int j = 0; j < hxList161785.Count; j++)
+                for (int j = 0; j < hxList161789.Count; j++)
                 {
-                    object item = (j < hxList161785.Count ? hxList161785[j] : null);
+                    object item = (j < hxList161789.Count ? hxList161789[j] : null);
                     string? valueString = this.safeString(value, j);
                     if ((valueString == null))
                     {

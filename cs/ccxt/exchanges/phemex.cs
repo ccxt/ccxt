@@ -5324,7 +5324,7 @@ public partial class phemex : Exchange
         Int64? minNotional = 0;
         for (int i = 0; i < riskLimits.Count; i++)
         {
-            IDictionary<string, object> tier = this.safeDict(riskLimits, i);
+            IDictionary<string, object> tier = this.safeDict(riskLimits, i, new Dictionary<string, object>() {});
             Int64? maxNotional = this.safeInteger(tier, "limit");
             Int64? minNotionalResponse = minNotional; // java req
             tiers.Add(new Dictionary<string, object>() {
@@ -6308,7 +6308,7 @@ public partial class phemex : Exchange
         {
             result.Add(this.parseADLRank(this.extend(new Dictionary<string, object>() {}, ranks[i])));
         }
-        return ccxt.BaseExchange.ToADLList(this.filterByArrayADLRanks(result, "symbol", symbolsNormalized, false));
+        return ccxt.BaseExchange.ToADLList(this.filterByArrayADLRanks(result, "symbol", symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseADLRank(IDictionary<string, object> info, IDictionary<string, object> market = null)

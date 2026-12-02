@@ -1333,7 +1333,8 @@ public partial class paradex : ccxt.paradex
             for (int i = 0; i < (subMessageHashes?.Count ?? 0); i++)
             {
                 string? subHash = this.safeString(subMessageHashes, i, "");
-                this.cleanUnsubscription(client, subHash, ("unsubscribe:" + subHash));
+                string unsubscribeHash = ("unsubscribe:" + subHash);
+                this.cleanUnsubscription(client, subHash, unsubscribeHash);
             }
             this.cleanCache(new Dictionary<string, object>() {
                 { "topic", "ticker" },

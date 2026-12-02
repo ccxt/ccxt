@@ -584,7 +584,7 @@ public partial class apex : Exchange
         List<object> chains = this.safeList(this.options, "_temp_currencies_chains", new List<object>() {});
         for (int j = 0; j < chains.Count; j++)
         {
-            IDictionary<string, object> chain = this.safeDict(chains, j);
+            IDictionary<string, object> chain = this.safeDict(chains, j, new Dictionary<string, object>() {});
             List<object> tokens = this.safeList(chain, "tokens", new List<object>() {});
             for (int f = 0; f < tokens.Count; f++)
             {

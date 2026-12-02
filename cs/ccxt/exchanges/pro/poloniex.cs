@@ -1632,14 +1632,16 @@ public partial class poloniex : ccxt.poloniex
                     { "topic", "trades" },
                     { "symbols", new List<object>() {symbol} },
                 });
-                this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+                string unsubHash = ("unsubscribe:" + subMessageHash);
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             } else if ((timeframe != null))
             {
                 this.cleanCache(new Dictionary<string, object>() {
                     { "topic", "ohlcv" },
                     { "symbolsAndTimeframes", new List<object>() {new List<object>() {symbol, timeframe}} },
                 });
-                this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+                string unsubHash = ("unsubscribe:" + subMessageHash);
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             }
         }
     }

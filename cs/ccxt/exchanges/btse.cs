@@ -417,7 +417,9 @@ public partial class btse : Exchange
                     } },
                     { "delete", new Dictionary<string, object>() {
                         { "spot/api/v3.3/order", 1 },
-                        { "futures/api/v2.3/order", 1 },
+                        { "futures/api/v2.3/order", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                         { "spot/api/v3.3/user/wallet/address", 15 },
                         { "spot/api/v4/trade/orders", new Dictionary<string, object>() {
                             { "cost", 1 },
@@ -2800,7 +2802,7 @@ public partial class btse : Exchange
         string? marketTypeOption = (string)marketTypeOptionparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeOptionparamsMarketTypeVariable[1]);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        object response = null;
+        List<object> response = null;
         if ((marketTypeOption == "spot"))
         {
             // the literal ALL value cancels every open order across all pairs
@@ -2822,7 +2824,7 @@ public partial class btse : Exchange
             request["symbol"] = this.futuresRequestId(this.market(symbol));
             response = await this.privateDeleteFuturesApiV23Order(this.extend(request, paramsMarketType));
         }
-        return this.parseOrders(this.toArray(response), market);
+        return this.parseOrders(response, market);
     }
 
     /**
