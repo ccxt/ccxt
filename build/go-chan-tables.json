@@ -699,7 +699,8 @@
         "Zebpay.AddMargin": "MarginModification",
         "Zebpay.ReduceMargin": "MarginModification",
         "Paradex.ResubscribeOrderBook": "bool",
-        "Backpack.FetchSecurities": "[]any"
+        "Backpack.FetchSecurities": "[]any",
+        "Backpack.SubscribeWsTickers": "map[string]Ticker"
     },
     "resolved": [
         "Authenticate",
