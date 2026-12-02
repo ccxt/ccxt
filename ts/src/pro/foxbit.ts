@@ -1141,6 +1141,12 @@ export default class foxbit extends foxbitRest {
 
     handleSubscriptionStatus (client: Client, message: Dict) {
         const requestParams = this.safeDict (message, 'params', {});
+        const messageHash = this.messageHashFromParams (requestParams);
+        if (messageHash !== undefined) {
+            const confirmed = this.safeDict (client.subscriptions, 'confirmed', {});
+            confirmed[this.subscribeHashFromParams (requestParams, messageHash)] = true;
+            client.subscriptions['confirmed'] = confirmed;
+        }
         const isBalance = (this.safeString (requestParams, 'channel') === 'accounts') && (this.safeString (requestParams, 'type') === 'BALANCE');
         if (isBalance && (this.safeValue (client.subscriptions, 'fetchBalanceSnapshot') === false)) {
             client.subscriptions['fetchBalanceSnapshot'] = true;
@@ -1179,6 +1185,25 @@ export default class foxbit extends foxbitRest {
         return this.id + ' ' + this.json (context);
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#forgetSubscription
+     * @description drops a subscription and its confirmation, so that the next watch subscribes again
+     * @param {object} client the websocket client
+     * @param {string} subscribeHash the subscribe hash of the subscription
+     */
+    forgetSubscription (client: Client, subscribeHash: string) {
+        if (subscribeHash in client.subscriptions) {
+            delete client.subscriptions[subscribeHash];
+        }
+        const confirmed = this.safeDict (client.subscriptions, 'confirmed', {});
+        if (subscribeHash in confirmed) {
+            delete confirmed[subscribeHash];
+            client.subscriptions['confirmed'] = confirmed;
+        }
+    }
+
     handleErrorMessage (client: Client, message: Dict) {
         const data = this.safeDict (message, 'data', {});
         const error = this.safeDict (message, 'error', {});
@@ -1199,17 +1224,16 @@ export default class foxbit extends foxbitRest {
             if (exception instanceof BadSymbol) {
                 exception = new ExchangeError (this.errorFeedback (message, errorMessage));
             }
+            const confirmed = this.safeDict (client.subscriptions, 'confirmed', {});
             const waitingHashes = Object.keys (client.futures);
             for (let i = 0; i < waitingHashes.length; i++) {
                 const waitingHash = waitingHashes[i];
                 const isLogin = (waitingHash === 'authenticated');
-                if (isLogin && ('loggedIn' in client.subscriptions)) {
-                    continue;
-                }
-                client.reject (exception, waitingHash);
                 const waitingSubscribeHash = this.subscribeHashFromMessageHash (waitingHash);
-                if (waitingSubscribeHash in client.subscriptions) {
-                    delete client.subscriptions[waitingSubscribeHash];
+                const skip = (isLogin && ('loggedIn' in client.subscriptions)) || (waitingSubscribeHash in confirmed);
+                if (!skip) {
+                    client.reject (exception, waitingHash);
+                    this.forgetSubscription (client, waitingSubscribeHash);
                 }
             }
             return;
@@ -1226,9 +1250,7 @@ export default class foxbit extends foxbitRest {
             }
         }
         const subscribeHash = this.subscribeHashFromParams (requestParams, messageHash);
-        if (subscribeHash in client.subscriptions) {
-            delete client.subscriptions[subscribeHash];
-        }
+        this.forgetSubscription (client, subscribeHash);
         if ((subscribeHash === 'accounts:BALANCE') && ('fetchBalanceSnapshot' in client.subscriptions)) {
             delete client.subscriptions['fetchBalanceSnapshot'];
         }
