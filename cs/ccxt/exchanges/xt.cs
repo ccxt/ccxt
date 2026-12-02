@@ -6185,9 +6185,9 @@ public partial class xt : Exchange
             promisesUnresolved.Add(this.privateLinearGetFutureUserV1PositionList(this.extend(request, paramsSubType)));
             promisesUnresolved.Add(this.privateLinearGetFutureUserV1PositionBreakList(this.extend(request, paramsSubType)));
         }
-        Dictionary<string, object>[] responsebreakResponseVariable = await Task.WhenAll(promisesUnresolved);
-        var response = responsebreakResponseVariable[0];
-        var breakResponse = responsebreakResponseVariable[1];
+        List<object> responses = new List<object>(await Task.WhenAll(promisesUnresolved));
+        IDictionary<string, object> response = this.safeDict(responses, 0, new Dictionary<string, object>() {});
+        IDictionary<string, object> breakResponse = this.safeDict(responses, 1, new Dictionary<string, object>() {});
         //
         // position/list
         //
@@ -6231,7 +6231,8 @@ public partial class xt : Exchange
         //     }
         //
         List<object> positions = this.safeList(response, "result", new List<object>() {});
-        Dictionary<string, object> breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, "result", new List<object>() {}));
+        List<object> breakList = this.safeList(breakResponse, "result", new List<object>() {});
+        Dictionary<string, object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (int i = 0; i < positions.Count; i++)
         {
             object entry = positions[i];
@@ -6277,9 +6278,9 @@ public partial class xt : Exchange
             promisesUnresolved.Add(this.privateLinearGetFutureUserV1PositionList(paramsSubType));
             promisesUnresolved.Add(this.privateLinearGetFutureUserV1PositionBreakList(paramsSubType));
         }
-        Dictionary<string, object>[] responsebreakResponseVariable = await Task.WhenAll(promisesUnresolved);
-        var response = responsebreakResponseVariable[0];
-        var breakResponse = responsebreakResponseVariable[1];
+        List<object> responses = new List<object>(await Task.WhenAll(promisesUnresolved));
+        IDictionary<string, object> response = this.safeDict(responses, 0, new Dictionary<string, object>() {});
+        IDictionary<string, object> breakResponse = this.safeDict(responses, 1, new Dictionary<string, object>() {});
         //
         // position/list
         //
@@ -6323,7 +6324,8 @@ public partial class xt : Exchange
         //     }
         //
         List<object> positions = this.safeList(response, "result", new List<object>() {});
-        Dictionary<string, object> breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, "result", new List<object>() {}));
+        List<object> breakList = this.safeList(breakResponse, "result", new List<object>() {});
+        Dictionary<string, object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         List<object> result = new List<object>() {};
         for (int i = 0; i < positions.Count; i++)
         {

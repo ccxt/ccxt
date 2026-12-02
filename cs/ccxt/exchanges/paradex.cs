@@ -797,11 +797,18 @@ public partial class paradex : Exchange
         IDictionary<string, object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         IDictionary<string, object> typesSource = (parameters.ContainsKey("types")) ? parameters : fetchMarketsOptions;
-        List<object> types = this.safeList(typesSource, "types");
-        if ((types == null))
+        List<object> types = new List<object>() {"swap", "spot", "option"};
+        string? typesString = this.safeString(typesSource, "types");
+        if ((typesString != null))
         {
-            string typesString = this.safeString(typesSource, "types", "swap,spot,option");
             types = typesString.Split(new [] {","}, StringSplitOptions.None).ToList<object>();
+        } else
+        {
+            List<object> typesList = this.safeStringList(typesSource, new List<object>() {"types"});
+            if ((typesList != null))
+            {
+                types = typesList;
+            }
         }
         Dictionary<string, object> request = this.omit(parameters, "types");
         Dictionary<string, object> response = await this.publicGetMarkets(request);
@@ -841,7 +848,7 @@ public partial class paradex : Exchange
         List<object> data = this.safeList(response, "results", new List<object>() {});
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         Dictionary<string, object> assetKinds = new Dictionary<string, object>() {};
-        for (int i = 0; i < types.Count; i++)
+        for (int i = 0; i < (types?.Count ?? 0); i++)
         {
             string? marketType = this.safeString(types, i, "");
             if (marketType == "swap")

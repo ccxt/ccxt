@@ -2803,8 +2803,9 @@ public partial class blofin : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        IDictionary<string, object> first = this.safeDict(data, 0);
-        if ((first == null))
+        IDictionary<string, object> first = this.safeDict(data, 0, new Dictionary<string, object>() {});
+        int numAddresses = data.Count;
+        if ((numAddresses == 0))
         {
             throw new InvalidAddress (((((this.id + " fetchDepositAddress() returned no address for ") + code) + " on ") + this.safeString(request, "chain", chain))) ;
         }
@@ -3487,8 +3488,9 @@ public partial class blofin : Exchange
         };
         Dictionary<string, object> response = await this.privateGetAccountPositions(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        IDictionary<string, object> position = this.safeDict(data, 0);
-        if ((position == null))
+        IDictionary<string, object> position = this.safeDict(data, 0, new Dictionary<string, object>() {});
+        int numPositions = data.Count;
+        if ((numPositions == 0))
         {
             throw new NullResponse ((this.id + " fetchPosition() returned empty position")) ;
         }

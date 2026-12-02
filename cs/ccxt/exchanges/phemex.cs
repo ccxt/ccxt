@@ -1360,19 +1360,23 @@ public partial class phemex : Exchange
                 market = this.extend(market, riskLimitValues);
                 IDictionary<string, object> v1ProductsValues = this.safeDict(v1ProductsById, id, new Dictionary<string, object>() {});
                 market = this.extend(market, v1ProductsValues);
-                market = this.parseSwapMarket(market);
+                Dictionary<string, object> swapMarket = this.parseSwapMarket(market);
+                if ((swapMarket != null))
+                {
+                    result.Add(swapMarket);
+                }
             } else
             {
                 string? baseCurrency = this.safeString(market, "baseCurrency");
                 IDictionary<string, object> currencyValues = this.safeDict(currenciesByCode, baseCurrency, new Dictionary<string, object>() {});
                 string? valueScale = this.safeString(currencyValues, "valueScale", "8");
-                market = this.parseSpotMarket(this.extend(market, new Dictionary<string, object>() {
+                Dictionary<string, object> spotMarket = this.parseSpotMarket(this.extend(market, new Dictionary<string, object>() {
                     { "valueScale", valueScale },
                 }));
-            }
-            if ((market != null))
-            {
-                result.Add(market);
+                if ((spotMarket != null))
+                {
+                    result.Add(spotMarket);
+                }
             }
         }
         return ccxt.BaseExchange.ToMarketInterfaceList(result);
@@ -1568,11 +1572,11 @@ public partial class phemex : Exchange
 
     public virtual object toEn(object n, Int64? scale)
     {
-        if (((n == null)) || ((scale == null)))
+        string? stringN = this.numberToString(n);
+        if (((stringN == null)) || ((scale == null)))
         {
             return null;
         }
-        string? stringN = this.numberToString(n);
         var precise = new Precise(stringN);
         precise.decimals = this.sum(precise.decimals, this.parseToInt((scale * -1)));
         precise.reduce();
@@ -1582,7 +1586,7 @@ public partial class phemex : Exchange
 
     public virtual object toEv(object amount, IDictionary<string, object> market = null)
     {
-        if (((amount == null)) || ((market == null)))
+        if ((market == null))
         {
             return amount;
         }
@@ -1591,7 +1595,7 @@ public partial class phemex : Exchange
 
     public virtual object toEp(object price, IDictionary<string, object> market = null)
     {
-        if (((price == null)) || ((market == null)))
+        if ((market == null))
         {
             return price;
         }
@@ -2240,9 +2244,9 @@ public partial class phemex : Exchange
         string? symbol = this.safeString(marketResolved, "symbol");
         string? orderId = null;
         string? takerOrMaker = null;
-        if ((((trade is IList<object>) || (trade is not null && trade.GetType().IsGenericType && trade.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && trade is System.Collections.IList hxLen109547))
+        if ((((trade is IList<object>) || (trade is not null && trade.GetType().IsGenericType && trade.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && trade is System.Collections.IList hxLen109650))
         {
-            int tradeLength = hxLen109547.Count;
+            int tradeLength = hxLen109650.Count;
             timestamp = this.safeIntegerProduct(trade, 0, 0.000001);
             if (tradeLength > 4)
             {
@@ -3671,9 +3675,9 @@ public partial class phemex : Exchange
         }
         object data = this.safeValue(response, "data", new Dictionary<string, object>() {});
         object order = data;
-        if ((data is IList<object> hxList171421))
+        if ((data is IList<object> hxList171524))
         {
-            int numOrders = hxList171421.Count;
+            int numOrders = hxList171524.Count;
             if (numOrders < 1)
             {
                 if ((clientOrderId != null))

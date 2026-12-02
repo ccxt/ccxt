@@ -2389,7 +2389,7 @@ public partial class digifinex : Exchange
                 throw new OrderNotFound ((((this.id + " cancelOrder() ") + idValue) + " not found")) ;
             }
             List<object> orders = this.parseCancelOrders(response);
-            IDictionary<string, object> canceled = this.safeDict(orders, 0);
+            IDictionary<string, object> canceled = this.safeDict(orders, 0, new Dictionary<string, object>() {});
             return ccxt.BaseExchange.ToOrder(canceled);
         } else
         {

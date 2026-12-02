@@ -6964,11 +6964,8 @@ public partial class bitget : Exchange
                 }
             }
         }
-        if ((response is ""))
-        {
-            return ccxt.BaseExchange.ToOHLCVList(new List<object>() {});  // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         List<object> candles = new List<object>() {};
         if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
@@ -12398,10 +12395,16 @@ public partial class bitget : Exchange
             response = await this.privateMixGetV2MixAccountBill(this.extend(requestUntil, paramsUntil));
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        IList<object> bills = this.safeList2(data, "bills", "list", new List<object>() {});
-        if ((uta is true))
+        List<object> rawBills = this.safeList2(data, "bills", "list", new List<object>() {});
+        List<object> bills = new List<object>() {};
+        for (int i = 0; i < rawBills.Count; i++)
         {
-            bills = ((IList<object>)this.filterByArray(bills, "type", new List<object>() {"CONTRACT_MAIN_SETTLE_FEE_USER_IN", "CONTRACT_MAIN_SETTLE_FEE_USER_OUT"}, false));
+            IDictionary<string, object> bill = this.safeDict(rawBills, i, new Dictionary<string, object>() {});
+            string? billType = this.safeString(bill, "type", "");
+            if ((!(uta is true)) || (billType == "CONTRACT_MAIN_SETTLE_FEE_USER_IN") || (billType == "CONTRACT_MAIN_SETTLE_FEE_USER_OUT"))
+            {
+                bills.Add(bill);
+            }
         }
         return ccxt.BaseExchange.ToFundingHistoryList(this.parseFundingHistories(bills, market, since, limit));
     }

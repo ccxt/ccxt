@@ -5842,31 +5842,24 @@ public partial class binance : Exchange
             response = await this.dapiPrivateGetAccount(this.extend(request, query));
         } else if (marginMode == "isolated")
         {
-            List<object> paramSymbols = this.safeList(paramsSubType, "symbols");
+            List<object> paramSymbols = this.safeStringList(paramsSubType, new List<object>() {"symbols"});
             query = this.omit(query, "symbols");
             if ((paramSymbols != null))
             {
-                if (((paramSymbols is IList<object>) || (paramSymbols is not null && paramSymbols.GetType().IsGenericType && paramSymbols.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+                string symbols = "";
+                for (int i = 0; i < (paramSymbols?.Count ?? 0); i++)
                 {
-                    string symbols = "";
-                    string? mid = this.marketId(this.safeString(paramSymbols, 0));
-                    if ((mid != null))
+                    string? id = this.marketId(this.safeString(paramSymbols, i));
+                    if ((id != null))
                     {
-                        symbols = symbols + mid;
-                    }
-                    for (int i = 1; i < paramSymbols.Count; i++)
-                    {
-                        string? id = this.marketId(this.safeString(paramSymbols, i));
-                        if ((id != null))
+                        if (i > 0)
                         {
-                            symbols = symbols + ("," + id);
+                            symbols = symbols + ",";
                         }
+                        symbols = symbols + id;
                     }
-                    request["symbols"] = symbols;
-                } else
-                {
-                    request["symbols"] = paramSymbols;
                 }
+                request["symbols"] = symbols;
             }
             response = await this.sapiGetMarginIsolatedAccount(this.extend(request, query));
         } else if ((type == "margin") || (marginMode == "cross"))
@@ -16256,10 +16249,10 @@ public partial class binance : Exchange
         {
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
-        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752553))
+        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752292))
         {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            int arrayLength = hxLen752553.Count;
+            int arrayLength = hxLen752292.Count;
             if ((arrayLength == 1))
             {
                 IDictionary<string, object> element = this.safeDict(responseParsed, 0);
@@ -16490,7 +16483,7 @@ public partial class binance : Exchange
         //         },
         //     ]
         //
-        IDictionary<string, object> rate = this.safeDict(response, 0);
+        IDictionary<string, object> rate = this.safeDict(response, 0, new Dictionary<string, object>() {});
         return ccxt.BaseExchange.ToCrossBorrowRate(this.parseBorrowRate(rate));
     }
 

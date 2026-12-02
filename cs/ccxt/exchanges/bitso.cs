@@ -2099,7 +2099,7 @@ public partial class bitso : Exchange
         //     }
         //
         List<object> payload = this.safeList(response, "payload", new List<object>() {});
-        IDictionary<string, object> first = this.safeDict(payload, 0);
+        IDictionary<string, object> first = this.safeDict(payload, 0, new Dictionary<string, object>() {});
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(first, currency));
     }
 

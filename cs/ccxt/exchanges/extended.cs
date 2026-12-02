@@ -3409,8 +3409,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        List<object> clientOrderIds = this.safeListN(parameters, new List<object>() {"clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids"});
-        string? clientOrderId = this.safeString2(parameters, "clientOrderId", "client_id");
+        List<object> clientOrderIds = this.safeStringList(parameters, new List<object>() {"clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids", "clientOrderId", "client_id"});
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"clientOrderIds", "client_order_ids", "clientOrderId", "client_id", "externalOrderIds", "external_order_ids", "orderIds", "order_ids", "markets", "cancelAll", "cancel_all"});
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         bool hasOrderIds = (ids != null);
@@ -3421,10 +3420,6 @@ public partial class extended : Exchange
             {
                 request["orderIds"] = ids;
             }
-        }
-        if ((clientOrderIds == null) && (clientOrderId != null))
-        {
-            clientOrderIds = new List<object>() {clientOrderId};
         }
         bool hasClientOrderIds = (clientOrderIds != null);
         if ((clientOrderIds != null))

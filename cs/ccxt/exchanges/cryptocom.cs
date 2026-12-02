@@ -1513,7 +1513,7 @@ public partial class cryptocom : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> data = this.safeList(result, "data", new List<object>() {});
-        IDictionary<string, object> orderBook = this.safeDict(data, 0);
+        IDictionary<string, object> orderBook = this.safeDict(data, 0, new Dictionary<string, object>() {});
         Int64? timestamp = this.safeInteger(orderBook, "t");
         return this.parseOrderBook(orderBook, symbol, timestamp);
     }
@@ -3996,9 +3996,9 @@ public partial class cryptocom : Exchange
             string? key = this.safeString(paramsKeys, i, "");
             returnString = returnString + key;
             object value = (objectDict != null && key != null && objectDict.ContainsKey(key) ? objectDict[key] : null);
-            if ((value is System.Collections.IList hxList165715 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList165719 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                for (int j = 0; j < hxList165715.Count; j++)
+                for (int j = 0; j < hxList165719.Count; j++)
                 {
                     string? itemString = this.safeString(value, j, "");
                     if (itemString != "")
@@ -4006,7 +4006,7 @@ public partial class cryptocom : Exchange
                         returnString = returnString + itemString;
                     } else
                     {
-                        returnString = returnString + this.paramsToString((j < hxList165715.Count ? hxList165715[j] : null), (depth + 1));
+                        returnString = returnString + this.paramsToString((j < hxList165719.Count ? hxList165719[j] : null), (depth + 1));
                     }
                 }
             } else

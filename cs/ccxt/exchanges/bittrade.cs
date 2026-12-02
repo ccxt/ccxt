@@ -2104,13 +2104,17 @@ public partial class bittrade : Exchange
         //    }
         //
         string? successes = this.safeString(orders, "successes");
-        List<object> success = null;
+        List<object> success = new List<object>() {};
         if ((successes != null))
         {
             success = successes.Split(new [] {","}, StringSplitOptions.None).ToList<object>();
         } else
         {
-            success = this.safeList(orders, "success", new List<object>() {});
+            List<object> successList = this.safeStringList(orders, new List<object>() {"success"});
+            if ((successList != null))
+            {
+                success = successList;
+            }
         }
         List<object> failed = this.safeList2(orders, "errors", "failed", new List<object>() {});
         List<object> result = new List<object>() {};

@@ -2695,8 +2695,9 @@ public partial class woo : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        IDictionary<string, object> first = this.safeDict(rows, 0);
-        if ((first == null))
+        IDictionary<string, object> first = this.safeDict(rows, 0, new Dictionary<string, object>() {});
+        int numRows = rows.Count;
+        if ((numRows == 0))
         {
             throw new BadSymbol (((this.id + " fetchTicker() could not find ticker data for ") + symbol)) ;
         }

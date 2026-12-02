@@ -3512,10 +3512,12 @@ public partial class grvt : Exchange
         List<object> filledAmounts = this.safeList(stateObj, "traded_size", new List<object>() {});
         List<object> avgPrices = this.safeList(stateObj, "avg_fill_price", new List<object>() {});
         int primaryOrderIndex = 0;
-        IDictionary<string, object> firstLeg = this.safeDict(legs, primaryOrderIndex);
+        IDictionary<string, object> firstLeg = this.safeDict(legs, 0, new Dictionary<string, object>() {});
+        int numLegs = legs.Count;
+        bool hasLeg = numLegs > 0;
         string? legMarketId = this.safeString(firstLeg, "instrument");
-        IDictionary<string, object> marketResolved = ((firstLeg != null)) ? this.safeMarket(legMarketId, market) : market;
-        if ((firstLeg != null))
+        IDictionary<string, object> marketResolved = hasLeg ? this.safeMarket(legMarketId, market) : market;
+        if (hasLeg)
         {
             size = this.safeString(firstLeg, "size");
             bool? isBuyingAsset = this.safeBool(firstLeg, "is_buying_asset", false);

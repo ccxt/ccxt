@@ -933,7 +933,8 @@ public partial class sxbet : PredictionExchange
     { "to", tokenAddress },
     { "data", nonceCallData },
 }, "latest"});
-        string? nonceHex = this.hexToRlpBytes(nonceResult);
+        string? nonceResultHex = this.safeString(new List<object>() {nonceResult}, 0);
+        string? nonceHex = this.hexToRlpBytes(nonceResultHex);
         string? nonce = (nonceHex == "") ? "0" : this.numberToString(this.hexToInt(nonceHex));
         string? tokenName = await this.fetchErc20Name(rpcUrl, tokenAddress);
         Int64? defaultDeadlineSeconds = this.safeInteger(this.options, "approveDeadlineSeconds", 7200);

@@ -576,14 +576,14 @@ public partial class lighter : Exchange
         string? strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         this.initAuthObject(strAccountIndex, strApiKeyIndex);
-        object signer = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), strAccountIndex, new Dictionary<string, object>() {}), strApiKeyIndex, new Dictionary<string, object>() {}), "signer");
-        if ((signer != null))
+        IDictionary<string, object> cachedSigner = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), strAccountIndex, new Dictionary<string, object>() {}), strApiKeyIndex, new Dictionary<string, object>() {}), "signer");
+        if ((cachedSigner != null))
         {
             return true;
         }
-        signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex);
+        bool signer = (await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex)) != null;
         await this.handleBuilderFeeApproval(accountIndex, apiKeyIndex);
-        bool loaded = ((signer != null));
+        bool loaded = (signer);
         return loaded;
     }
 

@@ -346,7 +346,8 @@ public partial class blofin : ccxt.blofin
             }
             return ccxt.BaseExchange.ToTickers(tickers);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbols));
+        IList<object> tickerSymbols = this.marketSymbols(symbols, null, true, true);
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", tickerSymbols));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -552,7 +553,7 @@ public partial class blofin : ccxt.blofin
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr24508 && ((hxArr24508 is IList<object>) || (hxArr24508 is not null && hxArr24508.GetType().IsGenericType && hxArr24508.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr24607 && ((hxArr24607 is IList<object>) || (hxArr24607 is not null && hxArr24607.GetType().IsGenericType && hxArr24607.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")) ;
         }

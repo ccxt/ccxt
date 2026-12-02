@@ -123,7 +123,8 @@ public partial class upbit : ccxt.upbit
             }
             return ccxt.BaseExchange.ToTickers(tickers);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbols));
+        IList<object> tickerSymbols = this.marketSymbols(symbols);
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", tickerSymbols));
     }
 
     /**

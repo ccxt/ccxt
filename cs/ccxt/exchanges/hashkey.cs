@@ -4546,7 +4546,7 @@ public partial class hashkey : Exchange
         string methodName = "fetchTradingFee";
         if ((this.safeBool(market, "spot", false) == true))
         {
-            object fees = ccxt.BaseExchange.FromTradingFees(await this.FetchTradingFees(parameters));
+            Dictionary<string, object> fees = ccxt.BaseExchange.FromTradingFees(await this.FetchTradingFees(parameters));
             IDictionary<string, object> fee = this.safeDict(fees, symbol);
             return ccxt.BaseExchange.ToTradingFeeInterface(fee);
         } else if ((this.safeBool(market, "swap", false) == true))

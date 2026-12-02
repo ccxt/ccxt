@@ -625,14 +625,18 @@ public partial class hyperliquid : Exchange
         List<object> fetchDexesList = new List<object>() {};
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         IDictionary<string, object> hip3 = this.safeDict(options, "hip3", new Dictionary<string, object>() {});
-        List<object> dexesProvided = this.safeList(hip3, "dexes", new List<object>() {}); // let users provide their own list of dexes to load
+        List<object> dexesProvided = this.safeStringList(hip3, new List<object>() {"dexes"}); // let users provide their own list of dexes to load
         Int64? maxLimit = this.safeInteger(hip3, "limit", 10);
-        int userProvidedDexesLength = dexesProvided.Count;
+        int userProvidedDexesLength = 0;
+        if ((dexesProvided != null))
+        {
+            userProvidedDexesLength = (dexesProvided?.Count ?? 0);
+        }
         if (userProvidedDexesLength > 0)
         {
-            if (userProvidedDexesLength > 0)
+            for (int i = 0; i < userProvidedDexesLength; i++)
             {
-                fetchDexesList = dexesProvided;
+                fetchDexesList.Add(this.safeString(dexesProvided, i));
             }
         } else
         {
@@ -643,7 +647,6 @@ public partial class hyperliquid : Exchange
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             Int64 maxIteration = this.sum(maxLimit, 1);
-            List<object> dexNames = new List<object>() {};
             for (int i = 1; i < maxIteration; i++)
             {
                 if (i >= fetchDexesLength)
@@ -651,9 +654,8 @@ public partial class hyperliquid : Exchange
                     break;
                 }
                 string? dexName = this.safeString(this.safeDict(fetchDexes, i), "name");
-                dexNames.Add(dexName);
+                fetchDexesList.Add(dexName);
             }
-            fetchDexesList = dexNames;
         }
         List<Task<object>> rawPromises = new List<Task<object>>() {};
         for (int i = 0; i < (fetchDexesList?.Count ?? 0); i++)

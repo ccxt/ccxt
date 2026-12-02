@@ -3479,7 +3479,7 @@ public partial class kraken : Exchange
         {
             Dictionary<string, object> transaction = this.parseTransaction(this.extend(new Dictionary<string, object>() {
                 { "type", type },
-            }, (transactions != null && i < transactions.Count ? transactions[i] : null)));
+            }, transactions[i]));
             result.Add(transaction);
         }
         return this.filterByCurrencySinceLimit(result,code, since, limit);
@@ -3654,15 +3654,12 @@ public partial class kraken : Exchange
         //        }
         //     }
         //
-        List<object> rawWithdrawals = new List<object>() {};
         List<object> resultList = this.safeList(response, "result");
         if ((resultList != null))
         {
-            rawWithdrawals = resultList;
-        } else
-        {
-            rawWithdrawals = this.addPaginationCursorToResult(this.safeDict(response, "result", new Dictionary<string, object>() {}));
+            return ccxt.BaseExchange.ToTransactionList(this.parseTransactionsByType("withdrawal", resultList,code, since, limit));
         }
+        List<object> rawWithdrawals = this.addPaginationCursorToResult(this.safeDict(response, "result", new Dictionary<string, object>() {}));
         return ccxt.BaseExchange.ToTransactionList(this.parseTransactionsByType("withdrawal", rawWithdrawals,code, since, limit));
     }
 

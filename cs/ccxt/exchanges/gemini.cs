@@ -1120,7 +1120,13 @@ public partial class gemini : Exchange
                 }
             } else
             {
-                List<object> quoteCurrencies = ((List<object>)this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new List<object>() {}));
+                List<object> quoteCurrenciesOption = ((List<object>)this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new List<object>() {}));
+                List<object> quoteCurrencies = new List<object>() {};
+                List<object> quoteCurrenciesList = this.safeStringList(new List<object>() {quoteCurrenciesOption}, new List<object>() {0});
+                if ((quoteCurrenciesList != null))
+                {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
                 for (int i = 0; i < (quoteCurrencies?.Count ?? 0); i++)
                 {
                     string? quoteCurrency = this.safeString(quoteCurrencies, i, "");

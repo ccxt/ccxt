@@ -3043,7 +3043,8 @@ public partial class polymarket : Exchange
 
     public override string? priceToPrecision(string symbol, object price)
     {
-        if ((price == null))
+        string? priceString = this.numberToString(price);
+        if ((priceString == null))
         {
             return null;
         }
@@ -3052,7 +3053,7 @@ public partial class polymarket : Exchange
         // digit integer price coarsens to an effective step of ten
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> precision = this.safeDict(market, "precision", new Dictionary<string, object>() {});
-        string significant = this.decimalToPrecision(price, ROUND, 5, SIGNIFICANT_DIGITS);
+        string significant = this.decimalToPrecision(priceString, ROUND, 5, SIGNIFICANT_DIGITS);
         string result = this.decimalToPrecision(significant, ROUND, (precision != null && precision.ContainsKey("price") ? precision["price"] : null), TICK_SIZE);
         if (result == "0")
         {
@@ -3064,14 +3065,15 @@ public partial class polymarket : Exchange
 
     public override string? amountToPrecision(string symbol, object amount)
     {
-        if ((amount == null))
+        string? amountString = this.numberToString(amount);
+        if ((amountString == null))
         {
             return null;
         }
         // quantities carry the same five significant figures cap
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> precision = this.safeDict(market, "precision", new Dictionary<string, object>() {});
-        string significant = this.decimalToPrecision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        string significant = this.decimalToPrecision(amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         string result = this.decimalToPrecision(significant, TRUNCATE, (precision != null && precision.ContainsKey("amount") ? precision["amount"] : null), TICK_SIZE);
         if (result == "0")
         {

@@ -1227,8 +1227,9 @@ public partial class apex : Exchange
         //     }
         //
         List<object> tickers = this.safeList(response, "data", new List<object>() {});
-        IDictionary<string, object> rawTicker = this.safeDict(tickers, 0);
-        if ((rawTicker == null))
+        IDictionary<string, object> rawTicker = this.safeDict(tickers, 0, new Dictionary<string, object>() {});
+        int numTickers = tickers.Count;
+        if ((numTickers == 0))
         {
             throw new BadResponse (((this.id + " fetchFundingRate() returned no data for ") + symbol)) ;
         }

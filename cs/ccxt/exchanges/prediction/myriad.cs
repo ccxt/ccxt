@@ -904,7 +904,8 @@ public partial class myriad : PredictionExchange
     { "to", token },
     { "data", allowanceData },
 }, "latest"});
-        string? trimmed = this.hexToRlpBytes(current);
+        string? currentHex = this.safeString(new List<object>() {current}, 0);
+        string? trimmed = this.hexToRlpBytes(currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if (trimmed.Length >= 50)
         {
@@ -3398,10 +3399,10 @@ public partial class myriad : PredictionExchange
         if (queriesLength > 0)
         {
             // some markets are only discoverable through the questions search endpoint
-            var hxauTask154829_0 = this.FetchRawMarketsBySearch(queries, rest);
-            var hxauTask154829_1 = this.FetchRawQuestionsBySearch(queries, rest);
-            await Task.WhenAll(hxauTask154829_0, hxauTask154829_1);
-            List<object> responses = new List<object> { hxauTask154829_0.Result, hxauTask154829_1.Result };
+            var hxauTask154893_0 = this.FetchRawMarketsBySearch(queries, rest);
+            var hxauTask154893_1 = this.FetchRawQuestionsBySearch(queries, rest);
+            await Task.WhenAll(hxauTask154893_0, hxauTask154893_1);
+            List<object> responses = new List<object> { hxauTask154893_0.Result, hxauTask154893_1.Result };
             rawMarkets = this.safeList(responses, 0, new List<object>() {});
             rawQuestions = this.safeList(responses, 1, new List<object>() {});
         } else if ((eventId != null))
@@ -3422,10 +3423,10 @@ public partial class myriad : PredictionExchange
             if ((requestedTagsLength == 0))
             {
                 // unscoped mode: fetch bounded open lists from both sources and merge
-                var hxauTask155807_0 = this.FetchRawMarketsList(rest);
-                var hxauTask155807_1 = this.FetchRawQuestionsList(rest);
-                await Task.WhenAll(hxauTask155807_0, hxauTask155807_1);
-                List<object> listResponses = new List<object> { hxauTask155807_0.Result, hxauTask155807_1.Result };
+                var hxauTask155871_0 = this.FetchRawMarketsList(rest);
+                var hxauTask155871_1 = this.FetchRawQuestionsList(rest);
+                await Task.WhenAll(hxauTask155871_0, hxauTask155871_1);
+                List<object> listResponses = new List<object> { hxauTask155871_0.Result, hxauTask155871_1.Result };
                 rawMarkets = this.safeList(listResponses, 0, new List<object>() {});
                 rawQuestions = this.safeList(listResponses, 1, new List<object>() {});
             } else
@@ -3439,10 +3440,10 @@ public partial class myriad : PredictionExchange
                 }
                 // run both searches in parallel; some events are only discoverable from questions,
                 // while market search is still the primary source for market-level data
-                var hxauTask156620_0 = this.FetchRawMarketsBySearch(tagQueries, rest);
-                var hxauTask156620_1 = this.FetchRawQuestionsBySearch(tagQueries, rest);
-                await Task.WhenAll(hxauTask156620_0, hxauTask156620_1);
-                List<object> responses = new List<object> { hxauTask156620_0.Result, hxauTask156620_1.Result };
+                var hxauTask156684_0 = this.FetchRawMarketsBySearch(tagQueries, rest);
+                var hxauTask156684_1 = this.FetchRawQuestionsBySearch(tagQueries, rest);
+                await Task.WhenAll(hxauTask156684_0, hxauTask156684_1);
+                List<object> responses = new List<object> { hxauTask156684_0.Result, hxauTask156684_1.Result };
                 rawMarkets = this.safeList(responses, 0, new List<object>() {});
                 rawQuestions = this.safeList(responses, 1, new List<object>() {});
             }
