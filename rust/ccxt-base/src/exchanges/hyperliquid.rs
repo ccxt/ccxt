@@ -2058,16 +2058,15 @@ impl Hyperliquid {
         let mut userProvidedDexesLength: i64 = 0;
         if (dexesProvided.is_some()) {
             userProvidedDexesLength = dexesProvided.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
-        }
-        if userProvidedDexesLength > 0 {
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_4: bool = true;
-                while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < userProvidedDexesLength } {
+                while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (dexesProvided.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                 std::sync::Arc::make_mut(&mut fetchDexesList).push(self.safe_string(&dexesProvided, Value::Int(i), &[]));
             }
             }
-        }  else {
+        }
+        if (userProvidedDexesLength == 0) {
             let fetchDexesLength: i64 = fetchDexes.len() as i64;
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the

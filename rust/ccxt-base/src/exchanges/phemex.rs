@@ -107,7 +107,7 @@ impl crate::exchange::DerivedExchange for Phemex {
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         let timestamp: Option<i64> = self.safe_integer_product_k(ticker, "timestamp", Value::Float(0.000001), &[]).as_i64();
         let last: Value = self.from_ep(self.safe_string2(ticker, Value::Str("lastEp".into()), Value::Str("closeRp".into()), &[]).as_str(), &[&crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let quoteVolume: Value = self.from_er(self.safe_string2(ticker, Value::Str("turnoverEv".into()), Value::Str("turnoverRv".into()), &[]), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
+        let quoteVolume: Value = self.from_er(self.safe_string2(ticker, Value::Str("turnoverEv".into()), Value::Str("turnoverRv".into()), &[]).as_str(), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
         let mut volume: Option<String> = self.safe_string_k_opt(ticker, "volume", &[]);
         if (volume.is_none()) {
             volume = self.from_ev(self.safe_string2(ticker, Value::Str("volumeEv".into()), Value::Str("volumeRq".into()), &[]).as_str(), &[&crate::Value::from(&marketResolved)]);
@@ -403,10 +403,10 @@ impl crate::exchange::DerivedExchange for Phemex {
                 priceString = self.from_ep(self.safe_string_k(&trade, "execPriceEp", &[]).as_str(), &[&crate::Value::from(&marketResolved)]);
                 amountString = self.from_ev(self.safe_string_k(&trade, "execBaseQtyEv", &[]).as_str(), &[&crate::Value::from(&marketResolved)]);
                 amountString = self.safe_string_k_opt(&trade, "execQty", &[&amountString]);
-                costString = self.from_er(self.safe_string2(&trade, Value::Str("execQuoteQtyEv".into()), Value::Str("execValueEv".into()), &[]), Some(&marketResolved));
-                feeCostString = self.from_er(Value::from(self.omit_zero(self.safe_string_k(&trade, "execFeeEv", &[]))), Some(&marketResolved));
+                costString = self.from_er(self.safe_string2(&trade, Value::Str("execQuoteQtyEv".into()), Value::Str("execValueEv".into()), &[]).as_str(), Some(&marketResolved));
+                feeCostString = self.omit_zero(self.from_er(self.safe_string_k(&trade, "execFeeEv", &[]).as_str(), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null));
                 if (feeCostString.is_some()) {
-                    feeRateString = self.from_er(self.safe_string_k(&trade, "feeRateEr", &[]), Some(&marketResolved));
+                    feeRateString = self.from_er(self.safe_string_k(&trade, "feeRateEr", &[]).as_str(), Some(&marketResolved));
                     if (marketResolved).spot {
                         feeCurrencyCode = self.safe_currency_code(self.safe_string_k(&trade, "feeCurrency", &[]).as_str(), None);
                     }  else {
@@ -711,8 +711,8 @@ impl crate::exchange::DerivedExchange for Phemex {
         let timestamp: Option<i64> = self.safe_integer_product_k(contract, "timestamp", Value::Float(0.000001), &[]).as_i64();
         let markEp: Value = self.from_ep(self.safe_string_k(contract, "markEp", &[]).as_str(), &[&crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null);
         let indexEp: Value = self.from_ep(self.safe_string_k(contract, "indexEp", &[]).as_str(), &[&crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null);
-        let fundingRateEr: Value = self.from_er(self.safe_string_k(contract, "fundingRateEr", &[]), market).map(Value::from).unwrap_or(Value::Null);
-        let nextFundingRateEr: Value = self.from_er(self.safe_string_k(contract, "predFundingRateEr", &[]), market).map(Value::from).unwrap_or(Value::Null);
+        let fundingRateEr: Value = self.from_er(self.safe_string_k(contract, "fundingRateEr", &[]).as_str(), market).map(Value::from).unwrap_or(Value::Null);
+        let nextFundingRateEr: Value = self.from_er(self.safe_string_k(contract, "predFundingRateEr", &[]).as_str(), market).map(Value::from).unwrap_or(Value::Null);
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(contract));
@@ -1424,7 +1424,7 @@ impl crate::exchange_generated::ExchangeBase for Phemex {
                 "fetch_transfers" => crate::types::IntoRaw::into_raw(self.fetch_transfers(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "from_ep" => crate::Value::from(self.from_ep(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
-                "from_er" => crate::Value::from(self.from_er(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "from_er" => crate::Value::from(self.from_er(args.get(0).and_then(crate::Value::as_text).as_deref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "from_ev" => crate::Value::from(self.from_ev(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
@@ -3476,11 +3476,11 @@ impl Phemex {
         return self.from_en(ev, self.safe_integer(self.safe_dict_k(market, "info", &[]), Value::Str("valueScale".into()), &[]));
 }
 
-    pub fn from_er(&self, mut er: Value, market: Option<&crate::types::Market>) -> Option<String> {
-        if (er == Value::Null) || (market.is_none()) {
-            return er.as_str().map(str::to_owned);
+    pub fn from_er(&self, er: Option<&str>, market: Option<&crate::types::Market>) -> Option<String> {
+        if (er.is_none()) || (market.is_none()) {
+            return er.map(str::to_owned);
         }
-        return self.from_en(er.as_str(), self.safe_integer_k(self.safe_dict_k(&market, "info", &[]), "ratioScale", &[]));
+        return self.from_en(er, self.safe_integer_k(self.safe_dict_k(&market, "info", &[]), "ratioScale", &[]));
 }
 
 
@@ -4241,7 +4241,7 @@ impl Phemex {
         let amount: Value = self.from_ev(self.safe_string_k(&order, "baseQtyEv", &[]).as_str(), &[&crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
         let remaining: Option<String> = self.omit_zero(self.from_ev(self.safe_string_k(&order, "leavesBaseQtyEv", &[]).as_str(), &[&crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null));
         let filled: Value = self.from_ev(self.safe_string2(&order, Value::Str("cumBaseQtyEv".into()), Value::Str("cumBaseValueEv".into()), &[]).as_str(), &[&crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let cost: Value = self.from_er(self.safe_string2(&order, Value::Str("cumQuoteValueEv".into()), Value::Str("quoteQtyEv".into()), &[]), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
+        let cost: Value = self.from_er(self.safe_string2(&order, Value::Str("cumQuoteValueEv".into()), Value::Str("quoteQtyEv".into()), &[]).as_str(), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
         let average: Value = self.from_ep(self.safe_string_k(&order, "avgPriceEp", &[]).as_str(), &[&crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
         let status: Option<String> = self.parse_order_status(self.safe_string_k(&order, "ordStatus", &[]).as_str());
         let side: Option<String> = self.safe_string_lower_k_opt(&order, "side", &[]);

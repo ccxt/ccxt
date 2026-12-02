@@ -3201,8 +3201,8 @@ if _try_result.is_err() {
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let defaultFromAccountId: Option<String> = self.safe_string_k_opt(&self.options, "userMainAccountId", &[]);
         let isInternal: bool = (self.in_array(fromAccount.clone(), Value::from(vec![Value::Str("trading".into()), Value::Str("funding".into())]))) && self.in_array(toAccount.clone(), Value::from(vec![Value::Str("trading".into()), Value::Str("funding".into())]));
-        let mut fromSubAccount: Option<String> = fromAccount.as_str().map(str::to_owned);
-        let mut toSubAccount: Option<String> = toAccount.as_str().map(str::to_owned);
+        let mut fromSubAccount: Option<String> = None;
+        let mut toSubAccount: Option<String> = None;
         let mut paramsFundingAccountId: crate::value::Dict = params.clone();
         if isInternal {
             let tradingAccountIdparamsTradingAccountIdVariable = self.handle_option_string_and_params(params, Value::Str("transfer".into()), Value::Str("tradingAccountId".into()), &[]);
@@ -3226,12 +3226,13 @@ if _try_result.is_err() {
             }
             paramsFundingAccountId = paramsFunding;
         }
+        let isFromFundingAccount: bool = (fromSubAccount.as_deref() == Some("funding")) || ((fromSubAccount.is_none()) && (fromAccount.as_str() == Some("funding")));
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("from_account_id".to_string(), self.safe_string_k(&paramsFundingAccountId, "from_account_id", &[Value::from(defaultFromAccountId.as_deref())]));
-                m.insert("from_sub_account_id".to_string(), self.safe_string_k(&paramsFundingAccountId, "from_sub_account_id", &[Value::from(fromSubAccount.as_deref())]));
+                m.insert("from_sub_account_id".to_string(), self.safe_string_k(&paramsFundingAccountId, "from_sub_account_id", &[fromAccount]));
                 m.insert("to_account_id".to_string(), self.safe_string_k(&paramsFundingAccountId, "to_account_id", &[defaultFromAccountId.map(Value::from).unwrap_or(Value::Null)]));
-                m.insert("to_sub_account_id".to_string(), self.safe_string_k(&paramsFundingAccountId, "to_sub_account_id", &[toSubAccount.map(Value::from).unwrap_or(Value::Null)]));
+                m.insert("to_sub_account_id".to_string(), self.safe_string_k(&paramsFundingAccountId, "to_sub_account_id", &[toAccount]));
                 m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("num_tokens".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
                 m.insert("signature".to_string(), Value::Dict(self.default_signature()));
@@ -3239,6 +3240,12 @@ if _try_result.is_err() {
                 m.insert("transfer_metadata".to_string(), Value::Null);
             m
         });
+        if (fromSubAccount.is_some()) && (self.safe_string_k(&paramsFundingAccountId, "from_sub_account_id", &[]) == Value::Null) {
+            request.insert("from_sub_account_id".into(), fromSubAccount.map(Value::from).unwrap_or(Value::Null));
+        }
+        if (toSubAccount.is_some()) && (self.safe_string_k(&paramsFundingAccountId, "to_sub_account_id", &[]) == Value::Null) {
+            request.insert("to_sub_account_id".into(), toSubAccount.map(Value::from).unwrap_or(Value::Null));
+        }
         let mut response: Option<crate::value::Dict> = None;
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let __ws_arg_14 = self.extend(Value::Dict(self.create_signed_request(&mut request, "EIP712_TRANSFER_TYPE", &[&crate::Value::from(Some(&currency))])), &[&paramsFundingAccountId]);
@@ -3246,7 +3253,6 @@ if _try_result.is_err() {
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             let msg: Option<String> = self.exception_message(error.clone(), &[]).as_str().map(str::to_owned);
-            let isFromFundingAccount: bool = fromSubAccount.as_deref() == Some("funding");
             if isFromFundingAccount && (msg.as_deref().unwrap_or_default().contains("You are not authorized")) {
                 panic!("{}", crate::exchange_errors::permission_denied(format!("{}{}", Value::Str(format!("{}{}", self.id, " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ").into()), msg.as_deref().unwrap_or("null"))));
             }

@@ -8839,8 +8839,10 @@ impl Bybit {
             let order: crate::value::Dict = orders.get(i as usize).cloned().unwrap_or_default();
             let symbol: Option<String> = self.safe_string_k_opt(&order, "symbol", &[]);
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            let mut currentCategory: Option<String> = None;
-            { let __destr_tmp = self.get_bybit_type("cancelOrders", Some(&market), &[&query]); currentCategory = __destr_tmp.0.as_str().map(str::to_owned); query = Value::Dict(__destr_tmp.1); }
+            let currentCategorycurrentQueryVariable = self.get_bybit_type("cancelOrders", Some(&market), &[&query]);
+            let currentCategory: Option<String> = currentCategorycurrentQueryVariable.0.as_str().map(str::to_owned);
+            let currentQuery: crate::value::Dict = currentCategorycurrentQueryVariable.1;
+            query = Value::Dict(currentQuery);
             if (currentCategory.as_deref() == Some("inverse")) {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " cancelOrdersForSymbols does not allow inverse orders")));
             }

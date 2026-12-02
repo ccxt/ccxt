@@ -6867,7 +6867,9 @@ if _try_result.is_err() {
             let __ws_arg_20 = self.extend(&request, &[&requestParams]);
             response = self.public_delivery_get_settle_tickers(&[&__ws_arg_20]).await;
         }  else if (type_var.as_deref() == Some("option")) {
-            self.check_required_argument(Value::Str("fetchTickers".into()), &symbolsNormalized.clone().map_or(Value::Null, Value::Arr), Value::Str("symbols".into()), &[]);
+            if (symbolsNormalized.is_none()) {
+                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchTickers() requires a symbols argument")));
+            }
             let marketId: Option<String> = self.safe_string_k_opt(&market, "id", &[]);
             let optionParts: crate::value::List = crate::value::List::new(if let Some(__s) = marketId.as_deref() { __s.split("-").map(Value::from).collect() } else { Vec::new() });
             std::sync::Arc::make_mut(&mut request).insert("underlying".into(), self.safe_string(&optionParts, Value::Int(0), &[]));

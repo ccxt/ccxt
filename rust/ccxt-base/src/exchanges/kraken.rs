@@ -3185,7 +3185,10 @@ impl Kraken {
     pub fn find_market_by_altname_or_id(&self, id: Option<&str>) -> Value {
         let marketsByAltname: crate::value::Dict = self.safe_dict_k_t(&self.options, "marketsByAltname");
         if (id.is_some()) && (matches!(id, Some(__k) if marketsByAltname.contains_key(__k))) {
-            return self.safe_dict(&marketsByAltname, Value::from(id), &[]);
+            let mut found: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = marketsByAltname.get(id.unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
+            if (found.is_some()) {
+                return found.map_or(Value::Null, Value::Dict);
+            }
         }
         return crate::types::IntoRaw::into_raw(self.safe_market(id, None, &[]));
 
@@ -3211,9 +3214,13 @@ impl Kraken {
         if (id == Value::Null) {
             return Value::Null;
         }
-        let mut market: Value = self.safe_dict(self.options.get("delistedMarketsById").cloned().unwrap_or(Value::Null), id.clone(), &[]);
-        if (market != Value::Null) {
-            return market;
+        let mut delistedMarketsByIdDict: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "delistedMarketsById", &[Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+})]).as_map().cloned().unwrap_or_default();
+        let mut cachedMarket: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = delistedMarketsByIdDict.get(id.as_str().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
+        if (cachedMarket.is_some()) {
+            return cachedMarket.map_or(Value::Null, Value::Dict);
         }
         let baseIdStart: i64 = 0;
         let mut baseIdEnd: i64 = 3;
@@ -3241,7 +3248,7 @@ impl Kraken {
             return Value::Null;
         }
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
-        market = Value::Map({
+        let delistedMarket: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from(symbol));
                 m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -3250,13 +3257,9 @@ impl Kraken {
                 m.insert("quoteId".to_string(), quoteId);
             m
         });
-        let mut delistedMarketsByIdDict: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "delistedMarketsById", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]).as_map().cloned().unwrap_or_default();
-        delistedMarketsByIdDict.insert(crate::runtime::stringify_param(&id), market.clone());
+        delistedMarketsByIdDict.insert(crate::runtime::stringify_param(&id), Value::Map(delistedMarket.clone()));
         { let __d = unsafe { crate::runtime::coerce_value_to_mut(&self.options) }; std::sync::Arc::make_mut(__d).insert("delistedMarketsById".into(), Value::Map(delistedMarketsByIdDict)); }
-        return market;
+        return Value::Map(delistedMarket);
 
     Value::Null
 }

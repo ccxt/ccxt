@@ -758,7 +758,7 @@ impl crate::exchange_generated::ExchangeBase for Lighter {
                 "fetch_funding_rates" => crate::types::IntoRaw::into_raw(self.fetch_funding_rates(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_markets" => crate::types::IntoRaw::into_raw(self.fetch_markets(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_my_trades" => crate::types::IntoRaw::into_raw(self.fetch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_nonce" => self.fetch_nonce(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "fetch_nonce" => self.fetch_nonce(args.get(0).and_then(crate::Value::as_i64), args.get(1).and_then(crate::Value::as_i64), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "fetch_ohlcv" => crate::types::IntoRaw::into_raw(self.fetch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
                 "fetch_open_orders" => crate::types::IntoRaw::into_raw(self.fetch_open_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
@@ -1497,21 +1497,21 @@ impl Lighter {
     let m = indexmap::IndexMap::new();
     m
 })]), Value::from(apiKeyIndex));
-        let mut signer: Value = self.safe_value_k(&cachedAuths, "signer", &[]);
-        if (signer != Value::Null) {
-            return signer;
+        let cachedSigner: Value = self.safe_value_k(&cachedAuths, "signer", &[]);
+        if (cachedSigner != Value::Null) {
+            return cachedSigner;
         }
         let libraryPath: Option<String> = (self.handle_option_string_and_params(params, Value::Str("loadAccount".into()), Value::Str("libraryPath".into()), &[])).0.as_str().map(str::to_owned);
         let lighterPrivateKeyIsSet: bool = (privateKey.is_some()) && (privateKey != Some(""));
         if lighterPrivateKeyIsSet && (libraryPath.is_some()) && (true) && (true) {
             // load lighter library, and create lighter client
-            signer = self.load_lighter_library(Value::from(libraryPath.as_deref()), chainId.clone(), Value::from(privateKey), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(true)]).await;
+            let loadedSigner: Value = self.load_lighter_library(Value::from(libraryPath.as_deref()), chainId.clone(), Value::from(privateKey), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(true)]).await;
             self.set_auth_entry(accountIndex, apiKeyIndex, Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("signer".to_string(), signer.clone());
+                    m.insert("signer".to_string(), loadedSigner.clone());
                 m
             }));
-            return signer;
+            return loadedSigner;
         }
         let privateKeyIsSet: bool = (self.privateKey != Value::Null) && (self.privateKey.as_str() != Some(""));
         if privateKeyIsSet && (true) && (true) {
@@ -1519,17 +1519,17 @@ impl Lighter {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")));
             }
             // load lighter library without creating lighter client
-            signer = self.load_lighter_library(libraryPath.map(Value::from).unwrap_or(Value::Null), chainId, Value::Str("".into()), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(false)]).await;
+            let unloadedSigner: Value = self.load_lighter_library(libraryPath.map(Value::from).unwrap_or(Value::Null), chainId, Value::Str("".into()), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(false)]).await;
             self.set_auth_entry(accountIndex, apiKeyIndex, Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("signer".to_string(), signer.clone());
+                    m.insert("signer".to_string(), unloadedSigner);
                 m
             }));
             let res: Value = Box::pin(self.change_api_key(&[])).await;
             Box::pin(self.handle_builder_fee_approval(Value::from(self.parse_to_int(Value::from(accountIndex))), Value::from(self.parse_to_int(Value::from(apiKeyIndex))))).await;
             return res;
         }
-        return signer;
+        return Value::Null;
 
     Value::Null
 }
@@ -1732,7 +1732,7 @@ impl Lighter {
         let accountIndexparamsAccountIndexVariable = self.handle_account_index(&paramsApiKeyIndex, "createSubAccount", "accountIndex", "account_index", &[]).await;
         let accountIndex: Option<i64> = accountIndexparamsAccountIndexVariable.0;
         let paramsAccountIndex: crate::value::Dict = accountIndexparamsAccountIndexVariable.1;
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsAccountIndex)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("nonce".to_string(), Value::from(nonce));
@@ -1945,12 +1945,14 @@ if _try_result.is_err() {
         let strAccountIndex: Option<String> = self.number_to_string(&accountIndex);
         let strApiKeyIndex: Option<String> = self.number_to_string(&apiKeyIndex);
         let signer: Value = Box::pin(self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&params])).await;
+        let accountIndexInt: Option<i64> = self.parse_to_int(&accountIndex);
+        let apiKeyIndexInt: Option<i64> = self.parse_to_int(&apiKeyIndex);
         let __ws_arg_5 = self.extend(&params, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("skipNonce".to_string(), Value::Bool(false));
     m
 })]);
-        let nonce: Option<i64> = self.fetch_nonce(accountIndex.clone(), apiKeyIndex.clone(), &[&__ws_arg_5]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndexInt, apiKeyIndexInt, &[&__ws_arg_5]).await.as_i64();
         let expiry: i64 = ((self.milliseconds()) + ((365 * 864000)));
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2010,7 +2012,7 @@ if _try_result.is_err() {
         m.insert("skipNonce".to_string(), Value::Bool(false));
     m
 })]);
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&__ws_arg_7]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&__ws_arg_7]).await.as_i64();
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("pubkey".to_string(), Value::from(self.encode(publicKey.map(Value::from).unwrap_or(Value::Null))));
@@ -2249,12 +2251,12 @@ if _try_result.is_err() {
     Value::Null
 }
 
-    pub async fn fetch_nonce(&mut self, mut accountIndex: Value, mut apiKeyIndex: Value, optional_args: &[&Value]) -> Value {
+    pub async fn fetch_nonce(&mut self, accountIndex: Option<i64>, apiKeyIndex: Option<i64>, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        if (accountIndex == Value::Null) || (apiKeyIndex == Value::Null) {
+        if (accountIndex.is_none()) || (apiKeyIndex.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchNonce() requires accountIndex and apiKeyIndex.")));
         }
         if (matches!(&params, Value::Dict(__d) if __d.contains_key("nonce"))) {
@@ -2271,8 +2273,8 @@ if _try_result.is_err() {
         }
         let response: crate::value::Dict = self.public_get_next_nonce(&[&Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("account_index".to_string(), accountIndex);
-                m.insert("api_key_index".to_string(), apiKeyIndex);
+                m.insert("account_index".to_string(), Value::from(accountIndex));
+                m.insert("api_key_index".to_string(), Value::from(apiKeyIndex));
             m
         })]).await.unwrap_or_default();
         return Value::from(self.parse_to_int(self.safe_integer_k(&response, "nonce", &[])));
@@ -2320,7 +2322,7 @@ if _try_result.is_err() {
         }), &[orderRequests.get(0).cloned().unwrap_or(Value::Null)]);
         // the nonce could be updated
         if (self.safe_integer_k(&order, "nonce", &[]) == Value::Null) {
-            std::sync::Arc::make_mut(&mut order).insert("nonce".into(), self.fetch_nonce(accountIndex.clone(), apiKeyIndex.clone(), &[]).await);
+            std::sync::Arc::make_mut(&mut order).insert("nonce".into(), self.fetch_nonce(accountIndex.as_i64(), apiKeyIndex.as_i64(), &[]).await);
         }
         let mut txType: Option<String> = None;
         let mut txInfo: Value = Value::Null;
@@ -2482,7 +2484,7 @@ if _try_result.is_err() {
         }  else {
             amountStr = self.amount_to_precision(symbol.as_str(), amount);
         }
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsOmitted)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsOmitted)]).await.as_i64();
         let mut signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("market_index".to_string(), Value::from(self.parse_to_int(Value::from((market).id.as_deref()))));
@@ -3869,7 +3871,7 @@ if _try_result.is_err() {
         let toRouteType: i64 = (if (toAccount.as_str() == Some("perp")) { 0 } else { 1 });
         let memo: String = self.safe_string_k(&paramsToAccountIndex, "memo", &[Value::Str("0x000000000000000000000000000000".into())]).as_str().unwrap_or("0x000000000000000000000000000000").to_string();
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsToAccountIndex, &["memo"], &[]);
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsOmitted)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsOmitted)]).await.as_i64();
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("to_account_index".to_string(), toAccountIndex);
@@ -4217,7 +4219,7 @@ if _try_result.is_err() {
         let amountScaled: Option<i64> = self.parse_to_int(crate::precise::Precise::stringMul(&self.pow("10", Value::from(amountDecimals)).map(Value::from).unwrap_or(Value::Null), &Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[]))));
         let routeType: i64 = self.safe_integer_k(&paramsAccountIndex, "routeType", &[Value::Int(0)]).as_i64().unwrap_or(0); // 0: perp, 1: spot
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsAccountIndex, Value::Str("routeType".into()), &[]);
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsOmitted)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsOmitted)]).await.as_i64();
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("asset_index".to_string(), Value::from(self.parse_to_int(crate::value::KeyRead::key_read(&&currency, "id"))));
@@ -4516,7 +4518,7 @@ if _try_result.is_err() {
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&Value::from(&paramsAccountIndex)]).await;
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsAccountIndex)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
         let leverageNum: Option<f64> = self.parse_number(leverage, &[]).as_f64();
         if (leverageNum.is_none()) || ((leverageNum.is_some() && leverageNum <= Some(0.0))) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " modifyLeverageAndMarginMode() requires leverage > 0")));
@@ -4567,7 +4569,7 @@ if _try_result.is_err() {
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&Value::from(&paramsOmitted)]).await;
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsOmitted)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsOmitted)]).await.as_i64();
         let mut signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("market_index".to_string(), Value::from(self.parse_to_int(Value::from((market).id.as_deref()))));
@@ -4645,7 +4647,7 @@ if _try_result.is_err() {
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&Value::from(&paramsAccountIndex)]).await;
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsAccountIndex)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
         let mut signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("time_in_force".to_string(), Value::Int(0));
@@ -4739,7 +4741,7 @@ if _try_result.is_err() {
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&Value::from(&paramsAccountIndex)]).await;
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsAccountIndex)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
         let mut timeInForce: i64 = 2; // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
         let mut cancelTime: Value = Value::Int(0);
         if isScheduled {
@@ -4875,7 +4877,7 @@ if _try_result.is_err() {
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         let signer: Value = self.load_account(self.safe_integer_k(&self.options, "chainId", &[]), self.get_lighter_private_key(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default()).as_str(), strApiKeyIndex.as_deref().unwrap_or_default(), strAccountIndex.as_deref().unwrap_or_default(), &[&Value::from(&paramsAccountIndex)]).await;
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let nonce: Option<i64> = self.fetch_nonce(Value::from(accountIndex), Value::from(apiKeyIndex), &[&Value::from(&paramsAccountIndex)]).await.as_i64();
+        let nonce: Option<i64> = self.fetch_nonce(accountIndex, apiKeyIndex, &[&Value::from(&paramsAccountIndex)]).await.as_i64();
         let usdcCode: String = "USDC".to_string();
         let signRaw: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

@@ -5489,7 +5489,11 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
         let method: Option<String> = self.safe_string_k_opt(&params, "method", &[&defaultMethod]);
         let query: crate::value::Dict = self.omit_t(params, Value::Str("method".into()), &[]);
         if (method.as_deref() == Some("privatePostPaTransactions")) {
-            return self.fetch_my_trades_from_transactions(market.as_ref(), since, limit, &[Value::from(&query)]).await;
+            if (symbol == Value::Null) {
+                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions")));
+            }
+            let txMarket: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+            return self.fetch_my_trades_from_transactions(Some(&txMarket), since, limit, &[Value::from(&query)]).await;
         }
         let mut days: Option<i64> = self.safe_integer_k(&options, "days", &[Value::Int(7)]).as_i64();
         if (since.is_some()) {

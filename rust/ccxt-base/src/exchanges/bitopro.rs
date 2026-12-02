@@ -1562,25 +1562,30 @@ impl Bitopro {
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
         let firstCandle: crate::value::List = self.safe_list_t(&candles, Value::Int(0));
         let mut copyFrom: Value = Value::from(&firstCandle);
-        let mut timestamp: Value = Value::Null;
+        let mut timestamp: Option<i64> = Some(0);
         if (since.is_none()) {
-            timestamp = self.safe_integer(&firstCandle, Value::Int(0), &[]);
+            let firstTimestamp: Option<i64> = self.safe_integer(&firstCandle, Value::Int(0), &[]).as_i64();
+            if (firstTimestamp.is_none()) {
+                return candles;
+            }
+            timestamp = self.parse_to_int(Value::from(firstTimestamp));
         }  else {
-            timestamp = Value::from(since);
+            timestamp = self.parse_to_int(Value::from(since));
         }
         let mut i: i64 = 0;
         let candleLength: i64 = candles.len() as i64;
         let mut resultLength: i64 = 0;
         while ((resultLength as f64) < Some(limit).unwrap_or_default()) && (i < candleLength) {
-            if (self.safe_integer(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_f64() == timestamp.as_f64()) {
+            let candleTimestamp: Option<i64> = self.safe_integer(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]), Value::Int(0), &[]).as_i64();
+            if (candleTimestamp == timestamp) {
                 std::sync::Arc::make_mut(&mut result).push(self.safe_list(&candles, Value::from(i), &[Value::from(vec![])]));
                 i = (i + 1);
             }  else {
                 // set open, high, low to close
                 let closeValue: Value = self.safe_value(&copyFrom, Value::Int(4), &[]);
-                std::sync::Arc::make_mut(&mut result).push(Value::from(vec![timestamp.clone(), closeValue.clone(), closeValue.clone(), closeValue.clone(), closeValue.clone(), self.parse_number(Value::Str("0".into()), &[])]));
+                std::sync::Arc::make_mut(&mut result).push(Value::from(vec![Value::from(timestamp), closeValue.clone(), closeValue.clone(), closeValue.clone(), closeValue.clone(), self.parse_number(Value::Str("0".into()), &[])]));
             }
-            timestamp = self.sum(&[std::mem::take(&mut timestamp), distanceInMs.clone()]);
+            timestamp = self.parse_to_int(self.sum(&[Value::from(timestamp), distanceInMs.clone()]));
             resultLength = result.len() as i64;
             copyFrom = self.safe_list(&result, Value::Int((resultLength - 1)), &[]);
         }
