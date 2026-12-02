@@ -7425,7 +7425,8 @@ function goLocalAllWritesMatch (maskedFunc: string, decl: any, name: string, typ
     return writes.every ((init: string) => producer.test (init));
 }
 function goInOpTypedProducerReceiver (maskedFunc: string, decl: any, name: string): boolean {
-    return goLocalAllWritesMatch (maskedFunc, decl, name, 'map[string]any', /^(?:this\.SafeDictMap\(|r\d+\.Value$|nil$)/);
+    if (goLocalAllWritesMatch (maskedFunc, decl, name, 'map[string]any', /^(?:this\.SafeDictMap\(|r\d+\.Value$|nil$)/)) { return true; }
+    return goCommaOkMapProducerReceiver (maskedFunc, decl, name);
 }
 
 // `InOp(m, k)` in an `if` condition or a `var x bool =` initialiser -> native lookup on a proven read
@@ -7535,6 +7536,7 @@ function goMapWriteLocalNeverNil (maskedFunc: string, decl: any, name: string, d
     const init = decl.line.replace (/^\s*var\s+\w+\s+\S+\s*=\s*/, '').trim ();
     let admitted = producer.test (init);
     if (!admitted && (declOf !== undefined) && (depth < 4)) { admitted = goTupleSlotNeverNil (maskedFunc, init, declOf, depth); }
+    if (!admitted && goCommaOkNonNilDecl (maskedFunc, decl, name)) { return true; }
     if (!admitted) { return false; }
     const n = goAccessEscape (name);
     const own = goPairRebindsBlanked (maskedFunc, name);
@@ -7806,8 +7808,10 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         return;
     }
     // a SafeDictMap local rebound only to typed map reads: the guard tests the map the store sees
-    const typedRebinds = (typeAt (name, k) === 'map[string]any') && /^\s*var \w+ map\[string\]any = this\.SafeDictMap\(/.test (declOf (name)?.line ?? '')
-        && !goMapLocalRebound (maskedFunc, goAccessEscape (name));
+    const typedRebinds = (typeAt (name, k) === 'map[string]any')
+        && (/^\s*var \w+ map\[string\]any = this\.SafeDictMap\(/.test (declOf (name)?.line ?? '')
+            || /^\s*var \w+(?: map\[string\]any|, _ = [^\n]*\.\(map\[string\]any\))$/.test (declOf (name)?.line ?? ''))
+        && !goMapLocalRebound (goBlankCommaOkMapWrites (maskedFunc, goAccessEscape (name)), goAccessEscape (name));
     // the guards test the map and the key the store itself sees: a pointer-value store may guard a rebound map local too
     const pointerStore = (valueOut !== undefined) && valueOut.startsWith ('*');
     const guardKey = (keyOut === undefined) && nilKeyGuardable && (valueOut !== undefined) && (valueOut.indexOf ('\n') < 0);
@@ -9817,6 +9821,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goLateNativeInOp (content) : content;  // receivers typed by the three passes above
     content = path.endsWith ('.go') ? goLateNativeMapWrite (content) : content;  // `x := rN.Raw` values exist only from here
     content = path.endsWith ('.go') ? goLateTypedMapRowReads (content) : content;  // SafeMapTyped on a map local the passes above typed
+    content = path.endsWith ('.go') ? goLateNativeSafeDictMapReads (path, content) : content;  // SafeDictMap on containers typed by the passes above
     content = path.endsWith ('.go') ? goNativeKeysAndRemove (content) : content;  // ObjectKeys of the late-typed map locals
     content = path.endsWith ('.go') ? goTypedLenNative (content) : content;  // list locals typed only by the late passes
     content = (path.endsWith ('.go') && !/[\\/]pro[\\/]/.test (path)) ? goReverseLoopListReads (nativeLoopBoundedSliceReads (content)) : content;  // list receives typed only by the late passes
@@ -19290,4 +19295,475 @@ function goChan3WatchMultipleMapReads (content: string): string {
         }
     }
     return goChan3Splice (content, edits);
+}
+
+// ---- H105-G03: comma-ok non-nil proof + late SafeDictMap native lowering ----
+function goBlankCommaOkMapWrites (maskedFunc: string, n: string): string {
+    return maskedFunc.replace (new RegExp ('^([ \\t]*)' + n + ', _ = [^\\n]*\\.\\(map\\[string\\]any\\)$', 'gm'), (m: string) => ' '.repeat (m.length));
+}
+
+// A zero-init `var x map[string]any` immediately filled by comma-ok lookup + `if x == nil { x = <non-nil> }` is non-nil.
+function goCommaOkNonNilDecl (maskedFunc: string, decl: any, name: string): boolean {
+    if ((decl === undefined) || (decl.index === undefined) || (decl.type !== 'map[string]any')) { return false; }
+    const n = goAccessEscape (name);
+    if (!new RegExp ('^\\s*var ' + n + ' map\\[string\\]any$').test (decl.line)) { return false; }
+    const lineStart = maskedFunc.lastIndexOf ('\n', decl.index) + 1;
+    const ind = maskedFunc.slice (lineStart, decl.index);
+    if (!/^\t*$/.test (ind)) { return false; }
+    const indEsc = ind.replace (/\t/g, '\\t');
+    const afterStart = decl.index + decl.line.length + 1;
+    const tailLines = maskedFunc.slice (afterStart).split ('\n');
+    let idx = 0;
+    // match the lookup lines immediately following `var x map[string]any`
+    const bareRead = new RegExp ('^' + indEsc + n + '(?:, _ = [^\\n]*\\.\\(map\\[string\\]any\\)| = [\\w.]+\\[[^\\n]+\\])$');
+    const ifOpen = new RegExp ('^' + indEsc + 'if [^\\n]+ \\{$');
+    if ((idx < tailLines.length) && bareRead.test (tailLines[idx])) {
+        idx++;
+    } else if ((idx < tailLines.length) && ifOpen.test (tailLines[idx])) {
+        let depth = 0;
+        let sawRead = false;
+        while (idx < tailLines.length) {
+            const ln = tailLines[idx];
+            for (const c of ln) { depth += (c === '{') ? 1 : ((c === '}') ? -1 : 0); }
+            if (new RegExp ('^' + indEsc + '\\t+' + n + '(?:, _ = [^\\n]*\\.\\(map\\[string\\]any\\)| = [^\\n]+)$').test (ln)) { sawRead = true; }
+            idx++;
+            if (depth === 0) { break; }
+        }
+        if (!sawRead || (depth !== 0)) { return false; }
+    } else {
+        return false;
+    }
+    // immediately followed by `if x == nil { x = <non-nil> }`
+    if ((idx + 2 >= tailLines.length) || (tailLines[idx] !== ind + 'if ' + name + ' == nil {')) { return false; }
+    const fillLine = tailLines[idx + 1];
+    const fillMatch = new RegExp ('^' + indEsc + '\\t' + n + ' = ([^\\n]+)$').exec (fillLine);
+    if ((fillMatch === null) || !GO_MAPWRITE_NON_NIL_INIT.test (fillMatch[1].trim ()) || (tailLines[idx + 2] !== ind + '}')) { return false; }
+    const initEndLine = idx + 3;
+    const initLen = tailLines.slice (0, initEndLine).join ('\n').length;
+    const rest = maskedFunc.slice (0, decl.index) + ' '.repeat (decl.line.length + 1 + initLen) + maskedFunc.slice (afterStart + initLen);
+    const own = goBlankCommaOkMapWrites (goPairRebindsBlanked (rest, name), n);
+    if (goMapLocalRebound (own, n)) { return false; }
+    for (const w of own.matchAll (new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*=(?!=)\\s*([^\\n]*)', 'gm'))) {
+        const rhs = w[1].trim ();
+        if (!GO_MAPWRITE_NON_NIL_INIT.test (rhs) && !rhs.startsWith ('this.OmitDict(' + name + ', ') && !goSelfMapRebind (rhs, name)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function goCommaOkMapProducerReceiver (maskedFunc: string, decl: any, name: string): boolean {
+    if ((decl === undefined) || (decl.index === undefined) || (decl.type !== 'map[string]any')) { return false; }
+    const n = goAccessEscape (name);
+    const declOk = new RegExp ('^\\s*var ' + n + '(?: map\\[string\\]any|, _ = [^\\n]*\\.\\(map\\[string\\]any\\))$').test (decl.line);
+    if (!declOk) { return false; }
+    const cleaned = goBlankCommaOkMapWrites (maskedFunc, n);
+    if (goMapLocalRebound (cleaned, n)) { return false; }
+    for (const w of cleaned.matchAll (new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*=(?!=)\\s*([^\\n]*)', 'gm'))) {
+        const rhs = w[1].trim ();
+        if (!GO_MAPWRITE_NON_NIL_INIT.test (rhs) && !/^(?:this\.SafeDictMap\(|r\d+\.Value$|nil$)/.test (rhs)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function h105g03GoIsThisMap (rawC: string): boolean {
+    return /^this\.(?:Options|Balance|Fees|Markets|Markets_by_id|Currencies|Currencies_by_id|Features|Urls)$/.test (rawC);
+}
+
+function h105g03GoDeclType (maskedFunc: string, header: string, lines: string[], ident: string): string | undefined {
+    if (!/^\w+$/.test (ident)) { return undefined; }
+    const d = goAccessSingleDeclaration (maskedFunc, header, ident) ?? goAccessPairSlot0Declaration (maskedFunc, header, ident, lines);
+    if (d?.type !== undefined) { return d.type; }
+    if (new RegExp ('\\bfor\\s+' + goAccessEscape (ident) + '\\s*:=\\s*0\\s*;').test (maskedFunc)) { return 'int'; }
+    return undefined;
+}
+
+function h105g03GoFreshName (maskedFunc: string, base: string): string {
+    if (!new RegExp ('\\b' + base + '\\b').test (maskedFunc)) { return base; }
+    for (let i = 1; i < 16; i++) {
+        if (!new RegExp ('\\b' + base + String (i) + '\\b').test (maskedFunc)) { return base + String (i); }
+    }
+    return base + 'Val';
+}
+
+function h105g03GoEnclosingIsArr (lines: string[], masked: string[], k: number, ident: string): { ifLine: number, indent: string, arrName: string } | undefined {
+    if (!/^\w+$/.test (ident)) { return undefined; }
+    const n = goAccessEscape (ident);
+    let depth = 0;
+    for (let j = k - 1; j >= 1; j--) {
+        const m = masked[j];
+        for (let c = m.length - 1; c >= 0; c--) {
+            depth += (m[c] === '}') ? 1 : ((m[c] === '{') ? -1 : 0);
+            if (depth < 0) {
+                depth = 0;
+                const head = /^(\t*(?:\} else )?if )(?:_,|(\w+),) (isArr\d?) := (\w+)\.\(\[\]any\); \3 \{$/.exec (lines[j]);
+                if ((head !== null) && (head[4] === ident)) {
+                    return { 'ifLine': j, 'indent': head[1], 'arrName': head[2] ?? (ident + 'List') };
+                }
+            }
+        }
+    }
+    return undefined;
+}
+
+function h105g03GoRawEndpointMapValue (lines: string[], masked: string[], header: string, k: number, ident: string): string | undefined {
+    const recvM = /^func \(this \*(\w+)\) /.exec (header);
+    if ((recvM === null) || !/^\w+$/.test (ident)) { return undefined; }
+    const recvType = recvM[1];
+    const n = goAccessEscape (ident);
+    const assignRx = new RegExp ('^\\t+' + n + ' :?= (r\\d*)\\.Raw$');
+    const otherWriteRx = new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?::=|=(?!=))');
+    for (let j = k - 1; j >= 1; j--) {
+        const am = assignRx.exec (masked[j]);
+        if (am !== null) {
+            const rVar = am[1];
+            const recvCallRx = new RegExp ('^\\t+' + goAccessEscape (rVar) + ' := <-this\\.(\\w+)\\(');
+            for (let m = j - 1; m >= Math.max (1, j - 8); m--) {
+                const rm = recvCallRx.exec (masked[m]);
+                if (rm !== null) {
+                    if (GO_CHAN3_RECV_STUBS.get (recvType + '.' + rm[1]) === 'E:map[string]any') {
+                        return rVar + '.Value';
+                    }
+                    return undefined;
+                }
+            }
+            return undefined;
+        }
+        if (otherWriteRx.test (masked[j])) { return undefined; }
+    }
+    return undefined;
+}
+
+function h105g03GoLowerCall (
+    args: string[], targetName: string, isDecl: boolean, ind: string, maskedFunc: string, header: string,
+    lines: string[], masked: string[], k: number, pkgs: Set<string>, canUseStrconv: boolean, depth: number, alreadyNil: boolean, fileSliceMethods: Set<string>
+): { lines: string[], bindIsArr?: { ifLine: number, arrName: string } } | undefined {
+    if ((args.length !== 2) && (args.length !== 3)) { return undefined; }
+    const [ rawC, rawK, rawD ] = args;
+    if (isDecl && ((rawC === targetName) || (rawK === targetName) || (rawD === targetName))) { return undefined; }
+    const ind1 = ind + '\t';
+    // TupleSlice(this.HandleOptionAndParams(...)) at index 1: the pair already returns (any, map[string]any)
+    if (isDecl && (rawK === '1') && ((rawD === undefined) || (rawD === 'map[string]any{}'))
+        && /^TupleSlice\(this\.HandleOptionAndParams\(/.test (rawC) && (goMapWriteGroupEnd (rawC, 'TupleSlice'.length) === rawC.length)) {
+        const inner = rawC.slice ('TupleSlice('.length, -1);
+        const out = [ ind + 'var ' + targetName + ' map[string]any', ind + '_, ' + targetName + ' = ' + inner ];
+        if (rawD === 'map[string]any{}') { out.push (ind + 'if ' + targetName + ' == nil {', ind1 + targetName + ' = map[string]any{}', ind + '}'); }
+        return { 'lines': out };
+    }
+    // 1-entry map literal `map[string]any{"k": v,}` read at "k": unwrap directly
+    const litBox = /^map\[string\]any\{\s*("[^"\\\n]*")\s*:\s*(\w+),?\s*\}$/.exec (rawC);
+    if (isDecl && (litBox !== null) && (litBox[1] === rawK) && ((rawD === undefined) || (rawD === 'map[string]any{}'))) {
+        const vt = h105g03GoDeclType (maskedFunc, header, lines, litBox[2]);
+        const out: string[] = [];
+        if (vt === 'map[string]any') {
+            out.push (ind + 'var ' + targetName + ' map[string]any = ' + litBox[2]);
+        } else {
+            out.push (ind + 'var ' + targetName + ', _ = ' + litBox[2] + '.(map[string]any)');
+        }
+        if (rawD === 'map[string]any{}') { out.push (ind + 'if ' + targetName + ' == nil {', ind1 + targetName + ' = map[string]any{}', ind + '}'); }
+        return { 'lines': out };
+    }
+    // `this.<Method>(...)` declared to return `[]any` in this file, read at a non-negative integer literal
+    const sliceCallM = /^this\.(\w+)\(/.exec (rawC);
+    if (isDecl && (sliceCallM !== null) && fileSliceMethods.has (sliceCallM[1]) && /^\d+$/.test (rawK)
+        && (goMapWriteGroupEnd (rawC, sliceCallM[0].length - 1) === rawC.length)
+        && ((rawD === undefined) || (rawD === 'map[string]any{}'))) {
+        const tmp = h105g03GoFreshName (maskedFunc, 'sliceRes');
+        const callIndented = rawC.split ('\n').join ('\n');
+        const out = [
+            ind + 'var ' + targetName + ' map[string]any',
+            ind + 'if ' + tmp + ' := ' + callIndented + '; ' + rawK + ' < len(' + tmp + ') {',
+            ind1 + targetName + ', _ = ' + tmp + '[' + rawK + '].(map[string]any)',
+            ind + '}',
+        ];
+        if (rawD === 'map[string]any{}') { out.push (ind + 'if ' + targetName + ' == nil {', ind1 + targetName + ' = map[string]any{}', ind + '}'); }
+        return { 'lines': out };
+    }
+    let containerKind: 'map' | 'mapOfMap' | 'slice' | undefined;
+    let containerText = rawC;
+    let bindIsArr: { ifLine: number, arrName: string } | undefined;
+    if (h105g03GoIsThisMap (rawC)) {
+        containerKind = 'map';
+    } else if (/^\w+\.\(\*(?:ccxt\.)?ArrayCache\)\.Hashmap$/.test (rawC)) {
+        containerKind = 'mapOfMap';
+    } else if (/^\w+$/.test (rawC)) {
+        const ct = h105g03GoDeclType (maskedFunc, header, lines, rawC);
+        if (ct === 'map[string]any') { containerKind = 'map'; }
+        else if (ct === '[]any') { containerKind = 'slice'; }
+        else {
+            const rawVal = h105g03GoRawEndpointMapValue (lines, masked, header, k, rawC);
+            if (rawVal !== undefined) {
+                containerKind = 'map';
+                containerText = rawVal;
+            } else {
+                const arr = h105g03GoEnclosingIsArr (lines, masked, k, rawC);
+                if (arr !== undefined) {
+                    const alreadyBound = lines[arr.ifLine].includes (arr.arrName + ', ');
+                    if (alreadyBound || !new RegExp ('\\b' + goAccessEscape (arr.arrName) + '\\b').test (maskedFunc)) {
+                        let d = 0;
+                        let written = false;
+                        for (let j = arr.ifLine; j < lines.length; j++) {
+                            for (const ch of masked[j]) { d += (ch === '{') ? 1 : ((ch === '}') ? -1 : 0); }
+                            if ((j > arr.ifLine) && new RegExp ('(?:^|[^\\w.&*])' + goAccessEscape (rawC) + '\\s*=(?!=)').test (masked[j])) { written = true; break; }
+                            if (d === 0) { break; }
+                        }
+                        if (!written) {
+                            containerKind = 'slice';
+                            containerText = arr.arrName;
+                            if (!alreadyBound) { bindIsArr = { 'ifLine': arr.ifLine, 'arrName': arr.arrName }; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (containerKind === undefined) { return undefined; }
+
+    // resolve key
+    let keyMode: 'str' | 'ptr_str' | 'ptr_int64_str' | 'assert_str' | 'lit_idx' | 'int_idx' | 'int64_idx' | 'ptr_int64_idx' | undefined;
+    let keyExpr = rawK;
+    let keyTemp = '';
+    if (containerKind === 'slice') {
+        if (/^\d+$/.test (rawK)) { keyMode = 'lit_idx'; }
+        else if (/^\w+$/.test (rawK)) {
+            const kt = h105g03GoDeclType (maskedFunc, header, lines, rawK);
+            if (kt === 'int') { keyMode = 'int_idx'; }
+            else if (kt === 'int64') { keyMode = 'int64_idx'; }
+            else if (kt === '*int64') { keyMode = 'ptr_int64_idx'; }
+        }
+    } else {
+        if (/^"[^"\\\n]*"$/.test (rawK)) { keyMode = 'str'; }
+        else if (/^\d+$/.test (rawK)) { keyMode = 'str'; keyExpr = '"' + rawK + '"'; }
+        else if (/^strconv\.(?:FormatInt|FormatFloat|Itoa)\([^\n]+\)$/.test (rawK)) { keyMode = 'str'; }
+        else if (/^\w+$/.test (rawK)) {
+            const kt = h105g03GoDeclType (maskedFunc, header, lines, rawK);
+            if (kt === 'string') { keyMode = 'str'; }
+            else if (kt === '*string') { keyMode = 'ptr_str'; }
+            else if ((kt === '*int64') && canUseStrconv) { keyMode = 'ptr_int64_str'; }
+        } else {
+            const idxM = /^(\w+)\["[^"\\\n]*"\]$/.exec (rawK);
+            if ((idxM !== null) && (h105g03GoDeclType (maskedFunc, header, lines, idxM[1]) === 'map[string]any')) {
+                keyMode = 'assert_str';
+                keyTemp = h105g03GoFreshName (maskedFunc, 'keyStr');
+            }
+        }
+    }
+    if (keyMode === undefined) { return undefined; }
+
+    // resolve fallback
+    let fbMode: 'none' | 'keep_target' | 'expr' | 'nested' = 'none';
+    let fbExpr = '';
+    let fbNested: string[] = [];
+    if (rawD !== undefined) {
+        const d = rawD.trim ();
+        if ((d === 'map[string]any{}') || (d === 'this.Account()')) {
+            fbMode = 'expr';
+            fbExpr = d;
+        } else if (d.startsWith ('map[string]any{') && (goMapWriteGroupEnd (d, 'map[string]any'.length) === d.length)) {
+            fbMode = 'expr';
+            fbExpr = d.split ('\n').map ((l, i) => (i === 0) ? l : ('\t' + l)).join ('\n');
+        } else if (/^\w+$/.test (d)) {
+            if (!isDecl && (d === targetName)) { fbMode = 'keep_target'; }
+            else if (h105g03GoDeclType (maskedFunc, header, lines, d) === 'map[string]any') { fbMode = 'expr'; fbExpr = d; }
+            else { return undefined; }
+        } else if ((depth < 2) && d.startsWith ('this.SafeDict(') && (goMapWriteGroupEnd (d, 'this.SafeDict'.length) === d.length)) {
+            const innerArgs = goSplitTopLevelCommas (d.slice ('this.SafeDict('.length, -1)).map ((a) => a.trim ());
+            const sub = h105g03GoLowerCall (innerArgs, targetName, false, ind + '\t', maskedFunc, header, lines, masked, k, pkgs, canUseStrconv, depth + 1, true, fileSliceMethods);
+            if (sub === undefined) { return undefined; }
+            fbMode = 'nested';
+            fbNested = sub.lines;
+            if (sub.bindIsArr !== undefined) { bindIsArr = sub.bindIsArr; }
+        } else {
+            return undefined;
+        }
+    }
+
+    if (keyMode === 'ptr_int64_str') { pkgs.add ('strconv'); }
+    const ind2 = ind + '\t\t';
+    // compact 1-line form for plain var-decl with no default
+    if (isDecl && (containerKind === 'map') && (keyMode === 'str') && (fbMode === 'none')) {
+        return { 'lines': [ ind + 'var ' + targetName + ', _ = ' + containerText + '[' + keyExpr + '].(map[string]any)' ], bindIsArr };
+    }
+    // non-destructive self-default assign (`x = this.SafeDictMap(c, k, x)`)
+    if (!isDecl && (fbMode === 'keep_target')) {
+        const tmp = h105g03GoFreshName (maskedFunc, 'nextDict');
+        if ((containerKind === 'map') && (keyMode === 'str')) {
+            return { 'lines': [ ind + 'if ' + tmp + ', ok := ' + containerText + '[' + keyExpr + '].(map[string]any); ok && ' + tmp + ' != nil {', ind1 + targetName + ' = ' + tmp, ind + '}' ], bindIsArr };
+        }
+        if ((containerKind === 'map') && (keyMode === 'ptr_str')) {
+            return { 'lines': [ ind + 'if ' + keyExpr + ' != nil {', ind1 + 'if ' + tmp + ', ok := ' + containerText + '[*' + keyExpr + '].(map[string]any); ok && ' + tmp + ' != nil {', ind2 + targetName + ' = ' + tmp, ind1 + '}', ind + '}' ], bindIsArr };
+        }
+        return undefined;
+    }
+    const out: string[] = [];
+    if (isDecl) { out.push (ind + 'var ' + targetName + ' map[string]any'); }
+    const resetElse = !isDecl && !alreadyNil;
+    if (containerKind === 'mapOfMap') {
+        if (keyMode === 'str') { out.push (ind + targetName + ' = ' + containerText + '[' + keyExpr + ']'); }
+        else if (keyMode === 'ptr_str') {
+            out.push (ind + 'if byKey := ' + containerText + '; ' + keyExpr + ' != nil {', ind1 + targetName + ' = byKey[*' + keyExpr + ']');
+            if (resetElse) { out.push (ind + '} else {', ind1 + targetName + ' = nil'); }
+            out.push (ind + '}');
+        } else { return undefined; }
+    } else if (containerKind === 'map') {
+        if (keyMode === 'str') { out.push (ind + targetName + ', _ = ' + containerText + '[' + keyExpr + '].(map[string]any)'); }
+        else if (keyMode === 'ptr_str') {
+            out.push (ind + 'if ' + keyExpr + ' != nil {', ind1 + targetName + ', _ = ' + containerText + '[*' + keyExpr + '].(map[string]any)');
+            if (resetElse) { out.push (ind + '} else {', ind1 + targetName + ' = nil'); }
+            out.push (ind + '}');
+        } else if (keyMode === 'ptr_int64_str') {
+            out.push (ind + 'if ' + keyExpr + ' != nil {', ind1 + targetName + ', _ = ' + containerText + '[strconv.FormatInt(*' + keyExpr + ', 10)].(map[string]any)');
+            if (resetElse) { out.push (ind + '} else {', ind1 + targetName + ' = nil'); }
+            out.push (ind + '}');
+        } else if (keyMode === 'assert_str') {
+            out.push (ind + 'if ' + keyTemp + ', ok := ' + keyExpr + '.(string); ok {', ind1 + targetName + ', _ = ' + containerText + '[' + keyTemp + '].(map[string]any)');
+            if (resetElse) { out.push (ind + '} else {', ind1 + targetName + ' = nil'); }
+            out.push (ind + '}');
+        }
+    } else {
+        let cond = '';
+        let idxExpr = '';
+        if (keyMode === 'lit_idx') { cond = keyExpr + ' < len(' + containerText + ')'; idxExpr = keyExpr; }
+        else if (keyMode === 'int_idx') { cond = '(' + keyExpr + ' >= 0) && (' + keyExpr + ' < len(' + containerText + '))'; idxExpr = keyExpr; }
+        else if (keyMode === 'int64_idx') { cond = '(' + keyExpr + ' >= 0) && (' + keyExpr + ' < int64(len(' + containerText + ')))'; idxExpr = keyExpr; }
+        else if (keyMode === 'ptr_int64_idx') { cond = '(' + keyExpr + ' != nil) && (*' + keyExpr + ' >= 0) && (*' + keyExpr + ' < int64(len(' + containerText + ')))'; idxExpr = '*' + keyExpr; }
+        out.push (ind + 'if ' + cond + ' {', ind1 + targetName + ', _ = ' + containerText + '[' + idxExpr + '].(map[string]any)');
+        if (resetElse) { out.push (ind + '} else {', ind1 + targetName + ' = nil'); }
+        out.push (ind + '}');
+    }
+    if (fbMode === 'expr') {
+        out.push (ind + 'if ' + targetName + ' == nil {');
+        out.push (ind1 + targetName + ' = ' + fbExpr);
+        out.push (ind + '}');
+    } else if (fbMode === 'nested') {
+        out.push (ind + 'if ' + targetName + ' == nil {');
+        out.push (...fbNested);
+        out.push (ind + '}');
+    }
+    return { 'lines': out, bindIsArr };
+}
+
+function h105g03RetypeMapSliceElemLocal (fn: string): string {
+    // `var x any = nil; if arr[0] != nil { x = arr[0] }` where `arr` is `[]map[string]any` -> `var x map[string]any = nil`
+    const m = /^(\t+)var (\w+) \[\]map\[string\]any = [^\n]+\n\1var (\w+) any = nil\n\1if \2\[0\] != nil \{\n\1\t\3 = \2\[0\]\n\1\}$/m.exec (fn);
+    if (m === null) { return fn; }
+    const [ full, ind, arr, name ] = m;
+    const rest = fn.replace (full, '');
+    const n = goAccessEscape (name);
+    if (new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?::=|=(?!=))|&' + n + '\\b|' + n + '\\.\\(').test (rest)) { return fn; }
+    return fn.replace (ind + 'var ' + name + ' any = nil', ind + 'var ' + name + ' map[string]any = nil');
+}
+
+function h105g03RetypeHashmapJoinLocal (fn: string): string {
+    // `var orders any; if sym == nil { orders = map[string]any{} } else { orders = this.SafeDict(c.(*ccxt.ArrayCache).Hashmap, sym, map[string]any{}) }`
+    const m = /^(\t+)var (\w+) any\n\1if (\w+) == nil \{\n\1\t\2 = map\[string\]any\{\}\n\1\} else \{\n\1\t\2 = this\.SafeDict\((\w+\.\(\*(?:ccxt\.)?ArrayCache\)\.Hashmap), \3, map\[string\]any\{\}\)\n\1\}$/m.exec (fn);
+    if (m === null) { return fn; }
+    const [ full, ind, name, sym, hm ] = m;
+    const rest = fn.replace (full, '');
+    const n = goAccessEscape (name);
+    if (!new RegExp ('\\bvar ' + goAccessEscape (sym) + ' \\*string\\b').test (fn)) { return fn; }
+    if (new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?::=|=(?!=))|&' + n + '\\b|' + n + '\\.\\(').test (rest)) { return fn; }
+    const rep = ind + 'var ' + name + ' map[string]any\n'
+        + ind + 'if ' + sym + ' == nil {\n'
+        + ind + '\t' + name + ' = map[string]any{}\n'
+        + ind + '} else {\n'
+        + ind + '\t' + name + ' = ' + hm + '[*' + sym + ']\n'
+        + ind + '\tif ' + name + ' == nil {\n'
+        + ind + '\t\t' + name + ' = map[string]any{}\n'
+        + ind + '\t}\n'
+        + ind + '}';
+    return fn.replace (full, rep);
+}
+
+function goLateNativeSafeDictMapRewriteFunc (fn: string, pkgs: Set<string>, fileSliceMethods: Set<string>): string {
+    if (!/\bthis\.SafeDictMap\(/.test (fn)) { return fn; }
+    fn = h105g03RetypeHashmapJoinLocal (h105g03RetypeMapSliceElemLocal (fn));
+    const maskedFunc = goMaskGoCode (fn);
+    const canUseStrconv = !/\bstrconv\b\s*(?::=|,|\s+[\w\[\]*])/.test (maskedFunc.replace (/\bstrconv\.\w/g, ''));
+    const lines = fn.split ('\n');
+    const masked = maskedFunc.split ('\n');
+    const header = lines[0];
+    const isArrBinds = new Map<number, string> ();
+    const replacements = new Map<number, { end: number, out: string[] }> ();
+    for (let k = 1; k < lines.length; k++) {
+        // Nested `OrderToMap(this.DerivedExchange.ParseOrder(this.SafeDictMap(orders, i, map[string]any{}), market))` inside `if ordersList, isArr := orders.([]any); isArr`
+        const nestedM = /^(\t+)var (\w+) map\[string\]any = OrderToMap\(this\.DerivedExchange\.ParseOrder\(this\.SafeDictMap\((\w+), (\w+), map\[string\]any\{\}\), (\w+)\)\)$/.exec (lines[k]);
+        if (nestedM !== null) {
+            const arr = h105g03GoEnclosingIsArr (lines, masked, k, nestedM[3]);
+            if ((arr !== undefined) && lines[arr.ifLine].includes (arr.arrName + ', ')) {
+                const tmp = h105g03GoFreshName (maskedFunc, 'orderItem');
+                const ind = nestedM[1];
+                replacements.set (k, {
+                    'end': k,
+                    'out': [
+                        ind + 'var ' + tmp + ' map[string]any',
+                        ind + 'if (' + nestedM[4] + ' >= 0) && (' + nestedM[4] + ' < len(' + arr.arrName + ')) {',
+                        ind + '\t' + tmp + ', _ = ' + arr.arrName + '[' + nestedM[4] + '].(map[string]any)',
+                        ind + '}',
+                        ind + 'if ' + tmp + ' == nil {',
+                        ind + '\t' + tmp + ' = map[string]any{}',
+                        ind + '}',
+                        ind + 'var ' + nestedM[2] + ' map[string]any = OrderToMap(this.DerivedExchange.ParseOrder(' + tmp + ', ' + nestedM[5] + '))',
+                    ],
+                });
+                continue;
+            }
+        }
+        const declM = /^(\t+)var (\w+) map\[string\]any = this\.SafeDictMap\(/.exec (lines[k]);
+        const assignM = (declM === null) ? /^(\t+)(\w+) = this\.SafeDictMap\(/.exec (lines[k]) : null;
+        const m = declM ?? assignM;
+        if (m === null) { continue; }
+        const isDecl = declM !== null;
+        const ind = m[1];
+        const targetName = m[2];
+        // collect lines until balanced ')' of SafeDictMap(
+        const openCol = lines[k].indexOf ('this.SafeDictMap(') + 'this.SafeDictMap'.length;
+        let endLine = k;
+        let joined = lines[k];
+        let joinedMasked = masked[k];
+        let closeIdx = goMapWriteGroupEnd (joinedMasked, openCol);
+        while ((closeIdx < 0) && (endLine + 1 < lines.length)) {
+            endLine++;
+            joined += '\n' + lines[endLine];
+            joinedMasked += '\n' + masked[endLine];
+            closeIdx = goMapWriteGroupEnd (joinedMasked, openCol);
+        }
+        if (closeIdx < 0) { continue; }
+        const trailing = joined.slice (closeIdx);
+        if (!/^(?:[ \t]*\/\/[^\n]*)?$/.test (trailing)) { continue; }
+        const argText = joined.slice (openCol + 1, closeIdx - 1);
+        const args = goSplitTopLevelCommas (argText).map ((a) => a.trim ());
+        const lowered = h105g03GoLowerCall (args, targetName, isDecl, ind, maskedFunc, header, lines, masked, k, pkgs, canUseStrconv, 0, false, fileSliceMethods);
+        if (lowered === undefined) { continue; }
+        if (trailing !== '') { lowered.lines[0] += trailing; }
+        if (lowered.bindIsArr !== undefined) { isArrBinds.set (lowered.bindIsArr.ifLine, lowered.bindIsArr.arrName); }
+        replacements.set (k, { 'end': endLine, 'out': lowered.lines });
+        k = endLine;
+    }
+    if (replacements.size === 0) { return fn; }
+    const result: string[] = [];
+    for (let k = 0; k < lines.length; k++) {
+        const rep = replacements.get (k);
+        if (rep !== undefined) {
+            result.push (...rep.out);
+            k = rep.end;
+            continue;
+        }
+        const arrName = isArrBinds.get (k);
+        if (arrName !== undefined) {
+            result.push (lines[k].replace (/^(\t*(?:\} else )?if )_, /, '$1' + arrName + ', '));
+            continue;
+        }
+        result.push (lines[k]);
+    }
+    return result.join ('\n');
+}
+
+function goLateNativeSafeDictMapReads (filePath: string, content: string): string {
+    if (!/\bthis\.SafeDictMap\(/.test (content)) { return content; }
+    const fileSliceMethods = new Set<string> ();
+    for (const sm of content.matchAll (/^func \(this \*\w+\) (\w+)\([^\n]*\) \[\]any \{$/gm)) { fileSliceMethods.add (sm[1]); }
+    return goStringHelperFilePass (filePath, content, /\bthis\.SafeDictMap\(/, (part) => part, (part, pkgs) => goLateNativeSafeDictMapRewriteFunc (part, pkgs, fileSliceMethods));
 }
