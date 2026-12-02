@@ -403,27 +403,27 @@ class lighter(Exchange, ImplicitAPI):
     def load_account(self, chainId: object, privateKey: Str, apiKeyIndex: str, accountIndex: str, params: dict = {}):
         self.init_auth_object(accountIndex, apiKeyIndex)
         cachedAuths = self.safe_dict(self.safe_dict(self.safe_dict(self.options, 'auths', {}), accountIndex, {}), apiKeyIndex)
-        cachedSigner = self.safe_value(cachedAuths, 'signer')
-        if cachedSigner is not None:
-            return cachedSigner
+        signer = self.safe_value(cachedAuths, 'signer')
+        if signer is not None:
+            return signer
         libraryPath = self.handle_option_string_and_params(params, 'loadAccount', 'libraryPath')[0]
         lighterPrivateKeyIsSet = (privateKey is not None) and (privateKey != '')
         if lighterPrivateKeyIsSet and (libraryPath is not None) and (apiKeyIndex is not None) and (accountIndex is not None):
             # load lighter library, and create lighter client
-            loadedSigner = self.load_lighter_library(libraryPath, chainId, privateKey, self.parse_to_int(apiKeyIndex), self.parse_to_int(accountIndex), True)
-            self.set_auth_entry(accountIndex, apiKeyIndex, {'signer': loadedSigner})
-            return loadedSigner
+            signer = self.load_lighter_library(libraryPath, chainId, privateKey, self.parse_to_int(apiKeyIndex), self.parse_to_int(accountIndex), True)
+            self.set_auth_entry(accountIndex, apiKeyIndex, {'signer': signer})
+            return signer
         privateKeyIsSet = (self.privateKey is not None) and (self.privateKey != '')
         if privateKeyIsSet and (apiKeyIndex is not None) and (accountIndex is not None):
             if len(self.privateKey) > 66:
                 raise NotSupported(self.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt')
             # load lighter library without creating lighter client
-            unloadedSigner = self.load_lighter_library(libraryPath, chainId, '', self.parse_to_int(apiKeyIndex), self.parse_to_int(accountIndex), False)
-            self.set_auth_entry(accountIndex, apiKeyIndex, {'signer': unloadedSigner})
+            signer = self.load_lighter_library(libraryPath, chainId, '', self.parse_to_int(apiKeyIndex), self.parse_to_int(accountIndex), False)
+            self.set_auth_entry(accountIndex, apiKeyIndex, {'signer': signer})
             res = self.change_api_key()
             self.handle_builder_fee_approval(self.parse_to_int(accountIndex), self.parse_to_int(apiKeyIndex))
             return res
-        return None
+        return signer
 
     def set_auth_entry(self, accIdx: str, keyIdx: str, entry: dict):
         updated = {}
