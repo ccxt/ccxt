@@ -9854,7 +9854,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = (path.endsWith ('.go') && !/[\\/]pro[\\/]/.test (path)) ? goReverseLoopListReads (nativeLoopBoundedSliceReads (content)) : content;  // list receives typed only by the late passes
     content = path.endsWith ('.go') ? goNativeParseFloat (path, content) : content;  // ParseFloat on typed string/*string -> strconv.ParseFloat
     // the ws files: map locals and their string keys are typed only by the late passes above
-    content = /[\\/]pro[\\/][^\\/]+\.go$/.test (path) ? goLateIndexReads (goLateTypedListReads (goTypedMapDerefArgReads (nativeLoopBoundedSliceReads (content)))) : content;
+    content = /[\\/]pro[\\/][^\\/]+\.go$/.test (path) ? goMapTypedOfMapLocal (goLateIndexReads (goLateTypedListReads (goTypedMapDerefArgReads (nativeLoopBoundedSliceReads (content))))) : content;
     // struct rows and their key loops are typed only by the struct-returns and late index passes above
     content = path.endsWith ('.go') ? goTypedIsEqualNative (goGetLimitLocalRetype (goPlainMapValueIsEqual (content))) : content;
     content = path.endsWith ('.go') ? h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content)))) : content;

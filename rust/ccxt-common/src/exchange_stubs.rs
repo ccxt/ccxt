@@ -982,8 +982,6 @@ impl Exchange {
     pub fn safe_dict_k_o(&self, obj: impl crate::value::KeyRead, key: &str) -> Option<crate::value::Dict> { if let Value::Dict(m) = self.safe_value_k(obj, key, &[]) { Some(m) } else { None } }
     pub fn safe_list_k_t(&self, obj: impl crate::value::KeyRead, key: &str) -> crate::value::List { self.safe_list_k_o(obj, key).unwrap_or_default() }
     pub fn safe_list_k_o(&self, obj: impl crate::value::KeyRead, key: &str) -> Option<crate::value::List> { if let Value::Arr(a) = self.safe_value_k(obj, key, &[]) { Some(a) } else { None } }
-    pub fn safe_dict_t(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg) -> crate::value::Dict { if let Value::Dict(m) = self.safe_value(obj, scalar_key(&key), &[]) { m } else { crate::value::Dict::default() } }
-    pub fn safe_dict_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg) -> Option<crate::value::Dict> { if let Value::Dict(m) = self.safe_value(obj, scalar_key(&key), &[]) { Some(m) } else { None } }
     pub fn safe_list_t(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg) -> crate::value::List { self.safe_list_o(obj, key).unwrap_or_default() }
     pub fn safe_list_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg) -> Option<crate::value::List> { if let Value::Arr(a) = self.safe_value(obj, scalar_key(&key), &[]) { Some(a) } else { None } }
     /// Twins of the readers above with a one-value default: the member when it is a map / list, else what the

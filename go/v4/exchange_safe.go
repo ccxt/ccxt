@@ -1126,12 +1126,6 @@ func (this *BaseExchange) SafeListNStrings(dictionaryOrList any, keys any) []str
 	return joinListValue(this.SafeListN(dictionaryOrList, keys))
 }
 
-// SafeListSlice is SafeList read as a []any: the member or default list, nil where that answer is
-// not a list (GetArrayLength of such a box was 0, so a length-bounded read sees nothing either way).
-func (this *BaseExchange) SafeListSlice(dictionaryOrList any, key any, defaultValue any) []any {
-	return listValueToTypedSlice(this.SafeList(dictionaryOrList, key, defaultValue))
-}
-
 // SafeListMapsTyped is SafeListTyped read as map rows: nil when the member is absent or not a
 // list, else one entry per element, the element's map or a nil map for any other element.
 func (this *BaseExchange) SafeListMapsTyped(m any, key any) []map[string]any {

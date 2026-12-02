@@ -80,7 +80,7 @@ func typedMarketsTask(symbol string) <-chan AsyncResult[[]MarketInterface] {
 }
 
 // bingx/hyperliquid/kucoin shape: promiseAll over typed `<-chan AsyncResult[[]MarketInterface]`
-// cores, then SafeListSlice / SafeList + ArrayConcat over the result list.
+// cores, then native slice read / SafeList + ArrayConcat over the result list.
 func TestPromiseAllTypedMarketListsConcat(t *testing.T) {
 	e := &BaseExchange{}
 	r := <-promiseAll([]any{typedMarketsTask("BTC/USDT"), typedMarketsTask("ETH/USDT")})
@@ -88,8 +88,14 @@ func TestPromiseAllTypedMarketListsConcat(t *testing.T) {
 		t.Fatal(r.Err)
 	}
 	promises := r.Value
-	first := e.SafeListSlice(promises, 0, []any{}) // bingx form
-	second := e.SafeList(promises, 1, []any{})     // hyperliquid / kucoin form
+	var first []any
+	if 0 < len(promises) {
+		first, _ = promises[0].([]any)
+	}
+	if first == nil {
+		first = []any{}
+	}
+	second := e.SafeList(promises, 1, []any{}) // hyperliquid / kucoin form
 	all := e.ArrayConcat(first, second)
 	if len(all) != 2 {
 		t.Fatalf("typed sub-fetch results dropped by promiseAll consumers: got %d markets (elem %T), want 2", len(all), promises[0])

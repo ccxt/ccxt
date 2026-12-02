@@ -13840,6 +13840,11 @@ function rustH105TypedDictReturns(content: string): string {
             .replace(/("wallet_event_outcome" => )(self\.wallet_event_outcome\([^\n]*\)),/, '$1Value::Dict($2),')
             .replace(/(self\.wallet_event_outcome\([^;\n]*\))\.into_dict\(\)/g, '$1');
     }
+    // 10. Value-typed optional `params` local moved into a mutable Dict binding (poloniex::order_request).
+    content = content.replace(
+        /^([ \t]*let mut \w+: crate::value::Dict = )(params)\.into_dict\(\);$/gm,
+        '$1(if let Value::Dict(__d) = $2 { __d } else { Default::default() });',
+    );
     return content;
 }
 // ---- H105-R04: native dict unboxing for tuple returns
