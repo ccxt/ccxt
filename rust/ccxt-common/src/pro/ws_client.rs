@@ -29,7 +29,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::Value;
-use crate::value::List;
+use crate::value::{Dict, List};
 use crate::pro::cache::OhlcvTick;
 
 /// Handle to one per-connection state. The state itself lives on the client
@@ -62,6 +62,8 @@ struct ClientCore {
     resolved_ohlcv: HashMap<String, OhlcvTick>,
     /// messageHash → typed List value (set via `resolve_list`).
     resolved_list: HashMap<String, List>,
+    /// messageHash → typed Dict value (set via `resolve_dict`).
+    resolved_dict: HashMap<String, Dict>,
     /// messageHash → error (set by `reject`; delivered before/instead of value).
     rejections: HashMap<String, Value>,
     /// subscribeHash → subscription object (TS `client.subscriptions[hash]`).
@@ -94,16 +96,24 @@ struct ClientCore {
 
 /// A watch result type: picks which resolved store a drive loop reads.
 pub trait Settled: Default + Send + 'static {
-    fn take_from(values: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, hash: &str) -> Option<Self>;
+    fn take_from(values: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Self>;
 }
 impl Settled for Value {
-    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, hash: &str) -> Option<Value> { values.remove(hash) }
+    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Value> {
+        values.remove(hash).or_else(|| dicts.remove(hash).map(Value::Dict))
+    }
 }
 impl Settled for OhlcvTick {
-    fn take_from(_: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, hash: &str) -> Option<OhlcvTick> { ohlcv.remove(hash) }
+    fn take_from(_: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, _: &mut HashMap<String, Dict>, hash: &str) -> Option<OhlcvTick> { ohlcv.remove(hash) }
 }
 impl Settled for List {
-    fn take_from(_: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, hash: &str) -> Option<List> { lists.remove(hash) }
+    fn take_from(_: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, _: &mut HashMap<String, Dict>, hash: &str) -> Option<List> { lists.remove(hash) }
+}
+impl Settled for Dict {
+    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Dict> {
+        if let Some(d) = dicts.remove(hash) { return Some(d); }
+        values.remove(hash).map(|v| if let Value::Dict(d) = v { d } else { Dict::default() })
+    }
 }
 
 /// One single-flight slot. `settled` stays populated after the flight closes so
@@ -381,6 +391,12 @@ impl ClientState {
         self.with_mut(move |c| { c.resolved_list.insert(h, list); });
     }
 
+    /// Store a typed Dict value for `hash`; the waiter takes it with `take_settled_as::<Dict>`.
+    pub fn resolve_dict(&self, hash: &str, dict: Dict) {
+        let h = hash.to_string();
+        self.with_mut(move |c| { c.resolved_dict.insert(h, dict); });
+    }
+
     /// If any of `hashes` has a resolved value or rejection, remove and return
     /// it (`Ok` for value, `Err` for rejection). Rejections take priority.
     pub fn take_settled(&self, hashes: &[String]) -> Option<Result<Value, Value>> {
@@ -397,10 +413,10 @@ impl ClientState {
                 }
             }
             for h in &hs {
-                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, h) {
+                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, h) {
                     // the other hashes of this watch settled too (TS race): drop them
                     for other in &hs {
-                        let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, other);
+                        let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, other);
                     }
                     return Some(Ok(v));
                 }
@@ -584,6 +600,7 @@ impl ClientState {
             c.resolved.clear();
             c.resolved_ohlcv.clear();
             c.resolved_list.clear();
+            c.resolved_dict.clear();
             c.rejections.clear();
             c.subscriptions.clear();
             c.futures.clear();
@@ -603,7 +620,7 @@ impl ClientState {
         self.with_mut(move |c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
             for h in &hashes {
-                if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) || c.resolved_list.contains_key(h) {
+                if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) || c.resolved_list.contains_key(h) || c.resolved_dict.contains_key(h) {
                     continue;
                 }
                 core_flight_settle(c, h, Err(error.clone()));
@@ -1013,6 +1030,7 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             resolved: HashMap::new(),
             resolved_ohlcv: HashMap::new(),
             resolved_list: HashMap::new(),
+            resolved_dict: HashMap::new(),
             rejections: HashMap::new(),
             subscriptions: HashMap::new(),
             futures: HashSet::new(),
@@ -1060,6 +1078,7 @@ pub fn mock_setup(url: &str) {
         core.resolved.clear();
         core.resolved_ohlcv.clear();
         core.resolved_list.clear();
+        core.resolved_dict.clear();
         core.rejections.clear();
         core.subscriptions.clear();
         core.futures.clear();
@@ -1168,6 +1187,7 @@ impl ClientHandle {
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_reject(&self.value, err.into(), hash.into()) }
     pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) { value_resolve_ohlcv(&self.value, tick, hash.into()) }
     pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) { value_resolve_list(&self.value, list, hash.into()) }
+    pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) { value_resolve_dict(&self.value, dict, hash.into()) }
     pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
     pub fn reset(&self, error: Value) -> Value { value_reset(&self.value, error) }
     pub fn on_pong(&self) -> Value { value_on_pong(&self.value) }
@@ -1470,6 +1490,15 @@ pub fn value_resolve_list(client: &Value, list: List, hash: Option<&str>) {
     }
 }
 
+/// `client.resolve_dict(dict, messageHash)` routed by URL (no-op without a url or hash).
+pub fn value_resolve_dict(client: &Value, dict: Dict, hash: Option<&str>) {
+    if let (Some(url), Some(hash)) = (url_of(client), hash) {
+        if let Some(c) = get_client(&url) {
+            c.resolve_dict(hash, dict);
+        }
+    }
+}
+
 /// `client.resolve(value, messageHash)` routed by URL. Returns `value`.
 pub fn value_resolve(client: &Value, value: Value, hash: Option<&str>) -> Value {
     // `client.futures[hash].resolve(value)` — the future handle carries its own
@@ -1724,6 +1753,26 @@ mod tests {
         client.resolve(&hashes[0], Value::Int(9));
         assert_eq!(client.take_settled_as::<List>(&hashes), None);
         assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(9))));
+        drop_client(url);
+    }
+
+    #[test]
+    fn resolve_dict_settles_typed_and_value_waiters() {
+        let url = "ws://dict-resolve.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let hashes = vec!["ticker::BTC/USDT".to_string()];
+        client.note_futures(&hashes);
+        let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        let payload: Dict = std::sync::Arc::new(m);
+        ClientHandle::from_value(&client_value(url)).resolve_dict(std::sync::Arc::clone(&payload), hashes[0].as_str());
+        let got = client.take_settled_as::<Dict>(&hashes).expect("settled").expect("resolved");
+        assert_eq!(got, payload);
+        assert_eq!(client.take_settled_as::<Dict>(&hashes), None);
+        client.resolve(&hashes[0], Value::Dict(std::sync::Arc::clone(&payload)));
+        let from_val = client.take_settled_as::<Dict>(&hashes).expect("settled").expect("resolved");
+        assert_eq!(from_val, payload);
         drop_client(url);
     }
 

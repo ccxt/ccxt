@@ -961,6 +961,7 @@ impl OmitKeys for Value {
     }
 }
 impl<const N: usize> OmitKeys for &[&str; N] { fn for_each_key(self, mut f: impl FnMut(&str)) { for k in self.iter() { f(k); } } }
+impl OmitKeys for &[&str] { fn for_each_key(self, mut f: impl FnMut(&str)) { for k in self.iter() { f(k); } } }
 /// A dict local lent to a `params: impl Into<Value>` parameter: the shared map, not a copy.
 impl From<&Dict> for Value { fn from(m: &Dict) -> Self { Value::Dict(Arc::clone(m)) } }
 impl From<&List> for Value { fn from(a: &List) -> Self { Value::Arr(Arc::clone(a)) } }

@@ -1749,6 +1749,46 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         async move { self.ws_run::<crate::value::List>(url_s, hashes, message, sub_hashes, subscription).await }
     }
 
+    fn watch_dict<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hash: impl Into<Option<&'a str>>,
+        message: impl Into<Value>,
+        subscribe_hash: impl Into<Option<&'a str>>,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::Dict> + Send {
+        let hash_s = message_hash.into().unwrap_or("null").to_string();
+        let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
+        async move { self.ws_run::<crate::value::Dict>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+    }
+
+    fn watch_multiple_dict<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::Dict> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<crate::value::Dict>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
+    fn watch_multiple_as<'a, T: crate::pro::ws_client::Settled>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = T> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<T>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
 
     fn fetch_typed(
         &mut self,

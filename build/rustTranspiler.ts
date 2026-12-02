@@ -2876,7 +2876,8 @@ function typedUrlsField(content: string): string {
         .replace(/crate::value::get_value_k\(&self\.urls\.get\(("[^"\\]*")\)\.cloned\(\)\.unwrap_or\(Value::Null\)\.as_map\(\)\.and_then\(\|__m\| __m\.get\(("[^"\\]*")\)\)\.cloned\(\)\.unwrap_or\(Value::Null\),(\s*)("[^"\\]*")\)/g, 'crate::value::KeyRead::key_read(&self.urls.get($1).unwrap_or(&crate::value::NULL).at($2),$3$4)')
         .replace(/crate::value::get_value_k\(&self\.urls\.get\(("[^"\\]*")\)\.cloned\(\)\.unwrap_or\(Value::Null\), ("[^"\\]*")\)/g, 'crate::value::KeyRead::key_read(&self.urls.get($1).unwrap_or(&crate::value::NULL), $2)')
         // `omit(urls, 'k')` then `urls = ..`: the same key drop, in place.
-        .replace(/let mut (\w+): Value = self\.omit\(&self\.urls, Value::Str\(("[^"\\]*")\.into\(\)\), &\[\]\);\n\s*self\.urls = \1;/g, 'std::sync::Arc::make_mut(&mut self.urls).shift_remove($2);');
+        .replace(/let mut (\w+): Value = self\.omit\(&self\.urls, Value::Str\(("[^"\\]*")\.into\(\)\), &\[\]\);\n\s*self\.urls = \1;/g, 'std::sync::Arc::make_mut(&mut self.urls).shift_remove($2);')
+        .replace(/self\.urls\.get\(("[^"\\]*")\)\.cloned\(\)\.unwrap_or\(Value::Null\)\.into_(dict|list)\(\)/g, 'self.urls.key_$2($1)');
 }
 // `options`, `fees`, `userAgents` are typed `Dict`s too (always a dict, never tagged): the same map ops as `typedUrlsField`; a value the `Dict` cannot satisfy is boxed back as `Va...
 const TYPED_BASE_DICT_FIELD_RULES = ['options', 'fees', 'userAgents', 'has', 'httpExceptions', 'balance', 'tickers', 'currencies', 'networkAliases'].map((f) => {
@@ -8144,6 +8145,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     rustStrParamCopyDrop,
     // re-run: the moves above leave a defaulted list read handed straight to its list local
     rustTypedListReads,
+    rustH105TypedDictReturns,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
@@ -8821,7 +8823,7 @@ export class RustTranspilerBuilder {
         const lines = content.split('\n');
         let counter = 0;
         const out: string[] = [];
-        const mutMethods = /\b(watch|watch_list|watch_multiple|watch_multiple_list|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
+        const mutMethods = /\b(watch|watch_list|watch_dict|watch_multiple|watch_multiple_list|watch_multiple_dict|watch_multiple_as|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
         for (let li = 0; li < lines.length; li++) {
             const line = lines[li];
             // Find outer `self.<X>(` where X looks WS-mut-ish. (a lifted trait override is called through its trait path, receiver first)
@@ -8959,7 +8961,7 @@ export class RustTranspilerBuilder {
         // Seed mutSet with known base methods that take `&mut self`. These don't appear in our own `fns` scan since they live in `exchange_generated.rs` / `exchange_stubs.rs`, but call si...
         const mutSet = new Set<string>([
             'clean_cache', 'clean_unsubscription',
-            'watch', 'watch_list', 'watch_multiple', 'watch_multiple_list', 'un_watch',
+            'watch', 'watch_list', 'watch_dict', 'watch_multiple', 'watch_multiple_list', 'watch_multiple_dict', 'watch_multiple_as', 'un_watch',
             'set_markets', 'load_markets', 'load_accounts',
             'parse_currencies',
             // NB: safe_order/safe_order2/safe_trade are `&self` in the base and don't mutate self — seeding them here wrongly promoted their callers (parse_order/parse_trade) to `&mut self`, ...
@@ -12344,7 +12346,8 @@ impl std::ops::DerefMut for ${coreName} {
                     .replace(/(: Value = )(exchange\.index_by\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/(: Value = )(exchange\.group_by\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/(: Value = )(exchange\.safe_ticker\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/(: Value = )exchange\.safe_position\((\w+)\);/g, '$1Value::Dict(exchange.safe_position($2.into_dict()));');
+                    .replace(/(: Value = )exchange\.safe_position\((\w+)\);/g, '$1Value::Dict(exchange.safe_position($2.into_dict()));')
+                    .replace(/exchange\.merge_balance_account\((\w+), /g, 'exchange.merge_balance_account((if let Value::Dict(__d) = $1 { __d } else { Default::default() }), ');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
                 written.push(testName);
@@ -13640,4 +13643,173 @@ function h30r03DictSlot0Bodies(input: string): string {
         });
         return ok ? `${sig}(crate::value::Dict, crate::value::Dict)${open}${typed}\n}` : whole;
     });
+}
+// ---- H105-R03: static Dict typing for base paramsOmitted / Dict-in-Dict-out helpers, WS helpers, and venue Dict producers ----
+function rustH105TypedDictReturns(content: string): string {
+    // 1. Direct `self.omit` bound to `paramsOmitted: Value` and returned with `.into_dict()`.
+    content = content.replace(
+        /^([ \t]*)let paramsOmitted: Value = self\.omit\(params, ([^\n;]+), &\[\]\);\n(\1return (?:\([^;\n]*, )?)paramsOmitted\.into_dict\(\)(\)?;)$/gm,
+        '$1let paramsOmitted: crate::value::Dict = self.omit_t(params, $2, &[]);\n$3paramsOmitted$4',
+    );
+    // 2. Conditional `omit` on `params.clone()` returned with `.into_dict()`.
+    content = content.replace(
+        /^([ \t]*)let mut paramsOmitted: Value = params\.clone\(\);\n\1if \(([^\n{}]+)\) \{\n\1    paramsOmitted = self\.omit\(params, ([^\n;]+), &\[\]\);\n\1\}\n(\1return \([^\n;]*, )paramsOmitted\.into_dict\(\)(\);)$/gm,
+        '$1let paramsOmitted: crate::value::Dict = self.omit_t(params, if ($2) { $3 } else { Value::Null }, &[]);\n$4paramsOmitted$5',
+    );
+    // 3. Ternary `omit` on `&params` returned with `.into_dict()`.
+    content = content.replace(
+        /^([ \t]*)let paramsOmitted: Value = \(if \(([^\n{}]+)\) \{ self\.omit\(&params, ([^\n;]+), &\[\]\) \} else \{ params \}\);([\s\S]{0,2400}?)paramsOmitted\.into_dict\(\)/gm,
+        (_m, ind: string, cond: string, keys: string, mid: string) => {
+            const kExpr = keys.startsWith('&[') ? `if (${cond}) { ${keys.slice(1)}.as_slice() } else { &[] }` : `if (${cond}) { ${keys} } else { Value::Null }`;
+            return `${ind}let paramsOmitted: crate::value::Dict = self.omit_t(&params, ${kExpr}, &[]);${mid}paramsOmitted`;
+        },
+    );
+    // 4. `pro/kraken.rs` `order_request_ws`: type `mut request: crate::value::Dict`.
+    if (content.includes('fn order_request_ws(')) {
+        content = content
+            .replace('pub fn order_request_ws(&self, mut method: Value, mut symbol: Value, mut type_var: Value, mut request: Value, orderParams:', 'pub fn order_request_ws(&self, mut method: Value, mut symbol: Value, mut type_var: Value, mut request: crate::value::Dict, orderParams:')
+            .replace('if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("params".into(), Value::Map(orderParams.clone())); }\n        return (request.into_dict(), paramsOmitted);', 'std::sync::Arc::make_mut(&mut request).insert("params".into(), Value::Map(orderParams.clone()));\n        return (request, paramsOmitted);')
+            .replace(/self\.order_request_ws\((Value::Str\("(?:createOrderWs|editOrderWs)"\.into\(\)\), symbol, type_var, )Value::Map\(request\),/g, 'self.order_request_ws($1std::sync::Arc::new(request),')
+            .replace(/("order_request_ws" => \{ let __t = self\.order_request_ws\(args\.get\(0\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(1\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(2\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), )args\.get\(3\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\),/, '$1(if let Some(crate::Value::Dict(__d)) = args.get(3) { std::sync::Arc::clone(__d) } else { Default::default() }),')
+            .replace(/("order_request_ws" => \{ \{ let __t = self\.order_request_ws\(args\.get\(0\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(1\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(2\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), )args\.get\(3\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\),/, '$1(if let Some(crate::Value::Dict(__d)) = args.get(3).copied() { std::sync::Arc::clone(__d) } else { Default::default() }),');
+    }
+    // 5. Base `merge_balance_account`: type `mut result: crate::value::Dict`.
+    const mbaHead = '    fn merge_balance_account(&self, mut result: Value, mut code: Value, mut account: Value) -> crate::value::Dict {';
+    const mbaAt = content.indexOf(mbaHead);
+    if (mbaAt >= 0) {
+        const mbaEnd = content.indexOf('\n}\n', mbaAt);
+        if (mbaEnd > mbaAt) {
+            const typedBody = content.slice(mbaAt + mbaHead.length, mbaEnd)
+                .replace('matches!((&result, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))', 'matches!(&code, Value::Str(__k) if result.contains_key(__k.as_ref()))')
+                .replace(/if let Value::Dict\(__d\) = &mut result \{ std::sync::Arc::make_mut\(__d\)\.insert\(([^\n]+)\); \}/g, 'std::sync::Arc::make_mut(&mut result).insert($1);')
+                .replace(/\(if let \(Some\(__m\), Some\(__k\)\) = \(result\.as_map\(\), code\.as_str\(\)\) \{ __m\.get\(__k\)\.cloned\(\)\.unwrap_or\(Value::Null\) \} else \{ Value::Null \}\)/g, '(if let Some(__k) = code.as_str() { result.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })')
+                .replace(/return result\.into_dict\(\);/g, 'return result;');
+            content = content.slice(0, mbaAt) + mbaHead.replace('mut result: Value,', 'mut result: crate::value::Dict,') + typedBody + content.slice(mbaEnd);
+        }
+        content = content.replace(
+            '"merge_balance_account" => Value::Dict(self.merge_balance_account(args.get(0).cloned().unwrap_or(crate::Value::Null),',
+            '"merge_balance_account" => Value::Dict(self.merge_balance_account((if let Some(crate::Value::Dict(__d)) = args.get(0) { std::sync::Arc::clone(__d) } else { Default::default() }),',
+        );
+    }
+    if (content.includes('self.merge_balance_account(')) {
+        content = content
+            .replace(/Value::Dict\(self\.merge_balance_account\(result, /g, 'Value::Dict(self.merge_balance_account((if let Value::Dict(__d) = result { __d } else { Default::default() }), ')
+            .replace(/self\.merge_balance_account\(Value::Dict\(result\), /g, 'self.merge_balance_account(result, ');
+    }
+    // 6. Base `assign_default_deposit_withdraw_fees`: type `mut fee: crate::value::Dict`.
+    const addfHead = '    fn assign_default_deposit_withdraw_fees(&self, mut fee: Value, optional_args: &[Value]) -> crate::value::Dict {';
+    const addfAt = content.indexOf(addfHead);
+    if (addfAt >= 0) {
+        const addfEnd = content.indexOf('\n}\n', addfAt);
+        if (addfEnd > addfAt) {
+            const typedBody = content.slice(addfAt + addfHead.length, addfEnd)
+                .replace('&[&fee]', '&[Value::from(&fee)]')
+                .replace(/if let Value::Dict\(__d\) = &mut fee \{ std::sync::Arc::make_mut\(__d\)\.insert\(([^\n]+)\); \}/g, 'std::sync::Arc::make_mut(&mut fee).insert($1);')
+                .replace('return fee.into_dict();', 'return fee;');
+            content = content.slice(0, addfAt) + addfHead.replace('mut fee: Value,', 'mut fee: crate::value::Dict,') + typedBody + content.slice(addfEnd);
+        }
+        content = content.replace(
+            '"assign_default_deposit_withdraw_fees" => Value::Dict(self.assign_default_deposit_withdraw_fees(args.get(0).cloned().unwrap_or(crate::Value::Null),',
+            '"assign_default_deposit_withdraw_fees" => Value::Dict(self.assign_default_deposit_withdraw_fees((if let Some(crate::Value::Dict(__d)) = args.get(0) { std::sync::Arc::clone(__d) } else { Default::default() }),',
+        );
+    }
+    if (content.includes('self.assign_default_deposit_withdraw_fees(')) {
+        content = content
+            .replace(/self\.assign_default_deposit_withdraw_fees\(Value::Map\((result(?:\.clone\(\))?)\), /g, 'self.assign_default_deposit_withdraw_fees(std::sync::Arc::new($1), ')
+            .replace(/self\.assign_default_deposit_withdraw_fees\((depositWithdrawFees\.get\(code\.as_deref\(\)\.unwrap_or\(""\)\))\.cloned\(\)\.unwrap_or\(Value::Null\), /g, 'self.assign_default_deposit_withdraw_fees((if let Some(Value::Dict(__m)) = $1 { std::sync::Arc::clone(__m) } else { Default::default() }), ');
+    }
+    // 7. Base `handle_until_option`: type `mut request: crate::value::Dict`.
+    const huoHead = '    fn handle_until_option(&self, mut key: Value, mut request: Value, params: impl Into<crate::Value>, optional_args: &[Value]) -> (crate::value::Dict, crate::value::Dict) {';
+    const huoAt = content.indexOf(huoHead);
+    if (huoAt >= 0) {
+        const huoEnd = content.indexOf('\n}\n', huoAt);
+        if (huoEnd > huoAt) {
+            const typedBody = content.slice(huoAt + huoHead.length, huoEnd)
+                .replace(/if let Value::Dict\(__d\) = &mut request \{ std::sync::Arc::make_mut\(__d\)\.insert\(([\s\S]*?)\); \}/, 'std::sync::Arc::make_mut(&mut request).insert($1);')
+                .replace('return (request.into_dict(), paramsOmitted);', 'return (request, paramsOmitted);');
+            content = content.slice(0, huoAt) + huoHead.replace('mut request: Value,', 'mut request: crate::value::Dict,') + typedBody + content.slice(huoEnd);
+        }
+        content = content.replace(
+            '"handle_until_option" => crate::Value::from(self.handle_until_option(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null),',
+            '"handle_until_option" => crate::Value::from(self.handle_until_option(args.get(0).cloned().unwrap_or(crate::Value::Null), (if let Some(crate::Value::Dict(__d)) = args.get(1) { std::sync::Arc::clone(__d) } else { Default::default() }),',
+        );
+    }
+    if (content.includes('self.handle_until_option(')) {
+        content = content
+            .replace(/(self\.handle_until_option\([^,\n]+, )Value::Map\(([^()\n]+(?:\.clone\(\))?)\),/g, '$1std::sync::Arc::new($2),')
+            .replace(/(self\.handle_until_option\([^,\n]+, )Value::Dict\((\w+)\),/g, '$1$2,')
+            .replace(/(self\.handle_until_option\([^,\n]+, )request\.clone\(\),/g, '$1(if let Value::Dict(__d) = request { __d } else { Default::default() }),');
+    }
+    // 8. All-Dict WS helpers (`nado::watch_execute_request`, `interactivebrokers::ibkr_watch_market_data`).
+    if (content.includes('pub async fn watch_execute_request(')) {
+        content = content
+            .replace(/pub async fn watch_execute_request\(([^\n]*)\) -> Value \{\n([\s\S]*?)return self\.watch\(([^\n]*)\)\.await;\n\n    Value::Null\n\}/, 'pub async fn watch_execute_request($1) -> crate::value::Dict {\n$2return self.watch_dict($3).await;\n}')
+            .replace(/("watch_execute_request" => )(self\.watch_execute_request\([^\n]*\)\.await),/, '$1Value::Dict($2),')
+            .replace(/(self\.watch_execute_request\([^;\n]*\)\.await)\.into_dict\(\)/g, '$1');
+    }
+    if (content.includes('pub async fn ibkr_watch_market_data(')) {
+        content = content
+            .replace(/pub async fn ibkr_watch_market_data\(([^\n]*)\) -> Value \{\n([\s\S]*?)let ticker: Value = self\.watch_multiple\(([^\n]*)\)\.await;\n        return ticker;\n\n    Value::Null\n\}/, 'pub async fn ibkr_watch_market_data($1) -> crate::value::Dict {\n$2return self.watch_multiple_dict($3).await;\n}')
+            .replace(/("ibkr_watch_market_data" => )(self\.ibkr_watch_market_data\([^\n]*\)\.await),/, '$1Value::Dict($2),')
+            .replace(/(self\.ibkr_watch_market_data\([^;\n]*\)\.await)\.into_dict\(\)/g, '$1');
+    }
+    // 9. Polymorphic WS helpers with a `.into_dict()` caller delegate to a private generic twin.
+    for (const helper of ['subscribe_multiple', 'watch_multi_helper', 'subscribe_public_multiple', 'watch_public_multiple']) {
+        if (!content.includes(`self.${helper}(`) || !content.includes(`.await.into_dict()`)) continue;
+        const declRe = new RegExp(`\\n    pub async fn ${helper}\\(&mut self, ([^\\n]*)\\) -> Value \\{\\n([\\s\\S]*?)return self\\.watch_multiple\\(([^\\n]*)\\)\\.await;\\n\\n    Value::Null\\n\\}`);
+        const dm = declRe.exec(content);
+        if (dm === null) continue;
+        let hasDictCall = false;
+        const scan = new RegExp(`\\bself\\.${helper}\\(`, 'g');
+        let out = '', last = 0, cm: RegExpExecArray | null;
+        while ((cm = scan.exec(content)) !== null) {
+            const open = cm.index + cm[0].length;
+            const close = balancedCloseIndex(content, open);
+            if (close < content.length && content.startsWith('.await.into_dict()', close + 1)) {
+                hasDictCall = true;
+                out += content.slice(last, cm.index) + `self.${helper}_as::<crate::value::Dict>(` + content.slice(open, close + 1) + '.await';
+                last = close + 1 + '.await.into_dict()'.length;
+                scan.lastIndex = last;
+            }
+        }
+        if (!hasDictCall) continue;
+        content = out + content.slice(last);
+        const rawParams = dm[1];
+        const cleanParams = rawParams.replace(/\bmut /g, '');
+        const fwdArgs = cleanParams.split(',').map((p) => p.trim().split(':')[0].trim()).filter((x) => x.length > 0).join(', ');
+        const genericFn = `\n    async fn ${helper}_as<T: crate::pro::ws_client::Settled>(&mut self, ${rawParams}) -> T {\n${dm[2]}return self.watch_multiple_as::<T>(${dm[3]}).await;\n}\n\n    pub async fn ${helper}(&mut self, ${cleanParams}) -> Value {\n        self.${helper}_as::<Value>(${fwdArgs}).await\n    }`;
+        content = content.replace(declRe, genericFn);
+    }
+    // 10. Non-WS venue Dict producers (`derive::handle_position_delta`, `kucoin::get_current_position`, `predictfun::wallet_event_outcome`).
+    if (content.includes('pub fn handle_position_delta(')) {
+        content = content
+            .replace(/pub fn handle_position_delta\(([^\n]*)\) -> Value \{\n([\s\S]*?)return position\.map_or\(Value::Null, Value::Dict\);\n\n    Value::Null\n\}/, 'pub fn handle_position_delta($1) -> crate::value::Dict {\n$2return position.unwrap_or_default();\n}')
+            .replace(/("handle_position_delta" => )(self\.handle_position_delta\([^\n]*\)),/, '$1Value::Dict($2),')
+            .replace(/(self\.handle_position_delta\([^;\n]*\))\.into_dict\(\)/g, '$1');
+    }
+    if (content.includes('pub fn get_current_position(&self, symbol: &str) -> Value {')) {
+        content = content
+            .replace(/pub fn get_current_position\(&self, symbol: &str\) -> Value \{\n        if \(self\.positions\.is_none\(\)\) \{\n            return Value::Null;\n        \}([\s\S]*?)return self\.safe_dict\(&values, Value::Int\(0\), &\[\]\);\n\n    Value::Null\n\}/, 'pub fn get_current_position(&self, symbol: &str) -> Option<crate::value::Dict> {\n        if (self.positions.is_none()) {\n            return None;\n        }$1return if let Some(Value::Dict(__m)) = values.get(0) { Some(std::sync::Arc::clone(__m)) } else { None };\n}')
+            .replace(/("get_current_position" => )(self\.get_current_position\([^\n]*\)),/, '$1$2.map_or(crate::Value::Null, crate::Value::Dict),')
+            .replace(/let currentPosition: Value = (self\.get_current_position\([^;\n]*\));\n(\s*if \([^\n]*\) && )\(currentPosition == Value::Null\)/, 'let currentPosition: Option<crate::value::Dict> = $1;\n$2(currentPosition.is_none())')
+            .replace(/(self\.get_current_position\([^;\n]*\))\.into_dict\(\)/g, '$1.unwrap_or_default()');
+    }
+    if (content.includes('pub fn wallet_event_outcome(&self, details: &crate::value::Dict) -> Value {')) {
+        const weoHead = '    pub fn wallet_event_outcome(&self, details: &crate::value::Dict) -> Value {';
+        const weoAt = content.indexOf(weoHead);
+        const weoEnd = weoAt >= 0 ? content.indexOf('\n    Value::Null\n}', weoAt) : -1;
+        if (weoAt >= 0 && weoEnd > weoAt) {
+            const weoBody = content.slice(weoAt + weoHead.length, weoEnd)
+                .replace(
+                    'let candidate: Value = outcomes.get(i as usize).cloned().unwrap_or(Value::Null);\n            let info: crate::value::Dict = self.safe_dict_k_t(&candidate, "info");\n            let candidateIndexSet: Option<i64> = self.safe_integer_k(&info, "indexSet", &[]).as_i64();\n            if (candidateIndexSet == outcomeIndex) {\n                return candidate;\n            }',
+                    'if let Some(Value::Dict(candidate)) = outcomes.get(i as usize) {\n                let info: crate::value::Dict = self.safe_dict_k_t(candidate, "info");\n                let candidateIndexSet: Option<i64> = self.safe_integer_k(&info, "indexSet", &[]).as_i64();\n                if (candidateIndexSet == outcomeIndex) {\n                    return std::sync::Arc::clone(candidate);\n                }\n            }',
+                )
+                .replace('return Value::Map({', 'return std::sync::Arc::new({');
+            content = content.slice(0, weoAt) + weoHead.replace('-> Value {', '-> crate::value::Dict {') + weoBody + '\n    Default::default()\n}' + content.slice(weoEnd + '\n    Value::Null\n}'.length);
+        }
+        content = content
+            .replace(/("wallet_event_outcome" => )(self\.wallet_event_outcome\([^\n]*\)),/, '$1Value::Dict($2),')
+            .replace(/(self\.wallet_event_outcome\([^;\n]*\))\.into_dict\(\)/g, '$1');
+    }
+    return content;
 }
