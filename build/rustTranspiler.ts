@@ -1072,7 +1072,8 @@ class ContainerOpProver {
             if (rhs === 'None') continue;
             // a fresh `group_by` map of plain lists carries no marker key
             if (/^self\.group_by\(/.test (rhs) && containerOpClose (rhs, 'self.group_by'.length) === rhs.length - 1) { writes++; continue; }
-            const sub = /^self\.safe_dict(?:_k)?_[to]\(&([a-z_][A-Za-z0-9_]*), (?:"[A-Za-z0-9_]+"|Value::Int\([a-z_][A-Za-z0-9_]*\))\)$/.exec (rhs);
+            const sub = /^self\.safe_dict(?:_k)?_[to]\(&([a-z_][A-Za-z0-9_]*), (?:"[A-Za-z0-9_]+"|Value::Int\([a-z_][A-Za-z0-9_]*\))\)$/.exec (rhs)
+                ?? /^([a-z_][A-Za-z0-9_]*)(?:\.as_array\(\)\.map\(Vec::as_slice\)\.unwrap_or_default\(\))?\.get\((?:\d+|[a-z_][A-Za-z0-9_]* as usize)\)\.and_then\(Value::as_dict\)$/.exec (rhs);
             const cm = /^self\.call_method_[to]\("([a-z0-9_]+)", (&\[[^\]]*\])\)\.await$/.exec (rhs) ?? /^self\.([a-z0-9_]+)\((&\[[^\]]*\])\)\.await(?:\.unwrap_or_default\(\))?$/.exec (rhs);
             const ok = (cm !== null && containerOpIsEndpoint (`self.${cm[1]}(${cm[2]}).await`)) || (sub !== null && sub[1] !== name && (this.nativeList (sub[1], pos) || this.facts (sub[1], pos)?.lenSafe === true));
             if (!ok) return false;
