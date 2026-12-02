@@ -306,6 +306,7 @@ export default class foxbit extends foxbitRest {
         if ((active === undefined) && (market['symbol'] in this.orderbooks)) {
             const stored = this.orderbooks[market['symbol']];
             stored.reset ({});
+            stored['nonce'] = undefined;
             stored.cache = [];
         }
         const extra: Dict = this.extend (this.omit (params, 'interval'), {
@@ -331,39 +332,35 @@ export default class foxbit extends foxbitRest {
         const orderbook = this.orderbooks[symbol];
         const event = this.safeString (message, 'event');
         if (event === 'snapshot') {
-            this.handleOrderBookSnapshot (client, orderbook, data, symbol, requestParams);
+            const buffered = orderbook.cache;
+            const bufferedLength = buffered.length;
+            const cached: any[] = [];
+            for (let i = 0; i < bufferedLength; i++) {
+                cached.push (buffered[i]);
+            }
+            this.handleOrderBookSnapshot (client, orderbook, data, symbol, requestParams, cached);
             return;
         }
         if (orderbook['nonce'] === undefined) {
-            this.bufferOrderBookUpdate (orderbook, data);
+            orderbook.cache.push (data);
+            const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
+            const maxBufferedUpdates = this.safeInteger (bookOptions, 'maxBufferedUpdates', 1000);
+            const cache = orderbook.cache;
+            const cacheLength = cache.length;
+            if (cacheLength > maxBufferedUpdates) {
+                const dropped = cacheLength - maxBufferedUpdates;
+                const kept: any[] = [];
+                for (let i = 0; i < cacheLength; i++) {
+                    if (i >= dropped) {
+                        kept.push (cache[i]);
+                    }
+                }
+                orderbook.cache = kept;
+            }
             return;
         }
         if (this.handleOrderBookDelta (client, orderbook, data, requestParams)) {
             client.resolve (orderbook, messageHash);
-        }
-    }
-
-    /**
-     * @ignore
-     * @method
-     * @name foxbit#bufferOrderBookUpdate
-     * @description keeps an update that arrived before the snapshot, dropping the oldest ones past options.watchOrderBook.maxBufferedUpdates, a dropped update shows as a gap when the buffer is replayed and asks for a new snapshot
-     * @param {object} orderbook the stored orderbook
-     * @param {object} data the orderbook update
-     */
-    bufferOrderBookUpdate (orderbook: any, data: Dict) {
-        const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
-        const maxBufferedUpdates = this.safeInteger (bookOptions, 'maxBufferedUpdates', 1000);
-        orderbook.cache.push (data);
-        const cache = orderbook.cache;
-        const cacheLength = cache.length;
-        if (cacheLength > maxBufferedUpdates) {
-            const dropped = cacheLength - maxBufferedUpdates;
-            const kept: any[] = [];
-            for (let i = 0; i < maxBufferedUpdates; i++) {
-                kept.push (cache[this.sum (dropped, i)]);
-            }
-            orderbook.cache = kept;
         }
     }
 
@@ -377,8 +374,9 @@ export default class foxbit extends foxbitRest {
      * @param {object} data the snapshot
      * @param {string} symbol unified market symbol
      * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @param {object[]} cached the updates buffered before the snapshot, past options.watchOrderBook.maxBufferedUpdates the oldest ones are dropped and the gap they leave asks for a new snapshot
      */
-    handleOrderBookSnapshot (client: Client, orderbook: any, data: Dict, symbol: string, requestParams: Dict) {
+    handleOrderBookSnapshot (client: Client, orderbook: any, data: Dict, symbol: string, requestParams: Dict, cached: any[]) {
         const messageHash = 'orderbook:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash);
         const snapshotRetries = this.safeInteger (subscription, 'snapshotRetries', 0);
@@ -391,14 +389,15 @@ export default class foxbit extends foxbitRest {
         const notReady = (sequenceId === 0) && (bidsLength === 0) && (asksLength === 0);
         const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
         const retries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
-        const pending = this.orderBookUpdatesSinceRestart (orderbook.cache);
+        const pending = this.orderBookUpdatesSinceRestart (cached);
         const untrusted = !notReady && !this.isOrderBookSnapshotTrusted (sequenceId, pending, deadEpochNonce);
         if ((subscription !== undefined) && ((notReady && (snapshotRetries < retries)) || untrusted)) {
-            orderbook.cache = [];
+            const retained: any[] = [];
             const retainedLength = pending.length;
             for (let i = 0; i < retainedLength; i++) {
-                orderbook.cache.push (pending[i]);
+                retained.push (pending[i]);
             }
+            orderbook.cache = retained;
             const retryId = this.uuid ();
             subscription['snapshotRetries'] = this.sum (snapshotRetries, 1);
             subscription['retryId'] = retryId;
@@ -424,6 +423,8 @@ export default class foxbit extends foxbitRest {
         orderbook.cache = [];
         const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
         const pendingLength = pending.length;
+        const leftover: any[] = [];
+        let resyncSeed: any = undefined;
         let synced = true;
         for (let i = 0; i < pendingLength; i++) {
             const update = pending[i];
@@ -437,23 +438,35 @@ export default class foxbit extends foxbitRest {
                     this.resyncOrderBook (client, orderbook, requestParams, undefined, true);
                     synced = false;
                 } else if (covered && (lastSequenceId !== undefined) && (nonce > this.sum (lastSequenceId, maxRegression))) {
+                    resyncSeed = update;
                     this.resyncOrderBook (client, orderbook, requestParams, update, true);
                     synced = false;
                 } else if (covered) {
                     synced = true;
                 } else if ((firstSequenceId !== undefined) && (firstSequenceId > this.sum (nonce, 1))) {
+                    resyncSeed = update;
                     this.resyncOrderBook (client, orderbook, requestParams, update, false);
                     synced = false;
                 } else {
                     this.applyOrderBookUpdate (orderbook, update);
                 }
             } else {
-                orderbook.cache.push (update);
+                leftover.push (update);
             }
         }
         if (synced) {
             client.resolve (orderbook, messageHash);
+            return;
         }
+        const merged: any[] = [];
+        if (resyncSeed !== undefined) {
+            merged.push (resyncSeed);
+        }
+        const leftoverLength = leftover.length;
+        for (let i = 0; i < leftoverLength; i++) {
+            merged.push (leftover[i]);
+        }
+        orderbook.cache = merged;
     }
 
     /**
@@ -533,10 +546,12 @@ export default class foxbit extends foxbitRest {
             client.subscriptions[messageHash] = subscription;
         }
         orderbook.reset ({});
-        orderbook.cache = [];
+        orderbook['nonce'] = undefined;
+        const seeded: any[] = [];
         if (seed !== undefined) {
-            orderbook.cache.push (seed);
+            seeded.push (seed);
         }
+        orderbook.cache = seeded;
         this.spawn (this.resubscribeOrderBook, client, requestParams);
     }
 
