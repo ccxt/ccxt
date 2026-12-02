@@ -3084,6 +3084,266 @@
                     }
                 ]
             }
+        ],
+        "fetchFundingRates": [
+            {
+                "description": "all swap markets",
+                "method": "fetchFundingRates",
+                "input": [],
+                "httpResponse": {
+                    "success": true,
+                    "code": 0,
+                    "data": [
+                        {
+                            "symbol": "BTC_USDT",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59915.6,
+                            "fairPrice": 59895.6,
+                            "fundingType": 0
+                        },
+                        {
+                            "symbol": "ETH_USDT",
+                            "fundingRate": 0.000088,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 1680.81,
+                            "fairPrice": 1680.16,
+                            "fundingType": 0
+                        },
+                        {
+                            "symbol": "BTC_USD",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.003,
+                            "minFundingRate": -0.003,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59841.5,
+                            "fairPrice": 59818.2,
+                            "fundingType": 0
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": {
+                        "info": {
+                            "symbol": "BTC_USDT",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59915.6,
+                            "fairPrice": 59895.6,
+                            "fundingType": 0
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796216534799,
+                        "datetime": "2026-12-02T13:02:14.799Z",
+                        "fundingRate": 0.0001,
+                        "fundingTimestamp": 1796227200000,
+                        "fundingDatetime": "2026-12-02T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    },
+                    "ETH/USDT:USDT": {
+                        "info": {
+                            "symbol": "ETH_USDT",
+                            "fundingRate": 0.000088,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 1680.81,
+                            "fairPrice": 1680.16,
+                            "fundingType": 0
+                        },
+                        "symbol": "ETH/USDT:USDT",
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796216534799,
+                        "datetime": "2026-12-02T13:02:14.799Z",
+                        "fundingRate": 0.000088,
+                        "fundingTimestamp": 1796227200000,
+                        "fundingDatetime": "2026-12-02T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    },
+                    "BTC/USD:BTC": {
+                        "info": {
+                            "symbol": "BTC_USD",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.003,
+                            "minFundingRate": -0.003,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59841.5,
+                            "fairPrice": 59818.2,
+                            "fundingType": 0
+                        },
+                        "symbol": "BTC/USD:BTC",
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796216534799,
+                        "datetime": "2026-12-02T13:02:14.799Z",
+                        "fundingRate": 0.0001,
+                        "fundingTimestamp": 1796227200000,
+                        "fundingDatetime": "2026-12-02T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    }
+                }
+            },
+            {
+                "description": "filtered by symbols",
+                "method": "fetchFundingRates",
+                "input": [
+                    [
+                        "BTC/USDT:USDT",
+                        "ETH/USDT:USDT"
+                    ]
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "code": 0,
+                    "data": [
+                        {
+                            "symbol": "BTC_USDT",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59915.6,
+                            "fairPrice": 59895.6,
+                            "fundingType": 0
+                        },
+                        {
+                            "symbol": "ETH_USDT",
+                            "fundingRate": 0.000088,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 1680.81,
+                            "fairPrice": 1680.16,
+                            "fundingType": 0
+                        },
+                        {
+                            "symbol": "BTC_USD",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.003,
+                            "minFundingRate": -0.003,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59841.5,
+                            "fairPrice": 59818.2,
+                            "fundingType": 0
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": {
+                        "info": {
+                            "symbol": "BTC_USDT",
+                            "fundingRate": 0.0001,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 59915.6,
+                            "fairPrice": 59895.6,
+                            "fundingType": 0
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796216534799,
+                        "datetime": "2026-12-02T13:02:14.799Z",
+                        "fundingRate": 0.0001,
+                        "fundingTimestamp": 1796227200000,
+                        "fundingDatetime": "2026-12-02T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    },
+                    "ETH/USDT:USDT": {
+                        "info": {
+                            "symbol": "ETH_USDT",
+                            "fundingRate": 0.000088,
+                            "maxFundingRate": 0.0018,
+                            "minFundingRate": -0.0018,
+                            "collectCycle": 8,
+                            "nextSettleTime": 1796227200000,
+                            "timestamp": 1796216534799,
+                            "idxPrice": 1680.81,
+                            "fairPrice": 1680.16,
+                            "fundingType": 0
+                        },
+                        "symbol": "ETH/USDT:USDT",
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1796216534799,
+                        "datetime": "2026-12-02T13:02:14.799Z",
+                        "fundingRate": 0.000088,
+                        "fundingTimestamp": 1796227200000,
+                        "fundingDatetime": "2026-12-02T16:00:00.000Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    }
+                }
+            }
         ]
     }
 }
