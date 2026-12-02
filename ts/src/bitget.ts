@@ -4366,11 +4366,13 @@ export default class bitget extends Exchange {
             const feeCoin = this.safeString (feeStructure, 'feeCoin');
             const currencyCode = this.safeCurrencyCode (feeCoin);
             const feeCostString = this.safeString2 (feeStructure, 'totalFee', 'fee');
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             const deductionString = this.safeString (feeStructure, 'deduction');
-            const deduction = (deductionString === 'yes');
+            const shouldNegate = (deductionString !== undefined) && (deductionString !== 'yes');
             fee = {
                 'currency': currencyCode,
-                'cost': deduction ? feeCostString : Precise.stringNeg (feeCostString),
+                'cost': shouldNegate ? Precise.stringNeg (feeCostString) : feeCostString,
             };
         }
         return this.safeTrade ({
