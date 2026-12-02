@@ -3240,6 +3240,7 @@ public class Bitget extends BitgetApi
                     put( "invalid start time", BadRequest.class );
                     put( "invalid end time", BadRequest.class );
                     put( "20003", ExchangeError.class );
+                    put( "25102", MarketClosed.class );
                     put( "01001", ExchangeError.class );
                     put( "40085", PermissionDenied.class );
                     put( "40024", RestrictedLocation.class );

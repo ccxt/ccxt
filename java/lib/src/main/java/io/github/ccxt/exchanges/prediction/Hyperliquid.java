@@ -145,7 +145,7 @@ public class Hyperliquid extends HyperliquidApi
                 put( "defaultType", "prediction" );
                 put( "loadAllOutcomes", true );
                 put( "sandboxMode", false );
-                put( "outcomeQuoteCurrency", "USDH" );
+                put( "outcomeQuoteCurrency", "USDC" );
                 put( "defaultSlippage", 0.05 );
                 put( "zeroAddress", "0x0000000000000000000000000000000000000000" );
                 put( "builderFee", true );
@@ -594,12 +594,13 @@ public class Hyperliquid extends HyperliquidApi
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         String yesLabel = this.safeStringUpper(this.safeDict(sideSpecs, 0, new HashMap<String, Object>() {{}}), "name", "YES");
         String noLabel = this.safeStringUpper(this.safeDict(sideSpecs, 1, new HashMap<String, Object>() {{}}), "name", "NO");
-        String quoteCurrency = this.safeString(this.options, "outcomeQuoteCurrency", "USDH");
-        Integer szDecimals = 4; // outcomes use 4 decimal places
+        String quoteCurrency = this.safeString(outcomeInfo, "quoteToken", this.safeString(this.options, "outcomeQuoteCurrency", "USDC"));
+        String szDecimals = "4"; // outcomes use 4 decimal places
         Boolean active = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         Map<String, Object> outcomePrecision = new HashMap<String, Object>() {{
-            put( "amount", Hyperliquid.this.parseNumber(Hyperliquid.this.parsePrecision(String.valueOf(szDecimals))) );
-            put( "price", 0.0001 );
+            put( "amount", Hyperliquid.this.parseNumber(Hyperliquid.this.parsePrecision(szDecimals)) );
+            put( "price", Hyperliquid.this.parseNumber("0.00001") );
         }};
         HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
         mapLiteral1.put("id", this.outcomeCoin(yesEncoding));
@@ -683,8 +684,8 @@ public class Hyperliquid extends HyperliquidApi
                     put( "max", null );
                 }} );
                 put( "price", new HashMap<String, Object>() {{
-                    put( "min", 0.0001 );
-                    put( "max", 0.9999 );
+                    put( "min", Hyperliquid.this.parseNumber("0.00001") );
+                    put( "max", Hyperliquid.this.parseNumber("0.99999") );
                 }} );
                 put( "cost", new HashMap<String, Object>() {{
                     put( "min", Hyperliquid.this.parseNumber("1") );
@@ -2469,8 +2470,8 @@ public class Hyperliquid extends HyperliquidApi
     public String priceToPrecision(Object outcome, Object price)
     {
         Map<String, Object> market = this.market(outcome);
-        Double prec = this.safeNumber(this.safeDict(market, "precision", new HashMap<String, Object>() {{}}), "price", 0.0001);
-        Object decimals = 4;
+        Double prec = this.safeNumber(this.safeDict(market, "precision", new HashMap<String, Object>() {{}}), "price", 0.00001);
+        Object decimals = 5;
         if (java.util.Objects.equals(prec, null))
         {
             throw new ExchangeError((this.id + " priceToPrecision() missing prec")) ;
