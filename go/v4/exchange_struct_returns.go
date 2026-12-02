@@ -1087,7 +1087,7 @@ func BalancesFromMap(data any) Balances {
 }
 func BalancesToMap(b Balances) map[string]any {
 	m := map[string]any{
-		"info":      b.Info,
+		"info":      derefScalar(b.Info),
 		"timestamp": derefScalar(b.Timestamp),
 		"datetime":  derefScalar(b.Datetime),
 		"free":      floatPtrMapToAny(b.Free),

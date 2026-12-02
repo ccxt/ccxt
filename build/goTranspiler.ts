@@ -5716,6 +5716,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [1], 'featuresMapper' ],
     [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
     [ [1], 'addKeyInArrayItems' ],
+    [ [0], 'fetchPartialBalance' ],
 ]);
 GO_UNIFIED_STRING_PARAMS['pacifica.wrapAsPostAction'] = [ 0 ];
 // declared `accountId: string`; dynamic callers go through StringArg, which throws ArgumentsRequired on nil
@@ -18369,10 +18370,23 @@ function h42g14StructBoxStringKeyReads (content: string): string {
         const [ fs0, fe0 ] = goChan3Func (content, m.index);
         const fn = content.substring (fs0, fe0).replace (/"(?:[^"\\\n]|\\.)*"/g, '""').replace (/^(\t*)\/\/.*$/gm, '$1');
         const uses = (id: string) => (fn.match (new RegExp ('(?<![\\w.])' + id + '\\b', 'g')) ?? []).length;
-        if (uses (name) !== ((m[2] !== undefined) ? 2 : 3)) { continue; } // the box is read more than once: keep it
         const tail = content.substring (m.index + m[0].length, fe0);
         const isStrKey = (k: string) => ((fn.match (new RegExp ('(?:\\bvar |[(, ])' + k + ' [\\w*\\[]', 'g')) ?? []).length === 1)
             && new RegExp ('^func [^\\n]*[(, ]' + k + ' string[,)]|\\n\\t+var ' + k + ' string = ').test (fn);
+        // every top-level value of BalancesToMap / OrderBookToMap is plain (no pointer, no typed-nil container): a box only read
+        // by string keys or copied by Extend is that map, absent = the nil map, and `x[k]` is what GetValue(x, k) answered
+        if ((m[6] !== undefined) && ((elem === 'Balances') || (elem === 'OrderBook'))) {
+            const keyed = [ ...tail.matchAll (new RegExp ('(?<![\\w.])' + q.replace ('.', '\\.') + 'GetValue\\(' + name + ', ("[^"\\\\\\n]*"|\\w+)\\)', 'g')) ];
+            const copies = fn.split ('this.Extend(' + name + ', ').length - 1;
+            if ((keyed.length === 0) || (uses (name) !== 2 + keyed.length + copies) || keyed.some ((r) => !r[1].startsWith ('"') && !isStrKey (r[1]))) { continue; }
+            edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' map[string]any = ' + q + 'StructResultMap(' + rv + '.Value, ' + q + elem + 'ToMap)\n' });
+            for (const r of keyed) {
+                const at = m.index + m[0].length + (r.index ?? 0);
+                edits.push ({ 'start': at, 'end': at + r[0].length, 'text': name + '[' + r[1] + ']' });
+            }
+            continue;
+        }
+        if (uses (name) !== ((m[2] !== undefined) ? 2 : 3)) { continue; } // the box is read more than once: keep it
         const map = /^(\w+)Map$/.exec (elem);
         let read: RegExpExecArray | null = null;
         let T = '';
@@ -18415,6 +18429,21 @@ function h42g14StructBoxStringKeyReadsSelfTest (): string[] {
     ok (h42g14StructBoxStringKeyReads (tiers).includes ('\tvar result LeverageTiers = r1.Value\n\tvar tiers []LeverageTier = result.Tiers[symbol]\n\n\tch <- AsyncResult[[]LeverageTier]{Value: tiers}\n'), 'leverage tiers: ' + h42g14StructBoxStringKeyReads (tiers));
     const tiersUsed = tiers.replace ('\treturn nil', '\tthis.Use(tiers)\n\treturn nil');
     ok (h42g14StructBoxStringKeyReads (tiersUsed) === tiersUsed, 'a tiers list read elsewhere keeps the wrap');
+    const plainBox = (T: string, sig: string, b: string) => 'func (this *X) f(ch chan AsyncResult[Balance]' + sig + ') any {\n\tr := <-this.FAsync()\n\tvar box any = nil\n\tif !StructAbsent(r.Value) {\n\t\tbox = StructBox(r.Value, ' + T + 'ToMap)\n\t}\n\n' + b + '\treturn nil\n}\n';
+    const partial = h42g14StructBoxStringKeyReads (plainBox ('Balances', ', part string', '\tch <- AsyncResult[Balance]{Value: BalanceFromMap(GetValue(box, part))}\n'));
+    ok (partial.includes ('\tvar box map[string]any = StructResultMap(r.Value, BalancesToMap)\n\n\tch <- AsyncResult[Balance]{Value: BalanceFromMap(box[part])}\n') && !partial.includes ('StructAbsent'), 'balances box by a string key: ' + partial);
+    const book = h42g14StructBoxStringKeyReads (plainBox ('OrderBook', '', '\tthis.Use(this.Extend(box, map[string]any{\n\t\t"asks": this.Aggregate(GetValue(box, "asks")),\n\t\t"bids": this.Aggregate(GetValue(box, "bids")),\n\t}))\n'));
+    ok (book.includes ('\tvar box map[string]any = StructResultMap(r.Value, OrderBookToMap)\n') && book.includes ('"asks": this.Aggregate(box["asks"]),') && book.includes ('"bids": this.Aggregate(box["bids"]),') && !book.includes ('GetValue('), 'order book box by literal keys: ' + book);
+    const anyPart = plainBox ('Balances', ', part any', '\tch <- AsyncResult[Balance]{Value: BalanceFromMap(GetValue(box, part))}\n');
+    ok (h42g14StructBoxStringKeyReads (anyPart) === anyPart, 'an any key keeps the box');
+    const escapes = plainBox ('OrderBook', '', '\tthis.Use(box, GetValue(box, "asks"))\n');
+    ok (h42g14StructBoxStringKeyReads (escapes) === escapes, 'a box handed on keeps the box');
+    const rebound = plainBox ('OrderBook', '', '\tbox = this.G()\n\tthis.Use(GetValue(box, "asks"))\n');
+    ok (h42g14StructBoxStringKeyReads (rebound) === rebound, 'a rebound box keeps the box');
+    const otherT = plainBox ('Ticker', '', '\tthis.Use(GetValue(box, "last"))\n');
+    ok (h42g14StructBoxStringKeyReads (otherT) === otherT, 'another struct keeps the box');
+    const intKey = plainBox ('OrderBook', '', '\tthis.Use(GetValue(box, 0))\n');
+    ok (h42g14StructBoxStringKeyReads (intKey) === intKey, 'a numeric key keeps the box');
     return problems;
 }
 // ===== h29-H29-A22
