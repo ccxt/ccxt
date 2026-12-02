@@ -2045,7 +2045,7 @@ export default class digifinex extends Exchange {
                 throw new OrderNotFound (this.id + ' cancelOrder() ' + idValue + ' not found');
             }
             const orders = this.parseCancelOrders (response);
-            const canceled = this.safeDict (orders, 0);
+            const canceled = this.safeDict (orders, 0, {});
             return canceled as Order;
         } else {
             return this.safeOrder ({

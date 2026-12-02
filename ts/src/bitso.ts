@@ -1886,7 +1886,7 @@ export default class bitso extends Exchange {
         //     }
         //
         const payload = this.safeList (response, 'payload', []);
-        const first = this.safeDict (payload, 0);
+        const first = this.safeDict (payload, 0, {});
         return this.parseTransaction (first as Dict, currency);
     }
 

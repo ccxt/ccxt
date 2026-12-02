@@ -13833,7 +13833,7 @@ export default class binance extends Exchange {
         //         },
         //     ]
         //
-        const rate = this.safeDict (response, 0);
+        const rate = this.safeDict (response, 0, {});
         return this.parseBorrowRate (rate);
     }
 

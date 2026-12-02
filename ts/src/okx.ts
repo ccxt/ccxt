@@ -5777,7 +5777,7 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList (response, 'data', []);
-        const transaction = this.safeDict (data, 0) as Dict;
+        const transaction = this.safeDict (data, 0, {});
         return this.parseTransaction (transaction, currency);
     }
 
@@ -6334,8 +6334,9 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList (response, 'data', []);
-        const position = this.safeDict (data, 0);
-        if (position === undefined) {
+        const position = this.safeDict (data, 0, {});
+        const numPositions = data.length;
+        if (numPositions === 0) {
             throw new NullResponse (this.id + ' fetchPosition() could not find a position for ' + symbol);
         }
         return this.parsePosition (position, market);
@@ -6825,7 +6826,7 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList (response, 'data', []);
-        const transfer = this.safeDict (data, 0) as Dict;
+        const transfer = this.safeDict (data, 0, {});
         return this.parseTransfer (transfer);
     }
 

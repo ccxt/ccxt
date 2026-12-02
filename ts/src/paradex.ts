@@ -2376,14 +2376,14 @@ export default class paradex extends Exchange {
         //     }
         //
         const responseOrders = this.safeList (response, 'orders', []) as List;
-        const errors = this.safeList (response, 'errors', []) as List;
+        const errors = this.safeList (response, 'errors', []);
         const result: Order[] = [];
         for (let i = 0; i < orders.length; i++) {
             const responseOrder = this.safeDict (responseOrders, i);
             if (responseOrder !== undefined) {
                 result.push (this.parseOrder (this.extend ({}, responseOrder)));
             } else {
-                const error = this.safeDict (errors, i);
+                const error = this.safeDict (errors, i, {});
                 result.push (this.safeOrder ({
                     'info': error,
                     'status': 'rejected',

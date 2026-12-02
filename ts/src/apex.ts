@@ -1130,8 +1130,9 @@ export default class apex extends Exchange {
         //     }
         //
         const tickers = this.safeList (response, 'data', []);
-        const rawTicker = this.safeDict (tickers, 0);
-        if (rawTicker === undefined) {
+        const rawTicker = this.safeDict (tickers, 0, {});
+        const numTickers = tickers.length;
+        if (numTickers === 0) {
             throw new BadResponse (this.id + ' fetchFundingRate() returned no data for ' + symbol);
         }
         const responseMarketId = this.safeString (rawTicker, 'symbol', '');
