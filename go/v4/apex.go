@@ -1513,6 +1513,10 @@ func (this *Apex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol 
 		rawTicker, _ = tickers[0].(map[string]any)
 	}
 	if rawTicker == nil {
+		rawTicker = map[string]any{}
+	}
+	var numTickers int = len(tickers)
+	if numTickers == 0 {
 		panic(BadResponse(this.Id + " fetchFundingRate() returned no data for " + symbol))
 	}
 	var responseMarketId *string = this.SafeString(rawTicker, "symbol", "")

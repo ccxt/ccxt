@@ -3127,6 +3127,10 @@ func (this *Woo) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, opt
 		first, _ = rows[0].(map[string]any)
 	}
 	if first == nil {
+		first = map[string]any{}
+	}
+	var numRows int = len(rows)
+	if numRows == 0 {
 		panic(BadSymbol(this.Id + " fetchTicker() could not find ticker data for " + symbol))
 	}
 	var ticker map[string]any = this.Extend(map[string]any{
@@ -3435,11 +3439,11 @@ func (this *Woo) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ..
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes264419 []any = r1.Value
-		if retRes264419 == nil {
+		var retRes264519 []any = r1.Value
+		if retRes264519 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes264419)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes264519)}
 		}
 		return nil
 	}
@@ -4066,11 +4070,11 @@ func (this *Woo) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalA
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes310115 []any = TransactionsToList(r.Value)
-	if retRes310115 == nil {
+	var retRes310215 []any = TransactionsToList(r.Value)
+	if retRes310215 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes310115)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes310215)}
 	}
 	return nil
 }
@@ -4110,11 +4114,11 @@ func (this *Woo) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes311915 []any = TransactionsToList(r.Value)
-	if retRes311915 == nil {
+	var retRes312015 []any = TransactionsToList(r.Value)
+	if retRes312015 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes311915)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes312015)}
 	}
 	return nil
 }
@@ -4714,16 +4718,16 @@ func (this *Woo) Sign(path string, optionalArgs ...any) map[string]any {
 		signedHeaders["x-api-signature"] = this.Hmac(this.Encode(auth), this.Encode(this.Secret), sha256)
 		requestHeaders = signedHeaders
 	}
-	var literal357715 map[string]any = map[string]any{
+	var literal357815 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal357715["body"] = *requestBody
+		literal357815["body"] = *requestBody
 	}
-	return literal357715
+	return literal357815
 }
 func (this *Woo) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
@@ -4825,11 +4829,11 @@ func (this *Woo) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes365219 []any = r1.Value
-		if retRes365219 == nil {
+		var retRes365319 []any = r1.Value
+		if retRes365319 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes365219)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes365319)}
 		}
 		return nil
 	}
@@ -5157,11 +5161,11 @@ func (this *Woo) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHi
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes387319 []any = r1.Value
-		if retRes387319 == nil {
+		var retRes387419 []any = r1.Value
+		if retRes387419 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes387319)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes387419)}
 		}
 		return nil
 	}
@@ -5462,11 +5466,11 @@ func (this *Woo) addMarginBody(ch chan AsyncResult[map[string]any], symbol strin
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes414515 map[string]any = r.Value
-	if retRes414515 == nil {
+	var retRes414615 map[string]any = r.Value
+	if retRes414615 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes414515}
+		ch <- AsyncResult[map[string]any]{Value: retRes414615}
 	}
 	return nil
 }
@@ -5497,11 +5501,11 @@ func (this *Woo) reduceMarginBody(ch chan AsyncResult[map[string]any], symbol st
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes416015 map[string]any = r.Value
-	if retRes416015 == nil {
+	var retRes416115 map[string]any = r.Value
+	if retRes416115 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes416015}
+		ch <- AsyncResult[map[string]any]{Value: retRes416115}
 	}
 	return nil
 }

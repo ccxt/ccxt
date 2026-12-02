@@ -2738,6 +2738,9 @@ func (this *Digifinex) cancelOrderBody(ch chan AsyncResult[Order], id string, op
 		if 0 < len(orders) {
 			canceled, _ = orders[0].(map[string]any)
 		}
+		if canceled == nil {
+			canceled = map[string]any{}
+		}
 
 		ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
 		return nil

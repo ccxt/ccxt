@@ -179,8 +179,9 @@ func (this *Upbit) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(tickers)}
 		return nil
 	}
+	var tickerSymbols []string = this.MarketSymbols(symbols)
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbols)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, tickerSymbols)}
 	return nil
 }
 
@@ -857,7 +858,7 @@ func (this *Upbit) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"cost":     feeCost,
 		}
 	}
-	var literal59631 map[string]any = map[string]any{
+	var literal59731 map[string]any = map[string]any{
 		"id":           this.SafeString(trade, "trade_uuid"),
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -873,9 +874,9 @@ func (this *Upbit) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"info":         trade,
 	}
 	if cost != nil {
-		literal59631["cost"] = *cost
+		literal59731["cost"] = *cost
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal59631, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal59731, marketResolved))
 }
 func (this *Upbit) HandleMyOrder(client ccxt.ClientInterface, message map[string]any) {
 	// see: parseWsOrder

@@ -2391,10 +2391,10 @@ func (this *PredictionExchange) IntToRlpHex(value *int64) string {
 	}
 	return hex
 }
-func (this *PredictionExchange) HexToRlpBytes(hexValue any) string {
+func (this *PredictionExchange) HexToRlpBytes(hexValue *string) string {
 	// a hex value (e.g. an RPC result) as minimal big-endian byte hex; leading zero bytes
 	// are stripped and 0 becomes the empty byte string (RLP integer encoding)
-	if IsEqual(hexValue, nil) {
+	if hexValue == nil {
 		return ""
 	}
 	var h string = this.Remove0xPrefix(hexValue)

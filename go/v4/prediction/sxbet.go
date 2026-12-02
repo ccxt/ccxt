@@ -1089,7 +1089,8 @@ func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optiona
 		panic(r4.Err)
 	}
 	nonceResult := r4.Value
-	var nonceHex string = this.HexToRlpBytes(nonceResult)
+	var nonceResultHex *string = this.SafeString([]any{nonceResult}, 0)
+	var nonceHex string = this.HexToRlpBytes(nonceResultHex)
 	var nonce *string
 	if nonceHex == "" {
 		retStr := "0"
@@ -1878,11 +1879,11 @@ func (this *Sxbet) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrd
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes137115 []any = ccxt.PredictionOrdersToList(r.Value)
-	if retRes137115 == nil {
+	var retRes137215 []any = ccxt.PredictionOrdersToList(r.Value)
+	if retRes137215 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes137115)}
+		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes137215)}
 	}
 	return nil
 }
@@ -2347,7 +2348,7 @@ func (this *Sxbet) ParseSxbetV3Position(raw any) any {
 	var totalStake *string = this.SafeString(raw, "totalStake", "0")
 	var pnl *string = this.SafeString(raw, "pnl")
 	var timestamp *int64 = this.Parse8601(this.SafeString(raw, "betTime"))
-	var literal167144 map[string]any = map[string]any{
+	var literal167244 map[string]any = map[string]any{
 		"outcome":             this.SafeString(outcomeObj, "outcome"),
 		"outcomeId":           this.SafeString(outcomeObj, "outcomeId", outcomeId),
 		"label":               this.SafeString(outcomeObj, "label"),
@@ -2363,11 +2364,11 @@ func (this *Sxbet) ParseSxbetV3Position(raw any) any {
 		"info":                raw,
 	}
 	if pnl != nil {
-		literal167144["realizedPnl"] = this.ParseNumber(ccxt.Precise.StringDiv(pnl, usdcDecimals, 6))
+		literal167244["realizedPnl"] = this.ParseNumber(ccxt.Precise.StringDiv(pnl, usdcDecimals, 6))
 	} else {
-		literal167144["realizedPnl"] = nil
+		literal167244["realizedPnl"] = nil
 	}
-	return this.SafePredictionPosition(literal167144)
+	return this.SafePredictionPosition(literal167244)
 }
 
 /**
@@ -2432,11 +2433,11 @@ func (this *Sxbet) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var result []any = []any{}
 	var rawTradesLength int = len(rawTrades)
 	for i := 0; i < rawTradesLength; i++ {
-		rawTradesDict172453, _ := rawTrades[i].(map[string]any)
-		if rawTradesDict172453 == nil {
-			rawTradesDict172453 = map[string]any{}
+		rawTradesDict172553, _ := rawTrades[i].(map[string]any)
+		if rawTradesDict172553 == nil {
+			rawTradesDict172553 = map[string]any{}
 		}
-		var settlement any = this.ParseSettlement(rawTradesDict172453)
+		var settlement any = this.ParseSettlement(rawTradesDict172553)
 		if (wantedOutcomeId == nil) || (this.SafeString(settlement, "outcomeId") == wantedOutcomeId || (this.SafeString(settlement, "outcomeId") != nil && wantedOutcomeId != nil && *this.SafeString(settlement, "outcomeId") == *wantedOutcomeId)) {
 			result = append(result, settlement)
 		}
@@ -2520,7 +2521,7 @@ func (this *Sxbet) ParseSettlement(trade map[string]any, optionalArgs ...any) an
 			return 0
 		}()
 	}
-	var literal178815 map[string]any = map[string]any{
+	var literal178915 map[string]any = map[string]any{
 		"info":      trade,
 		"id":        this.SafeString(trade, "tradeId"),
 		"timestamp": timestamp,
@@ -2538,9 +2539,9 @@ func (this *Sxbet) ParseSettlement(trade map[string]any, optionalArgs ...any) an
 		"pnl":       this.ParseNumber(pnl),
 	}
 	if resultLabel != nil {
-		literal178815["result"] = *resultLabel
+		literal178915["result"] = *resultLabel
 	}
-	return literal178815
+	return literal178915
 }
 
 /**

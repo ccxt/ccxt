@@ -5610,12 +5610,12 @@ func (this *BaseExchange) watchBalanceBody(ch chan AsyncResult[Balances], option
 	_ = params
 	panic(NotSupported(this.Id + " watchBalance() is not supported yet"))
 }
-func (this *BaseExchange) FetchPartialBalanceAsync(part any, optionalArgs ...any) <-chan AsyncResult[Balance] {
+func (this *BaseExchange) FetchPartialBalanceAsync(part string, optionalArgs ...any) <-chan AsyncResult[Balance] {
 	ch := make(chan AsyncResult[Balance], 1)
 	go this.fetchPartialBalanceBody(ch, part, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPartialBalanceBody(ch chan AsyncResult[Balance], part any, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPartialBalanceBody(ch chan AsyncResult[Balance], part string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5625,12 +5625,9 @@ func (this *BaseExchange) fetchPartialBalanceBody(ch chan AsyncResult[Balance], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var balance any = nil
-	if !StructAbsent(r.Value) {
-		balance = StructBox(r.Value, BalancesToMap)
-	}
+	var balance map[string]any = StructResultMap(r.Value, BalancesToMap)
 
-	ch <- AsyncResult[Balance]{Value: BalanceFromMap(GetValue(balance, part))}
+	ch <- AsyncResult[Balance]{Value: BalanceFromMap(balance[part])}
 	return nil
 }
 func (this *BaseExchange) FetchFreeBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balance] {
@@ -8075,8 +8072,8 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 					if r.Err != nil {
 						panic(r.Err)
 					}
-					response := r.Value
-					var responseLength int = GetArrayLength(response)
+					response, _ := r.Value.([]any)
+					var responseLength int = len(response)
 					if this.Verbose {
 						var backwardMessage string = "Dynamic pagination call " + strconv.Itoa((i + 1)) + " method " + method + " response length " + strconv.Itoa(responseLength)
 						if paginationTimestamp != nil {
@@ -8107,8 +8104,8 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 					if r1.Err != nil {
 						panic(r1.Err)
 					}
-					forwardResponse := r1.Value
-					var responseLength int = GetArrayLength(forwardResponse)
+					forwardResponse, _ := r1.Value.([]any)
+					var responseLength int = len(forwardResponse)
 					if this.Verbose {
 						var forwardMessage string = "Dynamic pagination call " + strconv.Itoa((i + 1)) + " method " + method + " response length " + strconv.Itoa(responseLength)
 						if paginationTimestamp != nil {
@@ -8579,9 +8576,9 @@ func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				response := r.Value
+				response, _ := r.Value.([]any)
 				errors = 0
-				var responseLength int = GetArrayLength(response)
+				var responseLength int = len(response)
 				if this.Verbose {
 					var incrementalMessage string = "Incremental pagination call " + strconv.Itoa((i + 1)) + " method " + method + " response length " + strconv.Itoa(responseLength)
 					this.Log(incrementalMessage)
@@ -10791,14 +10788,11 @@ func (this *Exchange) fetchL2OrderBookBody(ch chan AsyncResult[OrderBook], symbo
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orderbook any = nil
-	if !StructAbsent(r.Value) {
-		orderbook = StructBox(r.Value, OrderBookToMap)
-	}
+	var orderbook map[string]any = StructResultMap(r.Value, OrderBookToMap)
 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.Extend(orderbook, map[string]any{
-		"asks": this.SortBy(this.Aggregate(GetValue(orderbook, "asks")), 0),
-		"bids": this.SortBy(this.Aggregate(GetValue(orderbook, "bids")), 0, true),
+		"asks": this.SortBy(this.Aggregate(orderbook["asks"]), 0),
+		"bids": this.SortBy(this.Aggregate(orderbook["bids"]), 0, true),
 	}))}
 	return nil
 }

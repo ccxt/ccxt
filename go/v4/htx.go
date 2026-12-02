@@ -8491,11 +8491,14 @@ func (this *Htx) ParseCancelOrders(orders map[string]any) []any {
 	//     }
 	//
 	var successes *string = this.SafeString(orders, "successes")
-	var success any = nil
+	var success []string = []string{}
 	if successes != nil {
 		success = strings.Split(*successes, ",")
 	} else {
-		success = this.SafeList(orders, "success", []any{})
+		var successList []string = this.SafeStringList(orders, []any{"success"})
+		if successList != nil {
+			success = successList
+		}
 	}
 	var failed []any = SafeList2Typed(orders, "errors", "failed")
 	var data []any = SafeListTyped(orders, "data")
@@ -8509,7 +8512,7 @@ func (this *Htx) ParseCancelOrders(orders map[string]any) []any {
 			"clientOrderId": this.SafeString(order, "client_order_id"),
 		})))
 	}
-	for i := 0; i < GetArrayLength(success); i++ {
+	for i := 0; i < len(success); i++ {
 		var order *string = this.SafeString(success, i)
 		result = append(result, OrderToMap(this.SafeOrder(map[string]any{
 			"info":   order,
@@ -9423,7 +9426,7 @@ func (this *Htx) ParseTransfer(transfer map[string]any, optionalArgs ...any) Tra
 		statusStr3 := "failed"
 		status = &statusStr3
 	}
-	var literal690815 map[string]any = map[string]any{
+	var literal691115 map[string]any = map[string]any{
 		"info":        transfer,
 		"id":          id,
 		"timestamp":   timestamp,
@@ -9435,9 +9438,9 @@ func (this *Htx) ParseTransfer(transfer map[string]any, optionalArgs ...any) Tra
 		"status":      nil,
 	}
 	if status != nil {
-		literal690815["status"] = *status
+		literal691115["status"] = *status
 	}
-	return TransferEntryFromMap(literal690815)
+	return TransferEntryFromMap(literal691115)
 }
 
 /**
@@ -9862,11 +9865,11 @@ func (this *Htx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHi
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes719923 []any = r1.Value
-			if retRes719923 == nil {
+			var retRes720223 []any = r1.Value
+			if retRes720223 == nil {
 				ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 			} else {
-				ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes719923)}
+				ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes720223)}
 			}
 			return nil
 		}
@@ -9875,11 +9878,11 @@ func (this *Htx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHi
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes720119 []any = r2.Value
-		if retRes720119 == nil {
+		var retRes720419 []any = r2.Value
+		if retRes720419 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes720119)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes720419)}
 		}
 		return nil
 	}
@@ -11285,11 +11288,11 @@ func (this *Htx) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArg
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes858719 []any = r1.Value
-		if retRes858719 == nil {
+		var retRes859019 []any = r1.Value
+		if retRes859019 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes858719)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes859019)}
 		}
 		return nil
 	}

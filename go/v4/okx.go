@@ -7986,6 +7986,9 @@ func (this *Okx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 	if 0 < len(data) {
 		transaction, _ = data[0].(map[string]any)
 	}
+	if transaction == nil {
+		transaction = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(transaction, currency)}
 	return nil
@@ -8723,6 +8726,10 @@ func (this *Okx) fetchPositionBody(ch chan AsyncResult[Position], symbol string,
 		position, _ = data[0].(map[string]any)
 	}
 	if position == nil {
+		position = map[string]any{}
+	}
+	var numPositions int = len(data)
+	if numPositions == 0 {
 		panic(NullResponse(this.Id + " fetchPosition() could not find a position for " + symbol))
 	}
 
@@ -8845,11 +8852,11 @@ func (this *Okx) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArg
 	positions, _ = response["data"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		positionsDict643355, _ := positions[i].(map[string]any)
-		if positionsDict643355 == nil {
-			positionsDict643355 = map[string]any{}
+		positionsDict643455, _ := positions[i].(map[string]any)
+		if positionsDict643455 == nil {
+			positionsDict643455 = map[string]any{}
 		}
-		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(positionsDict643355))
+		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(positionsDict643455))
 		result = append(result, parsedPosition)
 	}
 
@@ -8882,11 +8889,11 @@ func (this *Okx) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], sy
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes645015 []any = PositionsToList(r.Value)
-	if retRes645015 == nil {
+	var retRes645115 []any = PositionsToList(r.Value)
+	if retRes645115 == nil {
 		ch <- AsyncResult[[]Position]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Position]{Value: PositionsFromList(retRes645015)}
+		ch <- AsyncResult[[]Position]{Value: PositionsFromList(retRes645115)}
 	}
 	return nil
 }
@@ -9253,7 +9260,7 @@ func (this *Okx) ParseTransfer(transfer map[string]any, optionalArgs ...any) Tra
 	if balanceChange != nil {
 		amount = this.ParseNumber(Precise.StringAbs(balanceChange))
 	}
-	var literal676415 map[string]any = map[string]any{
+	var literal676515 map[string]any = map[string]any{
 		"info":      transfer,
 		"id":        id,
 		"timestamp": timestamp,
@@ -9263,16 +9270,16 @@ func (this *Okx) ParseTransfer(transfer map[string]any, optionalArgs ...any) Tra
 		"status":    this.ParseTransferStatus(this.SafeString(transfer, "state")),
 	}
 	if fromAccountId == nil {
-		literal676415["fromAccount"] = nil
+		literal676515["fromAccount"] = nil
 	} else {
-		literal676415["fromAccount"] = this.SafeString(accountsById, fromAccountId)
+		literal676515["fromAccount"] = this.SafeString(accountsById, fromAccountId)
 	}
 	if toAccountId == nil {
-		literal676415["toAccount"] = nil
+		literal676515["toAccount"] = nil
 	} else {
-		literal676415["toAccount"] = this.SafeString(accountsById, toAccountId)
+		literal676515["toAccount"] = this.SafeString(accountsById, toAccountId)
 	}
-	return TransferEntryFromMap(literal676415)
+	return TransferEntryFromMap(literal676515)
 }
 func (this *Okx) ParseTransferStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -9347,6 +9354,9 @@ func (this *Okx) fetchTransferBody(ch chan AsyncResult[TransferEntry], id string
 	var transfer map[string]any
 	if 0 < len(data) {
 		transfer, _ = data[0].(map[string]any)
+	}
+	if transfer == nil {
+		transfer = map[string]any{}
 	}
 
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(transfer)}
@@ -9546,16 +9556,16 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	} else {
 		requestHeaders = nil
 	}
-	var literal698615 map[string]any = map[string]any{
+	var literal698715 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal698615["body"] = *requestBody
+		literal698715["body"] = *requestBody
 	}
-	return literal698615
+	return literal698715
 }
 func (this *Okx) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	//
@@ -10605,12 +10615,12 @@ func (this *Okx) modifyMarginHelperBody(ch chan AsyncResult[MarginModification],
 		entry = map[string]any{}
 	}
 	var errorCode *string = this.SafeString(response, "code")
-	var ternaryStr778422 string = "failed"
+	var ternaryStr778522 string = "failed"
 	if errorCode != nil && *errorCode == "0" {
-		ternaryStr778422 = "ok"
+		ternaryStr778522 = "ok"
 	}
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(entry, market), map[string]any{
-		"status": ternaryStr778422,
+		"status": ternaryStr778522,
 	}))}
 	return nil
 }
@@ -11439,11 +11449,11 @@ func (this *Okx) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest
 		instrumentData, _ = response["data"].([]any)
 		var instrumentInterests []any = []any{}
 		for i := 0; i < len(instrumentData); i++ {
-			instrumentDataList836469, _ := instrumentData[i].([]any)
-			if instrumentDataList836469 == nil {
-				instrumentDataList836469 = []any{}
+			instrumentDataList836569, _ := instrumentData[i].([]any)
+			if instrumentDataList836569 == nil {
+				instrumentDataList836569 = []any{}
 			}
-			instrumentInterests = append(instrumentInterests, OpenInterestToMap(this.ParseOpenInterestRow(instrumentDataList836469, market)))
+			instrumentInterests = append(instrumentInterests, OpenInterestToMap(this.ParseOpenInterestRow(instrumentDataList836569, market)))
 		}
 
 		ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(this.FilterBySymbolSinceLimit(this.SortBy(instrumentInterests, "timestamp"), this.SafeString(market, "symbol"), since, limit))}
@@ -11495,11 +11505,11 @@ func (this *Okx) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest
 	data, _ = response["data"].([]any)
 	var interests []any = []any{}
 	for i := 0; i < len(data); i++ {
-		dataList839855, _ := data[i].([]any)
-		if dataList839855 == nil {
-			dataList839855 = []any{}
+		dataList839955, _ := data[i].([]any)
+		if dataList839955 == nil {
+			dataList839955 = []any{}
 		}
-		interests = append(interests, OpenInterestToMap(this.ParseOpenInterestRow(dataList839855, nil)))
+		interests = append(interests, OpenInterestToMap(this.ParseOpenInterestRow(dataList839955, nil)))
 	}
 
 	ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(this.FilterBySymbolSinceLimit(this.SortBy(interests, "timestamp"), nil, since, limit))}
@@ -11847,8 +11857,8 @@ func (this *Okx) ParseDepositWithdrawFees(response any, optionalArgs ...any) map
 	for i := 0; i < len(depositWithdrawCodes); i++ {
 		var code string = depositWithdrawCodes[i]
 		var currency map[string]any = this.Currency(&code)
-		depositWithdrawFeesMap868479, _ := depositWithdrawFees[code].(map[string]any)
-		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFeesMap868479, currency)
+		depositWithdrawFeesMap868579, _ := depositWithdrawFees[code].(map[string]any)
+		depositWithdrawFees[code] = this.AssignDefaultDepositWithdrawFees(depositWithdrawFeesMap868579, currency)
 	}
 	return depositWithdrawFees
 }
@@ -12500,14 +12510,14 @@ func (this *Okx) closePositionBody(ch chan AsyncResult[Order], symbol string, op
 	var data []any
 	data, _ = response["data"].([]any)
 
-	var dataDict917132 map[string]any
+	var dataDict917232 map[string]any
 	if len(data) > 0 {
-		dataDict917132, _ = data[0].(map[string]any)
+		dataDict917232, _ = data[0].(map[string]any)
 	}
-	if dataDict917132 == nil {
-		dataDict917132 = map[string]any{}
+	if dataDict917232 == nil {
+		dataDict917232 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict917132, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict917232, market)}
 	return nil
 }
 

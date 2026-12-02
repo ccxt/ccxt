@@ -3365,6 +3365,10 @@ func (this *Blofin) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 		first, _ = data[0].(map[string]any)
 	}
 	if first == nil {
+		first = map[string]any{}
+	}
+	var numAddresses int = len(data)
+	if numAddresses == 0 {
 		if messagePiece := this.SafeString(request, "chain", chain); messagePiece != nil {
 			messageText := this.Id + " fetchDepositAddress() returned no address for " + code + " on " + *messagePiece
 			panic(InvalidAddress(messageText))
@@ -3783,11 +3787,11 @@ func (this *Blofin) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes267119 []any = r1.Value
-		if retRes267119 == nil {
+		var retRes267219 []any = r1.Value
+		if retRes267219 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes267119)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes267219)}
 		}
 		return nil
 	}
@@ -3889,7 +3893,7 @@ func (this *Blofin) ParseTransaction(transaction map[string]any, optionalArgs ..
 	var feeCurrencyId *string = this.SafeString(transaction, "feeCurrency")
 	var feeCode *string = this.SafeCurrencyCode(feeCurrencyId)
 	var feeCost *float64 = this.SafeNumber(transaction, "fee")
-	var literal276015 map[string]any = map[string]any{
+	var literal276115 map[string]any = map[string]any{
 		"info":        transaction,
 		"id":          nil,
 		"currency":    code,
@@ -3915,12 +3919,12 @@ func (this *Blofin) ParseTransaction(transaction map[string]any, optionalArgs ..
 		},
 	}
 	if id != nil {
-		literal276015["id"] = *id
+		literal276115["id"] = *id
 	}
 	if status != nil {
-		literal276015["status"] = *status
+		literal276115["status"] = *status
 	}
-	return TransactionFromMap(literal276015)
+	return TransactionFromMap(literal276115)
 }
 func (this *Blofin) ParseTransactionWithdrawalStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4211,6 +4215,10 @@ func (this *Blofin) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
 		position, _ = data[0].(map[string]any)
 	}
 	if position == nil {
+		position = map[string]any{}
+	}
+	var numPositions int = len(data)
+	if numPositions == 0 {
 		panic(NullResponse(this.Id + " fetchPosition() returned empty position"))
 	}
 
@@ -4964,11 +4972,11 @@ func (this *Blofin) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes351319 []any = r1.Value
-		if retRes351319 == nil {
+		var retRes351519 []any = r1.Value
+		if retRes351519 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes351319)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes351519)}
 		}
 		return nil
 	}
@@ -5208,12 +5216,12 @@ func (this *Blofin) setPositionModeBody(ch chan AsyncResult[map[string]any], hed
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var ternaryStr365328 string = "net_mode"
+	var ternaryStr365528 string = "net_mode"
 	if hedged {
-		ternaryStr365328 = "long_short_mode"
+		ternaryStr365528 = "long_short_mode"
 	}
 	var request map[string]any = map[string]any{
-		"positionMode": ternaryStr365328,
+		"positionMode": ternaryStr365528,
 	}
 
 	//

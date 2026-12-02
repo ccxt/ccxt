@@ -616,7 +616,7 @@ func (this *Hyperliquid) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]c
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, []any{symbol})}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, []string{symbol})}
 	return nil
 }
 

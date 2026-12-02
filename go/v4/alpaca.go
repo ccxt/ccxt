@@ -1147,7 +1147,13 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		//     }
 		//
 		var bars map[string]any = this.SafeDictMap(response, "bars", map[string]any{})
-		ohlcvs = this.SafeListSlice(bars, marketId, []any{})
+		ohlcvs = nil
+		if marketId != nil {
+			ohlcvs, _ = bars[*marketId].([]any)
+		}
+		if ohlcvs == nil {
+			ohlcvs = []any{}
+		}
 		if paginate {
 			// the endpoint answers with a server-sized page plus a next_page_token regardless of the requested limit
 			var pageToken *string = this.SafeString(response, "next_page_token")
@@ -1164,7 +1170,13 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 				}
 				response = r2.Raw
 				bars = this.SafeDictMap(response, "bars", map[string]any{})
-				var page []any = this.SafeListSlice(bars, marketId, []any{})
+				var page []any
+				if marketId != nil {
+					page, _ = bars[*marketId].([]any)
+				}
+				if page == nil {
+					page = []any{}
+				}
 				var pageLength int = len(page)
 				if pageLength == 0 {
 					break

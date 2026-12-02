@@ -2650,15 +2650,18 @@ func (this *Bittrade) ParseCancelOrders(orders map[string]any) []any {
 	//    }
 	//
 	var successes *string = this.SafeString(orders, "successes")
-	var success any = nil
+	var success []string = []string{}
 	if successes != nil {
 		success = strings.Split(*successes, ",")
 	} else {
-		success = this.SafeList(orders, "success", []any{})
+		var successList []string = this.SafeStringList(orders, []any{"success"})
+		if successList != nil {
+			success = successList
+		}
 	}
 	var failed []any = SafeList2Typed(orders, "errors", "failed")
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(success); i++ {
+	for i := 0; i < len(success); i++ {
 		var order *string = this.SafeString(success, i)
 		result = append(result, OrderToMap(this.SafeOrder(map[string]any{
 			"info":   order,

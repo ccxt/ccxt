@@ -14191,7 +14191,11 @@ func (this *Kucoin) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 		}
 		response = r2.Value
 	}
-	var result []any = this.SafeListSlice(response, resultKey, []any{})
+	var result []any
+	result, _ = response[resultKey].([]any)
+	if result == nil {
+		result = []any{}
+	}
 
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.ParseFundingRateHistories(result, market, since, limit))}
 	return nil

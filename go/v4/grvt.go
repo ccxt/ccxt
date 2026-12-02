@@ -4194,15 +4194,20 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var filledAmounts []any = SafeListTyped(stateObj, "traded_size")
 	var avgPrices []any = SafeListTyped(stateObj, "avg_fill_price")
 	var primaryOrderIndex int = 0
-	var firstLeg map[string]any = SafeMapTyped(legs, primaryOrderIndex)
+	var firstLeg map[string]any
+	if 0 < len(legs) {
+		firstLeg, _ = legs[0].(map[string]any)
+	}
+	var numLegs int = len(legs)
+	var hasLeg bool = (numLegs > 0)
 	var legMarketId *string = this.SafeString(firstLeg, "instrument")
 	var marketResolved map[string]any
-	if firstLeg != nil {
+	if hasLeg {
 		marketResolved = this.SafeMarket(legMarketId, market)
 	} else {
 		marketResolved = market
 	}
-	if firstLeg != nil {
+	if hasLeg {
 		size = this.SafeString(firstLeg, "size")
 		var isBuyingAsset *bool = this.SafeBool(firstLeg, "is_buying_asset", false)
 		var sideStr string
@@ -4218,7 +4223,7 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	}
 	var timestamp *int64 = this.SafeIntegerProduct(metadata, "create_time", 0.000001)
 	// const triggerDetails = this.safeDict (metadata, 'trigger', {});
-	var literal307231 map[string]any = map[string]any{
+	var literal307431 map[string]any = map[string]any{
 		"id":                  this.SafeString(order, "order_id"),
 		"clientOrderId":       this.SafeString(metadata, "client_order_id"),
 		"timestamp":           timestamp,
@@ -4244,18 +4249,18 @@ func (this *Grvt) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"info":                order,
 	}
 	if price != nil {
-		literal307231["price"] = *price
+		literal307431["price"] = *price
 	}
 	if avgPrice != nil {
-		literal307231["average"] = *avgPrice
+		literal307431["average"] = *avgPrice
 	}
 	if size != nil {
-		literal307231["amount"] = *size
+		literal307431["amount"] = *size
 	}
 	if filled != nil {
-		literal307231["filled"] = *filled
+		literal307431["filled"] = *filled
 	}
-	return this.SafeOrder(literal307231, marketResolved)
+	return this.SafeOrder(literal307431, marketResolved)
 }
 func (this *Grvt) ParseTimeInForce(typeVar *string) *string {
 	var types map[string]any = map[string]any{
@@ -4527,9 +4532,9 @@ func (this *Grvt) FormatSignatureRS(value string) string {
 func (this *Grvt) DefaultSignature() map[string]any {
 	var expirationSeconds int64 = *this.SafeInteger(this.Options, "expirationSeconds", 30)
 	var expiration int64 = (this.Milliseconds() * 1000000) + (1000000*expirationSeconds)*1000
-	var ternaryStr331324 string = "325"
+	var ternaryStr331524 string = "325"
 	if this.IsSandboxModeEnabled {
-		ternaryStr331324 = "326"
+		ternaryStr331524 = "326"
 	}
 	return map[string]any{
 		"signer":     "",
@@ -4538,7 +4543,7 @@ func (this *Grvt) DefaultSignature() map[string]any {
 		"v":          0,
 		"expiration": strconv.FormatInt(expiration, 10),
 		"nonce":      this.Nonce(),
-		"chain_id":   ternaryStr331324,
+		"chain_id":   ternaryStr331524,
 	}
 }
 func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, optionalArgs ...any) (map[string]any, map[string]any) {

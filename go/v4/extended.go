@@ -4331,8 +4331,7 @@ func (this *Extended) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var clientOrderIds any = this.SafeListN(params, []any{"clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids"})
-	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "client_id")
+	var clientOrderIds []string = this.SafeStringList(params, []any{"clientOrderIds", "client_order_ids", "externalOrderIds", "external_order_ids", "clientOrderId", "client_id"})
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"clientOrderIds", "client_order_ids", "clientOrderId", "client_id", "externalOrderIds", "external_order_ids", "orderIds", "order_ids", "markets", "cancelAll", "cancel_all"})
 	var request map[string]any = map[string]any{}
 	var hasOrderIds bool = (ids != nil)
@@ -4342,14 +4341,11 @@ func (this *Extended) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 			request["orderIds"] = StringSliceToList(ids)
 		}
 	}
-	if (clientOrderIds == nil) && (clientOrderId != nil) {
-		clientOrderIds = []any{clientOrderId}
-	}
 	var hasClientOrderIds bool = (clientOrderIds != nil)
 	if clientOrderIds != nil {
-		var clientOrderIdsLength int = GetArrayLength(clientOrderIds)
+		var clientOrderIdsLength int = len(clientOrderIds)
 		if clientOrderIdsLength > 0 {
-			request["externalOrderIds"] = clientOrderIds
+			request["externalOrderIds"] = StringSliceToList(clientOrderIds)
 		}
 	}
 	if !hasOrderIds && !hasClientOrderIds {
@@ -4518,14 +4514,14 @@ func (this *Extended) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 		var data []any
 		data, _ = response["data"].([]any)
 
-		var dataDict314936 map[string]any
+		var dataDict314536 map[string]any
 		if len(data) > 0 {
-			dataDict314936, _ = data[0].(map[string]any)
+			dataDict314536, _ = data[0].(map[string]any)
 		}
-		if dataDict314936 == nil {
-			dataDict314936 = map[string]any{}
+		if dataDict314536 == nil {
+			dataDict314536 = map[string]any{}
 		}
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict314936, market)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(dataDict314536, market)}
 		return nil
 	} else {
 		if false {
@@ -4673,11 +4669,11 @@ func (this *Extended) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes323119 []any = r1.Value
-		if retRes323119 == nil {
+		var retRes322719 []any = r1.Value
+		if retRes322719 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes323119)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes322719)}
 		}
 		return nil
 	}
@@ -5067,16 +5063,16 @@ func (this *Extended) Sign(path string, optionalArgs ...any) map[string]any {
 	if queryMap, _ := query.(map[string]any); ((method == "GET") || (method == "DELETE") || queryPost) && (len(queryMap) > 0) {
 		url += "?" + this.UrlencodeWithArrayRepeat(query)
 	}
-	var literal361515 map[string]any = map[string]any{
+	var literal361115 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal361515["body"] = *requestBody
+		literal361115["body"] = *requestBody
 	}
-	return literal361515
+	return literal361115
 }
 
 func NewExtended(userConfig map[string]any) *Extended {

@@ -1755,6 +1755,9 @@ func (this *Cryptocom) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol
 	if 0 < len(data) {
 		orderBook, _ = data[0].(map[string]any)
 	}
+	if orderBook == nil {
+		orderBook = map[string]any{}
+	}
 	var timestamp *int64 = this.SafeInteger(orderBook, "t")
 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderBook, symbol, timestamp))}

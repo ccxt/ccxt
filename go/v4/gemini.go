@@ -1194,16 +1194,23 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 				settleId = this.SafeString(conflictingMarket, "quote")
 			}
 		} else {
-			var quoteCurrencies any = this.HandleOption("fetchMarketsFromAPI", "quoteCurrencies", []any{})
-			for i := 0; i < GetArrayLength(quoteCurrencies); i++ {
-				var quoteCurrency *string = this.SafeString(quoteCurrencies, i, "")
-				if strings.HasSuffix(marketIdWithoutPerp, *quoteCurrency) {
-					var quoteLength int64 = this.ParseToInt(int64(-1) * int64(len(*quoteCurrency)))
+			var quoteCurrenciesOption any = this.HandleOption("fetchMarketsFromAPI", "quoteCurrencies", []any{})
+			var quoteCurrencies []string = []string{}
+			var quoteCurrenciesList []string = this.SafeStringList([]any{quoteCurrenciesOption}, []any{0})
+			if quoteCurrenciesList != nil {
+				quoteCurrencies = quoteCurrenciesList
+			}
+			for i := 0; i < len(quoteCurrencies); i++ {
+				var quoteCurrency string = quoteCurrencies[i]
+				if strings.HasSuffix(marketIdWithoutPerp, quoteCurrency) {
+					var quoteLength int64 = this.ParseToInt(int64(-1) * int64(len(quoteCurrency)))
 					baseIdStr := marketIdWithoutPerp[0:min(quoteLength+int64(len(marketIdWithoutPerp))*min(max(-quoteLength, 0), 1), int64(len(marketIdWithoutPerp)))]
 					baseId = &baseIdStr
-					quoteId = quoteCurrency
+					quoteIdStr := quoteCurrency
+					quoteId = &quoteIdStr
 					if isPerp {
-						settleId = quoteCurrency // always same
+						settleIdStr := quoteCurrency
+						settleId = &settleIdStr // always same
 					}
 					break
 				}
@@ -1229,15 +1236,15 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 		typeVar = "swap"
 	}
 	var isSpot bool = !swap
-	var literal91241 map[string]any = map[string]any{
+	return this.SafeMarketStructure(map[string]any{
 		"id":             marketId,
 		"symbol":         symbol,
 		"base":           base,
 		"quote":          quote,
 		"settle":         settle,
 		"baseId":         baseId,
-		"quoteId":        nil,
-		"settleId":       nil,
+		"quoteId":        quoteId,
+		"settleId":       settleId,
 		"type":           typeVar,
 		"spot":           isSpot,
 		"margin":         false,
@@ -1277,14 +1284,7 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 		},
 		"created": nil,
 		"info":    response,
-	}
-	if quoteId != nil {
-		literal91241["quoteId"] = *quoteId
-	}
-	if settleId != nil {
-		literal91241["settleId"] = *settleId
-	}
-	return this.SafeMarketStructure(literal91241)
+	})
 }
 
 /**

@@ -2611,6 +2611,9 @@ func (this *Bitso) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	if 0 < len(payload) {
 		first, _ = payload[0].(map[string]any)
 	}
+	if first == nil {
+		first = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(first, currency)}
 	return nil

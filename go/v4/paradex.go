@@ -858,10 +858,15 @@ func (this *Paradex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	} else {
 		typesSource = fetchMarketsOptions
 	}
-	var types any = this.SafeList(typesSource, "types")
-	if types == nil {
-		var typesString string = *this.SafeString(typesSource, "types", "swap,spot,option")
-		types = strings.Split(typesString, ",")
+	var types []string = []string{"swap", "spot", "option"}
+	var typesString *string = this.SafeString(typesSource, "types")
+	if typesString != nil {
+		types = strings.Split(*typesString, ",")
+	} else {
+		var typesList []string = this.SafeStringList(typesSource, []any{"types"})
+		if typesList != nil {
+			types = typesList
+		}
 	}
 	var request map[string]any = this.OmitDict(params, "types")
 
@@ -907,8 +912,8 @@ func (this *Paradex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	data, _ = response["results"].([]any)
 	// the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
 	var assetKinds map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(types); i++ {
-		var marketType string = *this.SafeString(types, i, "")
+	for i := 0; i < len(types); i++ {
+		var marketType string = types[i]
 		if marketType == "swap" {
 			assetKinds["PERP"] = true
 		} else if marketType == "spot" {
@@ -1096,7 +1101,7 @@ func (this *Paradex) ParseMarket(market any) map[string]any {
 		var isLive bool = (expiry == nil) || (expiry != nil && *expiry == 0) || (expiry != nil && *expiry > now)
 		active = (tradingMode == nil || *tradingMode != "RFQ_ONLY") && isOpen && isLive
 	}
-	var literal79041 map[string]any = map[string]any{
+	var literal79541 map[string]any = map[string]any{
 		"id":             marketId,
 		"symbol":         symbol,
 		"base":           base,
@@ -1145,21 +1150,21 @@ func (this *Paradex) ParseMarket(market any) map[string]any {
 		"info":    market,
 	}
 	if isSpot {
-		literal79041["linear"] = nil
+		literal79541["linear"] = nil
 	} else {
-		literal79041["linear"] = true
+		literal79541["linear"] = true
 	}
 	if isSpot {
-		literal79041["inverse"] = nil
+		literal79541["inverse"] = nil
 	} else {
-		literal79041["inverse"] = false
+		literal79541["inverse"] = false
 	}
 	if isSpot {
-		literal79041["contractSize"] = nil
+		literal79541["contractSize"] = nil
 	} else {
-		literal79041["contractSize"] = this.ParseNumber("1")
+		literal79541["contractSize"] = this.ParseNumber("1")
 	}
-	return this.SafeMarketStructure(literal79041)
+	return this.SafeMarketStructure(literal79541)
 }
 func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 	//
@@ -1230,9 +1235,9 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 	var strikeInId string = strings.Replace(strike, ".", "_", 1)
 	var idTail string = "-" + strikeInId + "-" + optionType
 	var symbolTail string = "-" + strike + "-" + optionType
-	var ternaryStr92526 string = "put"
+	var ternaryStr93026 string = "put"
 	if optionType == "C" {
-		ternaryStr92526 = "call"
+		ternaryStr93026 = "call"
 	}
 	return map[string]any{
 		"id":             base + "-" + quote + "-" + *idDate + idTail,
@@ -1257,7 +1262,7 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"contractSize":   this.ParseNumber("1"),
 		"expiry":         timestamp,
 		"expiryDatetime": datetime,
-		"optionType":     ternaryStr92526,
+		"optionType":     ternaryStr93026,
 		"strike":         this.ParseNumber(strike),
 		"precision": map[string]any{
 			"amount": nil,
@@ -1532,11 +1537,11 @@ func (this *Paradex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes111119 []any = r1.Value
-		if retRes111119 == nil {
+		var retRes111619 []any = r1.Value
+		if retRes111619 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes111119)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes111619)}
 		}
 		return nil
 	}
@@ -2017,7 +2022,7 @@ func (this *Paradex) ParseFundingRate(contract map[string]any, optionalArgs ...a
 		intervalStr := *hours + "h"
 		interval = &intervalStr
 	}
-	var literal146215 map[string]any = map[string]any{
+	var literal146715 map[string]any = map[string]any{
 		"info":                     contract,
 		"markPrice":                this.SafeNumber(contract, "mark_price"),
 		"indexPrice":               this.SafeNumber(contract, "underlying_price"),
@@ -2037,11 +2042,11 @@ func (this *Paradex) ParseFundingRate(contract map[string]any, optionalArgs ...a
 		"interval":                 interval,
 	}
 	if funds {
-		literal146215["symbol"] = marketResolved["symbol"]
+		literal146715["symbol"] = marketResolved["symbol"]
 	} else {
-		literal146215["symbol"] = nil
+		literal146715["symbol"] = nil
 	}
-	return FundingRateFromMap(literal146215)
+	return FundingRateFromMap(literal146715)
 }
 
 /**
@@ -2158,11 +2163,11 @@ func (this *Paradex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes154919 []any = r1.Value
-		if retRes154919 == nil {
+		var retRes155419 []any = r1.Value
+		if retRes155419 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes154919)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes155419)}
 		}
 		return nil
 	}
@@ -2717,7 +2722,7 @@ func (this *Paradex) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	if flags != nil {
 		reduceOnly = this.InArray("REDUCE_ONLY", flags)
 	}
-	var literal195231 map[string]any = map[string]any{
+	var literal195731 map[string]any = map[string]any{
 		"id":                  orderId,
 		"clientOrderId":       clientOrderId,
 		"timestamp":           timestamp,
@@ -2748,12 +2753,12 @@ func (this *Paradex) ParseOrder(order map[string]any, optionalArgs ...any) Order
 		"info": order,
 	}
 	if takeProfitPrice != nil {
-		literal195231["takeProfitPrice"] = *takeProfitPrice
+		literal195731["takeProfitPrice"] = *takeProfitPrice
 	}
 	if stopLossPrice != nil {
-		literal195231["stopLossPrice"] = *stopLossPrice
+		literal195731["stopLossPrice"] = *stopLossPrice
 	}
-	return this.SafeOrder(literal195231, marketResolved)
+	return this.SafeOrder(literal195731, marketResolved)
 }
 func (this *Paradex) ParseTimeInForce(timeInForce *string) *string {
 	var timeInForces map[string]any = map[string]any{
@@ -2944,14 +2949,14 @@ func (this *Paradex) signOrderRequestBody(ch chan AsyncResult[map[string]any], r
 	if !isMarket {
 		orderPrice = this.ScaleNumber(this.SafeString(request, "price"))
 	}
-	var ternaryStr214720 string = "2"
+	var ternaryStr215220 string = "2"
 	if this.SafeString(request, "side") != nil && *this.SafeString(request, "side") == "BUY" {
-		ternaryStr214720 = "1"
+		ternaryStr215220 = "1"
 	}
 	var orderReq map[string]any = map[string]any{
 		"timestamp": now,
 		"market":    this.StringToBase16(this.SafeString(request, "market")),
-		"side":      ternaryStr214720,
+		"side":      ternaryStr215220,
 		"orderType": this.StringToBase16(this.SafeString(request, "type")),
 		"size":      this.ScaleNumber(this.SafeString(request, "size")),
 		"price":     orderPrice,
@@ -3700,11 +3705,11 @@ func (this *Paradex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes261019 []any = r2.Value
-		if retRes261019 == nil {
+		var retRes261519 []any = r2.Value
+		if retRes261519 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes261019)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes261519)}
 		}
 		return nil
 	}
@@ -3990,11 +3995,11 @@ func (this *Paradex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes279319 []any = r2.Value
-		if retRes279319 == nil {
+		var retRes279819 []any = r2.Value
+		if retRes279819 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes279319)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes279819)}
 		}
 		return nil
 	}
@@ -4631,11 +4636,11 @@ func (this *Paradex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes321519 []any = r2.Value
-		if retRes321519 == nil {
+		var retRes322019 []any = r2.Value
+		if retRes322019 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes321519)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes322019)}
 		}
 		return nil
 	}
@@ -4727,7 +4732,7 @@ func (this *Paradex) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 		toAccountStr2 := "external"
 		toAccount = &toAccountStr2
 	}
-	var literal329015 map[string]any = map[string]any{
+	var literal329515 map[string]any = map[string]any{
 		"info":        transfer,
 		"id":          this.SafeString(transfer, "id"),
 		"timestamp":   timestamp,
@@ -4739,12 +4744,12 @@ func (this *Paradex) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 		"status":      this.ParseTransactionStatus(this.SafeString(transfer, "status")),
 	}
 	if fromAccount != nil {
-		literal329015["fromAccount"] = *fromAccount
+		literal329515["fromAccount"] = *fromAccount
 	}
 	if toAccount != nil {
-		literal329015["toAccount"] = *toAccount
+		literal329515["toAccount"] = *toAccount
 	}
-	return TransferEntryFromMap(literal329015)
+	return TransferEntryFromMap(literal329515)
 }
 func (this *Paradex) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	//
@@ -4882,14 +4887,14 @@ func (this *Paradex) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol
 	var configs []any
 	configs, _ = response["configs"].([]any)
 
-	var configsDict340937 map[string]any
+	var configsDict341437 map[string]any
 	if len(configs) > 0 {
-		configsDict340937, _ = configs[0].(map[string]any)
+		configsDict341437, _ = configs[0].(map[string]any)
 	}
-	if configsDict340937 == nil {
-		configsDict340937 = map[string]any{}
+	if configsDict341437 == nil {
+		configsDict341437 = map[string]any{}
 	}
-	ch <- AsyncResult[MarginMode]{Value: this.ParseMarginMode(configsDict340937, market)}
+	ch <- AsyncResult[MarginMode]{Value: this.ParseMarginMode(configsDict341437, market)}
 	return nil
 }
 func (this *Paradex) ParseMarginMode(rawMarginMode map[string]any, optionalArgs ...any) MarginMode {
@@ -5035,14 +5040,14 @@ func (this *Paradex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol str
 	var configs []any
 	configs, _ = response["configs"].([]any)
 
-	var configsDict349235 map[string]any
+	var configsDict349735 map[string]any
 	if len(configs) > 0 {
-		configsDict349235, _ = configs[0].(map[string]any)
+		configsDict349735, _ = configs[0].(map[string]any)
 	}
-	if configsDict349235 == nil {
-		configsDict349235 = map[string]any{}
+	if configsDict349735 == nil {
+		configsDict349735 = map[string]any{}
 	}
-	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(configsDict349235, market)}
+	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(configsDict349735, market)}
 	return nil
 }
 func (this *Paradex) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {
@@ -5490,11 +5495,11 @@ func (this *Paradex) fetchOptionChainBody(ch chan AsyncResult[map[string]Option]
 			var market map[string]any = this.SafeMarket(marketId)
 			if market["option"] == true {
 				var optionSymbol string = *this.SafeString(market, "symbol", "")
-				dataDict380661, _ := data[i].(map[string]any)
-				if dataDict380661 == nil {
-					dataDict380661 = map[string]any{}
+				dataDict381161, _ := data[i].(map[string]any)
+				if dataDict381161 == nil {
+					dataDict381161 = map[string]any{}
 				}
-				result[optionSymbol] = OptionToMap(this.ParseOption(dataDict380661, nil, market))
+				result[optionSymbol] = OptionToMap(this.ParseOption(dataDict381161, nil, market))
 			}
 		}
 	}
@@ -5612,11 +5617,11 @@ func (this *Paradex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistor
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes389119 []any = r2.Value
-		if retRes389119 == nil {
+		var retRes389619 []any = r2.Value
+		if retRes389619 == nil {
 			ch <- AsyncResult[[]FundingHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes389119)}
+			ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(retRes389619)}
 		}
 		return nil
 	}

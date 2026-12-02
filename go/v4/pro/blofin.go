@@ -503,8 +503,9 @@ func (this *Blofin) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(tickers)}
 		return nil
 	}
+	var tickerSymbols []string = this.MarketSymbols(symbols, nil, true, true)
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbols)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, tickerSymbols)}
 	return nil
 }
 func (this *Blofin) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -527,11 +528,11 @@ func (this *Blofin) HandleTicker(client ccxt.ClientInterface, message map[string
 	var data []any
 	data, _ = message["data"].([]any)
 	for i := 0; i < len(data); i++ {
-		dataDict33845, _ := data[i].(map[string]any)
-		if dataDict33845 == nil {
-			dataDict33845 = map[string]any{}
+		dataDict33945, _ := data[i].(map[string]any)
+		if dataDict33945 == nil {
+			dataDict33945 = map[string]any{}
 		}
-		var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict33845))
+		var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(dataDict33945))
 		var symbol string = *this.SafeString(ticker, "symbol", "")
 		this.Tickers[symbol] = ccxt.TickerFromMap(ticker)
 		if channelName != nil {
@@ -610,11 +611,11 @@ func (this *Blofin) HandleBidAsk(client ccxt.ClientInterface, message map[string
 	var data []any
 	data, _ = message["data"].([]any)
 	for i := 0; i < len(data); i++ {
-		dataDict39347, _ := data[i].(map[string]any)
-		if dataDict39347 == nil {
-			dataDict39347 = map[string]any{}
+		dataDict39447, _ := data[i].(map[string]any)
+		if dataDict39447 == nil {
+			dataDict39447 = map[string]any{}
 		}
-		var ticker map[string]any = this.ParseWsBidAsk(dataDict39347)
+		var ticker map[string]any = this.ParseWsBidAsk(dataDict39447)
 		var symbol string = *this.SafeString(ticker, "symbol", "")
 		var messageHash string = "bidask:" + symbol
 		this.Bidsasks[symbol] = ccxt.TickerFromMap(ticker)
@@ -1226,11 +1227,11 @@ func (this *Blofin) HandlePositions(client ccxt.ClientInterface, message map[str
 	data, _ = message["data"].([]any)
 	var newPositions []any = []any{}
 	for i := 0; i < len(data); i++ {
-		dataDict76449, _ := data[i].(map[string]any)
-		if dataDict76449 == nil {
-			dataDict76449 = map[string]any{}
+		dataDict76549, _ := data[i].(map[string]any)
+		if dataDict76549 == nil {
+			dataDict76549 = map[string]any{}
 		}
-		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(dataDict76449))
+		var position map[string]any = ccxt.PositionToMap(this.ParsePosition(dataDict76549))
 		newPositions = append(newPositions, position)
 		cache.Append(position)
 		if channelName != nil {

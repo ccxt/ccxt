@@ -1401,7 +1401,10 @@ func (this *Phemex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 				v1ProductsValues = map[string]any{}
 			}
 			market = this.Extend(market, v1ProductsValues)
-			market = this.ParseSwapMarket(market)
+			var swapMarket map[string]any = this.ParseSwapMarket(market)
+			if swapMarket != nil {
+				result = append(result, swapMarket)
+			}
 		} else {
 			var baseCurrency *string = this.SafeString(market, "baseCurrency")
 			var currencyValues map[string]any
@@ -1409,12 +1412,12 @@ func (this *Phemex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 				currencyValues, _ = currenciesByCode[*baseCurrency].(map[string]any)
 			}
 			var valueScale *string = this.SafeString(currencyValues, "valueScale", "8")
-			market = this.ParseSpotMarket(this.Extend(market, map[string]any{
+			var spotMarket map[string]any = this.ParseSpotMarket(this.Extend(market, map[string]any{
 				"valueScale": valueScale,
 			}))
-		}
-		if !IsEqual(market, nil) {
-			result = append(result, market)
+			if spotMarket != nil {
+				result = append(result, spotMarket)
+			}
 		}
 	}
 
@@ -1659,10 +1662,10 @@ func (this *Phemex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	return nil
 }
 func (this *Phemex) ToEn(n any, scale *int64) any {
-	if (IsEqual(n, nil)) || (scale == nil) {
+	var stringN *string = this.NumberToString(n)
+	if (stringN == nil) || (scale == nil) {
 		return nil
 	}
-	var stringN *string = this.NumberToString(n)
 	precise := NewPrecise(stringN)
 	precise.Decimals += int(this.ParseToInt(*scale * int64(-1)))
 	precise.Reduce()
@@ -1672,7 +1675,7 @@ func (this *Phemex) ToEn(n any, scale *int64) any {
 func (this *Phemex) ToEv(amount any, optionalArgs ...any) any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if (IsEqual(amount, nil)) || (market == nil) {
+	if market == nil {
 		return amount
 	}
 	return this.ToEn(amount, this.SafeInteger(this.SafeDict(market, "info"), "valueScale"))
@@ -1680,7 +1683,7 @@ func (this *Phemex) ToEv(amount any, optionalArgs ...any) any {
 func (this *Phemex) ToEp(price any, optionalArgs ...any) any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	if (IsEqual(price, nil)) || (market == nil) {
+	if market == nil {
 		return price
 	}
 	return this.ToEn(price, this.SafeInteger(this.SafeDict(market, "info"), "priceScale"))
@@ -2559,7 +2562,7 @@ func (this *Phemex) ParseTrade(trade any, optionalArgs ...any) Trade {
 			"currency": feeCurrencyCode,
 		}
 	}
-	var literal203131 map[string]any = map[string]any{
+	var literal203431 map[string]any = map[string]any{
 		"info":         trade,
 		"id":           nil,
 		"symbol":       symbol,
@@ -2575,18 +2578,18 @@ func (this *Phemex) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          fee,
 	}
 	if id != nil {
-		literal203131["id"] = *id
+		literal203431["id"] = *id
 	}
 	if orderId != nil {
-		literal203131["order"] = *orderId
+		literal203431["order"] = *orderId
 	}
 	if typeVar != nil {
-		literal203131["type"] = *typeVar
+		literal203431["type"] = *typeVar
 	}
 	if takerOrMaker != nil {
-		literal203131["takerOrMaker"] = *takerOrMaker
+		literal203431["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafeTrade(literal203131, marketResolved)
+	return this.SafeTrade(literal203431, marketResolved)
 }
 func (this *Phemex) ParseSpotBalance(response map[string]any) map[string]any {
 	//
@@ -5359,9 +5362,9 @@ func (this *Phemex) ParsePosition(position map[string]any, optionalArgs ...any) 
 	var isCross *bool = this.SafeBool(position, "crossMargin", false)
 	var timestamp *int64 = this.SafeInteger(position, "openedTimeNs")
 	var lastUpdateTimestamp *int64 = this.SafeInteger(position, "updatedTimeNs", this.SafeIntegerProduct(position, "transactTimeNs", 0.000001))
-	var ternaryStr426626 string = "isolated"
+	var ternaryStr426926 string = "isolated"
 	if isCross != nil && *isCross {
-		ternaryStr426626 = "cross"
+		ternaryStr426926 = "cross"
 	}
 	return this.SafePosition(map[string]any{
 		"info":                        position,
@@ -5387,7 +5390,7 @@ func (this *Phemex) ParsePosition(position map[string]any, optionalArgs ...any) 
 		"marginRatio":                 this.ParseNumber(marginRatio),
 		"timestamp":                   timestamp,
 		"datetime":                    this.Iso8601(timestamp),
-		"marginMode":                  ternaryStr426626,
+		"marginMode":                  ternaryStr426926,
 		"side":                        side,
 		"hedged":                      (this.SafeString(position, "posMode") != nil && *this.SafeString(position, "posMode") == "Hedged"),
 		"percentage":                  nil,
@@ -6125,16 +6128,16 @@ func (this *Phemex) Sign(path string, optionalArgs ...any) map[string]any {
 	} else {
 		requestHeaders = nil
 	}
-	var literal482515 map[string]any = map[string]any{
+	var literal482815 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if bodyResolved != nil {
-		literal482515["body"] = *bodyResolved
+		literal482815["body"] = *bodyResolved
 	}
-	return literal482515
+	return literal482815
 }
 
 /**
@@ -6489,7 +6492,7 @@ func (this *Phemex) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 		toId = &toIdStr2
 	}
 	var timestamp *int64 = this.SafeInteger(transfer, "createTime")
-	var literal506615 map[string]any = map[string]any{
+	var literal506915 map[string]any = map[string]any{
 		"info":        transfer,
 		"id":          id,
 		"timestamp":   timestamp,
@@ -6501,12 +6504,12 @@ func (this *Phemex) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 		"status":      this.ParseTransferStatus(status),
 	}
 	if fromId != nil {
-		literal506615["fromAccount"] = *fromId
+		literal506915["fromAccount"] = *fromId
 	}
 	if toId != nil {
-		literal506615["toAccount"] = *toId
+		literal506915["toAccount"] = *toId
 	}
-	return TransferEntryFromMap(literal506615)
+	return TransferEntryFromMap(literal506915)
 }
 func (this *Phemex) ParseTransferStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -6570,11 +6573,11 @@ func (this *Phemex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes511719 []any = r1.Value
-		if retRes511719 == nil {
+		var retRes512019 []any = r1.Value
+		if retRes512019 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes511719)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes512019)}
 		}
 		return nil
 	}

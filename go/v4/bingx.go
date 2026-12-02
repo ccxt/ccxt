@@ -8122,7 +8122,11 @@ func (this *Bingx) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation], o
 		}
 		key = "orders"
 	}
-	var liquidations []any = this.SafeListSlice(response, key, []any{})
+	var liquidations []any
+	liquidations, _ = response[key].([]any)
+	if liquidations == nil {
+		liquidations = []any{}
+	}
 
 	ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(this.ParseLiquidations(liquidations, market, since, limit))}
 	return nil

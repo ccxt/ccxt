@@ -4130,7 +4130,7 @@ func (this *Kraken) ParseTransaction(transaction map[string]any, optionalArgs ..
 		},
 	})
 }
-func (this *Kraken) ParseTransactionsByType(typeVar string, transactions any, optionalArgs ...any) []any {
+func (this *Kraken) ParseTransactionsByType(typeVar string, transactions []any, optionalArgs ...any) []any {
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = code
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
@@ -4138,10 +4138,10 @@ func (this *Kraken) ParseTransactionsByType(typeVar string, transactions any, op
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
 	_ = limit
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(transactions); i++ {
+	for i := 0; i < len(transactions); i++ {
 		var transaction map[string]any = TransactionToMap(this.ParseTransaction(this.Extend(map[string]any{
 			"type": typeVar,
-		}, GetValue(transactions, i))))
+		}, transactions[i])))
 		result = append(result, transaction)
 	}
 	return this.FilterByCurrencySinceLimit(result, code, since, limit)
@@ -4398,29 +4398,25 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	//        }
 	//     }
 	//
-	var rawWithdrawals any = []any{}
 	var resultList []any
 	resultList, _ = response["result"].([]any)
 	if resultList != nil {
-		rawWithdrawals = resultList
-	} else {
-		responseDict329963, _ := response["result"].(map[string]any)
-		if responseDict329963 == nil {
-			responseDict329963 = map[string]any{}
-		}
-		rawWithdrawals = this.AddPaginationCursorToResult(responseDict329963)
+
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactionsByType("withdrawal", resultList, code, since, limit))}
+		return nil
 	}
+	responseDict329865, _ := response["result"].(map[string]any)
+	if responseDict329865 == nil {
+		responseDict329865 = map[string]any{}
+	}
+	var rawWithdrawals []any = this.AddPaginationCursorToResult(responseDict329865)
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactionsByType("withdrawal", rawWithdrawals, code, since, limit))}
 	return nil
 }
-func (this *Kraken) AddPaginationCursorToResult(result map[string]any) any {
+func (this *Kraken) AddPaginationCursorToResult(result map[string]any) []any {
 	var cursor *string = this.SafeString(result, "next_cursor")
-	var data []any
-	data, _ = result["withdrawals"].([]any)
-	if data == nil {
-		data = []any{}
-	}
+	var data []any = this.SafeListSlice(result, "withdrawals", []any{})
 	var dataLength int = len(data)
 	if (cursor != nil) && (dataLength > 0) {
 		var last map[string]any = this.Extend(map[string]any{}, data[dataLength-1])

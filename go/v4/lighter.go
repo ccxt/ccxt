@@ -614,8 +614,8 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	var strAccountIndex *string = this.NumberToString(accountIndex)
 	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
 	this.InitAuthObject(*strAccountIndex, *strApiKeyIndex)
-	var signer any = this.SafeDict(this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), strAccountIndex, map[string]any{}), strApiKeyIndex, map[string]any{}), "signer")
-	if signer != nil {
+	var cachedSigner map[string]any = SafeMapTyped(this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), strAccountIndex, map[string]any{}), strApiKeyIndex, map[string]any{}), "signer")
+	if cachedSigner != nil {
 
 		ch <- AsyncResult[bool]{Value: true}
 		return nil
@@ -625,7 +625,7 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	signer = r.Value
+	signer := r.Value
 
 	r1 := <-this.HandleBuilderFeeApprovalAsync(accountIndex, apiKeyIndex)
 	if r1.Err != nil {

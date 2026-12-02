@@ -175,7 +175,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[any], meth
 	var explicitSource *string = this.SafeString(query, "source")
 	var channel *string = this.SafeString(query, "channel")
 	var normalized []string = this.MarketSymbols(symbols, nil, false)
-	var symbolsResolved []any = []any{}
+	var symbolsResolved []string = []string{}
 	var topics []any = []any{}
 	var topicNames []string = []string{}
 	var messageHashes []string = []string{}

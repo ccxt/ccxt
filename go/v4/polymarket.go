@@ -4100,7 +4100,8 @@ func (this *Polymarket) signPerpsOpBody(ch chan AsyncResult[map[string]any], sig
 	return nil
 }
 func (this *Polymarket) PriceToPrecision(symbol *string, price any) *string {
-	if IsEqual(price, nil) {
+	var priceString *string = this.NumberToString(price)
+	if priceString == nil {
 		return nil
 	}
 	// the venue caps prices at five significant figures on top of the
@@ -4108,7 +4109,7 @@ func (this *Polymarket) PriceToPrecision(symbol *string, price any) *string {
 	// digit integer price coarsens to an effective step of ten
 	var market map[string]any = this.Market(symbol)
 	var precision, _ = market["precision"].(map[string]any)
-	var significant string = this.DecimalToPrecision(price, ROUND, 5, SIGNIFICANT_DIGITS)
+	var significant string = this.DecimalToPrecision(priceString, ROUND, 5, SIGNIFICANT_DIGITS)
 	var result string = this.DecimalToPrecision(significant, ROUND, precision["price"], TICK_SIZE)
 	if result == "0" {
 		var minPrecision string = *this.SafeString(precision, "price", "")
@@ -4117,13 +4118,14 @@ func (this *Polymarket) PriceToPrecision(symbol *string, price any) *string {
 	return &result
 }
 func (this *Polymarket) AmountToPrecision(symbol *string, amount any) *string {
-	if IsEqual(amount, nil) {
+	var amountString *string = this.NumberToString(amount)
+	if amountString == nil {
 		return nil
 	}
 	// quantities carry the same five significant figures cap
 	var market map[string]any = this.Market(symbol)
 	var precision, _ = market["precision"].(map[string]any)
-	var significant string = this.DecimalToPrecision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS)
+	var significant string = this.DecimalToPrecision(amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS)
 	var result string = this.DecimalToPrecision(significant, TRUNCATE, precision["amount"], TICK_SIZE)
 	if result == "0" {
 		var minPrecision string = *this.SafeString(precision, "amount", "")
@@ -4207,16 +4209,16 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			headersResolved["POLYMARKET-SECRET"] = this.SafeString(credentials, "secret")
 		}
 	}
-	var literal286715 map[string]any = map[string]any{
+	var literal286915 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersResolved,
 	}
 	if bodyResolved != nil {
-		literal286715["body"] = *bodyResolved
+		literal286915["body"] = *bodyResolved
 	}
-	return literal286715
+	return literal286915
 }
 func (this *Polymarket) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {

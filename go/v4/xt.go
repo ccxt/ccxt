@@ -7163,10 +7163,10 @@ func (this *Xt) ParseFundingHistory(contract map[string]any, optionalArgs ...any
  * @method
  * @param {object[]} breakList the "result" array of a position/break-list response
  */
-func (this *Xt) IndexPositionBreakList(breakList any) map[string]any {
+func (this *Xt) IndexPositionBreakList(breakList []any) map[string]any {
 	var breakBySymbolSide map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(breakList); i++ {
-		var breakEntry any = GetValue(breakList, i)
+	for i := 0; i < len(breakList); i++ {
+		var breakEntry any = breakList[i]
 		// xt is hedge-mode only (positionSide is always 'LONG'/'SHORT' on every
 		// endpoint, including here and on position/list; there is no one-way/net
 		// mode that would report 'BOTH', see setLeverage()/setMarginMode() which
@@ -7234,13 +7234,20 @@ func (this *Xt) fetchPositionBody(ch chan AsyncResult[Position], symbol string, 
 		promisesUnresolved = append(promisesUnresolved, this.PrivateLinearGetFutureUserV1PositionList(this.Extend(request, paramsSubType)))
 		promisesUnresolved = append(promisesUnresolved, this.PrivateLinearGetFutureUserV1PositionBreakList(this.Extend(request, paramsSubType)))
 	}
+
 	r1 := <-promiseAll(promisesUnresolved)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responsebreakResponseVariable []any = r1.Value
-	response := responsebreakResponseVariable[0]
-	breakResponse := responsebreakResponseVariable[1]
+	var responses []any = r1.Value
+	var response map[string]any
+	if 0 < len(responses) {
+		response, _ = responses[0].(map[string]any)
+	}
+	var breakResponse map[string]any
+	if 1 < len(responses) {
+		breakResponse, _ = responses[1].(map[string]any)
+	}
 	//
 	// position/list
 	//
@@ -7283,15 +7290,21 @@ func (this *Xt) fetchPositionBody(ch chan AsyncResult[Position], symbol string, 
 	//         ]
 	//     }
 	//
-	var positions []any = SafeListTyped(response, "result")
-	var breakBySymbolSide map[string]any = this.IndexPositionBreakList(this.SafeList(breakResponse, "result", []any{}))
+	var positions []any
+	positions, _ = response["result"].([]any)
+	var breakList []any
+	breakList, _ = breakResponse["result"].([]any)
+	if breakList == nil {
+		breakList = []any{}
+	}
+	var breakBySymbolSide map[string]any = this.IndexPositionBreakList(breakList)
 	for i := 0; i < len(positions); i++ {
-		var entry any = positions[i]
+		var entry, _ = positions[i].(map[string]any)
 		var marketId *string = this.SafeString(entry, "symbol")
 		var marketInner map[string]any = this.SafeMarket(marketId, nil, nil, "contract")
 		var positionSize *string = this.SafeString(entry, "positionSize")
 		if positionSize == nil || *positionSize != "0" {
-			var merged map[string]any = this.MergePositionBreakInfo(entry, breakBySymbolSide)
+			var merged map[string]any = this.MergePositionBreakInfo(positions[i], breakBySymbolSide)
 
 			ch <- AsyncResult[Position]{Value: this.ParsePosition(merged, marketInner)}
 			return nil
@@ -7338,13 +7351,20 @@ func (this *Xt) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs
 		promisesUnresolved = append(promisesUnresolved, this.PrivateLinearGetFutureUserV1PositionList(paramsSubType))
 		promisesUnresolved = append(promisesUnresolved, this.PrivateLinearGetFutureUserV1PositionBreakList(paramsSubType))
 	}
+
 	r1 := <-promiseAll(promisesUnresolved)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responsebreakResponseVariable []any = r1.Value
-	response := responsebreakResponseVariable[0]
-	breakResponse := responsebreakResponseVariable[1]
+	var responses []any = r1.Value
+	var response map[string]any
+	if 0 < len(responses) {
+		response, _ = responses[0].(map[string]any)
+	}
+	var breakResponse map[string]any
+	if 1 < len(responses) {
+		breakResponse, _ = responses[1].(map[string]any)
+	}
 	//
 	// position/list
 	//
@@ -7387,14 +7407,20 @@ func (this *Xt) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs
 	//         ]
 	//     }
 	//
-	var positions []any = SafeListTyped(response, "result")
-	var breakBySymbolSide map[string]any = this.IndexPositionBreakList(this.SafeList(breakResponse, "result", []any{}))
+	var positions []any
+	positions, _ = response["result"].([]any)
+	var breakList []any
+	breakList, _ = breakResponse["result"].([]any)
+	if breakList == nil {
+		breakList = []any{}
+	}
+	var breakBySymbolSide map[string]any = this.IndexPositionBreakList(breakList)
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		var entry any = positions[i]
+		var entry, _ = positions[i].(map[string]any)
 		var marketId *string = this.SafeString(entry, "symbol")
 		var marketInner map[string]any = this.SafeMarket(marketId, nil, nil, "contract")
-		var merged map[string]any = this.MergePositionBreakInfo(entry, breakBySymbolSide)
+		var merged map[string]any = this.MergePositionBreakInfo(positions[i], breakBySymbolSide)
 		result = append(result, PositionToMap(this.ParsePosition(merged, marketInner)))
 	}
 
@@ -7895,11 +7921,11 @@ func (this *Xt) editOrderBody(ch chan AsyncResult[Order], id string, symbol stri
 		return nil
 	}
 
-	responseDict581932, _ := response["result"].(map[string]any)
-	if responseDict581932 == nil {
-		responseDict581932 = map[string]any{}
+	responseDict582532, _ := response["result"].(map[string]any)
+	if responseDict582532 == nil {
+		responseDict582532 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict581932, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict582532, market)}
 	return nil
 }
 func (this *Xt) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
