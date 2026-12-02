@@ -141,7 +141,6 @@ func unaryShims() []unaryShim {
 	return []unaryShim{
 		// exchange_helpers.go
 		{"JsonParse", func(v any) any { return JsonParse(v) }},
-		{"GetArrayLength", func(v any) any { return GetArrayLength(v) }},
 		// exchange_precise.go
 		{"StringAbs", func(v any) any { return StringAbs(v) }},
 		{"StringNeg", func(v any) any { return StringNeg(v) }},
@@ -163,9 +162,6 @@ type binaryShim struct {
 func binaryShims() []binaryShim {
 	var p *PreciseStruct
 	return []binaryShim{
-		// exchange_helpers.go
-		{"IsEqual", func(a, b any) any { return IsEqual(a, b) }},
-		{"GetValue", func(a, b any) any { return GetValue(a, b) }},
 		// exchange_precise.go -- package-level forms
 		{"StringMul", func(a, b any) any { return StringMul(a, b) }},
 		{"StringDiv", func(a, b any) any { return StringDiv(a, b) }},

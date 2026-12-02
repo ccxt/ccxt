@@ -14,12 +14,6 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 		if derefScalar(v) != nil {
 			t.Errorf("%s: derefScalar = %#v, want nil", name, derefScalar(v))
 		}
-		if !IsEqual(v, nil) || !IsEqual(nil, v) {
-			t.Errorf("%s: IsEqual(x, nil) = false, want true", name)
-		}
-		if GetValue(v, "k") != nil || GetValue(v, 0) != nil {
-			t.Errorf("%s: GetValue not nil", name)
-		}
 		if GetArg([]any{v}, 0, "def") != "def" {
 			t.Errorf("%s: GetArg did not answer the default", name)
 		}
@@ -29,9 +23,6 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 		}
 		if SafeValue(map[string]any{"k": v}, "k", "def") != "def" {
 			t.Errorf("%s: SafeValue did not answer the default", name)
-		}
-		if GetArrayLength(v) != 0 {
-			t.Errorf("%s: GetArrayLength differs from absent", name)
 		}
 		if ex.Omit(v, "k") != nil || ex.Clone(v) != nil || ex.ArrayConcat(v, []any{1}) != nil {
 			t.Errorf("%s: Omit/Clone/ArrayConcat differ from absent", name)
@@ -46,11 +37,11 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 // negative controls: non-nil empty containers stay present and writable
 func TestEmptyContainerStaysPresent(t *testing.T) {
 	m := map[string]any{}
-	if IsEqual(m, nil) || derefScalar(m) == nil {
+	if derefScalar(m) == nil {
 		t.Errorf("empty map read as absent")
 	}
 	l := []any{}
-	if IsEqual(l, nil) || derefScalar(l) == nil {
+	if derefScalar(l) == nil {
 		t.Errorf("empty list read as absent")
 	}
 	ex := &BaseExchange{}

@@ -139,8 +139,8 @@ func TestPreciseStringResultFlowsThroughShims(t *testing.T) {
 	if ptr == nil || *ptr != plain {
 		t.Errorf("StringMul(\"3\", \"4\") = %v, want %q", ptr, plain)
 	}
-	if !IsEqual(ptr, plain) {
-		t.Error("IsEqual(ptr, \"12\") = false, want true")
+	if derefScalar(ptr) != plain {
+		t.Error("derefScalar(ptr) != \"12\"")
 	}
 
 	// an absent result is nil, matching TypeScript's undefined

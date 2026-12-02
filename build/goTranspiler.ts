@@ -1496,8 +1496,12 @@ function goChan3Cores (content: string, masked: string, table: Map<string, strin
                     }
                     if ((proof.reason !== undefined) && (want === 'LighterSigner') && /^[a-z]\w*$/.test (expr)) {
                         const cachedDecl = new RegExp ('\\n(\\t+)var ' + expr + ' any = this\\.SafeValue\\((\\w+), [^\\n)]+\\)').exec (fnMasked);
-                        const binds = fnMasked.match (new RegExp ('(?<![\\w.])' + expr + '(?:\\s*,\\s*\\w+)*\\s*(?::?=(?!=)|\\+=)|var ' + expr + ' ', 'g')) || [];
-                        if ((cachedDecl !== null) && (binds.length === 1) && fnText.substring (cachedDecl.index, cachedDecl.index + cachedDecl[0].length).endsWith (', "signer")')) {
+                        const writes = fnMasked.match (new RegExp ('\\n\\t+' + expr + ' = [^\\n]+', 'g')) || [];
+                        const safeWrites = writes.every ((w) => {
+                            const m = new RegExp ('\\n\\t+' + expr + ' = (r\\d*)\\.Value$').exec (w);
+                            return (m !== null) && (new RegExp ('\\n\\t*' + m[1] + ' := <-this\\.LoadLighterLibraryAsync\\(').exec (fnMasked) !== null);
+                        });
+                        if ((cachedDecl !== null) && safeWrites && fnText.substring (cachedDecl.index, cachedDecl.index + cachedDecl[0].length).endsWith (', "signer")')) {
                             const start = bodyStart + cachedDecl.index + 1;
                             if (!edits.some ((e) => (e.start === start))) { edits.push ({ 'start': start, 'end': bodyStart + cachedDecl.index + cachedDecl[0].length, 'text': cachedDecl[1] + expr + ', _ := ' + cachedDecl[2] + '["signer"].(' + goChan3QualType ('LighterSigner', q) + ')' }); }
                             proof = { 'type': 'LighterSigner' };

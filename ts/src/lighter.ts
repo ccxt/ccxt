@@ -400,17 +400,17 @@ export default class lighter extends Exchange {
     async loadAccount (chainId: any, privateKey: Str, apiKeyIndex: string, accountIndex: string, params: Dict = {}) {
         this.initAuthObject (accountIndex, apiKeyIndex);
         const cachedAuths = this.safeDict (this.safeDict (this.safeDict (this.options, 'auths', {}), accountIndex, {}), apiKeyIndex);
-        const cachedSigner = this.safeValue (cachedAuths, 'signer');
-        if (cachedSigner !== undefined) {
-            return cachedSigner;
+        let signer = this.safeValue (cachedAuths, 'signer');
+        if (signer !== undefined) {
+            return signer;
         }
         const libraryPath = this.handleOptionStringAndParams (params, 'loadAccount', 'libraryPath')[0];
         const lighterPrivateKeyIsSet = (privateKey !== undefined) && (privateKey !== '');
         if (lighterPrivateKeyIsSet && (libraryPath !== undefined) && (apiKeyIndex !== undefined) && (accountIndex !== undefined)) {
             // load lighter library, and create lighter client
-            const loadedSigner = await this.loadLighterLibrary (libraryPath, chainId, privateKey, this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), true);
-            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': loadedSigner });
-            return loadedSigner;
+            signer = await this.loadLighterLibrary (libraryPath, chainId, privateKey, this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), true);
+            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': signer });
+            return signer;
         }
         const privateKeyIsSet = (this.privateKey !== undefined) && (this.privateKey !== '');
         if (privateKeyIsSet && (apiKeyIndex !== undefined) && (accountIndex !== undefined)) {
@@ -418,13 +418,13 @@ export default class lighter extends Exchange {
                 throw new NotSupported (this.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
-            const unloadedSigner = await this.loadLighterLibrary (libraryPath, chainId, '', this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), false);
-            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': unloadedSigner });
+            signer = await this.loadLighterLibrary (libraryPath, chainId, '', this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), false);
+            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': signer });
             const res = await this.changeApiKey ();
             await this.handleBuilderFeeApproval (this.parseToInt (accountIndex), this.parseToInt (apiKeyIndex));
             return res;
         }
-        return undefined;
+        return signer;
     }
 
     setAuthEntry (accIdx: string, keyIdx: string, entry: Dict) {

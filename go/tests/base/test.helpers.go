@@ -236,8 +236,171 @@ func IsInteger(value interface{}) bool {
 	}
 }
 
+func getValue(collection any, key any) any {
+	collection = DerefScalar(collection)
+	key = DerefScalar(key)
+	if collection == nil || key == nil {
+		return nil
+	}
+	keyNum := -1
+	keyStr, isStr := key.(string)
+	if !isStr {
+		switch k := key.(type) {
+		case int:
+			keyNum = k
+		case int64:
+			keyNum = int(k)
+		case float64:
+			keyNum = int(int64(k))
+		case int32:
+			keyNum = int(k)
+		case int16:
+			keyNum = int(k)
+		case int8:
+			keyNum = int(k)
+		case uint:
+			keyNum = int(k)
+		case uint32:
+			keyNum = int(k)
+		case uint16:
+			keyNum = int(k)
+		case uint8:
+			keyNum = int(k)
+		case float32:
+			keyNum = int(int64(k))
+		default:
+			return nil
+		}
+	}
+	switch v := collection.(type) {
+	case map[string]any:
+		if !isStr {
+			return nil
+		}
+		if val, ok := v[keyStr]; ok {
+			return val
+		}
+	case map[string]*ccxt.Future:
+		if future, ok := v[keyStr]; isStr && ok && future != nil {
+			return future
+		}
+	case map[string]map[string]any:
+		if !isStr {
+			return nil
+		}
+		if val, ok := v[keyStr]; ok {
+			return val
+		}
+	case []any:
+		if keyNum >= 0 && keyNum < len(v) {
+			return v[keyNum]
+		}
+	case []string:
+		if keyNum >= 0 && keyNum < len(v) {
+			return v[keyNum]
+		}
+	case []int64:
+		if keyNum >= 0 && keyNum < len(v) {
+			return v[keyNum]
+		}
+	case []float64:
+		if keyNum >= 0 && keyNum < len(v) {
+			return v[keyNum]
+		}
+	case []bool:
+		if keyNum >= 0 && keyNum < len(v) {
+			return v[keyNum]
+		}
+	case []int:
+		if keyNum >= 0 && keyNum < len(v) {
+			return v[keyNum]
+		}
+	case string:
+		if keyNum >= 0 && keyNum < len(v) {
+			return string(v[keyNum])
+		}
+	case map[string]map[string]*ccxt.ArrayCacheByTimestamp:
+		if keyStr != "" {
+			if innerMap, ok := v[keyStr]; ok {
+				return innerMap
+			}
+		}
+	case map[string]*ccxt.ArrayCacheByTimestamp:
+		if keyStr != "" {
+			if val, ok := v[keyStr]; ok {
+				return val
+			}
+		}
+	case map[string]*ccxt.ArrayCache:
+		if keyStr != "" {
+			if val, ok := v[keyStr]; ok {
+				return val
+			}
+		}
+	case map[string]*ccxt.ArrayCacheBySymbolBySide:
+		if keyStr != "" {
+			if val, ok := v[keyStr]; ok {
+				return val
+			}
+		}
+	default:
+		if obs, ok := collection.(ccxt.IOrderBookSide); ok {
+			return (obs.GetData())[keyNum]
+		}
+		if cache, ok := collection.(ccxt.IArrayCache); ok {
+			data := cache.ToArray()
+			if keyNum >= 0 && keyNum < len(data) {
+				return data[keyNum]
+			}
+			return nil
+		}
+	}
+	reflectValue := reflect.ValueOf(collection)
+	if reflectValue.Kind() == reflect.Ptr {
+		reflectValue = reflectValue.Elem()
+	}
+	if reflectValue.Kind() == reflect.Struct {
+		stringKey := key.(string)
+		stringKeyCapitalized := ccxt.Capitalize(stringKey)
+		if fieldCapitalized := reflectValue.FieldByName(stringKeyCapitalized); fieldCapitalized.IsValid() {
+			return fieldCapitalized.Interface()
+		}
+		if field := reflectValue.FieldByName(stringKey); field.IsValid() {
+			return field.Interface()
+		}
+		return nil
+	}
+	switch reflectValue.Kind() {
+	case reflect.Slice, reflect.Array:
+		index := keyNum
+		if isStr {
+			parsed, err := strconv.ParseInt(keyStr, 10, 64)
+			if err != nil {
+				return nil
+			}
+			index = int(parsed)
+		}
+		if index < 0 || index >= reflectValue.Len() {
+			return nil
+		}
+		return reflectValue.Index(index).Interface()
+	case reflect.Map:
+		keyStr, ok := key.(string)
+		if !ok {
+			return nil
+		}
+		reflectKeyValue := reflect.ValueOf(keyStr)
+		if reflectValue.MapIndex(reflectKeyValue).IsValid() {
+			return reflectValue.MapIndex(reflectKeyValue).Interface()
+		}
+		return nil
+	default:
+		return nil
+	}
+}
+
 func GetValue(collection interface{}, key interface{}) interface{} {
-	return snapshotOrderBook(collection, key, ccxt.GetValue(collection, key))
+	return snapshotOrderBook(collection, key, DerefScalar(getValue(collection, key)))
 }
 
 func Multiply(a, b interface{}) interface{} {
@@ -312,7 +475,57 @@ func Subtract(a, b interface{}) interface{} {
 }
 
 func GetArrayLength(value interface{}) int {
-	return ccxt.GetArrayLength(value)
+	value = DerefScalar(value)
+	if value == nil {
+		return 0
+	}
+	switch v := value.(type) {
+	case [][]any:
+		return len(v)
+	case []any:
+		return len(v)
+	case []string:
+		return len(v)
+	case []int64:
+		return len(v)
+	case []float64:
+		return len(v)
+	case []bool:
+		return len(v)
+	case []int:
+		return len(v)
+	case []map[string]any:
+		return len(v)
+	case string:
+		return len(v)
+	case ccxt.IOrderBookSide:
+		return v.Len()
+	case ccxt.IArrayCache:
+		return len(v.ToArray())
+	case any:
+		if array, ok := value.([]any); ok {
+			return len(array)
+		}
+		if arrayPtr, ok := value.(*[]any); ok {
+			return len(*arrayPtr)
+		}
+		if interfacePtr, ok := value.(*any); ok {
+			if array, ok := (*interfacePtr).([]any); ok {
+				return len(array)
+			}
+			if arrayPtr, ok := (*interfacePtr).(*[]any); ok {
+				return len(*arrayPtr)
+			}
+		}
+	default:
+		if obs, ok := value.(ccxt.IOrderBookSide); ok {
+			return obs.Len()
+		}
+		if cache, ok := value.(ccxt.IArrayCache); ok {
+			return len(cache.ToArray())
+		}
+	}
+	return 0
 }
 
 func IsGreaterThan(a, b interface{}) bool {
@@ -357,19 +570,72 @@ func IsGreaterThan(a, b interface{}) bool {
 }
 
 func IsLessThan(a, b interface{}) bool {
-	return !IsGreaterThan(a, b) && !ccxt.IsEqual(a, b)
+	return !IsGreaterThan(a, b) && !IsEqual(a, b)
 }
 
 func IsGreaterThanOrEqual(a, b interface{}) bool {
-	return IsGreaterThan(a, b) || ccxt.IsEqual(a, b)
+	return IsGreaterThan(a, b) || IsEqual(a, b)
 }
 
 func IsLessThanOrEqual(a, b interface{}) bool {
-	return IsLessThan(a, b) || ccxt.IsEqual(a, b)
+	return IsLessThan(a, b) || IsEqual(a, b)
 }
 
 func IsEqual(a, b interface{}) bool {
-	return ccxt.IsEqual(a, b)
+	a = DerefScalar(a)
+	b = DerefScalar(b)
+	if a == nil && b == nil {
+		return true
+	}
+	if (a == true && b == false) || (a == false && b == true) {
+		return false
+	}
+	if (a == true && b == true) || (a == false && b == false) {
+		return true
+	}
+	switch aVal := a.(type) {
+	case int:
+		switch bVal := b.(type) {
+		case int:
+			return aVal == bVal
+		case int64:
+			return int64(aVal) == bVal
+		case float64:
+			return float64(aVal) == bVal
+		}
+	case uint8:
+		switch bVal := b.(type) {
+		case uint8:
+			return aVal == bVal
+		case int64:
+			return int64(aVal) == bVal
+		case float64:
+			return float64(aVal) == bVal
+		}
+	case int64:
+		switch bVal := b.(type) {
+		case int:
+			return aVal == int64(bVal)
+		case int64:
+			return aVal == bVal
+		case float64:
+			return float64(aVal) == bVal
+		}
+	case float64:
+		switch bVal := b.(type) {
+		case int:
+			return aVal == float64(bVal)
+		case int64:
+			return aVal == float64(bVal)
+		case float64:
+			return aVal == bVal
+		}
+	case string:
+		if bVal, ok := b.(string); ok {
+			return aVal == bVal
+		}
+	}
+	return false
 }
 
 // DerefScalar gives the test code the plain value behind a maybe-undefined scalar pointer:

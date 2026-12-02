@@ -131,16 +131,16 @@ func TestSafePointerIsNotTruthy(t *testing.T) {
 	empty := map[string]any{}
 	absent := this.SafeString(empty, "missing")
 
-	if !IsEqual(absent, nil) {
-		t.Errorf("IsEqual(absent pointer, nil) = false, want true")
+	if derefScalar(absent) != nil {
+		t.Errorf("derefScalar(absent pointer) = %#v, want nil", derefScalar(absent))
 	}
 
 	present := this.SafeString(map[string]any{"k": "10"}, "k")
 	if present == nil {
 		t.Fatalf("present key returned nil")
 	}
-	if !IsEqual(present, "10") {
-		t.Errorf("IsEqual(&\"10\", \"10\") = false, want true")
+	if derefScalar(present) != "10" {
+		t.Errorf("derefScalar(&\"10\") = %#v, want \"10\"", derefScalar(present))
 	}
 	if *present != "10" {
 		t.Errorf("*present = %q, want \"10\"", *present)
