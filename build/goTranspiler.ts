@@ -8175,7 +8175,7 @@ const GO_LOOP_READ_SAFE_ACCESSORS = [ 'SafeString', 'SafeString2', 'SafeFloat', 
 const GO_GUARDED_READ_GUARD = /^([ \t]*)if (.+?) >= 0 && \2 < len\(([A-Za-z_]\w*)\) \{$/;
 const GO_GUARDED_READ_ROOF = /func\(\) any \{$/;
 // a `[]any` unboxed from a SafeList accessor: `listValueToTypedSlice` hands back the JSON array as-is, so no element is a *string/*int64/... box
-const GO_GUARDED_READ_SAFE_LIST = /^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = (?:(?:ccxt\.)?SafeList\d*(?:Typed)?)\(|^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = this\.SafeListSlice\([^()]*, \[\]any\{\}\)$|^[ \t]*var [A-Za-z_]\w*, _ = [A-Za-z_]\w*\["[^"\\\n]*"\]\.\(\[\]any\)$/;
+const GO_GUARDED_READ_SAFE_LIST = /^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = (?:(?:ccxt\.)?SafeList\d*(?:Typed)?)\(|^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = this\.SafeListSlice\([^()]*, \[\]any\{\}\)$|^[ \t]*var [A-Za-z_]\w*, _ = [A-Za-z_]\w*\[(?:"[^"\\\n]*"| +)\]\.\(\[\]any\)$/;
 
 // the braces of a single parenthesised clause around its own expression
 
@@ -13421,11 +13421,16 @@ function goHashmapRowReadsSelfTest (ok: SelfTestOk): void {
 // `MapTyped(x)` of a name bound exactly once in its func, as `var x map[string]any` or a
 // `x map[string]any` parameter, is x itself: MapTyped hands a map (nil included) back unchanged
 function goMapTypedOfMapLocal (content: string): string {
-    return content.split (/\n(?=func )/).map ((fn) => fn.replace (/(?<![\w.])(?:ccxt\.)?MapTyped\((\w+)\)/g, (all: string, x: string) => {
-        const typed = (fn.match (new RegExp ('\\bvar ' + x + ' map\\[string\\]any\\b|[(,] ?' + x + ' map\\[string\\]any[,)]', 'g')) ?? []).length;
-        const binds = (fn.match (new RegExp ('\\bvar ' + x + '\\b|(?<![\\w.])' + x + '(?:, \\w+)* :=|(?<![\\w.])\\w+, ' + x + ' :=|[(,] ?' + x + ' [\\w*[\\]{}.]+[,)]|range ' + x + '\\b', 'g')) ?? []).length;
-        return ((typed === 1) && (binds === 1)) ? x : all;
-    })).join ('\n');
+    return content.split (/\n(?=func )/).map ((fn) => {
+        const isSingleMap = (x: string) => {
+            const typed = (fn.match (new RegExp ('\\bvar ' + x + ' map\\[string\\]any\\b|[(,] ?' + x + ' map\\[string\\]any[,)]', 'g')) ?? []).length;
+            const binds = (fn.match (new RegExp ('\\bvar ' + x + '\\b|(?<![\\w.])' + x + '(?:, \\w+)* :=|(?<![\\w.])\\w+, ' + x + ' :=|[(,] ?' + x + ' [\\w*[\\]{}.]+[,)]|range ' + x + '\\b', 'g')) ?? []).length;
+            return (typed === 1) && (binds === 1);
+        };
+        fn = fn.replace (/(?<![\w.])(?:ccxt\.)?MapTyped\((\w+)\)/g, (all: string, x: string) => isSingleMap (x) ? x : all);
+        return fn.replace (/^(\t*)var (\w+) map\[string\]any = (?:ccxt\.)?MapTyped\((\w+)\[([^\n]+)\]\)$/gm, (all: string, ind: string, lhs: string, m: string, k: string) =>
+            ((lhs !== m) && isSingleMap (m) && (goMapWriteGroupEnd ('[' + k + ']', 0) === k.length + 2)) ? (ind + 'var ' + lhs + ', _ = ' + m + '[' + k + '].(map[string]any)') : all);
+    }).join ('\n');
 }
 
 // `var x any = y` / `var x any = this.Omit(y, ..)` with y a map[string]any bound once, and every later
@@ -19524,15 +19529,22 @@ function h105g03GoRawEndpointMapValue (lines: string[], masked: string[], header
     const n = goAccessEscape (ident);
     const assignRx = new RegExp ('^\\t+' + n + ' :?= (r\\d*)\\.Raw$');
     const otherWriteRx = new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?::=|=(?!=))');
+    let maxInd = (/^(\t*)/.exec (masked[k])?.[1] ?? '').length;
     for (let j = k - 1; j >= 1; j--) {
+        const lineM = /^(\t*)(.*)$/.exec (masked[j]);
+        if ((lineM === null) || (lineM[2].trim () === '')) { continue; }
+        const tLen = lineM[1].length;
+        if (tLen < maxInd) { maxInd = tLen; }
         const am = assignRx.exec (masked[j]);
         if (am !== null) {
+            if (tLen > maxInd) { return undefined; }
             const rVar = am[1];
             const recvCallRx = new RegExp ('^\\t+' + goAccessEscape (rVar) + ' := <-this\\.(\\w+)\\(');
             for (let m = j - 1; m >= Math.max (1, j - 8); m--) {
                 const rm = recvCallRx.exec (masked[m]);
                 if (rm !== null) {
-                    if (GO_CHAN3_RECV_STUBS.get (recvType + '.' + rm[1]) === 'E:map[string]any') {
+                    const rInd = (/^(\t*)/.exec (masked[m])?.[1] ?? '').length;
+                    if ((rInd <= tLen) && (GO_CHAN3_RECV_STUBS.get (recvType + '.' + rm[1]) === 'E:map[string]any')) {
                         return rVar + '.Value';
                     }
                     return undefined;
@@ -20063,7 +20075,7 @@ function h105g04EndpointRawListAndAnyRecv (content: string): string {
         const afterRaw = fnRaw.slice (offsetInFn);
         const rawCalls = [ ...afterRaw.matchAll (new RegExp ('this\\.SafeDictMap\\(' + name + ', "([^"\\\\\\n]+)"(?:, map\\[string\\]any\\{\\})?\\)', 'g')) ];
         if ((rawCalls.length === 0) || rawCalls.some ((c) => /^\d+$/.test (c[1]))) { continue; }
-        const rest = afterMasked.replace (new RegExp ('this\\.SafeDictMap\\(' + name + ', "[^"\\\\\\n]*"(?:, map\\[string\\]any\\{\\})?\\)', 'g'), '');
+        const rest = afterMasked.replace (new RegExp ('this\\.SafeDictMap\\(' + name + ', (?:"[^"\\\\\\n]*"| +)(?:, map\\[string\\]any\\{\\})?\\)', 'g'), '');
         if (new RegExp ('(?<![\\w.])' + name + '\\b').test (rest)) { continue; }
         const start = m.index + 1 + ind.length;
         edits.push ({ start, 'end': start + name.length + 4 + r.length + 6, 'text': name + ', _ := ' + r + '.Value.(map[string]any)' });
@@ -20074,7 +20086,7 @@ function h105g04EndpointRawListAndAnyRecv (content: string): string {
 // Lower remaining non-decl SafeDictMap sites (bool-decl, if-cond, chan-send) on typed maps and slices to native comma-ok lookups.
 function h105g04SafeDictMapNative (content: string): string {
     if (!content.includes ('this.SafeDictMap(')) { return content; }
-    const isPrediction = /^package prediction\b/m.test (content) || content.includes ('*PredictionExchange');
+    const isPrediction = /^package (?:ccxt)?prediction\b/m.test (content) || content.includes ('*PredictionExchange');
     const fileMasked = goMaskGoCode (content);
     return goRewriteFuncBlocks (content, (fn, start) => {
         if (!fn.includes ('this.SafeDictMap(')) { return fn; }
@@ -20093,7 +20105,7 @@ function h105g04SafeDictMapNative (content: string): string {
             if (boolM !== null) {
                 const ind = boolM[1];
                 const rhsMasked = boolM[3];
-                const termRe = /\(?\s*this\.SafeDictMap\((this\.(?:Options|Balance|Outcomes_by_id)|\w+), "[^"\\\n]*"\)\s*[!=]=\s*nil\s*\)?/g;
+                const termRe = /\(?\s*this\.SafeDictMap\((this\.(?:Options|Balance|Outcomes_by_id)|\w+), (?:"[^"\\\n]*"| +)\)\s*[!=]=\s*nil\s*\)?/g;
                 const rem = rhsMasked.replace (termRe, '').replace (/[\s!()&|]+/g, '');
                 if (rem === '') {
                     const callRe = /this\.SafeDictMap\((this\.(?:Options|Balance|Outcomes_by_id)|\w+), ("[^"\\\n]*")\)/g;
