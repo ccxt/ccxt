@@ -88,8 +88,8 @@ func TestPromiseAllTypedMarketListsConcat(t *testing.T) {
 		t.Fatal(r.Err)
 	}
 	promises := r.Value
-	first := e.SafeListSlice(promises, 0, []any{})         // bingx form
-	second := ArrayTyped(e.SafeList(promises, 1, []any{})) // hyperliquid / kucoin form
+	first := e.SafeListSlice(promises, 0, []any{}) // bingx form
+	second := e.SafeList(promises, 1, []any{})     // hyperliquid / kucoin form
 	all := e.ArrayConcat(first, second)
 	if len(all) != 2 {
 		t.Fatalf("typed sub-fetch results dropped by promiseAll consumers: got %d markets (elem %T), want 2", len(all), promises[0])
