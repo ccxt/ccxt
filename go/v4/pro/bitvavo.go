@@ -2914,17 +2914,25 @@ func (this *Bitvavo) HandleMessage(client ccxt.ClientInterface, message map[stri
 	if error != nil {
 		this.HandleErrorMessage(client, message)
 	}
-	var methods map[string]any = map[string]any{
-		"subscribed":                  this.HandleSubscriptionStatus,
-		"unsubscribed":                this.HandleUnsubscriptionStatus,
-		"book":                        this.HandleOrderBook,
+	var eventMethods map[string]any = map[string]any{
+		"subscribed":   this.HandleSubscriptionStatus,
+		"unsubscribed": this.HandleUnsubscriptionStatus,
+		"book":         this.HandleOrderBook,
+		"trade":        this.HandleTrade,
+		"candle":       this.HandleOHLCV,
+		"ticker24h":    this.HandleTicker,
+		"authenticate": this.HandleAuthenticationMessage,
+		"order":        this.HandleOrder,
+		"fill":         this.HandleMyTrade,
+	}
+	var event *string = this.SafeString(message, "event")
+	var method any = this.SafeValue(eventMethods, event)
+	if method != nil {
+		ccxt.CallDynamically(method, client, message)
+		return
+	}
+	var actionMethods map[string]any = map[string]any{
 		"getBook":                     this.HandleOrderBookSnapshot,
-		"trade":                       this.HandleTrade,
-		"candle":                      this.HandleOHLCV,
-		"ticker24h":                   this.HandleTicker,
-		"authenticate":                this.HandleAuthenticationMessage,
-		"order":                       this.HandleOrder,
-		"fill":                        this.HandleMyTrade,
 		"privateCreateOrder":          this.HandleSingleOrder,
 		"privateUpdateOrder":          this.HandleSingleOrder,
 		"privateGetBalance":           this.HandleFetchBalance,
@@ -2942,15 +2950,9 @@ func (this *Bitvavo) HandleMessage(client ccxt.ClientInterface, message map[stri
 		"getCandles":                  this.HandleFetchOHLCV,
 		"getMarkets":                  this.HandleMarkets,
 	}
-	var event *string = this.SafeString(message, "event")
-	var method any = this.SafeValue(methods, event)
-	if method == nil {
-		var action *string = this.SafeString(message, "action")
-		method = this.SafeValue(methods, action)
-		if method != nil {
-			ccxt.CallDynamically(method, client, message)
-		}
-	} else {
+	var action *string = this.SafeString(message, "action")
+	method = this.SafeValue(actionMethods, action)
+	if method != nil {
 		ccxt.CallDynamically(method, client, message)
 	}
 }
