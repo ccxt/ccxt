@@ -410,44 +410,80 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            327610,
-                            0.07232
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                327619,
+                                0.0042
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ],
+                            [
+                                327500,
+                                1.2
+                            ]
                         ],
-                        [
-                            327600,
-                            0.5
+                        "asks": [
+                            [
+                                327644,
+                                0.00725836
+                            ],
+                            [
+                                327645,
+                                0.10388166
+                            ],
+                            [
+                                327700,
+                                0.3
+                            ]
                         ],
-                        [
-                            327500,
-                            1.2
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            327644,
-                            0.002
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 39686614,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                327610,
+                                0.07232
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ],
+                            [
+                                327500,
+                                1.2
+                            ]
                         ],
-                        [
-                            327645,
-                            0.10388166
+                        "asks": [
+                            [
+                                327644,
+                                0.002
+                            ],
+                            [
+                                327645,
+                                0.10388166
+                            ],
+                            [
+                                327650,
+                                0.4
+                            ],
+                            [
+                                327700,
+                                0.3
+                            ]
                         ],
-                        [
-                            327650,
-                            0.4
-                        ],
-                        [
-                            327700,
-                            0.3
-                        ]
-                    ],
-                    "timestamp": 1796048429542,
-                    "datetime": "2026-11-30T14:20:29.542Z",
-                    "nonce": 39686632,
-                    "symbol": "BTC/BRL"
-                }
+                        "timestamp": 1796048429542,
+                        "datetime": "2026-11-30T14:20:29.542Z",
+                        "nonce": 39686632,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "a delta already covered by the snapshot is ignored",
@@ -556,36 +592,106 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            327619,
-                            0.0042
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                327619,
+                                0.0042
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ],
+                            [
+                                327500,
+                                1.2
+                            ]
                         ],
-                        [
-                            327600,
-                            0.5
+                        "asks": [
+                            [
+                                327644,
+                                0.00725836
+                            ],
+                            [
+                                327645,
+                                0.10388166
+                            ],
+                            [
+                                327700,
+                                0.3
+                            ]
                         ],
-                        [
-                            327500,
-                            1.2
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            327644,
-                            0.00725836
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 39686614,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                327619,
+                                0.0042
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ],
+                            [
+                                327500,
+                                1.2
+                            ]
                         ],
-                        [
-                            327645,
-                            0.10388166
-                        ]
-                    ],
-                    "timestamp": 1796048429542,
-                    "datetime": "2026-11-30T14:20:29.542Z",
-                    "nonce": 39686616,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                327644,
+                                0.00725836
+                            ],
+                            [
+                                327645,
+                                0.10388166
+                            ],
+                            [
+                                327700,
+                                0.3
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 39686614,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                327619,
+                                0.0042
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ],
+                            [
+                                327500,
+                                1.2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                327644,
+                                0.00725836
+                            ],
+                            [
+                                327645,
+                                0.10388166
+                            ]
+                        ],
+                        "timestamp": 1796048429542,
+                        "datetime": "2026-11-30T14:20:29.542Z",
+                        "nonce": 39686616,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "a gap in the sequence ids asks for a new snapshot on the same connection and rebuilds the book from it",
@@ -735,28 +841,82 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            327602,
-                            0.1
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                327619,
+                                0.0042
+                            ],
+                            [
+                                327600,
+                                0.5
+                            ],
+                            [
+                                327500,
+                                1.2
+                            ]
                         ],
-                        [
-                            327601,
-                            0.9
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            327660,
-                            0.8
-                        ]
-                    ],
-                    "timestamp": 1796048430000,
-                    "datetime": "2026-11-30T14:20:30.000Z",
-                    "nonce": 39686631,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                327644,
+                                0.00725836
+                            ],
+                            [
+                                327645,
+                                0.10388166
+                            ],
+                            [
+                                327700,
+                                0.3
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 39686614,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                327601,
+                                0.9
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                327660,
+                                0.8
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 39686630,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                327602,
+                                0.1
+                            ],
+                            [
+                                327601,
+                                0.9
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                327660,
+                                0.8
+                            ]
+                        ],
+                        "timestamp": 1796048430000,
+                        "datetime": "2026-11-30T14:20:30.000Z",
+                        "nonce": 39686631,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "the interval param selects the orderbook channel",
@@ -916,32 +1076,64 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            99,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                99,
+                                2
+                            ],
+                            [
+                                98,
+                                3
+                            ]
                         ],
-                        [
-                            98,
-                            3
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            101,
-                            1
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ],
+                            [
+                                102,
+                                2
+                            ]
                         ],
-                        [
-                            102,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048429542,
-                    "datetime": "2026-11-30T14:20:29.542Z",
-                    "nonce": 501,
-                    "symbol": "BTC/BRL"
-                }
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 500,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                99,
+                                2
+                            ],
+                            [
+                                98,
+                                3
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ],
+                            [
+                                102,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048429542,
+                        "datetime": "2026-11-30T14:20:29.542Z",
+                        "nonce": 501,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "a sequence that restarts from 1 asks for a new snapshot and rebuilds the book from it",
@@ -1075,28 +1267,66 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            95,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
                         ],
-                        [
-                            94,
-                            1
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            96,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048431000,
-                    "datetime": "2026-11-30T14:20:31.000Z",
-                    "nonce": 4,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 1000,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 3,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048431000,
+                        "datetime": "2026-11-30T14:20:31.000Z",
+                        "nonce": 4,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "options.watchOrderBook.interval selects the orderbook channel and params cannot override the routing fields",
@@ -1820,28 +2050,66 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            95,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
                         ],
-                        [
-                            94,
-                            1
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            96,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048436000,
-                    "datetime": "2026-11-30T14:20:36.000Z",
-                    "nonce": 4,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 1000,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 3,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048436000,
+                        "datetime": "2026-11-30T14:20:36.000Z",
+                        "nonce": 4,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "an update more than 1000 sequence ids behind the book (the restart window was lost) asks for a new snapshot and rebuilds the book from it",
@@ -1975,28 +2243,66 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            95,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
                         ],
-                        [
-                            94,
-                            1
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            96,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048438000,
-                    "datetime": "2026-11-30T14:20:38.000Z",
-                    "nonce": 13,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 5000,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 12,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048438000,
+                        "datetime": "2026-11-30T14:20:38.000Z",
+                        "nonce": 13,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "ten updates in a row behind the book ask for a new snapshot and rebuild the book from it",
@@ -2310,28 +2616,228 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            95,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
                         ],
-                        [
-                            94,
-                            1
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            96,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048449000,
-                    "datetime": "2026-11-30T14:20:49.000Z",
-                    "nonce": 62,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 100,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 61,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048449000,
+                        "datetime": "2026-11-30T14:20:49.000Z",
+                        "nonce": 62,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "a restart window buffered before a snapshot that is far ahead of it (still on the previous epoch) asks for a new snapshot instead of being skipped as covered",
@@ -2465,28 +2971,48 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            95,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ]
                         ],
-                        [
-                            94,
-                            1
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            96,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048451000,
-                    "datetime": "2026-11-30T14:20:51.000Z",
-                    "nonce": 4,
-                    "symbol": "BTC/BRL"
-                }
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 3,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048451000,
+                        "datetime": "2026-11-30T14:20:51.000Z",
+                        "nonce": 4,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "a window from 1 over an empty book accepted at sequence 0 asks for a new snapshot instead of building the book from the stream alone",
@@ -2619,32 +3145,64 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            95,
-                            2
+                "parsedResponses": [
+                    {
+                        "bids": [],
+                        "asks": [],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 0,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                90,
+                                5
+                            ]
                         ],
-                        [
-                            94,
-                            1
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
                         ],
-                        [
-                            90,
-                            5
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            96,
-                            2
-                        ]
-                    ],
-                    "timestamp": 1796048453000,
-                    "datetime": "2026-11-30T14:20:53.000Z",
-                    "nonce": 2,
-                    "symbol": "BTC/BRL"
-                }
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 1,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ],
+                            [
+                                90,
+                                5
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048453000,
+                        "datetime": "2026-11-30T14:20:53.000Z",
+                        "nonce": 2,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "past options.watchOrderBook.maxBufferedUpdates the oldest buffered updates are dropped, and the gap they leave over the snapshot asks for a new one",
@@ -2827,32 +3385,56 @@
                         ]
                     }
                 ],
-                "parsedResponse": {
-                    "bids": [
-                        [
-                            100,
-                            1
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                92,
+                                1
+                            ]
                         ],
-                        [
-                            93,
-                            1
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
                         ],
-                        [
-                            92,
-                            1
-                        ]
-                    ],
-                    "asks": [
-                        [
-                            101,
-                            1
-                        ]
-                    ],
-                    "timestamp": 1796048435000,
-                    "datetime": "2026-11-30T14:20:35.000Z",
-                    "nonce": 8,
-                    "symbol": "BTC/BRL"
-                }
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 7,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                93,
+                                1
+                            ],
+                            [
+                                92,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": 1796048435000,
+                        "datetime": "2026-11-30T14:20:35.000Z",
+                        "nonce": 8,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             },
             {
                 "description": "an inverted window buffered before the snapshot asks for a new snapshot instead of being skipped as covered, and the book of the previous epoch is not handed out",
