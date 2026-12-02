@@ -2070,17 +2070,25 @@ class bitvavo extends \ccxt\async\bitvavo {
         if ($error !== null) {
             $this->handle_error_message($client, $message);
         }
-        $methods = array(
+        $eventMethods = array(
             'subscribed' => array($this, 'handle_subscription_status'),
             'unsubscribed' => array($this, 'handle_unsubscription_status'),
             'book' => array($this, 'handle_order_book'),
-            'getBook' => array($this, 'handle_order_book_snapshot'),
             'trade' => array($this, 'handle_trade'),
             'candle' => array($this, 'handle_ohlcv'),
             'ticker24h' => array($this, 'handle_ticker'),
             'authenticate' => array($this, 'handle_authentication_message'),
             'order' => array($this, 'handle_order'),
             'fill' => array($this, 'handle_my_trade'),
+        );
+        $event = $this->safe_string($message, 'event');
+        $method = $this->safe_value($eventMethods, $event);
+        if ($method !== null) {
+            $method($client, $message);
+            return;
+        }
+        $actionMethods = array(
+            'getBook' => array($this, 'handle_order_book_snapshot'),
             'privateCreateOrder' => array($this, 'handle_single_order'),
             'privateUpdateOrder' => array($this, 'handle_single_order'),
             'privateGetBalance' => array($this, 'handle_fetch_balance'),
@@ -2098,15 +2106,9 @@ class bitvavo extends \ccxt\async\bitvavo {
             'getCandles' => array($this, 'handle_fetch_ohlcv'),
             'getMarkets' => array($this, 'handle_markets'),
         );
-        $event = $this->safe_string($message, 'event');
-        $method = $this->safe_value($methods, $event);
-        if ($method === null) {
-            $action = $this->safe_string($message, 'action');
-            $method = $this->safe_value($methods, $action);
-            if ($method !== null) {
-                $method($client, $message);
-            }
-        } else {
+        $action = $this->safe_string($message, 'action');
+        $method = $this->safe_value($actionMethods, $action);
+        if ($method !== null) {
             $method($client, $message);
         }
     }
