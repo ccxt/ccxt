@@ -749,9 +749,8 @@ export default class foxbit extends foxbitRest {
         const ordersBySymbol = this.safeDict (cachedOrders.hashmap, symbol, {});
         const previous = this.safeDict (ordersBySymbol, id);
         if (previous !== undefined) {
-            const finalStates = [ 'FILLED', 'CANCELED', 'PARTIALLY_CANCELED', 'REJECTED' ];
-            const previousFinal = this.inArray (this.safeString (this.safeDict (previous, 'info', {}), 'state'), finalStates);
-            const currentFinal = this.inArray (this.safeString (data, 'state'), finalStates);
+            const previousFinal = this.isFinalOrderEvent (this.safeDict (previous, 'info', {}));
+            const currentFinal = this.isFinalOrderEvent (data);
             if (previousFinal && !currentFinal) {
                 return;
             }
@@ -788,6 +787,22 @@ export default class foxbit extends foxbitRest {
         cachedOrders.append (order);
         client.resolve (cachedOrders, 'orders');
         client.resolve (cachedOrders, 'orders:' + symbol);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#isFinalOrderEvent
+     * @description tells if an order event closes the order, a REJECTED state only does when the exchange rejected the order, since unknown states also arrive as REJECTED
+     * @param {object} orderData the order event of the accounts channel
+     * @returns {boolean} true if no later event can change the state of the order
+     */
+    isFinalOrderEvent (orderData: Dict): boolean {
+        const state = this.safeString (orderData, 'state');
+        if (state === 'REJECTED') {
+            return this.safeString (orderData, 'change_reason') === 'REJECT';
+        }
+        return this.inArray (state, [ 'FILLED', 'CANCELED', 'PARTIALLY_CANCELED' ]);
     }
 
     parseWsOrderStatus (status: Str): Str {
