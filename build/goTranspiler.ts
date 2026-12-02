@@ -7533,6 +7533,25 @@ function goMapWriteGroupEnd (text: string, open: number): number {
     return -1;
 }
 
+// same/enclosing block `var name map[string]any = <non-nil>` with no later rebind before line k
+function goSameBlockNonNilMapLocal (masked: string[], start: number, k: number, name: string): boolean {
+    if (!/^\w+$/.test (name)) { return false; }
+    const n = goAccessEscape (name);
+    const declRx = new RegExp ('^(\\t*)var ' + n + ' map\\[string\\]any = ([^\\n]+)$');
+    const writeRx = new RegExp ('(?:^|[^\\w.&*])' + n + '\\s*(?:,[^=\\n]*)?:?=(?!=)|&' + n + '\\b');
+    let maxInd = (/^(\t*)/.exec (masked[k])?.[1] ?? '').length;
+    for (let j = k - 1; j > start; j--) {
+        const lm = /^(\t*)(.*)$/.exec (masked[j]);
+        if ((lm === null) || (lm[2].trim () === '')) { continue; }
+        const tLen = lm[1].length;
+        if (tLen < maxInd) { maxInd = tLen; }
+        const dm = declRx.exec (masked[j]);
+        if (dm !== null) { return (tLen <= maxInd) && GO_MAPWRITE_NON_NIL_INIT.test (dm[2].trim ()); }
+        if (writeRx.test (masked[j])) { return false; }
+    }
+    return false;
+}
+
 // every declaration and write of a local map is a never-nil map producer
 function goMapWriteLocalNeverNil (maskedFunc: string, decl: any, name: string, declOf?: (name: string) => any, depth: number = 0): boolean {
     const producer = GO_MAPWRITE_NON_NIL_INIT;
@@ -7766,6 +7785,8 @@ function goNativeMapWrite (lines: string[], masked: string[], start: number, end
         valueOut = value; // the helper would store a typed-nil map as untyped nil
     } else if ((valueType === 'map[string]any') && goOptionsDefaultedDictLocal (maskedFunc, declOf (value), value)) {
         valueOut = value; // the `{}`-defaulted comma-ok read is never nil
+    } else if (goSameBlockNonNilMapLocal (masked, start, k, value)) {
+        valueOut = value; // same/enclosing block `var v map[string]any = <non-nil>` with no later rebind
     } else if (/^\w+$/.test (value) && new RegExp ('^' + head[1] + value + ' = this\\.(?:Extend|DeepExtend)\\(').test (masked[k - 1]) && (goMapWriteGroupEnd (masked[k - 1], masked[k - 1].indexOf ('(')) === masked[k - 1].length)) {
         valueOut = value; // the statement right above binds the local to a fresh map
     } else if (/^this\.SafeValue\(\w+, (?:\w+|"[^"\\\n]*")\)$/.test (value)) {

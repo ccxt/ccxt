@@ -13696,7 +13696,7 @@ function rustH105TypedDictReturns(content: string): string {
     if (content.includes('fn order_request_ws(')) {
         content = content
             .replace('pub fn order_request_ws(&self, mut method: Value, mut symbol: Value, mut type_var: Value, mut request: Value, orderParams:', 'pub fn order_request_ws(&self, mut method: Value, mut symbol: Value, mut type_var: Value, mut request: crate::value::Dict, orderParams:')
-            .replace('if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("params".into(), Value::Map(orderParams.clone())); }\n        return (request.into_dict(), paramsOmitted);', 'std::sync::Arc::make_mut(&mut request).insert("params".into(), Value::Map(orderParams.clone()));\n        return (request, paramsOmitted);')
+            .replace(/if let Value::Dict\(__d\) = &mut request \{ std::sync::Arc::make_mut\(__d\)\.insert\("params"\.into\(\), Value::Map\(orderParams\.clone\(\)\)\); \}\n        return \((?:request\.into_dict\(\)|if let Value::Dict\(__d\) = request \{ __d \} else \{ Default::default\(\) \}), paramsOmitted\);/, 'std::sync::Arc::make_mut(&mut request).insert("params".into(), Value::Map(orderParams.clone()));\n        return (request, paramsOmitted);')
             .replace(/self\.order_request_ws\((Value::Str\("(?:createOrderWs|editOrderWs)"\.into\(\)\), symbol, type_var, )Value::Map\(request\),/g, 'self.order_request_ws($1std::sync::Arc::new(request),')
             .replace(/("order_request_ws" => \{ let __t = self\.order_request_ws\(args\.get\(0\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(1\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(2\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), )args\.get\(3\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\),/, '$1(if let Some(crate::Value::Dict(__d)) = args.get(3) { std::sync::Arc::clone(__d) } else { Default::default() }),')
             .replace(/("order_request_ws" => \{ \{ let __t = self\.order_request_ws\(args\.get\(0\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(1\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), args\.get\(2\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\), )args\.get\(3\)\.copied\(\)\.cloned\(\)\.unwrap_or\(crate::Value::Null\),/, '$1(if let Some(crate::Value::Dict(__d)) = args.get(3).copied() { std::sync::Arc::clone(__d) } else { Default::default() }),');
@@ -13773,7 +13773,8 @@ function rustH105TypedDictReturns(content: string): string {
         content = content
             .replace(/pub async fn watch_execute_request\(([^\n]*)\) -> Value \{\n([\s\S]*?)return self\.watch\(([^\n]*)\)\.await;\n\n    Value::Null\n\}/, 'pub async fn watch_execute_request($1) -> crate::value::Dict {\n$2return self.watch_dict($3).await;\n}')
             .replace(/("watch_execute_request" => )(self\.watch_execute_request\([^\n]*\)\.await),/, '$1Value::Dict($2),')
-            .replace(/(self\.watch_execute_request\([^;\n]*\)\.await)\.into_dict\(\)/g, '$1');
+            .replace(/(self\.watch_execute_request\([^;\n]*\)\.await)\.into_dict\(\)/g, '$1')
+            .replace(/\(if let Value::Dict\(__d\) = (self\.watch_execute_request\([^;\n]*\)\.await) \{ __d \} else \{ Default::default\(\) \}\)/g, '$1');
     }
     if (content.includes('pub async fn ibkr_watch_market_data(')) {
         content = content
