@@ -15630,7 +15630,7 @@ function w8ClientFuturesReads (content: string): string {
     const applies = /(?:GetValue|SafeValue)\(client\.(?:\((?:ccxt\.)?ClientInterface\)\.)?GetFutures\(\), /.test (content);
     return goRewriteEachFunc (content, applies, (lines, masked, start, end) => {
         for (let k = start + 1; k < end; k++) {
-            const re = /(?<![\w.])((?:ccxt\.GetValue)|(?:this\.SafeValue))\((client\.(?:\((?:ccxt\.)?ClientInterface\)\.)?GetFutures\(\)), (\w+|"[^"\\\n]*")\)/g;
+            const re = /(?<![\w.])((?:(?:ccxt\.)?GetValue)|(?:this\.SafeValue))\((client\.(?:\((?:ccxt\.)?ClientInterface\)\.)?GetFutures\(\)), (\w+|"[^"\\\n]*")\)/g;
             let out = '';
             let last = 0;
             let m: RegExpExecArray | null;
@@ -18414,7 +18414,7 @@ function h42g14StructBoxStringKeyReads (content: string): string {
         // every top-level value of BalancesToMap / OrderBookToMap is plain (no pointer, no typed-nil container): a box only read
         // by string keys or copied by Extend is that map, absent = the nil map, and `x[k]` is what GetValue(x, k) answered
         if ((m[6] !== undefined) && ((elem === 'Balances') || (elem === 'OrderBook'))) {
-            const keyed = [ ...tail.matchAll (new RegExp ('(?<![\\w.])' + q.replace ('.', '\\.') + 'GetValue\\(' + name + ', ("[^"\\\\\\n]*"|\\w+)\\)', 'g')) ];
+            const keyed = [ ...tail.matchAll (new RegExp ('(?<![\\w.])(?:ccxt\\.)?GetValue\\(' + name + ', ("[^"\\\\\\n]*"|\\w+)\\)', 'g')) ];
             const copies = fn.split ('this.Extend(' + name + ', ').length - 1;
             if ((keyed.length === 0) || (uses (name) !== 2 + keyed.length + copies) || keyed.some ((r) => !r[1].startsWith ('"') && !isStrKey (r[1]))) { continue; }
             edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' map[string]any = ' + q + 'StructResultMap(' + rv + '.Value, ' + q + elem + 'ToMap)\n' });
@@ -18500,7 +18500,7 @@ function h29a22StructBoxInfoReads (content: string): string {
         const depth = declLine[1].length;
         const mine: Edit[] = [];
         const reads = [ new RegExp ('^(\\t*)(?:var \\w+ map\\[string\\]any = |\\w+ = )?(' + q.replace ('.', '\\.') + 'SafeMapTyped\\(' + name + ', "info"\\))', 'gm'),
-            new RegExp ('this\\.Safe\\w+\\((' + q.replace ('.', '\\.') + 'GetValue\\(' + name + ', "info"\\)), ', 'g') ];
+            new RegExp ('this\\.Safe\\w+\\(((?:ccxt\\.)?GetValue\\(' + name + ', "info"\\)), ', 'g') ];
         for (const re of reads) {
             re.lastIndex = m.index + m[0].length;
             for (let r = re.exec (content); (r !== null) && (r.index < fe0); r = re.exec (content)) {
@@ -18634,7 +18634,7 @@ function goOhlcvSymbolsRowReads (content: string): string {
     if (content.indexOf ('OHLCVForSymbolsMapToMap') < 0) { return content; }
     const rx = new RegExp ('^(\\t+)var (\\w+) map\\[string\\]any = ((?:ccxt\\.)?)StructResultMap\\((r\\d*)\\.Value, \\3OHLCVForSymbolsMapToMap\\)\\n(?:[ \\t]*\\n)*'
         + '\\1var (\\w+) \\[\\]any\\n'
-        + '\\1switch \\5Box := (?:\\3GetValue\\(\\2\\[(\\w+)\\], (\\w+)\\)|\\3GetValue\\(\\3GetValue\\(\\2, (\\w+)\\), (\\w+)\\))\\.\\(type\\) \\{\\n'
+        + '\\1switch \\5Box := (?:(?:ccxt\\.)?GetValue\\(\\2\\[(\\w+)\\], (\\w+)\\)|(?:ccxt\\.)?GetValue\\((?:ccxt\\.)?GetValue\\(\\2, (\\w+)\\), (\\w+)\\))\\.\\(type\\) \\{\\n'
         + '\\1case \\[\\]any:\\n\\1\\t\\5 = \\5Box\\n\\1case \\3IArrayCache:\\n\\1\\t\\5 = \\5Box\\.ToArray\\(\\)\\n\\1case nil:\\n\\1default:\\n'
         + '\\1\\tpanic\\(\\3ExchangeError\\("resolved value is not \\[\\]any"\\)\\)\\n\\1\\}\\n'
         + '\\1ch <- \\3AsyncResult\\[\\[\\]\\3OHLCV\\]\\{Value: \\3OHLCVsFromList\\(\\5\\)\\}\\n', 'gm');
@@ -18720,7 +18720,7 @@ function goTypedMapDerefArgReads (content: string): string {
 function goStructListGuardedFirstRow (content: string): string {
     if (content.indexOf ('GetValue(') < 0) { return content; }
     const rx = new RegExp ('^(\\t+)var (\\w+) \\[\\]any = ((?:ccxt\\.)?)(\\w+)\\((r\\d*)\\.Value\\)\\n\\1var (\\w+) int = len\\(\\2\\)\\n\\1if \\6 == 0 \\{\\n((?:(?:\\1\\t[^\\n]*)?\\n)*?)\\1\\treturn nil\\n\\1\\}\\n'
-        + '\\1var (\\w+) any = \\3GetValue\\(\\2, 0\\)\\n((?:[ \\t]*\\n)*)\\1ch <- \\3AsyncResult\\[\\3(\\w+)\\]\\{Value: \\3\\10FromMap\\(\\8\\)\\}\\n', 'gm');
+        + '\\1var (\\w+) any = (?:ccxt\\.)?GetValue\\(\\2, 0\\)\\n((?:[ \\t]*\\n)*)\\1ch <- \\3AsyncResult\\[\\3(\\w+)\\]\\{Value: \\3\\10FromMap\\(\\8\\)\\}\\n', 'gm');
     const edits: Edit[] = [];
     for (let m = rx.exec (content); m !== null; m = rx.exec (content)) {
         const [ whole, ind, name, q, toList, rv, len, guard, row, gap, elem ] = m;
@@ -18862,7 +18862,7 @@ function goLateTypedListReads (content: string): string {
         if ((box !== null) && (fn !== undefined)) {
             const [ , ind, name, q, recv ] = box;
             const loop = new RegExp ('^' + ind + 'for (\\w+) := 0; \\1 < len\\(' + name + '\\); \\1\\+\\+ \\{$').exec (masked[k + 1]);
-            const read = (loop === null) ? null : new RegExp ('^' + ind + '\\tvar (\\w+) any = ' + q.replace ('.', '\\.') + 'GetValue\\(' + name + ', ' + loop[1] + '\\)$').exec (masked[k + 2]);
+            const read = (loop === null) ? null : new RegExp ('^' + ind + '\\tvar (\\w+) any = (?:ccxt\\.)?GetValue\\(' + name + ', ' + loop[1] + '\\)$').exec (masked[k + 2]);
             const body = blocks.find ((b: any) => b.open === k + 1);
             if ((loop === null) || (read === null) || (body === undefined)) { continue; }
             const row = read[1];
