@@ -10741,10 +10741,10 @@ impl Okx {
                 let accountsById: crate::value::Dict = self.index_by(accounts, Value::Str("id".into()));
                 selectedAccount = self.safe_dict(&accountsById, accountId.map(Value::from).unwrap_or(Value::Null), &[]);
             }
-        }  else {
+        }  else if length > 0 {
             selectedAccount = accounts.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
         }
-        let __ws_arg_69 = self.safe_dict_k(selectedAccount, "info", &[]);
+        let __ws_arg_69 = self.safe_dict_k(&selectedAccount, "info", &[]);
         let mainAccount: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
@@ -12031,74 +12031,76 @@ impl Okx {
             m
         });
         let codesValue: Option<crate::value::List> = self.market_codes(&[codes]);
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_32: bool = true;
-            while { if !__for_first_32 { i += 1; } __for_first_32 = false; (i as f64) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let __ws_arg_86 = self.safe_dict(&response, Value::Int(i), &[]);
-            let feeInfo: crate::value::Dict = self.extend_t(Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            }), &[__ws_arg_86]);
-            let currencyId: Option<String> = self.safe_string_k_opt(&feeInfo, "ccy", &[]);
-            let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-            if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
-                let depositWithdrawFee: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = depositWithdrawFees.get(code.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
-                if (depositWithdrawFee.is_none()) {
-                    depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), self.deposit_withdraw_fee(Value::Map({
+        if (matches!(&response, Value::Arr(_))) {
+            {
+                                let mut i: i64 = 0;
+                let mut __for_first_32: bool = true;
+                while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (response.len() as i64) } {
+                let __ws_arg_86 = self.safe_dict(&response, Value::Int(i), &[]);
+                let feeInfo: crate::value::Dict = self.extend_t(Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                }), &[__ws_arg_86]);
+                let currencyId: Option<String> = self.safe_string_k_opt(&feeInfo, "ccy", &[]);
+                let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
+                if (code.is_some()) && ((codesValue.is_none()) || (self.in_array(&code, &codesValue))) {
+                    let depositWithdrawFee: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = depositWithdrawFees.get(code.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
+                    if (depositWithdrawFee.is_none()) {
+                        depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), self.deposit_withdraw_fee(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })));
-                }
-                let mut feeEntry: indexmap::IndexMap<String, Value> = self.safe_dict(&depositWithdrawFees, Value::from(code.as_deref()), &[Value::Map({
+                    }
+                    let mut feeEntry: indexmap::IndexMap<String, Value> = self.safe_dict(&depositWithdrawFees, Value::from(code.as_deref()), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();
-                if (currencyId.is_some()) {
-                    let mut feeEntryInfo: indexmap::IndexMap<String, Value> = self.safe_dict_k(&feeEntry, "info", &[Value::Map({
+                    if (currencyId.is_some()) {
+                        let mut feeEntryInfo: indexmap::IndexMap<String, Value> = self.safe_dict_k(&feeEntry, "info", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();
-                    feeEntryInfo.insert(currencyId.as_deref().unwrap_or("null").to_string(), Value::from(&feeInfo));
-                    feeEntry.insert("info".into(), Value::Map(feeEntryInfo));
-                }
-                depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeEntry.clone()));
-                let chain: Option<String> = self.safe_string_k_opt(&feeInfo, "chain", &[]);
-                if (chain.is_none()) {
-                    continue;
-                }
-                let chainSplit: crate::value::List = crate::value::List::new(if let Some(__s) = chain.as_deref() { __s.split("-").map(Value::from).collect() } else { Vec::new() });
-                let networkId: Option<String> = self.safe_string_opt(&chainSplit, Value::Int(1), &[]);
-                let withdrawFee: Option<f64> = self.safe_number_k(&feeInfo, "fee", &[]).as_f64();
-                let withdrawResult: indexmap::IndexMap<String, Value> = ({
-                    let mut m = indexmap::IndexMap::new();
-                        m.insert("fee".to_string(), Value::from(withdrawFee));
-                        m.insert("percentage".to_string(), (if (withdrawFee.is_some()) { Value::Bool(false) } else { Value::Null }));
-                    m
-                });
-                let depositResult: indexmap::IndexMap<String, Value> = ({
-                    let mut m = indexmap::IndexMap::new();
-                        m.insert("fee".to_string(), Value::Null);
-                        m.insert("percentage".to_string(), Value::Null);
-                    m
-                });
-                let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
-                if (networkCode.is_some()) {
-                    let mut feeEntryNetworks: indexmap::IndexMap<String, Value> = self.safe_dict_k(&feeEntry, "networks", &[Value::Map({
+                        feeEntryInfo.insert(currencyId.as_deref().unwrap_or("null").to_string(), Value::from(&feeInfo));
+                        feeEntry.insert("info".into(), Value::Map(feeEntryInfo));
+                    }
+                    depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeEntry.clone()));
+                    let chain: Option<String> = self.safe_string_k_opt(&feeInfo, "chain", &[]);
+                    if (chain.is_none()) {
+                        continue;
+                    }
+                    let chainSplit: crate::value::List = crate::value::List::new(if let Some(__s) = chain.as_deref() { __s.split("-").map(Value::from).collect() } else { Vec::new() });
+                    let networkId: Option<String> = self.safe_string_opt(&chainSplit, Value::Int(1), &[]);
+                    let withdrawFee: Option<f64> = self.safe_number_k(&feeInfo, "fee", &[]).as_f64();
+                    let withdrawResult: indexmap::IndexMap<String, Value> = ({
+                        let mut m = indexmap::IndexMap::new();
+                            m.insert("fee".to_string(), Value::from(withdrawFee));
+                            m.insert("percentage".to_string(), (if (withdrawFee.is_some()) { Value::Bool(false) } else { Value::Null }));
+                        m
+                    });
+                    let depositResult: indexmap::IndexMap<String, Value> = ({
+                        let mut m = indexmap::IndexMap::new();
+                            m.insert("fee".to_string(), Value::Null);
+                            m.insert("percentage".to_string(), Value::Null);
+                        m
+                    });
+                    let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
+                    if (networkCode.is_some()) {
+                        let mut feeEntryNetworks: indexmap::IndexMap<String, Value> = self.safe_dict_k(&feeEntry, "networks", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]).as_map().cloned().unwrap_or_default();
-                    feeEntryNetworks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
+                        feeEntryNetworks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("withdraw".to_string(), Value::Map(withdrawResult));
         m.insert("deposit".to_string(), Value::Map(depositResult));
     m
 }));
-                    feeEntry.insert("networks".into(), Value::Map(feeEntryNetworks));
-                    depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeEntry));
+                        feeEntry.insert("networks".into(), Value::Map(feeEntryNetworks));
+                        depositWithdrawFees.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(feeEntry));
+                    }
                 }
             }
-        }
+            }
         }
         let depositWithdrawCodes: Vec<Value> = Value::Array(depositWithdrawFees.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {

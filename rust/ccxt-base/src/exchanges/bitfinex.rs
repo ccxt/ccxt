@@ -4349,7 +4349,8 @@ impl Bitfinex {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < (response.len() as i64) } {
-            result.push(self.parse_transaction_row(self.safe_list(&response, Value::Int(i), &[Value::from(vec![])]), &[&crate::Value::from(currency.as_ref())]));
+            let row: crate::value::List = self.safe_list_t(&response, Value::Int(i));
+            result.push(self.parse_transaction_row(&row, &[&crate::Value::from(currency.as_ref())]));
         }
         }
         let sorted: crate::value::List = self.sort_by_t(Value::from(result), Value::Str("timestamp".into()), &[]);
