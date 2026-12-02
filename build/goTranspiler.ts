@@ -8175,7 +8175,7 @@ const GO_LOOP_READ_SAFE_ACCESSORS = [ 'SafeString', 'SafeString2', 'SafeFloat', 
 const GO_GUARDED_READ_GUARD = /^([ \t]*)if (.+?) >= 0 && \2 < len\(([A-Za-z_]\w*)\) \{$/;
 const GO_GUARDED_READ_ROOF = /func\(\) any \{$/;
 // a `[]any` unboxed from a SafeList accessor: `listValueToTypedSlice` hands back the JSON array as-is, so no element is a *string/*int64/... box
-const GO_GUARDED_READ_SAFE_LIST = /^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = (?:(?:ccxt\.)?SafeList\d*(?:Typed)?)\(|^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = this\.SafeListSlice\([^()]*, \[\]any\{\}\)$/;
+const GO_GUARDED_READ_SAFE_LIST = /^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = (?:(?:ccxt\.)?SafeList\d*(?:Typed)?)\(|^[ \t]*(?:var )?[A-Za-z_]\w* \[\]any = this\.SafeListSlice\([^()]*, \[\]any\{\}\)$|^[ \t]*var [A-Za-z_]\w*, _ = [A-Za-z_]\w*\["[^"\\\n]*"\]\.\(\[\]any\)$/;
 
 // the braces of a single parenthesised clause around its own expression
 
@@ -9826,7 +9826,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
     content = path.endsWith ('.go') ? goLateNativeInOp (content) : content;  // receivers typed by the three passes above
     content = path.endsWith ('.go') ? goLateNativeMapWrite (content) : content;  // `x := rN.Raw` values exist only from here
-    content = path.endsWith ('.go') ? goLateTypedMapRowReads (content) : content;  // SafeMapTyped on a map local the passes above typed
+    content = path.endsWith ('.go') ? goLateTypedListRowReads (goLateTypedMapRowReads (content)) : content;  // SafeMapTyped / SafeListTyped on a map local the passes above typed
     content = path.endsWith ('.go') ? goLateNativeSafeDictMapReads (path, content) : content;  // SafeDictMap on containers typed by the passes above
     content = path.endsWith ('.go') ? goNativeKeysAndRemove (content) : content;  // ObjectKeys of the late-typed map locals
     content = path.endsWith ('.go') ? goTypedLenNative (content) : content;  // list locals typed only by the late passes
@@ -12781,6 +12781,7 @@ async function runMain () {
             [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
             goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ],
             [ 'h105-g04 safe dict map native: ', h105g04SelfTest, true ],
+            [ 'late typed list row reads: ', goLateTypedListRowReadsCheck ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -17310,7 +17311,7 @@ function goBaseNativePasses (content: string): string {
     content = nativeGuardedListElementReads (content);  // the guard literals in the base files too
     content = goTypedFieldNilFold (content);  // RateLimit/Id are never nil
     content = goTypedNilFoldLocals (content);  // the venue-file nil-fold retype, on the base tier too
-    return goMapTypedOfMapLocal (gb09CredentialStrings (content));  // the credential fields are plain strings
+    return goLateTypedListRowReads (goMapTypedOfMapLocal (gb09CredentialStrings (content)));  // the credential fields are plain strings
 }
 
 function goBaseNativePassesSelfTest (ok: SelfTestOk): void {
@@ -20207,4 +20208,29 @@ function h105g04SelfTest (ok: SelfTestOk): void {
     ok (!nativeOut.includes ('SafeDictMap') && nativeOut.includes ('if mDict0, _ := m["a"].(map[string]any); mDict0 == nil {') && nativeOut.includes ('if idx >= 0 && idx < len(xs) {'), 'native if/bool/send: ' + nativeOut);
     const neg = 'package ccxt\n\nfunc (this *X) f(ch chan AsyncResult[map[string]any], raw any, k any) any {\n\tif this.SafeDictMap(raw, "a") == nil {\n\t}\n\tch <- AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, k)}\n\treturn nil\n}\n';
     ok (h105g04SafeDictMapNative (neg) === neg, 'untyped recv/key keep SafeDictMap');
+}
+
+// ---- H105-G06: native comma-ok lowering for SafeListTyped(ident, "lit") on late-typed map[string]any locals ----
+function goLateTypedListRowReads (content: string): string {
+    return goRewriteEachFunc (content, /\bSafeListTyped\(/.test (content), (lines: string[], masked: string[], start: number, end: number) => {
+        const maskedFunc = masked.slice (start, end + 1).join ('\n');
+        for (let k = start + 1; k < end; k++) {
+            const m = /^(\t+)var (\w+) \[\]any = (?:ccxt\.)?SafeListTyped\((\w+), ("[^"\\\n]*")\)((?: \/\/[^\n]*)?)$/.exec (lines[k]);
+            if ((m === null) || (m[2] === m[3])) { continue; }
+            const decl = goAccessSingleDeclaration (maskedFunc, lines[start], m[3]);
+            if (decl?.type !== 'map[string]any') { continue; }
+            lines[k] = m[1] + 'var ' + m[2] + ', _ = ' + m[3] + '[' + m[4] + '].([]any)' + m[5];
+        }
+    });
+}
+
+function goLateTypedListRowReadsCheck (ok: SelfTestOk): void {
+    const f = (sig: string, body: string) => goLateTypedListRowReads ('func (this *X) f(' + sig + ') any {\n' + body + '\treturn nil\n}\n');
+    ok (f ('p any', '\tvar r map[string]any = nil\n\tr = p.(map[string]any)\n\tvar xs []any = SafeListTyped(r, "data")\n').includes ('\tvar xs, _ = r["data"].([]any)\n'), 'typed map local, literal key');
+    ok (f ('r map[string]any', '\tvar xs []any = ccxt.SafeListTyped(r, "data")\n').includes ('\tvar xs, _ = r["data"].([]any)\n'), 'typed map param, literal key');
+    ok (f ('r any', '\tvar xs []any = SafeListTyped(r, "data")\n').includes ('SafeListTyped(r, "data")'), 'boxed receiver keeps the wrap');
+    ok (f ('r map[string]any, k string', '\tvar xs []any = SafeListTyped(r, k)\n').includes ('SafeListTyped(r, k)'), 'variable key stays untouched');
+    ok (f ('p any', '\tvar r map[string]any = nil\n\tif p != nil {\n\t\tr := map[string]any{}\n\t\tthis.U(r)\n\t}\n\tvar xs []any = SafeListTyped(r, "data")\n').includes ('SafeListTyped(r, "data")'), 'shadowed receiver keeps the wrap');
+    const deref = nativeGuardedListElementReads ('func (this *X) g(info map[string]any) any {\n\tvar ids, _ = info["alias_to"].([]any)\n\tif len(ids) > 0 {\n\t\treturn func() any {\n\t\t\tif 0 >= 0 && 0 < len(ids) {\n\t\t\t\treturn DerefScalar(ids[0])\n\t\t\t}\n\t\t\treturn nil\n\t\t}()\n\t}\n\treturn nil\n}\n');
+    ok (deref.includes ('return ids[0]') && !deref.includes ('DerefScalar'), 'comma-ok SafeList unbox drops DerefScalar: ' + deref);
 }
