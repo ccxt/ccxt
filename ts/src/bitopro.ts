@@ -957,16 +957,17 @@ export default class bitopro extends Exchange {
         const result: any[] = [];
         const firstCandle = this.safeList (candles, 0, []);
         let copyFrom: any = firstCandle;
-        let timestamp: number = this.safeInteger (firstCandle, 0, 0);
-        if (since !== undefined) {
+        let timestamp: Int = undefined;
+        if (since === undefined) {
+            timestamp = this.safeInteger (firstCandle, 0);
+        } else {
             timestamp = since;
         }
         let i = 0;
         const candleLength = candles.length;
         let resultLength: Int = 0;
         while ((resultLength < limit) && (i < candleLength)) {
-            const candleTimestamp: number = this.safeInteger (this.safeList (candles, i, []), 0, 0);
-            if (candleTimestamp === timestamp) {
+            if (this.safeInteger (this.safeList (candles, i, []), 0) === timestamp) {
                 result.push (this.safeList (candles, i, []));
                 i = i + 1;
             } else {

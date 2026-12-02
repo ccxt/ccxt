@@ -7415,7 +7415,7 @@ export default class okx extends Exchange {
     override async fetchPositionMode (symbol: Str = undefined, params: Dict = {}): Promise<PositionModeInfo> {
         const accounts = await this.fetchAccounts ();
         const length = accounts.length;
-        let accountInfo: Dict = {};
+        let selectedAccount: Dict;
         if (length > 1) {
             const accountId = this.safeString (params, 'accountId');
             if (accountId === undefined) {
@@ -7426,14 +7426,12 @@ export default class okx extends Exchange {
                 throw new ExchangeError (this.id + ' fetchPositionMode() can not detect position mode, because you have multiple accounts. Set params["accountId"] to desired id from: ' + accountIds.join (', '));
             } else {
                 const accountsById = this.indexBy (accounts, 'id');
-                const selectedAccount = this.safeDict (accountsById, accountId, {});
-                accountInfo = this.safeDict (selectedAccount, 'info', {});
+                selectedAccount = this.safeDict (accountsById, accountId) as Dict;
             }
         } else {
-            const firstAccount = this.safeDict (accounts, 0, {});
-            accountInfo = this.safeDict (firstAccount, 'info', {});
+            selectedAccount = accounts[0];
         }
-        const mainAccount: Dict = this.extend ({}, accountInfo);
+        const mainAccount: Dict = this.extend ({}, this.safeDict (selectedAccount, 'info'));
         const posMode = this.safeString (mainAccount, 'posMode'); // long_short_mode, net_mode
         const isHedged = posMode === 'long_short_mode';
         return {

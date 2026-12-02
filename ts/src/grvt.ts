@@ -3058,7 +3058,8 @@ export default class grvt extends Exchange {
         const avgPrices = this.safeList (stateObj, 'avg_fill_price', []);
         const primaryOrderIndex = 0;
         const firstLeg = this.safeDict (legs, 0, {});
-        const hasLeg = legs.length > 0;
+        const numLegs = legs.length;
+        const hasLeg = numLegs > 0;
         const legMarketId = this.safeString (firstLeg, 'instrument');
         const marketResolved: Market = hasLeg ? this.safeMarket (legMarketId, market) : market;
         if (hasLeg) {
