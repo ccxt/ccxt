@@ -3468,7 +3468,7 @@ impl Poloniex {
         let hedged: Option<String> = hedgedparamsHedgedVariable.0.as_str().map(str::to_owned);
         let paramsHedged: crate::value::Dict = hedgedparamsHedgedVariable.1;
         // marginMode and hedged are consumed for contract markets only
-        let mut query: crate::value::Dict = params.into_dict();
+        let mut query: crate::value::Dict = (if let Value::Dict(__d) = params { __d } else { Default::default() });
         if isContract {
             query = paramsHedged;
         }
