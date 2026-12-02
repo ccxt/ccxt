@@ -5499,9 +5499,9 @@ public class Kucoin extends KucoinApi
                     }
                 }
                 Boolean reduceOnly = this.safeBool(paramsOmitted, "reduceOnly", false);
-                Object hedged = false;
-                List<Object> hedgedparamsOmittedVariable = (List<Object>) this.handleParamBool(paramsOmitted, "hedged", hedged);
-                hedged = ((List<Object>) hedgedparamsOmittedVariable).get(0);
+                Boolean hedged = false;
+                List<Object> hedgedparamsOmittedVariable = (List<Object>) this.handleParamBool(paramsOmitted, "hedged", false);
+                hedged = (Boolean) ((List<Object>) hedgedparamsOmittedVariable).get(0);
                 paramsOmitted = (Map<String, Object>) ((List<Object>) hedgedparamsOmittedVariable).get(1);
                 if (java.util.Objects.equals(hedged, true))
                 {
