@@ -3297,7 +3297,8 @@ public partial class bitfinex : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            result.Add(this.parseTransactionRow(this.safeList(response, i, new List<object>() {}), currency));
+            List<object> row = this.safeList(response, i, new List<object>() {});
+            result.Add(this.parseTransactionRow(row, currency));
         }
         List<object> sorted = this.sortBy(result, "timestamp");
         return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(sorted,this.safeString(currency, "code"), since, limit));

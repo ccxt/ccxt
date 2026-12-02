@@ -8802,7 +8802,7 @@ public partial class okx : Exchange
                 Dictionary<string, object> accountsById = this.indexBy(accounts, "id");
                 selectedAccount = this.safeDict(accountsById, accountId);
             }
-        } else
+        } else if (length > 0)
         {
             selectedAccount = (accounts != null && 0 < accounts.Count ? accounts[0] : null);
         }
@@ -10131,52 +10131,55 @@ public partial class okx : Exchange
         //
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         IList<object> codesValue = this.marketCodes(codes);
-        for (int i = 0; i < (response?.Count ?? 0); i++)
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen450650))
         {
-            Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
-            string? currencyId = this.safeString(feeInfo, "ccy");
-            string? code = this.safeCurrencyCode(currencyId);
-            if (((code != null)) && (((codesValue == null)) || (this.inArray(code, codesValue))))
+            for (int i = 0; i < hxLen450650.Count; i++)
             {
-                IDictionary<string, object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
-                if ((depositWithdrawFee == null))
+                Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
+                string? currencyId = this.safeString(feeInfo, "ccy");
+                string? code = this.safeCurrencyCode(currencyId);
+                if (((code != null)) && (((codesValue == null)) || (this.inArray(code, codesValue))))
                 {
-                    depositWithdrawFees[(string)code] = this.depositWithdrawFee(new Dictionary<string, object>() {});
-                }
-                IDictionary<string, object> feeEntry = this.safeDict(depositWithdrawFees, code, new Dictionary<string, object>() {});
-                if ((currencyId != null))
-                {
-                    IDictionary<string, object> feeEntryInfo = this.safeDict(feeEntry, "info", new Dictionary<string, object>() {});
-                    feeEntryInfo[(string)currencyId] = feeInfo;
-                    feeEntry["info"] = feeEntryInfo;
-                }
-                depositWithdrawFees[(string)code] = feeEntry;
-                string? chain = this.safeString(feeInfo, "chain");
-                if ((chain == null))
-                {
-                    continue;
-                }
-                List<object> chainSplit = chain.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
-                string? networkId = this.safeString(chainSplit, 1);
-                double? withdrawFee = this.safeNumber(feeInfo, "fee");
-                Dictionary<string, object> withdrawResult = new Dictionary<string, object>() {
-                    { "fee", withdrawFee },
-                    { "percentage", ((withdrawFee != null)) ? false : null },
-                };
-                Dictionary<string, object> depositResult = new Dictionary<string, object>() {
-                    { "fee", null },
-                    { "percentage", null },
-                };
-                string? networkCode = this.networkIdToCode(networkId, code);
-                if ((networkCode != null))
-                {
-                    IDictionary<string, object> feeEntryNetworks = this.safeDict(feeEntry, "networks", new Dictionary<string, object>() {});
-                    feeEntryNetworks[(string)networkCode] = new Dictionary<string, object>() {
-                        { "withdraw", withdrawResult },
-                        { "deposit", depositResult },
-                    };
-                    feeEntry["networks"] = feeEntryNetworks;
+                    IDictionary<string, object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
+                    if ((depositWithdrawFee == null))
+                    {
+                        depositWithdrawFees[(string)code] = this.depositWithdrawFee(new Dictionary<string, object>() {});
+                    }
+                    IDictionary<string, object> feeEntry = this.safeDict(depositWithdrawFees, code, new Dictionary<string, object>() {});
+                    if ((currencyId != null))
+                    {
+                        IDictionary<string, object> feeEntryInfo = this.safeDict(feeEntry, "info", new Dictionary<string, object>() {});
+                        feeEntryInfo[(string)currencyId] = feeInfo;
+                        feeEntry["info"] = feeEntryInfo;
+                    }
                     depositWithdrawFees[(string)code] = feeEntry;
+                    string? chain = this.safeString(feeInfo, "chain");
+                    if ((chain == null))
+                    {
+                        continue;
+                    }
+                    List<object> chainSplit = chain.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+                    string? networkId = this.safeString(chainSplit, 1);
+                    double? withdrawFee = this.safeNumber(feeInfo, "fee");
+                    Dictionary<string, object> withdrawResult = new Dictionary<string, object>() {
+                        { "fee", withdrawFee },
+                        { "percentage", ((withdrawFee != null)) ? false : null },
+                    };
+                    Dictionary<string, object> depositResult = new Dictionary<string, object>() {
+                        { "fee", null },
+                        { "percentage", null },
+                    };
+                    string? networkCode = this.networkIdToCode(networkId, code);
+                    if ((networkCode != null))
+                    {
+                        IDictionary<string, object> feeEntryNetworks = this.safeDict(feeEntry, "networks", new Dictionary<string, object>() {});
+                        feeEntryNetworks[(string)networkCode] = new Dictionary<string, object>() {
+                            { "withdraw", withdrawResult },
+                            { "deposit", depositResult },
+                        };
+                        feeEntry["networks"] = feeEntryNetworks;
+                        depositWithdrawFees[(string)code] = feeEntry;
+                    }
                 }
             }
         }
