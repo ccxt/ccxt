@@ -1749,17 +1749,24 @@ class bitvavo(ccxt.async_support.bitvavo):
         error = self.safe_string(message, 'error')
         if error is not None:
             self.handle_error_message(client, message)
-        methods = {
+        eventMethods = {
             'subscribed': self.handle_subscription_status,
             'unsubscribed': self.handle_unsubscription_status,
             'book': self.handle_order_book,
-            'getBook': self.handle_order_book_snapshot,
             'trade': self.handle_trade,
             'candle': self.handle_ohlcv,
             'ticker24h': self.handle_ticker,
             'authenticate': self.handle_authentication_message,
             'order': self.handle_order,
             'fill': self.handle_my_trade,
+        }
+        event = self.safe_string(message, 'event')
+        method = self.safe_value(eventMethods, event)
+        if method is not None:
+            method(client, message)
+            return
+        actionMethods = {
+            'getBook': self.handle_order_book_snapshot,
             'privateCreateOrder': self.handle_single_order,
             'privateUpdateOrder': self.handle_single_order,
             'privateGetBalance': self.handle_fetch_balance,
@@ -1777,12 +1784,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             'getCandles': self.handle_fetch_ohlcv,
             'getMarkets': self.handle_markets,
         }
-        event = self.safe_string(message, 'event')
-        method = self.safe_value(methods, event)
-        if method is None:
-            action = self.safe_string(message, 'action')
-            method = self.safe_value(methods, action)
-            if method is not None:
-                method(client, message)
-        else:
+        action = self.safe_string(message, 'action')
+        method = self.safe_value(actionMethods, action)
+        if method is not None:
             method(client, message)
