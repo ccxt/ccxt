@@ -1828,6 +1828,21 @@ function classify(shape: Shape, ctx: Ctx, masked: string, content: string, where
             }
         }
     }
+    // ---- H105-R06: unwrap `if let Value::Dict(__d) = &X { <body> } else { Default::default() }` on a promoted Map local.
+    if (shape === 'Map' && before.endsWith('= &')) {
+        const varM = /if let Value::Dict\((\w+)\) = &$/.exec(before);
+        if (varM !== null && /^\s*\{/.test(after)) {
+            const stmtStart = s - varM[0].length;
+            const brace = nameEnd + after.indexOf('{');
+            const close = closeBrace(masked, brace);
+            const tail = close > 0 ? /^\s*else\s*\{\s*Default::default\(\)\s*\}/.exec(content.slice(close)) : null;
+            if (close > 0 && tail !== null) {
+                const body = content.slice(brace + 1, close - 1).trim();
+                const rep = body.replace(new RegExp(`\\b${varM[1]}\\.`, 'g'), `${name}.`);
+                if (rep !== body && !new RegExp(`\\b${varM[1]}\\b`).test(rep)) return [{ start: stmtStart, end: close + tail[0].length, text: rep }];
+            }
+        }
+    }
     // `matches!(&X, Value::Bool(<lit>))` on a proven bool is the value itself.
     if (shape === 'Bool' && open.kind[s] === 1 && /matches!$/.test(masked.slice(Math.max(0, open.at[s] - 12), open.at[s]))) {
         const m = /^,\s*Value::Bool\(\s*(true|false)\s*\)\)/.exec(after);
@@ -4600,7 +4615,8 @@ function rustStrParamCopyDrop (content: string): string {
             else if (opt && body[u.index - 1] !== '&' && (r = /^ ([=!])= Value::Null(?![\w:(])/.exec (after)) !== null) local.push ({ start: at, end: at + name.length + r[0].length, text: `${name}.${r[1] === '=' ? 'is_none' : 'is_some'}()` });
             // `Value::from` of a plain `&str` / i64 / f64 / bool is never `Null`: its null test is constant
             else if (!opt && body[u.index - 1] !== '&' && (r = /^ ([=!])= Value::Null(?![\w:(])/.exec (after)) !== null) local.push ({ start: at, end: at + name.length + r[0].length, text: r[1] === '=' ? 'false' : 'true' });
-            // `Value::Str(s)` displays as `s`
+            // `Value::Str(s)` displays as `s` (and `s.to_string().as_str()` on `&str` / `Option<&str>` reads directly without boxing)
+            else if (kind === 'str' && /^\.to_string\(\)\.as_str\(\)/.test (after)) local.push ({ start: at, end: at + name.length + '.to_string().as_str()'.length, text: opt ? `${name}.unwrap_or("null")` : name });
             else if (!opt && kind === 'str' && /^\.to_string\(\)/.test (after)) local.push ({ start: at, end: at, text: '' });
             // any other read re-boxes the same value; a write, an index or a mutating/borrowing method keeps the copy
             else if (!/&mut[ (]*$/.test (body.slice (Math.max (0, u.index - 8), u.index)) && !/^\)*\s*(?:\[|[-+*/|&^%]?=(?!=)|\.(?:push|insert|remove|set|extend|append|clear|truncate|entry|retain|sort|drain|pop|get|iter|keys|values|chars|split|as_|\w+_mut)\w*\()/.test (after)) local.push ({ start: at, end: at + name.length, text: `Value::from(${name})` });
@@ -7743,6 +7759,7 @@ function rustNetworkBody (body: string, params: string[], valueReturn: boolean):
             .replace(new RegExp(String.raw`\(${p} == Value::Null\)`, 'g'), `${p}.is_none()`)
             .replace(new RegExp(String.raw`\(${p} != Value::Null\)`, 'g'), `${p}.is_some()`)
             .replace(new RegExp(String.raw`matches!\(&${p}, Value::Str\(__k\) if (\w+)\.contains_key\(__k\.as_ref\(\)\)\)`, 'g'), `matches!(${p}, Some(__k) if $1.contains_key(__k))`)
+            .replace(new RegExp(String.raw`(?<![\w.])${p}\.to_string\(\)\.as_str\(\)`, 'g'), `${p}.unwrap_or("null")`)
             .replace(new RegExp(String.raw`(?<![\w.])${p}\.clone\(\)`, 'g'), `Value::from(${p})`)
             .replace(new RegExp(String.raw`(?<!matches!\()(?<=[\[{(&] ?|, )${p}(?=[,\])]| \})`, 'g'), `Value::from(${p})`);
         if (valueReturn) body = body.replace(new RegExp(String.raw`return ${p};`, 'g'), `return Value::from(${p});`);
