@@ -5694,6 +5694,7 @@ const GO_UNIFIED_SLICE_PARAMS: { [method: string]: { [index: number]: string } }
     [ {"0":"[]any"}, 'parseTickerList parseOpenInterestRow' ],
     [ {"0":"[]any"}, 'completeRawTopics buildOHLCVC' ],
     [ {"0":"[]any"}, 'parseOHLCVs' ],
+    [ {"0":"[]any"}, 'sortCursorPaginatedResult' ],
 ]);
 const GO_WRAPPER_SLICE_CONVERSIONS: { [tsType: string]: string } = { 'OrderRequest[]': 'ConvertOrderRequestListToArray', 'CancellationRequest[]': 'ConvertCancellationRequestListToArray', 'string[][]': 'ConvertStringMatrixToArray', 'string[]': 'StringSliceToList' };
 const GO_UNCALLED_STRING_PARAMS: { [method: string]: number[] } = { 'bingx.getOrderBookLimitByMarketType': [ 0 ], 'hitbtc.convertCurrencyNetwork': [ 2, 3 ], 'hyperliquid.resolveOutcomeInput': [ 0 ],
@@ -7222,6 +7223,10 @@ function goAccessSingleDeclarationScan (maskedFunc: string, signature: string, n
     if (sigParam) { return { 'type': sigParam[1].trim (), 'init': undefined }; }
     // `a, name := this.<pair>(..)`: the second result of a hand-written or printed pair is map[string]any
     if ((shortDecls.length === 1) && goTypedMaplistTupleMap (maskedFunc, name)) { return { 'type': 'map[string]any', 'init': undefined }; }
+    if ((shortDecls.length === 1) && maskedFunc.includes (', _ :=')) {
+        const shortComma = new RegExp ('(?:^|[\\t ])' + n + ', _ := [^\\n]*\\.\\((map\\[string\\]any|\\[\\]any)\\)(?=\\n|$)', 'm').exec (maskedFunc);
+        if (shortComma !== null) { return { 'type': shortComma[1], 'index': shortComma.index, 'line': shortComma[0] }; }
+    }
     if (vars.length === 1) {
         const line = maskedFunc.substring (vars[0].index).split ('\n')[0];
         return { 'type': vars[0][1].trim (), 'index': vars[0].index, 'line': line };
@@ -9817,6 +9822,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goInt64RetypeArith (goTypedIsEqualNative (content)) : content;  // re-run after goTypedRecvLocals types `*int64` receives (e.g. loadTimeDifference)
     content = path.endsWith ('.go') ? goTypedNilFoldLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedEndpointNilLocals (content) : content;
+    content = path.endsWith ('.go') ? goTypedPromiseAllNilLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
     content = path.endsWith ('.go') ? goLateNativeInOp (content) : content;  // receivers typed by the three passes above
     content = path.endsWith ('.go') ? goLateNativeMapWrite (content) : content;  // `x := rN.Raw` values exist only from here
@@ -9867,6 +9873,8 @@ function goTypedRecvLocals (content: string): string {
         } else if ((stub !== null) && (recv !== undefined)) {
             const s = goChan3ReceiverStubs ().get (recv + '.' + stub[1]);
             type = ((s !== undefined) && (s[0] === 'E')) ? s.substring (2) : undefined;
+        } else if (/:= <-(?:ccxt\.)?promiseAll\(/.test (binds[0])) {
+            type = '[]any';
         }
         if ((type === undefined) || !GO_TYPED_RECV_LOCAL_TYPES.has (type)) { continue; }
         const start = m.index + 1 + m[1].length;
@@ -9979,8 +9987,8 @@ function goTypedEndpointNilLocals (content: string): string {
     return edits.length ? goChan3Splice (content, edits) : content;
 }
 
-// InOp / ObjectKeys / GetValue answer false / nil / nil for a nil map exactly as for a non-map box
-const GO_ENDPOINT_KEY_READERS = /^(?:ccxt\.)?(?:InOp|ObjectKeys|GetValue)\($/;
+// InOp / ObjectKeys / GetValue / SafeMapTyped answer false / nil / nil for a nil map exactly as for a non-map box
+const GO_ENDPOINT_KEY_READERS = /^(?:ccxt\.)?(?:InOp|ObjectKeys|GetValue|SafeMapTyped)\($/;
 // `x := rN.Raw` of a map[string]any endpoint read only by first-argument readers (with >= 1 InOp/ObjectKeys/GetValue) and
 // nil tests: x is `var x map[string]any = rN.Value` (MapTyped of the same Raw: a map passes through, else nil)
 function goTypedEndpointRawLocals (content: string): string {
@@ -10063,28 +10071,122 @@ function goTypedNilFoldLocalsCheck (ok: SelfTestOk): void {
     ok (idx.includes ('\tvar accounts []any = AccountsToList(r.Value)\n'), 'literal-indexed list fold typed: ' + idx);
 }
 
+// `var x any = nil` written only by `[]any{}` and `rN.Value` of `promiseAll`, read only by nil-tolerant readers: x is `[]any`
+function goTypedPromiseAllNilLocals (content: string): string {
+    if (!/\n\t+var \w+ any = nil\n/.test (content) || !/promiseAll\(/.test (content)) { return content; }
+    const masked = goMaskGoCode (content);
+    const re = /\n(\t+)var (\w+) any = nil(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ ind, name ] = [ m[1], m[2] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const writes = [ ...fn.matchAll (new RegExp ('\\n\\t+' + name + ' = ([^\\n]*)', 'g')) ];
+        if (!writes.length || ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1)) { continue; }
+        let hasPromise = false;
+        let allList = true;
+        for (const w of writes) {
+            const rhs = w[1].trim ();
+            if (rhs === '[]any{}') { continue; }
+            const r = /^(r\d*)\.Value$/.exec (rhs);
+            const binds = (r === null) ? [] : (fn.match (new RegExp ('\\n\\t+' + r[1] + ' := <-(?:ccxt\\.)?promiseAll\\(', 'g')) || []);
+            const rWrites = (r === null) ? [] : (fn.match (new RegExp ('(?<![\\w.])' + r[1] + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || []);
+            if ((binds.length === 1) && (rWrites.length === 1)) { hasPromise = true; continue; }
+            allList = false; break;
+        }
+        if (!allList || !hasPromise) { continue; }
+        const use = new RegExp ('(?<![\\w.&])' + name + '\\b', 'g');
+        let safe = true;
+        for (let u = use.exec (fn); safe && (u !== null); u = use.exec (fn)) {
+            const lead = fn.substring (fn.lastIndexOf ('\n', u.index) + 1, u.index);
+            if ((u.index === m.index + 1 + ind.length + 4 - fs0) || (/^\t+$/.test (lead) && /^ = /.test (fn.substring (u.index + name.length, u.index + name.length + 3)))) { continue; }
+            const before = fn.substring (Math.max (0, u.index - 60), u.index);
+            const after = fn.substring (u.index + name.length, u.index + name.length + 8);
+            const reader = /((?:this\.|ccxt\.)?\w+\()$/.exec (before);
+            const nilTest = /^ [!=]= nil\b/.test (after) && !/IsEqual\($/.test (before);
+            safe = nilTest || ((reader !== null) && GO_NIL_FOLD_READERS.test (reader[1]) && /^[,)]/.test (after));
+        }
+        if (!safe || new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=').test (fn)) { continue; }
+        edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' []any = nil' });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
 // `var x map[string]any = SafeMapTyped(m, k)` with `m` one map[string]any declaration and a literal or string key: the
 // comma-ok read answers the same nil for a missing key, a nil / "" member and a non-map member
 function goLateTypedMapRowReads (content: string): string {
     return goRewriteEachFunc (content, /\bSafeMapTyped\(/.test (content), (lines: string[], masked: string[], start: number, end: number) => {
         const maskedFunc = masked.slice (start, end + 1).join ('\n');
+        const recv = /^func \(this \*(\w+)\)/.exec (lines[start])?.[1];
         for (let k = start + 1; k < end; k++) {
+            const hm = /^(\t+)var (\w+) map\[string\]any = (?:ccxt\.)?SafeMapTyped\((\w+\.\(\*(?:ccxt\.)?ArrayCache\)\.Hashmap), (\w+)\)((?: \/\/[^\n]*)?)$/.exec (lines[k]);
+            if (hm !== null) {
+                const hkey = goAccessSingleDeclaration (maskedFunc, lines[start], hm[4]);
+                if (hkey?.type === '*string') {
+                    lines[k] = hm[1] + 'var ' + hm[2] + ' map[string]any' + hm[5] + '\n' + hm[1] + 'if ' + hm[4] + ' != nil {\n' + hm[1] + '\t' + hm[2] + ' = ' + hm[3] + '[*' + hm[4] + ']\n' + hm[1] + '}';
+                    continue;
+                }
+                if (hkey?.type === 'string') {
+                    lines[k] = hm[1] + 'var ' + hm[2] + ' map[string]any = ' + hm[3] + '[' + hm[4] + ']' + hm[5];
+                    continue;
+                }
+            }
             const m = /^(\t+)var (\w+) map\[string\]any = (?:ccxt\.)?SafeMapTyped\((\w+), (\w+|"[^"\\\n]*")\)((?: \/\/[^\n]*)?)$/.exec (lines[k]);
             if ((m === null) || (m[2] === m[3])) { continue; }
-            const decl = goAccessSingleDeclaration (maskedFunc, lines[start], m[3]);
-            if ((decl?.type === '[]any') && (decl.index !== undefined) && /^\d+$/.test (m[4])) {
-                // a []any local at a literal index: out of range or a non-map element reads nil, as SafeValue does
-                lines[k] = m[1] + 'var ' + m[2] + ' map[string]any' + m[5] + '\n' + m[1] + 'if ' + m[4] + ' < len(' + m[3] + ') {\n' + m[1] + '\t' + m[2] + ', _ = ' + m[3] + '[' + m[4] + '].(map[string]any)\n' + m[1] + '}';
-                continue;
+            let decl = goAccessSingleDeclaration (maskedFunc, lines[start], m[3]);
+            let containerExpr = m[3];
+            if (decl === undefined) {
+                const esc = goAccessEscape (m[3]);
+                const listVars = [ ...maskedFunc.matchAll (new RegExp ('(?:^|[\\t ])var ' + esc + ' ([^=\\n]+) =', 'gm')) ];
+                const allVars = maskedFunc.match (new RegExp ('(?:^|[\\t ])var ' + esc + '\\b', 'gm')) || [];
+                const otherBinds = maskedFunc.match (new RegExp ('(?<![\\w.])' + esc + '\\s*:=|[(,]\\s*' + esc + '\\s+[^,)]+', 'g')) || [];
+                if ((listVars.length >= 2) && (allVars.length === listVars.length) && (otherBinds.length === 0) && listVars.every ((v) => v[1].trim () === '[]any')) {
+                    decl = { 'type': '[]any', 'index': listVars[0].index };
+                }
+            }
+            if (decl === undefined) {
+                const esc = goAccessEscape (m[3]);
+                const allBinds = maskedFunc.match (new RegExp ('(?<![\\w.])' + esc + '\\s*(?:,[^=\\n]*)?:?=(?!=)|\\bvar ' + esc + '\\b|,\\s*' + esc + '\\s*:?=(?!=)|&' + esc + '\\b', 'g')) || [];
+                if (allBinds.length === 1) {
+                    const rawBind = new RegExp ('(?:^|[\\t ])' + esc + ' := (r\\d*)\\.Raw(?=\\n|$)', 'm').exec (maskedFunc);
+                    if ((rawBind !== null) && (recv !== undefined)) {
+                        const r = rawBind[1];
+                        const epBinds = maskedFunc.match (new RegExp ('\\n\\t+' + r + ' := <-this\\.(\\w+)\\(', 'g')) || [];
+                        const rWrites = maskedFunc.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+                        const ep = (epBinds.length === 1) ? /<-this\.(\w+)\($/.exec (epBinds[0])?.[1] : undefined;
+                        const totalUses = (maskedFunc.match (new RegExp ('(?<![\\w.])' + esc + '\\b', 'g')) || []).length;
+                        const smtUses = (maskedFunc.match (new RegExp ('SafeMapTyped\\(' + esc + ',', 'g')) || []).length;
+                        if ((ep !== undefined) && (rWrites.length === 1) && (totalUses > 1 + smtUses) && (goChan3ReceiverStubs ().get (recv + '.' + ep) === 'E:map[string]any')) {
+                            decl = { 'type': 'map[string]any' };
+                            containerExpr = r + '.Value';
+                        }
+                    } else {
+                        const slotBind = new RegExp ('(?:^|[\\t ])' + esc + ' := (\\w+)(?=\\n|$)', 'm').exec (maskedFunc);
+                        if ((slotBind !== null) && new RegExp ('\\b\\w+, ' + goAccessEscape (slotBind[1]) + ' := this\\.CreateOrderRequest\\(').test (maskedFunc)) {
+                            decl = { 'type': 'map[string]any' };
+                        }
+                    }
+                }
+            }
+            if ((decl?.type === '[]any') && (decl.index !== undefined)) {
+                if (/^\d+$/.test (m[4])) {
+                    // a []any local at a literal index: out of range or a non-map element reads nil, as SafeValue does
+                    lines[k] = m[1] + 'var ' + m[2] + ' map[string]any' + m[5] + '\n' + m[1] + 'if ' + m[4] + ' < len(' + m[3] + ') {\n' + m[1] + '\t' + m[2] + ', _ = ' + m[3] + '[' + m[4] + '].(map[string]any)\n' + m[1] + '}';
+                    continue;
+                }
+                if (/^\w+$/.test (m[4]) && new RegExp ('\\bfor\\s+' + goAccessEscape (m[4]) + '\\s*:=\\s*0\\s*;').test (maskedFunc) && !new RegExp ('\\bvar\\s+' + goAccessEscape (m[4]) + '\\b').test (maskedFunc) && !new RegExp ('[(,]\\s*' + goAccessEscape (m[4]) + '\\s+').test (lines[start])) {
+                    lines[k] = m[1] + 'var ' + m[2] + ' map[string]any' + m[5] + '\n' + m[1] + 'if ' + m[4] + ' >= 0 && ' + m[4] + ' < len(' + m[3] + ') {\n' + m[1] + '\t' + m[2] + ', _ = ' + m[3] + '[' + m[4] + '].(map[string]any)\n' + m[1] + '}';
+                    continue;
+                }
             }
             const key = m[4].startsWith ('"') ? undefined : goAccessSingleDeclaration (maskedFunc, lines[start], m[4]);
             if ((decl?.type === 'map[string]any') && (key?.type === '*string')) {
                 // a nil key reads as absent (nil) in SafeValue: guard it, then read the pointed-to key
-                lines[k] = m[1] + 'var ' + m[2] + ' map[string]any = nil' + m[5] + '\n' + m[1] + 'if ' + m[4] + ' != nil {\n' + m[1] + '\t' + m[2] + ', _ = ' + m[3] + '[*' + m[4] + '].(map[string]any)\n' + m[1] + '}';
+                lines[k] = m[1] + 'var ' + m[2] + ' map[string]any = nil' + m[5] + '\n' + m[1] + 'if ' + m[4] + ' != nil {\n' + m[1] + '\t' + m[2] + ', _ = ' + containerExpr + '[*' + m[4] + '].(map[string]any)\n' + m[1] + '}';
                 continue;
             }
             if ((decl?.type !== 'map[string]any') || (!m[4].startsWith ('"') && (key?.type !== 'string'))) { continue; }
-            lines[k] = m[1] + 'var ' + m[2] + ', _ = ' + m[3] + '[' + m[4] + '].(map[string]any)' + m[5];
+            lines[k] = m[1] + 'var ' + m[2] + ', _ = ' + containerExpr + '[' + m[4] + '].(map[string]any)' + m[5];
         }
     });
 }
@@ -10102,6 +10204,10 @@ function goLateTypedMapRowReadsCheck (ok: SelfTestOk): void {
     ok (f ('p any, i int', '\tvar v []any = p.([]any)\n\tvar d map[string]any = SafeMapTyped(v, i)\n').includes ('SafeMapTyped(v, i)'), 'typed list local, variable index keeps the wrap');
     ok (f ('p any', '\tvar v any = p\n\tvar d map[string]any = SafeMapTyped(v, 0)\n').includes ('SafeMapTyped(v, 0)'), 'boxed list local keeps the wrap');
     ok (f ('p any', '\tvar r map[string]any = nil\n\tif p != nil {\n\t\tr := map[string]any{}\n\t\tthis.U(r)\n\t}\n\tvar d map[string]any = SafeMapTyped(r, "data")\n').includes ('SafeMapTyped(r, "data")'), 'shadowed receiver keeps the wrap');
+    ok (f ('orders any, symbol *string', '\tvar prev map[string]any = ccxt.SafeMapTyped(orders.(*ccxt.ArrayCache).Hashmap, symbol)\n').includes ('if symbol != nil {\n\t\tprev = orders.(*ccxt.ArrayCache).Hashmap[*symbol]\n\t}'), 'ArrayCache.Hashmap ptr key reads natively');
+    ok (f ('p any', '\tvar xs []any = p.([]any)\n\tfor i := 0; i < 3; i++ {\n\t\tvar d map[string]any = SafeMapTyped(xs, i)\n\t\t_ = d\n\t}\n').includes ('if i >= 0 && i < len(xs) {\n\t\t\td, _ = xs[i].(map[string]any)\n\t\t}'), 'loop-indexed []any local reads behind bounds test');
+    const pNil = goTypedPromiseAllNilLocals ('package ccxt\n\nfunc (this *Zz) p() any {\n\tvar cp any = nil\n\tcp = []any{}\n\tr1 := <-promiseAll([]any{})\n\tcp = r1.Value\n\tvar d map[string]any = SafeMapTyped(cp, 0)\n\treturn d\n}\n');
+    ok (pNil.includes ('\tvar cp []any = nil\n'), 'promiseAll nil local typed []any: ' + pNil);
 }
 
 function goLateNativeInOpCheck (ok: SelfTestOk): void {
@@ -14592,7 +14698,7 @@ function goTypedMaplistTupleMethods (): string {
 function goTypedMaplistTupleMap (func: string, name: string, pairs: string = ''): boolean {
     const binds = new RegExp ('\\bvar ' + name + '\\b|(?<![\\w.])' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|[(,]\\s*' + name + ' [\\w\\[*.]|&' + name + '\\b');
     const decls = func.split ('\n').filter ((l) => binds.test (l));
-    const tuple = new RegExp ('^\\s*\\w+, ' + name + ' := this\\.(?:Exchange\\.)?(?:' + goTypedMaplistTupleMethods () + pairs + ')\\(');
+    const tuple = new RegExp ('^\\s*(?:\\w+, ' + name + ' := this\\.(?:Exchange\\.)?(?:' + goTypedMaplistTupleMethods () + pairs + ')|\\w+, \\w+, \\w+, ' + name + ' := this\\.(?:Exchange\\.)?HandleTriggerPricesAndParams)\\(');
     return (decls.length === 1) && tuple.test (decls[0]);
 }
 

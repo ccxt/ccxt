@@ -1703,6 +1703,7 @@ func NewCurrency(data map[string]any) Currency {
 		}
 	}
 
+	fees, _ := data["fees"].(map[string]any)
 	return Currency{
 		Info:       GetInfo(data),
 		Id:         SafeStringTyped(data, "id"),
@@ -1718,7 +1719,7 @@ func NewCurrency(data map[string]any) Currency {
 		Margin:     SafeBoolTyped(data, "margin"),
 		Limits:     NewCurrencyLimits(SafeValue(data, "limits", map[string]any{})),
 		Networks:   networks,
-		Fees:       SafeMapTyped(data, "fees"),
+		Fees:       fees,
 		ValueScale: SafeInt64Typed(data, "valueScale"),
 	}
 }
