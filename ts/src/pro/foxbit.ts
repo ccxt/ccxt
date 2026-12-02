@@ -4,7 +4,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import foxbitRest from '../foxbit.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import { AuthenticationError, BadRequest, BadSymbol, ExchangeError, InvalidNonce, PermissionDenied, RateLimitExceeded } from '../base/errors.js';
+import { AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InvalidNonce, PermissionDenied, RateLimitExceeded } from '../base/errors.js';
 import type { Balances, Dict, Int, Market, MarketInterface, NullableDict, OHLCV, Order, OrderBook, Str, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 
@@ -86,6 +86,7 @@ export default class foxbit extends foxbitRest {
                         'MAX_MESSAGES': RateLimitExceeded,
                         'MAX_SIMULTANEOUS_CONNECTIONS': RateLimitExceeded,
                         'MAX_INTERVALED_CONNECTIONS': RateLimitExceeded,
+                        'RATE_LIMIT_UNAVAILABLE': ExchangeNotAvailable,
                     },
                     'broad': {
                         "isn't on the trusted list": PermissionDenied,
