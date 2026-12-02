@@ -6917,7 +6917,7 @@ function lendBaseFieldReads(content: string): string {
 // A client's subscription map is lent to readers that take `impl KeyRead` or `&Value`, not copied.
 function lendClientSubscriptions (content: string): string {
     return content
-        .replace (/(self\.safe_(?:value|dict|string)[a-z_]*\()(__ch|\(client\))\.subscriptions\.clone\(\),/g, '$1&$2.subscriptions,')
+        .replace (/(self\.(?:safe_(?:value|dict|string|bool)[a-z0-9_]*|index_by)\()(__ch|\(client\))\.subscriptions\.clone\(\),/g, '$1&$2.subscriptions,')
         .replace (/\b((?:object_keys|object_values|get_value)\(&(?:__ch|\(client\))\.subscriptions)\.clone\(\)/g, '$1');
 }
 function lendTypedMarketRaw(content: string): string {

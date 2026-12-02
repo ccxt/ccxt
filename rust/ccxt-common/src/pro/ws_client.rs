@@ -1111,8 +1111,8 @@ pub fn client_value(url: &str) -> Value {
 pub struct ClientHandle {
     /// `client.url` — `Value::Str` when the handle names a url, else `Null`.
     pub url: Value,
-    /// `client.subscriptions`, exactly what `get_value` used to read.
-    pub subscriptions: Value,
+    /// `client.subscriptions`: the hash -> subscription map (empty for a handle without one).
+    pub subscriptions: crate::value::Dict,
     /// `client.futures` (open single-flights on this client).
     pub futures: Value,
     /// `client.rejections`.
@@ -1123,16 +1123,16 @@ pub struct ClientHandle {
 #[allow(dead_code)]
 impl ClientHandle {
     pub fn from_value(value: &Value) -> ClientHandle {
-        let mut handle = ClientHandle { url: Value::Null, subscriptions: Value::Null, futures: Value::Null, rejections: Value::Null, value: value.clone() };
+        let mut handle = ClientHandle { url: Value::Null, subscriptions: Default::default(), futures: Value::Null, rejections: Value::Null, value: value.clone() };
         if let Value::Dict(m) = value {
             handle.url = m.get("url").cloned().unwrap_or(Value::Null);
-            handle.subscriptions = m.get("subscriptions").cloned().unwrap_or(Value::Null);
+            if let Some(Value::Dict(s)) = m.get("subscriptions") { handle.subscriptions = Arc::clone(s); }
             handle.futures = m.get("futures").cloned().unwrap_or(Value::Null);
             handle.rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
             // a client map carrying both registries serves them from the live client, not from its embedded snapshot
             if m.contains_key("subscriptions") && m.contains_key("futures") {
                 if let Some(Value::Str(u)) = m.get("url") {
-                    handle.subscriptions = client_field_live(u, "subscriptions");
+                    if let Value::Dict(s) = client_field_live(u, "subscriptions") { handle.subscriptions = s; }
                     handle.futures = client_field_live(u, "futures");
                 }
             }
@@ -1162,9 +1162,9 @@ impl ClientHandle {
     /// `delete client.subscriptions[key]`: drops the live client's entry and
     /// the handle's snapshot entry.
     pub fn remove_subscription<'k>(&mut self, key: impl Into<Option<&'k str>>) {
-        if let (Value::Dict(m), Some(k)) = (&mut self.subscriptions, key.into()) {
-            crate::value::try_ws_subs_remove(m, k);
-            Arc::make_mut(m).shift_remove(k);
+        if let Some(k) = key.into() {
+            crate::value::try_ws_subs_remove(&self.subscriptions, k);
+            Arc::make_mut(&mut self.subscriptions).shift_remove(k);
         }
     }
 
@@ -1201,8 +1201,9 @@ impl ClientHandle {
     /// `client.subscriptions[key] = val`: writes the live client and the handle's snapshot.
     /// ral-51s: the key is `impl ValueKey` (a boxed `&Value`, or a typed `&str` / `Option<&str>` boxed to the same key).
     pub fn add_subscription(&mut self, key: impl crate::value::ValueKey, val: Value) {
-        key.with_key(|key| match (&mut self.subscriptions, key) {
-            (Value::Dict(m), Value::Str(k)) => {
+        let m = &mut self.subscriptions;
+        key.with_key(|key| match key {
+            Value::Str(k) => {
                 crate::value::try_ws_subs_write(m, k, &val);
                 // keep the snapshot entry what the live read serves: a dict carries its `__ws_sub_ref` back-reference
                 let val = match (val, &self.url) {
@@ -1211,9 +1212,8 @@ impl ClientHandle {
                 };
                 Arc::make_mut(m).insert(k.to_string(), val);
             }
-            // a non-string key is stored under its text; a client without a subscriptions map takes no write
-            (Value::Dict(m), other) => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
-            _ => {}
+            // a non-string key is stored under its text
+            other => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
         })
     }
     /// `sub[key] = val` on a subscription dict read from `client.subscriptions`: persists to the live client and updates `sub`.
@@ -1226,20 +1226,20 @@ impl ClientHandle {
         match &self.url { Value::Str(u) => Some(client_field_live(u, k)), _ => None }
     }
     /// `key in client.subscriptions`, read live.
-    pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(self.field("subscriptions").as_ref().unwrap_or(&self.subscriptions), key.into()) }
+    pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { let key: Option<&str> = key.into(); key.is_some_and(|k| self.live_subscriptions().contains_key(k)) }
     /// `client.subscriptions[key]` (Null when absent).
-    pub fn get_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> Value { handle_get(self.field("subscriptions").as_ref().unwrap_or(&self.subscriptions), key.into()) }
+    pub fn get_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> Value { let key: Option<&str> = key.into(); key.and_then(|k| self.live_subscriptions().get(k).cloned()).unwrap_or(Value::Null) }
+    /// The live registry's subscriptions map; the handle's snapshot without a url.
+    fn live_subscriptions(&self) -> crate::value::Dict {
+        match self.field("subscriptions") { Some(Value::Dict(m)) => m, _ => Arc::clone(&self.subscriptions) }
+    }
     /// `Object.keys(client.subscriptions)` (internal tags filtered).
     pub fn subscription_keys(&self) -> Vec<Value> {
-        let live = self.field("subscriptions");
-        let src = live.as_ref().unwrap_or(&self.subscriptions);
-        src.as_map().map(|m| m.keys().filter(|k| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref").cloned().map(Value::from).collect()).unwrap_or_default()
+        self.live_subscriptions().keys().filter(|k| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref").cloned().map(Value::from).collect()
     }
     /// `Object.values(client.subscriptions)` (internal tags filtered), read live.
     pub fn subscription_values(&self) -> Vec<Value> {
-        let live = self.field("subscriptions");
-        let src = live.as_ref().unwrap_or(&self.subscriptions);
-        src.as_map().map(|m| m.iter().filter(|(k, _)| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref").map(|(_, v)| v.to_owned()).collect()).unwrap_or_default()
+        self.live_subscriptions().iter().filter(|(k, _)| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref").map(|(_, v)| v.to_owned()).collect()
     }
     /// `key in client.futures`, read from the handle's snapshot.
     pub fn has_future<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(self.field("futures").as_ref().unwrap_or(&self.futures), key.into()) }
@@ -1541,14 +1541,15 @@ mod tests {
     #[test]
     fn from_value_reads_the_snapshot_fields_of_a_plain_map() {
         let none = ClientHandle::from_value(&Value::Null);
-        assert_eq!((none.url, none.subscriptions, none.futures, none.rejections), (Value::Null, Value::Null, Value::Null, Value::Null));
+        assert_eq!((none.url, none.futures, none.rejections), (Value::Null, Value::Null, Value::Null));
+        assert!(none.subscriptions.is_empty());
         let subs = || { let mut s = indexmap::IndexMap::new(); s.insert("a".to_string(), Value::Int(1)); Value::Map(s) };
         let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::Str("wss://from-value.test".to_string().into()));
         m.insert("subscriptions".to_string(), subs());
         let plain = ClientHandle::from_value(&Value::Map(m));
         assert_eq!(plain.url, Value::Str("wss://from-value.test".to_string().into()));
-        assert_eq!(plain.subscriptions, subs());
+        assert_eq!(Value::Dict(plain.subscriptions), subs());
         assert_eq!((plain.futures, plain.rejections), (Value::Null, Value::Null));
     }
 
@@ -1556,9 +1557,7 @@ mod tests {
     #[test]
     fn add_subscription_str_key_matches_the_boxed_key() {
         let mut boxed = ClientHandle::from_value(&Value::Null);
-        boxed.subscriptions = Value::Map(Default::default());
         let mut typed = ClientHandle::from_value(&Value::Null);
-        typed.subscriptions = Value::Map(Default::default());
         let key = String::from("unsubscribe:7");
         boxed.add_subscription(&Value::from(key.as_str()), Value::Bool(true));
         typed.add_subscription(key.as_str(), Value::Bool(true));
