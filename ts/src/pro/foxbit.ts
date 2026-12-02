@@ -324,48 +324,7 @@ export default class foxbit extends foxbitRest {
         const orderbook = this.orderbooks[symbol];
         const event = this.safeString (message, 'event');
         if (event === 'snapshot') {
-            const subscription = this.safeDict (client.subscriptions, messageHash);
-            const emptySnapshots = this.safeInteger (subscription, 'emptySnapshots', 0);
-            const snapshotBids = this.safeList (data, 'bids', []) as any[];
-            const snapshotAsks = this.safeList (data, 'asks', []) as any[];
-            const bidsLength = snapshotBids.length;
-            const asksLength = snapshotAsks.length;
-            const notReady = (this.safeInteger (data, 'sequence_id') === 0) && (bidsLength === 0) && (asksLength === 0);
-            const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
-            const retries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
-            if (notReady && (subscription !== undefined) && (emptySnapshots < retries)) {
-                const retryId = this.uuid ();
-                subscription['emptySnapshots'] = this.sum (emptySnapshots, 1);
-                subscription['retryId'] = retryId;
-                client.subscriptions[messageHash] = subscription;
-                const retryDelay = this.safeInteger (bookOptions, 'emptySnapshotRetryDelay', 1000);
-                const retryAfter = this.sum (emptySnapshots, 1) * retryDelay;
-                this.delay (retryAfter, this.retryOrderBookSnapshot, client.url, requestParams, retryId);
-                return;
-            }
-            if ((subscription !== undefined) && (emptySnapshots > 0)) {
-                subscription['emptySnapshots'] = 0;
-                subscription['retryId'] = undefined;
-                client.subscriptions[messageHash] = subscription;
-            }
-            const snapshot = this.parseOrderBook (data, symbol, undefined, 'bids', 'asks');
-            snapshot['nonce'] = this.safeInteger (data, 'sequence_id');
-            orderbook.reset (snapshot);
-            const cached = orderbook.cache;
-            const cachedLength = cached.length;
-            let synced = true;
-            for (let i = 0; i < cachedLength; i++) {
-                const cachedLast = this.safeInteger (cached[i], 'last_sequence_id');
-                const snapshotNonce = this.safeInteger (orderbook, 'nonce');
-                const coveredBySnapshot = (cachedLast !== undefined) && (snapshotNonce !== undefined) && (cachedLast <= snapshotNonce);
-                if (synced && !coveredBySnapshot) {
-                    synced = this.handleOrderBookDelta (client, orderbook, cached[i], requestParams);
-                }
-            }
-            orderbook.cache = [];
-            if (synced) {
-                client.resolve (orderbook, messageHash);
-            }
+            this.handleOrderBookSnapshot (client, orderbook, data, symbol, requestParams);
             return;
         }
         if (orderbook['nonce'] === undefined) {
@@ -377,26 +336,231 @@ export default class foxbit extends foxbitRest {
         }
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#handleOrderBookSnapshot
+     * @description applies an orderbook snapshot and the updates buffered before it, or asks again for a snapshot that is empty or that the buffered stream cannot back after an epoch reset
+     * @param {object} client the public websocket client
+     * @param {object} orderbook the stored orderbook
+     * @param {object} data the snapshot
+     * @param {string} symbol unified market symbol
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     */
+    handleOrderBookSnapshot (client: Client, orderbook: any, data: Dict, symbol: string, requestParams: Dict) {
+        const messageHash = 'orderbook:' + symbol;
+        const subscription = this.safeDict (client.subscriptions, messageHash);
+        const snapshotRetries = this.safeInteger (subscription, 'snapshotRetries', 0);
+        const deadEpochNonce = this.safeInteger (subscription, 'deadEpochNonce');
+        const sequenceId = this.safeInteger (data, 'sequence_id');
+        const snapshotBids = this.safeList (data, 'bids', []) as any[];
+        const snapshotAsks = this.safeList (data, 'asks', []) as any[];
+        const bidsLength = snapshotBids.length;
+        const asksLength = snapshotAsks.length;
+        const notReady = (sequenceId === 0) && (bidsLength === 0) && (asksLength === 0);
+        const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
+        const retries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
+        const pending = this.orderBookUpdatesSinceRestart (orderbook.cache);
+        const untrusted = !notReady && !this.isOrderBookSnapshotTrusted (sequenceId, pending, deadEpochNonce);
+        if ((subscription !== undefined) && ((notReady && (snapshotRetries < retries)) || untrusted)) {
+            orderbook.cache = pending;
+            const retryId = this.uuid ();
+            subscription['snapshotRetries'] = this.sum (snapshotRetries, 1);
+            subscription['retryId'] = retryId;
+            client.subscriptions[messageHash] = subscription;
+            let retryStep = this.sum (snapshotRetries, 1);
+            if (retryStep > retries) {
+                retryStep = retries;
+            }
+            const retryDelay = this.safeInteger (bookOptions, 'emptySnapshotRetryDelay', 1000);
+            this.delay (retryStep * retryDelay, this.retryOrderBookSnapshot, client.url, requestParams, retryId);
+            return;
+        }
+        if (subscription !== undefined) {
+            subscription['snapshotRetries'] = 0;
+            subscription['retryId'] = undefined;
+            subscription['deadEpochNonce'] = undefined;
+            subscription['staleUpdates'] = 0;
+            client.subscriptions[messageHash] = subscription;
+        }
+        const snapshot = this.parseOrderBook (data, symbol, undefined, 'bids', 'asks');
+        snapshot['nonce'] = sequenceId;
+        orderbook.reset (snapshot);
+        orderbook.cache = [];
+        const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
+        const pendingLength = pending.length;
+        let synced = true;
+        for (let i = 0; i < pendingLength; i++) {
+            const update = pending[i];
+            if (synced) {
+                const nonce = orderbook['nonce'];
+                const firstSequenceId = this.safeInteger (update, 'first_sequence_id');
+                const lastSequenceId = this.safeInteger (update, 'last_sequence_id');
+                const covered = (lastSequenceId === undefined) || (lastSequenceId <= nonce);
+                if (covered && (lastSequenceId !== undefined) && (nonce > this.sum (lastSequenceId, maxRegression))) {
+                    this.resyncOrderBook (client, orderbook, requestParams, update, true);
+                    synced = false;
+                } else if (covered) {
+                    synced = true;
+                } else if ((firstSequenceId !== undefined) && (firstSequenceId > this.sum (nonce, 1))) {
+                    this.resyncOrderBook (client, orderbook, requestParams, update, false);
+                    synced = false;
+                } else {
+                    this.applyOrderBookUpdate (orderbook, update);
+                }
+            } else {
+                orderbook.cache.push (update);
+            }
+        }
+        if (synced) {
+            client.resolve (orderbook, messageHash);
+        }
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#orderBookUpdatesSinceRestart
+     * @description drops the buffered updates that came before the last window of a new epoch, which start again from sequence 1
+     * @param {object[]} updates the buffered orderbook updates
+     * @returns {object[]} the updates from the last epoch reset on
+     */
+    orderBookUpdatesSinceRestart (updates: any[]): any[] {
+        const updatesLength = updates.length;
+        let restartIndex = -1;
+        for (let i = 0; i < updatesLength; i++) {
+            if (this.safeInteger (updates[i], 'first_sequence_id') === 1) {
+                restartIndex = i;
+            }
+        }
+        if (restartIndex < 0) {
+            return updates;
+        }
+        return this.arraySlice (updates, restartIndex);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#isOrderBookSnapshotTrusted
+     * @description after an epoch reset the exchange can still serve the book of the previous epoch, so a snapshot is only trusted when the buffered stream backs it
+     * @param {int} sequenceId the sequence id of the snapshot
+     * @param {object[]} pending the updates buffered since the epoch reset
+     * @param {int} [deadEpochNonce] the highest sequence id of the previous epoch, set when a reset was detected
+     * @returns {boolean} true if the snapshot can be applied
+     */
+    isOrderBookSnapshotTrusted (sequenceId: Int, pending: any[], deadEpochNonce: Int): boolean {
+        if ((deadEpochNonce === undefined) || (sequenceId === undefined)) {
+            return true;
+        }
+        const pendingLength = pending.length;
+        let newestBuffered = 0;
+        if (pendingLength > 0) {
+            newestBuffered = this.safeInteger (pending[pendingLength - 1], 'last_sequence_id', 0);
+        }
+        const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
+        const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
+        const withinReach = sequenceId <= this.sum (newestBuffered, maxRegression);
+        if (sequenceId <= newestBuffered) {
+            return true;
+        }
+        return withinReach && ((sequenceId < deadEpochNonce) || (newestBuffered > deadEpochNonce));
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#resyncOrderBook
+     * @description resets the orderbook and asks for a new snapshot on the same connection
+     * @param {object} client the public websocket client
+     * @param {object} orderbook the stored orderbook
+     * @param {object} requestParams the channel and the market of the orderbook subscription
+     * @param {object} [seed] the update that detected the problem, kept to be applied over the new snapshot
+     * @param {boolean} epochReset true if the stream restarted or ran behind the book, so that a snapshot of the previous epoch is not accepted
+     */
+    resyncOrderBook (client: Client, orderbook: any, requestParams: Dict, seed: any, epochReset: boolean) {
+        const messageHash = 'orderbook:' + this.safeSymbol (this.safeString (requestParams, 'market_symbol'));
+        const subscription = this.safeDict (client.subscriptions, messageHash);
+        if (subscription !== undefined) {
+            const nonce = orderbook['nonce'];
+            const deadEpochNonce = this.safeInteger (subscription, 'deadEpochNonce', 0);
+            if (epochReset && (nonce !== undefined) && (nonce > deadEpochNonce)) {
+                subscription['deadEpochNonce'] = nonce;
+            }
+            subscription['staleUpdates'] = 0;
+            client.subscriptions[messageHash] = subscription;
+        }
+        orderbook.reset ({});
+        orderbook.cache = [];
+        if (seed !== undefined) {
+            orderbook.cache.push (seed);
+        }
+        this.spawn (this.resubscribeOrderBook, client, requestParams);
+    }
+
     handleOrderBookDelta (client: Client, orderbook: any, delta: Dict, requestParams: Dict): boolean {
         const nonce = orderbook['nonce'];
         const firstSequenceId = this.safeInteger (delta, 'first_sequence_id');
         const lastSequenceId = this.safeInteger (delta, 'last_sequence_id');
-        const restarted = (firstSequenceId === 1) && (nonce > 1);
-        if (!restarted && ((lastSequenceId === undefined) || (lastSequenceId <= nonce))) {
-            return true;
-        }
-        if (restarted || ((firstSequenceId !== undefined) && (firstSequenceId > this.sum (nonce, 1)))) {
-            orderbook.reset ({});
-            this.spawn (this.resubscribeOrderBook, client, requestParams);
+        if (firstSequenceId === 1) {
+            this.resyncOrderBook (client, orderbook, requestParams, delta, true);
             return false;
         }
+        if ((firstSequenceId !== undefined) && (lastSequenceId !== undefined) && (lastSequenceId < firstSequenceId)) {
+            this.resyncOrderBook (client, orderbook, requestParams, undefined, true);
+            return false;
+        }
+        if (lastSequenceId === undefined) {
+            return true;
+        }
+        const messageHash = 'orderbook:' + this.safeSymbol (this.safeString (requestParams, 'market_symbol'));
+        const subscription = this.safeDict (client.subscriptions, messageHash);
+        const staleUpdates = this.safeInteger (subscription, 'staleUpdates', 0);
+        if (lastSequenceId <= nonce) {
+            const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
+            const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
+            const maxStaleUpdates = this.safeInteger (bookOptions, 'maxStaleUpdates', 10);
+            if (nonce > this.sum (lastSequenceId, maxRegression)) {
+                this.resyncOrderBook (client, orderbook, requestParams, delta, true);
+                return false;
+            }
+            if (this.sum (staleUpdates, 1) >= maxStaleUpdates) {
+                this.resyncOrderBook (client, orderbook, requestParams, undefined, true);
+                return false;
+            }
+            if (subscription !== undefined) {
+                subscription['staleUpdates'] = this.sum (staleUpdates, 1);
+                client.subscriptions[messageHash] = subscription;
+            }
+            return true;
+        }
+        if ((firstSequenceId !== undefined) && (firstSequenceId > this.sum (nonce, 1))) {
+            this.resyncOrderBook (client, orderbook, requestParams, delta, false);
+            return false;
+        }
+        if ((subscription !== undefined) && (staleUpdates > 0)) {
+            subscription['staleUpdates'] = 0;
+            client.subscriptions[messageHash] = subscription;
+        }
+        this.applyOrderBookUpdate (orderbook, delta);
+        return true;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name foxbit#applyOrderBookUpdate
+     * @description applies the levels of an orderbook update and moves the book to its last sequence id
+     * @param {object} orderbook the stored orderbook
+     * @param {object} delta the orderbook update
+     */
+    applyOrderBookUpdate (orderbook: any, delta: Dict) {
         this.handleDeltas (orderbook['asks'], this.safeList (delta, 'asks', []));
         this.handleDeltas (orderbook['bids'], this.safeList (delta, 'bids', []));
-        orderbook['nonce'] = lastSequenceId;
+        orderbook['nonce'] = this.safeInteger (delta, 'last_sequence_id');
         const timestamp = this.safeInteger (delta, 'ts');
         orderbook['timestamp'] = timestamp;
         orderbook['datetime'] = this.iso8601 (timestamp);
-        return true;
     }
 
     override handleDelta (bookside: any, delta: any) {
