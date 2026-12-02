@@ -6284,11 +6284,13 @@ public class Bitget extends BitgetApi
             String feeCoin = this.safeString(feeStructure, "feeCoin");
             String currencyCode = this.safeCurrencyCode(feeCoin, (Map<String, Object>) null);
             String feeCostString = this.safeString2(feeStructure, "totalFee", "fee");
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             String deductionString = this.safeString(feeStructure, "deduction");
-            Boolean deduction = (java.util.Objects.equals(deductionString, "yes"));
+            Boolean shouldNegate = (!java.util.Objects.equals(deductionString, null)) && (!java.util.Objects.equals(deductionString, "yes"));
             fee = new HashMap<String, Object>() {{
                 put( "currency", currencyCode );
-                put( "cost", ((Boolean.TRUE.equals(deduction))) ? feeCostString : Precise.stringNeg(feeCostString) );
+                put( "cost", ((Boolean.TRUE.equals(shouldNegate))) ? Precise.stringNeg(feeCostString) : feeCostString );
             }};
         }
         HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
