@@ -430,7 +430,11 @@ export default class foxbit extends foxbitRest {
                 const firstSequenceId = this.safeInteger (update, 'first_sequence_id');
                 const lastSequenceId = this.safeInteger (update, 'last_sequence_id');
                 const covered = (lastSequenceId === undefined) || (lastSequenceId <= nonce);
-                if (covered && (lastSequenceId !== undefined) && (nonce > this.sum (lastSequenceId, maxRegression))) {
+                const inverted = (firstSequenceId !== undefined) && (lastSequenceId !== undefined) && (lastSequenceId < firstSequenceId);
+                if (inverted) {
+                    this.resyncOrderBook (client, orderbook, requestParams, undefined, true);
+                    synced = false;
+                } else if (covered && (lastSequenceId !== undefined) && (nonce > this.sum (lastSequenceId, maxRegression))) {
                     this.resyncOrderBook (client, orderbook, requestParams, update, true);
                     synced = false;
                 } else if (covered) {

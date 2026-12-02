@@ -2853,6 +2853,181 @@
                     "nonce": 8,
                     "symbol": "BTC/BRL"
                 }
+            },
+            {
+                "description": "an inverted window buffered before the snapshot asks for a new snapshot instead of being skipped as covered, and the book of the previous epoch is not handed out",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "url": "wss://api.foxbit.com.br/ws/v3/public",
+                "messages": [
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048432000,
+                            "first_sequence_id": 1001,
+                            "last_sequence_id": 2,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "90",
+                                    "5"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 1000,
+                            "asks": [
+                                [
+                                    "101",
+                                    "1"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "100",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 3,
+                            "asks": [
+                                [
+                                    "96",
+                                    "2"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "95",
+                                    "2"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048433000,
+                            "first_sequence_id": 4,
+                            "last_sequence_id": 4,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "94",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    },
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 3,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048433000,
+                        "datetime": "2026-11-30T14:20:33.000Z",
+                        "nonce": 4,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
             }
         ],
         "watchOHLCV": [
