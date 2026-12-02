@@ -4251,11 +4251,13 @@ class bitget(Exchange, ImplicitAPI):
             feeCoin = self.safe_string(feeStructure, 'feeCoin')
             currencyCode = self.safe_currency_code(feeCoin)
             feeCostString = self.safe_string_2(feeStructure, 'totalFee', 'fee')
+            # classic endpoints return a negative totalFee together with a deduction flag
+            # uta endpoints return a positive fee and no deduction flag, so it is used as is
             deductionString = self.safe_string(feeStructure, 'deduction')
-            deduction = (deductionString == 'yes')
+            shouldNegate = (deductionString is not None) and (deductionString != 'yes')
             fee = {
                 'currency': currencyCode,
-                'cost': feeCostString if deduction else Precise.string_neg(feeCostString),
+                'cost': Precise.string_neg(feeCostString) if shouldNegate else feeCostString,
             }
         return self.safe_trade({
             'info': trade,
