@@ -3186,6 +3186,7 @@ public partial class bitget : Exchange
                     { "invalid start time", typeof(BadRequest) },
                     { "invalid end time", typeof(BadRequest) },
                     { "20003", typeof(ExchangeError) },
+                    { "25102", typeof(MarketClosed) },
                     { "01001", typeof(ExchangeError) },
                     { "40085", typeof(PermissionDenied) },
                     { "40024", typeof(RestrictedLocation) },
