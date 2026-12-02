@@ -478,7 +478,8 @@ class bitrue(ccxt.async_support.bitrue):
         # bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
         # so the subscription is cleaned up as soon as the request is sent
         self.clean_cache(subscription)
-        self.clean_unsubscription(client, subHash, 'unsubscribe:' + subHash)
+        unsubHash = 'unsubscribe:' + subHash
+        self.clean_unsubscription(client, subHash, unsubHash)
         return True
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:

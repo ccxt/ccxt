@@ -1267,7 +1267,7 @@ class poloniex(Exchange, ImplicitAPI):
         chains = self.safe_list(currency, 'networkList', [])
         chainsLength = len(chains)
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             chainId = self.safe_string(chain, 'blockchain')
             networkCode = self.network_id_to_code(chainId, code)
             if networkCode is not None:

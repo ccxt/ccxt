@@ -2789,7 +2789,7 @@ class bitget(Exchange, ImplicitAPI):
         deposit = False
         chainsLength = len(chains)
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             networkId = self.safe_string(chain, 'chain')
             network = self.network_id_to_code(networkId, code)
             if network is None:

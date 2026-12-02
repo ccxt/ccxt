@@ -517,7 +517,7 @@ class apex(Exchange, ImplicitAPI):
         networks = {}
         chains = self.safe_list(self.options, '_temp_currencies_chains', [])
         for j in range(0, len(chains)):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             tokens = self.safe_list(chain, 'tokens', [])
             for f in range(0, len(tokens)):
                 token = self.safe_dict(tokens, f)

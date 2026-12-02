@@ -2872,16 +2872,16 @@ class predictfun(PredictionExchange, ImplicitAPI):
         :param Client client: the websocket client
         :param dict subscription: the subscription the acknowledged request id belongs to
         """
-        messageHashes = self.safe_list(subscription, 'messageHashes', [])
+        messageHashes = self.safe_string_list(subscription, ['messageHashes'])
         subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-        messageHashesLength = len(messageHashes)
         # one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
         # 'orders::<outcome>' what a narrowed one waits on, so the base matches it as a prefix and
         # releases both. the book path needs no such thing - it registers the full narrowed hash of
         # every outcome of the market, and an exact match is what keeps a sibling market out of it
         isWalletTopic = (self.safe_string(subscription, 'topic') == 'walletEvents')
-        for i in range(0, messageHashesLength):
-            self.clean_unsubscription(client, self.safe_string(subMessageHashes, i), messageHashes[i], isWalletTopic)
+        if messageHashes is not None:
+            for i in range(0, len(messageHashes)):
+                self.clean_unsubscription(client, self.safe_string(subMessageHashes, i), messageHashes[i], isWalletTopic)
         self.clean_cache(subscription)
         # the subscription itself is keyed by the topic, which is what watchOrderBook registered -
         # leaving it behind would make a later watch believe it is still subscribed

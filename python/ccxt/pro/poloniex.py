@@ -1353,10 +1353,12 @@ class poloniex(ccxt.async_support.poloniex):
             subMessageHash = channel + '::' + symbol
             if channel == 'trades':
                 self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-                self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+                unsubHash = 'unsubscribe:' + subMessageHash
+                self.clean_unsubscription(client, subMessageHash, unsubHash)
             elif timeframe is not None:
                 self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
-                self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+                unsubHash = 'unsubscribe:' + subMessageHash
+                self.clean_unsubscription(client, subMessageHash, unsubHash)
 
     def handle_error_message(self, client: Client, message: dict) -> bool:
         #

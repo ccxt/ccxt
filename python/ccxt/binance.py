@@ -8750,6 +8750,7 @@ class binance(Exchange, ImplicitAPI):
             else:
                 request['limit'] = limitResolved
         response = None
+        stockResponse = None
         if type == 'option':
             response = self.eapiPrivateGetUserTrades(self.extend(request, paramsPaginate))
         else:
@@ -8765,7 +8766,7 @@ class binance(Exchange, ImplicitAPI):
                 if since is None:
                     oneWeek = 604800000  # 7 * 24 * 60 * 60 * 1000
                     request['startTime'] = endTimeResolved - oneWeek
-                response = self.sapiGetEquityTradeHistory(self.extend(request, paramsPaginate))
+                stockResponse = self.sapiGetEquityTradeHistory(self.extend(request, paramsPaginate))
             elif type == 'spot' or type == 'margin':
                 if isPortfolioMargin:
                     response = self.papiGetMarginMyTrades(self.extend(request, paramsPaginate))
@@ -8937,12 +8938,11 @@ class binance(Exchange, ImplicitAPI):
         #         ]
         #     }
         responseList = []
-        if response is not None:
-            if stock:
-                rows = self.safe_list(response, 'rows', [])
-                responseList = rows
-            else:
-                responseList = self.to_array(response)
+        if stock:
+            rows = self.safe_list(stockResponse, 'rows', [])
+            responseList = rows
+        elif response is not None:
+            responseList = response
         return self.parse_trades(responseList, market, since, limitResolved)
 
     def fetch_my_dust_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:

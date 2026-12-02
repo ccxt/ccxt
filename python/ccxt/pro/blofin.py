@@ -850,13 +850,15 @@ class blofin(ccxt.async_support.blofin):
         subMessageHash = channel + ':' + symbol
         if channel == 'trades':
             self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-            self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+            unsubHash = 'unsubscribe:' + subMessageHash
+            self.clean_unsubscription(client, subMessageHash, unsubHash)
         elif channel.startswith('candle'):
             interval = channel.replace('candle', '')
             timeframe = self.find_timeframe(interval)
             if timeframe is not None:
                 self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
-            self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+            unsubHash = 'unsubscribe:' + subMessageHash
+            self.clean_unsubscription(client, subMessageHash, unsubHash)
 
     def get_subscription_request(self, args: list) -> dict:
         return {

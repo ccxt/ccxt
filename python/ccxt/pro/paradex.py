@@ -1053,7 +1053,8 @@ class paradex(ccxt.async_support.paradex):
             # the all-markets subscription has no market filter to remove these from, their watchers are ended here
             for i in range(0, len(subMessageHashes)):
                 subHash = self.safe_string(subMessageHashes, i, '')
-                self.clean_unsubscription(client, subHash, 'unsubscribe:' + subHash)
+                unsubscribeHash = 'unsubscribe:' + subHash
+                self.clean_unsubscription(client, subHash, unsubscribeHash)
             self.clean_cache({'topic': 'ticker', 'symbols': tickerSymbols})
             return True
         # the markets left in the scoped subscription once these are removed

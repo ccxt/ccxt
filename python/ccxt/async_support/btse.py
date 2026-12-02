@@ -345,7 +345,7 @@ class btse(Exchange, ImplicitAPI):
                     },
                     'delete': {
                         'spot/api/v3.3/order': 1,  # done
-                        'futures/api/v2.3/order': 1,  # done
+                        'futures/api/v2.3/order': {'cost': 1},  # done
                         'spot/api/v3.3/user/wallet/address': 15,
                         'spot/api/v4/trade/orders': {'cost': 1},  # done
                         'spot/api/v4/trade/orders/all': {'cost': 1},  # done
@@ -2379,7 +2379,7 @@ class btse(Exchange, ImplicitAPI):
             # sent, and it identifies contracts by the short symbol form
             request['symbol'] = self.futures_request_id(self.market(symbol))
             response = await self.privateDeleteFuturesApiV23Order(self.extend(request, paramsMarketType))
-        return self.parse_orders(self.to_array(response), market)
+        return self.parse_orders(response, market)
 
     async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
         """

@@ -125,7 +125,7 @@ class ImplicitAPI:
     private_put_spot_api_v4_trade_orders = privatePutSpotApiV4TradeOrders = Entry[_List]('spot/api/v4/trade/orders', ['private'], 'PUT', {'cost': 1})
     private_put_futures_api_v3_trade_orders = privatePutFuturesApiV3TradeOrders = Entry[_List]('futures/api/v3/trade/orders', ['private'], 'PUT', {'cost': 1})
     private_delete_spot_api_v3_3_order = privateDeleteSpotApiV33Order = Entry[_Dict | _List]('spot/api/v3.3/order', ['private'], 'DELETE', {'cost': 1})
-    private_delete_futures_api_v2_3_order = privateDeleteFuturesApiV23Order = Entry[_Dict | _List]('futures/api/v2.3/order', ['private'], 'DELETE', {'cost': 1})
+    private_delete_futures_api_v2_3_order = privateDeleteFuturesApiV23Order = Entry[_List]('futures/api/v2.3/order', ['private'], 'DELETE', {'cost': 1})
     private_delete_spot_api_v3_3_user_wallet_address = privateDeleteSpotApiV33UserWalletAddress = Entry[_Dict | _List]('spot/api/v3.3/user/wallet/address', ['private'], 'DELETE', {'cost': 15})
     private_delete_spot_api_v4_trade_orders = privateDeleteSpotApiV4TradeOrders = Entry[_List]('spot/api/v4/trade/orders', ['private'], 'DELETE', {'cost': 1})
     private_delete_spot_api_v4_trade_orders_all = privateDeleteSpotApiV4TradeOrdersAll = Entry[_List]('spot/api/v4/trade/orders/all', ['private'], 'DELETE', {'cost': 1})

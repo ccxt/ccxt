@@ -2918,7 +2918,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'tickers', [])
         fundingRates = []
         for i in range(0, len(tickers)):
-            entry = self.safe_dict(tickers, i)
+            entry = self.safe_dict(tickers, i, {})
             entry_symbol = self.safe_string(entry, 'symbol')
             if marketIds is not None:
                 if not self.in_array(entry_symbol, marketIds):
@@ -3031,7 +3031,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         rates = self.safe_list(response, 'rates', [])
         result = []
         for i in range(0, len(rates)):
-            item = self.safe_dict(rates, i)
+            item = self.safe_dict(rates, i, {})
             datetime = self.safe_string(item, 'timestamp')
             result.append({
                 'info': item,

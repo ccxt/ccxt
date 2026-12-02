@@ -2307,8 +2307,7 @@ class backpack(Exchange, ImplicitAPI):
         orderParams = self.extend(query, {'stock': stock})
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             rfqResponse = await self.create_rfq_order(symbol, type, side, amount, price, orderParams)
-            rfqOrder = self.safe_dict({'order': rfqResponse}, 'order')
-            return rfqOrder
+            return rfqResponse
         orderRequest = self.create_order_request(symbol, type, side, amount, price, orderParams)
         response = await self.privatePostApiV1Order(orderRequest)
         return self.parse_order(response, market)

@@ -219,7 +219,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         for i in range(0, len(subHashes)):
             subHash = self.safe_string(subHashes, i, '')
-            self.clean_unsubscription(client, subHash, 'unsubscribe::' + subHash)
+            unsubHash = 'unsubscribe::' + subHash
+            self.clean_unsubscription(client, subHash, unsubHash)
         self.clean_cache(subscription)
         if request is not None:
             # the connection is open, the callers get the client from ibkrConnect ()

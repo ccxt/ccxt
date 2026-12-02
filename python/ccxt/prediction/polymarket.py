@@ -994,20 +994,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 self.clobPublicPostLastTradesPrices(bookParams),
             ]
             responses = await asyncio.gather(*promises)
-            booksResponse = responses[0]
             midpoints = responses[1]
-            lastTradesResponse = responses[2]
-            booksIsArray = isinstance(booksResponse, list)
-            books = booksResponse if (booksIsArray) else []
-            lastTradesIsArray = isinstance(lastTradesResponse, list)
-            lastTrades = lastTradesResponse if (lastTradesIsArray) else []
-            lastTradesByTokenId = {}
-            lastTradesLength = len(lastTrades)
-            for li in range(0, lastTradesLength):
-                lastTradeEntry = lastTrades[li]
-                lastTradeTokenId = self.safe_string(lastTradeEntry, 'token_id')
-                if lastTradeTokenId is not None:
-                    lastTradesByTokenId[lastTradeTokenId] = lastTradeEntry
+            books = self.safe_list(responses, 0, [])
+            lastTradesByTokenId = self.index_by(self.safe_list(responses, 2, []), 'token_id')
             booksLength = len(books)
             for i in range(0, booksLength):
                 book = books[i]

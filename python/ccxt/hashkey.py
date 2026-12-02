@@ -4202,10 +4202,9 @@ class hashkey(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         methodName = 'fetchTradingFee'
-        response = None
         if self.safe_bool(market, 'spot', False):
-            response = self.fetch_trading_fees(params)
-            fee = self.safe_dict(response, symbol)
+            fees = self.fetch_trading_fees(params)
+            fee = self.safe_dict(fees, symbol)
             return fee
         elif self.safe_bool(market, 'swap', False):
             swapResponse = self.privateGetApiV1FuturesCommissionRate(self.extend({'symbol': market['id']}, params))

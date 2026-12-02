@@ -2006,7 +2006,7 @@ class cryptocom(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' fetchDepositAddressesByNetwork() generating address...')
         result = {}
         for i in range(0, addressesLength):
-            value = self.safe_dict(addresses, i)
+            value = self.safe_dict(addresses, i, {})
             addressString = self.safe_string(value, 'address')
             currencyId = self.safe_string(value, 'currency')
             responseCode = self.safe_currency_code(currencyId)

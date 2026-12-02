@@ -2330,7 +2330,7 @@ class kucoin(Exchange, ImplicitAPI):
         chains = self.safe_list_2(currency, 'chains', 'items', [])
         chainsLength = len(chains)
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             chainId = self.safe_string(chain, 'chainId')
             networkCode = self.network_id_to_code(chainId, code)
             if networkCode is not None:
@@ -6548,13 +6548,12 @@ class kucoin(Exchange, ImplicitAPI):
         # v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
         trades = None
         if parseResponseData:
-            trades = data
+            trades = self.safe_list(response, 'data', [])
         else:
             trades = self.safe_list(data, 'items', [])
-        # v1 may put a bare list or dict under data; normalize once for parseTrades
         tradesList = []
         if trades is not None:
-            tradesList = self.to_array(trades)
+            tradesList = trades
         return self.parse_trades(tradesList, market, since, limit)
 
     async def fetch_my_contract_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:

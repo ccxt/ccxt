@@ -223,7 +223,8 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         self.watch_multiple(url, unWatchMessageHashes, self.deep_extend(request, paramsResolved), unWatchMessageHashes)
         for i in range(0, channelsLength):
             channel = self.safe_string(channels, i, '')
-            self.clean_unsubscription(client, channel, self.safe_string(unWatchMessageHashes, i, ''))
+            unWatchHash = self.safe_string(unWatchMessageHashes, i, '')
+            self.clean_unsubscription(client, channel, unWatchHash)
         return True
 
     async def watch_balance(self, params: dict = {}) -> Balances:

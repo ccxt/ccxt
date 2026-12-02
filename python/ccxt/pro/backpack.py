@@ -166,7 +166,8 @@ class backpack(ccxt.async_support.backpack):
             subscriptions = self.safe_dict(client.subscriptions, subscriptionKey, {})
             if unwatch:
                 subscriptions = self.omit(subscriptions, messageHash)
-                self.clean_unsubscription(client, messageHash, 'unsubscribe:' + messageHash)
+                unsubHash = 'unsubscribe:' + messageHash
+                self.clean_unsubscription(client, messageHash, unsubHash)
                 if bidAsk:
                     del self.bidsasks[symbol]
                 else:

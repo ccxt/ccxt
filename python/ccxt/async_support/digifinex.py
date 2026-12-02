@@ -4051,7 +4051,7 @@ class digifinex(Exchange, ImplicitAPI):
         marketId = self.safe_string(info, 'instrument_id')
         marketResolved = self.safe_market(marketId, market)
         for i in range(0, len(brackets)):
-            tier = self.safe_dict(brackets, i)
+            tier = self.safe_dict(brackets, i, {})
             tiers.append({
                 'tier': self.sum(i, 1),
                 'symbol': self.safe_symbol(marketId, marketResolved, None, 'swap'),
@@ -4157,7 +4157,7 @@ class digifinex(Exchange, ImplicitAPI):
         codesValue = self.market_codes(codes)
         rows = self.to_array(response)
         for i in range(0, len(rows)):
-            entry = self.safe_dict(rows, i)
+            entry = self.safe_dict(rows, i, {})
             code = self.safe_currency_code(self.safe_string(entry, 'currency'))
             if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
                 if not (code in depositWithdrawFees):

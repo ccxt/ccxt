@@ -378,7 +378,8 @@ class derive(ccxt.async_support.derive):
         symbol = market['symbol']
         if symbol in self.orderbooks:
             del self.orderbooks[symbol]
-        self.clean_unsubscription(client, topic, 'unwatch' + topic)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash)
 
     def handle_trades_un_subscription(self, client: Client, topic: str):
         parsedTopic = topic.split('.')
@@ -387,7 +388,8 @@ class derive(ccxt.async_support.derive):
         symbol = self.safe_string(market, 'symbol', '')
         if symbol in self.trades:
             del self.trades[symbol]
-        self.clean_unsubscription(client, topic, 'unwatch' + topic)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash)
 
     def handle_ticker_un_subscription(self, client: Client, topic: str):
         parsedTopic = topic.split('.')
@@ -403,15 +405,18 @@ class derive(ccxt.async_support.derive):
         if bidAskHash in client.futures:
             error = UnsubscribeError(self.id + ' ' + bidAskHash)
             client.reject(error, bidAskHash)
-        self.clean_unsubscription(client, topic, 'unwatch' + topic)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash)
 
     def handle_orders_un_subscription(self, client: Client, topic: str):
         self.orders = None
-        self.clean_unsubscription(client, topic, 'unwatch' + topic, True)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash, True)
 
     def handle_my_trades_un_subscription(self, client: Client, topic: str):
         self.myTrades = None
-        self.clean_unsubscription(client, topic, 'unwatch' + topic, True)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash, True)
 
     def handle_un_subscribe(self, client: Client, message: dict) -> dict:
         #

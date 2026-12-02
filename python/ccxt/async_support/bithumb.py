@@ -1044,7 +1044,7 @@ class bithumb(Exchange, ImplicitAPI):
                         ids = list(responseDict.keys())
                         for j in range(0, len(ids)):
                             id = ids[j]
-                            ticker = self.safe_dict(response, id)
+                            ticker = self.safe_dict(responseDict, id)
                             if ticker is not None:
                                 ticker['market'] = self.safe_string(ticker, 'market', id)
                                 tickers.append(ticker)

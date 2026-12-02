@@ -3650,7 +3650,11 @@ class aster(Exchange, ImplicitAPI):
             position = positions[i]
             marketId = self.safe_string(position, 'symbol')
             market = self.safe_market(marketId, None, None, 'contract')
-            code = market['quote'] if (self.safe_bool(market, 'linear', False)) else market['base']
+            code = None
+            if self.safe_bool(market, 'linear', False):
+                code = self.safe_string(market, 'quote')
+            else:
+                code = self.safe_string(market, 'base')
             maintenanceMargin = self.safe_string(position, 'maintMargin')
             # check for maintenance margin so empty positions are not returned
             isPositionOpen = (maintenanceMargin != '0') and (maintenanceMargin != '0.00000000')

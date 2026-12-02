@@ -1636,7 +1636,8 @@ class kraken(ccxt.async_support.kraken):
         if channel == 'trade':
             subMessageHash = self.get_message_hash('trade', None, symbol)
             self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-            self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+            unsubHash = 'unsubscribe:' + subMessageHash
+            self.clean_unsubscription(client, subMessageHash, unsubHash)
         elif channel == 'ohlc':
             interval = self.safe_string(result, 'interval')
             timeframe = self.find_timeframe(interval)

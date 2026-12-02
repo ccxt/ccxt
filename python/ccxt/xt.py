@@ -4955,7 +4955,8 @@ class xt(Exchange, ImplicitAPI):
         :param dict entry: a single entry from a position/list response
         :param dict breakBySymbolSide: the result of indexPositionBreakList()
         """
-        breakEntry = self.safe_dict(breakBySymbolSide, self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', ''))
+        breakKey = self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', '')
+        breakEntry = self.safe_dict(breakBySymbolSide, breakKey)
         extra = {}
         if breakEntry is not None:
             extra['breakPrice'] = self.safe_string(breakEntry, 'breakPrice')

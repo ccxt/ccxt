@@ -896,7 +896,7 @@ class weex(Exchange, ImplicitAPI):
         networks = {}
         chains = self.safe_list(rawCurrency, 'networkList', [])
         for j in range(0, len(chains)):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             networkId = self.safe_string(chain, 'network')
             networkCode = self.network_id_to_code(networkId, code)
             if networkCode is not None:

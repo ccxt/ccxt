@@ -7593,12 +7593,12 @@ class BaseExchange(object):
         """
         return self.index_by(self.filter_by_array(objects, key, values, False), key)
 
-    def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: str, values: object = None, indexed=True):
+    def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: str, values: object = None):
         """
  @ignore
         Typed wrapper for filterByArray that returns a list of ADL Ranks
         """
-        return self.to_array(self.filter_by_array(objects, key, values, indexed))
+        return self.to_array(self.filter_by_array(objects, key, values, False))
 
     def create_ohlcv_object(self, symbol: str, timeframe: str, data: list[list]):
         res = {}
@@ -8672,6 +8672,8 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTriggerOrderWs() is not supported yet')
 
     def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' editOrderWs() requires an amount argument')
         self.cancelOrderWs(id, symbol)
         return self.createOrderWs(symbol, type, side, amount, price, params)
 
@@ -8773,6 +8775,8 @@ class Exchange(BaseExchange):
         return self.editOrder(id, symbol, 'limit', side, amount, price, params)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument')
         self.cancel_order(id, symbol)
         return self.create_order(symbol, type, side, amount, price, params)
 

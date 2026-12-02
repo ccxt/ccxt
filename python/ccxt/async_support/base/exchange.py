@@ -2100,6 +2100,8 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTriggerOrderWs() is not supported yet')
 
     async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' editOrderWs() requires an amount argument')
         await self.cancelOrderWs(id, symbol)
         return await self.createOrderWs(symbol, type, side, amount, price, params)
 
@@ -2201,6 +2203,8 @@ class Exchange(BaseExchange):
         return await self.editOrder(id, symbol, 'limit', side, amount, price, params)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument')
         await self.cancel_order(id, symbol)
         return await self.create_order(symbol, type, side, amount, price, params)
 

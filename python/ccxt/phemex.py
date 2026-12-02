@@ -4474,7 +4474,7 @@ class phemex(Exchange, ImplicitAPI):
         tiers = []
         minNotional = 0
         for i in range(0, len(riskLimits)):
-            tier = self.safe_dict(riskLimits, i)
+            tier = self.safe_dict(riskLimits, i, {})
             maxNotional = self.safe_integer(tier, 'limit')
             minNotionalResponse = minNotional  # java req
             tiers.append({
@@ -5409,7 +5409,7 @@ class phemex(Exchange, ImplicitAPI):
         result = []
         for i in range(0, len(ranks)):
             result.append(self.parse_adl_rank(self.extend({}, ranks[i])))
-        return self.filter_by_array_adl_ranks(result, 'symbol', symbolsNormalized, False)
+        return self.filter_by_array_adl_ranks(result, 'symbol', symbolsNormalized)
 
     def parse_adl_rank(self, info: dict, market: Market = None) -> ADL:
         #

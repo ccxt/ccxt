@@ -252,13 +252,7 @@ class mexc(ccxt.async_support.mexc):
             request['method'] = 'sub.tickers'
             request['params'] = {}
             messageHashes.append('ticker')
-        ticker = await self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
-        if isSpot and self.newUpdates:
-            result = {}
-            tickerSymbol = self.safe_string(ticker, 'symbol')
-            if tickerSymbol is not None:
-                result[tickerSymbol] = ticker
-            return result
+        await self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
     def handle_tickers(self, client: Client, message: dict):

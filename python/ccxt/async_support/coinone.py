@@ -417,7 +417,7 @@ class coinone(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'tickers', [])
         result = []
         for i in range(0, len(tickers)):
-            entry = self.safe_dict(tickers, i)
+            entry = self.safe_dict(tickers, i, {})
             id = self.safe_string(entry, 'id')
             baseId = self.safe_string_upper(entry, 'target_currency')
             quoteId = self.safe_string_upper(entry, 'quote_currency')

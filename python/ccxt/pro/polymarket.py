@@ -1049,7 +1049,8 @@ class polymarket(ccxt.async_support.polymarket):
                         if timeframe in self.ohlcvs[symbol]:
                             del self.ohlcvs[symbol][timeframe]
             for i in range(0, len(messageHashes)):
-                self.clean_unsubscription(client, self.safe_string(subMessageHashes, i), messageHashes[i])
+                unsubHash = self.safe_string(messageHashes, i)
+                self.clean_unsubscription(client, self.safe_string(subMessageHashes, i), unsubHash)
 
     def handle_message(self, client: Client, message: dict):
         ch = self.safe_string(message, 'ch')
