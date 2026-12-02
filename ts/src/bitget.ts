@@ -5043,10 +5043,8 @@ export default class bitget extends Exchange {
                 }
             }
         }
-        if (response === '') {
-            return []; // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         let candles: List = [];
         if (Array.isArray (response)) {
             candles = response;

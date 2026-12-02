@@ -1798,7 +1798,7 @@ export default class grvt extends Exchange {
         const currency = this.currency (code);
         const defaultFromAccountId = this.safeString (this.options, 'userMainAccountId');
         const isInternal = this.inArray (fromAccount, [ 'trading', 'funding' ]) && this.inArray (toAccount, [ 'trading', 'funding' ]);
-        let fromSubAccount: Str = fromAccount;
+        let fromSubAccount: string = fromAccount;
         let toSubAccount: Str = toAccount;
         let paramsFundingAccountId: Dict = params;
         if (isInternal) {
