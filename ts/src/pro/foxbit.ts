@@ -1177,7 +1177,7 @@ export default class foxbit extends foxbitRest {
         const messageHash = this.messageHashFromParams (requestParams);
         if (messageHash === undefined) {
             if (exception instanceof BadSymbol) {
-                exception = new ExchangeError (feedback);
+                exception = new ExchangeError (this.errorFeedback (message, errorMessage));
             }
             const waitingHashes = Object.keys (client.futures);
             for (let i = 0; i < waitingHashes.length; i++) {
