@@ -81,6 +81,7 @@ func (this *Hollaex) Describe() map[string]any {
 			"fetchPositions":                 false,
 			"fetchPositionsRisk":             false,
 			"fetchPremiumIndexOHLCV":         false,
+			"fetchStatus":                    true,
 			"fetchTicker":                    true,
 			"fetchTickers":                   true,
 			"fetchTrades":                    true,
@@ -358,6 +359,51 @@ func (this *Hollaex) Describe() map[string]any {
 			},
 		},
 	})
+}
+
+/**
+ * @method
+ * @name hollaex#fetchStatus
+ * @description the latest known information on the availability of the exchange API
+ * @see https://apidocs.hollaex.com/#health
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+ */
+func (this *Hollaex) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Status] {
+	ch := make(chan AsyncResult[Status], 1)
+	go this.fetchStatusBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hollaex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+
+	r := <-this.PublicGetHealth(params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Raw
+
+	//
+	//     {
+	//         "name": "HollaEx",
+	//         "version": "2.21.6",
+	//         "host": "https://api.hollaex.com",
+	//         "domain": "https://pro.hollaex.com",
+	//         "basePath": "/v2",
+	//         "uptime": 245160
+	//     }
+	//
+	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
+		"status":  "ok",
+		"updated": nil,
+		"eta":     nil,
+		"url":     nil,
+		"info":    response,
+	})}
+	return nil
 }
 
 /**
@@ -1231,11 +1277,11 @@ func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes95119 []any = r1.Value
-		if retRes95119 == nil {
+		var retRes98119 []any = r1.Value
+		if retRes98119 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes95119)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes98119)}
 		}
 		return nil
 	}
@@ -1470,11 +1516,11 @@ func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes111615 []any = OrdersToList(r.Value)
-	if retRes111615 == nil {
+	var retRes114615 []any = OrdersToList(r.Value)
+	if retRes114615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes111615)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes114615)}
 	}
 	return nil
 }
@@ -1514,11 +1560,11 @@ func (this *Hollaex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes113415 []any = OrdersToList(r.Value)
-	if retRes113415 == nil {
+	var retRes116415 []any = OrdersToList(r.Value)
+	if retRes116415 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes113415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes116415)}
 	}
 	return nil
 }
@@ -2802,6 +2848,23 @@ func (this *Hollaex) Init(userConfig map[string]any) {
 }
 
 // typed methods
+
+/**
+ * @method
+ * @name hollaex#fetchStatus
+ * @description the latest known information on the availability of the exchange API
+ * @see https://apidocs.hollaex.com/#health
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+ */
+func (this *Hollaex) FetchStatus(params ...any) (Status, error) {
+	r := <-this.FetchStatusAsync(params...)
+	if r.Err != nil {
+		return Status{}, r.Err
+	}
+	var res Status = r.Value
+	return res, nil
+}
 
 /**
  * @method
