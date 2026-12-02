@@ -1497,21 +1497,21 @@ impl Lighter {
     let m = indexmap::IndexMap::new();
     m
 })]), Value::from(apiKeyIndex));
-        let cachedSigner: Value = self.safe_value_k(&cachedAuths, "signer", &[]);
-        if (cachedSigner != Value::Null) {
-            return cachedSigner;
+        let mut signer: Value = self.safe_value_k(&cachedAuths, "signer", &[]);
+        if (signer != Value::Null) {
+            return signer;
         }
         let libraryPath: Option<String> = (self.handle_option_string_and_params(params, Value::Str("loadAccount".into()), Value::Str("libraryPath".into()), &[])).0.as_str().map(str::to_owned);
         let lighterPrivateKeyIsSet: bool = (privateKey.is_some()) && (privateKey != Some(""));
         if lighterPrivateKeyIsSet && (libraryPath.is_some()) && (true) && (true) {
             // load lighter library, and create lighter client
-            let loadedSigner: Value = self.load_lighter_library(Value::from(libraryPath.as_deref()), chainId.clone(), Value::from(privateKey), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(true)]).await;
+            signer = self.load_lighter_library(Value::from(libraryPath.as_deref()), chainId.clone(), Value::from(privateKey), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(true)]).await;
             self.set_auth_entry(accountIndex, apiKeyIndex, Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("signer".to_string(), loadedSigner.clone());
+                    m.insert("signer".to_string(), signer.clone());
                 m
             }));
-            return loadedSigner;
+            return signer;
         }
         let privateKeyIsSet: bool = (self.privateKey != Value::Null) && (self.privateKey.as_str() != Some(""));
         if privateKeyIsSet && (true) && (true) {
@@ -1519,17 +1519,17 @@ impl Lighter {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")));
             }
             // load lighter library without creating lighter client
-            let unloadedSigner: Value = self.load_lighter_library(libraryPath.map(Value::from).unwrap_or(Value::Null), chainId, Value::Str("".into()), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(false)]).await;
+            signer = self.load_lighter_library(libraryPath.map(Value::from).unwrap_or(Value::Null), chainId, Value::Str("".into()), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(false)]).await;
             self.set_auth_entry(accountIndex, apiKeyIndex, Value::Map({
                 let mut m = indexmap::IndexMap::new();
-                    m.insert("signer".to_string(), unloadedSigner);
+                    m.insert("signer".to_string(), signer.clone());
                 m
             }));
             let res: Value = Box::pin(self.change_api_key(&[])).await;
             Box::pin(self.handle_builder_fee_approval(Value::from(self.parse_to_int(Value::from(accountIndex))), Value::from(self.parse_to_int(Value::from(apiKeyIndex))))).await;
             return res;
         }
-        return Value::Null;
+        return signer;
 
     Value::Null
 }
