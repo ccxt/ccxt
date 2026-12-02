@@ -717,14 +717,12 @@ public class Hyperliquid extends HyperliquidApi
         if (!java.util.Objects.equals(dexesProvided, null))
         {
             userProvidedDexesLength = dexesProvided.size();
-        }
-        if ((userProvidedDexesLength != null && userProvidedDexesLength > 0))
-        {
-            for (var i = 0; (userProvidedDexesLength != null && i < userProvidedDexesLength); i++)
+            for (var i = 0; i < dexesProvided.size(); i++)
             {
                 fetchDexesList.add(this.safeString(dexesProvided, i));
             }
-        } else
+        }
+        if (java.util.Objects.equals(userProvidedDexesLength, 0))
         {
             Integer fetchDexesLength = fetchDexes.size();
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load

@@ -1098,20 +1098,26 @@ public class Bitopro extends BitoproApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         List<Object> firstCandle = this.safeList(candles, 0, new ArrayList<Object>(Arrays.asList()));
         List<Object> copyFrom = firstCandle;
-        Long timestamp = null;
+        Long timestamp = 0L;
         if (java.util.Objects.equals(since, null))
         {
-            timestamp = this.safeInteger(firstCandle, 0);
+            Long firstTimestamp = this.safeInteger(firstCandle, 0);
+            if (java.util.Objects.equals(firstTimestamp, null))
+            {
+                return candles;
+            }
+            timestamp = this.parseToInt(firstTimestamp);
         } else
         {
-            timestamp = since;
+            timestamp = this.parseToInt(since);
         }
         Long i = 0L;
         Integer candleLength = candles.size();
         Integer resultLength = 0;
         while (((limit != null && (resultLength == null || resultLength < limit))) && ((candleLength != null && (i == null || i < candleLength))))
         {
-            if (java.util.Objects.equals(this.safeInteger(this.safeList(candles, i, new ArrayList<Object>(Arrays.asList())), 0), timestamp))
+            Long candleTimestamp = this.safeInteger(this.safeList(candles, i, new ArrayList<Object>(Arrays.asList())), 0);
+            if (java.util.Objects.equals(candleTimestamp, timestamp))
             {
                 result.add(this.safeList(candles, i, new ArrayList<Object>(Arrays.asList())));
                 i = (i + 1L);
@@ -1121,7 +1127,7 @@ public class Bitopro extends BitoproApi
                 Object closeValue = this.safeValue(copyFrom, 4);
                 result.add(new ArrayList<Object>(Arrays.asList(timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber("0"))));
             }
-            timestamp = this.sum(timestamp, distanceInMs);
+            timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = result.size();
             copyFrom = (List<Object>) this.safeList(result, (((long) resultLength) - 1L), null);
         }

@@ -5018,7 +5018,12 @@ public class Interactivebrokers extends InteractivebrokersApi
         Map<String, Object> query = this.omit(parameters, "method");
         if (java.util.Objects.equals(method, "privatePostPaTransactions"))
         {
-            return (this.fetchMyTradesFromTransactions(market, since, limit, query)).join();
+            if (java.util.Objects.equals(symbol, null))
+            {
+                throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions")) ;
+            }
+            Map<String, Object> txMarket = this.market(symbol);
+            return (this.fetchMyTradesFromTransactions(txMarket, since, limit, query)).join();
         }
         Object days = this.safeInteger(options, "days", 7);
         if (!java.util.Objects.equals(since, null))

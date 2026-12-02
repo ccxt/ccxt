@@ -2312,7 +2312,7 @@ public class Phemex extends PhemexApi
         String costString = null;
         String type = null;
         Map<String, Object> fee = null;
-        String feeCostString = null;
+        Object feeCostString = null;
         String feeRateString = null;
         String feeCurrencyCode = null;
         String marketId = this.safeString(trade, "symbol");
@@ -2400,7 +2400,7 @@ public class Phemex extends PhemexApi
                 amountString = this.fromEv(this.safeString(trade, "execBaseQtyEv"), marketResolved);
                 amountString = this.safeString(trade, "execQty", amountString);
                 costString = this.fromEr(this.safeString2(trade, "execQuoteQtyEv", "execValueEv"), marketResolved);
-                feeCostString = this.fromEr((String) (this.omitZero(this.safeString(trade, "execFeeEv"))), marketResolved);
+                feeCostString = this.omitZero(this.fromEr(this.safeString(trade, "execFeeEv"), marketResolved));
                 if (!java.util.Objects.equals(feeCostString, null))
                 {
                     feeRateString = this.fromEr(this.safeString(trade, "feeRateEr"), marketResolved);

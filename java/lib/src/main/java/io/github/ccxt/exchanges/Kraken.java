@@ -2181,7 +2181,11 @@ public class Kraken extends KrakenApi
         Map<String, Object> marketsByAltname = this.safeDict(this.options, "marketsByAltname", new HashMap<String, Object>() {{}});
         if ((!java.util.Objects.equals(id, null)) && (marketsByAltname.containsKey(id)))
         {
-            return this.safeDict(marketsByAltname, id, null);
+            Map<String, Object> found = this.safeDict(marketsByAltname, id, null);
+            if (!java.util.Objects.equals(found, null))
+            {
+                return found;
+            }
         }
         return this.safeMarket(id, null, null, null);
     }
@@ -2207,10 +2211,11 @@ public class Kraken extends KrakenApi
         {
             return null;
         }
-        Map<String, Object> market = this.safeDict(this.options.get("delistedMarketsById"), id, null);
-        if (!java.util.Objects.equals(market, null))
+        Map<String, Object> delistedMarketsByIdDict = this.safeDict(this.options, "delistedMarketsById", new HashMap<String, Object>() {{}});
+        Map<String, Object> cachedMarket = this.safeDict(delistedMarketsByIdDict, id, null);
+        if (!java.util.Objects.equals(cachedMarket, null))
         {
-            return market;
+            return cachedMarket;
         }
         Integer baseIdStart = 0;
         Integer baseIdEnd = 3;
@@ -2237,19 +2242,15 @@ public class Kraken extends KrakenApi
             return null;
         }
         String symbol = ((base + "/") + quote);
-        {
-            HashMap<String, Object> hx4NewMap1 = new HashMap<String, Object>();
-            hx4NewMap1.put("symbol", symbol);
-            hx4NewMap1.put("base", base);
-            hx4NewMap1.put("quote", quote);
-            hx4NewMap1.put("baseId", baseId);
-            hx4NewMap1.put("quoteId", quoteId);
-            market = hx4NewMap1;
-        }
-        Map<String, Object> delistedMarketsByIdDict = this.safeDict(this.options, "delistedMarketsById", new HashMap<String, Object>() {{}});
-        delistedMarketsByIdDict.put(id, market);
+        Map<String, Object> delistedMarket = new HashMap<String, Object>();
+        delistedMarket.put("symbol", symbol);
+        delistedMarket.put("base", base);
+        delistedMarket.put("quote", quote);
+        delistedMarket.put("baseId", baseId);
+        delistedMarket.put("quoteId", quoteId);
+        delistedMarketsByIdDict.put(id, delistedMarket);
         this.options.put("delistedMarketsById", delistedMarketsByIdDict);
-        return market;
+        return delistedMarket;
     }
 
     public String parseOrderStatus(String status)
@@ -2475,10 +2476,10 @@ public class Kraken extends KrakenApi
             if (!java.util.Objects.equals(feeCost, null))
             {
                 {
-                    HashMap<String, Object> hx4NewMap2 = new HashMap<String, Object>();
-                    hx4NewMap2.put("cost", feeCost);
-                    hx4NewMap2.put("rate", null);
-                    fee = hx4NewMap2;
+                    HashMap<String, Object> hx4NewMap1 = new HashMap<String, Object>();
+                    hx4NewMap1.put("cost", feeCost);
+                    hx4NewMap1.put("rate", null);
+                    fee = hx4NewMap1;
                 }
                 if (((String)flags).indexOf("fciq") >= 0)
                 {

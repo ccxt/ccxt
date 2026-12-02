@@ -4302,7 +4302,10 @@ public class Gate extends GateApi
             response = (this.publicDeliveryGetSettleTickers(this.extend(request, requestParams))).join();
         } else if (java.util.Objects.equals(type, "option"))
         {
-            this.checkRequiredArgument("fetchTickers", symbolsNormalized, "symbols", new ArrayList<Object>(Arrays.asList()));
+            if (java.util.Objects.equals(symbolsNormalized, null))
+            {
+                throw new ArgumentsRequired((this.id + " fetchTickers() requires a symbols argument")) ;
+            }
             String marketId = this.safeString(market, "id");
             List<Object> optionParts = new ArrayList<Object>(Arrays.asList(((String)marketId).split(java.util.regex.Pattern.quote("-"))));
             ((Map<String, Object>)request).put("underlying", this.safeString(optionParts, 0));

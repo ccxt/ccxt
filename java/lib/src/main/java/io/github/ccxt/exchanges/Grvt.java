@@ -2277,8 +2277,8 @@ public class Grvt extends GrvtApi
         Map<String, Object> currency = this.currency(code);
         String defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
         Boolean isInternal = this.inArray(fromAccount, new ArrayList<Object>(Arrays.asList("trading", "funding"))) && this.inArray(toAccount, new ArrayList<Object>(Arrays.asList("trading", "funding")));
-        Object fromSubAccount = fromAccount;
-        Object toSubAccount = toAccount;
+        String fromSubAccount = null;
+        String toSubAccount = null;
         Map<String, Object> paramsFundingAccountId = parameters;
         if (Boolean.TRUE.equals(isInternal))
         {
@@ -2308,16 +2308,25 @@ public class Grvt extends GrvtApi
             }
             paramsFundingAccountId = paramsFunding;
         }
+        Boolean isFromFundingAccount = (java.util.Objects.equals(fromSubAccount, "funding")) || ((java.util.Objects.equals(fromSubAccount, null)) && (java.util.Objects.equals(fromAccount, "funding")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("from_account_id", this.safeString(paramsFundingAccountId, "from_account_id", defaultFromAccountId));
-        request.put("from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromSubAccount));
+        request.put("from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromAccount));
         request.put("to_account_id", this.safeString(paramsFundingAccountId, "to_account_id", defaultFromAccountId));
-        request.put("to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toSubAccount));
+        request.put("to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toAccount));
         request.put("currency", currency.get("id"));
         request.put("num_tokens", this.currencyToPrecision(code, amount, null));
         request.put("signature", this.defaultSignature());
         request.put("transfer_type", "STANDARD");
         request.put("transfer_metadata", null);
+        if ((!java.util.Objects.equals(fromSubAccount, null)) && (java.util.Objects.equals(this.safeString(paramsFundingAccountId, "from_sub_account_id"), null)))
+        {
+            request.put("from_sub_account_id", fromSubAccount);
+        }
+        if ((!java.util.Objects.equals(toSubAccount, null)) && (java.util.Objects.equals(this.safeString(paramsFundingAccountId, "to_sub_account_id"), null)))
+        {
+            request.put("to_sub_account_id", toSubAccount);
+        }
         Map<String, Object> response = null;
         try
         {
@@ -2325,7 +2334,6 @@ public class Grvt extends GrvtApi
         } catch(Exception error)
         {
             String msg = this.exceptionMessage(error, true);
-            Boolean isFromFundingAccount = java.util.Objects.equals(fromSubAccount, "funding");
             if (Boolean.TRUE.equals(isFromFundingAccount) && (((String)msg).indexOf("You are not authorized") >= 0))
             {
                 throw new PermissionDenied(((this.id + " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ") + msg)) ;

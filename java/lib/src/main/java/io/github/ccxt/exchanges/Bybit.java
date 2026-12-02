@@ -6632,10 +6632,10 @@ public class Bybit extends BybitApi
             Map<String, Object> order = this.safeDict(orders, i, null);
             String symbol = this.safeString(order, "symbol");
             Map<String, Object> market = this.market(symbol);
-            String currentCategory = null;
-            Pair<String, Map<String, Object>> currentCategoryqueryVariable = this.getBybitType("cancelOrders", market, query);
-            currentCategory = currentCategoryqueryVariable.first();
-            query = currentCategoryqueryVariable.second();
+            Pair<String, Map<String, Object>> currentCategorycurrentQueryVariable = this.getBybitType("cancelOrders", market, query);
+            String currentCategory = currentCategorycurrentQueryVariable.first();
+            Map<String, Object> currentQuery = currentCategorycurrentQueryVariable.second();
+            query = currentQuery;
             if (java.util.Objects.equals(currentCategory, "inverse"))
             {
                 throw new NotSupported((this.id + " cancelOrdersForSymbols does not allow inverse orders")) ;
