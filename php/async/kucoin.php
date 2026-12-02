@@ -2393,7 +2393,7 @@ class kucoin extends Exchange {
         $chains = $this->safe_list_2($currency, 'chains', 'items', array());
         $chainsLength = count($chains);
         for ($j = 0; $j < $chainsLength; $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $chainId = $this->safe_string($chain, 'chainId');
             $networkCode = $this->network_id_to_code($chainId, $code);
             if ($networkCode !== null) {
@@ -7171,14 +7171,13 @@ class kucoin extends Exchange {
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
         $trades = null;
         if ($parseResponseData) {
-            $trades = $data;
+            $trades = $this->safe_list($response, 'data', array());
         } else {
             $trades = $this->safe_list($data, 'items', array());
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
         $tradesList = array();
         if ($trades !== null) {
-            $tradesList = $this->to_array($trades);
+            $tradesList = $trades;
         }
         return $this->parse_trades($tradesList, $market, $since, $limit);
     }

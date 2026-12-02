@@ -426,7 +426,7 @@ class coinone extends Exchange {
         $tickers = $this->safe_list($response, 'tickers', array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $entry = $this->safe_dict($tickers, $i);
+            $entry = $this->safe_dict($tickers, $i, array());
             $id = $this->safe_string($entry, 'id');
             $baseId = $this->safe_string_upper($entry, 'target_currency');
             $quoteId = $this->safe_string_upper($entry, 'quote_currency');

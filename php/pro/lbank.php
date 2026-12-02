@@ -111,7 +111,8 @@ class lbank extends \ccxt\async\lbank {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         $this->clean_cache($subscription);
-        $this->clean_unsubscription($client, $subHash, 'unsubscribe:' . $subHash);
+        $unsubHash = 'unsubscribe:' . $subHash;
+        $this->clean_unsubscription($client, $subHash, $unsubHash);
         return true;
     }
 

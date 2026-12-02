@@ -2600,8 +2600,7 @@ class backpack extends Exchange {
         $orderParams = $this->extend($query, array( 'stock' => $stock ));
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             $rfqResponse = Async\await($this->create_rfq_order($symbol, $type, $side, $amount, $price, $orderParams));
-            $rfqOrder = $this->safe_dict(array( 'order' => $rfqResponse ), 'order');
-            return $rfqOrder;
+            return $rfqResponse;
         }
         $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
         $response = Async\await($this->privatePostApiV1Order($orderRequest));

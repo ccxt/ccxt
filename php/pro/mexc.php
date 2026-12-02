@@ -214,13 +214,13 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
          * @see https://www.mexc.com/api-docs/futures/websocket-api/tickers
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -269,15 +269,7 @@ class mexc extends \ccxt\async\mexc {
             $request['params'] = array();
             $messageHashes[] = 'ticker';
         }
-        $ticker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes));
-        if ($isSpot && $this->newUpdates) {
-            $result = array();
-            $tickerSymbol = $this->safe_string($ticker, 'symbol');
-            if ($tickerSymbol !== null) {
-                $result[$tickerSymbol] = $ticker;
-            }
-            return $result;
-        }
+        Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes));
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 

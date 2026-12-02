@@ -435,7 +435,8 @@ class derive extends \ccxt\async\derive {
         if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
             unset($this->orderbooks[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_trades_un_subscription(Client $client, string $topic) {
@@ -446,7 +447,8 @@ class derive extends \ccxt\async\derive {
         if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
             unset($this->trades[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_ticker_un_subscription(Client $client, string $topic) {
@@ -466,17 +468,20 @@ class derive extends \ccxt\async\derive {
             $error = new UnsubscribeError($this->id . ' ' . $bidAskHash);
             $client->reject($error, $bidAskHash);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_orders_un_subscription(Client $client, string $topic) {
         $this->orders = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_my_trades_un_subscription(Client $client, string $topic) {
         $this->myTrades = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_un_subscribe(Client $client, array $message): array {

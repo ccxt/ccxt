@@ -1073,7 +1073,7 @@ class bithumb extends Exchange {
                         $ids = is_array($responseDict) ? array_keys($responseDict) : array();
                         for ($j = 0; $j < count($ids); $j++) {
                             $id = $ids[$j];
-                            $ticker = $this->safe_dict($response, $id);
+                            $ticker = $this->safe_dict($responseDict, $id);
                             if ($ticker !== null) {
                                 $ticker['market'] = $this->safe_string($ticker, 'market', $id);
                                 $tickers[] = $ticker;

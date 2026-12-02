@@ -2114,7 +2114,7 @@ class cryptocom extends Exchange {
         }
         $result = array();
         for ($i = 0; $i < $addressesLength; $i++) {
-            $value = $this->safe_dict($addresses, $i);
+            $value = $this->safe_dict($addresses, $i, array());
             $addressString = $this->safe_string($value, 'address');
             $currencyId = $this->safe_string($value, 'currency');
             $responseCode = $this->safe_currency_code($currencyId);

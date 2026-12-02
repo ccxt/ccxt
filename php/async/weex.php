@@ -910,7 +910,7 @@ class weex extends Exchange {
         $networks = array();
         $chains = $this->safe_list($rawCurrency, 'networkList', array());
         for ($j = 0; $j < count($chains); $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $networkId = $this->safe_string($chain, 'network');
             $networkCode = $this->network_id_to_code($networkId, $code);
             if ($networkCode !== null) {

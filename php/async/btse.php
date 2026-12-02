@@ -339,7 +339,7 @@ class btse extends Exchange {
                     ),
                     'delete' => array(
                         'spot/api/v3.3/order' => 1, // done
-                        'futures/api/v2.3/order' => 1, // done
+                        'futures/api/v2.3/order' => array( 'cost' => 1 ), // done
                         'spot/api/v3.3/user/wallet/address' => 15,
                         'spot/api/v4/trade/orders' => array( 'cost' => 1 ), // done
                         'spot/api/v4/trade/orders/all' => array( 'cost' => 1 ), // done
@@ -2624,7 +2624,7 @@ class btse extends Exchange {
             $request['symbol'] = $this->futures_request_id($this->market($symbol));
             $response = Async\await($this->privateDeleteFuturesApiV23Order($this->extend($request, $paramsMarketType)));
         }
-        return $this->parse_orders($this->to_array($response), $market);
+        return $this->parse_orders($response, $market);
     }
 
     public function cancel_all_orders_after(?int $timeout, $params = array()) {

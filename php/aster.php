@@ -3821,7 +3821,12 @@ class aster extends Exchange {
             $position = $positions[$i];
             $marketId = $this->safe_string($position, 'symbol');
             $market = $this->safe_market($marketId, null, null, 'contract');
-            $code = ($this->safe_bool($market, 'linear', false)) ? $market['quote'] : $market['base'];
+            $code = null;
+            if ($this->safe_bool($market, 'linear', false)) {
+                $code = $this->safe_string($market, 'quote');
+            } else {
+                $code = $this->safe_string($market, 'base');
+            }
             $maintenanceMargin = $this->safe_string($position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             $isPositionOpen = ($maintenanceMargin !== '0') && ($maintenanceMargin !== '0.00000000');

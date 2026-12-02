@@ -6363,12 +6363,12 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $this->index_by($this->filter_by_array($objects, $key, $values, false), $key);
     }
 
-    public function filter_by_array_adl_ranks(mixed $objects, string $key, mixed $values = null, $indexed = true) {
+    public function filter_by_array_adl_ranks(mixed $objects, string $key, mixed $values = null) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a list of ADL Ranks
          */
-        return $this->to_array($this->filter_by_array($objects, $key, $values, $indexed));
+        return $this->to_array($this->filter_by_array($objects, $key, $values, false));
     }
 
     public function create_ohlcv_object(string $symbol, string $timeframe, array $data) {
@@ -7793,6 +7793,9 @@ class Exchange extends BaseExchange {
     }
 
     private function do_edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
+        if ($amount === null) {
+            throw new ArgumentsRequired($this->id . ' editOrderWs() requires an amount argument');
+        }
         Async\await($this->cancelOrderWs($id, $symbol));
         return Async\await($this->createOrderWs($symbol, $type, $side, $amount, $price, $params));
     }
@@ -7964,6 +7967,9 @@ class Exchange extends BaseExchange {
     }
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
+        if ($amount === null) {
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
+        }
         Async\await($this->cancel_order($id, $symbol));
         return Async\await($this->create_order($symbol, $type, $side, $amount, $price, $params));
     }

@@ -5435,7 +5435,8 @@ class xt extends Exchange {
          * @param {array} $entry a single $entry from a position/list response
          * @param {array} $breakBySymbolSide the result of indexPositionBreakList()
          */
-        $breakEntry = $this->safe_dict($breakBySymbolSide, $this->safe_string($entry, 'symbol', '') . '_' . $this->safe_string($entry, 'positionSide', ''));
+        $breakKey = $this->safe_string($entry, 'symbol', '') . '_' . $this->safe_string($entry, 'positionSide', '');
+        $breakEntry = $this->safe_dict($breakBySymbolSide, $breakKey);
         $extra = array();
         if ($breakEntry !== null) {
             $extra['breakPrice'] = $this->safe_string($breakEntry, 'breakPrice');

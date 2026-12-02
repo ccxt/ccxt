@@ -514,7 +514,7 @@ class apex extends Exchange {
         $networks = array();
         $chains = $this->safe_list($this->options, '_temp_currencies_chains', array());
         for ($j = 0; $j < count($chains); $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $tokens = $this->safe_list($chain, 'tokens', array());
             for ($f = 0; $f < count($tokens); $f++) {
                 $token = $this->safe_dict($tokens, $f);

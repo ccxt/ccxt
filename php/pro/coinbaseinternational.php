@@ -248,7 +248,8 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $this->watch_multiple($url, $unWatchMessageHashes, $this->deep_extend($request, $paramsResolved), $unWatchMessageHashes);
         for ($i = 0; $i < $channelsLength; $i++) {
             $channel = $this->safe_string($channels, $i, '');
-            $this->clean_unsubscription($client, $channel, $this->safe_string($unWatchMessageHashes, $i, ''));
+            $unWatchHash = $this->safe_string($unWatchMessageHashes, $i, '');
+            $this->clean_unsubscription($client, $channel, $unWatchHash);
         }
         return true;
     }

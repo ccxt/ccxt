@@ -3080,7 +3080,7 @@ class krakenfutures extends Exchange {
         $tickers = $this->safe_list($response, 'tickers', array());
         $fundingRates = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $entry = $this->safe_dict($tickers, $i);
+            $entry = $this->safe_dict($tickers, $i, array());
             $entry_symbol = $this->safe_string($entry, 'symbol');
             if ($marketIds !== null) {
                 if (!$this->in_array($entry_symbol, $marketIds)) {
@@ -3203,7 +3203,7 @@ class krakenfutures extends Exchange {
         $rates = $this->safe_list($response, 'rates', array());
         $result = array();
         for ($i = 0; $i < count($rates); $i++) {
-            $item = $this->safe_dict($rates, $i);
+            $item = $this->safe_dict($rates, $i, array());
             $datetime = $this->safe_string($item, 'timestamp');
             $result[] = array(
                 'info' => $item,

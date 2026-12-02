@@ -1868,7 +1868,8 @@ class kraken extends \ccxt\async\kraken {
         if ($channel === 'trade') {
             $subMessageHash = $this->get_message_hash('trade', null, $symbol);
             $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
-            $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
+            $unsubHash = 'unsubscribe:' . $subMessageHash;
+            $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
         } elseif ($channel === 'ohlc') {
             $interval = $this->safe_string($result, 'interval');
             $timeframe = $this->find_timeframe($interval);

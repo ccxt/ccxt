@@ -9254,6 +9254,7 @@ class binance extends Exchange {
             }
         }
         $response = null;
+        $stockResponse = null;
         if ($type === 'option') {
             $response = $this->eapiPrivateGetUserTrades($this->extend($request, $paramsPaginate));
         } else {
@@ -9271,7 +9272,7 @@ class binance extends Exchange {
                     $oneWeek = 604800000; // 7 * 24 * 60 * 60 * 1000
                     $request['startTime'] = $endTimeResolved - $oneWeek;
                 }
-                $response = $this->sapiGetEquityTradeHistory($this->extend($request, $paramsPaginate));
+                $stockResponse = $this->sapiGetEquityTradeHistory($this->extend($request, $paramsPaginate));
             } elseif ($type === 'spot' || $type === 'margin') {
                 if ($isPortfolioMargin) {
                     $response = $this->papiGetMarginMyTrades($this->extend($request, $paramsPaginate));
@@ -9449,13 +9450,11 @@ class binance extends Exchange {
         //         ]
         //     }
         $responseList = array();
-        if ($response !== null) {
-            if ($stock) {
-                $rows = $this->safe_list($response, 'rows', array());
-                $responseList = $rows;
-            } else {
-                $responseList = $this->to_array($response);
-            }
+        if ($stock) {
+            $rows = $this->safe_list($stockResponse, 'rows', array());
+            $responseList = $rows;
+        } elseif ($response !== null) {
+            $responseList = $response;
         }
         return $this->parse_trades($responseList, $market, $since, $limitResolved);
     }

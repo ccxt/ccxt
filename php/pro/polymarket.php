@@ -1229,7 +1229,8 @@ class polymarket extends \ccxt\async\polymarket {
                 }
             }
             for ($i = 0; $i < count($messageHashes); $i++) {
-                $this->clean_unsubscription($client, $this->safe_string($subMessageHashes, $i), $messageHashes[$i]);
+                $unsubHash = $this->safe_string($messageHashes, $i);
+                $this->clean_unsubscription($client, $this->safe_string($subMessageHashes, $i), $unsubHash);
             }
         }
     }

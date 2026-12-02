@@ -254,7 +254,8 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
          */
         for ($i = 0; $i < count($subHashes); $i++) {
             $subHash = $this->safe_string($subHashes, $i, '');
-            $this->clean_unsubscription($client, $subHash, 'unsubscribe::' . $subHash);
+            $unsubHash = 'unsubscribe::' . $subHash;
+            $this->clean_unsubscription($client, $subHash, $unsubHash);
         }
         $this->clean_cache($subscription);
         if ($request !== null) {

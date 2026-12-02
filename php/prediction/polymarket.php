@@ -1097,22 +1097,9 @@ class polymarket extends Exchange {
                 $this->clobPublicPostLastTradesPrices($bookParams),
             );
             $responses = Async\await(Promise\all($promises));
-            $booksResponse = $responses[0];
             $midpoints = $responses[1];
-            $lastTradesResponse = $responses[2];
-            $booksIsArray = (gettype($booksResponse) === 'array' && array_keys($booksResponse) === array_keys(array_keys($booksResponse)));
-            $books = ($booksIsArray) ? $booksResponse : array();
-            $lastTradesIsArray = (gettype($lastTradesResponse) === 'array' && array_keys($lastTradesResponse) === array_keys(array_keys($lastTradesResponse)));
-            $lastTrades = ($lastTradesIsArray) ? $lastTradesResponse : array();
-            $lastTradesByTokenId = array();
-            $lastTradesLength = count($lastTrades);
-            for ($li = 0; $li < $lastTradesLength; $li++) {
-                $lastTradeEntry = $lastTrades[$li];
-                $lastTradeTokenId = $this->safe_string($lastTradeEntry, 'token_id');
-                if ($lastTradeTokenId !== null) {
-                    $lastTradesByTokenId[$lastTradeTokenId] = $lastTradeEntry;
-                }
-            }
+            $books = $this->safe_list($responses, 0, array());
+            $lastTradesByTokenId = $this->index_by($this->safe_list($responses, 2, array()), 'token_id');
             $booksLength = count($books);
             for ($i = 0; $i < $booksLength; $i++) {
                 $book = $books[$i];

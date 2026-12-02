@@ -4507,7 +4507,7 @@ class digifinex extends Exchange {
         $marketId = $this->safe_string($info, 'instrument_id');
         $marketResolved = $this->safe_market($marketId, $market);
         for ($i = 0; $i < count($brackets); $i++) {
-            $tier = $this->safe_dict($brackets, $i);
+            $tier = $this->safe_dict($brackets, $i, array());
             $tiers[] = array(
                 'tier' => $this->sum($i, 1),
                 'symbol' => $this->safe_symbol($marketId, $marketResolved, null, 'swap'),
@@ -4624,7 +4624,7 @@ class digifinex extends Exchange {
         $codesValue = $this->market_codes($codes);
         $rows = $this->to_array($response);
         for ($i = 0; $i < count($rows); $i++) {
-            $entry = $this->safe_dict($rows, $i);
+            $entry = $this->safe_dict($rows, $i, array());
             $code = $this->safe_currency_code($this->safe_string($entry, 'currency'));
             if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
                 if (!(is_array($depositWithdrawFees) && array_key_exists($code ?? '', $depositWithdrawFees))) {

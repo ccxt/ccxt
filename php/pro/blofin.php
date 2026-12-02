@@ -1031,14 +1031,16 @@ class blofin extends \ccxt\async\blofin {
         $subMessageHash = $channel . ':' . $symbol;
         if ($channel === 'trades') {
             $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
-            $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
+            $unsubHash = 'unsubscribe:' . $subMessageHash;
+            $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
         } elseif (str_starts_with($channel, 'candle')) {
             $interval = str_replace('candle', '', $channel);
             $timeframe = $this->find_timeframe($interval);
             if ($timeframe !== null) {
                 $this->clean_cache(array( 'topic' => 'ohlcv', 'symbolsAndTimeframes' => array( array( $symbol, $timeframe ) ) ));
             }
-            $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
+            $unsubHash = 'unsubscribe:' . $subMessageHash;
+            $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
         }
     }
 

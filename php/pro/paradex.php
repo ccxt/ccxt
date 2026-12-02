@@ -1265,7 +1265,8 @@ class paradex extends \ccxt\async\paradex {
             // the all-markets subscription has no market filter to remove these from, their watchers are ended here
             for ($i = 0; $i < count($subMessageHashes); $i++) {
                 $subHash = $this->safe_string($subMessageHashes, $i, '');
-                $this->clean_unsubscription($client, $subHash, 'unsubscribe:' . $subHash);
+                $unsubscribeHash = 'unsubscribe:' . $subHash;
+                $this->clean_unsubscription($client, $subHash, $unsubscribeHash);
             }
             $this->clean_cache(array( 'topic' => 'ticker', 'symbols' => $tickerSymbols ));
             return true;

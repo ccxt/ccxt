@@ -4425,7 +4425,7 @@ class hashkey extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading $fees for a $market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information // spot
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-commission-rate-request-weight // swap
@@ -4439,10 +4439,9 @@ class hashkey extends Exchange {
         }
         $market = $this->market($symbol);
         $methodName = 'fetchTradingFee';
-        $response = null;
         if ($this->safe_bool($market, 'spot', false)) {
-            $response = $this->fetch_trading_fees($params);
-            $fee = $this->safe_dict($response, $symbol);
+            $fees = $this->fetch_trading_fees($params);
+            $fee = $this->safe_dict($fees, $symbol);
             return $fee;
         } elseif ($this->safe_bool($market, 'swap', false)) {
             $swapResponse = $this->privateGetApiV1FuturesCommissionRate($this->extend(array( 'symbol' => $market['id'] ), $params));

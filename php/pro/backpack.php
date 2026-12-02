@@ -191,7 +191,8 @@ class backpack extends \ccxt\async\backpack {
             $subscriptions = $this->safe_dict($client->subscriptions, $subscriptionKey, array());
             if ($unwatch) {
                 $subscriptions = $this->omit($subscriptions, $messageHash);
-                $this->clean_unsubscription($client, $messageHash, 'unsubscribe:' . $messageHash);
+                $unsubHash = 'unsubscribe:' . $messageHash;
+                $this->clean_unsubscription($client, $messageHash, $unsubHash);
                 if ($bidAsk) {
                     unset($this->bidsasks[$symbol]);
                 } else {

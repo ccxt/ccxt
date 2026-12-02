@@ -4841,7 +4841,7 @@ class phemex extends Exchange {
         $tiers = array();
         $minNotional = 0;
         for ($i = 0; $i < count($riskLimits); $i++) {
-            $tier = $this->safe_dict($riskLimits, $i);
+            $tier = $this->safe_dict($riskLimits, $i, array());
             $maxNotional = $this->safe_integer($tier, 'limit');
             $minNotionalResponse = $minNotional; // java req
             $tiers[] = array(
@@ -5887,7 +5887,7 @@ class phemex extends Exchange {
         for ($i = 0; $i < count($ranks); $i++) {
             $result[] = $this->parse_adl_rank($this->extend(array(), $ranks[$i]));
         }
-        return $this->filter_by_array_adl_ranks($result, 'symbol', $symbolsNormalized, false);
+        return $this->filter_by_array_adl_ranks($result, 'symbol', $symbolsNormalized);
     }
 
     public function parse_adl_rank(array $info, ?array $market = null): array {
