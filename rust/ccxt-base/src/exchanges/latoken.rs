@@ -1567,8 +1567,8 @@ impl Latoken {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (rawCurrencies.len() as i64) } {
-            let rawCurrency: Option<crate::value::Dict> = self.safe_dict_o(&rawCurrencies, Value::Int(i));
-            let bindingEntry: crate::value::Dict = self.safe_dict_t(&bindingsById, self.safe_string_k(&rawCurrency, "id", &[]));
+            let rawCurrency: Option<crate::value::Dict> = rawCurrencies.get(i as usize).and_then(Value::as_dict);
+            let bindingEntry: crate::value::Dict = (if let Some(Value::Dict(__m)) = bindingsById.get(self.safe_string_k(&rawCurrency, "id", &[]).as_str().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut bindings: Option<crate::value::List> = self.safe_list_k_o(&bindingEntry, "bindings");
             let mut mergedCurrency: Option<crate::value::Dict> = rawCurrency.clone();
             if (bindings.is_some()) {

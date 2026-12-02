@@ -1262,7 +1262,7 @@ impl crate::exchange_generated::ExchangeBase for Weex {
                 "add_margin" => crate::types::IntoRaw::into_raw(self.add_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "close_all_positions" => crate::types::IntoRaw::into_raw(self.close_all_positions(args.get(0).cloned().unwrap_or_default()).await),
                 "close_position" => crate::types::IntoRaw::into_raw(self.close_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_contract_order" => self.create_contract_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -2651,8 +2651,8 @@ impl Weex {
         }
         let promises: crate::value::List = std::sync::Arc::new(vec![self.public_get_api_v3_exchange_info(&[&params]).await, self.contract_get_capi_v3_market_exchange_info(&[&params]).await]);
         let spotResponsecontractResponseVariable: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
-        let spotResponse: crate::value::Dict = spotResponsecontractResponseVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-        let contractResponse: crate::value::Dict = spotResponsecontractResponseVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
+        let spotResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = spotResponsecontractResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let contractResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = spotResponsecontractResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let spotArray: crate::value::List = self.safe_list_k_t(&spotResponse, "symbols");
         let contractArray: crate::value::List = self.safe_list_k_t(&contractResponse, "symbols");
         let result: crate::value::List = self.array_concat_t(&spotArray, &contractArray);
@@ -2804,7 +2804,7 @@ impl Weex {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (response.len() as i64) } {
-            let rawTicker: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let rawTicker: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             let marketId: Option<String> = self.safe_string_k_opt(&rawTicker, "symbol", &[]);
             let tickerMarket: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Null, marketType.clone().map(Value::from).unwrap_or(Value::Null)]);
@@ -3406,7 +3406,7 @@ impl Weex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_14 = self.extend(requestUntil, &[&paramsUntil]);
@@ -3582,7 +3582,7 @@ impl Weex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("before".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("before".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_15 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4358,7 +4358,7 @@ impl Weex {
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));
             }
-            let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let trigger: bool = self.safe_bool_k_opt(&paramsUntil, "trigger", &[Value::Bool(false)]).unwrap_or(false);
@@ -4591,7 +4591,7 @@ impl Weex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, maxLimit)) } else { None })));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_29 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4662,7 +4662,7 @@ impl Weex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let sandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
@@ -4824,7 +4824,7 @@ impl Weex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::List> = None;
@@ -4938,7 +4938,7 @@ impl Weex {
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));
             }
-            let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsMarketType, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsMarketType, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let __ws_arg_35 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4952,7 +4952,7 @@ impl Weex {
             if (limit.is_some()) {
                 request.insert("pageSize".into(), Value::from(limit));
             }
-            let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsMarketType, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsMarketType, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let __ws_arg_36 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4966,7 +4966,7 @@ impl Weex {
             if (limit.is_some()) {
                 request.insert("limit".into(), Value::from(limit));
             }
-            let (__until0, __until1) = self.handle_until_option(Value::Str("before".into()), Value::Map(request), &paramsMarketType, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("before".into()), std::sync::Arc::new(request), &paramsMarketType, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let __ws_arg_37 = self.extend(requestUntil, &[&paramsUntil]);
@@ -5048,7 +5048,7 @@ impl Weex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         // the exchange rejects startTime and endTime when either is sent alone, they only work as a pair
@@ -5615,7 +5615,7 @@ impl Weex {
         });
         let __ws_arg_46 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::List = self.contract_private_get_capi_v3_account_symbol_config(&[&__ws_arg_46]).await.unwrap_or_default();
-        let entry: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let separatedType: Option<String> = self.safe_string_k_opt(&entry, "separatedType", &[]);
         return Value::Map({
     let mut m = indexmap::IndexMap::new();

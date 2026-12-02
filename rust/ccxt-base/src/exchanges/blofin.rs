@@ -992,7 +992,7 @@ impl crate::exchange::DerivedExchange for Blofin {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let mut tier: Option<crate::value::Dict> = self.safe_dict_o(&info, Value::Int(i));
+            let mut tier: Option<crate::value::Dict> = info.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_dict);
             let marketId: Option<String> = self.safe_string_k_opt(&tier, "symbol", &[]);
             tiers.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -1097,7 +1097,7 @@ impl crate::exchange_generated::ExchangeBase for Blofin {
         Box::pin(async move {
             match method {
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "chain_id_to_network_code" => crate::Value::from(self.chain_id_to_network_code(args.get(0).and_then(crate::Value::as_text).as_deref())),
                 "close_position" => crate::types::IntoRaw::into_raw(self.close_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -3516,7 +3516,7 @@ impl Blofin {
         if (since.is_some()) {
             request.insert("begin".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (limit.is_some()) {
@@ -3609,7 +3609,7 @@ impl Blofin {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // default 100, max 100
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("after".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("after".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_25 = self.extend(requestUntil, &[&paramsUntil]);
@@ -3667,7 +3667,7 @@ impl Blofin {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // default 100, max 100
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("after".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("after".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_26 = self.extend(requestUntil, &[&paramsUntil]);
@@ -3807,7 +3807,7 @@ impl Blofin {
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
             let chains: Value = crate::value::KeyRead::read(&&dataByCurrencyId, &Value::from(key));
-            let firstChain: crate::value::Dict = self.safe_dict_t(&chains, Value::Int(0));
+            let firstChain: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&firstChain, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut networks: indexmap::IndexMap<String, Value> = ({
@@ -3819,7 +3819,7 @@ impl Blofin {
                                 let mut j: i64 = 0;
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < chainsLength } {
-                let mut chain: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+                let mut chain: Option<crate::value::Dict> = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).and_then(Value::as_dict);
                 let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
                 let networkCode: Value = self.chain_id_to_network_code(networkId.as_deref()).map(Value::from).unwrap_or(Value::Null);
                 if (networkCode == Value::Null) {
@@ -4015,7 +4015,7 @@ impl Blofin {
                                         let mut j: i64 = 0;
                     let mut __for_first_6: bool = true;
                     while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < chainsLength } {
-                    let chain: crate::value::Dict = self.safe_dict_t(&chains, Value::Int(j));
+                    let chain: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let networkCode: Option<String> = self.chain_id_to_network_code(self.safe_string_k(&chain, "chain", &[]).as_str());
                     if (networkCode.is_none()) {
                         continue;
@@ -4332,7 +4332,7 @@ impl Blofin {
             currency = Some(self.currency(code.as_str()));
             request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_32 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4674,7 +4674,7 @@ impl Blofin {
         if (since.is_some()) {
             request.insert("begin".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_35 = self.extend(requestUntil, &[&paramsUntil]);

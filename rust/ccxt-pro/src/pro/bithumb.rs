@@ -337,7 +337,7 @@ impl Bithumb {
         }  else {
             message = self.extend(&message, &[&paramsOmitted]);
         }
-        let newTicker: crate::value::Dict = self.watch_multiple(url.as_str(), &messageHashes, message, &messageHashes, Value::Null).await.into_dict();
+        let newTicker: crate::value::Dict = self.watch_multiple_dict(url.as_str(), &messageHashes, message, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -667,7 +667,7 @@ impl Bithumb {
         let content: Option<crate::value::Dict> = self.safe_dict_k_o(&__pro_message, "content");
         if (content.is_some()) {
             let list: crate::value::List = self.safe_list_k_t(&content, "list");
-            let first: crate::value::Dict = self.safe_dict_t(&list, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = list.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let legacyMarketId: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
             if (legacyMarketId.is_none()) {
                 return;
@@ -876,7 +876,7 @@ impl Bithumb {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (rawTrades.len() as i64) } {
-            let rawTrade: crate::value::Dict = self.safe_dict_t(&rawTrades, Value::Int(i));
+            let rawTrade: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawTrades.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketId: Option<String> = self.safe_string2_opt(&rawTrade, Value::Str("symbol".into()), Value::Str("code".into()), &[]);
             if (marketId.is_none()) {
                 continue;

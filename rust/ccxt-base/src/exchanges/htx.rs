@@ -1701,7 +1701,7 @@ impl crate::exchange::DerivedExchange for Htx {
 }));
                 result.insert("networks".into(), Value::Map(networks.clone()));
             }
-            Value::Dict(self.assign_default_deposit_withdraw_fees(Value::Map(result.clone()), &[crate::Value::from(currency)]));
+            Value::Dict(self.assign_default_deposit_withdraw_fees(std::sync::Arc::new(result.clone()), &[crate::Value::from(currency)]));
         }
         }
         return Some(std::sync::Arc::new(result));
@@ -1944,7 +1944,7 @@ impl crate::exchange_generated::ExchangeBase for Htx {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "close_position" => crate::types::IntoRaw::into_raw(self.close_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cost_to_precision" => crate::Value::from(self.cost_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "create_contract_order_request" => crate::Value::Dict(self.create_contract_order_request(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).and_then(crate::Value::as_f64), &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
@@ -6629,7 +6629,7 @@ impl Htx {
             if (since.is_some()) {
                 std::sync::Arc::make_mut(&mut request).insert("start-time".into(), Value::from(since)); // a date within 120 days from today
             }
-            { let (__until0, __until1) = self.handle_until_option(Value::Str("end-time".into()), Value::Dict(request), &paramsMarketType, &[]); request = __until0; paramsUntil = Value::Dict(__until1); }
+            { let (__until0, __until1) = self.handle_until_option(Value::Str("end-time".into()), request, &paramsMarketType, &[]); request = __until0; paramsUntil = Value::Dict(__until1); }
             let __ws_arg_19 = self.extend(&request, &[&paramsUntil]);
             response = self.spot_private_get_v1_order_matchresults(&[&__ws_arg_19]).await;
         }  else {
@@ -6639,7 +6639,7 @@ impl Htx {
             if (since.is_some()) {
                 std::sync::Arc::make_mut(&mut request).insert("start_time".into(), Value::from(since));
             }
-            { let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Dict(request), &paramsMarketType, &[]); request = __until0; paramsUntil = Value::Dict(__until1); }
+            { let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), request, &paramsMarketType, &[]); request = __until0; paramsUntil = Value::Dict(__until1); }
             if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
                 std::sync::Arc::make_mut(&mut request).insert("contract_code".into(), self.safe_string_k(&market, "id", &[]));
                 if (limit.is_some()) {
@@ -7140,7 +7140,7 @@ impl Htx {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (accounts.len() as i64) } {
-            let account: crate::value::Dict = self.safe_dict_t(&accounts, Value::Int(i));
+            let account: crate::value::Dict = (if let Some(Value::Dict(__m)) = accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let info: crate::value::Dict = self.safe_dict_k_t(&account, "info");
             let subtype: Option<String> = self.safe_string_k_opt(&info, "subtype", &[]);
             let typeFromAccount: Option<String> = self.safe_string_k_opt(&account, "type", &[]);
@@ -7153,7 +7153,7 @@ impl Htx {
             }
         }
         }
-        let defaultAccount: crate::value::Dict = self.safe_dict_t(&accounts, Value::Int(0));
+        let defaultAccount: crate::value::Dict = (if let Some(Value::Dict(__m)) = accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         return self.safe_string_k(&defaultAccount, "id", &[]);
 
     Value::Null
@@ -7263,7 +7263,7 @@ impl Htx {
         if (keysLength == 0) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " networkCodeToId() - markets need to be loaded at first")));
         }
-        let uniqueNetworkIds: crate::value::Dict = self.safe_dict_t(self.options.get("networkChainIdsByNames").cloned().unwrap_or(Value::Null), &Value::from(currencyCode));
+        let uniqueNetworkIds: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.options.get("networkChainIdsByNames") { if let Some(Value::Dict(__m)) = __p1.get(currencyCode.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
         let uniqueNetworkId: Option<String> = self.safe_string_opt(&uniqueNetworkIds, &Value::from(networkCode), &[]);
         if (uniqueNetworkId.is_some()) {
             return uniqueNetworkId.map(Value::from).unwrap_or(Value::Null);
@@ -7555,7 +7555,7 @@ impl Htx {
                         let mut __for_first_11: bool = true;
                         while { if !__for_first_11 { j += 1; } __for_first_11 = false; j < (subCodes.len() as i64) } {
                         let subCode: Option<&str> = subCodes.get(j as usize).and_then(Value::as_str);
-                        result = Value::Dict(self.merge_balance_account(result, Value::from(subCode.as_deref()), subResult.get(subCode.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null)));
+                        result = Value::Dict(self.merge_balance_account((if let Value::Dict(__d) = result { __d } else { Default::default() }), Value::from(subCode.as_deref()), subResult.get(subCode.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null)));
                     }
                     }
                 }
@@ -7890,7 +7890,7 @@ impl Htx {
             request.insert("start-time".into(), Value::from(since)); // a window of 48 hours within 180 days
             request.insert("end-time".into(), Value::from((if let Some(__m0) = since { Some((__m0 + ((((((48 * 60)) * 60)) * 1000)))) } else { None })));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end-time".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end-time".into()), std::sync::Arc::new(request), params, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (limit.is_some()) {
@@ -7984,7 +7984,7 @@ impl Htx {
         if (since.is_some()) {
             std::sync::Arc::make_mut(&mut request).insert("start_time".into(), Value::from(since));
         }
-        { let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Dict(request), &paramsOmitted, &[]); request = __until0; paramsUntil = __until1; }
+        { let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), request, &paramsOmitted, &[]); request = __until0; paramsUntil = __until1; }
         if ((market).linear == Some(true)) {
             if (limit.is_some()) {
                 std::sync::Arc::make_mut(&mut request).insert("limit".into(), Value::from(limit));
@@ -8344,7 +8344,7 @@ impl Htx {
                                         let mut i: i64 = 0;
                     let mut __for_first_15: bool = true;
                     while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (self.accounts.len() as i64) } {
-                    let account: crate::value::Dict = self.accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+                    let account: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     if (self.safe_string_k(&account, "type", &[]).as_str() == Some("spot")) {
                         accountId = self.safe_string_k_opt(&account, "id", &[]);
                         if (accountId.is_some()) {
@@ -8850,7 +8850,7 @@ impl Htx {
         });
         let mut orderType: Option<String> = (if let Some(__s) = typeStr.as_deref() { Some(__s.replace("buy-", "")) } else { None });
         orderType = (if let Some(__s) = orderType.as_deref() { Some(__s.replace("sell-", "")) } else { None });
-        let options: crate::value::Dict = self.safe_dict_t(&self.options, Value::from((market).market_type));
+        let options: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.options.get((market).market_type.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let triggerPrice: Option<String> = self.safe_string_n_opt(Value::from(&paramsMarginMode), Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), Value::Str("stop-price".into())]), &[]);
         if (triggerPrice.is_none()) {
             let stopOrderTypes: crate::value::Dict = self.safe_dict_k_t(&options, "stopOrderTypes");
@@ -10385,7 +10385,7 @@ impl Htx {
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (allAddresses.len() as i64) } {
-            let address: crate::value::Dict = allAddresses.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let address: crate::value::Dict = (if let Some(Value::Dict(__m)) = allAddresses.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let noteMatch: bool = (note.is_none()) || (self.safe_string_k(&address, "note", &[]).as_str() == note);
             let networkMatch: bool = (networkCode.is_none()) || (self.safe_string_k(&address, "network", &[]).as_str() == networkCode);
             if noteMatch && networkMatch {
@@ -10633,7 +10633,7 @@ impl Htx {
             if (fee.is_none()) {
                 let mut currencies: crate::types::Currencies = (match self.fetch_currencies(Value::Null).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
                 self.currencies = self.deep_extend_t(Value::from(&self.currencies), &[crate::types::IntoRaw::into_raw(currencies.clone())]);
-                let targetNetwork: crate::value::Dict = self.safe_dict_t(crate::value::KeyRead::key_read(&&currency, "networks"), &networkCode);
+                let targetNetwork: crate::value::Dict = (if let Value::Dict(__p0) = &(currency).raw { if let Some(Value::Dict(__p1)) = __p0.get("networks") { if let Some(Value::Dict(__m)) = __p1.get(networkCode.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
                 fee = self.safe_number_k(&targetNetwork, "fee", &[]).as_f64();
                 if (fee.is_none()) {
                     panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " withdraw() function can not find withdraw fee for chosen network. You need to re-load markets with \"exchange.load_markets(true)\", or provide the \"fee\" parameter")));
@@ -11039,7 +11039,7 @@ impl Htx {
             let __ws_arg_125 = self.extend(Value::Map(request), &[&paramsPaginate]);
             response = self.contract_public_get_swap_api_v1_swap_historical_funding_rate(&[&__ws_arg_125]).await;
         }  else if ((market).linear == Some(true)) {
-            let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), &paramsPaginate, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let __ws_arg_126 = self.extend(requestUntil, &[&paramsUntil]);
@@ -11366,7 +11366,7 @@ impl Htx {
         let data: crate::value::Dict = self.safe_dict_k_t(response, "data");
         let errorsList: Option<crate::value::List> = self.safe_list_k_o(&data, "errors");
         if (errorsList.is_some()) {
-            let first: crate::value::Dict = self.safe_dict_t(&errorsList, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = errorsList.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let errcode: Option<String> = self.safe_string_k_opt(&first, "err_code", &[]);
             let errmessage: Option<String> = self.safe_string_k_opt(&first, "err_msg", &[]);
             let feedBack: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));
@@ -11415,7 +11415,7 @@ impl Htx {
                 m.insert("type".to_string(), Value::Str("30,31".into()));
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(initialRequest), &paramsMarketType, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(initialRequest), &paramsMarketType, &[]);
         let mut request: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (since.is_some()) {
@@ -11804,7 +11804,7 @@ impl Htx {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // max 500
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_144 = self.extend(requestUntil, &[&paramsUntil]);
@@ -12533,7 +12533,7 @@ impl Htx {
         if (since.is_some()) {
             request.insert("start_time".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::Dict> = None;
@@ -12755,7 +12755,7 @@ impl Htx {
                         let mut i: i64 = 0;
             let mut __for_first_29: bool = true;
             while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (settlements.len() as i64) } {
-            let settlement: crate::value::Dict = self.safe_dict_t(settlements, Value::Int(i));
+            let settlement: crate::value::Dict = (if let Some(Value::Dict(__m)) = settlements.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let list: Option<crate::value::List> = self.safe_list_k_o(&settlement, "list");
             if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
                 result.push(Value::Dict(self.parse_settlement(&settlement, market)));
@@ -12771,7 +12771,7 @@ impl Htx {
                                         let mut j: i64 = 0;
                     let mut __for_first_28: bool = true;
                     while { if !__for_first_28 { j += 1; } __for_first_28 = false; j < (list.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                    let item: crate::value::Dict = self.safe_dict_t(&list, Value::Int(j));
+                    let item: crate::value::Dict = (if let Some(Value::Dict(__m)) = list.as_deref().map(Vec::as_slice).unwrap_or_default().get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let parsedSettlement: crate::value::Dict = self.parse_settlement(&item, market);
                     result.push(self.extend(parsedSettlement, &[&timestampDetails]));
                 }
@@ -12873,7 +12873,7 @@ impl Htx {
         if (since.is_some()) {
             request.insert("start_time".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), &paramsOmitted, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), &paramsOmitted, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::Dict> = None;

@@ -1019,7 +1019,7 @@ impl crate::exchange::DerivedExchange for Bingx {
                                 let mut i: i64 = 0;
                 let mut __for_first_2: bool = true;
                 while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (contractBalances.len() as i64) } {
-                let balance: crate::value::Dict = self.safe_dict_t(&contractBalances, Value::Int(i));
+                let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = contractBalances.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let currencyId: Option<String> = self.safe_string_k_opt(&balance, "asset", &[]);
                 if (currencyId.is_none()) {
                     break;
@@ -1323,7 +1323,7 @@ impl crate::exchange::DerivedExchange for Bingx {
                         let mut j: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (networkList.len() as i64) } {
-            let rawNetwork: crate::value::Dict = self.safe_dict_t(&networkList, Value::Int(j));
+            let rawNetwork: crate::value::Dict = (if let Some(Value::Dict(__m)) = networkList.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let network: Option<String> = self.safe_string_k_opt(&rawNetwork, "network", &[]);
             let networkCode: Option<String> = self.network_id_to_code(network.as_deref(), code.as_deref());
             let limits: indexmap::IndexMap<String, Value> = ({
@@ -1730,7 +1730,7 @@ impl crate::exchange::DerivedExchange for Bingx {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let mut tier: Option<crate::value::Dict> = self.safe_dict_o(&info, Value::Int(i));
+            let mut tier: Option<crate::value::Dict> = info.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_dict);
             let tierString: Option<String> = self.safe_string_k_opt(&tier, "tier", &[]);
             let tierParts: crate::value::List = crate::value::List::new(if let Some(__s) = tierString.as_deref() { __s.split(" ").map(Value::from).collect() } else { Vec::new() });
             let marketId: Option<String> = self.safe_string_k_opt(&tier, "symbol", &[]);
@@ -1936,7 +1936,7 @@ impl crate::exchange_generated::ExchangeBase for Bingx {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "close_all_positions" => crate::types::IntoRaw::into_raw(self.close_all_positions(args.get(0).cloned().unwrap_or_default()).await),
                 "close_position" => crate::types::IntoRaw::into_raw(self.close_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_market_buy_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_buy_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -4765,7 +4765,7 @@ impl Bingx {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_11 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4950,7 +4950,7 @@ impl Bingx {
         });
         if ((market).inverse == Some(true)) {
             let data: crate::value::List = self.safe_list_k_t(&response, "data");
-            result = self.safe_dict_t(&data, Value::Int(0));
+            result = (if let Some(Value::Dict(__m)) = data.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         }  else {
             result = self.safe_dict_k_t(&response, "data");
         }
@@ -5031,7 +5031,7 @@ impl Bingx {
         //
         let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
         if (data.is_some()) {
-            let first: crate::value::Dict = self.safe_dict_t(&data, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&first), Some(&market)).map_or(Value::Null, Value::Dict);
         }
         let dataDict: crate::value::Dict = self.safe_dict_k_t(&response, "data");
@@ -5436,7 +5436,7 @@ impl Bingx {
         if (since.is_some()) {
             request.insert("startTs".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTs".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTs".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::Dict> = None;
@@ -6844,7 +6844,7 @@ impl Bingx {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsSubType, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsSubType, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_43 = self.extend(requestUntil, &[&paramsUntil]);
@@ -7436,7 +7436,7 @@ impl Bingx {
         if (limit.is_some()) {
             request.insert("pageSize".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, maxLimit)) } else { None })));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsOmitted, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsOmitted, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_54 = self.extend(requestUntil, &[&paramsUntil]);
@@ -7613,7 +7613,7 @@ impl Bingx {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_56 = self.extend(requestUntil, &[&paramsUntil]);
@@ -7666,7 +7666,7 @@ impl Bingx {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None }))); // api maximum 1000
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_57 = self.extend(requestUntil, &[&paramsUntil]);
@@ -8279,7 +8279,7 @@ impl Bingx {
             }
         }
         }
-        return copied.into_dict();
+        return if let Value::Dict(__d) = copied { __d } else { Default::default() }
 }
 
 /*
@@ -8316,7 +8316,7 @@ impl Bingx {
                 m.insert("autoCloseType".to_string(), Value::Str("LIQUIDATION".into()));
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut market: Option<crate::types::Market> = None;

@@ -299,7 +299,7 @@ impl crate::exchange::DerivedExchange for Upbit {
         let numTrades: i64 = trades.len() as i64;
         if numTrades > 0 {
             // the timestamp in fetchOrder trades is missing
-            let lastTrade: crate::value::Dict = self.safe_dict_t(&trades, Value::Int((numTrades - 1)));
+            let lastTrade: crate::value::Dict = (if let Some(Value::Dict(__m)) = trades.get((numTrades - 1) as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             lastTradeTimestamp = self.safe_integer_k(&lastTrade, "timestamp", &[]).as_i64();
             let mut getFeesFromTrades: bool = false;
             if (feeCost.is_none()) {
@@ -311,7 +311,7 @@ impl crate::exchange::DerivedExchange for Upbit {
                                 let mut i: i64 = 0;
                 let mut __for_first_7: bool = true;
                 while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < numTrades } {
-                let trade: crate::value::Dict = self.safe_dict_t(&trades, Value::Int(i));
+                let trade: crate::value::Dict = (if let Some(Value::Dict(__m)) = trades.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 cost = crate::precise::Precise::stringAdd(&cost, &self.safe_string_k(&trade, "cost", &[])).as_str().map(str::to_owned);
                 if getFeesFromTrades {
                     let tradeFee: crate::value::Dict = self.safe_dict_k_t(&trade, "fee");
@@ -1573,7 +1573,7 @@ impl Upbit {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -2780,7 +2780,7 @@ impl Upbit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_18 = self.extend(requestUntil, &[&paramsUntil]);
@@ -2835,7 +2835,7 @@ impl Upbit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_19 = self.extend(requestUntil, &[&paramsUntil]);

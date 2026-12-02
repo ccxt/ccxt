@@ -348,7 +348,7 @@ impl Bitrue {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (balances.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&balances, Value::Int(i));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = balances.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "a", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -670,7 +670,7 @@ impl Bitrue {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (symbols.len() as i64) } {
             let symbolId: Option<String> = symbols.get(i as usize).copied().map(str::to_owned);
-            let candidate: crate::value::Dict = self.safe_value(&markets, Value::from(symbolId.as_deref()), &[]).into_dict();
+            let candidate: crate::value::Dict = (if let Some(Value::Dict(__m)) = symbolId.as_deref().and_then(|__k| markets.as_map().and_then(|__d| __d.get(__k))) { std::sync::Arc::clone(__m) } else { Default::default() });
             if !matches!(self.safe_bool_k(&candidate, "swap", &[Value::Bool(false)]), Value::Bool(true)) {
                 continue;
             }

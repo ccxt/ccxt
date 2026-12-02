@@ -1057,7 +1057,7 @@ impl crate::exchange_generated::ExchangeBase for Kraken {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_deposit_address" => crate::types::IntoRaw::into_raw(self.create_deposit_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "create_market_buy_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_buy_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_market_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(3).cloned().unwrap_or_default()).await),
@@ -1074,7 +1074,7 @@ impl crate::exchange_generated::ExchangeBase for Kraken {
                 "fetch_deposit_methods" => crate::Value::Arr(self.fetch_deposit_methods(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_deposits" => crate::types::IntoRaw::into_raw(self.fetch_deposits(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_ledger" => crate::types::IntoRaw::into_raw(self.fetch_ledger(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_ledger_entries_by_ids" => Value::Arr(self.fetch_ledger_entries_by_ids(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "fetch_ledger_entries_by_ids" => Value::Arr(self.fetch_ledger_entries_by_ids(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_ledger_entry" => crate::types::IntoRaw::into_raw(self.fetch_ledger_entry(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_markets" => crate::types::IntoRaw::into_raw(self.fetch_markets(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_my_trades" => crate::types::IntoRaw::into_raw(self.fetch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -1083,7 +1083,7 @@ impl crate::exchange_generated::ExchangeBase for Kraken {
                 "fetch_order" => crate::types::IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_trades" => crate::types::IntoRaw::into_raw(self.fetch_order_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
-                "fetch_orders_by_ids" => crate::Value::Arr(self.fetch_orders_by_ids(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "fetch_orders_by_ids" => crate::Value::Arr(self.fetch_orders_by_ids(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_status" => crate::types::IntoRaw::into_raw(self.fetch_status(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_ticker" => crate::types::IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -2099,7 +2099,7 @@ impl Kraken {
             if id.as_deref().unwrap_or_default().contains(":BTNL") {
                 isSynthetic = true;
             }
-            let market: crate::value::Dict = markets.get(id.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null).into_dict();
+            let market: crate::value::Dict = (if let Some(Value::Dict(__m)) = markets.get(id.as_deref().unwrap_or("")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let baseIdRaw: Option<String> = self.safe_string_k_opt(&market, "base", &[]);
             let quoteIdRaw: Option<String> = self.safe_string_k_opt(&market, "quote", &[]);
             let baseId: Option<String> = self.safe_currency_code(baseIdRaw.as_deref(), None);
@@ -2130,7 +2130,7 @@ impl Kraken {
             let spot: bool = true;
             // fix https://github.com/freqtrade/freqtrade/issues/11765#issuecomment-2894224103
             if spot && (matches!(&base, Value::Str(__k) if cachedCurrencies.contains_key(__k.as_ref()))) {
-                let currency: crate::value::Dict = self.safe_dict_t(&cachedCurrencies, &base);
+                let currency: crate::value::Dict = (if let Some(Value::Dict(__m)) = cachedCurrencies.get(base.to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let currencyPrecision: Option<f64> = self.safe_number_k(&currency, "precision", &[]).as_f64();
                 // if currency precision is greater (e.g. 0.01) than market precision (e.g. 0.001)
                 if (currencyPrecision.is_none()) {
@@ -2848,7 +2848,7 @@ impl Kraken {
         let code = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         let items: crate::value::List = self.fetch_ledger_entries_by_ids(vec![id.to_string()], code.as_str(), &[&Value::Dict(params)]).await;
-        let mut entry: Option<crate::value::Dict> = self.safe_dict_o(&items, Value::Int(0));
+        let mut entry: Option<crate::value::Dict> = items.get(0).and_then(Value::as_dict);
         return entry.map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -3428,7 +3428,7 @@ impl Kraken {
             if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("oflags".into(), flags.map(Value::from).unwrap_or(Value::Null)); }
         }
         let paramsOmitted3: crate::value::Dict = self.omit_t(&paramsPostOnly, &["timeInForce", "reduceOnly", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent", "offset"], &[]);
-        return (request.into_dict(), paramsOmitted3);
+        return (if let Value::Dict(__d) = request { __d } else { Default::default() }, paramsOmitted3);
 }
 
 /*
@@ -3780,7 +3780,7 @@ impl Kraken {
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (orderIds.len() as i64) } {
             let id: Option<&str> = orderIds.get(i as usize).and_then(Value::as_str);
-            let item: crate::value::Dict = result.get(id.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null).into_dict();
+            let item: crate::value::Dict = (if let Some(Value::Dict(__m)) = result.get(id.as_deref().unwrap_or("")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let __ws_arg_15 = self.extend(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), Value::from(id.as_deref()));
@@ -4161,7 +4161,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_14: bool = true;
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (orderIds.len() as i64) } {
             let id: Option<&str> = orderIds.get(i as usize).and_then(Value::as_str);
-            let item: crate::value::Dict = open.get(id.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null).into_dict();
+            let item: crate::value::Dict = (if let Some(Value::Dict(__m)) = open.get(id.as_deref().unwrap_or("")) { std::sync::Arc::clone(__m) } else { Default::default() });
             orders.push(self.extend(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), Value::from(id.as_deref()));
@@ -4218,7 +4218,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             std::sync::Arc::make_mut(&mut request).insert("cl_ord_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
             paramsOmitted = self.omit_t(paramsOmitted, Value::Str("clientOrderId".into()), &[]);
         }
-        { let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Dict(request), &paramsOmitted, &[]); request = __until0; paramsOmitted = __until1; }
+        { let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), request, &paramsOmitted, &[]); request = __until0; paramsOmitted = __until1; }
         let __ws_arg_21 = self.extend(request, &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_post_closed_orders(&[&__ws_arg_21]).await.unwrap_or_default();
         //
@@ -4276,7 +4276,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_15: bool = true;
             while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (orderIds.len() as i64) } {
             let id: Option<&str> = orderIds.get(i as usize).and_then(Value::as_str);
-            let item: crate::value::Dict = closed.get(id.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null).into_dict();
+            let item: crate::value::Dict = (if let Some(Value::Dict(__m)) = closed.get(id.as_deref().unwrap_or("")) { std::sync::Arc::clone(__m) } else { Default::default() });
             orders.push(self.extend(Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("id".to_string(), Value::from(id.as_deref()));
@@ -4691,7 +4691,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             // if depositMethod was not specified, fallback to the first available deposit method
             if (depositMethod.is_none()) {
-                let firstDepositMethod: crate::value::Dict = self.safe_dict_t(&depositMethods, Value::Int(0));
+                let firstDepositMethod: crate::value::Dict = (if let Some(Value::Dict(__m)) = depositMethods.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 depositMethod = self.safe_string_k_opt(&firstDepositMethod, "method", &[]);
             }
         }

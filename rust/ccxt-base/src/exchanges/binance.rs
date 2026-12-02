@@ -3224,7 +3224,7 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "calculate_rate_limiter_cost" => self.calculate_rate_limiter_cost(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_convert_trade" => crate::types::IntoRaw::into_raw(self.create_convert_trade(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64), args.get(4).cloned().unwrap_or_default()).await),
                 "create_expired_option_market" => self.create_expired_option_market(args.get(0).cloned().unwrap_or(crate::Value::Null)),
@@ -9817,7 +9817,7 @@ impl Binance {
         if (limit.is_some()) {
             request.insert("size".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_3 = self.extend(requestUntil, &[&paramsUntil]);
@@ -9984,7 +9984,7 @@ impl Binance {
             if (false) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " parseCurrenciesCustom() could not resolve parsed")));
             }
-            let marginEntry: crate::value::Dict = self.safe_dict_t(&marginablesById, crate::value::KeyRead::key_read(&&parsed, "id"));
+            let marginEntry: crate::value::Dict = (if let Value::Dict(__d) = &marginablesById { if let Some(Value::Dict(__m)) = __d.get(crate::value::KeyRead::key_read(&&parsed, "id").to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             if (false) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " parseCurrenciesCustom() could not resolve parsed")));
             }
@@ -10420,16 +10420,16 @@ impl Binance {
                                 let mut i: i64 = 0;
                 let mut __for_first_9: bool = true;
                 while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (assets.len() as i64) } {
-                let asset: crate::value::Dict = self.safe_dict_t(&assets, Value::Int(i));
+                let asset: crate::value::Dict = (if let Some(Value::Dict(__m)) = assets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let base: crate::value::Dict = self.safe_dict_k_t(&asset, "baseAsset");
                 let quote: crate::value::Dict = self.safe_dict_k_t(&asset, "quoteAsset");
                 let baseCode: Option<String> = self.safe_currency_code(self.safe_string_k(&base, "asset", &[]).as_str(), None);
                 let quoteCode: Option<String> = self.safe_currency_code(self.safe_string_k(&quote, "asset", &[]).as_str(), None);
                 if (baseCode.is_some()) {
-                    result = self.merge_balance_account(Value::Dict(result), baseCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&base)));
+                    result = self.merge_balance_account(result, baseCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&base)));
                 }
                 if (quoteCode.is_some()) {
-                    result = self.merge_balance_account(Value::Dict(result), quoteCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&quote)));
+                    result = self.merge_balance_account(result, quoteCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&quote)));
                 }
             }
             }
@@ -10480,7 +10480,7 @@ impl Binance {
                                 let mut i: i64 = 0;
                 let mut __for_first_11: bool = true;
                 while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (response.len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let mut accountPapi: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
                 let currencyId: Option<String> = self.safe_string_k_opt(&entry, "asset", &[]);
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -10514,7 +10514,7 @@ impl Binance {
                                 let mut i: i64 = 0;
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (response.len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let mut accountFunding: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
                 let currencyId: Option<String> = self.safe_string_k_opt(&entry, "asset", &[]);
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -10534,7 +10534,7 @@ impl Binance {
                                 let mut i: i64 = 0;
                 let mut __for_first_13: bool = true;
                 while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (balances.len() as i64) } {
-                let balance: crate::value::Dict = self.safe_dict_t(&balances, Value::Int(i));
+                let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = balances.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 // skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
                 let updateTime: Option<i64> = self.safe_integer_k(&balance, "updateTime", &[]).as_i64();
                 if (updateTime == Some(0)) {
@@ -11804,7 +11804,7 @@ impl Binance {
             request.insert("cancelOrderId".into(), Value::from(id)); // user can provide either cancelOrderId, cancelOrigClientOrderId or cancelOrigClientOrderId
         }
         // remove timeInForce from params because PO is only used by this.isPostOnly and it's not a valid value for Binance
-        let mut paramsTimeInForce: crate::value::Dict = params.clone().into_dict();
+        let mut paramsTimeInForce: crate::value::Dict = (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() });
         if (self.safe_string_k(&params, "timeInForce", &[]).as_str() == Some("PO")) {
             paramsTimeInForce = self.omit_t(params, &["timeInForce"], &[]);
         }
@@ -14242,7 +14242,7 @@ impl Binance {
             m
         });
         let mut origClientOrderIdList: Option<crate::value::List> = self.safe_list2_o(&params, Value::Str("origClientOrderIdList".into()), Value::Str("clientOrderIds".into()));
-        let paramsOmitted: crate::value::Dict = (if (origClientOrderIdList.is_some()) { self.omit(&params, &["clientOrderIds"], &[]) } else { params }).into_dict();
+        let paramsOmitted: crate::value::Dict = (if (origClientOrderIdList.is_some()) { self.omit_t(&params, &["clientOrderIds"], &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (origClientOrderIdList.is_some()) {
             request.insert("origClientOrderIdList".into(), origClientOrderIdList.map_or(Value::Null, Value::Arr));
         }  else {
@@ -15844,7 +15844,7 @@ impl Binance {
                 m
             });
             let feeTier: Option<i64> = self.safe_integer_k(&response, "feeTier", &[]).as_i64();
-            let feeTiers: crate::value::Dict = self.safe_value(self.safe_value(self.safe_value_k(&self.fees, "linear", &[]), Value::Str("trading".into()), &[]), Value::Str("tiers".into()), &[]).into_dict();
+            let feeTiers: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.fees.get("linear") { if let Some(Value::Dict(__p2)) = __p1.get("trading") { if let Some(Value::Dict(__m)) = __p2.get("tiers") { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
             let maker: Option<f64> = self.safe_number(self.safe_value(self.safe_value_k(&feeTiers, "maker", &[]), Value::from(feeTier), &[]), Value::Int(1), &[]).as_f64();
             let taker: Option<f64> = self.safe_number(self.safe_value(self.safe_value_k(&feeTiers, "taker", &[]), Value::from(feeTier), &[]), Value::Int(1), &[]).as_f64();
             {
@@ -15852,7 +15852,7 @@ impl Binance {
                 let mut __for_first_29: bool = true;
                 while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (symbols.len() as i64) } {
                 let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                let market: crate::value::Dict = (if let (Some(__m), Some(__k)) = (markets.as_map(), symbol.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }).into_dict();
+                let market: crate::value::Dict = (if let (Some(__m), Some(__k)) = (markets.as_map(), symbol.as_deref()) { if let Some(Value::Dict(__d)) = __m.get(__k) { std::sync::Arc::clone(__d) } else { Default::default() } } else { Default::default() });
                 if matches!(self.safe_bool_k(&market, "linear", &[Value::Bool(false)]), Value::Bool(true)) {
                     linearFees.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -15890,7 +15890,7 @@ impl Binance {
                 m
             });
             let feeTier: Option<i64> = self.safe_integer_k(&response, "feeTier", &[]).as_i64();
-            let feeTiers: crate::value::Dict = self.safe_value(self.safe_value(self.safe_value_k(&self.fees, "inverse", &[]), Value::Str("trading".into()), &[]), Value::Str("tiers".into()), &[]).into_dict();
+            let feeTiers: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.fees.get("inverse") { if let Some(Value::Dict(__p2)) = __p1.get("trading") { if let Some(Value::Dict(__m)) = __p2.get("tiers") { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
             let maker: Option<f64> = self.safe_number(self.safe_value(self.safe_value_k(&feeTiers, "maker", &[]), Value::from(feeTier), &[]), Value::Int(1), &[]).as_f64();
             let taker: Option<f64> = self.safe_number(self.safe_value(self.safe_value_k(&feeTiers, "taker", &[]), Value::from(feeTier), &[]), Value::Int(1), &[]).as_f64();
             {
@@ -15898,7 +15898,7 @@ impl Binance {
                 let mut __for_first_30: bool = true;
                 while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (symbols.len() as i64) } {
                 let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                let market: crate::value::Dict = (if let (Some(__m), Some(__k)) = (markets.as_map(), symbol.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }).into_dict();
+                let market: crate::value::Dict = (if let (Some(__m), Some(__k)) = (markets.as_map(), symbol.as_deref()) { if let Some(Value::Dict(__d)) = __m.get(__k) { std::sync::Arc::clone(__d) } else { Default::default() } } else { Default::default() });
                 if matches!(self.safe_bool_k(&market, "inverse", &[Value::Bool(false)]), Value::Bool(true)) {
                     inverseFees.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -17375,7 +17375,7 @@ impl Binance {
         let isPortfolioMarginparamsPapiVariable = self.handle_option_bool_and_params2(&paramsSubType, Value::Str("fetchFundingHistory".into()), Value::Str("papi".into()), Value::Str("portfolioMargin".into()), &[Value::Bool(false)]);
         let isPortfolioMargin: bool = isPortfolioMarginparamsPapiVariable.0 == Some(true);
         let paramsPapi: crate::value::Dict = isPortfolioMarginparamsPapiVariable.1;
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPapi, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPapi, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (since.is_some()) {
@@ -18144,7 +18144,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_41: bool = true;
             while { if !__for_first_41 { i += 1; } __for_first_41 = false; i < (networkCodes.len() as i64) } {
             let currentNetworkCode: Option<String> = networkCodes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-            let info: crate::value::Dict = self.safe_dict_t(networks.get(currentNetworkCode.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null), Value::Str("info".into()));
+            let info: crate::value::Dict = (if let Some(Value::Dict(__p1)) = networks.get(currentNetworkCode.as_deref().unwrap_or("null")) { if let Some(Value::Dict(__m)) = __p1.get("info") { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let siteUrl: Option<String> = self.safe_string_k_opt(&info, "contractAddressUrl", &[]);
             // check if url matches the field's value
             let baseDomain: Option<String> = self.get_base_domain_from_url(siteUrl.as_deref());
@@ -18192,7 +18192,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             marketType = Some("portfolioMargin".to_string());
         }
         if (marketType.is_some()) {
-            let exceptionsForMarketType: crate::value::Dict = self.safe_dict_t(self.exceptions.clone(), marketType.map(Value::from).unwrap_or(Value::Null));
+            let exceptionsForMarketType: crate::value::Dict = (if let Value::Dict(__d) = &self.exceptions { if let Some(Value::Dict(__m)) = __d.get(marketType.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             return self.safe_dict(&exceptionsForMarketType, Value::from(exactOrBroad), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -18306,7 +18306,7 @@ if _try_result.is_err() {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
             let arrayLength: i64 = responseParsed.len() as i64;
             if (arrayLength == 1) {
-                let element: crate::value::Dict = self.safe_dict_t(&responseParsed, Value::Int(0));
+                let element: crate::value::Dict = (if let Some(Value::Dict(__m)) = responseParsed.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let errorCode: Option<String> = self.safe_string_k_opt(&element, "code", &[]);
                 if (errorCode.is_some()) {
                     self.throw_exactly_matched_exception(self.get_exceptions_by_url(url, "exact"), Value::from(errorCode.as_deref()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body)).into()));
@@ -18832,7 +18832,7 @@ if _try_result.is_err() {
         if (limit.is_some()) {
             request.insert("size".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPapi, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPapi, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::Dict> = None;
@@ -19348,7 +19348,7 @@ if _try_result.is_err() {
                 request.insert("limit".into(), Value::from(limit));
             }
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsPapi, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsPapi, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Value = Value::Null;
@@ -20378,7 +20378,7 @@ if _try_result.is_err() {
                 m.insert("period".to_string(), period.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (since.is_some()) {

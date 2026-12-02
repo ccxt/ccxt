@@ -798,7 +798,7 @@ impl crate::exchange::DerivedExchange for Grvt {
         let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), currency);
         let metaData: Option<String> = self.omit_zero(self.safe_string_k(transaction, "transfer_metadata", &[]));
         if (metaData.is_some()) {
-            let parsedMeta: crate::value::Dict = self.parse_json_value(metaData.map(Value::from).unwrap_or(Value::Null)).into_dict();
+            let parsedMeta: crate::value::Dict = (if let Value::Dict(__m) = self.parse_json_value(metaData.map(Value::from).unwrap_or(Value::Null)) { __m } else { Default::default() });
             direction = self.safe_string_lower_k_opt(&parsedMeta, "direction", &[]);
             txId = self.safe_string_k_opt(&parsedMeta, "provider_tx_id", &[]);
             networkCode = self.network_id_to_code(self.safe_string_k(&parsedMeta, "chainid", &[]).as_str(), code.as_deref());
@@ -3151,7 +3151,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (transfers.len() as i64) } {
-            let transfer: crate::value::Dict = transfers.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let transfer: crate::value::Dict = (if let Some(Value::Dict(__m)) = transfers.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let fromAccount: Option<String> = self.safe_string_k_opt(&transfer, "fromAccount", &[&Value::Str("".into())]);
             let toAccount: Option<String> = self.safe_string_k_opt(&transfer, "toAccount", &[&Value::Str("".into())]);
             if (onlyMainAccount && (fromAccount.as_deref() == Some("0")) && (toAccount.as_deref() == Some("0"))) || (!onlyMainAccount && ((fromAccount.as_deref() != Some("0")) || (toAccount.as_deref() != Some("0")))) {
@@ -3159,7 +3159,7 @@ if _try_result.is_err() {
     let m = indexmap::IndexMap::new();
     m
 })]), "transfer_metadata", &[]);
-                let parsedMetadata: crate::value::Dict = self.parse_json_value(metadata.map(Value::from).unwrap_or(Value::Null)).into_dict();
+                let parsedMetadata: crate::value::Dict = (if let Value::Dict(__m) = self.parse_json_value(metadata.map(Value::from).unwrap_or(Value::Null)) { __m } else { Default::default() });
                 let direction: Option<String> = self.safe_string_k_opt(&parsedMetadata, "direction", &[]);
                 if (direction.as_deref() == Some(transferType.as_str().unwrap_or_default().to_string().as_str())) {
                     matchedResults.push(Value::from(&transfer));
@@ -4329,7 +4329,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
+        let mut params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
@@ -4346,7 +4346,11 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         }  else {
             request.insert("order_id".into(), id);
         }
-        let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit(&params, Value::Str("clientOrderId".into()), &[Value::Str("client_order_id".into())]) } else { params }).into_dict();
+        let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) {
+            self.omit_t(&params, Value::Str("clientOrderId".into()), &[Value::Str("client_order_id".into())])
+        } else {
+            (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() })
+        });
         let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_order(&[&__ws_arg_25]).await.unwrap_or_default();
         //
@@ -4537,7 +4541,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         }  else {
             request.insert("order_id".into(), id);
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (clientOrderId.is_some()) { Value::Str("clientOrderId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, Value::Str("clientOrderId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let __ws_arg_27 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_trading_post_full_v1_cancel_order(&[&__ws_arg_27]).await.unwrap_or_default();
         //
@@ -4700,9 +4704,9 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         if (until.is_some()) {
             if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&key), Value::from(self.number_to_string(Value::from(self.parse_to_int((match (&(Value::from(until)), &(multiplier)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y),
                 (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null })))))); }
-            return (request.into_dict(), self.omit(&params, &["until", "till"], &[]).into_dict());
+            return (if let Value::Dict(__d) = request { __d } else { Default::default() }, self.omit_t(&params, &["until", "till"], &[]));
         }
-        return (request.into_dict(), params.into_dict());
+        return (if let Value::Dict(__d) = request { __d } else { Default::default() }, if let Value::Dict(__d) = params { __d } else { Default::default() });
 }
 
     pub fn request_id(&mut self) -> i64 {

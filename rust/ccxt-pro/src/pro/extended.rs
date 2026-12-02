@@ -1303,7 +1303,7 @@ impl Extended {
         let dataList: Option<crate::value::List> = self.safe_list_k_o(&__pro_message, "data");
         let mut data: Option<crate::value::Dict> = self.safe_dict_k_o(&__pro_message, "data");
         if (dataList.is_some()) {
-            let first: crate::value::Dict = self.safe_dict_t(&dataList, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = dataList.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let side: Option<String> = self.safe_string_k_opt(&first, "S", &[]);
             if (side.is_some()) {
                 self.handle_trades(&client.as_value(), message);

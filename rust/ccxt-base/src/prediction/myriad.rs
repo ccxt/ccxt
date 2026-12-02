@@ -361,7 +361,7 @@ impl crate::exchange::DerivedExchange for Myriad {
         let __api_empty = Vec::new();
         let api = api.as_array().unwrap_or(&__api_empty);
         let apiGroup: Option<&str> = api.get(0).and_then(Value::as_str);
-        let baseUrls: crate::value::Dict = self.urls.get("api").cloned().unwrap_or(Value::Null).into_dict();
+        let baseUrls: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.urls.get("api") { std::sync::Arc::clone(__m) } else { Default::default() });
         let baseUrl: Option<String> = self.safe_string_opt(&baseUrls, Value::from(apiGroup.as_deref()), &[&crate::value::KeyRead::key_read(&&baseUrls, "myriad")]);
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseUrl.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), &params));
         let query: crate::value::Dict = self.omit_t(params, self.extract_params(Value::from(path)), &[]);
@@ -431,7 +431,7 @@ impl crate::exchange_generated::ExchangeBase for Myriad {
                 "build_orderbook_order" => crate::Value::Dict(self.build_orderbook_order(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "clob_order_message" => crate::Value::Dict(self.clob_order_message(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "connect_centrifugo" => self.connect_centrifugo(args.get(0).and_then(crate::Value::as_text).as_deref()).await,
                 "create_amm_order" => self.create_amm_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_f64), args.get(4).and_then(crate::Value::as_f64),
@@ -934,7 +934,7 @@ impl Myriad {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (rawMarkets.len() as i64) } {
-            let raw: crate::value::Dict = self.safe_dict_t(&rawMarkets, Value::Int(i));
+            let raw: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawMarkets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let m: crate::value::Dict = self.parse_myriad_market(&raw, None);
             flatMarkets.push(Value::from(&m));
             let ev: crate::value::Dict = self.parse_market_to_event(&raw, &m);
@@ -1825,7 +1825,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < ordersLength } {
-            let o: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+            let o: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let outcome: Option<String> = self.safe_string_k_opt(&o, "outcome", &[]);
             let type_var: Option<String> = self.safe_string_k_opt(&o, "type", &[]);
             let side: Option<String> = self.safe_string_k_opt(&o, "side", &[]);
@@ -2973,7 +2973,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_15: bool = true;
             while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < ordersLength } {
-            let order: crate::value::Dict = orders.get(i as usize).map(crate::Value::from).unwrap_or_default().into_dict();
+            let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize).map(|__r| &__r.raw) { std::sync::Arc::clone(__m) } else { Default::default() });
             trades.push(Value::Dict(self.order_to_trade(&order)));
         }
         }
@@ -3831,7 +3831,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_25: bool = true;
             while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < (points.len() as i64) } {
-            let point: crate::value::Dict = points.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let point: crate::value::Dict = (if let Some(Value::Dict(__m)) = points.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let pointOpen: Option<f64> = self.safe_number_k(&point, "open", &[]).as_f64();
             let pointPrice: Option<f64> = self.safe_number_k(&point, "price", &[self.safe_number_k(&point, "value", &[])]).as_f64();
             let pointTs: Option<i64> = self.safe_integer_k(&point, "timestamp", &[]).as_i64();
@@ -3913,7 +3913,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (marketKeys.len() as i64) } {
             let key: Value = marketKeys.get(i as usize).cloned().unwrap_or(Value::Null);
             let grouped: Value = outcomesByMarket.get(key.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-            let firstOutcome: crate::value::Dict = self.safe_dict_t(&grouped, Value::Int(0));
+            let firstOutcome: crate::value::Dict = (if let Some(Value::Dict(__m)) = grouped.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let info: crate::value::Dict = self.safe_dict_k_t(&firstOutcome, "info");
             let __ws_arg_29 = self.extend(Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -4173,7 +4173,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_34: bool = true;
             while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < rawMarketsLength } {
-            let raw: crate::value::Dict = self.safe_dict_t(&rawMarkets, Value::Int(i));
+            let raw: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawMarkets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let m: crate::value::Dict = self.parse_myriad_market(&raw, None);
             let mut marketHandle: Option<String> = self.safe_string_k_opt(&m, "market", &[]);
             if (marketHandle.is_some()) && (matches!(marketHandle.as_deref(), Some(__k) if seenMarketHandles.contains_key(__k))) {
@@ -4299,7 +4299,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return None;
         }
         let ocId: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::from(networkId), ":").into()), Value::from(marketId)).into()), "/").into()), Value::from(outcomeId));
-        let outcomeObj: crate::value::Dict = self.safe_dict_t(self.exchange.outcomes_by_id.clone(), Value::from(ocId));
+        let outcomeObj: crate::value::Dict = (if let Value::Dict(__d) = &self.exchange.outcomes_by_id { if let Some(Value::Dict(__m)) = __d.get(ocId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
         return self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
 }
 
@@ -5111,7 +5111,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_44: bool = true;
             while { if !__for_first_44 { i += 1; } __for_first_44 = false; i < positionsLength } {
-            let p: crate::value::Dict = (match positions.get(i as usize) { Some(__row) if matches!(__row.raw, Value::Dict(_)) => crate::Value::from(__row), _ => Value::Null }).into_dict();
+            let p: crate::value::Dict = (if let Some(Value::Dict(__m)) = positions.get(i as usize).map(|__r| &__r.raw) { std::sync::Arc::clone(__m) } else { Default::default() });
             let id: Option<String> = self.safe_string_k_opt(&p, "id", &[]);
             if (id.is_some()) {
                 balances.insert(id.as_deref().unwrap_or("null").to_string(), Value::from(self.number_to_string(self.safe_number_k(&p, "contracts", &[Value::Int(0)]))));

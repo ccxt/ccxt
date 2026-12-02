@@ -210,7 +210,7 @@ impl Coincheck {
         //     ]
         //
         let symbol: String = self.safe_string(crate::types::IntoRaw::into_raw(self.market((self.safe_string(message, Value::Int(0), &[])).as_str().unwrap_or_default())), Value::Str("symbol".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let data: crate::value::Dict = self.safe_dict_t(message, Value::Int(1));
+        let data: crate::value::Dict = (if let Some(Value::Dict(__m)) = message.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let timestamp: Option<i64> = self.safe_timestamp_k(&data, "last_update_at", &[]).as_i64();
         let snapshot: crate::value::Dict = self.parse_order_book(&data, Value::from(symbol.as_str()), &[Value::from(timestamp)]);
         let orderbook: crate::pro::order_book::Book = self.order_book(&[Value::Dict(snapshot)]);

@@ -2679,7 +2679,7 @@ impl Bitrue {
             if (until.is_some()) {
                 request.insert("fromIdx".into(), Value::from(until));
             }
-            let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+            let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
             let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.spot_v1_public_get_market_kline(&[&__ws_arg_9]).await;
             data = self.safe_list_k_t(&response, "data");
@@ -2881,7 +2881,7 @@ impl Bitrue {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (data.len() as i64) } {
-            let ticker: crate::value::Dict = self.safe_dict_t(&data, Value::Int(i));
+            let ticker: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             // skip entries without a symbol: an undefined market id would become a null
             // dictionary key here, which crashes fetchTickers in the C# build
             let marketId: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);
@@ -4062,7 +4062,11 @@ impl Bitrue {
                 parsedMessage = self.parse_json_value(messageInner.map(Value::from).unwrap_or(Value::Null));
             }
         }
-        let errorResponse: crate::value::Dict = (if (parsedMessage != Value::Null) { parsedMessage } else { response }).into_dict();
+        let errorResponse: crate::value::Dict = (if (parsedMessage != Value::Null) {
+            (if let Value::Dict(__d) = &parsedMessage { std::sync::Arc::clone(__d) } else { Default::default() })
+        } else {
+            (if let Value::Dict(__d) = &response { std::sync::Arc::clone(__d) } else { Default::default() })
+        });
         let message: Option<String> = self.safe_string_k_opt(&errorResponse, "msg", &[]);
         if (message.is_some()) {
             self.throw_exactly_matched_exception(self.exceptions.at("exact"), Value::from(message.as_deref()), Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), message.as_deref().unwrap_or("null")).into()));

@@ -1635,7 +1635,7 @@ impl Apex {
         // default is 200 when requested with `since`, max 200
         let limitResolved: Option<i64> = (if ((limit == Value::Null) || limit.as_f64().unwrap_or(f64::NAN) > ((200i64) as f64)) { Some(200) } else { limit.as_i64() });
         request.insert("limit".into(), Value::from(limitResolved));
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), Value::Map(request), params, &[Value::Float(0.001)]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end".into()), std::sync::Arc::new(request), params, &[Value::Float(0.001)]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (since.is_some()) {
@@ -2332,7 +2332,7 @@ impl Apex {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < numAssets } {
-            let asset: crate::value::Dict = self.safe_dict_t(&assets, Value::Int(i));
+            let asset: crate::value::Dict = (if let Some(Value::Dict(__m)) = assets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&asset, "token", &[Value::Str("".into())]).as_str() == code.as_str()) {
                 currency = Value::Dict(asset);
             }

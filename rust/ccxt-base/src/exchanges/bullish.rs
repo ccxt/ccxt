@@ -2436,7 +2436,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 m.insert("_pageSize".to_string(), Value::from(maxLimit));
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), Value::Map(request.clone()), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::new(request.clone()), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let untilParam: Option<i64> = self.safe_integer_k(&requestUntil, "createdAtDatetime[lte]", &[]).as_i64();
@@ -2718,7 +2718,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         let merged: crate::value::Dict = self.extend_t(params, &[Value::Map(timeParams)]);
         let paramsResult: Value = (if sinceFromUntil { self.omit(&merged, Value::Str("until".into()), &[]) } else { Value::from(&merged) });
-        return paramsResult.into_dict();
+        return if let Value::Dict(__d) = paramsResult { __d } else { Default::default() }
 }
 
     pub fn get_closest_limit(&self, limit: Option<i64>) -> Value {
@@ -3206,7 +3206,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), Value::Map(request.clone()), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::new(request.clone()), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let until: Option<i64> = self.safe_integer_k(&requestUntil, "createdAtDatetime[lte]", &[]).as_i64();
@@ -3469,7 +3469,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                         let mut i: i64 = 0;
                     let mut __for_first_2: bool = true;
                     while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (safeResponse.len() as i64) } {
-                    let entry: crate::value::Dict = self.safe_dict_t(&safeResponse, Value::Int(i));
+                    let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = safeResponse.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let networkId: Option<String> = self.safe_string_k_opt(&entry, "network", &[]);
                     let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_text().as_deref());
                     if (network == networkCode) {
@@ -3793,7 +3793,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         });
         let now: i64 = self.milliseconds();
         let mut startTimestamp: Option<i64> = since;
-        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), Value::Map(request.clone()), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("createdAtDatetime[lte]".into()), std::sync::Arc::new(request.clone()), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut until: Option<i64> = self.safe_integer_k(&requestUntil, "createdAtDatetime[lte]", &[]).as_i64();

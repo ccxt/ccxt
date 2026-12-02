@@ -278,7 +278,7 @@ impl Lighter {
     Value::Null
 }
 
-    pub async fn subscribe_public_multiple(&mut self, mut messageHashes: Value, optional_args: &[&Value]) -> Value {
+    async fn subscribe_public_multiple_as<T: crate::pro::ws_client::Settled>(&mut self, mut messageHashes: Value, optional_args: &[&Value]) -> T {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -296,10 +296,12 @@ impl Lighter {
             m
         });
         let __ws_arg_1 = self.extend(Value::Map(request), &[params]);
-        return self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_1, &messageHashes, Value::Map(subscription)).await;
-
-    Value::Null
+        return self.watch_multiple_as::<T>(url.as_deref(), &messageHashes, __ws_arg_1, &messageHashes, Value::Map(subscription)).await;
 }
+
+    pub async fn subscribe_public_multiple(&mut self, messageHashes: Value, optional_args: &[&Value]) -> Value {
+        self.subscribe_public_multiple_as::<Value>(messageHashes, optional_args).await
+    }
 
     pub async fn unsubscribe(&mut self, messageHash: &str, optional_args: &[Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
@@ -698,7 +700,7 @@ impl Lighter {
             }
         }
         let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
-        let newTicker: crate::value::Dict = self.subscribe_public_multiple(Value::from(messageHashes), &[&__ws_arg_8]).await.into_dict();
+        let newTicker: crate::value::Dict = self.subscribe_public_multiple_as::<crate::value::Dict>(Value::from(messageHashes), &[&__ws_arg_8]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -1219,7 +1221,7 @@ impl Lighter {
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < tradesLength } {
                 let jReversed: i64 = (((tradesLength - 1)) - j);
-                let mut tradeRaw: crate::value::Dict = self.safe_dict_t(&trades, jReversed);
+                let mut tradeRaw: crate::value::Dict = (if let Some(Value::Dict(__m)) = trades.get(jReversed as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 std::sync::Arc::make_mut(&mut tradeRaw).insert("accountIndex".into(), Value::from(accountIndex.as_deref()));
                 let trade: crate::value::Dict = self.parse_ws_order_trade(Some(&tradeRaw), Some(&market));
                 self.myTrades.append(Value::from(&trade));
@@ -1615,7 +1617,7 @@ impl Lighter {
                 let mut __for_first_7: bool = true;
                 while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (assetIds.len() as i64) } {
                 let assetId: Option<&str> = assetIds.get(i as usize).and_then(Value::as_str);
-                let asset: crate::value::Dict = self.safe_dict_t(&assets, Value::from(assetId.as_deref()));
+                let asset: crate::value::Dict = (if let Some(Value::Dict(__m)) = assets.get(assetId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let codeId: Option<String> = self.safe_string_k_opt(&asset, "symbol", &[]);
                 let code: Option<String> = self.safe_currency_code(codeId.as_deref(), None);
                 let mut account: crate::value::Dict = self.account();

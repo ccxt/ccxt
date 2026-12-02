@@ -486,7 +486,7 @@ impl Hashkey {
                                 let mut i: i64 = 0;
                 let mut __for_first_1: bool = true;
                 while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (data.len() as i64) } {
-                let trade: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(i));
+                let trade: Option<crate::value::Dict> = data.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_dict);
                 let parsed: crate::value::Dict = self.parse_ws_trade(&trade, Some(&market));
                 stored.append(Value::Dict(parsed));
             }

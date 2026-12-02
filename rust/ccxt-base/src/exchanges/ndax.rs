@@ -2296,7 +2296,7 @@ impl Ndax {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "ProductId", &[]);
             if (currencyId.is_some()) && (self.currencies_by_id.is_some()) && (matches!((&self.currencies_by_id, currencyId.as_deref()), (Some(__d), Some(__k)) if __d.contains_key(__k))) {
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -3243,13 +3243,7 @@ impl Ndax {
 }));
             m
         });
-        let statuses: crate::value::Dict = (if (type_var.is_none()) { Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) } else { self.safe_dict(&statusesByType, Value::from(type_var), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]) }).into_dict();
+        let statuses: crate::value::Dict = (if (type_var.is_none()) { Default::default() } else { (if let Some(Value::Dict(__m)) = statusesByType.get(type_var.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() }) });
         if (status.is_none()) {
             return None;
         }
@@ -3319,7 +3313,7 @@ impl Ndax {
         //     }
         //
         let templateTypes: crate::value::List = self.safe_list_k_t(&withdrawTemplateTypesResponse, "TemplateTypes");
-        let firstTemplateType: Option<crate::value::Dict> = self.safe_dict_o(&templateTypes, Value::Int(0));
+        let firstTemplateType: Option<crate::value::Dict> = templateTypes.get(0).and_then(Value::as_dict);
         if (firstTemplateType.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " withdraw() could not find a withdraw template type for ").into()), crate::value::KeyRead::key_read(&&currency, "code"))));
         }

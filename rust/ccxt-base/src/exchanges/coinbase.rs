@@ -150,7 +150,7 @@ impl crate::exchange::DerivedExchange for Coinbase {
         let bids: Option<crate::value::List> = self.safe_list_k_o(ticker, "bids");
         if (bids.is_some()) {
             let asks: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(ticker, "asks"));
-            let firstBid: crate::value::Dict = self.safe_dict_t(&bids, Value::Int(0));
+            let firstBid: crate::value::Dict = (if let Some(Value::Dict(__m)) = bids.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let firstAsk: crate::value::Dict = asks.get(0).cloned().unwrap_or_default();
             bid = self.safe_number_k(&firstBid, "price", &[]).as_f64();
             bidVolume = self.safe_number_k(&firstBid, "size", &[]).as_f64();
@@ -1441,7 +1441,7 @@ impl crate::exchange_generated::ExchangeBase for Coinbase {
         Box::pin(async move {
             match method {
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "close_position" => crate::types::IntoRaw::into_raw(self.close_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_auth_token" => self.create_auth_token(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()),
                 "create_convert_trade" => crate::types::IntoRaw::into_raw(self.create_convert_trade(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -2758,7 +2758,7 @@ impl Coinbase {
                                 let mut i: i64 = 0;
                 let mut __for_first_1: bool = true;
                 while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (self.accounts.len() as i64) } {
-                let account: crate::value::Dict = self.accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+                let account: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 if (self.safe_string_k(&account, "code", &[]).as_str() == code.as_str()) && (self.safe_string_k(&account, "type", &[]).as_str() == Some("wallet")) {
                     accountId = self.safe_string_k_opt(&account, "id", &[]);
                     break;
@@ -3097,7 +3097,7 @@ impl Coinbase {
                                         let mut j: i64 = 0;
                     let mut __for_first_2: bool = true;
                     while { if !__for_first_2 { j += 1; } __for_first_2 = false; j < (data.len() as i64) } {
-                    let quoteCurrency: crate::value::Dict = self.safe_dict_t(&data, Value::Int(j));
+                    let quoteCurrency: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let quoteId: Option<String> = self.safe_string_k_opt(&quoteCurrency, "id", &[]);
                     let quote: Option<String> = self.safe_currency_code(quoteId.as_deref(), None);
                     if (quote.is_none()) || (quoteId.is_none()) {
@@ -3282,8 +3282,8 @@ if _try_result.is_err() {
         }
         let spot: crate::value::Dict = promises.get(0).cloned().unwrap_or_default();
         let fees: crate::value::Dict = promises.get(1).cloned().unwrap_or_default();
-        let expiringFutures: crate::value::Dict = self.safe_dict_t(&contractPromises, Value::Int(0));
-        let perpetualFutures: crate::value::Dict = self.safe_dict_t(&contractPromises, Value::Int(1));
+        let expiringFutures: crate::value::Dict = (if let Some(Value::Dict(__m)) = contractPromises.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let perpetualFutures: crate::value::Dict = (if let Some(Value::Dict(__m)) = contractPromises.as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {
         //         "total_volume": 0,
@@ -3352,7 +3352,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (result.len() as i64) } {
-            let market: crate::value::Dict = self.safe_dict_t(&result, Value::Int(i));
+            let market: crate::value::Dict = (if let Some(Value::Dict(__m)) = result.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let info: crate::value::Dict = self.safe_dict_k_t(&market, "info");
             let realMarketIds: crate::value::List = self.safe_list_k_t(&info, "alias_to");
             let length: i64 = realMarketIds.len() as i64;
@@ -4556,7 +4556,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (self.accounts.len() as i64) } {
-            let account: crate::value::Dict = self.accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let account: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&account, "code", &[]).as_str() == code) {
                 return self.safe_string_k(&account, "id", &[]);
             }
@@ -5030,10 +5030,7 @@ if _try_result.is_err() {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let orders: Vec<crate::types::Order> = (match self.cancel_orders(vec![id.to_string()], symbol.as_str(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let order: crate::value::Dict = (match orders.get(0) { Some(__row) if matches!(__row.raw, Value::Dict(_)) => crate::Value::from(__row), _ => Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        }) }).into_dict();
+        let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(0).map(|__r| &__r.raw) { std::sync::Arc::clone(__m) } else { Default::default() });
         return Value::Dict(order);
         Value::Null
         }).await?))
@@ -5383,7 +5380,7 @@ if _try_result.is_err() {
         if (until.is_some()) {
             request.insert("end_date".into(), self.iso8601(until));
         }
-        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit(&params, &["until"], &[]) } else { params }).into_dict();
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, &["until"], &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let __ws_arg_36 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.v3_private_get_brokerage_orders_historical_batch(&[&__ws_arg_36]).await.unwrap_or_default();
         //
@@ -6917,7 +6914,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_17: bool = true;
             while { if !__for_first_17 { i += 1; } __for_first_17 = false; i < (spotPositions.len() as i64) } {
-            let position: crate::value::Dict = self.safe_dict_t(&spotPositions, Value::Int(i));
+            let position: crate::value::Dict = (if let Some(Value::Dict(__m)) = spotPositions.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyCode: String = self.safe_string_k(&position, "asset", &[Value::Str("Unknown".into())]).as_str().unwrap_or("Unknown").to_string();
             let availableBalanceStr: String = self.safe_string_k(&position, "available_to_trade_fiat", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
             let availableBalance: Option<f64> = self.parse_number(Value::from(availableBalanceStr), &[]).as_f64();

@@ -3061,7 +3061,7 @@ impl Coinsph {
     m
 }));
         let mut encodedArrayParams: String = "".to_string();
-        let mut remainingQuery: crate::value::Dict = query.clone().into_dict();
+        let mut remainingQuery: crate::value::Dict = (if let Value::Dict(__d) = &query { std::sync::Arc::clone(__d) } else { Default::default() });
         let mut keys: Vec<&str> = query.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();
         {
                         let mut i: i64 = 0;

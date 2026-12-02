@@ -846,7 +846,7 @@ impl crate::exchange_generated::ExchangeBase for Pacifica {
                 "cancel_all_orders_request" => crate::Value::Dict(self.cancel_all_orders_request(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_order_request" => crate::Value::Dict(self.cancel_order_request(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..])),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_orders_request" => crate::Value::Dict(self.cancel_orders_request(args.get(0).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_api_key" => crate::Value::Dict(self.create_api_key(&args[..].iter().collect::<Vec<_>>()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -2164,7 +2164,7 @@ if _try_result.is_err() {
             let __ws_arg_1 = self.extend(Value::Map(request), &[&paramsOriginAndSingleAddress]);
             settings = Value::Dict(self.fetch_account_settings(&[&__ws_arg_1]).await);
         }
-        let setting: Option<crate::value::Dict> = self.safe_dict_o(&settings, &symbol);
+        let setting: Option<crate::value::Dict> = (if let Some(__d) = settings.as_map() { __d.get(symbol.as_str().unwrap_or_default()).and_then(Value::as_dict) } else { None });
         if (setting.is_none()) {
             return self.parse_leverage_from_market(Some(&market));
         }  else {
@@ -2295,7 +2295,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < settingsLen } {
-            let setting: crate::value::Dict = settings.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let setting: crate::value::Dict = (if let Some(Value::Dict(__m)) = settings.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketId: Option<String> = self.safe_string_k_opt(&setting, "symbol", &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -2351,7 +2351,7 @@ if _try_result.is_err() {
         //       "updated_at": 1758086074002
         //    },
         // }
-        let setting: Option<crate::value::Dict> = self.safe_dict_o(&settings, &symbol);
+        let setting: Option<crate::value::Dict> = (if let Some(__d) = settings.as_map() { __d.get(symbol.as_str().unwrap_or_default()).and_then(Value::as_dict) } else { None });
         if (setting.is_none()) {
             return Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2571,7 +2571,7 @@ if _try_result.is_err() {
                 m.insert("interval".to_string(), tf.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let untilEnd: Option<i64> = self.safe_integer_k(&requestUntil, "end_time", &[]).as_i64();
@@ -2720,7 +2720,7 @@ if _try_result.is_err() {
             let m = indexmap::IndexMap::new();
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), Value::Map(request), &paramsOriginAndSingleAddress, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_time".into()), std::sync::Arc::new(request), &paramsOriginAndSingleAddress, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         std::sync::Arc::make_mut(&mut requestUntil).insert("account".into(), userAddress.map(Value::from).unwrap_or(Value::Null));
@@ -3582,7 +3582,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (data.len() as i64) } {
-            let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "created_at", &[]).as_i64();
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();

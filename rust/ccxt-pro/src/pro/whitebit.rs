@@ -527,7 +527,7 @@ impl Whitebit {
         let marketId: Option<String> = self.safe_string_opt(&tickers, Value::Int(0), &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let rawTicker: crate::value::Dict = self.safe_dict_t(&tickers, Value::Int(1));
+        let rawTicker: crate::value::Dict = (if let Some(Value::Dict(__m)) = tickers.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", "ticker", ":").into()), symbol);
         let ticker: crate::value::Dict = self.parse_ticker(Value::Dict(rawTicker), Some(&market));
         { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(symbol.to_string(), Value::from(&ticker)); }
@@ -880,7 +880,7 @@ impl Whitebit {
         // }
         //
         let params: crate::value::List = message.key_list("params");
-        let data: crate::value::Dict = self.safe_dict_t(&params, Value::Int(1));
+        let data: crate::value::Dict = (if let Some(Value::Dict(__m)) = params.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         if (self.orders.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
@@ -1170,7 +1170,7 @@ impl Whitebit {
                     let mut __for_first_5: bool = true;
                     while { if !__for_first_5 { j += 1; } __for_first_5 = false; j < (keys.len() as i64) } {
                     let currencyId: Option<&str> = keys.get(j as usize).and_then(Value::as_str);
-                    let rawBalance: crate::value::Dict = self.safe_dict_t(&balanceDict, Value::from(currencyId.as_deref()));
+                    let rawBalance: crate::value::Dict = (if let Some(Value::Dict(__m)) = balanceDict.get(currencyId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                     let mut account: crate::value::Dict = self.account();
                     std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&rawBalance, "available", &[]));

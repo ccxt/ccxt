@@ -950,7 +950,7 @@ impl crate::exchange_generated::ExchangeBase for Limitless {
                 "approve" => self.approve(&args[..]).await,
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "expand_group_rows" => Value::Arr(self.expand_group_rows(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -1556,7 +1556,7 @@ impl Limitless {
                 allRaw = self.array_concat_t(Value::Arr(allRaw), &data);
             }
             }
-            let lastPageResponse: crate::value::Dict = self.safe_dict_t(&responses, Value::Int((length - 1)));
+            let lastPageResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get((length - 1) as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let lastPageData: crate::value::List = self.safe_list_k_t(&lastPageResponse, "data");
             let lastPageLength: i64 = lastPageData.len() as i64;
             let allRawLength: i64 = allRaw.len() as i64;
@@ -2069,7 +2069,7 @@ impl Limitless {
     m
 })]).await]);
         let responses: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
-        let response: crate::value::Dict = responses.get(0).cloned().unwrap_or(Value::Null).into_dict();
+        let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {
         //         "id": "36814",
@@ -2522,10 +2522,11 @@ impl Limitless {
         if (response.is_some()) {
             responseRows = response.clone().map_or(Value::Null, Value::Arr);
         }
-        let mut rawHistory: Value = self.safe_list_k(&response__map, "data", &[self.safe_list(&response__map, Value::Str("prices".into()), &[responseRows])]);
+        let rawHistory: Value = self.safe_list_k(&response__map, "data", &[self.safe_list(&response__map, Value::Str("prices".into()), &[responseRows])]);
+        let mut history: Value = rawHistory.clone();
         let rawHistoryLength: i64 = rawHistory.len() as i64;
         if rawHistoryLength > 0 {
-            let first: crate::value::Dict = self.safe_dict_t(&rawHistory, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let firstPrices: Option<crate::value::List> = self.safe_list_k_o(&first, "prices");
             if (firstPrices.is_some()) {
                 let mut selectedSeries: crate::value::Dict = first;
@@ -2533,7 +2534,7 @@ impl Limitless {
                                         let mut i: i64 = 0;
                     let mut __for_first_18: bool = true;
                     while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < rawHistoryLength } {
-                    let series: crate::value::Dict = self.safe_dict_t(&rawHistory, Value::Int(i));
+                    let series: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let title: String = self.safe_string_upper_k(&series, "title", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     if (false) {
                         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchOHLCV() missing title")));
@@ -2544,7 +2545,7 @@ impl Limitless {
                     }
                 }
                 }
-                rawHistory = self.safe_list_k(&selectedSeries, "prices", &[Value::from(vec![])]);
+                history = self.safe_list_k(&selectedSeries, "prices", &[Value::from(vec![])]);
             }
         }
         // the endpoint returns raw price points, not candles - bucket them into
@@ -2553,8 +2554,8 @@ impl Limitless {
         {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
-            while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (rawHistory.len() as i64) } {
-            let point: crate::value::Dict = self.safe_dict_t(&rawHistory, Value::Int(i));
+            while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (history.len() as i64) } {
+            let point: crate::value::Dict = (if let Some(Value::Dict(__m)) = history.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let pointPrice: Option<f64> = self.safe_number_k(&point, "price", &[]).as_f64();
             let rawTs: Option<i64> = self.safe_integer_k(&point, "timestamp", &[]).as_i64();
             let mut pointTs: Option<i64> = rawTs;
@@ -2593,7 +2594,7 @@ impl Limitless {
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < (sorted.len() as i64) } {
-            let point: crate::value::Dict = self.safe_dict_t(&sorted, Value::Int(i));
+            let point: crate::value::Dict = (if let Some(Value::Dict(__m)) = sorted.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let pTs: Option<i64> = self.safe_integer_k(&point, "timestamp", &[]).as_i64();
             let pPrice: Option<f64> = self.safe_number_k(&point, "price", &[]).as_f64();
             if (pTs.is_none()) {
@@ -3079,7 +3080,7 @@ impl Limitless {
         let accounts: Value = self.load_accounts(&[]).await;
         self.load_outcome(outcome.as_str(), &[]).await;
         let outcomeObj: Option<crate::types::Market> = self.outcome(outcome.as_str());
-        let account: crate::value::Dict = self.safe_dict_t(&accounts, Value::Int(0));
+        let account: crate::value::Dict = (if let Some(Value::Dict(__m)) = accounts.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let accountInfo: crate::value::Dict = self.safe_dict_k_t(&account, "info");
         // the trade wallet is chosen by `tradeWalletOption`: 'smartWallet' profiles trade through
         // the `smartWallet` address, plain 'eoa' profiles trade directly from `account`. the
@@ -4254,7 +4255,7 @@ if _try_result.is_err() {
                                 let mut mi: i64 = 0;
                 let mut __for_first_38: bool = true;
                 while { if !__for_first_38 { mi += 1; } __for_first_38 = false; mi < categoryMarketsLength } {
-                let raw: crate::value::Dict = categoryMarkets.get(mi as usize).cloned().unwrap_or(Value::Null).into_dict();
+                let raw: crate::value::Dict = (if let Some(Value::Dict(__m)) = categoryMarkets.get(mi as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let mut slug: Option<String> = self.safe_string_k_opt(&raw, "slug", &[]);
                 if (slug.is_some()) && !(matches!(slug.as_deref(), Some(__k) if seen.contains_key(__k))) {
                     seen.insert(slug.as_deref().unwrap_or("null").to_string(), Value::Bool(true));

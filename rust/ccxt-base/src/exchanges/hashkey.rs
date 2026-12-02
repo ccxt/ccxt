@@ -594,9 +594,9 @@ impl crate::exchange::DerivedExchange for Hashkey {
             amountMaxLimitString = crate::precise::Precise::stringDiv(&amountMaxLimitString, &contractSizeString).as_str().map(str::to_owned);
             let riskLimits: Option<crate::value::List> = self.safe_list_k_o(&market, "riskLimits");
             if (riskLimits.is_some()) {
-                let first: crate::value::Dict = self.safe_dict_t(&riskLimits, Value::Int(0));
+                let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = riskLimits.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let arrayLength: i64 = riskLimits.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
-                let last: crate::value::Dict = self.safe_dict_t(&riskLimits, Value::Int((arrayLength - 1)));
+                let last: crate::value::Dict = (if let Some(Value::Dict(__m)) = riskLimits.as_deref().map(Vec::as_slice).unwrap_or_default().get((arrayLength - 1) as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let mut minInitialMargin: Option<String> = self.safe_string_k_opt(&first, "initialMargin", &[]);
                 let mut maxInitialMargin: Option<String> = self.safe_string_k_opt(&last, "initialMargin", &[]);
                 if crate::precise::Precise::stringGt(&minInitialMargin, &maxInitialMargin).as_bool() == Some(true) {
@@ -950,7 +950,7 @@ impl crate::exchange::DerivedExchange for Hashkey {
                         let mut j: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (networks.len() as i64) } {
-            let network: crate::value::Dict = self.safe_dict_t(&networks, Value::Int(j));
+            let network: crate::value::Dict = (if let Some(Value::Dict(__m)) = networks.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let networkId: Option<String> = self.safe_string_k_opt(&network, "chainType", &[]);
             let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
             if (networkCode.is_some()) {
@@ -1388,7 +1388,7 @@ impl crate::exchange_generated::ExchangeBase for Hashkey {
                 "add_margin" => crate::types::IntoRaw::into_raw(self.add_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_market_buy_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_buy_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
@@ -3173,7 +3173,7 @@ impl Hashkey {
             //         }
             //     ]
             //
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             return self.parse_swap_balance(&balance);
         }  else if (marketTypeOption.as_deref() == Some("spot")) {
             let __ws_arg_9 = self.extend(Value::Map(request), &[&paramsMarketType]);
@@ -4041,7 +4041,7 @@ impl Hashkey {
             ordersRequests.push(Value::Dict(orderRequest));
         }
         }
-        let firstOrder: crate::value::Dict = self.safe_dict_t(Value::from(ordersRequests.clone()), Value::Int(0));
+        let firstOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = ordersRequests.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let firstSymbol: Option<String> = self.safe_string_k_opt(&firstOrder, "symbol", &[]);
         let mut market: crate::types::Market = (match self.market(firstSymbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({

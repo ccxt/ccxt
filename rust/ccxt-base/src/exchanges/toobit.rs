@@ -861,7 +861,7 @@ impl crate::exchange_generated::ExchangeBase for Toobit {
             match method {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_contract_order_request" => { let __t = self.create_contract_order_request(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_f64),
                     args.get(4).and_then(crate::Value::as_f64), &args[5.min(args.len())..].iter().collect::<Vec<_>>()); Value::from(vec![Value::Dict(__t.0), Value::Dict(__t.1)]) },
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -2479,7 +2479,7 @@ impl Toobit {
             m
         });
         let until: Option<i64> = self.safe_integer_k(&params, "until", &[]).as_i64();
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let endpointparamsPriceVariable = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchOHLCV".into()), Value::Str("price".into()), &[]);
         let endpoint: Option<String> = endpointparamsPriceVariable.0.as_str().map(str::to_owned);
         let paramsPrice: crate::value::Dict = endpointparamsPriceVariable.1;
@@ -2933,9 +2933,9 @@ impl Toobit {
             m
         });
         if (market).spot {
-            let requestparamsRequestVariable: Vec<Value> = ({ let __t = self.create_order_request(symbol.as_str(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Some(amount), price, &[&Value::from(&params)]); Value::from(vec![Value::Dict(__t.0), Value::Dict(__t.1)]) }).as_array().cloned().unwrap_or_default();
-            let request: crate::value::Dict = requestparamsRequestVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-            let paramsRequest: crate::value::Dict = requestparamsRequestVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
+            let requestparamsRequestVariable = self.create_order_request(symbol.as_str(), type_var.as_str().unwrap_or_default(), side.as_str().unwrap_or_default(), Some(amount), price, &[&Value::from(&params)]);
+            let request: crate::value::Dict = requestparamsRequestVariable.0;
+            let paramsRequest: crate::value::Dict = requestparamsRequestVariable.1;
             let __ws_arg_11 = self.extend(request, &[&paramsRequest]);
             response = self.private_post_api_v1_spot_order(&[&__ws_arg_11]).await.unwrap_or_default();
         }  else {
@@ -3042,9 +3042,9 @@ impl Toobit {
         if isPostOnly {
             request.insert("timeInForce".into(), Value::Str("LIMIT_MAKER".into()));
         }
-        let values = self.handle_trigger_prices_and_params(Value::from(symbol), &paramsPostOnly, &[]);
-        let triggerPrice: Option<String> = values.0;
-        let paramsTrigger: crate::value::Dict = values.3;
+        let values: Vec<Value> = { let __t = self.handle_trigger_prices_and_params(Value::from(symbol), &paramsPostOnly, &[]); Value::from(vec![Value::from(__t.0), Value::from(__t.1), Value::from(__t.2), Value::Dict(__t.3)]) }.as_array().cloned().unwrap_or_default();
+        let triggerPrice: Option<String> = values.get(0).and_then(Value::as_str).map(str::to_owned);
+        let paramsTrigger: crate::value::Dict = (if let Some(Value::Dict(__m)) = values.get(3) { std::sync::Arc::clone(__m) } else { Default::default() });
         if (triggerPrice.is_some()) {
             request.insert("stopPrice".into(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
         }
@@ -3447,7 +3447,7 @@ impl Toobit {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut market: Option<crate::types::Market> = None;
@@ -3507,7 +3507,7 @@ impl Toobit {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let marketType: Option<String> = (self.handle_market_type_and_params(Value::Str("fetchClosedOrders".into()), market.as_ref(), &[&Value::from(&paramsUntil)])).0.as_str().map(str::to_owned);
@@ -3585,7 +3585,7 @@ impl Toobit {
         let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("fetchMyTrades".into()), Some(&market), &[&params]);
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), &paramsMarketType, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), &paramsMarketType, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -3687,7 +3687,7 @@ impl Toobit {
         if (since.is_some()) {
             request.insert("startTime".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (limit.is_some()) {
@@ -3878,7 +3878,7 @@ impl Toobit {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: crate::value::List = std::sync::Arc::new(Vec::new());

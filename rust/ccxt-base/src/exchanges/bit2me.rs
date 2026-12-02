@@ -1253,7 +1253,7 @@ impl Bit2me {
         //         }
         //     ]
         //
-        let assets: crate::value::Dict = self.safe_dict_t(&responses, Value::Int(0));
+        let assets: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let settings: crate::value::List = self.safe_list_t(&responses, Value::Int(1));
         let settingsById: crate::value::Dict = self.index_by(Value::Arr(settings), Value::Str("symbol".into()));
         let ids: Vec<Value> = Value::Array(assets.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
@@ -1567,7 +1567,7 @@ impl Bit2me {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (response.len() as i64) } {
-            let wallet: crate::value::Dict = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let wallet: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&wallet, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -1629,7 +1629,7 @@ impl Bit2me {
         //     ]
         //
         if (matches!(&response, Value::Arr(_))) {
-            let takeProfitLeg: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+            let takeProfitLeg: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut ocoOrder: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&takeProfitLeg), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
             ocoOrder.insert("info".into(), response);
             return Value::Map(ocoOrder);

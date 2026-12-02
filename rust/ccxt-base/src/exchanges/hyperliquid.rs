@@ -1097,8 +1097,8 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
                         let mut i: i64 = 0;
             let mut __for_first_38: bool = true;
             while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < (marginTiers.len() as i64) } {
-            let tier: crate::value::Dict = self.safe_dict_t(&marginTiers, Value::Int(i));
-            let nextTier: crate::value::Dict = self.safe_dict_t(&marginTiers, Value::Int((i + 1)));
+            let tier: crate::value::Dict = (if let Some(Value::Dict(__m)) = marginTiers.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let nextTier: crate::value::Dict = (if let Some(Value::Dict(__m)) = marginTiers.get((i + 1) as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let maxLeverage: Option<String> = self.safe_string_k_opt(&tier, "maxLeverage", &[]);
             // the maintenance margin rate is half of the initial margin rate at the max leverage of the tier
             let maintenanceMarginRate: Option<String> = crate::precise::Precise::stringDiv(&Value::Str("1".into()), &crate::precise::Precise::stringMul(&Value::Str("2".into()), &maxLeverage)).as_str().map(str::to_owned);
@@ -1221,7 +1221,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "calculate_rate_limiter_cost" => self.calculate_rate_limiter_cost(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_orders_for_symbols" => crate::types::IntoRaw::into_raw(self.cancel_orders_for_symbols(crate::types::FromRaw::from_raw(args.get(0).cloned().unwrap_or_default()), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_orders_request" => crate::Value::Dict(self.cancel_orders_request(args.get(0).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
                 "cancel_twap_order" => self.cancel_twap_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
@@ -2114,7 +2114,7 @@ impl Hyperliquid {
             let dexName: Option<String> = self.safe_string_opt(&fetchDexesList, Value::Int(i), &[]);
             let offset: Option<i64> = self.safe_integer(&perpDexesOffset, Value::from(dexName.as_deref()), &[]).as_i64();
             let response: crate::value::List = self.safe_list_t(&promises, Value::Int(i));
-            let meta: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+            let meta: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut collateralToken: Option<String> = self.safe_string_k_opt(&meta, "collateralToken", &[]);
             let universe: crate::value::List = self.safe_list_k_t(&meta, "universe");
             let assetCtxs: crate::value::List = self.safe_list_t(&response, Value::Int(1));
@@ -2217,7 +2217,7 @@ impl Hyperliquid {
         //     ]
         //
         //
-        let meta: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let meta: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let universe: crate::value::List = self.safe_list_k_t(&meta, "universe");
         let assetCtxs: crate::value::List = self.safe_list_t(&response, Value::Int(1));
         let mut result: Vec<Value> = Vec::new();
@@ -2356,7 +2356,7 @@ impl Hyperliquid {
         //     ]
         // ]
         //
-        let first: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let second: crate::value::List = self.safe_list_t(&response, Value::Int(1));
         let meta: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&first, "universe"));
         let tokens: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&first, "tokens"));
@@ -2383,7 +2383,7 @@ impl Hyperliquid {
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (meta.len() as i64) } {
             let market: crate::value::Dict = meta.get(i as usize).cloned().unwrap_or_default();
             let index: Option<i64> = self.safe_integer_k(&market, "index", &[]).as_i64();
-            let extraData: crate::value::Dict = self.safe_dict_t(&second, index);
+            let extraData: crate::value::Dict = (if let Some(__i) = index { if let Some(Value::Dict(__m)) = second.get(__i as usize) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let mut marketName: Option<String> = self.safe_string_k_opt(&market, "name", &[]);
             // if (marketName.indexOf ('/') < 0) {
             //     // there are some weird spot markets in testnet, eg @2
@@ -2602,7 +2602,7 @@ impl Hyperliquid {
                                 let mut i: i64 = 0;
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (balances.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                let balance: crate::value::Dict = self.safe_dict_t(&balances, Value::Int(i));
+                let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = balances.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let unifiedCode: Option<String> = self.safe_currency_code(self.safe_string_k(&balance, "coin", &[]).as_str(), None);
                 let code: Option<String> = (if (isSpot) { self.update_spot_currency_code(unifiedCode.as_deref()) } else { unifiedCode });
                 let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -2841,7 +2841,7 @@ impl Hyperliquid {
         }
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&symbols]);
         let method: Option<String> = self.safe_string_opt({ let __t = self.handle_option_and_params(params.clone(), Value::Str("fetchFundingRates".into()), Value::Str("method".into()), &[Value::Str("metaAndAssetCtxs".into())]); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsMethod: crate::value::Dict = self.safe_dict_t({ let __t = self.handle_option_and_params(params, Value::Str("fetchFundingRates".into()), Value::Str("method".into()), &[Value::Str("metaAndAssetCtxs".into())]); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(1));
+        let paramsMethod: crate::value::Dict = self.handle_option_and_params(params, Value::Str("fetchFundingRates".into()), Value::Str("method".into()), &[Value::Str("metaAndAssetCtxs".into())]).1;
         if (method.as_deref() == Some("predictedFundings")) {
             let __ws_arg_13 = self.extend(Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -2934,7 +2934,7 @@ impl Hyperliquid {
         //     ]
         //
         //
-        let meta: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let meta: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let universe: crate::value::List = self.safe_list_k_t(&meta, "universe");
         let assetCtxs: crate::value::List = self.safe_list_t(&response, Value::Int(1));
         let mut result: Vec<Value> = Vec::new();
@@ -4224,7 +4224,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
             let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
             if (clientOrderId.is_some()) {
@@ -4237,7 +4237,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_19: bool = true;
                 while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < ordersLength } {
-                let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+                let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
                 let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
                 if (clientOrderId.is_none()) {
@@ -4255,7 +4255,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_20: bool = true;
             while { if !__for_first_20 { i += 1; } __for_first_20 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             let mut market: crate::types::Market = (match self.market(marketId.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -4348,7 +4348,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_21: bool = true;
                 while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (orderReq.len() as i64) } {
-                let builtOrder: crate::value::Dict = self.safe_dict_t(&orderReq, Value::Int(i));
+                let builtOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orderReq.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let builtOrderType: crate::value::Dict = self.safe_dict_k_t(&builtOrder, "t");
                 let builtOrderLimit: crate::value::Dict = self.safe_dict_k_t(&builtOrderType, "limit");
                 let builtOrderTif: Option<String> = self.safe_string_k_opt(&builtOrderLimit, "tif", &[]);
@@ -4834,7 +4834,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_26: bool = true;
             while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
             let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
             if (clientOrderId.is_some()) {
@@ -4847,7 +4847,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_27: bool = true;
                 while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < ordersLength } {
-                let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+                let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let orderParams: crate::value::Dict = self.safe_dict_k_t(&rawOrder, "params");
                 let clientOrderId: Option<String> = self.safe_string2_opt(&orderParams, Value::Str("clientOrderId".into()), Value::Str("client_id".into()), &[]);
                 if (clientOrderId.is_none()) {
@@ -4862,7 +4862,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_28: bool = true;
             while { if !__for_first_28 { i += 1; } __for_first_28 = false; i < ordersLength } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(orders, Value::Int(i));
+            let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let id: Option<String> = self.safe_string_k_opt(&rawOrder, "id", &[]);
             let marketId: Option<String> = self.safe_string_k_opt(&rawOrder, "symbol", &[]);
             let mut market: crate::types::Market = (match self.market(marketId.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -5205,7 +5205,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_29: bool = true;
             while { if !__for_first_29 { i += 1; } __for_first_29 = false; i < (fundings.len() as i64) } {
-            let entry: Option<crate::value::Dict> = self.safe_dict_o(&fundings, Value::Int(i));
+            let entry: Option<crate::value::Dict> = fundings.get(i as usize).and_then(Value::as_dict);
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "time", &[]).as_i64();
             result.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -5306,7 +5306,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_30: bool = true;
             while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < (rawOrders.len() as i64) } {
-            let order: crate::value::Dict = self.safe_dict_t(&rawOrders, Value::Int(i));
+            let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawOrders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut extendOrder: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
                 m
@@ -5501,7 +5501,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_31: bool = true;
             while { if !__for_first_31 { i += 1; } __for_first_31 = false; i < (historicalOrders.len() as i64) } {
-            let rawOrder: crate::value::Dict = self.safe_dict_t(&historicalOrders, Value::Int(i));
+            let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = historicalOrders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let entry: crate::value::Dict = self.safe_dict_k_or(&rawOrder, "order", Value::from(&rawOrder));
             let mut oid: Option<String> = self.safe_string_k_opt(&entry, "oid", &[]);
             if (oid.is_some()) {
@@ -5729,7 +5729,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                 let mut i: i64 = 0;
                 let mut __for_first_32: bool = true;
                 while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < (myFills.len() as i64) } {
-                let twapFill: crate::value::Dict = self.safe_dict_t(&myFills, Value::Int(i));
+                let twapFill: crate::value::Dict = (if let Some(Value::Dict(__m)) = myFills.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let fill: crate::value::Dict = self.safe_dict_k_t(&twapFill, "fill");
                 let __ws_arg_30 = self.safe_string_k(&twapFill, "twapId", &[]);
                 twapFills.push(self.extend(fill, &[Value::Map({
@@ -5834,7 +5834,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_33: bool = true;
             while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < (response.len() as i64) } {
-            let fill: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let fill: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let liquidation: crate::value::Dict = self.safe_dict_k_t(&fill, "liquidation");
             // liquidator fills carry the liquidated counterparty here
             if ((user.as_deref() == self.safe_string_lower_k(&liquidation, "liquidatedUser", &[]).as_str())) {
@@ -6171,7 +6171,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if (symbolsLength > 0) && !self.in_array(&symbol, &symbolsNormalized) {
                 continue;
             }
-            let assetTable: crate::value::Dict = self.safe_dict_t(&tablesById, self.safe_string_k(&asset, "marginTableId", &[]));
+            let assetTable: crate::value::Dict = (if let Some(Value::Dict(__m)) = tablesById.get(self.safe_string_k(&asset, "marginTableId", &[]).as_str().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut marginTiers: Option<crate::value::List> = self.safe_list_k_o(&assetTable, "marginTiers");
             if (marginTiers.is_none()) {
                 // margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
@@ -6996,7 +6996,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_39: bool = true;
             while { if !__for_first_39 { i += 1; } __for_first_39 = false; i < (records.len() as i64) } {
-            let record: crate::value::Dict = crate::value::KeyRead::read(&&records, &Value::Int(i)).into_dict();
+            let record: crate::value::Dict = (if let Some(Value::Dict(__m)) = records.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&record, "type", &[]).as_str() == Some("vaultDeposit")) {
                 let delta: crate::value::Dict = self.safe_dict_k_t(&record, "delta");
                 let deltaVault: String = self.safe_string_k(&delta, "vault", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -7085,7 +7085,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_40: bool = true;
             while { if !__for_first_40 { i += 1; } __for_first_40 = false; i < (records.len() as i64) } {
-            let record: crate::value::Dict = crate::value::KeyRead::read(&&records, &Value::Int(i)).into_dict();
+            let record: crate::value::Dict = (if let Some(Value::Dict(__m)) = records.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&record, "type", &[]).as_str() == Some("vaultWithdraw")) {
                 let delta: crate::value::Dict = self.safe_dict_k_t(&record, "delta");
                 let deltaVault: String = self.safe_string_k(&delta, "vault", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -7799,7 +7799,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 }));
         let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchApprovedBuilders", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = self.handle_public_address("fetchApprovedBuilders", params).1;
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchApprovedBuilders", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("approvedBuilders".into()));
@@ -7856,7 +7856,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 }));
         let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingDelegations", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = self.handle_public_address("fetchStakingDelegations", params).1;
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingDelegations", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegations".into()));
@@ -7885,7 +7885,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 }));
         let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingSummary", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = self.handle_public_address("fetchStakingSummary", params).1;
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingSummary", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegatorSummary".into()));
@@ -7914,7 +7914,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 }));
         let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingHistory", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = self.handle_public_address("fetchStakingHistory", params).1;
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingHistory", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegatorHistory".into()));
@@ -7943,7 +7943,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 }));
         let userAddress: Option<String> = self.safe_string_opt({ let __t = self.handle_public_address("fetchStakingRewards", params.clone()); Value::from(vec![__t.0, Value::Dict(__t.1)]) }, Value::Int(0), &[]);
-        let paramsPublicAddress: crate::value::Dict = self.handle_public_address("fetchStakingRewards", params).1;
+        let paramsPublicAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = ({ let __t = self.handle_public_address("fetchStakingRewards", params); Value::from(vec![__t.0, Value::Dict(__t.1)]) }).as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("delegatorRewards".into()));
@@ -8078,7 +8078,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_42: bool = true;
             while { if !__for_first_42 { i += 1; } __for_first_42 = false; i < (rows.len() as i64) } {
             let reserve: crate::value::List = self.safe_list_t(&rows, Value::Int(i));
-            let reserveState: crate::value::Dict = self.safe_dict_t(&reserve, Value::Int(1));
+            let reserveState: crate::value::Dict = (if let Some(Value::Dict(__m)) = reserve.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
             let __ws_arg_55 = self.extend(reserveState, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("token".to_string(), self.safe_string(&reserve, Value::Int(0), &[]));
@@ -8155,7 +8155,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_43: bool = true;
             while { if !__for_first_43 { i += 1; } __for_first_43 = false; i < (codes.len() as i64) } {
             let code: Value = codes.get(i as usize).cloned().unwrap_or(Value::Null);
-            let currency: crate::value::Dict = self.safe_dict_t(&currencies, &code);
+            let currency: crate::value::Dict = (if let Value::Dict(__d) = &currencies { if let Some(Value::Dict(__m)) = __d.get(code.to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let currencyInfo: crate::value::Dict = self.safe_dict_k_t(&currency, "info");
             if (self.safe_string_k(&currencyInfo, "index", &[]).as_str() == tokenIndex) {
                 return code.as_str().map(str::to_owned);
@@ -8229,7 +8229,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut __for_first_44: bool = true;
             while { if !__for_first_44 { i += 1; } __for_first_44 = false; i < (tokenToState.len() as i64) } {
             let tokenState: crate::value::List = self.safe_list_t(&tokenToState, Value::Int(i));
-            let state: crate::value::Dict = self.safe_dict_t(&tokenState, Value::Int(1));
+            let state: crate::value::Dict = (if let Some(Value::Dict(__m)) = tokenState.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
             let borrow: crate::value::Dict = self.safe_dict_k_t(&state, "borrow");
             // tokens that are only supplied have nothing borrowed
             if crate::precise::Precise::stringGt(&self.safe_string_k(&borrow, "value", &[Value::Str("0".into())]), &Value::Str("0".into())).as_bool() == Some(true) {
@@ -8298,7 +8298,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_45: bool = true;
             while { if !__for_first_45 { i += 1; } __for_first_45 = false; i < (data.len() as i64) } {
-            let mut record: crate::value::Dict = self.safe_dict_t(data, Value::Int(i));
+            let mut record: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let delta: indexmap::IndexMap<String, Value> = self.safe_dict_k(&record, "delta", &[Value::Map({
                 let m = indexmap::IndexMap::new();
                 m

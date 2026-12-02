@@ -1695,7 +1695,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (action.as_deref() == Some("0")) {
             let subscriptionsById: crate::value::Dict = self.index_by(&__ch.subscriptions, Value::Str("id".into()));
             let subId: Option<i64> = self.safe_integer_k(&data, "L", &[]).as_i64();
-            let subscription: crate::value::Dict = self.safe_dict_t(&subscriptionsById, subId); // original watch subscription
+            let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = subscriptionsById.get((if let Some(__k) = subId { __k.to_string() } else { "null".to_string() }).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() }); // original watch subscription
             let subHash: String = self.safe_string_k(&subscription, "subHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let unsubHash: String = format!("{}{}", "unsubscribe::", subHash);
             let unsubsciption: crate::value::Dict = (if let Some(Value::Dict(__m)) = __ch.subscriptions.get(unsubHash.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() }); // unWatch subscription
@@ -1738,7 +1738,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let data: crate::value::Dict = self.safe_dict_k_t(&first, "d");
         let requestId: Option<i64> = self.safe_integer_k(&data, "L", &[]).as_i64();
         let subscriptionsById: crate::value::Dict = self.index_by(&__ch.subscriptions, Value::Str("id".into()));
-        let subscription: crate::value::Dict = self.safe_dict_t(&subscriptionsById, requestId);
+        let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = subscriptionsById.get((if let Some(__k) = requestId { __k.to_string() } else { "null".to_string() }).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let messageHash: Option<String> = self.safe_string_k_opt(&subscription, "subHash", &[]);
         let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), json_stringify(message));
         let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {

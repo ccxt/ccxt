@@ -534,10 +534,10 @@ impl Phemex {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (message.len() as i64) } {
-            let mut balance: crate::value::Dict = self.safe_dict_t(&message, Value::Int(i));
+            let mut balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = message.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
-            let currency: crate::value::Dict = self.safe_dict_t(&self.currencies, Value::from(code.as_deref()));
+            let currency: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.currencies.get(code.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let scale: i64 = self.safe_integer_k(&currency, "valueScale", &[Value::Int(8)]).as_i64().unwrap_or(8);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
             let mut usedRv: Option<String> = self.safe_string_k_opt(&balance, "totalUsedBalanceRv", &[]);
@@ -781,7 +781,7 @@ impl Phemex {
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(subscribe), &[params]);
-        let ticker: crate::value::Dict = self.watch_multiple(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await.into_dict();
+        let ticker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, &request, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();

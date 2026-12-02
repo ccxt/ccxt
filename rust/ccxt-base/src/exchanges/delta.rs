@@ -2283,7 +2283,7 @@ impl Delta {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).copied();
-            let item: crate::value::Dict = self.safe_dict_t(&input, Value::from(key.as_deref()));
+            let item: crate::value::Dict = (if let Value::Dict(__d) = &input { if let Some(Value::Dict(__m)) = __d.get(key.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let numericIdString: Option<String> = self.safe_string_k_opt(&item, "numericId", &[]);
             if (numericIdString.is_none()) {
                 continue;

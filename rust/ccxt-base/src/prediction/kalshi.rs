@@ -793,7 +793,7 @@ impl crate::exchange::DerivedExchange for Kalshi {
         let api = api.as_array().unwrap_or(&__api_empty);
         let apiGroup: Option<&str> = api.get(0).and_then(Value::as_str);
         let access: Option<String> = api.get(1).and_then(Value::as_str).map(str::to_owned);
-        let baseUrls: crate::value::Dict = self.urls.get("api").cloned().unwrap_or(Value::Null).into_dict();
+        let baseUrls: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.urls.get("api") { std::sync::Arc::clone(__m) } else { Default::default() });
         let baseUrlDefault: String = self.safe_string_k(&baseUrls, "kalshi", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let baseUrl: Option<String> = self.safe_string_opt(&baseUrls, Value::from(apiGroup.as_deref()), &[&baseUrlDefault]);
         let implodedPath: String = self.implode_params(Value::from(path), &params);

@@ -1203,7 +1203,7 @@ impl Luno {
                                 let mut j: i64 = 0;
                 let mut __for_first_0: bool = true;
                 while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
-                let mut networkEntry: Option<crate::value::Dict> = self.safe_dict_o(&chains, Value::Int(j));
+                let mut networkEntry: Option<crate::value::Dict> = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).and_then(Value::as_dict);
                 let networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "name", &[]);
                 let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
                 if (networkCode.is_some()) {
@@ -2361,7 +2361,7 @@ impl Luno {
         m.insert("percentage".to_string(), Value::Bool(false));
     m
 }));
-        return Value::Dict(self.assign_default_deposit_withdraw_fees(Value::Map(result), &[crate::Value::from(Some(&currency))]));
+        return Value::Dict(self.assign_default_deposit_withdraw_fees(std::sync::Arc::new(result), &[crate::Value::from(Some(&currency))]));
         Value::Null
         }).await?))
     }

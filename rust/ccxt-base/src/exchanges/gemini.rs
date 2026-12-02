@@ -464,7 +464,7 @@ impl crate::exchange::DerivedExchange for Gemini {
             let conflictingMarkets: crate::value::Dict = self.safe_dict_k_t(&self.options, "conflictingMarkets");
             let mut lowerCaseId: Option<String> = marketIdWithoutPerp.as_deref().map(str::to_lowercase);
             if (matches!(lowerCaseId.as_deref(), Some(__k) if conflictingMarkets.contains_key(__k))) {
-                let conflictingMarket: crate::value::Dict = crate::value::KeyRead::read(&&conflictingMarkets, &Value::from(lowerCaseId.as_deref())).into_dict();
+                let conflictingMarket: crate::value::Dict = (if let Some(__k) = lowerCaseId.as_deref() { if let Some(Value::Dict(__m)) = conflictingMarkets.get(__k) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 baseId = self.safe_string_k_opt(&conflictingMarket, "base", &[]);
                 quoteId = self.safe_string_k_opt(&conflictingMarket, "quote", &[]);
                 if isPerp {
@@ -2464,7 +2464,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());

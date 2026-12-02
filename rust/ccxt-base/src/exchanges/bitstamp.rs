@@ -2732,7 +2732,7 @@ impl Bitstamp {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
-            let mut market: Option<crate::value::Dict> = self.safe_dict_o(&response, Value::Int(i));
+            let mut market: Option<crate::value::Dict> = response.get(i as usize).and_then(Value::as_dict);
             let baseId: Option<String> = self.safe_string_k_opt(&market, "base_currency", &[]);
             let quoteId: Option<String> = self.safe_string_k_opt(&market, "counter_currency", &[]);
             let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);
@@ -3542,7 +3542,7 @@ impl Bitstamp {
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (ids.len() as i64) } {
             let id: Option<&str> = ids.get(i as usize).and_then(Value::as_str);
-            let fees: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let fees: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
             if (codes != Value::Null) && !self.in_array(&code, &codes) {
                 continue;
@@ -4016,7 +4016,7 @@ impl Bitstamp {
         if (since.is_some()) {
             request.insert("since_timestamp".into(), ((match ((Value::from(since)).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.round())).unwrap_or(Value::Null));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("until_timestamp".into()), Value::Map(request), &paramsPaginate, &[Value::Float(0.001)]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("until_timestamp".into()), std::sync::Arc::new(request), &paramsPaginate, &[Value::Float(0.001)]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (limit.is_some()) {

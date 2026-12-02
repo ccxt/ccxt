@@ -309,16 +309,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         if (parentSymbol.is_some()) {
             parentMarket = Some(self.safe_market(parentSymbol.as_deref(), None, &[]));
         }
-        let ctx: crate::value::Dict = (if (parentMarket.is_some()) { self.safe_dict(self.safe_dict_k(&parentMarket, "info", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::Str("ctx".into()), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]) } else { Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) }).into_dict();
+        let ctx: crate::value::Dict = (if let Some(Value::Dict(__m)) = parentMarket.as_ref().and_then(|__p| __p.raw.as_map()).and_then(|__i| __i.get("info")).and_then(Value::as_map).and_then(|__c| __c.get("ctx")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let dayVolume: Option<f64> = self.safe_number_k(&ctx, "dayNtlVlm", &[]).as_f64();
         return Some(self.safe_prediction_ticker(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -410,7 +401,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "calculate_price_precision" => self.calculate_price_precision(args.get(0).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default()),
                 "calculate_rate_limiter_cost" => self.calculate_rate_limiter_cost(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "construct_phantom_agent" => crate::Value::Dict(self.construct_phantom_agent(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
@@ -1014,7 +1005,7 @@ impl Hyperliquid {
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (outcomesList.len() as i64) } {
             let outcomeInfo: crate::value::Dict = outcomesList.get(i as usize).cloned().unwrap_or_default();
             let outcomeId: Value = self.safe_integer_k(&outcomeInfo, "outcome", &[Value::Int(i)]);
-            let linkedQuestion: crate::value::Dict = self.safe_dict_t(&outcomesToQuestions, Value::Str(format!("{}", outcomeId).into()));
+            let linkedQuestion: crate::value::Dict = (if let Some(Value::Dict(__m)) = outcomesToQuestions.get(format!("{}", outcomeId).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
             let market: crate::value::Dict = self.parse_outcome_market(&outcomeInfo, Value::Str(format!("{}", outcomeId).into()), outcomeId, &[&Value::Dict(linkedQuestion)]);
             markets.push(Value::from(&market));
             // Build outcomes dictionary from market outcomes
@@ -1315,11 +1306,7 @@ impl Hyperliquid {
         //     }
         //
         // l2Book returns null for coins without an order book; coerce to an empty dict
-        let tickerData: crate::value::Dict = self.safe_dict_t(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("book".to_string(), response);
-    m
-}), Value::Str("book".into()));
+        let tickerData: crate::value::Dict = (if let Value::Dict(__m) = &response { std::sync::Arc::clone(__m) } else { Default::default() });
         return <Self as crate::exchange::DerivedExchange>::parse_prediction_ticker(self, Some(&tickerData), outcomeObj.as_ref()).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -1702,7 +1689,7 @@ impl Hyperliquid {
     m
 })]).await]);
         let results: crate::value::List = promise_all(&Value::Arr(promises)).await;
-        let response: crate::value::Dict = self.safe_dict_t(&results, Value::Int(0));
+        let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = results.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let midsResponse: Value = crate::value::KeyRead::read(&&results, &Value::Int(1));
         let balances: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balances"));
         let allMids: crate::value::Dict = Self::info_dict(midsResponse);
@@ -2269,7 +2256,7 @@ impl Hyperliquid {
                         let mut i: i64 = 0;
             let mut __for_first_21: bool = true;
             while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < (rawOrders.len() as i64) } {
-            let order: crate::value::Dict = self.safe_dict_t(&rawOrders, Value::Int(i));
+            let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawOrders.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             ordersWithStatus.push(self.extend(order, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("ccxtStatus".to_string(), Value::Str("open".into()));
@@ -2746,10 +2733,7 @@ impl Hyperliquid {
         let markets: crate::value::List = self.safe_list_k_t(&raw, "markets");
         // Extract info from first market
         let marketsLength: i64 = markets.len() as i64;
-        let firstMarket: crate::value::Dict = (if (marketsLength > 0) { markets.get(0).cloned().unwrap_or(Value::Null) } else { Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}) }).into_dict();
+        let firstMarket: crate::value::Dict = (if let Some(Value::Dict(__m)) = markets.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let firstInfo: crate::value::Dict = self.safe_dict_k_t(&firstMarket, "info");
         let desc: crate::value::Dict = self.safe_dict_k_t(&firstInfo, "parsedDescription");
         let underlying: Option<String> = self.safe_string_k_opt(&desc, "underlying", &[]);

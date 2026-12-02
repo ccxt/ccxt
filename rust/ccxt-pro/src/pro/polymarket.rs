@@ -779,7 +779,7 @@ impl Polymarket {
         if (rowsLength == 0) {
             return;
         }
-        let first: crate::value::Dict = self.safe_dict_t(&rows, Value::Int(0));
+        let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = rows.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let marketId: Option<String> = self.safe_string_k_opt(&first, "iid", &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

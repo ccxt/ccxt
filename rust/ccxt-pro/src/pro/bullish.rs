@@ -898,7 +898,7 @@ impl Bullish {
             m
         });
         let tradingAccountId: Option<String> = self.safe_string_k_opt(&params, "tradingAccountId", &[]);
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (tradingAccountId.is_some()) { Value::Str("tradingAccountId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (tradingAccountId.is_some()) { self.omit_t(&params, Value::Str("tradingAccountId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (tradingAccountId.is_some()) {
             request.insert("tradingAccountId".into(), tradingAccountId.map(Value::from).unwrap_or(Value::Null));
         }
@@ -1077,7 +1077,7 @@ impl Bullish {
             m
         });
         let tradingAccountId: Option<String> = self.safe_string_k_opt(&params, "tradingAccountId", &[]);
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (tradingAccountId.is_some()) { Value::Str("tradingAccountId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (tradingAccountId.is_some()) { self.omit_t(&params, Value::Str("tradingAccountId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (tradingAccountId.is_some()) {
             request.insert("tradingAccountId".into(), tradingAccountId.map(Value::from).unwrap_or(Value::Null));
         }
@@ -1237,7 +1237,7 @@ impl Bullish {
         });
         let mut messageHash: String = "balance".to_string();
         let tradingAccountId: Option<String> = self.safe_string_k_opt(&params, "tradingAccountId", &[]);
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (tradingAccountId.is_some()) { Value::Str("tradingAccountId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (tradingAccountId.is_some()) { self.omit_t(&params, Value::Str("tradingAccountId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (tradingAccountId.is_some()) {
             request.insert("tradingAccountId".into(), Value::from(tradingAccountId.as_deref()));
             messageHash.push_str(&format!("{}{}", "::", tradingAccountId.as_deref().unwrap_or("null")));

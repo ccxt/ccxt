@@ -2205,7 +2205,7 @@ impl Tokocrypto {
         let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
         let (mut response, response__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.binance_get_ticker24hr(&[&__ws_arg_5]).await { Value::Arr(__l) => (Some(__l), None), Value::Dict(__d) => (None, Some(__d)), _ => (None, None) });
         if (response.is_some()) {
-            let firstTicker: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+            let firstTicker: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, Some(&firstTicker), Some(&market)).map_or(Value::Null, Value::Dict);
         }
         let __ws_arg_6 = self.extend_t(Value::Map({

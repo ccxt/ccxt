@@ -1320,7 +1320,7 @@ impl Onetrading {
                         let mut i: i64 = 0;
             let mut __for_first_5: bool = true;
             while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (balanceKeys.len() as i64) } {
-            let newBalance: Option<crate::value::Dict> = self.safe_dict_o(&update, balanceKeys.get(i as usize).cloned().unwrap_or(Value::Null));
+            let newBalance: Option<crate::value::Dict> = (if let Some(__k) = balanceKeys.get(i as usize).and_then(Value::as_str) { update.get(__k).and_then(Value::as_dict) } else { None });
             if (newBalance.is_some()) {
                 self.update_balance(&newBalance);
             }
@@ -1403,7 +1403,7 @@ impl Onetrading {
         let marketId: String = self.safe_string_k(&market, "id", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null), "ws", &[]);
         let timeframes: crate::value::Dict = self.safe_dict_k_t(&self.options, "timeframes");
-        let timeframeId: Option<crate::value::Dict> = self.safe_dict_o(&timeframes, &timeframe);
+        let timeframeId: Option<crate::value::Dict> = timeframes.get(timeframe.as_str().unwrap_or("null")).and_then(Value::as_dict);
         if (timeframeId.is_none()) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " this interval is not supported, please provide one of the supported timeframes")));
         }
@@ -1419,7 +1419,7 @@ impl Onetrading {
         if (client != Value::Null) {
             subscription = self.safe_dict(&__ch.subscriptions, subscriptionHash.clone(), &[]);
             if (subscription != Value::Null) {
-                let ohlcvMarket: crate::value::Dict = self.safe_dict_t(&subscription, Value::from(marketId.as_str()));
+                let ohlcvMarket: crate::value::Dict = (if let Value::Dict(__d) = &subscription { if let Some(Value::Dict(__m)) = __d.get(marketId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 let marketSubscribed: bool = self.safe_bool_opt(&ohlcvMarket, timeframe.clone(), &[Value::Bool(false)]).unwrap_or(false);
                 if !marketSubscribed {
                     type_var = "UPDATE_SUBSCRIPTION".to_string();

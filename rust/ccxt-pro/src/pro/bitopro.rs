@@ -739,7 +739,7 @@ impl Bitopro {
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (currencies.len() as i64) } {
             let currency: Option<String> = self.safe_string_opt(&currencies, Value::Int(i), &[]);
-            let balance: crate::value::Dict = self.safe_dict_t(&data, currency.map(Value::from).unwrap_or(Value::Null));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(currency.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());

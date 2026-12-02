@@ -261,7 +261,7 @@ impl crate::exchange::DerivedExchange for Opinion {
         let api = api.as_array().unwrap_or(&__api_empty);
         let apiGroup: Option<&str> = api.get(0).and_then(Value::as_str);
         let access: Option<String> = api.get(1).and_then(Value::as_str).map(str::to_owned);
-        let baseUrls: crate::value::Dict = self.urls.get("api").cloned().unwrap_or(Value::Null).into_dict();
+        let baseUrls: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.urls.get("api") { std::sync::Arc::clone(__m) } else { Default::default() });
         let baseUrl: Option<String> = self.safe_string_opt(&baseUrls, Value::from(apiGroup.as_deref()), &[&crate::value::KeyRead::key_read(&&baseUrls, "opinion")]);
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseUrl.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), &params));
         let query: crate::value::Dict = self.omit_t(params, self.extract_params(Value::from(path)), &[]);
@@ -719,7 +719,7 @@ impl Opinion {
                                 let mut i: i64 = 0;
                 let mut __for_first_1: bool = true;
                 while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < rawMarketsLength } {
-                let raw: crate::value::Dict = self.safe_dict_t(&rawMarkets, Value::Int(i));
+                let raw: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawMarkets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 fetchedRawRows.push(Value::from(&raw));
                 let marketType: Option<i64> = self.safe_integer_k(&raw, "marketType", &[]).as_i64();
                 if (marketType == Some(1)) {
@@ -1313,8 +1313,8 @@ impl Opinion {
     m
 }), &[&params])]).await]);
         let priceResponsebookResponseVariable: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
-        let priceResponse: crate::value::Dict = priceResponsebookResponseVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-        let bookResponse: crate::value::Dict = priceResponsebookResponseVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
+        let priceResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = priceResponsebookResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let bookResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = priceResponsebookResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let response: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("price".to_string(), Value::Dict(priceResponse));
@@ -2631,7 +2631,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < marketKeysLength } {
-            let market: crate::value::Dict = self.safe_dict_t(&self.markets, marketKeys.get(i as usize).cloned().unwrap_or(Value::Null));
+            let market: crate::value::Dict = (if let Some(__d) = &self.markets { if let Some(Value::Dict(__m)) = __d.get(marketKeys.get(i as usize).and_then(Value::as_str).unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let info: crate::value::Dict = self.safe_dict_k_t(&market, "info");
             if (self.safe_integer_k(&info, "marketId", &[]).as_f64() == marketId.as_f64()) {
                 let outcomes: crate::value::List = self.safe_list_k_t(&market, "outcomes");
@@ -2723,7 +2723,7 @@ if _try_result.is_err() {
         //     }
         //
         let tokenId: Option<String> = (match message.get("tokenId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let outcomeObj: crate::value::Dict = self.safe_dict_t(self.exchange.outcomes_by_id.clone(), tokenId.map(Value::from).unwrap_or(Value::Null));
+        let outcomeObj: crate::value::Dict = (if let Value::Dict(__d) = &self.exchange.outcomes_by_id { if let Some(Value::Dict(__m)) = __d.get(tokenId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
         let sym: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         if (sym.is_none()) {
             return;

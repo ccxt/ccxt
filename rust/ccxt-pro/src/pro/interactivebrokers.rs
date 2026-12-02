@@ -70,7 +70,7 @@ impl crate::exchange_generated::ExchangeBase for Interactivebrokers {
                 "ibkr_un_watch_market_data" => self.ibkr_un_watch_market_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]).await,
                 "ibkr_unsubscribe" => self.ibkr_unsubscribe(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..]).await,
                 "ibkr_unsubscribe_market_data" => self.ibkr_unsubscribe_market_data(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref()).await,
-                "ibkr_watch_market_data" => self.ibkr_watch_market_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]).await,
+                "ibkr_watch_market_data" => Value::Dict(self.ibkr_watch_market_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]).await),
                 "ping" => self.ping(args.get(0).cloned().unwrap_or(crate::Value::Null)),
                 "un_watch_balance" => self.un_watch_balance(&args[..].iter().collect::<Vec<_>>()).await,
                 "un_watch_bids_asks" => crate::types::IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
@@ -565,7 +565,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let optional_args: &[Value] = &__optional_args;
         let symbols = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
-        let ticker: crate::value::Dict = self.ibkr_watch_market_data("ticker", &[symbols.clone(), Value::Dict(params)]).await.into_dict();
+        let ticker: crate::value::Dict = self.ibkr_watch_market_data("ticker", &[symbols.clone(), Value::Dict(params)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -597,7 +597,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let optional_args: &[Value] = &__optional_args;
         let symbols = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
-        let ticker: crate::value::Dict = self.ibkr_watch_market_data("bidask", &[symbols.clone(), Value::Dict(params)]).await.into_dict();
+        let ticker: crate::value::Dict = self.ibkr_watch_market_data("bidask", &[symbols.clone(), Value::Dict(params)]).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
@@ -622,7 +622,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the updated ticker
  */
-    pub async fn ibkr_watch_market_data(&mut self, topic: &str, optional_args: &[Value]) -> Value {
+    pub async fn ibkr_watch_market_data(&mut self, topic: &str, optional_args: &[Value]) -> crate::value::Dict {
         let symbols = get_arg(optional_args, 0, Value::Null);
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -667,10 +667,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.ibkr_subscribe(&client.as_value(), (messageHashes.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default(), request.map(Value::from).unwrap_or(Value::Null), &[Value::Dict(subscription)]).await;
         }
         }
-        let ticker: Value = self.watch_multiple(url.as_deref(), Value::from(messageHashes), Value::Null, Value::Null, Value::Null).await;
-        return ticker;
-
-    Value::Null
+        return self.watch_multiple_dict(url.as_deref(), Value::from(messageHashes), Value::Null, Value::Null, Value::Null).await;
 }
 
 /*
@@ -788,7 +785,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let symbol: Value = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]);
         // the updates are deltas (only the changed fields are sent), they are merged into the previous raw ticker,
         // the bidsasks cache is the fallback in case the tickers cache was cleaned by unWatchTickers
-        let mut previous: Option<crate::value::Dict> = self.safe_dict_o(&self.tickers, &symbol);
+        let mut previous: Option<crate::value::Dict> = self.tickers.get(symbol.as_str().unwrap_or("null")).and_then(Value::as_dict);
         if (previous.is_none()) {
             previous = self.safe_dict_or_o(self.bidsasks.clone(), &symbol, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -1329,7 +1326,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let rowId: String = format!("{}{}", "r", rowNumber.as_deref().unwrap_or("null"));
             let mut price: Option<String> = self.safe_string_k_opt(&entry, "price", &[]);
             if (price.is_none()) {
-                let previousRow: crate::value::Dict = self.safe_dict_t(&ladder, Value::from(rowId.as_str()));
+                let previousRow: crate::value::Dict = (if let Value::Dict(__d) = &ladder { if let Some(Value::Dict(__m)) = __d.get(rowId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 price = self.safe_string_k_opt(&previousRow, "price", &[]);
             }
             if let Value::Dict(__d) = &mut ladder { std::sync::Arc::make_mut(__d).insert(rowId, Value::Map({
@@ -1489,7 +1486,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                                         let mut i: i64 = 0;
                     let mut __for_first_15: bool = true;
                     while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (snapshot.len() as i64) } {
-                    let rawOrder: crate::value::Dict = snapshot.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+                    let rawOrder: crate::value::Dict = (if let Some(Value::Dict(__m)) = snapshot.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let orderId: Option<String> = self.safe_string_k_opt(&rawOrder, "orderId", &[]);
                     if (orderId.is_some()) {
                         rawOrders.insert(orderId.as_deref().unwrap_or("null").to_string(), Value::Dict(rawOrder));
@@ -1611,7 +1608,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let orderId: Option<String> = self.safe_string_k_opt(&rawOrder, "orderId", &[]);
             let mut merged: Value = rawOrder.clone();
             if (orderId.is_some()) {
-                let previous: crate::value::Dict = self.safe_dict_t(&rawOrders, Value::from(orderId.as_deref()));
+                let previous: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawOrders.get(orderId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                 merged = self.extend(previous, &[rawOrder]);
                 rawOrders.insert(orderId.as_deref().unwrap_or("null").to_string(), merged.clone());
             }
@@ -1804,8 +1801,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 continue;
             }
             if skipDuplicates {
-                let cachedBySymbol: crate::value::Dict = self.safe_dict_t(&self.myTrades.hashmap(), crate::value::KeyRead::key_read(&&trade, "symbol"));
-                let cached: Option<crate::value::Dict> = self.safe_dict_o(&cachedBySymbol, crate::value::KeyRead::key_read(&&trade, "id"));
+                let cachedBySymbol: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.myTrades.hashmap().get(crate::value::KeyRead::key_read(&&trade, "symbol").to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
+                let cached: Option<crate::value::Dict> = (if let Some(__k) = trade.get("id").and_then(Value::as_text) { cachedBySymbol.get(__k.as_ref()).and_then(Value::as_dict) } else { None });
                 if (cached.is_some()) {
                     let cachedInfo: crate::value::Dict = self.safe_dict_k_t(&cached, "info");
                     if (json_stringify(&cachedInfo).as_str() == json_stringify(&rawTrade).as_str()) {

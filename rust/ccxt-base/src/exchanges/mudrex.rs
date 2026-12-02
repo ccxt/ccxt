@@ -1078,7 +1078,7 @@ impl Mudrex {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (rows.len() as i64) } {
-            let t: crate::value::Dict = self.safe_dict_t(&rows, Value::Int(i));
+            let t: crate::value::Dict = (if let Some(Value::Dict(__m)) = rows.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let sym: Option<String> = self.safe_string_k_opt(&t, "symbol", &[]);
             if (sym.is_none()) {
                 continue;
@@ -1883,7 +1883,7 @@ impl Mudrex {
             }
             let numCandidates: i64 = candidates.len() as i64;
             if numCandidates > 0 {
-                let found: crate::value::Dict = candidates.get(0).cloned().unwrap_or(Value::Null).into_dict();
+                let found: crate::value::Dict = (if let Some(Value::Dict(__m)) = candidates.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 positionId = self.safe_string_k_opt(&found, "id", &[]);
             }
         }
@@ -2096,7 +2096,7 @@ impl Mudrex {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (allRows.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&allRows, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = allRows.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let feeType: Option<String> = self.safe_string_k_opt(&entry, "fee_type", &[]);
             let pairKey: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&entry, "symbol", &[Value::Str("".into())]), Value::Str(":".into())).into()), self.safe_string_k(&entry, "created_at", &[Value::Str("".into())])).into()), ":").into()), self.safe_string_k(&entry, "transaction_amount", &[Value::Str("".into())]));
             if (feeType.as_deref() == Some("TRANSACTION")) {

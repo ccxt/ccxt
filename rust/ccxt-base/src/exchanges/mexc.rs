@@ -1207,7 +1207,7 @@ impl crate::exchange::DerivedExchange for Mexc {
         }
         }
         result.insert("networks".into(), Value::Map(networks));
-        return Some(self.assign_default_deposit_withdraw_fees(Value::Map(result), &[]));
+        return Some(self.assign_default_deposit_withdraw_fees(std::sync::Arc::new(result), &[]));
 
     None
 }
@@ -1348,7 +1348,7 @@ impl crate::exchange_generated::ExchangeBase for Mexc {
                 "add_margin" => crate::types::IntoRaw::into_raw(self.add_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "close_all_positions" => crate::types::IntoRaw::into_raw(self.close_all_positions(args.get(0).cloned().unwrap_or_default()).await),
                 "create_deposit_address" => crate::types::IntoRaw::into_raw(self.create_deposit_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "create_market_buy_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_buy_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -1388,7 +1388,7 @@ impl crate::exchange_generated::ExchangeBase for Mexc {
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_trades" => crate::types::IntoRaw::into_raw(self.fetch_order_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
                 "fetch_orders" => crate::types::IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_orders_by_ids" => Value::Arr(self.fetch_orders_by_ids(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "fetch_orders_by_ids" => Value::Arr(self.fetch_orders_by_ids(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_orders_by_state" => self.fetch_orders_by_state(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "fetch_position" => crate::types::IntoRaw::into_raw(self.fetch_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_position_mode" => crate::types::IntoRaw::into_raw(self.fetch_position_mode(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
@@ -4127,7 +4127,7 @@ impl Mexc {
             return self.fetch_paginated_call_deterministic("fetchOHLCV", symbol.as_str(), since, limit.as_i64(), timeframe.as_str(), &[&Value::from(&paramsPaginate), &Value::from(maxLimit)]).await;
         }
         let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "timeframes");
-        let timeframes: crate::value::Dict = self.safe_dict_t(&options, Value::from((market).market_type.clone()));
+        let timeframes: crate::value::Dict = (if let Some(Value::Dict(__m)) = options.get((market).market_type.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let timeframeValue: Option<String> = self.safe_string_opt(&timeframes, &timeframe, &[]);
         let duration: i64 = ((self.parse_timeframe(&timeframe)) * 1000);
         let mut request: indexmap::IndexMap<String, Value> = ({
@@ -4629,7 +4629,7 @@ impl Mexc {
         if (price.is_some()) {
             request.insert("price".into(), Value::from(self.price_to_precision(Some(symbol.as_str()), Value::from(price))));
         }
-        let paramsWithoutCost: crate::value::Dict = self.omit_t(&params, if (type_var == Some("market")) { Value::Str("cost".into()) } else { Value::Null }, &[]);
+        let paramsWithoutCost: crate::value::Dict = (if (type_var == Some("market")) { self.omit_t(&params, Value::Str("cost".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let clientOrderId: Option<String> = self.safe_string_k_opt(&paramsWithoutCost, "clientOrderId", &[]);
         if (clientOrderId.is_some()) {
             request.insert("newClientOrderId".into(), Value::from(clientOrderId.as_deref()));
@@ -4999,7 +4999,7 @@ impl Mexc {
             }  else {
                 request.insert("orderId".into(), id);
             }
-            let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (clientOrderId.is_some()) { Value::Str("clientOrderId".into()) } else { Value::Null }, &[]);
+            let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, Value::Str("clientOrderId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
             let marginModequeryVariable = self.handle_margin_mode_and_params(Value::Str("fetchOrder".into()), &[&Value::from(&paramsOmitted)]);
             let marginMode: Option<String> = marginModequeryVariable.0.as_str().map(str::to_owned);
             let query: crate::value::Dict = marginModequeryVariable.1;
@@ -5864,7 +5864,7 @@ impl Mexc {
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let response: crate::value::Dict = self.fetch_account_helper(marketType.as_deref(), &query).await.into_dict();
+        let response: crate::value::Dict = (if let Value::Dict(__d) = self.fetch_account_helper(marketType.as_deref(), &query).await { __d } else { Default::default() });
         let data: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&response, "balances"));
         let mut result: Vec<Value> = Vec::new();
         {
@@ -6028,16 +6028,16 @@ impl Mexc {
                                 let mut i: i64 = 0;
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (wallet.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&wallet, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = wallet.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let base: crate::value::Dict = self.safe_dict_k_t(&entry, "baseAsset");
                 let quote: crate::value::Dict = self.safe_dict_k_t(&entry, "quoteAsset");
                 let baseCode: Option<String> = self.safe_currency_code(self.safe_string_k(&base, "asset", &[]).as_str(), None);
                 let quoteCode: Option<String> = self.safe_currency_code(self.safe_string_k(&quote, "asset", &[]).as_str(), None);
                 if (baseCode.is_some()) {
-                    result = self.merge_balance_account(Value::Dict(result), baseCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&base)));
+                    result = self.merge_balance_account(result, baseCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&base)));
                 }
                 if (quoteCode.is_some()) {
-                    result = self.merge_balance_account(Value::Dict(result), quoteCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&quote)));
+                    result = self.merge_balance_account(result, quoteCode.map(Value::from).unwrap_or(Value::Null), Value::Dict(self.parse_balance_helper(&quote)));
                 }
             }
             }
@@ -6047,7 +6047,7 @@ impl Mexc {
                                 let mut i: i64 = 0;
                 let mut __for_first_6: bool = true;
                 while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (wallet.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&wallet, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = wallet.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let currencyId: Option<String> = self.safe_string_k_opt(&entry, "currency", &[]);
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                 let mut account: crate::value::Dict = self.account();
@@ -6064,7 +6064,7 @@ impl Mexc {
                                 let mut i: i64 = 0;
                 let mut __for_first_7: bool = true;
                 while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (wallet.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&wallet, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = wallet.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let currencyId: Option<String> = self.safe_string_k_opt(&entry, "asset", &[]);
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                 let mut account: crate::value::Dict = self.account();
@@ -7692,7 +7692,7 @@ impl Mexc {
                         let mut i: i64 = 0;
             let mut __for_first_10: bool = true;
             while { if !__for_first_10 { i += 1; } __for_first_10 = false; i < (response.len() as i64) } {
-            let entry: crate::value::Dict = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&entry, "coin", &[]);
             let currency: crate::types::Currency = self.safe_currency(currencyId.as_deref(), &[]);
             let code: Option<String> = self.safe_string_k_opt(&currency, "code", &[]);
@@ -7864,7 +7864,7 @@ impl Mexc {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < numLeverages } {
-            let entry: crate::value::Dict = self.safe_dict_t(&leverages, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = leverages.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let openType: Option<i64> = self.safe_integer_k(&entry, "openType", &[]).as_i64();
             let positionType: Option<i64> = self.safe_integer_k(&entry, "positionType", &[]).as_i64();
             if (positionType == Some(1)) {

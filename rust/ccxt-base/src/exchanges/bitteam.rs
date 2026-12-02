@@ -137,10 +137,10 @@ impl crate::exchange::DerivedExchange for Bitteam {
         let bids: Option<crate::value::List> = self.safe_list_k_o(ticker, "bids");
         let asks: Option<crate::value::List> = self.safe_list_k_o(ticker, "asks");
         if (bids.is_some()) && (asks.is_some()) {
-            let bestBid: crate::value::Dict = self.safe_dict_t(&bids, Value::Int(0));
+            let bestBid: crate::value::Dict = (if let Some(Value::Dict(__m)) = bids.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             bestBidPrice = self.safe_string_k_opt(&bestBid, "price", &[]);
             bestBidVolume = self.safe_string_k_opt(&bestBid, "quantity", &[]);
-            let bestAsk: crate::value::Dict = self.safe_dict_t(&asks, Value::Int(0));
+            let bestAsk: crate::value::Dict = (if let Some(Value::Dict(__m)) = asks.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             bestAskPrice = self.safe_string_k_opt(&bestAsk, "price", &[]);
             bestAskVolume = self.safe_string_k_opt(&bestAsk, "quantity", &[]);
         }  else {
@@ -650,7 +650,7 @@ impl crate::exchange::DerivedExchange for Bitteam {
                 m
             })]);
         }
-        let statuses: crate::value::Dict = self.safe_dict_t(&statusesResponse, numericId);
+        let statuses: crate::value::Dict = (if let Some(Value::Dict(__m)) = statusesResponse.get((if let Some(__k) = numericId { __k.to_string() } else { "null".to_string() }).as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut deposit: Option<bool> = self.safe_bool_k_opt(&statuses, "depositStatus", &[]);
         let mut withdraw: Option<bool> = self.safe_bool_k_opt(&statuses, "withdrawStatus", &[]);
         let networkIds: Vec<&str> = feesByNetworkId.as_map().map(|__m| __m.keys().map(String::as_str).collect()).unwrap_or_default();

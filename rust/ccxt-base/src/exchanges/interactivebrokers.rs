@@ -3237,7 +3237,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             promises.push(Value::Arr(self.fetch_live_orders_raw(&[]).await));
         }
         let results: crate::value::List = promise_all(&Value::from(promises)).await;
-        let response: crate::value::Dict = self.safe_dict_t(&results, Value::Int(0));
+        let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = results.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {
         //         "USD": {
@@ -3502,7 +3502,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 while { if !__for_first_8 { j += 1; } __for_first_8 = false; j < (secdefs.len() as i64) } {
                 let secdef: Value = secdefs.get(j as usize).cloned().unwrap_or(Value::Null);
                 let conid: String = self.safe_string_k(&secdef, "conid", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-                let entry: crate::value::Dict = self.safe_dict_t(&plainEntries, Value::from(conid));
+                let entry: crate::value::Dict = (if let Value::Dict(__d) = &plainEntries { if let Some(Value::Dict(__m)) = __d.get(conid.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 entries.push(self.extend(entry, &[secdef]));
             }
             }
@@ -4941,7 +4941,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let text: Option<String> = self.safe_string_k_opt(&current, "text", &[]);
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", Value::Str(format!("{}{}", errorPrefix, "rejected: ").into()), text.as_deref().unwrap_or("null"))));
             }
-            let first: crate::value::Dict = self.safe_dict_t(&current, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = current.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let orderId: Option<String> = self.safe_string2_opt(&first, Value::Str("order_id".into()), Value::Str("orderId".into()), &[]);
             if (orderId.is_some()) {
                 return first;

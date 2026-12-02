@@ -2606,7 +2606,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if (dataLength == 0) {
                 return;
             }
-            let first: crate::value::Dict = self.safe_dict_t(&data, Value::Int(0));
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let splitTopic: crate::value::List = crate::value::List::new(if let Some(__s) = topic.as_deref() { __s.split(".").map(Value::from).collect() } else { Vec::new() });
             let mut messageHash: String = self.safe_string(&splitTopic, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut subscription: Option<crate::value::Dict> = self.safe_dict2_o(&__ch.subscriptions, Value::from(messageHash.as_str()), Value::Str(format!("{}{}", messageHash, ".*").into()));
@@ -3441,7 +3441,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         });
         let apiUrls: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&apiUrls, "ws");
-        let typeUrlsByApi: crate::value::Dict = self.safe_dict_t(&wsUrls, Value::from(api));
+        let typeUrlsByApi: crate::value::Dict = (if let Some(Value::Dict(__m)) = wsUrls.get(api.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut hostnameURL: Value = Value::Null;
         let mut url: Option<String> = None;
         if (type_var == Some("spot")) {
@@ -3457,7 +3457,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             }
             url = Some(self.implode_params(hostnameURL, Value::Map(hostname)));
         }  else {
-            let typeUrls: crate::value::Dict = self.safe_dict_t(&typeUrlsByApi, Value::from(type_var));
+            let typeUrls: crate::value::Dict = (if let Some(Value::Dict(__m)) = typeUrlsByApi.get(type_var.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let mut subTypeUrl: Option<crate::value::Dict> = None;
             if isLinear {
                 subTypeUrl = self.safe_dict_k_or_o(&typeUrls, "linear", Value::Map({
@@ -3543,7 +3543,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             m
         });
         let mut symbolsAndTimeframes: Option<crate::value::List> = self.safe_list_k_o(&params, "symbolsAndTimeframes");
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (symbolsAndTimeframes.is_some()) { Value::Str("symbolsAndTimeframes".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (symbolsAndTimeframes.is_some()) { self.omit_t(&params, Value::Str("symbolsAndTimeframes".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (symbolsAndTimeframes.is_some()) {
             subscription.insert("symbolsAndTimeframes".into(), symbolsAndTimeframes.map_or(Value::Null, Value::Arr));
         }

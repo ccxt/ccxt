@@ -1490,13 +1490,7 @@ impl Lighter {
     m
 }));
         self.init_auth_object(accountIndex, apiKeyIndex);
-        let cachedAuths: crate::value::Dict = self.safe_dict_t(self.safe_dict(self.safe_dict_k(&self.options, "auths", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::from(accountIndex), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::from(apiKeyIndex));
+        let cachedAuths: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.options.get("auths") { if let Some(Value::Dict(__p2)) = __p1.get(accountIndex) { if let Some(Value::Dict(__m)) = __p2.get(apiKeyIndex) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
         let mut signer: Value = self.safe_value_k(&cachedAuths, "signer", &[]);
         if (signer != Value::Null) {
             return signer;
@@ -1505,7 +1499,7 @@ impl Lighter {
         let lighterPrivateKeyIsSet: bool = (privateKey.is_some()) && (privateKey != Some(""));
         if lighterPrivateKeyIsSet && (libraryPath.is_some()) && (true) && (true) {
             // load lighter library, and create lighter client
-            signer = self.load_lighter_library(Value::from(libraryPath.as_deref()), chainId.clone(), Value::from(privateKey), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(true)]).await;
+            signer = self.load_lighter_library(Value::from(libraryPath.as_deref()), chainId.clone(), Value::from(privateKey), Value::from(self.parse_to_int(&Value::from(apiKeyIndex))), Value::from(self.parse_to_int(&Value::from(accountIndex))), &[Value::Bool(true)]).await;
             self.set_auth_entry(accountIndex, apiKeyIndex, Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("signer".to_string(), signer.clone());
@@ -1519,7 +1513,7 @@ impl Lighter {
                 panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")));
             }
             // load lighter library without creating lighter client
-            signer = self.load_lighter_library(libraryPath.map(Value::from).unwrap_or(Value::Null), chainId, Value::Str("".into()), Value::from(self.parse_to_int(Value::from(apiKeyIndex))), Value::from(self.parse_to_int(Value::from(accountIndex))), &[Value::Bool(false)]).await;
+            signer = self.load_lighter_library(libraryPath.map(Value::from).unwrap_or(Value::Null), chainId, Value::Str("".into()), Value::from(self.parse_to_int(&Value::from(apiKeyIndex))), Value::from(self.parse_to_int(&Value::from(accountIndex))), &[Value::Bool(false)]).await;
             self.set_auth_entry(accountIndex, apiKeyIndex, Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("signer".to_string(), signer.clone());
@@ -1620,16 +1614,7 @@ impl Lighter {
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         self.init_auth_object(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default());
-        let cachedSigner: Option<crate::value::Dict> = self.safe_dict_o(self.safe_dict(self.safe_dict(self.safe_dict_k(&self.options, "auths", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::from(strAccountIndex.as_deref()), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::from(strApiKeyIndex.as_deref()), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::Str("signer".into()));
+        let cachedSigner: Option<crate::value::Dict> = self.options.get("auths").unwrap_or(&crate::value::NULL).at(strAccountIndex.as_deref().unwrap_or("null")).at(strApiKeyIndex.as_deref().unwrap_or("null")).at("signer").as_dict();
         if (cachedSigner.is_some()) {
             return Value::Bool(true);
         }
@@ -1709,7 +1694,7 @@ impl Lighter {
             //
             let subAccounts: Option<crate::value::List> = self.safe_list_k_o(&res, "sub_accounts");
             if (subAccounts.is_some()) {
-                let account: Option<crate::value::Dict> = self.safe_dict_o(&subAccounts, Value::Int(0));
+                let account: Option<crate::value::Dict> = (if let Some(__l) = &subAccounts { __l.get(0).and_then(Value::as_dict) } else { None });
                 if (account.is_none()) {
                     panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName1).into()), "() requires an ").into()), optionName1).into()),
                         " or ").into()), optionName2).into()), " parameter")));
@@ -2063,6 +2048,7 @@ if _try_result.is_err() {
     }
 
     pub fn create_order_request(&mut self, symbol: &str, type_var: Option<&str>, side: Option<&str>, amount: Option<f64>, price: Option<f64>, optional_args: &[&Value]) -> Value {
+        let symbol: Value = symbol.into();
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2095,7 +2081,7 @@ if _try_result.is_err() {
         }
         let reduceOnly: bool = self.safe_bool2_opt(&params, Value::Str("reduceOnly".into()), Value::Str("reduce_only".into()), &[Value::Bool(false)]).unwrap_or(false); // default false
         let orderType: Option<String> = type_var.map(str::to_owned).as_deref().map(str::to_uppercase);
-        let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let orderSide: Option<String> = side.map(str::to_owned).as_deref().map(str::to_uppercase);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -2164,7 +2150,7 @@ if _try_result.is_err() {
             m
         })]).as_map().cloned().unwrap_or_default();
         let mut amountStr: Option<String> = None;
-        let priceStr: Option<String> = self.price_to_precision(Some(symbol), Value::from(price));
+        let priceStr: Option<String> = self.price_to_precision(symbol.as_str(), Value::from(price));
         let amountScale: Option<String> = self.pow("10", marketInfo.get("size_decimals").cloned().unwrap_or(Value::Null));
         let priceScale: Option<String> = self.pow("10", marketInfo.get("price_decimals").cloned().unwrap_or(Value::Null));
         let mut triggerPriceStr: Option<String> = Some("0".to_string()); // default is 0
@@ -2179,17 +2165,17 @@ if _try_result.is_err() {
                 }  else {
                     orderTypeNum = Some(3);
                 }
-                triggerPriceStr = self.price_to_precision(Some(symbol), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
+                triggerPriceStr = self.price_to_precision(symbol.as_str(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));
             }  else if (takeProfitPrice.is_some()) {
                 if isMarketOrder {
                     orderTypeNum = Some(4);
                 }  else {
                     orderTypeNum = Some(5);
                 }
-                triggerPriceStr = self.price_to_precision(Some(symbol), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
+                triggerPriceStr = self.price_to_precision(symbol.as_str(), takeProfitPrice.map(Value::from).unwrap_or(Value::Null));
             }
         }  else {
-            amountStr = self.amount_to_precision(Some(symbol), Value::from(amount));
+            amountStr = self.amount_to_precision(symbol.as_str(), Value::from(amount));
         }
         request.insert("order_expiry".into(), Value::from(orderExpiry));
         request.insert("order_type".into(), Value::from(orderTypeNum));
@@ -2224,24 +2210,24 @@ if _try_result.is_err() {
             let takeProfitOrderLimitPrice: Option<f64> = self.safe_number2(&takeProfit, Value::Str("price".into()), Value::Str("takeProfitPrice".into()), &[Value::from(takeProfitOrderTriggerPrice)]).as_f64();
             // amount should be 0 for child orders
             if (stopLoss.is_some()) {
-                let __ws_arg_9 = self.create_order_request(symbol, Some(stopLossOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), stopLossOrderLimitPrice, &[&self.extend(&paramsRequest, &[Value::Map({
+                let __ws_arg_9 = self.extend(&paramsRequest, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("stopLossPrice".to_string(), Value::from(stopLossOrderTriggerPrice));
         m.insert("reduceOnly".to_string(), Value::Bool(true));
     m
-})])]);
-                let mut orderObj: crate::value::Dict = self.safe_dict_t(__ws_arg_9, Value::Int(0));
+})]);
+                let mut orderObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = (self.create_order_request(symbol.as_str().unwrap_or_default(), Some(stopLossOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), stopLossOrderLimitPrice, &[&__ws_arg_9])).as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 std::sync::Arc::make_mut(&mut orderObj).insert("client_order_index".into(), Value::Int(0));
                 orders.push(Value::Dict(orderObj));
             }
             if (takeProfit.is_some()) {
-                let __ws_arg_10 = self.create_order_request(symbol, Some(takeProfitOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), takeProfitOrderLimitPrice, &[&self.extend(paramsRequest, &[Value::Map({
+                let __ws_arg_10 = self.extend(paramsRequest, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("takeProfitPrice".to_string(), Value::from(takeProfitOrderTriggerPrice));
         m.insert("reduceOnly".to_string(), Value::Bool(true));
     m
-})])]);
-                let mut orderObj: crate::value::Dict = self.safe_dict_t(__ws_arg_10, Value::Int(0));
+})]);
+                let mut orderObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = (self.create_order_request(symbol.as_str().unwrap_or_default(), Some(takeProfitOrderType.as_str()), Some(triggerOrderSide.as_str()), Some(0.0), takeProfitOrderLimitPrice, &[&__ws_arg_10])).as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 std::sync::Arc::make_mut(&mut orderObj).insert("client_order_index".into(), Value::Int(0));
                 orders.push(Value::Dict(orderObj));
             }
@@ -3979,7 +3965,7 @@ if _try_result.is_err() {
         //
         let mut rows: crate::value::List = self.safe_list_k_t(&response, "transfers");
         let cursor: Option<String> = self.safe_string_k_opt(&response, "cursor", &[]);
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&rows, Value::Int(0));
+        let first: Option<crate::value::Dict> = rows.get(0).and_then(Value::as_dict);
         if (first.is_some()) && (cursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut rows).get_mut(0) { std::sync::Arc::make_mut(__d).insert("cursor".into(), Value::from(cursor.map(Value::from).unwrap_or(Value::Null))); }
         }
@@ -4068,7 +4054,7 @@ if _try_result.is_err() {
         //
         let mut data: crate::value::List = self.safe_list_k_t(&response, "deposits");
         let cursor: Option<String> = self.safe_string_k_opt(&response, "cursor", &[]);
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
+        let first: Option<crate::value::Dict> = data.get(0).and_then(Value::as_dict);
         if (first.is_some()) && (cursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(0) { std::sync::Arc::make_mut(__d).insert("cursor".into(), Value::from(cursor.map(Value::from).unwrap_or(Value::Null))); }
         }
@@ -4149,7 +4135,7 @@ if _try_result.is_err() {
         //
         let mut data: crate::value::List = self.safe_list_k_t(&response, "withdraws");
         let cursor: Option<String> = self.safe_string_k_opt(&response, "cursor", &[]);
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
+        let first: Option<crate::value::Dict> = data.get(0).and_then(Value::as_dict);
         if (first.is_some()) && (cursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(0) { std::sync::Arc::make_mut(__d).insert("cursor".into(), Value::from(cursor.map(Value::from).unwrap_or(Value::Null))); }
         }
@@ -4414,7 +4400,7 @@ if _try_result.is_err() {
         }
         }
         let nextCursor: Option<String> = self.safe_string_k_opt(&response, "next_cursor", &[]);
-        let first: Option<crate::value::Dict> = self.safe_dict_o(&data, Value::Int(0));
+        let first: Option<crate::value::Dict> = data.get(0).and_then(Value::as_dict);
         if (first.is_some()) && (nextCursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(0) { std::sync::Arc::make_mut(__d).insert("next_cursor".into(), Value::from(nextCursor.map(Value::from).unwrap_or(Value::Null))); }
         }

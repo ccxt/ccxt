@@ -2495,7 +2495,7 @@ impl Hitbtc {
         //
         //  [{"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}]
         //
-        let firstAddress: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let firstAddress: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let address: Option<String> = self.safe_string_k_opt(&firstAddress, "address", &[]);
         let currencyId: Option<String> = self.safe_string_k_opt(&firstAddress, "currency", &[]);
         let tag: Option<String> = self.safe_string_k_opt(&firstAddress, "payment_id", &[]);
@@ -2524,7 +2524,7 @@ impl Hitbtc {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (response.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&entry, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -3238,7 +3238,7 @@ impl Hitbtc {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 1000)) } else { None })));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("until".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("until".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let price: Option<String> = self.safe_string_k_opt(&paramsUntil, "price", &[]);
@@ -4350,7 +4350,7 @@ impl Hitbtc {
             let m = indexmap::IndexMap::new();
             m
         });
-        let (__until0, __until1) = self.handle_until_option(Value::Str("till".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("till".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (symbol != Value::Null) {

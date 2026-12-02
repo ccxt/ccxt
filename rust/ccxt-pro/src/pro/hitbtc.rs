@@ -599,7 +599,7 @@ impl Hitbtc {
             let marketId: Option<&str> = marketIds.get(i as usize).and_then(Value::as_str);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), Some(&market), &[]).as_str().map(str::to_owned);
-            let item: crate::value::Dict = crate::value::KeyRead::read(&&data, &Value::from(marketId)).into_dict();
+            let item: crate::value::Dict = (if let Some(Value::Dict(__m)) = marketId.as_deref().and_then(|__k| data.get(__k)) { std::sync::Arc::clone(__m) } else { Default::default() });
             let messageHash: String = format!("{}{}", "orderbooks::", symbol.as_deref().unwrap_or("null"));
             if !(self.orderbooks.has(&symbol)) {
                 let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = (client).subscriptions.get(messageHash.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
@@ -2105,7 +2105,7 @@ impl Hitbtc {
             let rows: Option<crate::value::List> = (match __pro_message.get("result").cloned() { Some(Value::Arr(__l)) => Some(__l), _ => None });
             if (rows.is_some()) {
                 // to do improve this, not very reliable right now
-                let first: crate::value::Dict = self.safe_dict_t(&rows, Value::Int(0));
+                let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = rows.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let arrayLength: i64 = rows.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64;
                 if (arrayLength == 0) || (first.contains_key("client_order_id")) {
                     self.handle_order_request(client.as_value(), message);

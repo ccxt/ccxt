@@ -3065,7 +3065,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (summaries.len() as i64) } {
-            let data: crate::value::Dict = self.safe_dict_t(summaries, Value::Int(i));
+            let data: crate::value::Dict = (if let Some(Value::Dict(__m)) = summaries.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&data, "currency", &[]);
             let currencyCode: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -3435,7 +3435,7 @@ impl Coinbaseinternational {
                         let mut i: i64 = 0;
             let mut __for_first_4: bool = true;
             while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (logs.len() as i64) } {
-            let transaction: crate::value::Dict = self.safe_dict_t(&logs, Value::Int(i));
+            let transaction: crate::value::Dict = (if let Some(Value::Dict(__m)) = logs.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let transactionType: Option<String> = self.safe_string_k_opt(&transaction, "type", &[]);
             if (transactionType.as_deref() == Some("deposit")) || (transactionType.as_deref() == Some("withdrawal")) {
                 transactions.push(Value::Dict(transaction));

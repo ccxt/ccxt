@@ -3024,7 +3024,7 @@ impl Coinbaseexchange {
                     m
                 }), &[crate::value::KeyRead::read(&&transferRows, &Value::Int(i))]);
                 let account_id: Option<String> = self.safe_string_k_opt(&row, "account_id", &[]);
-                let account: crate::value::Dict = self.safe_dict_t(self.accountsById.clone(), account_id.map(Value::from).unwrap_or(Value::Null));
+                let account: crate::value::Dict = (if let Value::Dict(__d) = &self.accountsById { if let Some(Value::Dict(__m)) = __d.get(account_id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 std::sync::Arc::make_mut(&mut row).insert("currency".into(), self.safe_string_k(&account, "code", &[]));
                 if let Value::Arr(__a) = &mut response { std::sync::Arc::make_mut(__a).push(Value::Dict(row)); };
             }

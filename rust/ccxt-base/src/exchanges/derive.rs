@@ -2981,7 +2981,7 @@ impl Derive {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (tradesArray.len() as i64) } {
-            let rawTrade: crate::value::Dict = self.safe_dict_t(&tradesArray, Value::Int(i));
+            let rawTrade: crate::value::Dict = (if let Some(Value::Dict(__m)) = tradesArray.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let isFetchTrades: bool = self.safe_string_k(&rawTrade, "order_id", &[]) == Value::Null;
             let liquidityRole: Option<String> = self.safe_string_k_opt(&rawTrade, "liquidity_role", &[]);
             if isFetchTrades && (liquidityRole.as_deref() == Some("maker")) {
@@ -3382,7 +3382,7 @@ impl Derive {
         if (maxFeeString.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " createOrder() requires a max_fee argument in params")));
         }
-        let paramsMaxFee: crate::value::Dict = self.safe_dict_t(&maxFeeOptionAndParams, Value::Int(1));
+        let paramsMaxFee: crate::value::Dict = (if let Some(Value::Dict(__m)) = maxFeeOptionAndParams.as_array().map(Vec::as_slice).unwrap_or_default().get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let amountString: Option<String> = self.number_to_string(amount);
         let marketInfo: indexmap::IndexMap<String, Value> = self.safe_dict_k(&market, "info", &[Value::Map({
             let m = indexmap::IndexMap::new();

@@ -648,7 +648,7 @@ impl Luno {
         if (subscriptionsLength == 0) {
             return;
         }
-        let subscription: crate::value::Dict = self.safe_dict_t(&subscriptions, Value::Int(0));
+        let subscription: crate::value::Dict = (if let Some(Value::Dict(__m)) = subscriptions.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         self.handle_order_book(client.as_value(), message, &subscription);
         self.handle_trades(&client.as_value(), message, &subscription);
 }

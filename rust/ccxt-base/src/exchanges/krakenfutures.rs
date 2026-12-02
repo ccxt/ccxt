@@ -717,7 +717,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
                                 let mut i: i64 = 0;
                 let mut __for_first_13: bool = true;
                 while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (trades.len() as i64) } {
-                let trade: crate::value::Dict = self.safe_dict_t(&trades, Value::Int(i));
+                let trade: crate::value::Dict = (if let Some(Value::Dict(__m)) = trades.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let tradeAmount: Option<String> = self.safe_string_k_opt(&trade, "amount", &[]);
                 let tradePrice: Option<String> = self.safe_string_k_opt(&trade, "price", &[]);
                 filled2 = crate::precise::Precise::stringAdd(&filled2, &tradeAmount).as_str().map(str::to_owned);
@@ -1323,7 +1323,7 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
                         let mut i: i64 = 0;
             let mut __for_first_19: bool = true;
             while { if !__for_first_19 { i += 1; } __for_first_19 = false; i < (marginLevels.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-            let tier: crate::value::Dict = marginLevels.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let tier: crate::value::Dict = (if let Some(Value::Dict(__m)) = marginLevels.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let initialMargin: Option<String> = self.safe_string_k_opt(&tier, "initialMargin", &[]);
             let minNotional: Option<f64> = self.safe_number2(&tier, Value::Str("numNonContractUnits".into()), Value::Str("contracts".into()), &[]).as_f64();
             tiers.push(Value::Map({
@@ -1352,12 +1352,12 @@ impl crate::exchange::DerivedExchange for Krakenfutures {
         let api = api.as_array().unwrap_or(&__api_empty);
         let apiName: Option<&str> = api.get(0).and_then(Value::as_str);
         let apiVersions: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.options.get("versions") { if let Some(Value::Dict(__m)) = __p1.get(apiName.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
-        let methodVersions: crate::value::Dict = self.safe_dict_t(&apiVersions, &method);
+        let methodVersions: crate::value::Dict = (if let Some(Value::Dict(__m)) = apiVersions.get(method.to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let defaultVersion: Option<String> = self.safe_string_opt(&methodVersions, &path, &[&self.version.clone()]);
         let version: Option<String> = self.safe_string_k_opt(&params, "version", &[&defaultVersion]);
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("version".into()), &[]);
         let apiAccess: crate::value::Dict = (if let Some(Value::Dict(__p1)) = self.options.get("access") { if let Some(Value::Dict(__m)) = __p1.get(apiName.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
-        let methodAccess: crate::value::Dict = self.safe_dict_t(&apiAccess, &method);
+        let methodAccess: crate::value::Dict = (if let Some(Value::Dict(__m)) = apiAccess.get(method.to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let access: Option<String> = self.safe_string_opt(&methodAccess, &path, &[&Value::Str("public".into())]);
         let endpoint: String = format!("{}{}", Value::Str(format!("{}{}", version.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), Value::from(&paramsOmitted)));
         let paramsOmitted2: crate::value::Dict = self.omit_t(&paramsOmitted, self.extract_params(Value::from(path)), &[]);
@@ -1426,7 +1426,7 @@ impl crate::exchange_generated::ExchangeBase for Krakenfutures {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_order_request" => crate::Value::Dict(self.create_order_request(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).and_then(crate::Value::as_f64), &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
@@ -2875,7 +2875,7 @@ impl Krakenfutures {
             if (limit.is_some()) {
                 request.insert("count".into(), Value::from(limit));
             }
-            let (__until0, __until1) = self.handle_until_option(Value::Str("before".into()), Value::Map(request), &paramsMethod, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("before".into()), std::sync::Arc::new(request), &paramsMethod, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let __ws_arg_3 = self.extend(requestUntil, &[&paramsUntil]);
@@ -2938,7 +2938,7 @@ impl Krakenfutures {
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < length } {
                 let index: i64 = (((length - 1)) - i);
-                let element: crate::value::Dict = self.safe_dict_t(&elements, index);
+                let element: crate::value::Dict = (if let Some(Value::Dict(__m)) = elements.get(index as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let event: crate::value::Dict = self.safe_dict_k_t(&element, "event");
                 let executionContainer: crate::value::Dict = self.safe_dict_k_t(&event, "Execution");
                 let rawTrade: crate::value::Dict = self.safe_dict_k_t(&executionContainer, "execution");
@@ -2946,7 +2946,7 @@ impl Krakenfutures {
             }
             }
         }  else {
-            let (__until0, __until1) = self.handle_until_option(Value::Str("lastTime".into()), Value::Map(request), &paramsMethod, &[]);
+            let (__until0, __until1) = self.handle_until_option(Value::Str("lastTime".into()), std::sync::Arc::new(request), &paramsMethod, &[]);
             let requestUntil: crate::value::Dict = __until0;
             let paramsUntil: crate::value::Dict = __until1;
             let __ws_arg_4 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4025,7 +4025,7 @@ impl Krakenfutures {
         if (until.is_some()) {
             request.insert("before".into(), Value::from(until));
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let __ws_arg_17 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.history_get_account_log(&[&__ws_arg_17]).await.unwrap_or_default();
         //
@@ -4124,7 +4124,7 @@ impl Krakenfutures {
         if (until.is_some()) {
             request.insert("before".into(), Value::from(until));
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let __ws_arg_18 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.history_get_account_log(&[&__ws_arg_18]).await.unwrap_or_default();
         //
@@ -4585,7 +4585,7 @@ impl Krakenfutures {
         if (until.is_some()) {
             request.insert("before".into(), Value::from(until));
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let __ws_arg_20 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.history_get_positions(&[&__ws_arg_20]).await.unwrap_or_default();
         //

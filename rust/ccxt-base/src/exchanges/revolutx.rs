@@ -1636,7 +1636,7 @@ impl Revolutx {
             m
         });
         let __ws_arg_6 = self.extend(Value::Map(request), &[self.omit(params, &["cost", "quote_size", "clientOrderId", "client_order_id", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit"], &[])]);
-        let response: Value = self.private_post10_orders(&[&__ws_arg_6]).await;
+        let mut response: Value = self.private_post10_orders(&[&__ws_arg_6]).await;
         //
         //     {
         //         "data": [
@@ -1644,14 +1644,12 @@ impl Revolutx {
         //         ]
         //     }
         //
-        let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
-        let orderData: crate::value::Dict = (if (data.is_some()) { self.safe_dict(&data, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]) } else { self.safe_dict_k(&response, "data", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]) }).into_dict();
+        let mut data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
+        let orderData: crate::value::Dict = (if (data.is_some()) {
+            (if let Some(__l) = &data { if let Some(Value::Dict(__m)) = __l.get(0) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() })
+        } else {
+            (if let Value::Dict(__r) = &response { if let Some(Value::Dict(__m)) = __r.get("data") { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() })
+        });
         let venueOrderId: Option<String> = self.safe_string_k_opt(&orderData, "venue_order_id", &[]);
         let state: Option<String> = self.safe_string_k_opt(&orderData, "state", &[]);
         let __ws_arg_7 = self.extend(orderData, &[Value::Map({
@@ -2191,7 +2189,7 @@ impl Revolutx {
             request.insert("execution_instructions".into(), executionInstructions);
         }
         let __ws_arg_14 = self.extend(Value::Map(request), &[self.omit(params, &["clientOrderId", "client_order_id", "cost", "quote_size", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions"], &[])]);
-        let response: crate::value::Dict = self.private_put10_orders_venue_order_id(&[&__ws_arg_14]).await.unwrap_or_default();
+        let mut response: crate::value::Dict = self.private_put10_orders_venue_order_id(&[&__ws_arg_14]).await.unwrap_or_default();
         //
         //     {
         //         "data": [
@@ -2199,14 +2197,12 @@ impl Revolutx {
         //         ]
         //     }
         //
-        let data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
-        let orderData: crate::value::Dict = (if (data.is_some()) { self.safe_dict(&data, Value::Int(0), &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]) } else { self.safe_dict_k(&response, "data", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]) }).into_dict();
+        let mut data: Option<crate::value::List> = self.safe_list_k_o(&response, "data");
+        let orderData: crate::value::Dict = (if (data.is_some()) {
+            (if let Some(__l) = &data { if let Some(Value::Dict(__m)) = __l.get(0) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() })
+        } else {
+            (if let Some(Value::Dict(__m)) = response.get("data") { std::sync::Arc::clone(__m) } else { Default::default() })
+        });
         let newVenueOrderId: Option<String> = self.safe_string_k_opt(&orderData, "venue_order_id", &[]);
         let state: Option<String> = self.safe_string_k_opt(&orderData, "state", &[]);
         let __ws_arg_15 = self.extend(orderData, &[Value::Map({

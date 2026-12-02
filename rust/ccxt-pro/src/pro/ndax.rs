@@ -764,7 +764,7 @@ impl Ndax {
         //
         let subscriptionsById: crate::value::Dict = self.index_by(&(client).subscriptions, Value::Str("id".into()));
         let id: Option<i64> = (match __pro_message.get("i") { Some(Value::Int(__n)) => Some(*__n), Some(Value::Float(__f)) => Some(*__f as i64), Some(Value::Str(__s)) if !__s.is_empty() => match __s.parse::<i64>() { Ok(__n) => Some(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Some(__f as i64), _ => None } }, _ => None });
-        let mut subscription: Option<crate::value::Dict> = self.safe_dict_o(&subscriptionsById, id);
+        let mut subscription: Option<crate::value::Dict> = (if let Some(__n) = id { subscriptionsById.get(&__n.to_string()).and_then(Value::as_dict) } else { None });
         if (subscription.is_some()) {
             let method: bool = self.safe_value_k(&subscription, "method", &[]) != Value::Null;
             if (method) {

@@ -2322,7 +2322,7 @@ impl Alpaca {
         }  else {
             request.insert("qty".into(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
         }
-        let paramsCost: crate::value::Dict = self.omit_t(&params, if (cost.is_some()) { Value::Str("cost".into()) } else { Value::Null }, &[]);
+        let paramsCost: crate::value::Dict = (if (cost.is_some()) { self.omit_t(&params, Value::Str("cost".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let defaultTIFparamsTimeInForceVariable = self.handle_option_string_and_params(&paramsCost, Value::Str("createOrder".into()), Value::Str("timeInForce".into()), &[]);
         let defaultTIF: Option<String> = defaultTIFparamsTimeInForceVariable.0.as_str().map(str::to_owned);
         let paramsTimeInForce: crate::value::Dict = defaultTIFparamsTimeInForceVariable.1;
@@ -2480,7 +2480,7 @@ impl Alpaca {
         if (until.is_some()) {
             request.insert("until".into(), self.iso8601(until));
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (since.is_some()) {
             request.insert("after".into(), self.iso8601(&Value::from(since)));
             let direction: Option<String> = self.safe_string_k_opt(&paramsOmitted, "direction", &[]);
@@ -2617,7 +2617,7 @@ impl Alpaca {
         if (triggerPrice.is_some()) {
             request.insert("stop_price".into(), Value::from(self.price_to_precision(symbol.as_str(), Value::from(triggerPrice.as_deref()))));
         }
-        let paramsTrigger: crate::value::Dict = self.omit_t(&params, if (triggerPrice.is_some()) { Value::Str("triggerPrice".into()) } else { Value::Null }, &[]);
+        let paramsTrigger: crate::value::Dict = (if (triggerPrice.is_some()) { self.omit_t(&params, Value::Str("triggerPrice".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (price.is_some()) {
             request.insert("limit_price".into(), Value::from(self.price_to_precision(symbol.as_str(), price)));
         }
@@ -2717,14 +2717,14 @@ impl Alpaca {
         if (until.is_some()) {
             request.insert("until".into(), self.iso8601(until));
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (until.is_some()) { Value::Str("until".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (until.is_some()) { self.omit_t(&params, Value::Str("until".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         if (since.is_some()) {
             request.insert("after".into(), self.iso8601(&Value::from(since)));
         }
         if (limit.is_some()) {
             request.insert("page_size".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("until".into()), Value::Map(request), &paramsOmitted, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("until".into()), std::sync::Arc::new(request), &paramsOmitted, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_18 = self.extend(requestUntil, &[&paramsUntil]);
@@ -2873,7 +2873,7 @@ impl Alpaca {
                                 let mut i: i64 = 0;
                 let mut __for_first_2: bool = true;
                 while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (ledger.len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&ledger, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = ledger.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let activityType: Option<String> = self.safe_string_k_opt(&entry, "activity_type", &[]);
                 let amount: Option<String> = self.safe_string_k_opt(&entry, "net_amount", &[]);
                 let isIncoming: bool = (activityType.as_deref() == Some("CSD")) || ((activityType.as_deref() == Some("TRANS")) && !(crate::precise::Precise::stringLt(&amount, &Value::Str("0".into())).as_bool() == Some(true)));
@@ -2915,7 +2915,7 @@ impl Alpaca {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (transfers.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&transfers, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = transfers.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let direction: Option<String> = self.safe_string_k_opt(&entry, "direction", &[]);
             if (direction.as_deref() == Some(type_var.as_str().unwrap_or_default().to_string().as_str())) {
                 results.push(Value::from(&entry));

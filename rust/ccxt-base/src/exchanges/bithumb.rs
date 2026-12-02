@@ -808,7 +808,7 @@ impl crate::exchange_generated::ExchangeBase for Bithumb {
             match method {
                 "amount_to_precision" => crate::Value::from(self.amount_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_unified_order" => crate::types::IntoRaw::into_raw(self.cancel_unified_order(crate::types::FromRaw::from_raw(args.get(0).cloned().unwrap_or_default()), args.get(1).cloned().unwrap_or_default()).await),
                 "create_deposit_address" => crate::types::IntoRaw::into_raw(self.create_deposit_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "create_market_buy_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_buy_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
@@ -1963,7 +1963,7 @@ impl Bithumb {
                                 let mut i: i64 = 0;
                 let mut __for_first_5: bool = true;
                 while { if !__for_first_5 { i += 1; } __for_first_5 = false; i < (accounts.len() as i64) } {
-                let entry: crate::value::Dict = self.safe_dict_t(&accounts, Value::Int(i));
+                let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = accounts.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
                 let currencyId: Option<String> = self.safe_string_k_opt(&entry, "currency", &[]);
                 let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
@@ -2045,7 +2045,7 @@ impl Bithumb {
             //         }
             //     ]
             //
-            let result: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+            let result: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             timestamp = self.safe_integer_k(&result, "timestamp", &[]).as_i64();
             let orderBookUnits: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&result, "orderbook_units"));
             let mut bids: Vec<Value> = Vec::new();
@@ -2271,7 +2271,7 @@ impl Bithumb {
                                         let mut j: i64 = 0;
                     let mut __for_first_10: bool = true;
                     while { if !__for_first_10 { j += 1; } __for_first_10 = false; j < (tickers.len() as i64) } {
-                    let entry: crate::value::Dict = self.safe_dict_t(&tickers, Value::Int(j));
+                    let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = tickers.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let marketId: Option<String> = self.safe_string_k_opt(&entry, "market", &[&Value::from(expectedMarketId.as_deref())]);
                     if (marketId.is_none()) {
                         continue;
@@ -2331,7 +2331,7 @@ impl Bithumb {
                 let mut __for_first_15: bool = true;
                 while { if !__for_first_15 { i += 1; } __for_first_15 = false; i < (quotes.len() as i64) } {
                 let quote: Option<String> = quotes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                let response: crate::value::Dict = self.safe_dict_t(&responses, Value::Int(i));
+                let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let data: indexmap::IndexMap<String, Value> = self.safe_dict_k(&response, "data", &[Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
@@ -2440,7 +2440,7 @@ impl Bithumb {
             //         },
             //     ]
             //
-            data = self.safe_dict_t(&response, Value::Int(0));
+            data = (if let Some(Value::Dict(__m)) = response.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         }  else {
             request.insert("baseId".into(), Value::from((market).base_id.as_deref()));
             request.insert("quoteId".into(), Value::from((market).quote_id.as_deref()));
@@ -2834,7 +2834,7 @@ impl Bithumb {
         request.insert("side".into(), sideRequest.map(Value::from).unwrap_or(Value::Null));
         let timeInForceRaw: Option<String> = self.safe_string2_opt(&params, Value::Str("timeInForce".into()), Value::Str("time_in_force".into()), &[]);
         let timeInForce: Option<String> = (if (timeInForceRaw.is_none()) { Some("GTC".to_string()) } else { timeInForceRaw.clone() });
-        let paramsTimeInForce: crate::value::Dict = (if (timeInForceRaw.is_none()) { params } else { self.omit(params, Value::Str("timeInForce".into()), &[]) }).into_dict();
+        let paramsTimeInForce: crate::value::Dict = (if (timeInForceRaw.is_none()) { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) } else { self.omit_t(&params, Value::Str("timeInForce".into()), &[]) });
         let postOnlyparamsPostOnlyVariable = self.handle_post_only((type_var == "market"), false, &[Value::from(&paramsTimeInForce)]);
         let postOnly: bool = postOnlyparamsPostOnlyVariable.0.as_bool() == Some(true);
         let paramsPostOnly: crate::value::Dict = postOnlyparamsPostOnlyVariable.1;

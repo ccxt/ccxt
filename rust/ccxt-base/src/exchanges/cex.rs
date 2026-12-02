@@ -297,7 +297,7 @@ impl crate::exchange::DerivedExchange for Cex {
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).copied();
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::from(key.as_deref()));
+            let balance: crate::value::Dict = (if let Value::Dict(__d) = &response { if let Some(Value::Dict(__m)) = __d.get(key.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let code: Option<String> = self.safe_currency_code(key.as_deref(), None);
             let account: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
@@ -1334,7 +1334,7 @@ impl Cex {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let response: crate::types::Tickers = (match self.fetch_tickers(Some(vec![symbol.to_string()]), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let ticker: crate::value::Dict = self.safe_dict_t(crate::types::IntoRaw::into_raw(response), symbol);
+        let ticker: crate::value::Dict = (if let Value::Dict(__d) = crate::types::IntoRaw::into_raw(response) { if let Some(Value::Dict(__m)) = __d.get(symbol.to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
         return Value::Dict(ticker);
         Value::Null
         }).await?))
@@ -2642,7 +2642,11 @@ impl Cex {
                 panic!("{}", crate::exchange_errors::null_response(format!("{}{}", Value::Str(format!("{}{}", self.id, " returned unparsed response: ").into()), Value::from(body))));
             }
         }
-        let responseParsed: crate::value::Dict = (if (response == Value::Null) { responseFixed } else { response }).into_dict();
+        let responseParsed: crate::value::Dict = (if (response == Value::Null) {
+            (if let Value::Dict(__d) = &responseFixed { std::sync::Arc::clone(__d) } else { Default::default() })
+        } else {
+            (if let Value::Dict(__d) = &response { std::sync::Arc::clone(__d) } else { Default::default() })
+        });
         let error: Option<String> = self.safe_string_k_opt(&responseParsed, "error", &[]);
         if (error.is_some()) {
             let feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));

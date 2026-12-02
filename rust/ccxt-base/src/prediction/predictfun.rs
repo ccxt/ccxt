@@ -403,7 +403,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
             panic!("{}", crate::exchange_errors::authentication_error(format!("{}{}", self.id, " sign() requires the \"apiKey\" credential for all endpoints")));
         }
         let apiGroup: Option<&str> = api.get(0).and_then(Value::as_str);
-        let baseUrls: crate::value::Dict = self.urls.get("api").cloned().unwrap_or(Value::Null).into_dict();
+        let baseUrls: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.urls.get("api") { std::sync::Arc::clone(__m) } else { Default::default() });
         let baseUrl: Option<String> = self.safe_string_opt(&baseUrls, Value::from(apiGroup.as_deref()), &[&crate::value::KeyRead::key_read(&&baseUrls, "predictfun")]);
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseUrl.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), &params));
         let query: crate::value::Dict = self.omit_t(&params, self.extract_params(Value::from(path)), &[]);
@@ -474,7 +474,7 @@ impl crate::exchange_generated::ExchangeBase for Predictfun {
                 "approve" => self.approve(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..]).await,
                 "authenticate" => self.authenticate(&args[..].iter().collect::<Vec<_>>()).await,
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "fetch_closed_orders" => crate::types::IntoRaw::into_raw(self.fetch_closed_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -517,7 +517,7 @@ impl crate::exchange_generated::ExchangeBase for Predictfun {
                 "un_watch_orders" => crate::types::IntoRaw::into_raw(self.un_watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_wallet_events" => self.un_watch_wallet_events(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "wallet_event_message_hashes" => Value::Arr(self.wallet_event_message_hashes(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref())),
-                "wallet_event_outcome" => self.wallet_event_outcome(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }),
+                "wallet_event_outcome" => Value::Dict(self.wallet_event_outcome(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "wallet_events_topic" => self.wallet_events_topic().await,
                 "watch_my_trades" => crate::types::IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_order_book" => crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
@@ -1485,7 +1485,7 @@ impl Predictfun {
             if !(matches!(orphanSlug.as_deref(), Some(__k) if seenSlugs.contains_key(__k))) {
                 seenSlugs.insert(orphanSlug.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
                 let markets: Value = orphanMarkets.get(orphanSlug.as_deref().unwrap_or("")).cloned().unwrap_or(Value::Null);
-                let first: crate::value::Dict = self.safe_dict_t(&markets, Value::Int(0));
+                let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = markets.as_array().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
                 // the market row's 'status' is the registration enum ('REGISTERED' /
                 // 'DEREGISTERED'), while parseEvent () reads the topic vocabulary ('OPEN' /
                 // 'RESOLVED') - copying it verbatim would report resolved: false for a resolved hit
@@ -2843,7 +2843,7 @@ impl Predictfun {
         // row - signing with the wrong pair places the order under a different verifying contract
         // and the venue answers create_order_hash_mismatch
         let marketSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "market", &[]);
-        let marketObj: crate::value::Dict = self.safe_dict_t(&self.markets, marketSymbol.map(Value::from).unwrap_or(Value::Null));
+        let marketObj: crate::value::Dict = (if let Some(__d) = &self.markets { if let Some(Value::Dict(__m)) = __d.get(marketSymbol.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
         let marketRow: crate::value::Dict = self.safe_dict_k_t(&marketObj, "info");
         let marketFeeRateBps: String = self.safe_string_k(&marketRow, "feeRateBps", &[Value::Str("200".into())]).as_str().unwrap_or("200").to_string(); // should be at least 200
         let feeRateBps: Option<String> = self.safe_string_k_opt(&paramsWarnOnMarketOrderWithoutPrice, "feeRateBps", &[&marketFeeRateBps]);
@@ -3555,7 +3555,7 @@ impl Predictfun {
     pub fn exchange_address(&self, isNegRisk: bool, isYieldBearing: bool) -> Option<String> {
         let chainIdValue: i64 = self.safe_integer_k(&self.options, "chainId", &[Value::Int(56)]).as_i64().unwrap_or(56);
         let exchanges: crate::value::Dict = self.safe_dict_k_t(&self.options, "exchanges");
-        let byChain: crate::value::Dict = self.safe_dict_t(&exchanges, Value::from(self.number_to_string(Value::from(chainIdValue))));
+        let byChain: crate::value::Dict = (if let Some(Value::Dict(__m)) = exchanges.get(self.number_to_string(Value::from(chainIdValue)).as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut identifier: String = "CTF_EXCHANGE".to_string();
         if isNegRisk && isYieldBearing {
             identifier = "YIELD_BEARING_NEG_RISK_CTF_EXCHANGE".to_string();
@@ -3579,7 +3579,7 @@ impl Predictfun {
     pub fn conditional_tokens_address(&self, isNegRisk: bool, isYieldBearing: bool) -> Option<String> {
         let chainIdValue: i64 = self.safe_integer_k(&self.options, "chainId", &[Value::Int(56)]).as_i64().unwrap_or(56);
         let tokens: crate::value::Dict = self.safe_dict_k_t(&self.options, "conditionalTokens");
-        let byChain: crate::value::Dict = self.safe_dict_t(&tokens, Value::from(self.number_to_string(Value::from(chainIdValue))));
+        let byChain: crate::value::Dict = (if let Some(Value::Dict(__m)) = tokens.get(self.number_to_string(Value::from(chainIdValue)).as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut identifier: String = "CONDITIONAL_TOKENS".to_string();
         if isNegRisk && isYieldBearing {
             identifier = "YIELD_BEARING_NEG_RISK_CONDITIONAL_TOKENS".to_string();
@@ -3602,7 +3602,7 @@ impl Predictfun {
     pub fn adapter_address(&self, isYieldBearing: bool) -> Option<String> {
         let chainIdValue: i64 = self.safe_integer_k(&self.options, "chainId", &[Value::Int(56)]).as_i64().unwrap_or(56);
         let adapters: crate::value::Dict = self.safe_dict_k_t(&self.options, "adapters");
-        let byChain: crate::value::Dict = self.safe_dict_t(&adapters, Value::from(self.number_to_string(Value::from(chainIdValue))));
+        let byChain: crate::value::Dict = (if let Some(Value::Dict(__m)) = adapters.get(self.number_to_string(Value::from(chainIdValue)).as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut identifier: String = "NEG_RISK_ADAPTER".to_string();
         if isYieldBearing {
             identifier = "YIELD_BEARING_NEG_RISK_ADAPTER".to_string();
@@ -3686,7 +3686,7 @@ impl Predictfun {
             self.load_outcome(outcome, &[]).await;
             let outcomeObj: Option<crate::types::Market> = self.outcome(outcome);
             let marketSymbol: Option<String> = self.safe_string_k_opt(&outcomeObj, "market", &[]);
-            let marketObj: crate::value::Dict = self.safe_dict_t(&self.markets, marketSymbol.map(Value::from).unwrap_or(Value::Null));
+            let marketObj: crate::value::Dict = (if let Some(__d) = &self.markets { if let Some(Value::Dict(__m)) = __d.get(marketSymbol.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let marketRow: crate::value::Dict = self.safe_dict_k_t(&marketObj, "info");
             isNegRisk = (self.safe_bool_k(&marketRow, "isNegRisk", &[Value::Bool(false)]).as_bool() == Some(true));
             isYieldBearing = (self.safe_bool_k(&marketRow, "isYieldBearing", &[Value::Bool(false)]).as_bool() == Some(true));
@@ -4308,7 +4308,7 @@ impl Predictfun {
  * @returns {string} the url to connect to
  */
     pub fn socket_url(&self) -> Option<String> {
-        let urls: crate::value::Dict = self.urls.get("api").cloned().unwrap_or(Value::Null).into_dict();
+        let urls: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.urls.get("api") { std::sync::Arc::clone(__m) } else { Default::default() });
         let base: Option<String> = self.safe_string_k_opt(&urls, "ws", &[]);
         if (base.is_none()) {
             panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " does not have a sandbox websocket endpoint")));
@@ -4473,7 +4473,7 @@ impl Predictfun {
                         let mut i: i64 = 0;
             let mut __for_first_33: bool = true;
             while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < outcomesLength } {
-            let outcomeObj: crate::value::Dict = self.safe_dict_t(&outcomes, Value::Int(i));
+            let outcomeObj: crate::value::Dict = (if let Some(Value::Dict(__m)) = outcomes.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let outcomeInfo: crate::value::Dict = self.safe_dict_k_t(&outcomeObj, "info");
             let isYesOutcome: bool = self.safe_integer_k(&outcomeInfo, "indexSet", &[]).as_f64() == Some(1.0);
             let outcomeHandle: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
@@ -4624,7 +4624,7 @@ impl Predictfun {
  * @param {object} details the event's details block
  * @returns {object} the outcome object, or a stub when the market is not cached
  */
-    pub fn wallet_event_outcome(&self, details: &crate::value::Dict) -> Value {
+    pub fn wallet_event_outcome(&self, details: &crate::value::Dict) -> crate::value::Dict {
         let marketId: Option<String> = self.safe_string_k_opt(&details, "marketId", &[]);
         let outcomeIndex: Option<i64> = self.safe_integer_k(&details, "outcomeIndex", &[]).as_i64();
         let outcomes: Vec<Value> = self.outcomes_by_market_id(marketId.as_deref()).as_array().cloned().unwrap_or_default();
@@ -4633,11 +4633,12 @@ impl Predictfun {
                         let mut i: i64 = 0;
             let mut __for_first_34: bool = true;
             while { if !__for_first_34 { i += 1; } __for_first_34 = false; i < outcomesLength } {
-            let candidate: Value = outcomes.get(i as usize).cloned().unwrap_or(Value::Null);
-            let info: crate::value::Dict = self.safe_dict_k_t(&candidate, "info");
-            let candidateIndexSet: Option<i64> = self.safe_integer_k(&info, "indexSet", &[]).as_i64();
-            if (candidateIndexSet == outcomeIndex) {
-                return candidate;
+            if let Some(Value::Dict(candidate)) = outcomes.get(i as usize) {
+                let info: crate::value::Dict = self.safe_dict_k_t(candidate, "info");
+                let candidateIndexSet: Option<i64> = self.safe_integer_k(&info, "indexSet", &[]).as_i64();
+                if (candidateIndexSet == outcomeIndex) {
+                    return std::sync::Arc::clone(candidate);
+                }
             }
         }
         }
@@ -4656,7 +4657,7 @@ impl Predictfun {
         }
         let rawOutcomeName: Option<String> = self.safe_string_upper_k_opt(&details, "outcomeName", &[]);
         let label: Option<String> = (if (rawOutcomeName.is_some()) { self.strip_price_formatting(rawOutcomeName.as_deref().unwrap_or_default()) } else { None });
-        return Value::Map({
+        return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("outcome".to_string(), Value::Null);
         m.insert("outcomeId".to_string(), Value::Null);
@@ -4667,7 +4668,7 @@ impl Predictfun {
     m
 });
 
-    Value::Null
+    Default::default()
 }
 
 /*
@@ -4712,7 +4713,7 @@ impl Predictfun {
         //     }
         //
         let details: crate::value::Dict = self.safe_dict_k_t(&event, "details");
-        let outcomeObj: crate::value::Dict = self.wallet_event_outcome(&details).into_dict();
+        let outcomeObj: crate::value::Dict = self.wallet_event_outcome(&details);
         let eventType: Option<String> = self.safe_string_k_opt(&event, "type", &[]);
         let amount: Option<String> = self.safe_string_k_opt(&details, "quantity", &[]);
         let filled: Option<String> = self.safe_string_k_opt(&details, "quantityFilled", &[]);

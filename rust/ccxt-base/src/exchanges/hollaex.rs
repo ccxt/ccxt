@@ -570,7 +570,7 @@ impl crate::exchange::DerivedExchange for Hollaex {
                 let mut __for_first_6: bool = true;
                 while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < keysLength } {
                 let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-                let value: crate::value::Dict = self.safe_dict_t(&withdrawalFees, Value::from(key.as_deref()));
+                let value: crate::value::Dict = (if let Some(__d) = &withdrawalFees { if let Some(Value::Dict(__m)) = __d.get(key.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                 let currencyId: Option<String> = self.safe_string_k_opt(&value, "symbol", &[]);
                 let currencyCode: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                 let networkCode: Option<String> = self.network_id_to_code(key.as_deref(), currencyCode.as_deref());
@@ -1625,7 +1625,7 @@ impl Hollaex {
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).and_then(Value::as_str);
-            let ticker: crate::value::Dict = self.safe_dict_t(&tickers, Value::from(key.as_deref()));
+            let ticker: crate::value::Dict = (if let Value::Dict(__d) = &tickers { if let Some(Value::Dict(__m)) = __d.get(key.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let marketId: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[&Value::from(key.as_deref())]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Str("-".into())]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();

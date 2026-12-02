@@ -376,7 +376,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         let api = api.as_array().unwrap_or(&__api_empty);
         let apiGroup: Option<&str> = api.get(0).and_then(Value::as_str);
         let access: Option<String> = api.get(1).and_then(Value::as_str).map(str::to_owned);
-        let baseUrls: crate::value::Dict = self.urls.get("api").cloned().unwrap_or(Value::Null).into_dict();
+        let baseUrls: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.urls.get("api") { std::sync::Arc::clone(__m) } else { Default::default() });
         let baseUrl: Option<String> = self.safe_string_opt(&baseUrls, Value::from(apiGroup.as_deref()), &[&crate::value::KeyRead::key_read(&&baseUrls, "gamma")]);
         let mut url: String = format!("{}{}", Value::Str(format!("{}{}", baseUrl.as_deref().unwrap_or("null"), "/").into()), self.implode_params(Value::from(path), &params));
         // an empty params container must not become a body: in PHP an empty array is
@@ -537,7 +537,7 @@ impl crate::exchange_generated::ExchangeBase for Polymarket {
                 "build_clob_order_body" => crate::Value::Dict(self.build_clob_order_body(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_text).as_deref(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..].iter().collect::<Vec<_>>())),
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_api_key" => crate::Value::Dict(self.create_api_key(&args[..].iter().collect::<Vec<_>>()).await),
                 "create_market_buy_order_with_cost" => crate::types::IntoRaw::into_raw(self.create_market_buy_order_with_cost(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_or_derive_api_key" => crate::Value::Dict(self.create_or_derive_api_key(&args[..].iter().collect::<Vec<_>>()).await),
@@ -1539,7 +1539,7 @@ impl Polymarket {
                         let mut rei: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { rei += 1; } __for_first_1 = false; rei < (rawEvents.len() as i64) } {
-            let rawEvent: crate::value::Dict = self.safe_dict_t(&rawEvents, Value::Int(rei));
+            let rawEvent: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawEvents.get(rei as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let ccxtMarkets: Vec<Value> = self.parse_event_to_markets(Value::from(&rawEvent)).to_vec();
             {
                                 let mut mi: i64 = 0;
@@ -1702,7 +1702,7 @@ impl Polymarket {
                                 let mut ei: i64 = 0;
                 let mut __for_first_7: bool = true;
                 while { if !__for_first_7 { ei += 1; } __for_first_7 = false; ei < (allEvents.len() as i64) } {
-                let rawEvent: crate::value::Dict = self.safe_dict_t(&allEvents, Value::Int(ei));
+                let rawEvent: crate::value::Dict = (if let Some(Value::Dict(__m)) = allEvents.get(ei as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let mut eventId: Option<String> = self.safe_string_k_opt(&rawEvent, "id", &[]);
                 if ((eventId.is_some()) && (eventId.as_deref() != Some(""))) && !(matches!(eventId.as_deref(), Some(__k) if seen.contains_key(__k))) {
                     seen.insert(eventId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
@@ -1817,7 +1817,7 @@ impl Polymarket {
                                         let mut ei: i64 = 0;
                     let mut __for_first_10: bool = true;
                     while { if !__for_first_10 { ei += 1; } __for_first_10 = false; ei < (tagEvents.len() as i64) } {
-                    let rawEvent: crate::value::Dict = crate::value::KeyRead::read(&&tagEvents, &Value::Int(ei)).into_dict();
+                    let rawEvent: crate::value::Dict = (if let Some(Value::Dict(__m)) = tagEvents.get(ei as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let mut eventId: Option<String> = self.safe_string_k_opt(&rawEvent, "id", &[]);
                     if (eventId.is_some()) && !(matches!(eventId.as_deref(), Some(__k) if seen.contains_key(__k))) {
                         seen.insert(eventId.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
@@ -2287,9 +2287,9 @@ impl Polymarket {
     m
 })]).await]);
         let midpointResponsebookResponselastTradeResponseVariable: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
-        let midpointResponse: crate::value::Dict = midpointResponsebookResponselastTradeResponseVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-        let bookResponse: crate::value::Dict = midpointResponsebookResponselastTradeResponseVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let lastTradeResponse: crate::value::Dict = midpointResponsebookResponselastTradeResponseVariable.get(2).cloned().unwrap_or(Value::Null).into_dict();
+        let midpointResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = midpointResponsebookResponselastTradeResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let bookResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = midpointResponsebookResponselastTradeResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let lastTradeResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = midpointResponsebookResponselastTradeResponseVariable.get(2) { std::sync::Arc::clone(__m) } else { Default::default() });
         let response: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("midpoint".to_string(), Value::Dict(midpointResponse));
@@ -5084,13 +5084,13 @@ if _try_result.is_err() {
         }
         // outcome tokens are keyed in outcomes_by_id (populated by fetchEvents/loadMarkets);
         // fall back to markets_by_id for the standard market lookup
-        let outcomeObj: Option<crate::value::Dict> = self.safe_dict_o(self.exchange.outcomes_by_id.clone(), Value::from(tokenId));
+        let outcomeObj: Option<crate::value::Dict> = (if let Some(__d) = self.exchange.outcomes_by_id.as_map() { __d.get(tokenId.unwrap_or("null")).and_then(Value::as_dict) } else { None });
         if (outcomeObj.is_some()) {
             return self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         }
         // safe dict/string access: a bare marketsById[tokenId] / market['market'] is undefined in JS
         // but raises KeyError in Python when the token isn't a market id (the ws trade path hits this)
-        let market: crate::value::Dict = self.safe_dict_t(&self.markets_by_id, Value::from(tokenId));
+        let market: crate::value::Dict = (if let Some(__d) = &self.markets_by_id { if let Some(Value::Dict(__m)) = __d.get(tokenId.unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
         return self.safe_string2_opt(&market, Value::Str("market".into()), Value::Str("symbol".into()), &[]);
 }
 

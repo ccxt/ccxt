@@ -71,10 +71,10 @@ impl crate::exchange_generated::ExchangeBase for Gemini {
                 "watch_bids_asks" => crate::types::IntoRaw::into_raw(self.watch_bids_asks(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_ohlcv" => crate::types::IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
                 "watch_order_book" => crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
-                "watch_order_book_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
+                "watch_order_book_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "watch_orders" => crate::types::IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_trades" => crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "watch_trades_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_trades_for_symbols(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
+                "watch_trades_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_trades_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
@@ -246,7 +246,7 @@ impl Gemini {
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         let mut trades: Option<crate::pro::cache::Cache> = self.helper_for_watch_multiple_construct("trades", &[&symbols, &Value::Dict(params)]).await.into();
-        let first: crate::value::Dict = self.safe_dict_t(Value::from(&trades), Value::Int(0));
+        let first: crate::value::Dict = (if let Value::Dict(__m) = crate::pro::cache::CacheSlot::row(&trades, 0) { __m } else { Default::default() });
         let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
@@ -420,7 +420,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (trades.len() as i64) } {
-            let rawTrade: crate::value::Dict = self.safe_dict_t(&trades, Value::Int(i));
+            let rawTrade: crate::value::Dict = (if let Some(Value::Dict(__m)) = trades.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketId: String = self.safe_string_k(&rawTrade, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_lowercase();
             let market: crate::types::Market = self.safe_market(Some(marketId.as_str()), None, &[]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -758,7 +758,7 @@ impl Gemini {
         //     type: 'update'
         // }
         //
-        let firstBidAsk: crate::value::Dict = rawBidAskChanges.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).into_dict();
+        let firstBidAsk: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawBidAskChanges.as_array().and_then(|__arr| __arr.get(0)) { std::sync::Arc::clone(__m) } else { Default::default() });
         let marketId: String = self.safe_string_k(&firstBidAsk, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_lowercase();
         let market: crate::types::Market = self.safe_market(Some(marketId.as_str()), None, &[]);
         let symbol: Value = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]);
@@ -786,7 +786,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (rawBidAskChanges.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&rawBidAskChanges, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawBidAskChanges.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let rawSide: Option<String> = self.safe_string_k_opt(&entry, "side", &[]);
             let price: Option<f64> = self.safe_number_k(&entry, "price", &[]).as_f64();
             let sizeString: Option<String> = self.safe_string_k_opt(&entry, "remaining", &[]);
@@ -883,7 +883,7 @@ impl Gemini {
         //   },
         //   ...
         //
-        let firstChange: crate::value::Dict = rawOrderBookChanges.get(0).cloned().unwrap_or(Value::Null).into_dict();
+        let firstChange: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawOrderBookChanges.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let marketId: String = self.safe_string_k(&firstChange, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_lowercase();
         let market: crate::types::Market = self.safe_market(Some(marketId.as_str()), None, &[]);
         let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -899,7 +899,7 @@ impl Gemini {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (rawOrderBookChanges.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(rawOrderBookChanges, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawOrderBookChanges.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let price: Option<f64> = self.safe_number_k(&entry, "price", &[]).as_f64();
             let size: Option<f64> = self.safe_number_k(&entry, "remaining", &[]).as_f64();
             let rawSide: Option<String> = self.safe_string_k_opt(&entry, "side", &[]);

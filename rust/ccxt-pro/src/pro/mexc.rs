@@ -680,7 +680,7 @@ impl Mexc {
             m
         });
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsMarketType]);
-        let ticker: crate::value::Dict = self.watch_multiple(url.as_deref(), &messageHashes, __ws_arg_2, &messageHashes, Value::Null).await.into_dict();
+        let ticker: crate::value::Dict = self.watch_multiple_dict(url.as_deref(), &messageHashes, __ws_arg_2, &messageHashes, Value::Null).await;
         if self.newUpdates.as_bool() == Some(true) {
             let mut tickers: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();

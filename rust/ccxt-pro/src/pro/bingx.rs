@@ -1327,7 +1327,7 @@ impl Bingx {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let options: crate::value::Dict = self.safe_dict_t(&self.options, Value::from((market).market_type.clone()));
+        let options: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.options.get((market).market_type.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let timeframes: crate::value::Dict = self.safe_dict_k_t(&options, "timeframes");
         let rawTimeframe: Option<String> = self.safe_string_opt(&timeframes, &timeframe, &[&timeframe]);
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from((market).id.as_deref().unwrap_or("")), Value::Str("@kline_".into())).into()), rawTimeframe.as_deref().unwrap_or("null"));

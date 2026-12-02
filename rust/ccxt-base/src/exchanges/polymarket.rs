@@ -671,7 +671,7 @@ impl crate::exchange_generated::ExchangeBase for Polymarket {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_after" => crate::types::IntoRaw::into_raw(self.cancel_all_orders_after(args.get(0).and_then(crate::Value::as_i64), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "create_order_request" => crate::Value::Dict(self.create_order_request(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(0).cloned().unwrap_or_default()).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null),
@@ -2149,7 +2149,7 @@ impl Polymarket {
             byCategory.insert(category.as_deref().unwrap_or("null").to_string(), entry);
         }
         }
-        let fallback: crate::value::Dict = self.safe_dict_t(&schedule, Value::Int(0));
+        let fallback: crate::value::Dict = (if let Some(Value::Dict(__m)) = schedule.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m
@@ -2323,10 +2323,7 @@ impl Polymarket {
             m
         });
         let orders: Vec<crate::types::Order> = (match self.create_orders(crate::types::FromRaw::from_raw(Value::from(vec![order])), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let first: crate::value::Dict = (match orders.get(0) { Some(__row) if matches!(__row.raw, Value::Dict(_)) => crate::Value::from(__row), _ => Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        }) }).into_dict();
+        let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = orders.get(0).map(|__r| &__r.raw) { std::sync::Arc::clone(__m) } else { Default::default() });
         let firstStatus: Option<String> = self.safe_string_k_opt(&first, "status", &[]);
         if (firstStatus.as_deref() == Some("rejected")) {
             let firstInfo: crate::value::Dict = self.safe_dict_k_t(&first, "info");
@@ -2404,8 +2401,8 @@ impl Polymarket {
             let mut __for_first_9: bool = true;
             while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (response.len() as i64) } {
             let ack: crate::value::Dict = response.get(i as usize).cloned().unwrap_or_default();
-            let marketInner: crate::value::Dict = ordersMarkets.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
-            let echo: crate::value::Dict = self.safe_dict_t(&ordersEntries, Value::Int(i));
+            let marketInner: crate::value::Dict = (if let Some(Value::Dict(__m)) = ordersMarkets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let echo: crate::value::Dict = (if let Some(Value::Dict(__m)) = ordersEntries.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let status: Option<String> = self.safe_string_k_opt(&ack, "status", &[]);
             let __ws_arg_4 = self.safe_integer_k(&ack, "oid", &[]);
             let __ws_arg_5 = self.safe_string2(&ack, Value::Str("coid".into()), Value::Str("c".into()), &[]);
@@ -2536,7 +2533,7 @@ impl Polymarket {
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < (response.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-            let ack: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let ack: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let status: Option<String> = self.safe_string_k_opt(&ack, "status", &[]);
             let unified: String = (if (status.as_deref() == Some("err")) { "rejected".to_string() } else { "canceled".to_string() });
             let merged: indexmap::IndexMap<String, Value> = ({

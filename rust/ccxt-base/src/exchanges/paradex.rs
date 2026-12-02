@@ -432,10 +432,7 @@ impl crate::exchange::DerivedExchange for Paradex {
         }
         let expireDatetime: Option<String> = (if (expiry == Some(0)) { None } else { self.iso8601(expiry).as_str().map(str::to_owned) });
         // the fee an api order pays, the market falls back to the default schedule of its type
-        let apiFee: crate::value::Dict = self.safe_dict_t(self.safe_dict_k(&market, "fee_config", &[Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})]), Value::Str("api_fee".into()));
+        let apiFee: crate::value::Dict = (if let Value::Dict(__p0) = &market { if let Some(Value::Dict(__p1)) = __p0.get("fee_config") { if let Some(Value::Dict(__m)) = __p1.get("api_fee") { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() } } else { Default::default() });
         let defaultFees: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.fees.get(type_var.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let makerFee: Option<f64> = self.safe_number(self.safe_dict_k(&apiFee, "maker_fee", &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -1175,7 +1172,7 @@ impl crate::exchange_generated::ExchangeBase for Paradex {
                 "authenticate_rest" => self.authenticate_rest(&args[..].iter().collect::<Vec<_>>()).await,
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "create_expired_option_market" => self.create_expired_option_market(args.get(0).cloned().unwrap_or(crate::Value::Null)),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
@@ -2421,7 +2418,7 @@ impl Paradex {
 }));
         let fetchMarketsOptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "fetchMarkets");
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
-        let typesSource: crate::value::Dict = (if (matches!(&params, Value::Dict(__d) if __d.contains_key("types"))) { params.clone() } else { Value::Dict(fetchMarketsOptions) }).into_dict();
+        let typesSource: crate::value::Dict = (if (matches!(&params, Value::Dict(__d) if __d.contains_key("types"))) { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) } else { fetchMarketsOptions });
         let mut types: crate::value::List = std::sync::Arc::new(vec![Value::Str("swap".into()), Value::Str("spot".into()), Value::Str("option".into())]);
         let typesString: Option<String> = self.safe_string_k_opt(&typesSource, "types", &[]);
         if (typesString.is_some()) {
@@ -2738,7 +2735,7 @@ impl Paradex {
             // the exchange names the index price "underlying" and rejects "index"
             request.insert("price_kind".into(), (if (price.as_deref() == Some("index")) { Value::Str("underlying".into()) } else { Value::from(price.as_deref()) }));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let hasEnd: bool = self.safe_integer_k(&requestUntil, "end_at", &[]) != Value::Null;
@@ -2883,7 +2880,7 @@ impl Paradex {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (summaries.len() as i64) } {
-            let summary: crate::value::Dict = summaries.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let summary: crate::value::Dict = (if let Some(Value::Dict(__m)) = summaries.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketId: Option<String> = self.safe_string_k_opt(&summary, "symbol", &[]);
             if (marketId.is_some()) && (matches!((&marketsById, marketId.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
                 if (marketType.is_none()) {
@@ -3138,7 +3135,7 @@ impl Paradex {
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_7 = self.extend(requestUntil, &[&paramsUntil]);
@@ -3894,7 +3891,7 @@ impl Paradex {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (orders.len() as i64) } {
-            let responseOrder: Option<crate::value::Dict> = self.safe_dict_o(&responseOrders, Value::Int(i));
+            let responseOrder: Option<crate::value::Dict> = responseOrders.get(i as usize).and_then(Value::as_dict);
             if (responseOrder.is_some()) {
                 let __ws_arg_12 = self.extend(Value::Map({
                     let m = indexmap::IndexMap::new();
@@ -3902,7 +3899,7 @@ impl Paradex {
                 }), &[&responseOrder]);
                 result.push(<Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_12).as_ref(), None).map_or(Value::Null, Value::Dict));
             }  else {
-                let mut error: Option<crate::value::Dict> = self.safe_dict_o(&errors, Value::Int(i));
+                let mut error: Option<crate::value::Dict> = errors.get(i as usize).and_then(Value::as_dict);
                 result.push(Value::Dict(self.safe_order(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("info".to_string(), error.map_or(Value::Null, Value::Dict));
@@ -4202,7 +4199,7 @@ impl Paradex {
         if (limit.is_some()) {
             request.insert("page_size".into(), Value::from(limit));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_19 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4382,7 +4379,7 @@ impl Paradex {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (response.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "token", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
@@ -4445,7 +4442,7 @@ impl Paradex {
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_21 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4657,7 +4654,7 @@ impl Paradex {
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("to".into()), Value::Map(request), params, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("to".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_23 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4732,7 +4729,7 @@ impl Paradex {
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsKinds, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsKinds, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_25 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4834,7 +4831,7 @@ impl Paradex {
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsKinds, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsKinds, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_27 = self.extend(requestUntil, &[&paramsUntil]);
@@ -4930,7 +4927,7 @@ impl Paradex {
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_28 = self.extend(requestUntil, &[&paramsUntil]);
@@ -5594,7 +5591,7 @@ impl Paradex {
         if (since.is_some()) {
             request.insert("start_at".into(), Value::from(since));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let __ws_arg_37 = self.extend(requestUntil, &[&paramsUntil]);
@@ -5711,7 +5708,7 @@ impl Paradex {
             pageSize = (if let Some(__m0) = limit { Some(i64::min(__m0, 5000)) } else { None }); // api maximum 5000
         }
         request.insert("page_size".into(), Value::from(pageSize));
-        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), Value::Map(request), &paramsPaginate, &[]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("end_at".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let mut requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         if (since.is_some()) {

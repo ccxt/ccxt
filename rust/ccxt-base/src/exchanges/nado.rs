@@ -802,7 +802,7 @@ impl crate::exchange_generated::ExchangeBase for Nado {
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_all_orders_request" => crate::Value::Dict(self.cancel_all_orders_request(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "cancel_orders_request" => crate::Value::Dict(self.cancel_orders_request(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
@@ -2417,7 +2417,7 @@ impl Nado {
         if (limit.is_some()) {
             ordersRequest.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), Value::Map(ordersRequest), &paramsSubaccount, &[Value::Float(0.001)]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), std::sync::Arc::new(ordersRequest), &paramsSubaccount, &[Value::Float(0.001)]);
         let ordersRequestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -2581,7 +2581,7 @@ impl Nado {
         if (limit.is_some()) {
             matchesRequest.insert("limit".into(), Value::from((if let Some(__m0) = limit { Some(i64::min(__m0, 500)) } else { None })));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), Value::Map(matchesRequest), &paramsSubaccount, &[Value::Float(0.001)]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), std::sync::Arc::new(matchesRequest), &paramsSubaccount, &[Value::Float(0.001)]);
         let matchesRequestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -2783,7 +2783,7 @@ impl Nado {
         if (currency.is_some()) {
             eventsRequest.insert("product_ids".into(), Value::from(vec![Value::from(self.parse_to_int(crate::value::KeyRead::key_read(&&currency, "id")))]));
         }
-        let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), Value::Map(eventsRequest), &paramsSubaccount, &[Value::Float(0.001)]);
+        let (__until0, __until1) = self.handle_until_option(Value::Str("max_time".into()), std::sync::Arc::new(eventsRequest), &paramsSubaccount, &[Value::Float(0.001)]);
         let eventsRequestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
         let request: indexmap::IndexMap<String, Value> = ({
@@ -4261,7 +4261,7 @@ impl Nado {
                     if (rowsPerWeight.is_none()) || ((rowsPerWeight.is_some() && rowsPerWeight <= Some(0))) {
                         return Value::from(baseWeight);
                     }
-                    let query: crate::value::Dict = self.safe_dict_t(&params, Value::from(queryName.as_deref()));
+                    let query: crate::value::Dict = (if let Value::Dict(__d) = &params { if let Some(Value::Dict(__m)) = __d.get(queryName.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
                     let mut rows: i64 = self.safe_integer_k(&query, "limit", &[Value::Int(100)]).as_i64().unwrap_or(100); // the archive default page
                     let nestedLimit: Option<crate::value::Dict> = self.safe_dict_k_o(&query, "limit"); // the events query sends { 'raw': 100 }
                     if (nestedLimit.is_some()) {

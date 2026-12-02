@@ -286,7 +286,7 @@ impl crate::exchange_generated::ExchangeBase for Sxbet {
                 "approve" => self.approve(&args[..]).await,
                 "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).cloned().unwrap_or_default().to_str_vec(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "cancel_orders" => crate::types::IntoRaw::into_raw(self.cancel_orders(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "clamp_sxbet_per_page" => self.clamp_sxbet_per_page(args.get(0).and_then(crate::Value::as_i64)),
                 "connect_sxbet_centrifugo" => self.connect_sxbet_centrifugo(args.get(0).and_then(crate::Value::as_text).as_deref()).await,
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -304,7 +304,7 @@ impl crate::exchange_generated::ExchangeBase for Sxbet {
                 "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_raw_markets_paged" => Value::Arr(self.fetch_raw_markets_paged(&args[..].iter().collect::<Vec<_>>()).await),
                 "fetch_settlements" => crate::types::IntoRaw::into_raw(self.fetch_settlements(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_sxbet_best_odds" => crate::Value::Arr(self.fetch_sxbet_best_odds(args.get(0).cloned().unwrap_or_default().to_str_vec(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
+                "fetch_sxbet_best_odds" => crate::Value::Arr(self.fetch_sxbet_best_odds(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "fetch_sxbet_book_snapshot" => crate::Value::Dict(self.fetch_sxbet_book_snapshot(args.get(0).and_then(crate::Value::as_text).as_deref()).await),
                 "fetch_sxbet_proxy" => crate::Value::Dict(self.fetch_sxbet_proxy().await),
                 "fetch_sxbet_realtime_token" => self.fetch_sxbet_realtime_token().await,
@@ -774,7 +774,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < rawMarketsLength } {
-            let raw: crate::value::Dict = rawMarkets.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let raw: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawMarkets.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (self.safe_string_k(&raw, "sportXeventId", &[]).as_str() == Some(sportXeventId)) {
                 result.push(Value::Dict(raw));
             }
@@ -1189,7 +1189,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_11: bool = true;
             while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < rawMarketsLength } {
-            let raw: crate::value::Dict = rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let raw: crate::value::Dict = (if let Some(Value::Dict(__m)) = rawMarkets.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let parsed: crate::value::Dict = self.parse_sxbet_market(Value::from(&raw));
             if (false) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " parseEvent() could not resolve parsed market")));
@@ -1449,7 +1449,7 @@ impl Sxbet {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender")));
         }
         let chains: crate::value::Dict = self.safe_dict_k_t(&self.options, "chains");
-        let chainConfig: crate::value::Dict = self.safe_dict_t(&chains, Value::from(self.number_to_string(Value::from(chainId))));
+        let chainConfig: crate::value::Dict = (if let Some(Value::Dict(__m)) = chains.get(self.number_to_string(Value::from(chainId)).as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let rpcUrl: Option<String> = self.safe_string_k_opt(&paramsSpender, "rpcUrl", &[&self.safe_string_k(&chainConfig, "rpcUrl", &[])]);
         if (rpcUrl.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " approve() has no RPC endpoint configured for chainId ").into()), Value::from(self.number_to_string(Value::from(chainId)))).into()), " - pass params.rpcUrl")));
@@ -2914,14 +2914,14 @@ impl Sxbet {
             if chunkEnd > Some(hashesLength) {
                 end = self.parse_to_int(Value::from(hashesLength));
             }
-            let mut chunk: Value = Value::Arr(self.array_slice(&hashesOrder, Value::from(start), &[Value::from(end)]));
-            let rows: Vec<Value> = self.fetch_sxbet_best_odds(chunk.to_str_vec(), &[&Value::from(&params)]).await.to_vec();
+            let chunk: crate::value::List = self.array_slice(&hashesOrder, Value::from(start), &[Value::from(end)]);
+            let rows: Vec<Value> = self.fetch_sxbet_best_odds(chunk.iter().map(Value::to_string).collect(), &[&Value::from(&params)]).await.to_vec();
             let rowsLength: i64 = rows.len() as i64;
             {
                                 let mut j: i64 = 0;
                 let mut __for_first_28: bool = true;
                 while { if !__for_first_28 { j += 1; } __for_first_28 = false; j < rowsLength } {
-                let row: crate::value::Dict = rows.get(j as usize).cloned().unwrap_or(Value::Null).into_dict();
+                let row: crate::value::Dict = (if let Some(Value::Dict(__m)) = rows.get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let rowHash: Option<String> = self.safe_string_k_opt(&row, "marketHash", &[]);
                 if (rowHash.is_some()) {
                     rowsByHash.insert(rowHash.as_deref().unwrap_or("null").to_string(), Value::Dict(row));
@@ -2957,7 +2957,7 @@ impl Sxbet {
             while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < outcomesLength } {
             let outcomeObj: Option<crate::types::Market> = self.outcome((outcomesList.get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
             let marketHash: String = self.safe_string_k(crate::value::KeyRead::key_read(&&outcomeObj, "info"), "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            let raw: Option<crate::value::Dict> = self.safe_dict_o(&rowsByHash, Value::from(marketHash));
+            let raw: Option<crate::value::Dict> = (if let Some(__d) = rowsByHash.as_map() { __d.get(marketHash.as_str()).and_then(Value::as_dict) } else { None });
             if (raw.is_none()) {
                 continue;
             }
@@ -3066,7 +3066,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_31: bool = true;
             while { if !__for_first_31 { i += 1; } __for_first_31 = false; i < ownLevelsLength } {
-            let level: crate::value::Dict = self.safe_dict_t(&ownLevels, Value::Int(i));
+            let level: crate::value::Dict = (if let Some(Value::Dict(__m)) = ownLevels.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let percentageOdds: Option<String> = self.safe_string_k_opt(&level, "percentageOdds", &[]);
             let size: String = self.safe_string_k(&level, "size", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
             let price: Option<f64> = self.parse_number(crate::precise::Precise::stringDiv(&percentageOdds, &oneDenom), &[]).as_f64();
@@ -3080,7 +3080,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_32: bool = true;
             while { if !__for_first_32 { i += 1; } __for_first_32 = false; i < oppositeLevelsLength } {
-            let level: crate::value::Dict = self.safe_dict_t(&oppositeLevels, Value::Int(i));
+            let level: crate::value::Dict = (if let Some(Value::Dict(__m)) = oppositeLevels.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let percentageOdds: Option<String> = self.safe_string_k_opt(&level, "percentageOdds", &[]);
             let size: String = self.safe_string_k(&level, "size", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
             // the opposite side's resting stake mirrors into this outcome's ask - the price is the
@@ -3589,7 +3589,7 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_38: bool = true;
             while { if !__for_first_38 { i += 1; } __for_first_38 = false; i < rowsLength } {
-            let entry: crate::value::Dict = self.safe_dict_t(rows, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = rows.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketHash: Option<String> = self.safe_string_k_opt(&entry, "marketHash", &[]);
             if (marketHash.is_none()) {
                 continue;

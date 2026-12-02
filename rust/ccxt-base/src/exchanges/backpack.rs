@@ -662,7 +662,7 @@ impl crate::exchange::DerivedExchange for Backpack {
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (balanceKeys.len() as i64) } {
             let id: Option<&str> = balanceKeys.get(i as usize).copied();
             let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::from(id.as_deref()));
+            let balance: crate::value::Dict = (if let Value::Dict(__d) = &response { if let Some(Value::Dict(__m)) = __d.get(id.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());
             let locked: Option<String> = self.safe_string_k_opt(&balance, "locked", &[]);
             let staked: Option<String> = self.safe_string_k_opt(&balance, "staked", &[]);
@@ -2909,7 +2909,7 @@ impl Backpack {
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (entries.len() as i64) } {
             let symbol: Option<String> = self.safe_string_k_opt(entries.get(i as usize).cloned().unwrap_or(Value::Null), "symbol", &[]);
-            let market: crate::value::Dict = self.safe_dict_t(&self.markets, symbol.map(Value::from).unwrap_or(Value::Null));
+            let market: crate::value::Dict = (if let Some(__d) = &self.markets { if let Some(Value::Dict(__m)) = __d.get(symbol.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             if matches!(self.safe_bool_k(&market, "stock", &[Value::Bool(false)]), Value::Bool(true)) {
                 result.push(entries.get(i as usize).cloned().unwrap_or(Value::Null));
             }
@@ -3023,14 +3023,14 @@ impl Backpack {
                 continue;
             }
             let marketIsRfq: bool = self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ");
-            let mut ticker: Option<crate::value::Dict> = self.safe_dict_o(&tickers, Value::from(marketSymbol.as_deref()));
+            let mut ticker: Option<crate::value::Dict> = (if let Some(__d) = tickers.as_map() { __d.get(marketSymbol.as_deref().unwrap_or("null")).and_then(Value::as_dict) } else { None });
             if (ticker.is_some()) && ((source.as_deref() != Some("External")) || ((market).stock.map(Value::Bool).unwrap_or_default().as_bool() == Some(true))) {
                 result.insert(marketSymbol.as_deref().unwrap_or("null").to_string(), ticker.map_or(Value::Null, Value::Dict));
             }  else if marketIsRfq {
                 let underlyingId: String = format!("{}{}", Value::Str(format!("{}{}", Value::from((market).base_id.as_deref().unwrap_or("")), Value::Str("_".into())).into()), Value::from((market).quote_id.as_deref().unwrap_or("")));
                 let useExternal: bool = (source.as_deref() == Some("External")) || needsExternalRfqTickers;
                 let tickerSource: Value = (if (useExternal) { externalResponseById.clone() } else { responseById.clone() });
-                let underlyingTicker: Option<crate::value::Dict> = self.safe_dict_o(&tickerSource, Value::from(underlyingId));
+                let underlyingTicker: Option<crate::value::Dict> = (if let Some(__d) = tickerSource.as_map() { __d.get(underlyingId.as_str()).and_then(Value::as_dict) } else { None });
                 if (underlyingTicker.is_some()) {
                     result.insert(marketSymbol.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_ticker(self, underlyingTicker.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict));
                 }
@@ -4838,7 +4838,7 @@ impl Backpack {
                         let mut i: i64 = 0;
             let mut __for_first_18: bool = true;
             while { if !__for_first_18 { i += 1; } __for_first_18 = false; i < paramsLength } {
-            let order: crate::value::Dict = self.safe_dict_t(params, Value::Int(i));
+            let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = params.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let sortedOrder: crate::value::Dict = self.keysort_t(Value::Dict(order), &[]);
             let orderQuery: String = self.urlencode(&sortedOrder, &[]);
             payload.push_str(&format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "instruction=", Value::from(instruction)).into()), "&").into()), orderQuery).into()), "&"));

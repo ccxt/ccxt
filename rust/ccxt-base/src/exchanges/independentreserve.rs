@@ -1047,7 +1047,7 @@ impl Independentreserve {
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
         let limitsPromise: crate::value::Dict = self.public_get_get_order_minimum_volumes(&[&params]).await.unwrap_or_default();
         let responses: crate::value::List = promise_all(&Value::from(vec![Value::Arr(baseCurrenciesPromise), Value::Arr(quoteCurrenciesPromise), Value::Dict(limitsPromise)])).await;
-        let limits: crate::value::Dict = self.safe_dict_t(&responses, Value::Int(2));
+        let limits: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(2) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {
         //         "Xbt": 0.0001,
@@ -1165,7 +1165,7 @@ impl Independentreserve {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (accounts.len() as i64) } {
-            let balance: crate::value::Dict = self.safe_dict_t(&accounts, Value::Int(i));
+            let balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = accounts.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let currencyId: Option<String> = self.safe_string_k_opt(&balance, "CurrencyCode", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.account());

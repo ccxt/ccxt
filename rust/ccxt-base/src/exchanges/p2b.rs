@@ -368,7 +368,7 @@ impl crate::exchange::DerivedExchange for P2b {
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (keys.len() as i64) } {
             let currencyId: Option<&str> = keys.get(i as usize).copied();
-            let balance: crate::value::Dict = self.safe_dict_t(&response, Value::from(currencyId.as_deref()));
+            let balance: crate::value::Dict = (if let Value::Dict(__d) = &response { if let Some(Value::Dict(__m)) = __d.get(currencyId.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() } } else { Default::default() });
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let used: Option<String> = self.safe_string_k_opt(&balance, "freeze", &[]);
             let available: Option<String> = self.safe_string_k_opt(&balance, "available", &[]);

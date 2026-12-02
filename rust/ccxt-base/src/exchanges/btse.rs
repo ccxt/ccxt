@@ -2145,7 +2145,7 @@ impl Btse {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (rates.len() as i64) } {
-            let rate: crate::value::Dict = rates.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
+            let rate: crate::value::Dict = (if let Some(Value::Dict(__m)) = rates.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let timestamp: Option<i64> = self.safe_integer_k(&rate, "timestamp", &[]).as_i64();
             if (timestamp.is_none()) || ((timestamp.is_some() && until.is_some() && timestamp <= until)) {
                 result.push(Value::Dict(rate));
@@ -2245,7 +2245,7 @@ impl Btse {
                         let mut i: i64 = 0;
             let mut __for_first_3: bool = true;
             while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (response.len() as i64) } {
-            let row: crate::value::Dict = self.safe_dict_t(&response, Value::Int(i));
+            let row: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let assets: Option<crate::value::List> = self.safe_list_k_o(&row, "assets");
             if (assets.is_some()) {
                 // futures wallet row: per-currency totals in assets, locked amounts in assetsInUse
@@ -2267,7 +2267,7 @@ impl Btse {
                                         let mut j: i64 = 0;
                     let mut __for_first_2: bool = true;
                     while { if !__for_first_2 { j += 1; } __for_first_2 = false; j < (assets.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                    let assetRow: crate::value::Dict = self.safe_dict_t(&assets, Value::Int(j));
+                    let assetRow: crate::value::Dict = (if let Some(Value::Dict(__m)) = assets.as_deref().map(Vec::as_slice).unwrap_or_default().get(j as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let code: Option<String> = self.safe_currency_code(self.safe_string_k(&assetRow, "currency", &[]).as_str(), None);
                     if (code.is_none()) {
                         continue;
@@ -2368,7 +2368,7 @@ impl Btse {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (data.len() as i64) } {
-            let entry: crate::value::Dict = self.safe_dict_t(&data, Value::Int(i));
+            let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let marketId: Option<String> = self.safe_string_k_opt(&entry, "symbol", &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
             let symbol: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
@@ -2767,7 +2767,7 @@ impl Btse {
                         let mut i: i64 = 0;
             let mut __for_first_9: bool = true;
             while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (trades.len() as i64) } {
-            let trade: crate::value::Dict = crate::value::KeyRead::read(&&trades, &Value::Int(i)).into_dict();
+            let trade: crate::value::Dict = (if let Some(Value::Dict(__m)) = trades.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let timestamp: Option<i64> = self.safe_integer_k(&trade, "timestamp", &[]).as_i64();
             if (timestamp.is_none()) || ((timestamp.is_some() && until.is_some() && timestamp <= until)) {
                 result.push(Value::Dict(trade));
@@ -2827,7 +2827,7 @@ impl Btse {
             if let Value::Dict(__d) = &mut request { std::sync::Arc::make_mut(__d).insert("count".into(), Value::from(limit)); }
         }
         let mut paramsUntil: crate::value::Dict = Default::default();
-        { let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), request.clone(), params, &[]); request = Value::Dict(__until0); paramsUntil = __until1; }
+        { let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), (if let Value::Dict(__d) = request { __d } else { Default::default() }), params, &[]); request = Value::Dict(__until0); paramsUntil = __until1; }
         let marketTypeparamsMarketTypeVariable = self.handle_market_type_and_params(Value::Str("fetchMyTrades".into()), market.as_ref(), &[&Value::from(&paramsUntil), &Value::Str("spot".into())]);
         let marketType: Option<String> = marketTypeparamsMarketTypeVariable.0.as_str().map(str::to_owned);
         let paramsMarketType: crate::value::Dict = marketTypeparamsMarketTypeVariable.1;
@@ -3234,7 +3234,7 @@ impl Btse {
             let __ws_arg_13 = self.extend(Value::Map(request), &[&query]);
             response = self.private_post_spot_api_v4_trade_orders_algo(&[&__ws_arg_13]).await;
         }
-        let order: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&order), Some(&market)).map_or(Value::Null, Value::Dict);
 
     Value::Null
@@ -3509,7 +3509,7 @@ impl Btse {
         }  else {
             request.insert("orderId".into(), id);
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (clientOrderId.is_some()) { Value::Str("clientOrderId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, Value::Str("clientOrderId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let mut market: Option<crate::types::Market> = None;
         if (symbol != Value::Null) {
             market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -3591,7 +3591,7 @@ impl Btse {
         }  else {
             request.insert("orderId".into(), id);
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (clientOrderId.is_some()) { Value::Str("clientOrderId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, Value::Str("clientOrderId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let triggerPrice: Option<String> = self.safe_string_k_opt(&paramsOmitted, "triggerPrice", &[]);
         if (triggerPrice.is_some()) {
             request.insert("triggerPrice".into(), Value::from(self.price_to_precision(symbol.as_str(), Value::from(triggerPrice.as_deref()))));
@@ -3631,7 +3631,7 @@ impl Btse {
             let __ws_arg_20 = self.extend(Value::Map(request), &[&query]);
             response = self.private_put_futures_api_v3_trade_orders(&[&__ws_arg_20]).await;
         }
-        let order: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&order), Some(&market));
         None
         }).await?))
@@ -3678,7 +3678,7 @@ impl Btse {
         }  else {
             request.insert("orderId".into(), id);
         }
-        let paramsOmitted: crate::value::Dict = self.omit_t(&params, if (clientOrderId.is_some()) { Value::Str("clientOrderId".into()) } else { Value::Null }, &[]);
+        let paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit_t(&params, Value::Str("clientOrderId".into()), &[]) } else { (if let Value::Dict(__d) = &params { std::sync::Arc::clone(__d) } else { Default::default() }) });
         let mut response: Option<crate::value::List> = None;
         if (market).spot {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
@@ -3705,7 +3705,7 @@ impl Btse {
             let __ws_arg_22 = self.extend(Value::Map(request), &[&paramsOmitted]);
             response = self.private_delete_futures_api_v3_trade_orders(&[&__ws_arg_22]).await;
         }
-        let order: crate::value::Dict = self.safe_dict_t(&response, Value::Int(0));
+        let order: crate::value::Dict = (if let Some(Value::Dict(__m)) = response.as_deref().map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&order), Some(&market));
         None
         }).await?))
@@ -4664,10 +4664,7 @@ impl Btse {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let symbol = get_arg(optional_args, 0, Value::Null);
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         // btse do not have specific endpoint for marginMode
         // both marginMode and positionMode are set and get with the same endpoints
         // it terms of btse positionMode could be HEDGE, ONE_WAY or ISOLATED
@@ -4686,12 +4683,12 @@ impl Btse {
         }
         let hedged: bool = self.safe_bool_k_opt(&params, "hedged", &[Value::Bool(false)]).unwrap_or(false);
         if (marginModeValue == "cross") {
-            if !(matches!(&params, Value::Dict(__d) if __d.contains_key("hedged"))) {
+            if !(params.contains_key("hedged")) {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " setMarginMode() requires a hedged parameter for cross margin mode")));
             }  else if hedged {
                 positionMode = "HEDGE".to_string();
             }
-        }  else if (matches!(&params, Value::Dict(__d) if __d.contains_key("hedged"))) && !hedged {
+        }  else if (params.contains_key("hedged")) && !hedged {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " setMarginMode() hedged parameter cannot be false for isolated margin mode")));
         }  else {
             positionMode = "ISOLATED".to_string();
@@ -4827,7 +4824,7 @@ impl Btse {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (safeResponse.len() as i64) } {
-            let entrty: crate::value::Dict = self.safe_dict_t(&safeResponse, Value::Int(i));
+            let entrty: crate::value::Dict = (if let Some(Value::Dict(__m)) = safeResponse.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let leverageValue: Option<i64> = self.safe_integer_k(&entrty, "leverage", &[]).as_i64();
             let positionDirection: Option<String> = self.safe_string_k_opt(&entrty, "positionDirection", &[]);
             marginMode = self.safe_string_lower_k_opt(&entrty, "marginMode", &[]);
@@ -4964,7 +4961,7 @@ impl Btse {
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;
             while { if !__for_first_14 { i += 1; } __for_first_14 = false; i < (rows.len() as i64) } {
-            let row: crate::value::Dict = self.safe_dict_t(&rows, Value::Int(i));
+            let row: crate::value::Dict = (if let Some(Value::Dict(__m)) = rows.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
             let status: Option<String> = self.safe_string_k_opt(&row, "status", &[]);
             if (status.is_some()) {
                 let mut rowMessage: Option<String> = self.safe_string_k_opt(&row, "message", &[]);

@@ -1548,7 +1548,7 @@ impl Bigone {
 }));
         let promises: crate::value::List = std::sync::Arc::new(vec![self.public_get_asset_pairs(&[&params]).await, self.call_method(Value::Str("contract_public_get_symbols".into()), &[&params]).await]);
         let promisesResult: crate::value::List = promise_all(&Value::Arr(promises)).await;
-        let response: crate::value::Dict = self.safe_dict_t(&promisesResult, Value::Int(0));
+        let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = promisesResult.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let contractMarkets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&promisesResult, Value::Int(1)));
         //
         //     {
