@@ -5426,7 +5426,7 @@ function typePredictionPositionsList(content: string): string {
 // filterByLimit / filterBy*SinceLimit / arraySlice always build a list (stubs `array_slice` returns a slice; the filters return `[]`, a slice, or filterByLimit's own list argument...
 const RUST_FILTER_LIST_FNS = [ 'filter_by_limit', 'filter_by_since_limit', 'filter_by_value_since_limit', 'filter_by_symbol_since_limit', 'filter_by_currency_since_limit', 'filter_by_symbols_since_limit', 'array_slice', 'filter_by', 'sort_by2', 'sort', ].join('|');
 function typeFilterSliceLists(content: string): string {
-    content = content.replace(new RegExp(String.raw`(\n {4}fn (${RUST_FILTER_LIST_FNS})\([^\n]*\) -> )Value( \{\n)([\s\S]*?)\n\n {4}Value::Null\n\}`, 'g'), (_m, sig, _n, open, body) => `${sig}crate::value::List${open}${body.replace(/\breturn Value::from\(vec!\[\]\);/g, 'return Default::default();').replace(/\breturn array;/g, 'return array.into_list();')}\n}`);
+    content = content.replace(new RegExp(String.raw`(\n {4}fn (${RUST_FILTER_LIST_FNS})\([^\n]*\) -> )Value( \{\n)([\s\S]*?)\n\n {4}Value::Null\n\}`, 'g'), (_m, sig, _n, open, body) => `${sig}crate::value::List${open}${body.replace(/\breturn Value::from\(vec!\[\]\);/g, 'return Default::default();')}\n}`);
     const head = new RegExp(String.raw`\b(?:self(?:\.parent)?|exchange)\.(?:${RUST_FILTER_LIST_FNS})\(`, 'g');
     const typedBody = new RegExp(String.raw`\n {4}fn (?:${RUST_FILTER_LIST_FNS})\([^\n]*\) -> crate::value::List \{`, 'g');
     const spans: Array<[number, number]> = [];
@@ -8820,7 +8820,7 @@ export class RustTranspilerBuilder {
         const lines = content.split('\n');
         let counter = 0;
         const out: string[] = [];
-        const mutMethods = /\b(watch|watch_multiple|watch_multiple_list|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
+        const mutMethods = /\b(watch|watch_list|watch_multiple|watch_multiple_list|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
         for (let li = 0; li < lines.length; li++) {
             const line = lines[li];
             // Find outer `self.<X>(` where X looks WS-mut-ish. (a lifted trait override is called through its trait path, receiver first)
@@ -8958,7 +8958,7 @@ export class RustTranspilerBuilder {
         // Seed mutSet with known base methods that take `&mut self`. These don't appear in our own `fns` scan since they live in `exchange_generated.rs` / `exchange_stubs.rs`, but call si...
         const mutSet = new Set<string>([
             'clean_cache', 'clean_unsubscription',
-            'watch', 'watch_multiple', 'watch_multiple_list', 'un_watch',
+            'watch', 'watch_list', 'watch_multiple', 'watch_multiple_list', 'un_watch',
             'set_markets', 'load_markets', 'load_accounts',
             'parse_currencies',
             // NB: safe_order/safe_order2/safe_trade are `&self` in the base and don't mutate self — seeding them here wrongly promoted their callers (parse_order/parse_trade) to `&mut self`, ...
