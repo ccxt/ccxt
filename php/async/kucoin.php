@@ -4691,7 +4691,7 @@ class kucoin extends Exchange {
                 }
                 $reduceOnly = $this->safe_bool($paramsOmitted, 'reduceOnly', false);
                 $hedged = false;
-                list($hedged, $paramsOmitted) = $this->handle_param_bool($paramsOmitted, 'hedged', $hedged);
+                list($hedged, $paramsOmitted) = $this->handle_param_bool($paramsOmitted, 'hedged', false);
                 if ($hedged === true) {
                     $positionSide = 'SHORT';
                     if ($side === 'buy') {
