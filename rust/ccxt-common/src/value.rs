@@ -247,10 +247,6 @@ impl Value {
     pub fn into_dict(self) -> Dict {
         if let Value::Dict(m) = self { m } else { Arc::new(HashMap::new()) }
     }
-    /// The list a list-typed local holds, moved out of the box (an empty list for a non-list).
-    pub fn into_list(self) -> List {
-        if let Value::Arr(a) = self { a } else { Arc::new(Vec::new()) }
-    }
     pub fn as_array(&self) -> Option<&Vec<Value>> {
         if let Value::Arr(a) = self { Some(&**a) } else { None }
     }
@@ -2760,15 +2756,9 @@ mod value_len_tests {
 mod list_alias_parity_tests {
     // Typed list-alias forms (ral-tf / ral-uf printers) against the `Value` forms they replace; each source is built twice.
     use super::*;
-    fn boxed_push(arr: &mut Value, v: Value) {
-        if let Value::Arr(a) = arr { Arc::make_mut(a).push(v); }
-    }
 
     fn rows() -> Vec<Value> { vec![Value::Int(1), Value::Str("a".into()), Value::Null] }
     fn opt(k: u8) -> Option<List> { match k { 0 => Some(Arc::new(rows())), 1 => Some(Arc::new(Vec::new())), _ => None } }
-    fn src(k: u8) -> Value {
-        match k { 0 => Value::from(rows()), 1 => Value::from(vec![]), 2 => Value::Null, 3 => Value::Str("x".into()), _ => Value::Dict(Arc::new(HashMap::new())) }
-    }
     fn same(typed: &List, boxed: &Value) {
         assert_eq!(&Value::Arr(Arc::new(typed.to_vec())), boxed);
         assert_eq!(typed.len(), boxed.len());
@@ -2790,18 +2780,6 @@ mod list_alias_parity_tests {
     fn opt_list_none_boxes_to_exactly_null() {
         assert!(matches!(opt(2).map_or(Value::Null, Value::Arr), Value::Null));
         assert_eq!(opt(0).map_or(Value::Null, Value::Arr), Value::from(rows()));
-    }
-
-    #[test]
-    fn array_guarded_and_defaulted_into_list_match_value_alias() {
-        for k in 0..5u8 {
-            let guarded = matches!(src(k), Value::Arr(_));
-            let mut boxed: Value = Value::from(vec![]);
-            let mut typed: List = Arc::new(Vec::new());
-            if guarded { boxed = src(k); typed = src(k).into_list(); } else { boxed_push(&mut boxed, src(k)); Arc::make_mut(&mut typed).push(src(k)); }
-            same(&typed, &boxed);
-        }
-        assert_eq!(Value::Arr(src(0).into_list()), src(0));
     }
 }
 
