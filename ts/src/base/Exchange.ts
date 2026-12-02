@@ -8864,7 +8864,7 @@ export class BaseExchange {
                     if (paginationTimestamp !== undefined) {
                         paramsMaxEntriesPerRequest['until'] = paginationTimestamp - 1;
                     }
-                    const response = await this[method] (symbol, undefined, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                    const response: List = await this[method] (symbol, undefined, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                     const responseLength: number = response.length;
                     if (this.verbose) {
                         let backwardMessage: string = 'Dynamic pagination call ' + (i + 1).toString () + ' method ' + method + ' response length ' + responseLength.toString ();
@@ -8891,7 +8891,7 @@ export class BaseExchange {
                     }
                 } else {
                     // do it forwards, starting from the since
-                    const forwardResponse = await this[method] (symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                    const forwardResponse: List = await this[method] (symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                     const responseLength: number = forwardResponse.length;
                     if (this.verbose) {
                         let forwardMessage: string = 'Dynamic pagination call ' + (i + 1).toString () + ' method ' + method + ' response length ' + responseLength.toString ();
@@ -9129,7 +9129,7 @@ export class BaseExchange {
         for (let i = 0; i < maxCallsLimit; i++) {
             try {
                 paramsMaxEntriesPerRequest[pageKey as string] = i + 1;
-                const response = await this[method] (symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                const response: List = await this[method] (symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                 errors = 0;
                 const responseLength: number = response.length;
                 if (this.verbose) {
