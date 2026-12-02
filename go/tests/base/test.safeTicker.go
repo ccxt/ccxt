@@ -125,7 +125,7 @@ func TestSafeTicker() {
 	Assert(PreciseEqualStr(exchange, result8, "previousClose", "4.9"))
 	Assert(PreciseEqualStr(exchange, result8, "indexPrice", "5.8"))
 	Assert(PreciseEqualStr(exchange, result8, "markPrice", "5.9"))
-	Assert(ccxt.GetValue(result8, "info") != nil)
+	Assert(GetValue(result8, "info") != nil)
 	// CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
 	var ticker9 map[string]any = map[string]any{
 		"open":       6,
@@ -150,6 +150,6 @@ func TestSafeTicker() {
 	// the supplied average must survive untouched, and this path deliberately
 	// leaves change and percentage underived - pin that boundary
 	Assert(PreciseEqualStr(exchange, result10, "average", "5.5"))
-	Assert(ccxt.GetValue(result10, "change") == nil)
-	Assert(ccxt.GetValue(result10, "percentage") == nil)
+	Assert(GetValue(result10, "change") == nil)
+	Assert(GetValue(result10, "percentage") == nil)
 }

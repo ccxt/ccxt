@@ -122,7 +122,7 @@ func TestSafePosition() {
 		"initialMargin":    100,
 	}
 	var res8 any = ccxt.PositionToMap(exchange.SafePosition(pos8))
-	Assert(ccxt.IsEqual(exchange.SafeValue(res8, "maintenanceMargin"), nil))
+	Assert(IsEqual(exchange.SafeValue(res8, "maintenanceMargin"), nil))
 	// CASE 9 - cross margin linear position derives notional, unrealizedPnl, initialMarginPercentage, initialMargin, maintenanceMargin, marginRatio, percentage
 	var pos9 map[string]any = map[string]any{
 		"marginMode":                  "cross",
@@ -173,9 +173,9 @@ func TestSafePosition() {
 		"unrealizedPnl":    0.008,
 	}
 	var res11 any = ccxt.PositionToMap(exchange.SafePosition(pos11))
-	Assert(ccxt.IsEqual(exchange.SafeValue(res11, "initialMargin"), nil))
-	Assert(ccxt.IsEqual(exchange.SafeValue(res11, "maintenanceMargin"), nil))
-	Assert(ccxt.IsEqual(exchange.SafeValue(res11, "positionMargin"), nil))
+	Assert(IsEqual(exchange.SafeValue(res11, "initialMargin"), nil))
+	Assert(IsEqual(exchange.SafeValue(res11, "maintenanceMargin"), nil))
+	Assert(IsEqual(exchange.SafeValue(res11, "positionMargin"), nil))
 	// CASE 12 - margin given: collateral = margin + unrealizedPnl, and margin drives the liquidation equation
 	var pos12 map[string]any = map[string]any{
 		"marginMode":       "isolated",

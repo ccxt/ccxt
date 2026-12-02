@@ -57,22 +57,22 @@ func TestExtend() {
 	}
 	// snapshot originals for mutation checks
 	var obj1SnapshotA any = obj1["a"]
-	var obj1SnapshotB0 any = ccxt.GetValue(obj1["b"], 0)
+	var obj1SnapshotB0 any = GetValue(obj1["b"], 0)
 	var obj1SnapshotOther1 *string = SafeStringPtr(obj1["other1"])
 	var obj2SnapshotA any = obj2["a"]
-	var obj2SnapshotB0 any = ccxt.GetValue(obj2["b"], 0)
+	var obj2SnapshotB0 any = GetValue(obj2["b"], 0)
 	var obj2SnapshotOther2 *string = SafeStringPtr(obj2["other2"])
 	// --- test 1: basic extend ---
 	var extended map[string]any = exchange.Extend(obj1, obj2)
 	TbfeCheckExtended(extended, true)
 	// --- mutation check: obj1 must NOT be mutated ---
 	assert((obj1["a"] == obj1SnapshotA), "obj1.a was mutated after extend")
-	assert((ccxt.GetValue(obj1["b"], 0) == obj1SnapshotB0), "obj1.b[0] was mutated after extend")
-	assert(ccxt.IsEqual(obj1["other1"], obj1SnapshotOther1), "obj1['other1'] was mutated after extend")
+	assert((GetValue(obj1["b"], 0) == obj1SnapshotB0), "obj1.b[0] was mutated after extend")
+	assert(IsEqual(obj1["other1"], obj1SnapshotOther1), "obj1['other1'] was mutated after extend")
 	// --- mutation check: obj2 must NOT be mutated ---
 	assert((obj2["a"] == obj2SnapshotA), "obj2.a was mutated after extend")
-	assert((ccxt.GetValue(obj2["b"], 0) == obj2SnapshotB0), "obj2.b[0] was mutated after extend")
-	assert(ccxt.IsEqual(obj2["other2"], obj2SnapshotOther2), "obj2['other2'] was mutated after extend")
+	assert((GetValue(obj2["b"], 0) == obj2SnapshotB0), "obj2.b[0] was mutated after extend")
+	assert(IsEqual(obj2["other2"], obj2SnapshotOther2), "obj2['other2'] was mutated after extend")
 	// --- test 2: multi-step extend – apply a third patch on top of the first result ---
 	var obj3 map[string]any = map[string]any{
 		"a": 3,
@@ -86,21 +86,21 @@ func TestExtend() {
 		"other3": "z",
 	}
 	var extended2 map[string]any = exchange.Extend(extended, obj3)
-	assert(ccxt.IsEqual(extended2["a"], 3), "step2: a")
-	assert(ccxt.IsEqual(ccxt.GetValue(extended2["b"], 0), 5), "step2: b[0]")
-	assert(ccxt.IsEqual(ccxt.GetValue(extended2["b"], 1), 6), "step2: b[1]")
-	assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended2["c"], 0), "test1"), 3), "step2: c[0].test1")
-	assert(!(InOp(ccxt.GetValue(extended2["c"], 0), "test2")), "step2: c[0] should not have test2")
-	assert(!(InOp(ccxt.GetValue(extended2["c"], 0), "test3")), "step2: c[0] should not have test3")
-	assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended2["c"], 0), "test4"), 4), "step2: c[0].test4")
-	assert(ccxt.IsEqual(extended2["d"], "step3"), "step2: d")
-	assert(ccxt.IsEqual(extended2["e"], "back_to_string"), "step2: e")
-	assert(ccxt.IsEqual(extended2["other1"], "x"), "step2: extended2['other1'] preserved")
-	assert(ccxt.IsEqual(extended2["other2"], "y"), "step2: extended2['other2'] preserved")
-	assert(ccxt.IsEqual(extended2["other3"], "z"), "step2: extended2['other3'] added")
+	assert(IsEqual(extended2["a"], 3), "step2: a")
+	assert(IsEqual(GetValue(extended2["b"], 0), 5), "step2: b[0]")
+	assert(IsEqual(GetValue(extended2["b"], 1), 6), "step2: b[1]")
+	assert(IsEqual(GetValue(GetValue(extended2["c"], 0), "test1"), 3), "step2: c[0].test1")
+	assert(!(InOp(GetValue(extended2["c"], 0), "test2")), "step2: c[0] should not have test2")
+	assert(!(InOp(GetValue(extended2["c"], 0), "test3")), "step2: c[0] should not have test3")
+	assert(IsEqual(GetValue(GetValue(extended2["c"], 0), "test4"), 4), "step2: c[0].test4")
+	assert(IsEqual(extended2["d"], "step3"), "step2: d")
+	assert(IsEqual(extended2["e"], "back_to_string"), "step2: e")
+	assert(IsEqual(extended2["other1"], "x"), "step2: extended2['other1'] preserved")
+	assert(IsEqual(extended2["other2"], "y"), "step2: extended2['other2'] preserved")
+	assert(IsEqual(extended2["other3"], "z"), "step2: extended2['other3'] added")
 	// --- mutation check: first result must NOT be mutated by second extend ---
-	assert(ccxt.IsEqual(extended["a"], 2), "extended['a'] was mutated by second extend")
-	assert(ccxt.IsEqual(ccxt.GetValue(extended["b"], 0), 3), "extended['b'][0] was mutated by second extend")
+	assert(IsEqual(extended["a"], 2), "extended['a'] was mutated by second extend")
+	assert(IsEqual(GetValue(extended["b"], 0), 3), "extended['b'][0] was mutated by second extend")
 	assert(!(func() bool { _, ok := extended["other3"]; return ok }()), "extended['other3'] should not exist after second extend")
 	// --- test 3: four-step chained extend on same base object ---
 	var base map[string]any = map[string]any{
@@ -122,15 +122,15 @@ func TestExtend() {
 	var r1 map[string]any = exchange.Extend(base, patch1)
 	var r2 map[string]any = exchange.Extend(r1, patch2)
 	var r3 map[string]any = exchange.Extend(r2, patch3)
-	assert(ccxt.IsEqual(r3["x"], 3), "chain: r3['x'] should be 3 after 3 patches")
-	assert(ccxt.IsEqual(r3["keep"], "yes"), "chain: r3['keep'] should be preserved")
-	assert(ccxt.IsEqual(r3["p1"], true), "chain: r3['p1'] should be present")
-	assert(ccxt.IsEqual(r3["p2"], true), "chain: r3['p2'] should be present")
-	assert(ccxt.IsEqual(r3["p3"], true), "chain: r3['p3'] should be present")
+	assert(IsEqual(r3["x"], 3), "chain: r3['x'] should be 3 after 3 patches")
+	assert(IsEqual(r3["keep"], "yes"), "chain: r3['keep'] should be preserved")
+	assert(IsEqual(r3["p1"], true), "chain: r3['p1'] should be present")
+	assert(IsEqual(r3["p2"], true), "chain: r3['p2'] should be present")
+	assert(IsEqual(r3["p3"], true), "chain: r3['p3'] should be present")
 	// --- mutation check: each intermediate must be unaffected ---
 	assert((base["x"] == 0), "base['x'] was mutated during chain")
-	assert(ccxt.IsEqual(r1["x"], 1), "r1['x'] was mutated during chain")
-	assert(ccxt.IsEqual(r2["x"], 2), "r2['x'] was mutated during chain")
+	assert(IsEqual(r1["x"], 1), "r1['x'] was mutated during chain")
+	assert(IsEqual(r2["x"], 2), "r2['x'] was mutated during chain")
 	assert(!(func() bool { _, ok := r1["p3"]; return ok }()), "r1['p3'] leaked into r1")
 	assert(!(func() bool { _, ok := base["p2"]; return ok }()), "base['p2'] leaked into base")
 	// --- test 4: extend with undefined values does NOT overwrite existing keys ---
@@ -145,24 +145,24 @@ func TestExtend() {
 	}
 	var extUndef map[string]any = exchange.Extend(withValues, withUndefs)
 	// extend() merges ALL keys (including undefined ones), so undefined wins over previous value
-	assert(ccxt.IsEqual(extUndef["keep1"], nil), "extend: extUndef['keep1'] should be undefined")
-	assert(ccxt.IsEqual(extUndef["keep2"], nil), "extend: extUndef['keep2'] should be undefined")
-	assert(ccxt.IsEqual(extUndef["newKey"], "C"), "extend: extUndef['newKey'] should be added")
+	assert(IsEqual(extUndef["keep1"], nil), "extend: extUndef['keep1'] should be undefined")
+	assert(IsEqual(extUndef["keep2"], nil), "extend: extUndef['keep2'] should be undefined")
+	assert(IsEqual(extUndef["newKey"], "C"), "extend: extUndef['newKey'] should be added")
 	// original must not be touched
 	assert((withValues["keep1"] == "A"), "withValues['keep1'] was mutated")
 	assert((withValues["keep2"] == "B"), "withValues['keep2'] was mutated")
 }
 func TbfeCheckExtended(extended any, hasSub any) {
-	Assert(ccxt.IsEqual(ccxt.GetValue(extended, "a"), 2))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended, "b"), 0), 3))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(extended, "b"), 1), 4))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test1"), 2))
-	Assert(!(InOp(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test2")))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(ccxt.GetValue(extended, "c"), 0), "test3"), 3))
-	Assert(ccxt.GetValue(extended, "d") == "not_undefined")
-	Assert(ccxt.GetValue(extended, "e") == nil)
-	Assert(ccxt.GetValue(extended, "other1") == "x")
-	Assert(ccxt.GetValue(extended, "other2") == "y")
+	Assert(IsEqual(GetValue(extended, "a"), 2))
+	Assert(IsEqual(GetValue(GetValue(extended, "b"), 0), 3))
+	Assert(IsEqual(GetValue(GetValue(extended, "b"), 1), 4))
+	Assert(IsEqual(GetValue(GetValue(GetValue(extended, "c"), 0), "test1"), 2))
+	Assert(!(InOp(GetValue(GetValue(extended, "c"), 0), "test2")))
+	Assert(IsEqual(GetValue(GetValue(GetValue(extended, "c"), 0), "test3"), 3))
+	Assert(GetValue(extended, "d") == "not_undefined")
+	Assert(GetValue(extended, "e") == nil)
+	Assert(GetValue(extended, "other1") == "x")
+	Assert(GetValue(extended, "other2") == "y")
 	if EvalTruthy(hasSub) {
 		Assert(InOp(extended, "sub"))
 	}

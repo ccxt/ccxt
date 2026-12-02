@@ -23,5 +23,5 @@ func TestIo() {
 	assert(exchange.WriteFile(filePath, fileContent), Add("can not write file ", filePath))
 	assert(exchange.ExistsFile(filePath), Add("file does not exist: ", filePath))
 	var readContent any = exchange.ReadFile(filePath)
-	assert(ccxt.IsEqual(readContent, fileContent), Add("file content mismatch. Expected: "+fileContent+", got: ", readContent))
+	assert(IsEqual(readContent, fileContent), Add("file content mismatch. Expected: "+fileContent+", got: ", readContent))
 }

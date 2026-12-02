@@ -504,10 +504,10 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 	_ = params
 	this.InitAuthObject(*accountIndex, *apiKeyIndex)
 	var cachedAuths map[string]any = SafeMapTyped(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), accountIndex, map[string]any{}), apiKeyIndex)
-	cachedSigner, _ := cachedAuths["signer"].(LighterSigner)
-	if cachedSigner != nil {
+	signer, _ := cachedAuths["signer"].(LighterSigner)
+	if signer != nil {
 
-		ch <- AsyncResult[LighterSigner]{Value: cachedSigner}
+		ch <- AsyncResult[LighterSigner]{Value: signer}
 		return nil
 	}
 	libraryPath, _ := this.HandleOptionStringAndParams(params, "loadAccount", "libraryPath")
@@ -519,12 +519,12 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var loadedSigner LighterSigner = r.Value
+		signer = r.Value
 		this.SetAuthEntry(*accountIndex, *apiKeyIndex, map[string]any{
-			"signer": loadedSigner,
+			"signer": signer,
 		})
 
-		ch <- AsyncResult[LighterSigner]{Value: loadedSigner}
+		ch <- AsyncResult[LighterSigner]{Value: signer}
 		return nil
 	}
 	var privateKeyIsSet bool = (this.PrivateKey != "")
@@ -538,9 +538,9 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var unloadedSigner LighterSigner = r1.Value
+		signer = r1.Value
 		this.SetAuthEntry(*accountIndex, *apiKeyIndex, map[string]any{
-			"signer": unloadedSigner,
+			"signer": signer,
 		})
 
 		r2 := <-this.ChangeApiKeyAsync()
@@ -558,6 +558,7 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 		return nil
 	}
 
+	ch <- AsyncResult[LighterSigner]{Value: signer}
 	return nil
 }
 func (this *Lighter) SetAuthEntry(accIdx string, keyIdx string, entry map[string]any) {

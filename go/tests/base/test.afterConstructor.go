@@ -14,31 +14,31 @@ func HelperTestInitThrottler() {
 	}, map[string]any{}, exchange)
 	// todo: assert (exchange.MAX_VALUE !== undefined);
 	var tokenBucket any = ExchangeProp(exchange, "tokenBucket") // trick for uncamelcase transpilation
-	Assert(!ccxt.IsEqual(tokenBucket, nil))
+	Assert(!IsEqual(tokenBucket, nil))
 	var rateLimit any = ExchangeProp(exchange, "rateLimit")
-	Assert(ccxt.IsEqual(rateLimit, 10.8))
-	Assert(ccxt.IsEqual(ccxt.GetValue(tokenBucket, "delay"), 0.001))
-	Assert(ccxt.IsEqual(ccxt.GetValue(tokenBucket, "refillRate"), Divide(1, rateLimit)))
+	Assert(IsEqual(rateLimit, 10.8))
+	Assert(IsEqual(GetValue(tokenBucket, "delay"), 0.001))
+	Assert(IsEqual(GetValue(tokenBucket, "refillRate"), Divide(1, rateLimit)))
 	// fix decimal/integer issues across langs
-	Assert(exchange.InArray(ccxt.GetValue(tokenBucket, "capacity"), []any{1, 1}))
+	Assert(exchange.InArray(GetValue(tokenBucket, "capacity"), []any{1, 1}))
 	var cost any = exchange.ParseToNumeric(exchange.SafeString2(tokenBucket, "cost", "defaultCost")) // python sync, todo fix
 	Assert(exchange.InArray(cost, []any{1, 1}))
-	Assert(!(InOp(tokenBucket, "maxCapacity")) || EvalTruthy(exchange.InArray(ccxt.GetValue(tokenBucket, "maxCapacity"), []any{1000, 1000})))
+	Assert(!(InOp(tokenBucket, "maxCapacity")) || EvalTruthy(exchange.InArray(GetValue(tokenBucket, "maxCapacity"), []any{1000, 1000})))
 }
 func HelperTestSandboxState(exchange *ccxt.Exchange, optionalArgs ...any) {
 	var expectEnabled bool = ccxt.GetArgBool(optionalArgs, 0, true)
 	_ = expectEnabled
-	Assert(!ccxt.IsEqual(exchange.Urls, nil))
+	Assert(!IsEqual(exchange.Urls, nil))
 	Assert(InOp(exchange.Urls, "test"))
 	var isSandboxModeEnabled any = ExchangeProp(exchange, "isSandboxModeEnabled")
 	if expectEnabled == true {
 		Assert((isSandboxModeEnabled == true))
-		Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(exchange.Urls, "api"), "public"), "https://testnet.org"))
-		Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(exchange.Urls, "apiBackup"), "public"), "https://example.com"))
+		Assert(IsEqual(GetValue(GetValue(exchange.Urls, "api"), "public"), "https://testnet.org"))
+		Assert(IsEqual(GetValue(GetValue(exchange.Urls, "apiBackup"), "public"), "https://example.com"))
 	} else {
 		Assert((isSandboxModeEnabled != true))
-		Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(exchange.Urls, "api"), "public"), "https://example.com"))
-		Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(exchange.Urls, "test"), "public"), "https://testnet.org"))
+		Assert(IsEqual(GetValue(GetValue(exchange.Urls, "api"), "public"), "https://example.com"))
+		Assert(IsEqual(GetValue(GetValue(exchange.Urls, "test"), "public"), "https://testnet.org"))
 	}
 }
 func HelperTestInitSandbox() {
@@ -113,7 +113,7 @@ func HelperTestInitMarket() {
 			"BTC/USD": sampleMarket,
 		},
 	}, map[string]any{}, exchange2)
-	Assert((!ccxt.IsEqual(exchange2.Markets, nil)) && (!ccxt.IsEqual(exchange2.Markets["BTC/USD"], nil)))
+	Assert((!IsEqual(exchange2.Markets, nil)) && (!IsEqual(exchange2.Markets["BTC/USD"], nil)))
 }
 func HelperTestProperties() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
@@ -123,28 +123,28 @@ func HelperTestProperties() {
 	// userAgents
 	//
 	var keys []string = []string{"chrome", "chrome39", "chrome100"}
-	Assert(!ccxt.IsEqual(ExchangeProp(exchange, "userAgents"), nil))
+	Assert(!IsEqual(ExchangeProp(exchange, "userAgents"), nil))
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var userAgent any = ccxt.GetValue(ExchangeProp(exchange, "userAgents"), key)
+		var userAgent any = GetValue(ExchangeProp(exchange, "userAgents"), key)
 		Assert(userAgent != nil)
 	}
 	//
 	// options
 	//
-	Assert(!ccxt.IsEqual(exchange.Options, nil))
+	Assert(!IsEqual(exchange.Options, nil))
 	//
 	// credentials: the Go port declares them as plain strings, so unset is '' there
 	//
-	assert((ccxt.IsEqual(ExchangeProp(exchange, "apiKey"), nil)) || (ccxt.IsEqual(ExchangeProp(exchange, "apiKey"), "")), "apiKey should be empty string")
-	assert((ccxt.IsEqual(exchange.Secret, nil)) || (exchange.Secret == ""), "secret should be empty string")
-	assert((ccxt.IsEqual(exchange.Uid, nil)) || (exchange.Uid == ""), "uid should be empty string")
-	assert((ccxt.IsEqual(exchange.Login, nil)) || (exchange.Login == ""), "login should be empty string")
-	assert((ccxt.IsEqual(exchange.Password, nil)) || (exchange.Password == ""), "password should be empty string")
-	assert((ccxt.IsEqual(exchange.Twofa, nil)) || (exchange.Twofa == ""), "twofa should be undefined")
-	assert((ccxt.IsEqual(ExchangeProp(exchange, "privateKey"), nil)) || (ccxt.IsEqual(ExchangeProp(exchange, "privateKey"), "")), "privateKey should be empty string")
-	assert((ccxt.IsEqual(ExchangeProp(exchange, "walletAddress"), nil)) || (ccxt.IsEqual(ExchangeProp(exchange, "walletAddress"), "")), "walletAddress should be empty string")
-	assert((ccxt.IsEqual(exchange.Token, nil)) || (exchange.Token == ""), "token should be empty string")
+	assert((IsEqual(ExchangeProp(exchange, "apiKey"), nil)) || (IsEqual(ExchangeProp(exchange, "apiKey"), "")), "apiKey should be empty string")
+	assert((IsEqual(exchange.Secret, nil)) || (exchange.Secret == ""), "secret should be empty string")
+	assert((IsEqual(exchange.Uid, nil)) || (exchange.Uid == ""), "uid should be empty string")
+	assert((IsEqual(exchange.Login, nil)) || (exchange.Login == ""), "login should be empty string")
+	assert((IsEqual(exchange.Password, nil)) || (exchange.Password == ""), "password should be empty string")
+	assert((IsEqual(exchange.Twofa, nil)) || (exchange.Twofa == ""), "twofa should be undefined")
+	assert((IsEqual(ExchangeProp(exchange, "privateKey"), nil)) || (IsEqual(ExchangeProp(exchange, "privateKey"), "")), "privateKey should be empty string")
+	assert((IsEqual(ExchangeProp(exchange, "walletAddress"), nil)) || (IsEqual(ExchangeProp(exchange, "walletAddress"), "")), "walletAddress should be empty string")
+	assert((IsEqual(exchange.Token, nil)) || (exchange.Token == ""), "token should be empty string")
 	var requiredCredentials map[string]any = map[string]any{
 		"apiKey":        true,
 		"secret":        true,
@@ -161,44 +161,44 @@ func HelperTestProperties() {
 	//
 	// proxies
 	//
-	assert(ccxt.IsEqual(exchange.Proxy, nil), "proxy should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "proxyUrl"), nil), "proxyUrl should be undefined")
-	assert(ccxt.IsEqual(exchange.Proxy_url, nil), "proxy_url should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "proxyUrlCallback"), nil), "proxyUrlCallback should be undefined")
-	assert(ccxt.IsEqual(exchange.Proxy_url_callback, nil), "proxy_url_callback should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "httpProxy"), nil), "httpProxy should be undefined")
-	assert(ccxt.IsEqual(exchange.Http_proxy, nil), "http_proxy should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "httpProxyCallback"), nil), "httpProxyCallback should be undefined")
-	assert(ccxt.IsEqual(exchange.Http_proxy_callback, nil), "http_proxy_callback should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "httpsProxy"), nil), "httpsProxy should be undefined")
-	assert(ccxt.IsEqual(exchange.Https_proxy, nil), "https_proxy should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "httpsProxyCallback"), nil), "httpsProxyCallback should be undefined")
-	assert(ccxt.IsEqual(exchange.Https_proxy_callback, nil), "https_proxy_callback should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "socksProxy"), nil), "socksProxy should be undefined")
-	assert(ccxt.IsEqual(exchange.Socks_proxy, nil), "socks_proxy should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "socksProxyCallback"), nil), "socksProxyCallback should be undefined")
-	assert(ccxt.IsEqual(exchange.Socks_proxy_callback, nil), "socks_proxy_callback should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "wsProxy"), nil), "wsProxy should be undefined")
-	assert(ccxt.IsEqual(exchange.Ws_proxy, nil), "ws_proxy should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "wssProxy"), nil), "wssProxy should be undefined")
-	assert(ccxt.IsEqual(exchange.Wss_proxy, nil), "wss_proxy should be undefined")
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "wsSocksProxy"), nil), "wsSocksProxy should be undefined")
-	assert(ccxt.IsEqual(exchange.Ws_socks_proxy, nil), "ws_socks_proxy should be undefined")
+	assert(IsEqual(exchange.Proxy, nil), "proxy should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "proxyUrl"), nil), "proxyUrl should be undefined")
+	assert(IsEqual(exchange.Proxy_url, nil), "proxy_url should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "proxyUrlCallback"), nil), "proxyUrlCallback should be undefined")
+	assert(IsEqual(exchange.Proxy_url_callback, nil), "proxy_url_callback should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "httpProxy"), nil), "httpProxy should be undefined")
+	assert(IsEqual(exchange.Http_proxy, nil), "http_proxy should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "httpProxyCallback"), nil), "httpProxyCallback should be undefined")
+	assert(IsEqual(exchange.Http_proxy_callback, nil), "http_proxy_callback should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "httpsProxy"), nil), "httpsProxy should be undefined")
+	assert(IsEqual(exchange.Https_proxy, nil), "https_proxy should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "httpsProxyCallback"), nil), "httpsProxyCallback should be undefined")
+	assert(IsEqual(exchange.Https_proxy_callback, nil), "https_proxy_callback should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "socksProxy"), nil), "socksProxy should be undefined")
+	assert(IsEqual(exchange.Socks_proxy, nil), "socks_proxy should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "socksProxyCallback"), nil), "socksProxyCallback should be undefined")
+	assert(IsEqual(exchange.Socks_proxy_callback, nil), "socks_proxy_callback should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "wsProxy"), nil), "wsProxy should be undefined")
+	assert(IsEqual(exchange.Ws_proxy, nil), "ws_proxy should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "wssProxy"), nil), "wssProxy should be undefined")
+	assert(IsEqual(exchange.Wss_proxy, nil), "wss_proxy should be undefined")
+	assert(IsEqual(ExchangeProp(exchange, "wsSocksProxy"), nil), "wsSocksProxy should be undefined")
+	assert(IsEqual(exchange.Ws_socks_proxy, nil), "ws_socks_proxy should be undefined")
 	//
 	// request-response
 	//
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "lastRestRequestTimestamp"), 0), "lastRestRequestTimestamp should be 0")
+	assert(IsEqual(ExchangeProp(exchange, "lastRestRequestTimestamp"), 0), "lastRestRequestTimestamp should be 0")
 	// assert (exchange.enableLastJsonResponse === false);
 	// assert (exchange.enableLastHttpResponse === true);
 	// assert (exchange.enableLastResponseHeaders === true);
-	assert(ccxt.IsEqual(exchange.Last_http_response, nil), "last_http_response should be undefined")
+	assert(IsEqual(exchange.Last_http_response, nil), "last_http_response should be undefined")
 	// assert (exchange.last_json_response === undefined);
-	assert(ccxt.IsEqual(exchange.Last_response_headers, nil), "last_response_headers should be undefined")
-	assert(ccxt.IsEqual(exchange.Last_request_headers, nil), "last_request_headers should be undefined")
-	assert(ccxt.IsEqual(exchange.Last_request_body, nil), "last_request_body should be undefined")
-	assert(ccxt.IsEqual(exchange.Last_request_url, nil), "last_request_url should be undefined")
+	assert(IsEqual(exchange.Last_response_headers, nil), "last_response_headers should be undefined")
+	assert(IsEqual(exchange.Last_request_headers, nil), "last_request_headers should be undefined")
+	assert(IsEqual(exchange.Last_request_body, nil), "last_request_body should be undefined")
+	assert(IsEqual(exchange.Last_request_url, nil), "last_request_url should be undefined")
 	// assert (exchange.last_request_path === undefined);
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "returnResponseHeaders"), false), "returnResponseHeaders should be false")
+	assert(IsEqual(ExchangeProp(exchange, "returnResponseHeaders"), false), "returnResponseHeaders should be false")
 	//
 	// common props
 	//
@@ -209,7 +209,7 @@ func HelperTestProperties() {
 	})
 	// fetch history
 	var fetchHistoryCache any = exchange.GetFetchCache()
-	assert((ccxt.IsEqual(ccxt.GetArrayLength(fetchHistoryCache), 0)), "fetchHistoryCache should be an empty array")
+	assert((IsEqual(GetArrayLength(fetchHistoryCache), 0)), "fetchHistoryCache should be an empty array")
 }
 func TestAfterConstructor() {
 	// here should be added all needed tests

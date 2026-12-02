@@ -12,11 +12,11 @@ func TestParsePrecision() {
 		"id": "sampleexchange",
 	}, map[string]any{}, exchange)
 	argStr := "15"
-	Assert(ccxt.IsEqual(exchange.ParsePrecision(&argStr), "0.000000000000001"))
+	Assert(IsEqual(exchange.ParsePrecision(&argStr), "0.000000000000001"))
 	argStr2 := "1"
-	Assert(ccxt.IsEqual(exchange.ParsePrecision(&argStr2), "0.1"))
+	Assert(IsEqual(exchange.ParsePrecision(&argStr2), "0.1"))
 	argStr3 := "0"
-	Assert(ccxt.IsEqual(exchange.ParsePrecision(&argStr3), "1"))
+	Assert(IsEqual(exchange.ParsePrecision(&argStr3), "1"))
 	argStr4 := "-5"
-	Assert(ccxt.IsEqual(exchange.ParsePrecision(&argStr4), "100000"))
+	Assert(IsEqual(exchange.ParsePrecision(&argStr4), "100000"))
 }

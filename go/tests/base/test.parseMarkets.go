@@ -30,6 +30,6 @@ func TestParseMarkets() {
 		"quote": nil,
 	}}
 	var parsedMarkets any = exchange.ParseMarkets(markets)
-	assert((ccxt.IsEqual(ccxt.GetArrayLength(parsedMarkets), 2)), "Expected 3 parsed markets")
-	assert((ccxt.GetValue(parsedMarkets, 0) != nil) && (ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(parsedMarkets, 0), "base"), "BTC")), "Expected BTC as base for the first market")
+	assert((IsEqual(GetArrayLength(parsedMarkets), 2)), "Expected 3 parsed markets")
+	assert((GetValue(parsedMarkets, 0) != nil) && (IsEqual(GetValue(GetValue(parsedMarkets, 0), "base"), "BTC")), "Expected BTC as base for the first market")
 }
