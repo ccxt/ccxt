@@ -4409,10 +4409,9 @@ class hashkey extends hashkey$1["default"] {
         }
         const market = this.market(symbol);
         const methodName = 'fetchTradingFee';
-        let response = undefined;
         if (this.safeBool(market, 'spot', false)) {
-            response = await this.fetchTradingFees(params);
-            const fee = this.safeDict(response, symbol);
+            const fees = await this.fetchTradingFees(params);
+            const fee = this.safeDict(fees, symbol);
             return fee;
         }
         else if (this.safeBool(market, 'swap', false)) {

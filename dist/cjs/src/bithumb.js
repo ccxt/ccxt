@@ -1076,7 +1076,7 @@ class bithumb extends bithumb$1["default"] {
                         const ids = Object.keys(responseDict);
                         for (let j = 0; j < ids.length; j++) {
                             const id = ids[j];
-                            const ticker = this.safeDict(response, id);
+                            const ticker = this.safeDict(responseDict, id);
                             if (ticker !== undefined) {
                                 ticker['market'] = this.safeString(ticker, 'market', id);
                                 tickers.push(ticker);

@@ -4781,7 +4781,7 @@ class phemex extends phemex$1["default"] {
         const tiers = [];
         let minNotional = 0;
         for (let i = 0; i < riskLimits.length; i++) {
-            const tier = this.safeDict(riskLimits, i);
+            const tier = this.safeDict(riskLimits, i, {});
             const maxNotional = this.safeInteger(tier, 'limit');
             const minNotionalResponse = minNotional; // java req
             tiers.push({
@@ -5788,7 +5788,7 @@ class phemex extends phemex$1["default"] {
         for (let i = 0; i < ranks.length; i++) {
             result.push(this.parseADLRank(this.extend({}, ranks[i])));
         }
-        return this.filterByArrayADLRanks(result, 'symbol', symbolsNormalized, false);
+        return this.filterByArrayADLRanks(result, 'symbol', symbolsNormalized);
     }
     parseADLRank(info, market = undefined) {
         //

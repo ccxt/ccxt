@@ -4352,7 +4352,7 @@ export default class digifinex extends Exchange {
         const marketId = this.safeString(info, 'instrument_id');
         const marketResolved = this.safeMarket(marketId, market);
         for (let i = 0; i < brackets.length; i++) {
-            const tier = this.safeDict(brackets, i);
+            const tier = this.safeDict(brackets, i, {});
             tiers.push({
                 'tier': this.sum(i, 1),
                 'symbol': this.safeSymbol(marketId, marketResolved, undefined, 'swap'),
@@ -4464,7 +4464,7 @@ export default class digifinex extends Exchange {
         const codesValue = this.marketCodes(codes);
         const rows = this.toArray(response);
         for (let i = 0; i < rows.length; i++) {
-            const entry = this.safeDict(rows, i);
+            const entry = this.safeDict(rows, i, {});
             const code = this.safeCurrencyCode(this.safeString(entry, 'currency'));
             if ((code !== undefined) && ((codesValue === undefined) || (this.inArray(code, codesValue)))) {
                 if (!(code in depositWithdrawFees)) {

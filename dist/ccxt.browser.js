@@ -167863,7 +167863,7 @@ class apex extends _abstract_apex_js__rspack_import_0/* ["default"] */.A {
         const networks = {};
         const chains = this.safeList(this.options, '_temp_currencies_chains', []);
         for(let j = 0; j < chains.length; j++){
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const tokens = this.safeList(chain, 'tokens', []);
             for(let f = 0; f < tokens.length; f++){
                 const token = this.safeDict(tokens, f);
@@ -173739,7 +173739,12 @@ class aster extends _abstract_aster_js__rspack_import_0/* ["default"] */.A {
             const position = positions[i];
             const marketId = this.safeString(position, 'symbol');
             const market = this.safeMarket(marketId, undefined, undefined, 'contract');
-            const code = this.safeBool(market, 'linear', false) ? market['quote'] : market['base'];
+            let code = undefined;
+            if (this.safeBool(market, 'linear', false)) {
+                code = this.safeString(market, 'quote');
+            } else {
+                code = this.safeString(market, 'base');
+            }
             const maintenanceMargin = this.safeString(position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             const isPositionOpen = maintenanceMargin !== '0' && maintenanceMargin !== '0.00000000';
@@ -177163,10 +177168,7 @@ class backpack extends _abstract_backpack_js__rspack_import_0/* ["default"] */.A
         });
         if (this.safeString(market['info'], 'marketType') === 'RFQ') {
             const rfqResponse = await this.createRfqOrder(symbol, type, side, amount, price, orderParams);
-            const rfqOrder = this.safeDict({
-                'order': rfqResponse
-            }, 'order');
-            return rfqOrder;
+            return rfqResponse;
         }
         const orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
         const response = await this.privatePostApiV1Order(orderRequest);
@@ -185996,12 +185998,12 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
          * @description Typed wrapper for filterByArray that returns a dictionary of tickers
          */ return this.indexBy(this.filterByArray(objects, key, values, false), key);
     }
-    filterByArrayADLRanks(objects, key, values = undefined, indexed = true) {
+    filterByArrayADLRanks(objects, key, values = undefined) {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
-         */ return this.toArray(this.filterByArray(objects, key, values, indexed));
+         */ return this.toArray(this.filterByArray(objects, key, values, false));
     }
     createOHLCVObject(symbol, timeframe, data) {
         const res = {};
@@ -187648,6 +187650,9 @@ class Exchange extends BaseExchange {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' createTriggerOrderWs() is not supported yet');
     }
     async editOrderWs(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        if (amount === undefined) {
+            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrderWs() requires an amount argument');
+        }
         await this.cancelOrderWs(id, symbol);
         return await this.createOrderWs(symbol, type, side, amount, price, params);
     }
@@ -187804,6 +187809,9 @@ class Exchange extends BaseExchange {
         return await this.editOrder(id, symbol, 'limit', side, amount, price, params);
     }
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        if (amount === undefined) {
+            throw new _errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrder() requires an amount argument');
+        }
         await this.cancelOrder(id, symbol);
         return await this.createOrder(symbol, type, side, amount, price, params);
     }
@@ -213364,6 +213372,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             }
         }
         let response = undefined;
+        let stockResponse = undefined;
         if (type === 'option') {
             response = await this.eapiPrivateGetUserTrades(this.extend(request, paramsPaginate));
         } else {
@@ -213381,7 +213390,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
                     const oneWeek = 604800000; // 7 * 24 * 60 * 60 * 1000
                     request['startTime'] = endTimeResolved - oneWeek;
                 }
-                response = await this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate));
+                stockResponse = await this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate));
             } else if (type === 'spot' || type === 'margin') {
                 if (isPortfolioMargin) {
                     response = await this.papiGetMarginMyTrades(this.extend(request, paramsPaginate));
@@ -213559,13 +213568,11 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
         //         ]
         //     }
         let responseList = [];
-        if (response !== undefined) {
-            if (stock) {
-                const rows = this.safeList(response, 'rows', []);
-                responseList = rows;
-            } else {
-                responseList = this.toArray(response);
-            }
+        if (stock) {
+            const rows = this.safeList(stockResponse, 'rows', []);
+            responseList = rows;
+        } else if (response !== undefined) {
+            responseList = response;
         }
         return this.parseTrades(responseList, market, since, limitResolved);
     }
@@ -244670,7 +244677,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let deposit = false;
         const chainsLength = chains.length;
         for(let j = 0; j < chainsLength; j++){
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const networkId = this.safeString(chain, 'chain');
             let network = this.networkIdToCode(networkId, code);
             if (network === undefined) {
@@ -255486,7 +255493,7 @@ class bithumb extends _abstract_bithumb_js__rspack_import_0/* ["default"] */.A {
                         const ids = Object.keys(responseDict);
                         for(let j = 0; j < ids.length; j++){
                             const id = ids[j];
-                            const ticker = this.safeDict(response, id);
+                            const ticker = this.safeDict(responseDict, id);
                             if (ticker !== undefined) {
                                 ticker['market'] = this.safeString(ticker, 'market', id);
                                 tickers.push(ticker);
@@ -286353,7 +286360,9 @@ class btse extends _abstract_btse_js__rspack_import_0/* ["default"] */.A {
                     },
                     'delete': {
                         'spot/api/v3.3/order': 1,
-                        'futures/api/v2.3/order': 1,
+                        'futures/api/v2.3/order': {
+                            'cost': 1
+                        },
                         'spot/api/v3.3/user/wallet/address': 15,
                         'spot/api/v4/trade/orders': {
                             'cost': 1
@@ -288532,7 +288541,7 @@ class btse extends _abstract_btse_js__rspack_import_0/* ["default"] */.A {
             request['symbol'] = this.futuresRequestId(this.market(symbol));
             response = await this.privateDeleteFuturesApiV23Order(this.extend(request, paramsMarketType));
         }
-        return this.parseOrders(this.toArray(response), market);
+        return this.parseOrders(response, market);
     }
     /**
      * @method
@@ -321417,7 +321426,7 @@ class coinone extends _abstract_coinone_js__rspack_import_0/* ["default"] */.A {
         const tickers = this.safeList(response, 'tickers', []);
         const result = [];
         for(let i = 0; i < tickers.length; i++){
-            const entry = this.safeDict(tickers, i);
+            const entry = this.safeDict(tickers, i, {});
             const id = this.safeString(entry, 'id');
             const baseId = this.safeStringUpper(entry, 'target_currency');
             const quoteId = this.safeStringUpper(entry, 'quote_currency');
@@ -328470,7 +328479,7 @@ class cryptocom extends _abstract_cryptocom_js__rspack_import_0/* ["default"] */
         }
         const result = {};
         for(let i = 0; i < addressesLength; i++){
-            const value = this.safeDict(addresses, i);
+            const value = this.safeDict(addresses, i, {});
             const addressString = this.safeString(value, 'address');
             const currencyId = this.safeString(value, 'currency');
             const responseCode = this.safeCurrencyCode(currencyId);
@@ -352234,7 +352243,7 @@ class digifinex extends _abstract_digifinex_js__rspack_import_0/* ["default"] */
         const marketId = this.safeString(info, 'instrument_id');
         const marketResolved = this.safeMarket(marketId, market);
         for(let i = 0; i < brackets.length; i++){
-            const tier = this.safeDict(brackets, i);
+            const tier = this.safeDict(brackets, i, {});
             tiers.push({
                 'tier': this.sum(i, 1),
                 'symbol': this.safeSymbol(marketId, marketResolved, undefined, 'swap'),
@@ -352349,7 +352358,7 @@ class digifinex extends _abstract_digifinex_js__rspack_import_0/* ["default"] */
         const codesValue = this.marketCodes(codes);
         const rows = this.toArray(response);
         for(let i = 0; i < rows.length; i++){
-            const entry = this.safeDict(rows, i);
+            const entry = this.safeDict(rows, i, {});
             const code = this.safeCurrencyCode(this.safeString(entry, 'currency'));
             if (code !== undefined && (codesValue === undefined || this.inArray(code, codesValue))) {
                 if (!(code in depositWithdrawFees)) {
@@ -382066,10 +382075,9 @@ class hashkey extends _abstract_hashkey_js__rspack_import_0/* ["default"] */.A {
         }
         const market = this.market(symbol);
         const methodName = 'fetchTradingFee';
-        let response = undefined;
         if (this.safeBool(market, 'spot', false)) {
-            response = await this.fetchTradingFees(params);
-            const fee = this.safeDict(response, symbol);
+            const fees = await this.fetchTradingFees(params);
+            const fee = this.safeDict(fees, symbol);
             return fee;
         } else if (this.safeBool(market, 'swap', false)) {
             const swapResponse = await this.privateGetApiV1FuturesCommissionRate(this.extend({
@@ -423999,7 +424007,7 @@ class krakenfutures extends _abstract_krakenfutures_js__rspack_import_0/* ["defa
         const tickers = this.safeList(response, 'tickers', []);
         const fundingRates = [];
         for(let i = 0; i < tickers.length; i++){
-            const entry = this.safeDict(tickers, i);
+            const entry = this.safeDict(tickers, i, {});
             const entry_symbol = this.safeString(entry, 'symbol');
             if (marketIds !== undefined) {
                 if (!this.inArray(entry_symbol, marketIds)) {
@@ -424119,7 +424127,7 @@ class krakenfutures extends _abstract_krakenfutures_js__rspack_import_0/* ["defa
         const rates = this.safeList(response, 'rates', []);
         const result = [];
         for(let i = 0; i < rates.length; i++){
-            const item = this.safeDict(rates, i);
+            const item = this.safeDict(rates, i, {});
             const datetime = this.safeString(item, 'timestamp');
             result.push({
                 'info': item,
@@ -428063,7 +428071,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         const chains = this.safeList2(currency, 'chains', 'items', []);
         const chainsLength = chains.length;
         for(let j = 0; j < chainsLength; j++){
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const chainId = this.safeString(chain, 'chainId');
             const networkCode = this.networkIdToCode(chainId, code);
             if (networkCode !== undefined) {
@@ -432675,14 +432683,13 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
         let trades = undefined;
         if (parseResponseData) {
-            trades = data;
+            trades = this.safeList(response, 'data', []);
         } else {
             trades = this.safeList(data, 'items', []);
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
         let tradesList = [];
         if (trades !== undefined) {
-            tradesList = this.toArray(trades);
+            tradesList = trades;
         }
         return this.parseTrades(tradesList, market, since, limit);
     }
@@ -438538,7 +438545,7 @@ class latoken extends _abstract_latoken_js__rspack_import_0/* ["default"] */.A {
         const result = [];
         const rawMarkets = this.toArray(response);
         for(let i = 0; i < rawMarkets.length; i++){
-            const market = this.safeDict(rawMarkets, i);
+            const market = this.safeDict(rawMarkets, i, {});
             const id = this.safeString(market, 'id');
             // the exchange shows them inverted
             const baseId = this.safeString(market, 'baseCurrency');
@@ -497217,7 +497224,7 @@ class phemex extends _abstract_phemex_js__rspack_import_0/* ["default"] */.A {
         const tiers = [];
         let minNotional = 0;
         for(let i = 0; i < riskLimits.length; i++){
-            const tier = this.safeDict(riskLimits, i);
+            const tier = this.safeDict(riskLimits, i, {});
             const maxNotional = this.safeInteger(tier, 'limit');
             const minNotionalResponse = minNotional; // java req
             tiers.push({
@@ -498213,7 +498220,7 @@ class phemex extends _abstract_phemex_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i < ranks.length; i++){
             result.push(this.parseADLRank(this.extend({}, ranks[i])));
         }
-        return this.filterByArrayADLRanks(result, 'symbol', symbolsNormalized, false);
+        return this.filterByArrayADLRanks(result, 'symbol', symbolsNormalized);
     }
     parseADLRank(info, market = undefined) {
         //
@@ -499854,7 +499861,7 @@ class poloniex extends _abstract_poloniex_js__rspack_import_0/* ["default"] */.A
         const chains = this.safeList(currency, 'networkList', []);
         const chainsLength = chains.length;
         for(let j = 0; j < chainsLength; j++){
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const chainId = this.safeString(chain, 'blockchain');
             const networkCode = this.networkIdToCode(chainId, code);
             if (networkCode !== undefined) {
@@ -524359,22 +524366,9 @@ class polymarket extends _abstract_prediction_polymarket_js__rspack_import_0/* [
                 this.clobPublicPostLastTradesPrices(bookParams)
             ];
             const responses = await Promise.all(promises);
-            const booksResponse = responses[0];
             const midpoints = responses[1];
-            const lastTradesResponse = responses[2];
-            const booksIsArray = Array.isArray(booksResponse);
-            const books = booksIsArray ? booksResponse : [];
-            const lastTradesIsArray = Array.isArray(lastTradesResponse);
-            const lastTrades = lastTradesIsArray ? lastTradesResponse : [];
-            const lastTradesByTokenId = {};
-            const lastTradesLength = lastTrades.length;
-            for(let li = 0; li < lastTradesLength; li++){
-                const lastTradeEntry = lastTrades[li];
-                const lastTradeTokenId = this.safeString(lastTradeEntry, 'token_id');
-                if (lastTradeTokenId !== undefined) {
-                    lastTradesByTokenId[lastTradeTokenId] = lastTradeEntry;
-                }
-            }
+            const books = this.safeList(responses, 0, []);
+            const lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, []), 'token_id');
             const booksLength = books.length;
             for(let i = 0; i < booksLength; i++){
                 const book = books[i];
@@ -530061,16 +530055,19 @@ class predictfun extends _abstract_prediction_predictfun_js__rspack_import_0/* [
      * @param {Client} client the websocket client
      * @param {object} subscription the subscription the acknowledged request id belongs to
      */ handleUnSubscription(client, subscription) {
-        const messageHashes = this.safeList(subscription, 'messageHashes', []);
+        const messageHashes = this.safeStringList(subscription, [
+            'messageHashes'
+        ]);
         const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-        const messageHashesLength = messageHashes.length;
         // one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
         // 'orders::<outcome>' what a narrowed one waits on, so the base matches it as a prefix and
         // releases both. the book path needs no such thing - it registers the full narrowed hash of
         // every outcome of the market, and an exact match is what keeps a sibling market out of it
         const isWalletTopic = this.safeString(subscription, 'topic') === 'walletEvents';
-        for(let i = 0; i < messageHashesLength; i++){
-            this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), messageHashes[i], isWalletTopic);
+        if (messageHashes !== undefined) {
+            for(let i = 0; i < messageHashes.length; i++){
+                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), messageHashes[i], isWalletTopic);
+            }
         }
         this.cleanCache(subscription);
         // the subscription itself is keyed by the topic, which is what watchOrderBook registered -
@@ -538188,7 +538185,8 @@ class backpack extends _backpack_js__rspack_import_0/* ["default"] */.A {
             let subscriptions = this.safeDict(client.subscriptions, subscriptionKey, {});
             if (unwatch) {
                 subscriptions = this.omit(subscriptions, messageHash);
-                this.cleanUnsubscription(client, messageHash, 'unsubscribe:' + messageHash);
+                const unsubHash = 'unsubscribe:' + messageHash;
+                this.cleanUnsubscription(client, messageHash, unsubHash);
                 if (bidAsk) {
                     delete this.bidsasks[symbol];
                 } else {
@@ -555750,7 +555748,8 @@ class bitrue extends _bitrue_js__rspack_import_0/* ["default"] */.A {
         // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache(subscription);
-        this.cleanUnsubscription(client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription(client, subHash, unsubHash);
         return true;
     }
     /**
@@ -561695,7 +561694,8 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
                     symbol
                 ]
             });
-            this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         } else if (channel.startsWith('candle')) {
             const interval = channel.replace('candle', '');
             const timeframe = this.findTimeframe(interval);
@@ -561710,7 +561710,8 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
                     ]
                 });
             }
-            this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         }
     }
     getSubscriptionRequest(args) {
@@ -569999,7 +570000,8 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
         this.watchMultiple(url, unWatchMessageHashes, this.deepExtend(request, paramsResolved), unWatchMessageHashes);
         for(let i = 0; i < channelsLength; i++){
             const channel = this.safeString(channels, i, '');
-            this.cleanUnsubscription(client, channel, this.safeString(unWatchMessageHashes, i, ''));
+            const unWatchHash = this.safeString(unWatchMessageHashes, i, '');
+            this.cleanUnsubscription(client, channel, unWatchHash);
         }
         return true;
     }
@@ -576790,7 +576792,8 @@ class derive extends _derive_js__rspack_import_0/* ["default"] */.A {
         if (symbol in this.orderbooks) {
             delete this.orderbooks[symbol];
         }
-        this.cleanUnsubscription(client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription(client, topic, unwatchHash);
     }
     handleTradesUnSubscription(client, topic) {
         const parsedTopic = topic.split('.');
@@ -576800,7 +576803,8 @@ class derive extends _derive_js__rspack_import_0/* ["default"] */.A {
         if (symbol in this.trades) {
             delete this.trades[symbol];
         }
-        this.cleanUnsubscription(client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription(client, topic, unwatchHash);
     }
     handleTickerUnSubscription(client, topic) {
         const parsedTopic = topic.split('.');
@@ -576819,15 +576823,18 @@ class derive extends _derive_js__rspack_import_0/* ["default"] */.A {
             const error = new _base_errors_js__rspack_import_1.UnsubscribeError(this.id + ' ' + bidAskHash);
             client.reject(error, bidAskHash);
         }
-        this.cleanUnsubscription(client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription(client, topic, unwatchHash);
     }
     handleOrdersUnSubscription(client, topic) {
         this.orders = undefined;
-        this.cleanUnsubscription(client, topic, 'unwatch' + topic, true);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription(client, topic, unwatchHash, true);
     }
     handleMyTradesUnSubscription(client, topic) {
         this.myTrades = undefined;
-        this.cleanUnsubscription(client, topic, 'unwatch' + topic, true);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription(client, topic, unwatchHash, true);
     }
     handleUnSubscribe(client, message) {
         //
@@ -592562,7 +592569,8 @@ class interactivebrokers extends _interactivebrokers_js__rspack_import_0/* ["def
      */ async ibkrUnsubscribe(client, subHashes, request, subscription = {}) {
         for(let i = 0; i < subHashes.length; i++){
             const subHash = this.safeString(subHashes, i, '');
-            this.cleanUnsubscription(client, subHash, 'unsubscribe::' + subHash);
+            const unsubHash = 'unsubscribe::' + subHash;
+            this.cleanUnsubscription(client, subHash, unsubHash);
         }
         this.cleanCache(subscription);
         if (request !== undefined) {
@@ -595544,7 +595552,8 @@ class kraken extends _kraken_js__rspack_import_0/* ["default"] */.A {
                     symbol
                 ]
             });
-            this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         } else if (channel === 'ohlc') {
             const interval = this.safeString(result, 'interval');
             const timeframe = this.findTimeframe(interval);
@@ -601292,7 +601301,8 @@ class lbank extends _lbank_js__rspack_import_0/* ["default"] */.A {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache(subscription);
-        this.cleanUnsubscription(client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription(client, subHash, unsubHash);
         return true;
     }
     /**
@@ -604649,15 +604659,7 @@ class mexc extends _mexc_js__rspack_import_0/* ["default"] */.A {
             request['params'] = {};
             messageHashes.push('ticker');
         }
-        const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        if (isSpot && this.newUpdates) {
-            const result = {};
-            const tickerSymbol = this.safeString(ticker, 'symbol');
-            if (tickerSymbol !== undefined) {
-                result[tickerSymbol] = ticker;
-            }
-            return result;
-        }
+        await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
         return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
     handleTickers(client, message) {
@@ -618612,7 +618614,8 @@ class paradex extends _paradex_js__rspack_import_0/* ["default"] */.A {
             // the all-markets subscription has no market filter to remove these from, their watchers are ended here
             for(let i = 0; i < subMessageHashes.length; i++){
                 const subHash = this.safeString(subMessageHashes, i, '');
-                this.cleanUnsubscription(client, subHash, 'unsubscribe:' + subHash);
+                const unsubscribeHash = 'unsubscribe:' + subHash;
+                this.cleanUnsubscription(client, subHash, unsubscribeHash);
             }
             this.cleanCache({
                 'topic': 'ticker',
@@ -623465,7 +623468,8 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                         symbol
                     ]
                 });
-                this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+                const unsubHash = 'unsubscribe:' + subMessageHash;
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             } else if (timeframe !== undefined) {
                 this.cleanCache({
                     'topic': 'ohlcv',
@@ -623476,7 +623480,8 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                         ]
                     ]
                 });
-                this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+                const unsubHash = 'unsubscribe:' + subMessageHash;
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             }
         }
     }
@@ -624781,7 +624786,8 @@ class polymarket extends _polymarket_js__rspack_import_0/* ["default"] */.A {
                 }
             }
             for(let i = 0; i < messageHashes.length; i++){
-                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), messageHashes[i]);
+                const unsubHash = this.safeString(messageHashes, i);
+                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), unsubHash);
             }
         }
     }
@@ -650844,7 +650850,7 @@ class weex extends _abstract_weex_js__rspack_import_0/* ["default"] */.A {
         const networks = {};
         const chains = this.safeList(rawCurrency, 'networkList', []);
         for(let j = 0; j < chains.length; j++){
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const networkId = this.safeString(chain, 'network');
             const networkCode = this.networkIdToCode(networkId, code);
             if (networkCode !== undefined) {
@@ -655557,7 +655563,7 @@ class whitebit extends _abstract_whitebit_js__rspack_import_0/* ["default"] */.A
             const entry = currencyIds[i];
             const splitEntry = entry.split(' ');
             const currencyId = splitEntry[0];
-            const feeInfo = this.safeDict(response, entry);
+            const feeInfo = this.safeDict(feesById, entry);
             const code = this.safeCurrencyCode(currencyId);
             if (code !== undefined && (codesValue === undefined || this.inArray(code, codesValue))) {
                 const depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
@@ -673781,7 +673787,8 @@ class xt extends _abstract_xt_js__rspack_import_0/* ["default"] */.A {
      * @param {object} entry a single entry from a position/list response
      * @param {object} breakBySymbolSide the result of indexPositionBreakList()
      */ mergePositionBreakInfo(entry, breakBySymbolSide) {
-        const breakEntry = this.safeDict(breakBySymbolSide, this.safeString(entry, 'symbol', '') + '_' + this.safeString(entry, 'positionSide', ''));
+        const breakKey = this.safeString(entry, 'symbol', '') + '_' + this.safeString(entry, 'positionSide', '');
+        const breakEntry = this.safeDict(breakBySymbolSide, breakKey);
         const extra = {};
         if (breakEntry !== undefined) {
             extra['breakPrice'] = this.safeString(breakEntry, 'breakPrice');

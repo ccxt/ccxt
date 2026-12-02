@@ -244,7 +244,8 @@ class interactivebrokers extends interactivebrokers$1["default"] {
     async ibkrUnsubscribe(client, subHashes, request, subscription = {}) {
         for (let i = 0; i < subHashes.length; i++) {
             const subHash = this.safeString(subHashes, i, '');
-            this.cleanUnsubscription(client, subHash, 'unsubscribe::' + subHash);
+            const unsubHash = 'unsubscribe::' + subHash;
+            this.cleanUnsubscription(client, subHash, unsubHash);
         }
         this.cleanCache(subscription);
         if (request !== undefined) {

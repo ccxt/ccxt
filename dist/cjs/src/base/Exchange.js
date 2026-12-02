@@ -7982,13 +7982,13 @@ class BaseExchange {
          */
         return this.indexBy(this.filterByArray(objects, key, values, false), key);
     }
-    filterByArrayADLRanks(objects, key, values = undefined, indexed = true) {
+    filterByArrayADLRanks(objects, key, values = undefined) {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
          */
-        return this.toArray(this.filterByArray(objects, key, values, indexed));
+        return this.toArray(this.filterByArray(objects, key, values, false));
     }
     createOHLCVObject(symbol, timeframe, data) {
         const res = {};
@@ -9299,6 +9299,9 @@ class Exchange extends BaseExchange {
         throw new errors.NotSupported(this.id + ' createTriggerOrderWs() is not supported yet');
     }
     async editOrderWs(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        if (amount === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' editOrderWs() requires an amount argument');
+        }
         await this.cancelOrderWs(id, symbol);
         return await this.createOrderWs(symbol, type, side, amount, price, params);
     }
@@ -9456,6 +9459,9 @@ class Exchange extends BaseExchange {
         return await this.editOrder(id, symbol, 'limit', side, amount, price, params);
     }
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        if (amount === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' editOrder() requires an amount argument');
+        }
         await this.cancelOrder(id, symbol);
         return await this.createOrder(symbol, type, side, amount, price, params);
     }

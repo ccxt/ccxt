@@ -1136,7 +1136,8 @@ export default class polymarket extends polymarketRest {
                 }
             }
             for (let i = 0; i < messageHashes.length; i++) {
-                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), messageHashes[i]);
+                const unsubHash = this.safeString(messageHashes, i);
+                this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), unsubHash);
             }
         }
     }

@@ -1026,7 +1026,7 @@ export declare class BaseExchange {
     fetchTransactions(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
     filterByArrayPositions(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Position[];
     filterByArrayTickers(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Dictionary<Ticker>;
-    filterByArrayADLRanks(objects: Dictionary<any> | object[] | undefined, key: string, values?: any, indexed?: boolean): ADL[];
+    filterByArrayADLRanks(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): ADL[];
     createOHLCVObject(symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>>;
     handleMaxEntriesPerRequestAndParams(method: string, maxEntriesPerRequest?: Int, params?: Dict): [Int, any];
     fetchPaginatedCallDynamic(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, maxEntriesPerRequest?: Int, removeRepeated?: boolean): Promise<any[]>;

@@ -1743,7 +1743,8 @@ export default class kraken extends krakenRest {
         if (channel === 'trade') {
             const subMessageHash = this.getMessageHash('trade', undefined, symbol);
             this.cleanCache({ 'topic': 'trades', 'symbols': [symbol] });
-            this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         }
         else if (channel === 'ohlc') {
             const interval = this.safeString(result, 'interval');

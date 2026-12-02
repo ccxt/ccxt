@@ -183,7 +183,8 @@ export default class backpack extends backpackRest {
             let subscriptions = this.safeDict(client.subscriptions, subscriptionKey, {});
             if (unwatch) {
                 subscriptions = this.omit(subscriptions, messageHash);
-                this.cleanUnsubscription(client, messageHash, 'unsubscribe:' + messageHash);
+                const unsubHash = 'unsubscribe:' + messageHash;
+                this.cleanUnsubscription(client, messageHash, unsubHash);
                 if (bidAsk) {
                     delete this.bidsasks[symbol];
                 }

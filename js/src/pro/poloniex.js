@@ -1449,11 +1449,13 @@ export default class poloniex extends poloniexRest {
             const subMessageHash = channel + '::' + symbol;
             if (channel === 'trades') {
                 this.cleanCache({ 'topic': 'trades', 'symbols': [symbol] });
-                this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+                const unsubHash = 'unsubscribe:' + subMessageHash;
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             }
             else if (timeframe !== undefined) {
                 this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
-                this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+                const unsubHash = 'unsubscribe:' + subMessageHash;
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             }
         }
     }

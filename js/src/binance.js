@@ -9482,6 +9482,7 @@ export default class binance extends Exchange {
             }
         }
         let response = undefined;
+        let stockResponse = undefined;
         if (type === 'option') {
             response = await this.eapiPrivateGetUserTrades(this.extend(request, paramsPaginate));
         }
@@ -9500,7 +9501,7 @@ export default class binance extends Exchange {
                     const oneWeek = 604800000; // 7 * 24 * 60 * 60 * 1000
                     request['startTime'] = endTimeResolved - oneWeek;
                 }
-                response = await this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate));
+                stockResponse = await this.sapiGetEquityTradeHistory(this.extend(request, paramsPaginate));
             }
             else if (type === 'spot' || type === 'margin') {
                 if (isPortfolioMargin) {
@@ -9685,14 +9686,12 @@ export default class binance extends Exchange {
         //         ]
         //     }
         let responseList = [];
-        if (response !== undefined) {
-            if (stock) {
-                const rows = this.safeList(response, 'rows', []);
-                responseList = rows;
-            }
-            else {
-                responseList = this.toArray(response);
-            }
+        if (stock) {
+            const rows = this.safeList(stockResponse, 'rows', []);
+            responseList = rows;
+        }
+        else if (response !== undefined) {
+            responseList = response;
         }
         return this.parseTrades(responseList, market, since, limitResolved);
     }

@@ -1161,7 +1161,8 @@ class paradex extends paradex$1["default"] {
             // the all-markets subscription has no market filter to remove these from, their watchers are ended here
             for (let i = 0; i < subMessageHashes.length; i++) {
                 const subHash = this.safeString(subMessageHashes, i, '');
-                this.cleanUnsubscription(client, subHash, 'unsubscribe:' + subHash);
+                const unsubscribeHash = 'unsubscribe:' + subHash;
+                this.cleanUnsubscription(client, subHash, unsubscribeHash);
             }
             this.cleanCache({ 'topic': 'ticker', 'symbols': tickerSymbols });
             return true;

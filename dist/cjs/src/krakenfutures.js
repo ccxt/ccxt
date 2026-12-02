@@ -3080,7 +3080,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         const tickers = this.safeList(response, 'tickers', []);
         const fundingRates = [];
         for (let i = 0; i < tickers.length; i++) {
-            const entry = this.safeDict(tickers, i);
+            const entry = this.safeDict(tickers, i, {});
             const entry_symbol = this.safeString(entry, 'symbol');
             if (marketIds !== undefined) {
                 if (!this.inArray(entry_symbol, marketIds)) {
@@ -3203,7 +3203,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         const rates = this.safeList(response, 'rates', []);
         const result = [];
         for (let i = 0; i < rates.length; i++) {
-            const item = this.safeDict(rates, i);
+            const item = this.safeDict(rates, i, {});
             const datetime = this.safeString(item, 'timestamp');
             result.push({
                 'info': item,

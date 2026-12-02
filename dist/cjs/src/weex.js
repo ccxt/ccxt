@@ -888,7 +888,7 @@ class weex extends weex$1["default"] {
         const networks = {};
         const chains = this.safeList(rawCurrency, 'networkList', []);
         for (let j = 0; j < chains.length; j++) {
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const networkId = this.safeString(chain, 'network');
             const networkCode = this.networkIdToCode(networkId, code);
             if (networkCode !== undefined) {

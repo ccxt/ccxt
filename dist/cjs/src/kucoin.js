@@ -2358,7 +2358,7 @@ class kucoin extends kucoin$1["default"] {
         const chains = this.safeList2(currency, 'chains', 'items', []);
         const chainsLength = chains.length;
         for (let j = 0; j < chainsLength; j++) {
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const chainId = this.safeString(chain, 'chainId');
             const networkCode = this.networkIdToCode(chainId, code);
             if (networkCode !== undefined) {
@@ -7020,15 +7020,14 @@ class kucoin extends kucoin$1["default"] {
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
         let trades = undefined;
         if (parseResponseData) {
-            trades = data;
+            trades = this.safeList(response, 'data', []);
         }
         else {
             trades = this.safeList(data, 'items', []);
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
         let tradesList = [];
         if (trades !== undefined) {
-            tradesList = this.toArray(trades);
+            tradesList = trades;
         }
         return this.parseTrades(tradesList, market, since, limit);
     }

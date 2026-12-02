@@ -255,15 +255,7 @@ class mexc extends mexc$1["default"] {
             request['params'] = {};
             messageHashes.push('ticker');
         }
-        const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        if (isSpot && this.newUpdates) {
-            const result = {};
-            const tickerSymbol = this.safeString(ticker, 'symbol');
-            if (tickerSymbol !== undefined) {
-                result[tickerSymbol] = ticker;
-            }
-            return result;
-        }
+        await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
         return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
     handleTickers(client, message) {
