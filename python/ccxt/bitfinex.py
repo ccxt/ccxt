@@ -2686,7 +2686,8 @@ class bitfinex(Exchange, ImplicitAPI):
         #
         result = []
         for i in range(0, len(response)):
-            result.append(self.parse_transaction_row(self.safe_list(response, i, []), currency))
+            row = self.safe_list(response, i, [])
+            result.append(self.parse_transaction_row(row, currency))
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_currency_since_limit(sorted, self.safe_string(currency, 'code'), since, limit)
 

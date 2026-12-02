@@ -6990,7 +6990,7 @@ class okx(Exchange, ImplicitAPI):
         """
         accounts = self.fetch_accounts()
         length = len(accounts)
-        selectedAccount: dict
+        selectedAccount = None
         if length > 1:
             accountId = self.safe_string(params, 'accountId')
             if accountId is None:
@@ -7001,7 +7001,7 @@ class okx(Exchange, ImplicitAPI):
             else:
                 accountsById = self.index_by(accounts, 'id')
                 selectedAccount = self.safe_dict(accountsById, accountId)
-        else:
+        elif length > 0:
             selectedAccount = accounts[0]
         mainAccount = self.extend({}, self.safe_dict(selectedAccount, 'info'))
         posMode = self.safe_string(mainAccount, 'posMode')  # long_short_mode, net_mode
@@ -8114,43 +8114,44 @@ class okx(Exchange, ImplicitAPI):
         #
         depositWithdrawFees = {}
         codesValue = self.market_codes(codes)
-        for i in range(0, len(response)):
-            feeInfo = self.extend({}, self.safe_dict(response, i))
-            currencyId = self.safe_string(feeInfo, 'ccy')
-            code = self.safe_currency_code(currencyId)
-            if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
-                depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
-                if depositWithdrawFee is None:
-                    depositWithdrawFees[code] = self.deposit_withdraw_fee({})
-                feeEntry = self.safe_dict(depositWithdrawFees, code, {})
-                if currencyId is not None:
-                    feeEntryInfo = self.safe_dict(feeEntry, 'info', {})
-                    feeEntryInfo[currencyId] = feeInfo
-                    feeEntry['info'] = feeEntryInfo
-                depositWithdrawFees[code] = feeEntry
-                chain = self.safe_string(feeInfo, 'chain')
-                if chain is None:
-                    continue
-                chainSplit = chain.split('-')
-                networkId = self.safe_string(chainSplit, 1)
-                withdrawFee = self.safe_number(feeInfo, 'fee')
-                withdrawResult = {
-                    'fee': withdrawFee,
-                    'percentage': False if (withdrawFee is not None) else None,
-                }
-                depositResult = {
-                    'fee': None,
-                    'percentage': None,
-                }
-                networkCode = self.network_id_to_code(networkId, code)
-                if networkCode is not None:
-                    feeEntryNetworks = self.safe_dict(feeEntry, 'networks', {})
-                    feeEntryNetworks[networkCode] = {
-                        'withdraw': withdrawResult,
-                        'deposit': depositResult,
-                    }
-                    feeEntry['networks'] = feeEntryNetworks
+        if isinstance(response, list):
+            for i in range(0, len(response)):
+                feeInfo = self.extend({}, self.safe_dict(response, i))
+                currencyId = self.safe_string(feeInfo, 'ccy')
+                code = self.safe_currency_code(currencyId)
+                if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
+                    depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
+                    if depositWithdrawFee is None:
+                        depositWithdrawFees[code] = self.deposit_withdraw_fee({})
+                    feeEntry = self.safe_dict(depositWithdrawFees, code, {})
+                    if currencyId is not None:
+                        feeEntryInfo = self.safe_dict(feeEntry, 'info', {})
+                        feeEntryInfo[currencyId] = feeInfo
+                        feeEntry['info'] = feeEntryInfo
                     depositWithdrawFees[code] = feeEntry
+                    chain = self.safe_string(feeInfo, 'chain')
+                    if chain is None:
+                        continue
+                    chainSplit = chain.split('-')
+                    networkId = self.safe_string(chainSplit, 1)
+                    withdrawFee = self.safe_number(feeInfo, 'fee')
+                    withdrawResult = {
+                        'fee': withdrawFee,
+                        'percentage': False if (withdrawFee is not None) else None,
+                    }
+                    depositResult = {
+                        'fee': None,
+                        'percentage': None,
+                    }
+                    networkCode = self.network_id_to_code(networkId, code)
+                    if networkCode is not None:
+                        feeEntryNetworks = self.safe_dict(feeEntry, 'networks', {})
+                        feeEntryNetworks[networkCode] = {
+                            'withdraw': withdrawResult,
+                            'deposit': depositResult,
+                        }
+                        feeEntry['networks'] = feeEntryNetworks
+                        depositWithdrawFees[code] = feeEntry
         depositWithdrawCodes = list(depositWithdrawFees.keys())
         for i in range(0, len(depositWithdrawCodes)):
             code = depositWithdrawCodes[i]
