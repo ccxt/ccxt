@@ -2040,7 +2040,11 @@ public partial class kraken : Exchange
         IDictionary<string, object> marketsByAltname = this.safeDict(this.options, "marketsByAltname", new Dictionary<string, object>() {});
         if (((id != null)) && ((marketsByAltname != null && id != null && marketsByAltname.ContainsKey(id))))
         {
-            return this.safeDict(marketsByAltname, id);
+            IDictionary<string, object> found = this.safeDict(marketsByAltname, id);
+            if ((found != null))
+            {
+                return found;
+            }
         }
         return this.safeMarket(id);
     }
@@ -2066,10 +2070,11 @@ public partial class kraken : Exchange
         {
             return null;
         }
-        IDictionary<string, object> market = this.safeDict((this.options != null && this.options.ContainsKey("delistedMarketsById") ? this.options["delistedMarketsById"] : null), id);
-        if ((market != null))
+        IDictionary<string, object> delistedMarketsByIdDict = this.safeDict(this.options, "delistedMarketsById", new Dictionary<string, object>() {});
+        IDictionary<string, object> cachedMarket = this.safeDict(delistedMarketsByIdDict, id);
+        if ((cachedMarket != null))
         {
-            return market;
+            return cachedMarket;
         }
         int baseIdStart = 0;
         int baseIdEnd = 3;
@@ -2096,17 +2101,16 @@ public partial class kraken : Exchange
             return null;
         }
         string symbol = ((bs + "/") + quote);
-        market = new Dictionary<string, object>() {
+        Dictionary<string, object> delistedMarket = new Dictionary<string, object>() {
             { "symbol", symbol },
             { "base", bs },
             { "quote", quote },
             { "baseId", baseId },
             { "quoteId", quoteId },
         };
-        IDictionary<string, object> delistedMarketsByIdDict = this.safeDict(this.options, "delistedMarketsById", new Dictionary<string, object>() {});
-        delistedMarketsByIdDict[(string)id] = market;
+        delistedMarketsByIdDict[(string)id] = delistedMarket;
         this.options["delistedMarketsById"] = delistedMarketsByIdDict;
-        return market;
+        return ((IDictionary<string, object>)((object)(delistedMarket)));
     }
 
     public virtual string? parseOrderStatus(string? status)

@@ -489,21 +489,21 @@ public partial class lighter : Exchange
         parameters ??= new Dictionary<string, object>();
         this.initAuthObject(accountIndex, apiKeyIndex);
         IDictionary<string, object> cachedAuths = this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), accountIndex, new Dictionary<string, object>() {}), apiKeyIndex);
-        object signer = this.safeValue(cachedAuths, "signer");
-        if ((signer != null))
+        object cachedSigner = this.safeValue(cachedAuths, "signer");
+        if ((cachedSigner != null))
         {
-            return signer;
+            return cachedSigner;
         }
         string? libraryPath = this.handleOptionStringAndParams(parameters, "loadAccount", "libraryPath").Item1;
         bool lighterPrivateKeyIsSet = ((privateKey != null)) && (!(privateKey is ""));
         if (lighterPrivateKeyIsSet && ((libraryPath != null)) && ((apiKeyIndex != null)) && ((accountIndex != null)))
         {
             // load lighter library, and create lighter client
-            signer = await this.loadLighterLibrary(libraryPath, chainId, privateKey, this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), true);
+            object loadedSigner = await this.loadLighterLibrary(libraryPath, chainId, privateKey, this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), true);
             this.setAuthEntry(accountIndex, apiKeyIndex, new Dictionary<string, object>() {
-                { "signer", signer },
+                { "signer", loadedSigner },
             });
-            return signer;
+            return loadedSigner;
         }
         bool privateKeyIsSet = ((this.privateKey != null)) && (!(this.privateKey == ""));
         if (privateKeyIsSet && ((apiKeyIndex != null)) && ((accountIndex != null)))
@@ -513,15 +513,15 @@ public partial class lighter : Exchange
                 throw new NotSupported ((this.id + " after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt")) ;
             }
             // load lighter library without creating lighter client
-            signer = await this.loadLighterLibrary(libraryPath, chainId, "", this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), false);
+            object unloadedSigner = await this.loadLighterLibrary(libraryPath, chainId, "", this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), false);
             this.setAuthEntry(accountIndex, apiKeyIndex, new Dictionary<string, object>() {
-                { "signer", signer },
+                { "signer", unloadedSigner },
             });
             object res = await this.changeApiKey();
             await this.handleBuilderFeeApproval(this.parseToInt(accountIndex), this.parseToInt(apiKeyIndex));
             return res;
         }
-        return signer;
+        return null;
     }
 
     public virtual void setAuthEntry(object accIdx, object keyIdx, IDictionary<string, object> entry)
@@ -873,7 +873,9 @@ public partial class lighter : Exchange
         string? strAccountIndex = this.numberToString(accountIndex);
         string? strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, parameters);
-        Int64 nonce = await this.FetchNonce(accountIndex, apiKeyIndex, this.extend(parameters, new Dictionary<string, object>() {
+        Int64? accountIndexInt = this.parseToInt(accountIndex);
+        Int64? apiKeyIndexInt = this.parseToInt(apiKeyIndex);
+        Int64 nonce = await this.FetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(parameters, new Dictionary<string, object>() {
             { "skipNonce", false },
         }));
         Int64 expiry = (this.milliseconds() + (365L * 864000L));

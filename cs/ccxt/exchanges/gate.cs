@@ -4112,7 +4112,10 @@ public partial class gate : Exchange
             response = await this.publicDeliveryGetSettleTickers(this.extend(request, requestParams));
         } else if ((type == "option"))
         {
-            this.checkRequiredArgument("fetchTickers", symbolsNormalized, "symbols");
+            if ((symbolsNormalized == null))
+            {
+                throw new ArgumentsRequired ((this.id + " fetchTickers() requires a symbols argument")) ;
+            }
             string? marketId = this.safeString(market, "id");
             List<object> optionParts = marketId.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
             request["underlying"] = this.safeString(optionParts, 0);
@@ -8303,13 +8306,13 @@ public partial class gate : Exchange
         //         }
         //     ]
         //
-        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339025))
+        if (!(((info is IList<object>) || (info is not null && info.GetType().IsGenericType && info.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && info is System.Collections.IList hxLen339106))
         {
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
         List<object> tiers = new List<object>() {};
-        for (int i = 0; i < hxLen339025.Count; i++)
+        for (int i = 0; i < hxLen339106.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");

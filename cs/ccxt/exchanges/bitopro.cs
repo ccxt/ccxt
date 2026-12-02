@@ -1019,20 +1019,26 @@ public partial class bitopro : Exchange
         List<object> result = new List<object>() {};
         List<object> firstCandle = this.safeList(candles, 0, new List<object>() {});
         List<object> copyFrom = firstCandle;
-        Int64? timestamp = null;
+        Int64? timestamp = 0;
         if ((since == null))
         {
-            timestamp = this.safeInteger(firstCandle, 0);
+            Int64? firstTimestamp = this.safeInteger(firstCandle, 0);
+            if ((firstTimestamp == null))
+            {
+                return candles;
+            }
+            timestamp = this.parseToInt(firstTimestamp);
         } else
         {
-            timestamp = since;
+            timestamp = this.parseToInt(since);
         }
         Int64 i = 0;
         int candleLength = (candles?.Count ?? 0);
         Int64 resultLength = 0;
         while ((resultLength < limit) && (i < candleLength))
         {
-            if ((this.safeInteger(this.safeList(candles, i, new List<object>() {}), 0) == timestamp))
+            Int64? candleTimestamp = this.safeInteger(this.safeList(candles, i, new List<object>() {}), 0);
+            if ((candleTimestamp == timestamp))
             {
                 result.Add(this.safeList(candles, i, new List<object>() {}));
                 i = (i + 1);
@@ -1042,7 +1048,7 @@ public partial class bitopro : Exchange
                 object closeValue = this.safeValue(copyFrom, 4);
                 result.Add(new List<object>() {timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber("0")});
             }
-            timestamp = this.sum(timestamp, distanceInMs);
+            timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = (result?.Count ?? 0);
             copyFrom = this.safeList(result, (resultLength - 1));
         }

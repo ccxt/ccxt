@@ -2138,8 +2138,8 @@ public partial class grvt : Exchange
         Dictionary<string, object> currency = this.currency(code);
         string? defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
         bool isInternal = this.inArray(fromAccount, new List<object>() {"trading", "funding"}) && this.inArray(toAccount, new List<object>() {"trading", "funding"});
-        string? fromSubAccount = fromAccount;
-        string? toSubAccount = toAccount;
+        string? fromSubAccount = null;
+        string? toSubAccount = null;
         IDictionary<string, object> paramsFundingAccountId = parameters;
         if (isInternal)
         {
@@ -2169,17 +2169,26 @@ public partial class grvt : Exchange
             }
             paramsFundingAccountId = paramsFunding;
         }
+        bool isFromFundingAccount = (fromSubAccount == "funding") || (((fromSubAccount == null)) && ((fromAccount == "funding")));
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "from_account_id", this.safeString(paramsFundingAccountId, "from_account_id", defaultFromAccountId) },
-            { "from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromSubAccount) },
+            { "from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromAccount) },
             { "to_account_id", this.safeString(paramsFundingAccountId, "to_account_id", defaultFromAccountId) },
-            { "to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toSubAccount) },
+            { "to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toAccount) },
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
             { "num_tokens", this.currencyToPrecision(code, amount) },
             { "signature", this.defaultSignature() },
             { "transfer_type", "STANDARD" },
             { "transfer_metadata", null },
         };
+        if (((fromSubAccount != null)) && ((this.safeString(paramsFundingAccountId, "from_sub_account_id") == null)))
+        {
+            request["from_sub_account_id"] = fromSubAccount;
+        }
+        if (((toSubAccount != null)) && ((this.safeString(paramsFundingAccountId, "to_sub_account_id") == null)))
+        {
+            request["to_sub_account_id"] = toSubAccount;
+        }
         Dictionary<string, object> response = null;
         try
         {
@@ -2187,7 +2196,6 @@ public partial class grvt : Exchange
         } catch(Exception error)
         {
             string? msg = ((string)this.exceptionMessage(error));
-            bool isFromFundingAccount = fromSubAccount == "funding";
             if (isFromFundingAccount && ((msg?.IndexOf("You are not authorized", StringComparison.Ordinal) ?? -1) >= 0))
             {
                 throw new PermissionDenied (((this.id + " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ") + msg)) ;

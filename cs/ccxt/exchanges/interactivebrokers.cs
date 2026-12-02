@@ -4711,7 +4711,12 @@ public partial class interactivebrokers : Exchange
         Dictionary<string, object> query = this.omit(parameters, "method");
         if (method == "privatePostPaTransactions")
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchMyTradesFromTransactions(market, since, limit, query));
+            if ((symbol == null))
+            {
+                throw new ArgumentsRequired ((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions")) ;
+            }
+            Dictionary<string, object> txMarket = this.market(symbol);
+            return ccxt.BaseExchange.ToTradeList(await this.fetchMyTradesFromTransactions(txMarket, since, limit, query));
         }
         Int64? days = this.safeInteger(options, "days", 7);
         if ((since != null))

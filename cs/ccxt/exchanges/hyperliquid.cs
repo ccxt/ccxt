@@ -631,14 +631,12 @@ public partial class hyperliquid : Exchange
         if ((dexesProvided != null))
         {
             userProvidedDexesLength = (dexesProvided?.Count ?? 0);
-        }
-        if (userProvidedDexesLength > 0)
-        {
-            for (int i = 0; i < userProvidedDexesLength; i++)
+            for (int i = 0; i < (dexesProvided?.Count ?? 0); i++)
             {
                 fetchDexesList.Add(this.safeString(dexesProvided, i));
             }
-        } else
+        }
+        if ((userProvidedDexesLength == 0))
         {
             int fetchDexesLength = (fetchDexes?.Count ?? 0);
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load

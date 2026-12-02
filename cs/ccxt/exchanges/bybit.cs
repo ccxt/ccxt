@@ -6404,15 +6404,15 @@ public partial class bybit : Exchange
             IDictionary<string, object> order = this.safeDict(orders, i);
             string? symbol = this.safeString(order, "symbol");
             Dictionary<string, object> market = this.market(symbol);
-            string? currentCategory = null;
-            (string?, IDictionary<string, object>) currentCategoryqueryVariable = this.getBybitType("cancelOrders", market, query);
-            currentCategory = currentCategoryqueryVariable.Item1;
-            query = currentCategoryqueryVariable.Item2;
-            if (currentCategory == "inverse")
+            (string?, IDictionary<string, object>) currentCategorycurrentQueryVariable = this.getBybitType("cancelOrders", market, query);
+            string? currentCategory = currentCategorycurrentQueryVariable.Item1;
+            IDictionary<string, object> currentQuery = (currentCategorycurrentQueryVariable.Item2);
+            query = currentQuery;
+            if ((currentCategory == "inverse"))
             {
                 throw new NotSupported ((this.id + " cancelOrdersForSymbols does not allow inverse orders")) ;
             }
-            if (((category != null)) && ((category != currentCategory)))
+            if (((category != null)) && (!(category == currentCategory)))
             {
                 throw new ExchangeError ((this.id + " cancelOrdersForSymbols requires all orders to be of the same category (linear, spot or option))")) ;
             }
