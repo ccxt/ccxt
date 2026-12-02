@@ -1428,7 +1428,6 @@ export const CSHARP_LOCAL_AWAIT_RETURN_TYPES = {
     'fetchAccountIdByType': 'string?',
     // CSHARP_AWAITED_CORE_RETURNS lists, proven per declaration (single declaration each)
     'fetchSecurities': 'List<object>',
-    'completeRawTopics': 'List<object>',
     'fetchRawTopicsByQueries': 'List<object>',
     'subscribeWsTickers': 'Dictionary<string, object>',
     'getLeverageTiersPaginated': 'IList<object>',
@@ -9905,9 +9904,8 @@ export const CSHARP_AWAITED_CORE_RETURNS = {
     'getMarketsPaginated': 'List<object>',
     // apex: return this.safeString (this.options, 'accountId') — one string? box
     'getAccountId': 'string?',
-    // backpack fetchSecurities returns its List<object> api response; prediction binance completeRawTopics returns its List<object> result local
+    // backpack fetchSecurities returns its List<object> api response
     'fetchSecurities': 'List<object>',
-    'completeRawTopics': 'List<object>',
     'fetchRawTopicsByQueries': 'List<object>',
     'subscribeWsTickers': 'Dictionary<string, object>',
     'getLeverageTiersPaginated': 'IList<object>',

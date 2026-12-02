@@ -1172,6 +1172,8 @@ VENUE_TYPED_CORES['myriad'] = { 'fetchRawQuestionById': 'IDictionary<string, obj
 // setLeverage / setMarginMode hand back the raw venue response: most overrides return a Dictionary local, apex a safeDict row, so the interface names every override
 TYPED_CORES['setLeverage'] = 'IDictionary<string, object>';
 TYPED_CORES['setMarginMode'] = 'IDictionary<string, object>';
+// prediction binance completeRawTopics builds and returns a List<Dictionary<string, object>>
+PREDICTION_TYPED_CORES['completeRawTopics'] = 'List<Dictionary<string, object>>';
 // sync cores whose runtime value already is the named type (market / currency rows and their builders): every declaration is retyped and each return funnelled through ToDict (`as`...
 const SYNC_TYPED_CORES: Record<string, string> = {
     'safeMarketStructure': 'Dictionary<string, object>',
