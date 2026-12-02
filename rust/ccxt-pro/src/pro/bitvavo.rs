@@ -101,7 +101,7 @@ impl crate::exchange_generated::ExchangeBase for Bitvavo {
                 "watch_order_book_snapshot" => self.watch_order_book_snapshot(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).unwrap_or(&crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null)).await,
                 "watch_orders" => crate::types::IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_public" => self.watch_public(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..]).await,
-                "watch_public_multiple" => self.watch_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "watch_public_multiple" => crate::Value::Arr(self.watch_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "watch_request" => self.watch_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)).await,
                 "watch_ticker" => crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_tickers" => crate::types::IntoRaw::into_raw(self.watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
@@ -306,7 +306,7 @@ impl Bitvavo {
     Value::Null
 }
 
-    pub async fn watch_public_multiple(&mut self, methodName: &str, channelName: &str, mut symbols: Value, optional_args: &[&Value]) -> Value {
+    pub async fn watch_public_multiple(&mut self, methodName: &str, channelName: &str, mut symbols: Value, optional_args: &[&Value]) -> crate::value::List {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -338,9 +338,7 @@ impl Bitvavo {
             m
         });
         let message: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
-        return self.watch_multiple(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Null).await;
-
-    Value::Null
+        return self.watch_multiple_list(url.as_deref(), &messageHashes, &message, &messageHashes, Value::Null).await;
 }
 
 /*
@@ -387,7 +385,7 @@ impl Bitvavo {
         }
         let symbolsNormalized: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let channel: String = "ticker24h".to_string();
-        let tickers: Option<crate::value::List> = self.watch_public_multiple(channel.as_str(), channel.as_str(), Value::Arr(symbolsNormalized.clone()), &[&Value::Dict(params)]).await.into_opt_list();
+        let tickers: Option<crate::value::List> = Some(self.watch_public_multiple(channel.as_str(), channel.as_str(), Value::Arr(symbolsNormalized.clone()), &[&Value::Dict(params)]).await);
         return Value::Dict(self.filter_by_array_dict(&tickers, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
@@ -439,7 +437,7 @@ impl Bitvavo {
             }
         }
         }
-        client.resolve(Value::Arr(result), event.as_deref());
+        client.resolve_list(result, event.as_deref());
 }
 
 /*
@@ -464,7 +462,7 @@ impl Bitvavo {
         }
         let symbolsNormalized: crate::value::List = self.market_symbols(&[&symbols, &Value::Null, &Value::Bool(false)]).unwrap_or_default();
         let channel: String = "ticker24h".to_string();
-        let tickers: Option<crate::value::List> = self.watch_public_multiple("bidask", channel.as_str(), Value::Arr(symbolsNormalized.clone()), &[&Value::Dict(params)]).await.into_opt_list();
+        let tickers: Option<crate::value::List> = Some(self.watch_public_multiple("bidask", channel.as_str(), Value::Arr(symbolsNormalized.clone()), &[&Value::Dict(params)]).await);
         return Value::Dict(self.filter_by_array_dict(&tickers, Value::Str("symbol".into()), &symbolsNormalized));
         Value::Null
         }).await?))
@@ -489,7 +487,7 @@ impl Bitvavo {
             client.resolve(Value::Dict(ticker), messageHash.as_str());
         }
         }
-        client.resolve(Value::Arr(result), event.as_str());
+        client.resolve_list(result, event.as_str());
 }
 
     pub fn parse_ws_bid_ask(&self, mut ticker: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -2745,18 +2743,28 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (error.is_some()) {
             self.handle_error_message(&client.as_value(), message);
         }
-        let methods: indexmap::IndexMap<String, Value> = ({
+        let eventMethods: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("subscribed".to_string(), Value::Str("handle_subscription_status".into()));
                 m.insert("unsubscribed".to_string(), Value::Str("handle_unsubscription_status".into()));
                 m.insert("book".to_string(), Value::Str("handle_order_book".into()));
-                m.insert("getBook".to_string(), Value::Str("handle_order_book_snapshot".into()));
                 m.insert("trade".to_string(), Value::Str("handle_trade".into()));
                 m.insert("candle".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("ticker24h".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("authenticate".to_string(), Value::Str("handle_authentication_message".into()));
                 m.insert("order".to_string(), Value::Str("handle_order".into()));
                 m.insert("fill".to_string(), Value::Str("handle_my_trade".into()));
+            m
+        });
+        let event: Option<String> = (match __pro_message.get("event") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        let mut method: Option<String> = self.safe_value(&eventMethods, event.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
+        if (method.is_some()) {
+            self.dispatch_ws_handler(&method, &[&client.as_value(), &Value::from(message)]);
+            return;
+        }
+        let actionMethods: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("getBook".to_string(), Value::Str("handle_order_book_snapshot".into()));
                 m.insert("privateCreateOrder".to_string(), Value::Str("handle_single_order".into()));
                 m.insert("privateUpdateOrder".to_string(), Value::Str("handle_single_order".into()));
                 m.insert("privateGetBalance".to_string(), Value::Str("handle_fetch_balance".into()));
@@ -2775,15 +2783,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m.insert("getMarkets".to_string(), Value::Str("handle_markets".into()));
             m
         });
-        let event: Option<String> = (match __pro_message.get("event") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let mut method: Option<String> = self.safe_value(&methods, event.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
-        if (method.is_none()) {
-            let action: Option<String> = (match __pro_message.get("action") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-            method = self.safe_value(&methods, action.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
-            if (method.is_some()) {
-                self.dispatch_ws_handler(&method, &[&client.as_value(), &Value::from(message)]);
-            }
-        }  else {
+        let action: Option<String> = (match __pro_message.get("action") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        method = self.safe_value(&actionMethods, action.map(Value::from).unwrap_or(Value::Null), &[]).as_str().map(str::to_owned);
+        if (method.is_some()) {
             self.dispatch_ws_handler(&method, &[&client.as_value(), &Value::from(message)]);
         }
 }
