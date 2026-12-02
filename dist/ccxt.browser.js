@@ -430319,7 +430319,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                 }
                 const reduceOnly = this.safeBool(paramsOmitted, 'reduceOnly', false);
                 let hedged = false;
-                [hedged, paramsOmitted] = this.handleParamBool(paramsOmitted, 'hedged', hedged);
+                [hedged, paramsOmitted] = this.handleParamBool(paramsOmitted, 'hedged', false);
                 if (hedged === true) {
                     let positionSide = 'SHORT';
                     if (side === 'buy') {

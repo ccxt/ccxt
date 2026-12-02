@@ -4604,7 +4604,7 @@ export default class kucoin extends Exchange {
                 }
                 const reduceOnly = this.safeBool(paramsOmitted, 'reduceOnly', false);
                 let hedged = false;
-                [hedged, paramsOmitted] = this.handleParamBool(paramsOmitted, 'hedged', hedged);
+                [hedged, paramsOmitted] = this.handleParamBool(paramsOmitted, 'hedged', false);
                 if (hedged === true) {
                     let positionSide = 'SHORT';
                     if (side === 'buy') {
