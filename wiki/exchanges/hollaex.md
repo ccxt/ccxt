@@ -5,6 +5,7 @@
 **Kind**: global class  
 **Extends**: <code>Exchange</code>  
 
+* [fetchStatus](#fetchstatus)
 * [fetchMarkets](#fetchmarkets)
 * [fetchCurrencies](#fetchcurrencies)
 * [fetchOrderBooks](#fetchorderbooks)
@@ -35,6 +36,26 @@
 * [watchMyTrades](#watchmytrades)
 * [watchOrders](#watchorders)
 * [watchBalance](#watchbalance)
+
+<a name="fetchStatus" id="fetchstatus"></a>
+
+### fetchStatus{docsify-ignore}
+the latest known information on the availability of the exchange API
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>object</code> - a [status structure](https://docs.ccxt.com/?id=exchange-status-structure)
+
+**See**: https://apidocs.hollaex.com/#health  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hollaex.fetchStatus (params?)
+```
+
 
 <a name="fetchMarkets" id="fetchmarkets"></a>
 

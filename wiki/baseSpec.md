@@ -6089,6 +6089,7 @@ the latest known information on the availability of the exchange API
 [digifinex](/exchanges/digifinex.md#fetchstatus)
 [foxbit](/exchanges/foxbit.md#fetchstatus)
 [hashkey](/exchanges/hashkey.md#fetchstatus)
+[hollaex](/exchanges/hollaex.md#fetchstatus)
 [htx](/exchanges/htx.md#fetchstatus)
 [hyperliquid](/exchanges/hyperliquid.md#fetchstatus)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchstatus)
