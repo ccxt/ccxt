@@ -2867,6 +2867,7 @@ function typedUrlsField(content: string): string {
     const get = '.get($1).cloned().unwrap_or(Value::Null)';
     return content
         .replace(/self\.urls\.as_map\(\)\.and_then\(\|__m\| __m\.get\(("[^"\\]*")\)\)\.cloned\(\)\.unwrap_or\(Value::Null\)/g, 'self.urls' + get)
+        .replace(/self\.urls\.as_map\(\)\.and_then\(\|__m\| __m\.get\(("[^"\\]*")\)\)/g, 'self.urls.get($1)')
         .replace(/\(if let Some\(__m\) = self\.urls\.as_map\(\) \{ __m\.get\((\w+\.as_str\(\))\)\.cloned\(\)\.unwrap_or\(Value::Null\) \} else \{ Value::Null \}\)/g, 'self.urls' + get)
         .replace(/crate::value::get_value_k\(&self\.urls, ("[^"\\]*")\)/g, 'self.urls' + get)
         .replace(/matches!\(&self\.urls, Value::Dict\(__d\) if __d\.contains_key\(("[^"\\]*")\)\)/g, 'self.urls.contains_key($1)')
@@ -5207,7 +5208,9 @@ function typeStrStrDictTriples(content: string): string {
         for (let m: RegExpExecArray | null; (m = head.exec(out)) !== null;) {
             const close = rustCloseParen(out, m.index + m[0].length);
             if (close < 0 || !out.startsWith(tail, close)) continue;
-            const v = m[2], from = close + tail.length, rest = rustFnRest(out, from);
+            const v = m[2], from = close + tail.length, rawRest = rustFnRest(out, from);
+            const redecl = rawRest.search(new RegExp(String.raw`\blet (?:mut )?${v}\b`));
+            const rest = redecl < 0 ? rawRest : rawRest.slice(0, redecl);
             const seen: string[] = [];
             const body = rest.replace(readRe(v), (r, i, how) => { const f = field(v, i, how); if (f !== undefined) seen.push(i); return f ?? r; });
             // every read became a field read, each slot once: anything else keeps the list head
@@ -5265,9 +5268,12 @@ function typeOptionTupleLocals(src: string): string {
         if (callEnd < 0 || tail === null || /^is_unified_enabled$/.test(m[4]) && /\bpub struct Bybit\b/.test(out)) continue;
         const n = m[2], fam = rustTupleFam(m[4], out), from = callEnd + tail[0].length;
         const rest = rustFnRest(out, from);
-        const rd = new RegExp(`\\b${n}\\.as_array\\(\\)\\.and_then\\(\\|__arr\\| __arr\\.get\\(([01])\\)\\)((?:\\.cloned\\(\\)\\.unwrap_or\\(Value::Null\\)|\\.and_then\\(Value::as_\\w+\\))(?:\\.(?:into_dict|as_\\w+)\\(\\))?(?:\\.map\\(str::to_owned\\))?)`, 'g');
+        const rd = new RegExp(`\\(if let Some\\(Value::Dict\\(__m\\)\\) = ${n}\\.as_array\\(\\)\\.and_then\\(\\|__arr\\| __arr\\.get\\(([01])\\)\\) \\{ std::sync::Arc::clone\\(__m\\) \\} else \\{ Default::default\\(\\) \\}\\)|\\b${n}\\.as_array\\(\\)\\.and_then\\(\\|__arr\\| __arr\\.get\\(([01])\\)\\)((?:\\.cloned\\(\\)\\.unwrap_or\\(Value::Null\\)|\\.and_then\\(Value::as_\\w+\\))(?:\\.(?:into_dict|as_\\w+)\\(\\))?(?:\\.map\\(str::to_owned\\))?)`, 'g');
         const reads: string[] = [];
-        const body = rest.replace(rd, (_r, i, r) => { reads.push(i); return rustOptionTupleRead(fam, n, i, r); });
+        const body = rest.replace(rd, (_r, di, i, r) => {
+            if (di !== undefined) { reads.push(di); return rustOptionTupleRead(fam, n, di, '.cloned().unwrap_or(Value::Null).into_dict()'); }
+            reads.push(i); return rustOptionTupleRead(fam, n, i, r);
+        });
         const moved = reads.filter((i) => i === '1' || RUST_OPTION_TUPLE_SLOT0[fam][1] === undefined);
         const firstMove = body.search(new RegExp(`\\b${n}\\.[01]\\b`));
         if (reads.length === 0 || new Set(moved).size !== moved.length || new RegExp(`\\b${n}\\b`).test(body.replace(new RegExp(`\\b${n}\\.[01]\\b`, 'g'), ''))
@@ -5388,7 +5394,7 @@ function typeHandleOptionTuples(input: string): string {
     out = h30r03DictSlot0Bodies(out);
     return out.replace(new RegExp(String.raw`(\n {4}(?:pub )?(?:async )?fn (${RUST_TUPLE_FN_NAME})\([^\n]*\) -> )Value( \{\n)([\s\S]*?)\n\n {4}Value::Null\n\}`, 'g'),
         (_m, sig, name, open, body) => { const fam = rustTupleFam(name, out); if (fam === 'bool_pair_') return `${sig}(Option<bool>, Option<bool>)${open}${body.replace(/return Value::from\(vec!\[(self\.options\.get\("\w+"\)\.cloned\(\)\.unwrap_or\(Value::Null\)), (self\.options\.get\("\w+"\)\.cloned\(\)\.unwrap_or\(Value::Null\))\]\);/g, 'return ($1.as_bool(), $2.as_bool());')}\n}`; return `${sig}(${RUST_OPTION_TUPLE_SLOT0[fam][0]}, crate::value::Dict)${open}${body.replace(/return Value::from\(vec!\[(.*), (?:Value::(?:Dict|from)\(&?(\w+)\)|Value::Map\((\w+)\)|(\w+(?:\.clone\(\))?))\]\);/g,
-            (_r, v, d, mp, b) => `return (${(fam === 'dict_' ? rustDictPairSlot0(v) : v).replace(/^(\w+)\.map_or\(Value::Null, Value::Bool\)$/, '$1@')}${RUST_OPTION_TUPLE_SLOT0[fam][1] ? `.${RUST_OPTION_TUPLE_SLOT0[fam][1]}()` : ''}, ${d ?? (mp ? `std::sync::Arc::new(${mp})` : `${b}.into_dict()`)});`.replace(/@\.as_bool\(\)/, ''))}\n}`; });
+            (_r, v, d, mp, b) => `return (${(fam === 'dict_' ? rustDictPairSlot0(v) : v).replace(/^(\w+)\.map_or\(Value::Null, Value::Bool\)$/, '$1@')}${RUST_OPTION_TUPLE_SLOT0[fam][1] ? `.${RUST_OPTION_TUPLE_SLOT0[fam][1]}()` : ''}, ${d ?? (mp ? `std::sync::Arc::new(${mp})` : rustH105R04UnboxDict(b))});`.replace(/@\.as_bool\(\)/, ''))}\n}`; });
 }
 // parsePredictionPositions has one declaration whose only list is `results`, fed by `push(Value::Dict(..))`: it returns `Vec<Dict>`, so a caller's element read is the dict itself ...
 function typePredictionPositionsList(content: string): string {
@@ -5417,9 +5423,10 @@ function typePredictionPositionsList(content: string): string {
         const rest = content.slice(at + d[0].length, end < 0 ? content.length : at + end);
         const uses = rest.match(new RegExp(`\\b${v}\\b[^;\\n]{0,60}`, 'g')) ?? [];
         const read = `${v}.get(i as usize).cloned().unwrap_or(Value::Null).into_dict()`;
-        if (!uses.every((u) => u.startsWith(`${v}.len() as i64`) || u.startsWith(read.slice(0, 60)))) continue;
-        if (!rest.includes(read)) continue;
-        const typedRest = rest.split(read).join(`${v}.get(i as usize).cloned().unwrap_or_default()`);
+        const readNative = `(if let Some(Value::Dict(__m)) = ${v}.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() })`;
+        if (!uses.every((u) => u.startsWith(`${v}.len() as i64`) || u.startsWith(read.slice(0, 60)) || u.startsWith(`${v}.get(i as usize) { std::sync::Arc::clone(__m) }`))) continue;
+        if (!rest.includes(read) && !rest.includes(readNative)) continue;
+        const typedRest = rest.split(read).join(`${v}.get(i as usize).cloned().unwrap_or_default()`).split(readNative).join(`${v}.get(i as usize).cloned().unwrap_or_default()`);
         content = content.slice(0, at) + `let mut ${v}: Vec<crate::value::Dict> = ${d[2]};` + typedRest + content.slice(at + d[0].length + rest.length);
     }
     // a list the element proof could not type keeps `Vec<Value>`, built from the maps by move
@@ -6973,10 +6980,10 @@ function typeVenueTupleExtendReturns(content: string): string {
 // grvt handleUntilOptionString answers `(request, omit(params))` on its until branch: return the pair, moving the local
 function typeUntilOptionTupleReturn(content: string): string {
     return content.replace(/(\n {4}pub fn handle_until_option_string\([^\n]*\) -> \((Value|crate::value::Dict), crate::value::Dict\) \{\n[\s\S]*?)return Value::from\(vec!\[(\w+)(?:\.clone\(\))?, (self\.omit\(&params, &\["until", "till"\], &\[\]\))\]\);/g,
-        (_m, head, t, req, omit) => `${head}return (${t === 'Value' ? req : rustDictPairSlot0(req)}, ${omit}.into_dict());`);
+        (_m, head, t, req, omit) => `${head}return (${t === 'Value' ? req : rustDictPairSlot0(req)}, ${omit.replace(/^self\.omit\(/, 'self.omit_t(')});`);
 }
-// slot 0 of a `dict_` pair return: a boxed map literal or Dict moves out unboxed, any other value unboxes once
-function rustDictPairSlot0(v: string): string { const m = /^Value::(?:Map\((\w+)\)|Dict\((\w+)\))$/.exec(v); return m === null ? `${v}.into_dict()` : m[1] !== undefined ? `std::sync::Arc::new(${m[1]})` : m[2]; }
+// slot 0 of a `dict_` pair return: a boxed map literal or Dict moves out unboxed, any other value unboxes natively
+function rustDictPairSlot0(v: string): string { const m = /^Value::(?:Map\((\w+)\)|Dict\((\w+)\))$/.exec(v); return m === null ? rustH105R04UnboxDict(v) : m[1] !== undefined ? `std::sync::Arc::new(${m[1]})` : m[2]; }
 // a venue `[x, Dict]` tuple re-boxed only to read slot 1 through safe_dict*: slot 1 is always a Dict, so read `.1`
 function readVenueTupleDictSlot(content: string): string {
     if (!RUST_TUPLE_VENUE_FNS.some(r => content.includes(r[0] + '('))) return content;
@@ -13638,7 +13645,7 @@ function h30r03DictSlot0Bodies(input: string): string {
             const om = /^self\.omit\(&(\w+), Value::Str\("(\w+)"\.into\(\)\), &\[\]\)$/.exec(y);
             const ym = /^(?:Value::(?:Dict|from)\(&?(\w+)\)|Value::Map\((\w+)\)|(\w+(?:\.clone\(\))?))$/.exec(y);
             if (om === null && ym === null) { ok = false; return r; }
-            const slot1 = om !== null ? `self.omit_t(&${om[1]}, &["${om[2]}"], &[])` : ym![1] ?? (ym![2] ? `std::sync::Arc::new(${ym![2]})` : `${ym![3]}.into_dict()`);
+            const slot1 = om !== null ? `self.omit_t(&${om[1]}, &["${om[2]}"], &[])` : ym![1] ?? (ym![2] ? `std::sync::Arc::new(${ym![2]})` : rustH105R04UnboxDict(ym![3]));
             return `return (${slot0}, ${slot1});`;
         });
         return ok ? `${sig}(crate::value::Dict, crate::value::Dict)${open}${typed}\n}` : whole;
@@ -13812,4 +13819,12 @@ function rustH105TypedDictReturns(content: string): string {
             .replace(/(self\.wallet_event_outcome\([^;\n]*\))\.into_dict\(\)/g, '$1');
     }
     return content;
+}
+// ---- H105-R04: native dict unboxing for tuple returns
+function rustH105R04UnboxDict(v: string): string {
+    if (v.endsWith('.clone()')) {
+        const base = v.slice(0, -'.clone()'.length);
+        return `if let Value::Dict(__d) = &${base} { std::sync::Arc::clone(__d) } else { Default::default() }`;
+    }
+    return `if let Value::Dict(__d) = ${v} { __d } else { Default::default() }`;
 }
