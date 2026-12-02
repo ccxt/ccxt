@@ -2812,7 +2812,8 @@ class bitfinex extends bitfinex$1["default"] {
         //
         const result = [];
         for (let i = 0; i < response.length; i++) {
-            result.push(this.parseTransactionRow(this.safeList(response, i, []), currency));
+            const row = this.safeList(response, i, []);
+            result.push(this.parseTransactionRow(row, currency));
         }
         const sorted = this.sortBy(result, 'timestamp');
         return this.filterByCurrencySinceLimit(sorted, this.safeString(currency, 'code'), since, limit);

@@ -7428,7 +7428,7 @@ export default class okx extends Exchange {
     async fetchPositionMode(symbol = undefined, params = {}) {
         const accounts = await this.fetchAccounts();
         const length = accounts.length;
-        let selectedAccount;
+        let selectedAccount = undefined;
         if (length > 1) {
             const accountId = this.safeString(params, 'accountId');
             if (accountId === undefined) {
@@ -7443,7 +7443,7 @@ export default class okx extends Exchange {
                 selectedAccount = this.safeDict(accountsById, accountId);
             }
         }
-        else {
+        else if (length > 0) {
             selectedAccount = accounts[0];
         }
         const mainAccount = this.extend({}, this.safeDict(selectedAccount, 'info'));
@@ -8632,46 +8632,48 @@ export default class okx extends Exchange {
         //
         const depositWithdrawFees = {};
         const codesValue = this.marketCodes(codes);
-        for (let i = 0; i < response.length; i++) {
-            const feeInfo = this.extend({}, this.safeDict(response, i));
-            const currencyId = this.safeString(feeInfo, 'ccy');
-            const code = this.safeCurrencyCode(currencyId);
-            if ((code !== undefined) && ((codesValue === undefined) || (this.inArray(code, codesValue)))) {
-                const depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
-                if (depositWithdrawFee === undefined) {
-                    depositWithdrawFees[code] = this.depositWithdrawFee({});
-                }
-                const feeEntry = this.safeDict(depositWithdrawFees, code, {});
-                if (currencyId !== undefined) {
-                    const feeEntryInfo = this.safeDict(feeEntry, 'info', {});
-                    feeEntryInfo[currencyId] = feeInfo;
-                    feeEntry['info'] = feeEntryInfo;
-                }
-                depositWithdrawFees[code] = feeEntry;
-                const chain = this.safeString(feeInfo, 'chain');
-                if (chain === undefined) {
-                    continue;
-                }
-                const chainSplit = chain.split('-');
-                const networkId = this.safeString(chainSplit, 1);
-                const withdrawFee = this.safeNumber(feeInfo, 'fee');
-                const withdrawResult = {
-                    'fee': withdrawFee,
-                    'percentage': (withdrawFee !== undefined) ? false : undefined,
-                };
-                const depositResult = {
-                    'fee': undefined,
-                    'percentage': undefined,
-                };
-                const networkCode = this.networkIdToCode(networkId, code);
-                if (networkCode !== undefined) {
-                    const feeEntryNetworks = this.safeDict(feeEntry, 'networks', {});
-                    feeEntryNetworks[networkCode] = {
-                        'withdraw': withdrawResult,
-                        'deposit': depositResult,
-                    };
-                    feeEntry['networks'] = feeEntryNetworks;
+        if (Array.isArray(response)) {
+            for (let i = 0; i < response.length; i++) {
+                const feeInfo = this.extend({}, this.safeDict(response, i));
+                const currencyId = this.safeString(feeInfo, 'ccy');
+                const code = this.safeCurrencyCode(currencyId);
+                if ((code !== undefined) && ((codesValue === undefined) || (this.inArray(code, codesValue)))) {
+                    const depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
+                    if (depositWithdrawFee === undefined) {
+                        depositWithdrawFees[code] = this.depositWithdrawFee({});
+                    }
+                    const feeEntry = this.safeDict(depositWithdrawFees, code, {});
+                    if (currencyId !== undefined) {
+                        const feeEntryInfo = this.safeDict(feeEntry, 'info', {});
+                        feeEntryInfo[currencyId] = feeInfo;
+                        feeEntry['info'] = feeEntryInfo;
+                    }
                     depositWithdrawFees[code] = feeEntry;
+                    const chain = this.safeString(feeInfo, 'chain');
+                    if (chain === undefined) {
+                        continue;
+                    }
+                    const chainSplit = chain.split('-');
+                    const networkId = this.safeString(chainSplit, 1);
+                    const withdrawFee = this.safeNumber(feeInfo, 'fee');
+                    const withdrawResult = {
+                        'fee': withdrawFee,
+                        'percentage': (withdrawFee !== undefined) ? false : undefined,
+                    };
+                    const depositResult = {
+                        'fee': undefined,
+                        'percentage': undefined,
+                    };
+                    const networkCode = this.networkIdToCode(networkId, code);
+                    if (networkCode !== undefined) {
+                        const feeEntryNetworks = this.safeDict(feeEntry, 'networks', {});
+                        feeEntryNetworks[networkCode] = {
+                            'withdraw': withdrawResult,
+                            'deposit': depositResult,
+                        };
+                        feeEntry['networks'] = feeEntryNetworks;
+                        depositWithdrawFees[code] = feeEntry;
+                    }
                 }
             }
         }
