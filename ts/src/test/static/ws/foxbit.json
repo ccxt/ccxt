@@ -102,6 +102,105 @@
                     "indexPrice": null,
                     "markPrice": null
                 }
+            },
+            {
+                "description": "a market that never traded sends zero placeholders for the last price and the change, which are reported as undefined, as in the REST ticker",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "url": "wss://api.foxbit.com.br/ws/v3/public",
+                "messages": [
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "ticker",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "ticker",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "best": {
+                                "ask": "327667.0",
+                                "bid": "327619.0"
+                            },
+                            "last_traded": {
+                                "price": "0",
+                                "quantity": "0.00232269"
+                            },
+                            "rolling_24h": {
+                                "high": "343662.0",
+                                "low": "326802.0",
+                                "open": "337438.0",
+                                "price_change": "0",
+                                "price_change_percent": "0",
+                                "trades_count": 8406,
+                                "volume": "24.53129065"
+                            },
+                            "ts": 1796048430755
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "ticker",
+                                "market_symbol": "btcbrl"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/BRL",
+                    "timestamp": 1796048430755,
+                    "datetime": "2026-11-30T14:20:30.755Z",
+                    "high": 343662,
+                    "low": 326802,
+                    "bid": 327619,
+                    "bidVolume": null,
+                    "ask": 327667,
+                    "askVolume": null,
+                    "vwap": null,
+                    "open": 337438,
+                    "close": null,
+                    "last": null,
+                    "previousClose": null,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "baseVolume": 24.53129065,
+                    "quoteVolume": null,
+                    "info": {
+                        "best": {
+                            "ask": "327667.0",
+                            "bid": "327619.0"
+                        },
+                        "last_traded": {
+                            "price": "0",
+                            "quantity": "0.00232269"
+                        },
+                        "rolling_24h": {
+                            "high": "343662.0",
+                            "low": "326802.0",
+                            "open": "337438.0",
+                            "price_change": "0",
+                            "price_change_percent": "0",
+                            "trades_count": 8406,
+                            "volume": "24.53129065"
+                        },
+                        "ts": 1796048430755
+                    },
+                    "indexPrice": null,
+                    "markPrice": null
+                }
             }
         ],
         "watchTrades": [

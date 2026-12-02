@@ -157,7 +157,14 @@ export default class foxbit extends foxbitRest {
         const lastTraded = this.safeDict (ticker, 'last_traded', {});
         const rolling = this.safeDict (ticker, 'rolling_24h', {});
         const timestamp = this.safeInteger (ticker, 'ts');
-        const last = this.safeString (lastTraded, 'price');
+        let last = this.safeString (lastTraded, 'price');
+        let change = this.safeString (rolling, 'price_change');
+        let percentage = this.safeString (rolling, 'price_change_percent');
+        if ((last !== undefined) && Precise.stringEq (last, '0')) {
+            last = undefined;
+            change = undefined;
+            percentage = undefined;
+        }
         return this.safeTicker ({
             'symbol': this.safeString (market, 'symbol'),
             'timestamp': timestamp,
@@ -173,8 +180,8 @@ export default class foxbit extends foxbitRest {
             'close': last,
             'last': last,
             'previousClose': undefined,
-            'change': this.safeString (rolling, 'price_change'),
-            'percentage': this.safeString (rolling, 'price_change_percent'),
+            'change': change,
+            'percentage': percentage,
             'average': undefined,
             'baseVolume': this.safeString (rolling, 'volume'),
             'quoteVolume': undefined,
