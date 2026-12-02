@@ -358,9 +358,10 @@ export default class foxbit extends foxbitRest {
         const cache = orderbook.cache;
         const cacheLength = cache.length;
         if (cacheLength > maxBufferedUpdates) {
+            const dropped = cacheLength - maxBufferedUpdates;
             orderbook.cache = [];
-            for (let i = cacheLength - maxBufferedUpdates; i < cacheLength; i++) {
-                orderbook.cache.push (cache[i]);
+            for (let i = 0; i < maxBufferedUpdates; i++) {
+                orderbook.cache.push (cache[dropped + i]);
             }
         }
     }
