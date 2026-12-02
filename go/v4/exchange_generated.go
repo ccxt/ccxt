@@ -2685,14 +2685,17 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 		if !tradesAreParsed {
 			trades = this.ParseTrades(this.SafeValue(orderDict, "trades", []any{}), market)
 		} else {
-			trades = ArrayTyped(this.SafeList(orderDict, "trades", []any{}))
+			trades, _ = orderDict["trades"].([]any)
+			if trades == nil {
+				trades = []any{}
+			}
 		}
 		// this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
 		var tradesLength int = len(trades)
 		if tradesLength > 0 {
 			if parseFilled {
-				filledLit51 := "0"
-				filled = &filledLit51
+				filledLit54 := "0"
+				filled = &filledLit54
 			}
 			if parseCost {
 				costStr := "0"
