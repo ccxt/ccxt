@@ -3044,6 +3044,71 @@
                     "comment": null,
                     "internal": null
                 }
+            },
+            {
+                "description": "Created withdrawal whose sn starts with D keeps the withdrawal type",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "sn": "DX12345ABCDEFG",
+                    "state": "SUBMITTED",
+                    "currency_symbol": "xrp",
+                    "amount": "2",
+                    "fee": "0.25",
+                    "created_at": "2026-10-07T16:45:00.000Z",
+                    "details_crypto": {
+                        "transaction_id": null,
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456",
+                        "network_code": "ripple"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "sn": "DX12345ABCDEFG",
+                        "state": "SUBMITTED",
+                        "currency_symbol": "xrp",
+                        "amount": "2",
+                        "fee": "0.25",
+                        "created_at": "2026-10-07T16:45:00.000Z",
+                        "details_crypto": {
+                            "transaction_id": null,
+                            "destination_address": "r00000000000000000000000000000000",
+                            "destination_tag": "123456",
+                            "network_code": "ripple"
+                        }
+                    },
+                    "id": "DX12345ABCDEFG",
+                    "txid": null,
+                    "timestamp": 1791391500000,
+                    "datetime": "2026-10-07T16:45:00.000Z",
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": "pending",
+                    "updated": null,
+                    "fee": {
+                        "cost": 0.25,
+                        "currency": "XRP",
+                        "rate": 0.14285714285714285
+                    },
+                    "comment": null,
+                    "internal": null
+                }
             }
         ]
     }

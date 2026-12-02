@@ -1652,7 +1652,7 @@ export default class foxbit extends Exchange {
         //         "network_code": "ripple"
         //     }
         // }
-        return this.parseTransaction (response);
+        return this.extend (this.parseTransaction (response, currency), { 'type': 'withdrawal' });
     }
 
     /**
@@ -1962,11 +1962,6 @@ export default class foxbit extends Exchange {
         const cryptoDetails = this.safeDict (transaction, 'details_crypto', transaction);
         const address = this.safeString2 (cryptoDetails, 'receiving_address', 'destination_address');
         const tag = this.safeString (cryptoDetails, 'destination_tag');
-        const sn = this.safeString (transaction, 'sn');
-        let type = 'withdrawal';
-        if (sn !== undefined && sn.startsWith ('D')) {
-            type = 'deposit';
-        }
         const fee = this.safeString (transaction, 'fee', '0');
         const amount = this.safeString (transaction, 'amount');
         const currencySymbol = this.safeString (transaction, 'currency_symbol');
@@ -1999,7 +1994,7 @@ export default class foxbit extends Exchange {
             'tag': tag,
             'tagTo': tag,
             'tagFrom': undefined,
-            'type': type,
+            'type': undefined,
             'amount': this.parseNumber (amount),
             'currency': currencyCode,
             'status': status,
