@@ -35,6 +35,12 @@ export default class foxbit extends foxbitRest {
             'options': {
                 'ws': {
                     'cost': 6,
+                    'options': {
+                        'headers': {
+                            'X-FB-CLIENT': 'ccxt',
+                            'X-FB-CLIENT-VERSION': this.getCcxtVersion (),
+                        },
+                    },
                 },
                 'tradesLimit': 1000,
                 'ordersLimit': 1000,
