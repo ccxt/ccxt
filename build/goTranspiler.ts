@@ -9868,7 +9868,8 @@ function goTypedNilFoldLocals (content: string): string {
             const reader = /((?:this\.|ccxt\.)?\w+\()$/.exec (before);
             const nilTest = /^ [!=]= nil\b/.test (after) && !/IsEqual\($/.test (before);
             const listReader = (reader !== null) && (type === '[]any') && (GO_NIL_FOLD_LIST_READERS.test (reader[1]) || GO_NIL_FOLD_LENGTH_READERS.test (reader[1]) || GO_NIL_FOLD_TOARRAY_READERS.test (reader[1]));
-            safe = nilTest || ((reader !== null) && (GO_NIL_FOLD_READERS.test (reader[1]) || listReader) && /^[,)]/.test (after));
+            const indexRead = (type === '[]any') && /^\[\d+\](?!\s*(?:[-+*/]?=|\+\+|--))/.test (rest.substring (u.index + name.length, u.index + name.length + 20));
+            safe = nilTest || indexRead || ((reader !== null) && (GO_NIL_FOLD_READERS.test (reader[1]) || listReader) && /^[,)]/.test (after));
         }
         if (!safe || new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
         const start = m.index + 1;
@@ -10011,6 +10012,8 @@ function goTypedNilFoldLocalsCheck (ok: SelfTestOk): void {
     ok (len.includes ('\tvar q []any = OrdersToList(r.Value)\n'), 'length-only reader fold typed: ' + len);
     const gl = goTypedNilFoldLocals ('package ccxt\n\nfunc (this *Zz) m() any {\n' + fold ('r', 'FetchAccountsAsync()', 'w', 'AccountsToList(r.Value)') + '\treturn this.GetListFromObjectValues(w, "id")\n}\n');
     ok (gl.includes ('\tvar w []any = AccountsToList(r.Value)\n'), 'ToArray-reading list reader fold typed: ' + gl);
+    const idx = goTypedNilFoldLocals ('package ccxt\n\nfunc (this *Zz) n() any {\n' + fold ('r', 'FetchAccountsAsync()', 'accounts', 'AccountsToList(r.Value)') + '\tvar length int = GetArrayLength(accounts)\n\tvar sel any = nil\n\tif length > 0 {\n\t\tsel = accounts[0]\n\t}\n\treturn sel\n}\n');
+    ok (idx.includes ('\tvar accounts []any = AccountsToList(r.Value)\n'), 'literal-indexed list fold typed: ' + idx);
 }
 
 // `var x map[string]any = SafeMapTyped(m, k)` with `m` one map[string]any declaration and a literal or string key: the
@@ -10436,6 +10439,7 @@ class NewTranspiler {
                 "asyncStringCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === 'string').map (([ name ]) => name),
                 "asyncStringPtrCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '*string').map (([ name ]) => name),
                 "asyncStringListCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '[]string').map (([ name ]) => name),
+                "asyncListCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '[]any').map (([ name ]) => name),
                 "asyncMarketListCallees": [ ...goChan3Table () ].filter (([ name, type ]) => (type === '[]MarketInterface') && !name.includes ('.')).map (([ name ]) => name),
                 // struct-list channels (receive is the `*ToList` carrier of maps): names only, read by the h27g08 rule
                 "asyncStructRowListCallees": Object.fromEntries ([ ...goChan3Table () ].filter (([ name, type ]) => /^\[\][A-Z]\w*$/.test (type) && !name.includes ('.')).map (([ name, type ]) => [ name, type ])),
