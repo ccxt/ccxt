@@ -7358,6 +7358,7 @@ impl Bitget {
         m.insert("invalid start time".to_string(), Value::Str("BadRequest".into()));
         m.insert("invalid end time".to_string(), Value::Str("BadRequest".into()));
         m.insert("20003".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("25102".to_string(), Value::Str("MarketClosed".into()));
         m.insert("01001".to_string(), Value::Str("ExchangeError".into()));
         m.insert("40085".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("40024".to_string(), Value::Str("RestrictedLocation".into()));
