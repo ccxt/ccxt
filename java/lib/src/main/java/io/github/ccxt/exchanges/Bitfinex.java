@@ -3503,7 +3503,8 @@ public class Bitfinex extends BitfinexApi
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < ((List<?>)response).size(); i++)
         {
-            result.add(this.parseTransactionRow(this.safeList(response, i, new ArrayList<Object>(Arrays.asList())), currency));
+            List<Object> row = this.safeList(response, i, new ArrayList<Object>(Arrays.asList()));
+            result.add(this.parseTransactionRow(row, currency));
         }
         List<Object> sorted = this.sortBy(result, "timestamp");
         return this.filterByCurrencySinceLimit(sorted, this.safeString(currency, "code"), since, limit, false);

@@ -9180,7 +9180,7 @@ public class Okx extends OkxApi
                 Map<String,Object> accountsById = this.indexBy(accounts, "id");
                 selectedAccount = this.safeDict(accountsById, accountId, null);
             }
-        } else
+        } else if ((length != null && length > 0))
         {
             selectedAccount = (accounts == null || 0 >= ((List<?>)accounts).size() ? null : ((List<?>)accounts).get(0));
         }
@@ -10607,51 +10607,54 @@ public class Okx extends OkxApi
         //
         Map<String, Object> depositWithdrawFees = new HashMap<String, Object>() {{}};
         List<Object> codesValue = this.marketCodes(codes);
-        for (var i = 0; i < (switch ((Object)(response)) { case null -> 0; case List<?> j39v9 -> j39v9.size(); case String j39v10 -> j39v10.length(); case Object j39v11 -> j39v11.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v11) : 0; }); i++)
+        if ((response instanceof List))
         {
-            Map<String, Object> feeInfo = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(response, i, null));
-            String currencyId = this.safeString(feeInfo, "ccy");
-            String code = this.safeCurrencyCode(currencyId, null);
-            if ((!java.util.Objects.equals(code, null)) && ((java.util.Objects.equals(codesValue, null)) || (this.inArray(code, codesValue))))
+            for (var i = 0; i < ((List<?>)response).size(); i++)
             {
-                Map<String, Object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code, null);
-                if (java.util.Objects.equals(depositWithdrawFee, null))
+                Map<String, Object> feeInfo = this.extend(new HashMap<String, Object>() {{}}, this.safeDict(response, i, null));
+                String currencyId = this.safeString(feeInfo, "ccy");
+                String code = this.safeCurrencyCode(currencyId, null);
+                if ((!java.util.Objects.equals(code, null)) && ((java.util.Objects.equals(codesValue, null)) || (this.inArray(code, codesValue))))
                 {
-                    depositWithdrawFees.put(code, this.depositWithdrawFee(new HashMap<String, Object>() {{}}));
-                }
-                Map<String, Object> feeEntry = this.safeDict(depositWithdrawFees, code, new HashMap<String, Object>() {{}});
-                if (!java.util.Objects.equals(currencyId, null))
-                {
-                    Map<String, Object> feeEntryInfo = this.safeDict(feeEntry, "info", new HashMap<String, Object>() {{}});
-                    feeEntryInfo.put(currencyId, feeInfo);
-                    feeEntry.put("info", feeEntryInfo);
-                }
-                depositWithdrawFees.put(code, feeEntry);
-                String chain = this.safeString(feeInfo, "chain");
-                if (java.util.Objects.equals(chain, null))
-                {
-                    continue;
-                }
-                List<Object> chainSplit = new ArrayList<Object>(Arrays.asList(((String)chain).split(java.util.regex.Pattern.quote("-"))));
-                String networkId = this.safeString(chainSplit, 1);
-                Double withdrawFee = this.safeNumber(feeInfo, "fee", null);
-                Map<String, Object> withdrawResult = new HashMap<String, Object>();
-                withdrawResult.put("fee", withdrawFee);
-                withdrawResult.put("percentage", (((!java.util.Objects.equals(withdrawFee, null)))) ? false : null);
-                Map<String, Object> depositResult = new HashMap<String, Object>() {{
-                    put( "fee", null );
-                    put( "percentage", null );
-                }};
-                String networkCode = this.networkIdToCode(networkId, code);
-                if (!java.util.Objects.equals(networkCode, null))
-                {
-                    Map<String, Object> feeEntryNetworks = this.safeDict(feeEntry, "networks", new HashMap<String, Object>() {{}});
-                    feeEntryNetworks.put(networkCode, new HashMap<String, Object>() {{
+                    Map<String, Object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code, null);
+                    if (java.util.Objects.equals(depositWithdrawFee, null))
+                    {
+                        depositWithdrawFees.put(code, this.depositWithdrawFee(new HashMap<String, Object>() {{}}));
+                    }
+                    Map<String, Object> feeEntry = this.safeDict(depositWithdrawFees, code, new HashMap<String, Object>() {{}});
+                    if (!java.util.Objects.equals(currencyId, null))
+                    {
+                        Map<String, Object> feeEntryInfo = this.safeDict(feeEntry, "info", new HashMap<String, Object>() {{}});
+                        feeEntryInfo.put(currencyId, feeInfo);
+                        feeEntry.put("info", feeEntryInfo);
+                    }
+                    depositWithdrawFees.put(code, feeEntry);
+                    String chain = this.safeString(feeInfo, "chain");
+                    if (java.util.Objects.equals(chain, null))
+                    {
+                        continue;
+                    }
+                    List<Object> chainSplit = new ArrayList<Object>(Arrays.asList(((String)chain).split(java.util.regex.Pattern.quote("-"))));
+                    String networkId = this.safeString(chainSplit, 1);
+                    Double withdrawFee = this.safeNumber(feeInfo, "fee", null);
+                    Map<String, Object> withdrawResult = new HashMap<String, Object>();
+                    withdrawResult.put("fee", withdrawFee);
+                    withdrawResult.put("percentage", (((!java.util.Objects.equals(withdrawFee, null)))) ? false : null);
+                    Map<String, Object> depositResult = new HashMap<String, Object>() {{
+                        put( "fee", null );
+                        put( "percentage", null );
+                    }};
+                    String networkCode = this.networkIdToCode(networkId, code);
+                    if (!java.util.Objects.equals(networkCode, null))
+                    {
+                        Map<String, Object> feeEntryNetworks = this.safeDict(feeEntry, "networks", new HashMap<String, Object>() {{}});
+                        feeEntryNetworks.put(networkCode, new HashMap<String, Object>() {{
     put( "withdraw", withdrawResult );
     put( "deposit", depositResult );
 }});
-                    feeEntry.put("networks", feeEntryNetworks);
-                    depositWithdrawFees.put(code, feeEntry);
+                        feeEntry.put("networks", feeEntryNetworks);
+                        depositWithdrawFees.put(code, feeEntry);
+                    }
                 }
             }
         }
