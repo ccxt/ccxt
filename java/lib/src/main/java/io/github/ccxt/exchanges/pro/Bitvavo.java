@@ -2385,17 +2385,50 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
         {
             this.handleErrorMessage(client, message);
         }
-        Map<String, String> methods = new HashMap<String, String>() {{
-            put("subscribed", "handleSubscriptionStatus");
-            put("unsubscribed", "handleUnsubscriptionStatus");
-            put("book", "handleOrderBook");
+        Map<String, String> eventMethods = new HashMap<String, String>() {{
+            put( "subscribed", "handleSubscriptionStatus");
+            put( "unsubscribed", "handleUnsubscriptionStatus");
+            put( "book", "handleOrderBook");
+            put( "trade", "handleTrade");
+            put( "candle", "handleOHLCV");
+            put( "ticker24h", "handleTicker");
+            put( "authenticate", "handleAuthenticationMessage");
+            put( "order", "handleOrder");
+            put( "fill", "handleMyTrade");
+        }};
+        String eventVar = this.safeString(message, "event");
+        String method = eventMethods.get(eventVar);
+        if (!java.util.Objects.equals(method, null))
+        {
+            switch (method)
+            {
+                case "handleAuthenticationMessage" -> this.handleAuthenticationMessage(client, message);
+                case "handleDeposits" -> this.handleDeposits(client, message);
+                case "handleFetchBalance" -> this.handleFetchBalance(client, message);
+                case "handleFetchCurrencies" -> this.handleFetchCurrencies(client, message);
+                case "handleFetchOHLCV" -> this.handleFetchOHLCV(client, message);
+                case "handleMarkets" -> this.handleMarkets(client, message);
+                case "handleMultipleOrders" -> this.handleMultipleOrders(client, message);
+                case "handleMyTrade" -> this.handleMyTrade(client, message);
+                case "handleMyTrades" -> this.handleMyTrades(client, message);
+                case "handleOHLCV" -> this.handleOHLCV(client, message);
+                case "handleOrder" -> this.handleOrder(client, message);
+                case "handleOrderBook" -> this.handleOrderBook(client, message);
+                case "handleOrderBookSnapshot" -> this.handleOrderBookSnapshot(client, message);
+                case "handleSingleOrder" -> this.handleSingleOrder(client, message);
+                case "handleSubscriptionStatus" -> this.handleSubscriptionStatus(client, message);
+                case "handleTicker" -> this.handleTicker(client, message);
+                case "handleTrade" -> this.handleTrade(client, message);
+                case "handleTradingFees" -> this.handleTradingFees(client, message);
+                case "handleUnsubscriptionStatus" -> this.handleUnsubscriptionStatus(client, message);
+                case "handleWithdraw" -> this.handleWithdraw(client, message);
+                case "handleWithdraws" -> this.handleWithdraws(client, message);
+                case null, default -> throw new RuntimeException("Method not found: " + method + " with 2 args on " + this.getClass().getName());
+            }
+            return;
+        }
+        Map<String, String> actionMethods = new HashMap<String, String>() {{
             put("getBook", "handleOrderBookSnapshot");
-            put("trade", "handleTrade");
-            put("candle", "handleOHLCV");
-            put("ticker24h", "handleTicker");
-            put("authenticate", "handleAuthenticationMessage");
-            put("order", "handleOrder");
-            put("fill", "handleMyTrade");
             put("privateCreateOrder", "handleSingleOrder");
             put("privateUpdateOrder", "handleSingleOrder");
             put("privateGetBalance", "handleFetchBalance");
@@ -2413,150 +2446,34 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo
             put("getCandles", "handleFetchOHLCV");
             put("getMarkets", "handleMarkets");
         }};
-        String eventVar = this.safeString(message, "event");
-        String method = methods.get(eventVar);
-        if (java.util.Objects.equals(method, null))
+        String action = this.safeString(message, "action");
+        method = actionMethods.get(action);
+        if (!java.util.Objects.equals(method, null))
         {
-            String action = this.safeString(message, "action");
-            method = methods.get(action);
-            if (!java.util.Objects.equals(method, null))
+            switch (method)
             {
-                switch (method) {
-                    case "handleSubscriptionStatus":
-                        this.handleSubscriptionStatus(client, message);
-                        break;
-                    case "handleUnsubscriptionStatus":
-                        this.handleUnsubscriptionStatus(client, message);
-                        break;
-                    case "handleOrderBook":
-                        this.handleOrderBook(client, message);
-                        break;
-                    case "handleOrderBookSnapshot":
-                        this.handleOrderBookSnapshot(client, message);
-                        break;
-                    case "handleTrade":
-                        this.handleTrade(client, message);
-                        break;
-                    case "handleOHLCV":
-                        this.handleOHLCV(client, message);
-                        break;
-                    case "handleTicker":
-                        this.handleTicker(client, message);
-                        break;
-                    case "handleAuthenticationMessage":
-                        this.handleAuthenticationMessage(client, message);
-                        break;
-                    case "handleOrder":
-                        this.handleOrder(client, message);
-                        break;
-                    case "handleMyTrade":
-                        this.handleMyTrade(client, message);
-                        break;
-                    case "handleSingleOrder":
-                        this.handleSingleOrder(client, message);
-                        break;
-                    case "handleFetchBalance":
-                        this.handleFetchBalance(client, message);
-                        break;
-                    case "handleMultipleOrders":
-                        this.handleMultipleOrders(client, message);
-                        break;
-                    case "handleTradingFees":
-                        this.handleTradingFees(client, message);
-                        break;
-                    case "handleDeposits":
-                        this.handleDeposits(client, message);
-                        break;
-                    case "handleWithdraws":
-                        this.handleWithdraws(client, message);
-                        break;
-                    case "handleWithdraw":
-                        this.handleWithdraw(client, message);
-                        break;
-                    case "handleMyTrades":
-                        this.handleMyTrades(client, message);
-                        break;
-                    case "handleFetchCurrencies":
-                        this.handleFetchCurrencies(client, message);
-                        break;
-                    case "handleFetchOHLCV":
-                        this.handleFetchOHLCV(client, message);
-                        break;
-                    case "handleMarkets":
-                        this.handleMarkets(client, message);
-                        break;
-                    default:
-                        throw new RuntimeException("Method not found: " + method);
-                }
-            }
-        } else
-        {
-            switch (method) {
-                case "handleSubscriptionStatus":
-                    this.handleSubscriptionStatus(client, message);
-                    break;
-                case "handleUnsubscriptionStatus":
-                    this.handleUnsubscriptionStatus(client, message);
-                    break;
-                case "handleOrderBook":
-                    this.handleOrderBook(client, message);
-                    break;
-                case "handleOrderBookSnapshot":
-                    this.handleOrderBookSnapshot(client, message);
-                    break;
-                case "handleTrade":
-                    this.handleTrade(client, message);
-                    break;
-                case "handleOHLCV":
-                    this.handleOHLCV(client, message);
-                    break;
-                case "handleTicker":
-                    this.handleTicker(client, message);
-                    break;
-                case "handleAuthenticationMessage":
-                    this.handleAuthenticationMessage(client, message);
-                    break;
-                case "handleOrder":
-                    this.handleOrder(client, message);
-                    break;
-                case "handleMyTrade":
-                    this.handleMyTrade(client, message);
-                    break;
-                case "handleSingleOrder":
-                    this.handleSingleOrder(client, message);
-                    break;
-                case "handleFetchBalance":
-                    this.handleFetchBalance(client, message);
-                    break;
-                case "handleMultipleOrders":
-                    this.handleMultipleOrders(client, message);
-                    break;
-                case "handleTradingFees":
-                    this.handleTradingFees(client, message);
-                    break;
-                case "handleDeposits":
-                    this.handleDeposits(client, message);
-                    break;
-                case "handleWithdraws":
-                    this.handleWithdraws(client, message);
-                    break;
-                case "handleWithdraw":
-                    this.handleWithdraw(client, message);
-                    break;
-                case "handleMyTrades":
-                    this.handleMyTrades(client, message);
-                    break;
-                case "handleFetchCurrencies":
-                    this.handleFetchCurrencies(client, message);
-                    break;
-                case "handleFetchOHLCV":
-                    this.handleFetchOHLCV(client, message);
-                    break;
-                case "handleMarkets":
-                    this.handleMarkets(client, message);
-                    break;
-                default:
-                    throw new RuntimeException("Method not found: " + method);
+                case "handleAuthenticationMessage" -> this.handleAuthenticationMessage(client, message);
+                case "handleDeposits" -> this.handleDeposits(client, message);
+                case "handleFetchBalance" -> this.handleFetchBalance(client, message);
+                case "handleFetchCurrencies" -> this.handleFetchCurrencies(client, message);
+                case "handleFetchOHLCV" -> this.handleFetchOHLCV(client, message);
+                case "handleMarkets" -> this.handleMarkets(client, message);
+                case "handleMultipleOrders" -> this.handleMultipleOrders(client, message);
+                case "handleMyTrade" -> this.handleMyTrade(client, message);
+                case "handleMyTrades" -> this.handleMyTrades(client, message);
+                case "handleOHLCV" -> this.handleOHLCV(client, message);
+                case "handleOrder" -> this.handleOrder(client, message);
+                case "handleOrderBook" -> this.handleOrderBook(client, message);
+                case "handleOrderBookSnapshot" -> this.handleOrderBookSnapshot(client, message);
+                case "handleSingleOrder" -> this.handleSingleOrder(client, message);
+                case "handleSubscriptionStatus" -> this.handleSubscriptionStatus(client, message);
+                case "handleTicker" -> this.handleTicker(client, message);
+                case "handleTrade" -> this.handleTrade(client, message);
+                case "handleTradingFees" -> this.handleTradingFees(client, message);
+                case "handleUnsubscriptionStatus" -> this.handleUnsubscriptionStatus(client, message);
+                case "handleWithdraw" -> this.handleWithdraw(client, message);
+                case "handleWithdraws" -> this.handleWithdraws(client, message);
+                case null, default -> throw new RuntimeException("Method not found: " + method + " with 2 args on " + this.getClass().getName());
             }
         }
     }
