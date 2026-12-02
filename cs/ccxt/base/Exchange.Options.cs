@@ -521,6 +521,14 @@ public partial class BaseExchange
         => this.parseLeverageTiers((object)response, symbols, marketIdKey);
     public virtual ccxt.OrderBook parseOrderBook(IList<object> orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
         => this.parseOrderBook((object)orderbook, symbol, timestamp, bidsKey, asksKey, priceKey, amountKey, countOrIdKey);
+    public virtual List<ccxt.Trade> parseTrades(IList<object> trades, IDictionary<string, object> market = null, object since = null, object limit = null, object parameters = null)
+        => this.parseTrades((object)trades, market, since, limit, parameters);
+    public IDictionary<string, object> setMarkets(IDictionary<string, object> markets, object currencies = null)
+        => this.setMarkets(markets == null ? null : new List<object>(markets.Values), currencies);
+    public IDictionary<string, object> setMarkets(List<MarketInterface> markets, object currencies = null)
+        => this.setMarkets(FromTyped(markets), currencies);
+    public virtual Dictionary<string, object> filterOutByArray(IList<object> objects, string key, object values)
+        => (Dictionary<string, object>)this.filterOutByArray(objects, key, values, true);
 
     public virtual Task<IList<object>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
         => this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, null, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);

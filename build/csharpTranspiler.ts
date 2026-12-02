@@ -796,7 +796,7 @@ const TYPED_CORES: Record<string, string> = {
     'fetchBalanceWs': 'Balances',
     'fetchBidsAsks': 'Tickers',
     'fetchBorrowRate': 'Dictionary<string, object>',
-    'fetchBorrowRateHistories': 'Dictionary<string, object>',
+    'fetchBorrowRateHistories': 'Dictionary<string, IList<object>>',
     'fetchBorrowRateHistory': 'List<Dictionary<string, object>>',
     'fetchBuilderApprovals': 'List<Dictionary<string, object>>',
     'fetchContractBalance': 'Balances',
@@ -2312,7 +2312,7 @@ class NewTranspiler {
             return csharpType; // SNAPSHOT_CORES already spell the fully qualified name
         }
         // raw / primitive core types are not ccxt. structs
-        if (csharpType === 'Int64' || csharpType === 'string' || csharpType === 'List<string>' || csharpType === 'Dictionary<string, object>' || csharpType === 'List<Dictionary<string, object>>') { return csharpType; }
+        if (csharpType === 'Int64' || csharpType === 'string' || csharpType === 'List<string>' || csharpType === 'Dictionary<string, object>' || csharpType === 'Dictionary<string, IList<object>>' || csharpType === 'List<Dictionary<string, object>>') { return csharpType; }
         if (csharpType === OHLCV_DICT_TYPE) { return 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>'; }
         if (csharpType.startsWith ('List<') && csharpType.endsWith ('>')) { return 'List<ccxt.' + csharpType.substring (5, csharpType.length - 1) + '>'; }
         return 'ccxt.' + csharpType;
@@ -2402,7 +2402,7 @@ class NewTranspiler {
             if (decl === null) { continue; }
             const name = decl[2];
             const nameRe = new RegExp ('\\b' + name + '\\b');
-            const allowed = new RegExp ('(?:getArrayLength|getValue|this\\.filterBy|this\\.parseLedger|this\\.parseCurrencies)\\(' + name + '(?=[,)])|\\b' + name + '\\?\\.Count|\\b' + name + '\\.Count|\\b' + name + ' (?:!=|==) null|\\b' + name + '\\[[^\\]=]*\\](?!\\s*=[^=])', 'g');
+            const allowed = new RegExp ('(?:getArrayLength|getValue|this\\.filterBy|this\\.parseLedger)\\(' + name + '(?=[,)])|\\b' + name + '\\?\\.Count|\\b' + name + '\\.Count|\\b' + name + ' (?:!=|==) null|\\b' + name + '\\[[^\\]=]*\\](?!\\s*=[^=])', 'g');
             let sound = true;
             for (let k = j + 1; k < bodyEnd && sound; k++) {
                 const text = lines[k];
@@ -2541,7 +2541,7 @@ class NewTranspiler {
     // a `this.`/`base.` call whose callee is declared with the target type in the closed tables (typed cores, collection returns): every override prints it, so ToDict is identity
     callReturnsDeclaredType (expr: string, targetType: string, predictionTier: boolean): boolean {
         const call = /^(await\s+)?(this|base)\.(\w+)\(/.exec (expr);
-        if (call === null || (targetType !== 'Dictionary<string, object>' && targetType !== 'List<Dictionary<string, object>>')) { return false; }
+        if (call === null || (targetType !== 'Dictionary<string, object>' && targetType !== 'Dictionary<string, IList<object>>' && targetType !== 'List<Dictionary<string, object>>')) { return false; }
         const venue = (call[2] === 'base') ? '' : this.currentVenue;
         const declared = (call[1] !== undefined) ? this.typedCoreType (this.pascalName (call[3], true), predictionTier, venue) : (CSHARP_COLLECTION_RETURN_METHODS as Record<string, string>)[call[3]];
         return declared === targetType;

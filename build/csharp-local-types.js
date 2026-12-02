@@ -621,7 +621,7 @@ export const CSHARP_COLLECTION_RETURN_METHODS = {
     'safeBalance': 'Dictionary<string, object>',
     // safeLiquidation: same proof as safeBalance; the body unboxes its Dict parameter before the return, so the added unbox cannot fail where the body would not already. All in-tree c...
     'safeLiquidation': 'Dictionary<string, object>',
-    'parseBorrowRateHistories': 'Dictionary<string, object>', 'parseBorrowRates': 'Dictionary<string, object>', 'parseContractMarket': 'Dictionary<string, object>', 'parseCurrenciesCustom': 'Dictionary<string, object>',
+    'parseBorrowRateHistories': 'Dictionary<string, IList<object>>', 'parseBorrowRates': 'Dictionary<string, object>', 'parseContractMarket': 'Dictionary<string, object>', 'parseCurrenciesCustom': 'Dictionary<string, object>',
     // parseBorrowRate: the BaseExchange `throw` stub plus 7 venue overrides whose only return is an object literal, so base virtual and every override print one type (the stub has no ...
     'parseBorrowRate': 'Dictionary<string, object>',
     // parseMarginMode: base `throw` stub plus venue overrides that each return one object literal
@@ -893,6 +893,7 @@ function collectionReturnExpressionProves (csharp, expression, mapped) {
     case ts.SyntaxKind.Identifier: {
         // a List<object> local is already an IList<object> (implicit reference conversion) as is an unwritten `x: T[]` parameter, which the printer declares IList<object>
         const type = identifierType (csharp, node);
+        if (mapped === 'Dictionary<string, IList<object>>' && h105c02IListBucketMapWriteReceiver (csharp, node)) { return true; }
         return type === mapped || (mapped === 'IList<object>' && (type === 'List<object>' || arrayParameterIsList (csharp, node) || listAliasParameterIsList (csharp, node)));
     }
     case ts.SyntaxKind.CallExpression: return callCollectionReturnType (csharp, node) === mapped || thisCallHandWrittenReturnIs (node, mapped);
@@ -933,7 +934,7 @@ function callCollectionReturnType (csharp, call) {
     return (typeof csharp.csharpTypeOfInitializer === 'function') ? csharp.csharpTypeOfInitializer (call) : undefined;
 }
 // boundary-cast targets this rule may drop; string and IList<object> wraps are handled elsewhere. IDictionary<string, object> is listed for a value that is exactly that box; a Dic...
-const IDENTITY_BOUNDARY_CAST_TYPES = new Set ([ 'Int64', 'Int64?', 'Dictionary<string, object>', 'List<object>', 'IDictionary<string, object>' ]);
+const IDENTITY_BOUNDARY_CAST_TYPES = new Set ([ 'Int64', 'Int64?', 'Dictionary<string, object>', 'Dictionary<string, IList<object>>', 'List<object>', 'IDictionary<string, object>' ]);
 // the callee's generated C# signature already names mapped, so the boundary cast is an identity box; proven from the tables that print the signature (collection/async-core tables,...
 function callReturnIsMapped (csharp, expression, mapped) {
     // only boundary wraps mapped to (Int64[?]) / (Dictionary<string, object>) / (List<object>) are dropped here; string? and IList<object> wraps keep their cast.
@@ -947,7 +948,7 @@ function callReturnIsMapped (csharp, expression, mapped) {
         break;
     }
     // a bare local read the local pass declares with exactly `mapped`: the printed declaration is `mapped x = …`, so `return x;` in a method declared `mapped` compiles
-    if (node?.kind === ts.SyntaxKind.Identifier) { return identifierType (csharp, node) === mapped; }
+    if (node?.kind === ts.SyntaxKind.Identifier) { return identifierType (csharp, node) === mapped || (mapped === 'Dictionary<string, IList<object>>' && h105c02IListBucketMapWriteReceiver (csharp, node)); }
     if (node?.kind !== ts.SyntaxKind.CallExpression) { return false; }
     const callee = node.expression;
     if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression) { return false; }
@@ -3830,6 +3831,7 @@ function callReturnType (csharp, initializer) {
         if (perDeclarationString !== undefined) { return boundCollectionReturnType (csharp, initializer, methodName, perDeclarationString); }
         // a per-definition numeric helper: same-file proof, no cast (the definition's own signature carries the type, see CSHARP_LOCAL_SAME_FILE_NUMERIC_RETURNS) `this.safeIntegerProduct2...
         if (methodName === 'safeIntegerProduct2') { return (initializer.arguments?.length === 4) ? 'Int64?' : undefined; }
+        if (methodName === 'filterOutByArray' && initializer.arguments?.length === 3) { return 'Dictionary<string, object>'; }
         const localType = CSHARP_LOCAL_THIS_RETURN_TYPES[methodName];
         if (localType !== undefined) { return localType; }
         const declaredInt = declaredIntCallType (csharp, initializer);
@@ -3997,6 +3999,10 @@ export function csharpTypeOfValue (csharp, node, context) {
         break;
     }
     case ts.SyntaxKind.ConditionalExpression: {
+        const guardedList = h105c02ArrayGuardTernaryType (csharp, node, context);
+        if (guardedList !== undefined) { return guardedList; }
+        const sortedList = h105c02SortListTernaryType (csharp, node, context);
+        if (sortedList !== undefined) { return sortedList; }
         // `c ? a : b` prints `((bool) isTrue(c)) ? A : B`; typeable when both arms agree 87c1: an arm reading a local already emitted as `object` has that static type
         if (armReadsPrintedObjectLocal (csharp, node.whenTrue) || armReadsPrintedObjectLocal (csharp, node.whenFalse)) { return undefined; }
         const whenTrue = conditionalArmType (csharp, node.whenTrue, context);
@@ -4462,6 +4468,7 @@ export function csharpLocalIsSafeToRetype (csharp, scope, declaration, varName, 
         if (n === declaration.name || isNotAUse (n)) { continue; }
         // a use that provably refers to another same-name binding (a sibling block, a lambda, an unrelated outer scope) is neither a read nor a write of this local
         if (useRefersToDeclaration (csharp, scope, declaration, n) === false) { continue; }
+        if (csharpType === 'List<object>' && h105c02InsideDeadListStringTypeOfGuard (n, varName)) { continue; }
         const parent = n.parent;
         if (!(parent.kind === ts.SyntaxKind.BinaryExpression && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken)) { reads++; }
         // `delete obj[x]` (also `delete obj[(x as number)]`) prints `.Remove((string)x)` — a hard cast that only compiles from `object` when x is not a string
@@ -7894,7 +7901,7 @@ function arrayGuardedListLocalHasNativeUse (csharp, declaration, argumentUse = f
                 && (parent.name?.text === 'length' || (parent.name?.text === 'push' && parent.parent?.kind === ts.SyntaxKind.CallExpression && parent.parent.expression === parent))) {
             return true;
         }
-        if (argumentUse && (declaration.type === undefined || declaration.type.getText?. () === 'List') && arrayGuardedListArgumentOfListParameter (csharp, n)) { return true; }
+        if (argumentUse && (declaration.type === undefined || declaration.type.getText?. () === 'List' || declaration.type.getText?. () === 'Dict[]') && arrayGuardedListArgumentOfListParameter (csharp, n)) { return true; }
     }
     return false;
 }
@@ -7907,9 +7914,11 @@ function arrayGuardedListArgumentOfListParameter (csharp, use) {
     try { declarations = (csharp.getChecker ().getSymbolAtLocation (call.expression.name)?.declarations ?? []).map ((handle) => handle.resolve ()); } catch (e) { return false; }
     return position >= 0 && declarations.length > 0 && declarations.every ((declaration) => declaration.kind === ts.SyntaxKind.MethodDeclaration
         && declaration.parameters[position] !== undefined && declaration.parameters[position].dotDotDotToken === undefined
-        && [ 'any[]', 'List', 'NullableList' ].includes (declaration.parameters[position].type?.getText?.()));
+        && [ 'any[]', 'List', 'NullableList', 'Dict[]' ].includes (declaration.parameters[position].type?.getText?.()));
 }
 function arrayGuardedListWriteType (csharp, declaration, node) {
+    const bound = h105c02ArrayGuardSingleAssignWriteType (csharp, declaration, node);
+    if (bound !== undefined) { return bound; }
     if (declaration.initializer?.kind !== ts.SyntaxKind.ArrayLiteralExpression || declaration.parent?.declarations?.length !== 1
             || !arrayIsArrayGuardedFirstWrite (node) || node.parent.left.text !== declaration.name?.text
             || !arrayGuardedListLocalHasNativeUse (csharp, declaration, true)) {
@@ -8275,6 +8284,7 @@ function typeFromValueOrWrites (csharp, scope, declaration, varName, initial, co
             }
             continue;
         }
+        if (type === 'List<object>' && h105c02InsideDeadListStringTypeOfGuard (n, varName)) { continue; }
         let written = typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context);
         if (written === undefined) {
             // a MARKET ROW read by a proven string key, or a `typeof x === 'string'` narrowed copy (see rowReadWriteType / narrowedCopyWriteType)
@@ -9246,7 +9256,7 @@ function csharpDictionaryIndexWriteNeedsNoCast (csharp, node) {
     if (receiver.text === 'request') {
         return false; // the `request` receiver family keeps its cast
     }
-    if (recordedDictType (declaredLocalOfUse (csharp, node, receiver.text)) !== undefined || listBucketMapWriteReceiver90c7 (csharp, receiver)) return true;
+    if (recordedDictType (declaredLocalOfUse (csharp, node, receiver.text)) !== undefined || listBucketMapWriteReceiver90c7 (csharp, receiver) || h105c02IListBucketMapWriteReceiver (csharp, receiver)) return true;
     return (typeof csharp.csharpPrintedParamType === 'function') && (csharp.csharpPrintedParamType (receiver) !== undefined);
 }
 // the key shapes the dictionary index write accepts: a string, a union holding one, or an unknown key (the same set the base C# branch and ccxt's own union override print)
@@ -9353,7 +9363,7 @@ export function installCsharpLocalTypes (transpiler) {
         const declarations = node?.declarations;
         if (!declarations || declarations.length !== 1) { return printed; }
         const declaration = declarations[0];
-        const bucketMap90c7 = listBucketMapDeclaration90c7 (csharp, declaration, printed, identation);
+        const bucketMap90c7 = listBucketMapDeclaration90c7 (csharp, declaration, printed, identation) ?? h105c02IListBucketMapDeclaration (csharp, declaration, printed, identation);
         if (bucketMap90c7 !== undefined) { return bucketMap90c7; }
         // `const [a, b] = this.handleM (...)` — the printer emits a `var abVariable = <call>;` holder and one casted read per element; type the holder per the proof above
         if (declaration.name?.kind === ts.SyntaxKind.ArrayBindingPattern) {
@@ -9489,6 +9499,7 @@ function receiverDeclaredType (csharp, node) {
     if (node.text === 'request') {
         return declared; // `request`: the printer's gate keeps the cast on every non-dictionary answer
     }
+    if (declared === 'Dictionary<string, IList<object>>' || h105c02IListBucketMapWriteReceiver (csharp, node)) { return 'Dictionary<string, IList<object>>'; }
     return CSHARP_DICT_WRITE_LOCAL_TYPES.includes (declared) ? 'IDictionary<string, object>' : undefined;
 }
 // the type the emitted declaration of this identifier carries (see the block comment above)
@@ -9710,7 +9721,7 @@ export function installCsharpDictInOp (csharp) {
     if (!csharp || csharp._dictInOpPatched || typeof csharp.printVariableDeclarationList !== 'function') { return; }
     // enclosing function -> Map (source name -> Set (printed declaration types))
     const declaredTypes = new WeakMap ();
-    const dictDeclaration = /^\s*(I?Dictionary<string, object>) ([A-Za-z_][A-Za-z0-9_]*) = /;
+    const dictDeclaration = /^\s*(I?Dictionary<string, (?:object|IList<object>)>) ([A-Za-z_][A-Za-z0-9_]*) = /;
     const upstreamDeclaration = csharp.printVariableDeclarationList.bind (csharp);
     csharp.printVariableDeclarationList = (node, identation) => {
         const printed = upstreamDeclaration (node, identation);
@@ -9737,7 +9748,7 @@ export function installCsharpDictInOp (csharp) {
         const types = declaredTypes.get (scope)?.get (node.text);
         if (types === undefined || types.size !== 1) { return undefined; }
         const type = types.values ().next ().value;
-        if ((type !== 'Dictionary<string, object>') && (type !== 'IDictionary<string, object>')) { return undefined; }
+        if ((type !== 'Dictionary<string, object>') && (type !== 'IDictionary<string, object>') && (type !== 'Dictionary<string, IList<object>>')) { return undefined; }
         // the isEqual twin's proof: one binding, one declarator, read after the declaration — a parameter, a multi-binding name or an earlier read stays `object` and keeps the helper
         return stringEqualityBindingIsProvable (scope, node) ? type : undefined;
     };
@@ -10273,6 +10284,9 @@ export function installCsharpNumericComparisons (transpiler) {
     const csharp = transpiler?.csharpTranspiler;
     if (!csharp || csharp._numericComparisonsPatched) { return; }
     csharp.csharpExpressionTypeResolver = (node) => {
+        if (node?.kind === ts.SyntaxKind.ElementAccessExpression && h105c02IListBucketMapStringKeyRead (csharp, node)) {
+            return 'IList<object>';
+        }
         if (node?.kind !== ts.SyntaxKind.Identifier) {
             return undefined; // calls / accesses / literals are the printer's own tables
         }
@@ -11294,6 +11308,9 @@ CORE_LIST_ARGS['getListFromArrayIndex'] = Object.assign ({}, CORE_LIST_ARGS['get
 CORE_LIST_ARGS['parseOHLCVs'] = Object.assign ({}, CORE_LIST_ARGS['parseOHLCVs'] ?? {}, { 0: 'IList<object>' });
 // base filterOutByArray: its only caller (kucoin fetchCurrencies) passes a safeList result; no override
 CORE_LIST_ARGS['filterOutByArray'] = Object.assign ({}, CORE_LIST_ARGS['filterOutByArray'] ?? {}, { 0: 'IList<object>' });
+// ---- H105-C02: typed list parameters for base/override collection helpers ----
+CORE_LIST_ARGS['parseCurrencies'] = Object.assign ({}, CORE_LIST_ARGS['parseCurrencies'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['setMarkets'] = Object.assign ({}, CORE_LIST_ARGS['setMarkets'] ?? {}, { 0: 'IList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }
@@ -12319,7 +12336,7 @@ function dictIdentKeyRead (csharp, node) {
         return undefined;
     }
     const dict = dictKeyLocal (csharp, receiver);
-    if (dict === undefined || TYPED_DICT_RECEIVER_TYPES.indexOf (dict.type) < 0 || !dictNeverNullInitializer (dict.declaration.initializer) || dictKeyNameIsRebound (dict.block, receiver.text)) return undefined;
+    if (dict === undefined || (TYPED_DICT_RECEIVER_TYPES.indexOf (dict.type) < 0 && dict.type !== 'Dictionary<string, IList<object>>') || !dictNeverNullInitializer (dict.declaration.initializer) || dictKeyNameIsRebound (dict.block, receiver.text)) return undefined;
     const k = dictKeyLocal (csharp, key);
     if (k === undefined || (k.type !== 'string' && k.type !== 'string?')) { return undefined; }
     const d = receiver.text;
@@ -13094,6 +13111,8 @@ export const VENUE_LIST_ARGS = {
     'okx': { 'parseMarketLeverageTiers': [ 0 ], 'parseDepositWithdrawFees': [ 0 ] },
     'xt': { 'parseLeverageTiers': [ 0 ] },
     'ndax': { 'parseOrderBook': [ 0 ] },
+    'digifinex': { 'parseDepositWithdrawFees': [ 0 ] },
+    'derive': { 'parseTrades': [ 0 ] },
 };
 // a venue parameter that typeVenueListArgs prints `IList<object>` after printing, read unwritten
 function venueListParameterArmType (csharp, arm) {
@@ -13723,7 +13742,20 @@ function listBucketMapReadLocal87c7 (csharp, declaration, context) {
     const index = indexScope (csharp, scope);
     const mapName = stripParens (read.expression).text;
     const maps = index.declarations.get (mapName) ?? [];
-    if (maps.length !== 1 || maps[0].getStart () >= read.getStart () || !listBucketMap87c7 (csharp, scope, maps[0], ctx)) { return undefined; }
+    if (maps.length !== 1 || maps[0].getStart () >= read.getStart ()) { return undefined; }
+    const isIListMap = h105c02IListBucketMapIsRetyped (csharp, scope, maps[0]);
+    if (isIListMap) {
+        const key = stripParens (read.argumentExpression);
+        const keyDecl = (key?.kind === ts.SyntaxKind.Identifier) ? resolveReference (csharp, key) : undefined;
+        const keyType = (key?.kind === ts.SyntaxKind.Identifier) ? (csharpTypeOfValue (csharp, key, ctx) ?? ((keyDecl?.kind === ts.SyntaxKind.VariableDeclaration) ? csharpLocalDeclaration (csharp, keyDecl)?.type : undefined)) : undefined;
+        if ((keyType === 'string' || keyType === 'string?') && csharpLocalIsSafeToRetype (csharp, scope, declaration, declaration.name.text, 'IList<object>', ctx)) {
+            const m = csharp.printNode (stripParens (read.expression), 0);
+            const k = csharp.printNode (key, 0);
+            return { type: 'IList<object>', nativeValue90c7: '(' + k + ' != null && ' + m + '.ContainsKey(' + k + ') ? ' + m + '[' + k + '] : null)' };
+        }
+        return undefined;
+    }
+    if (!listBucketMap87c7 (csharp, scope, maps[0], ctx)) { return undefined; }
     const type = 'List<object>';
     if (!csharpLocalIsSafeToRetype (csharp, scope, declaration, declaration.name.text, type, ctx)) { return undefined; }
     // 90c7: the map itself is declared `Dictionary<string, List<object>>` (listBucketMapDeclaration90c7): with a string-typed identifier key the read prints the indexer form itself (f...
@@ -17111,4 +17143,145 @@ export function installH105C01ProToArrayTyping (transpiler) {
         const companion = '\n\n' + lead + 'private async Task<T> ' + mname + 'Typed<T>(' + paramList + ')\n' + lead + '{\n' + lead + '    return (T)(await this.' + mname + '(' + argNames.join (', ') + '));\n' + lead + '}';
         return printed + companion;
     };
+}
+// ---- H105-C02: native C# toArray / collection-list lowering helpers ----
+// `Array.isArray (x) ? x : <list>`: the AST printer binds `x is IList<object> hxList<pos>`, so the ternary unifies to `IList<object>`
+function h105c02ArrayGuardTernaryType (csharp, node, context) {
+    const test = stripParens (node?.condition);
+    if (test?.kind !== ts.SyntaxKind.CallExpression || test.arguments?.length !== 1) { return undefined; }
+    const callee = test.expression;
+    if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.Identifier || callee.expression.text !== 'Array' || callee.name?.text !== 'isArray') { return undefined; }
+    const arg = stripParens (test.arguments[0]);
+    const whenTrue = stripParens (node.whenTrue);
+    if (arg?.kind !== ts.SyntaxKind.Identifier || whenTrue?.kind !== ts.SyntaxKind.Identifier || arg.text !== whenTrue.text) { return undefined; }
+    const argType = csharpTypeOfValue (csharp, arg, context);
+    if (argType !== undefined && argType !== 'Dictionary<string, object>' && argType !== 'IDictionary<string, object>') { return undefined; }
+    const falseType = conditionalArmType (csharp, node.whenFalse, context);
+    return (falseType === 'List<object>' || falseType === 'IList<object>') ? 'IList<object>' : undefined;
+}
+// `cond ? this.sort (xs) : <IList<object>>`: AST boxes the `List<string>` arm via `new List<object>(...)`, so both arms unify to `IList<object>`
+function h105c02SortListTernaryType (csharp, node, context) {
+    const isSort = (n) => {
+        const u = stripParens (n);
+        return u?.kind === ts.SyntaxKind.CallExpression && u.arguments?.length === 1 && u.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && u.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && u.expression.name?.text === 'sort';
+    };
+    const isListArm = (n) => {
+        const u = stripParens (n);
+        if (u?.kind !== ts.SyntaxKind.Identifier) { return false; }
+        const p = (typeof csharp.csharpPrintedParamType === 'function') ? csharp.csharpPrintedParamType (u) : undefined;
+        const t = p ?? printedUnwrittenParameterType (csharp, u) ?? conditionalArmType (csharp, u, context);
+        return t === 'IList<object>' || t === 'IList<object>?' || t === 'List<object>';
+    };
+    return ((isSort (node?.whenTrue) && isListArm (node?.whenFalse)) || (isSort (node?.whenFalse) && isListArm (node?.whenTrue))) ? 'IList<object>' : undefined;
+}
+// true when `node` lies inside the then-block of an else-free `if (typeof <varName> === 'string')` that AST omits on `List<object>` locals
+function h105c02InsideDeadListStringTypeOfGuard (node, varName) {
+    let walk = node;
+    while (walk !== undefined && walk.parent !== undefined) {
+        const parent = walk.parent;
+        if (ts.isFunctionLike (parent)) { return false; }
+        if (parent.kind === ts.SyntaxKind.IfStatement && parent.thenStatement === walk && parent.elseStatement === undefined && parent.parent?.kind !== ts.SyntaxKind.IfStatement) {
+            const test = stripParens (parent.expression);
+            if (test?.kind === ts.SyntaxKind.BinaryExpression && test.left?.kind === ts.SyntaxKind.TypeOfExpression
+                    && (test.operatorToken?.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || test.operatorToken?.kind === ts.SyntaxKind.EqualsEqualsToken)
+                    && ts.isStringLiteralLike (test.right) && test.right.text === 'string') {
+                const operand = stripParens (test.left.expression);
+                if (operand?.kind === ts.SyntaxKind.Identifier && operand.text === varName) { return true; }
+            }
+        }
+        walk = parent;
+    }
+    return false;
+}
+// single-statement `if (Array.isArray (y)) { x = y; }` on `let x = []`: AST binds `y is IList<object> hxList<pos>`, so `x` widens to `IList<object>` without a cast
+function h105c02ArrayGuardSingleAssignWriteType (csharp, declaration, node) {
+    if (declaration.initializer?.kind !== ts.SyntaxKind.ArrayLiteralExpression || declaration.initializer.elements.length !== 0
+            || declaration.parent?.declarations?.length !== 1 || !arrayIsArrayGuardedFirstWrite (node)
+            || node.parent.left.text !== declaration.name?.text || node.parent.parent?.parent?.statements?.length !== 1
+            || !arrayGuardedListLocalHasNativeUse (csharp, declaration, true)) {
+        return undefined;
+    }
+    const scope = enclosingFunction (declaration);
+    const argType = (scope !== undefined) ? csharpTypeOfValue (csharp, node, { scope, stack: new Set (), depth: 0 }) : undefined;
+    if (argType !== undefined && argType !== 'Dictionary<string, object>' && argType !== 'IDictionary<string, object>') { return undefined; }
+    return 'IList<object>';
+}
+// `const m: Dict = {}` whose values are only `[]` / `IList<object>` and which is returned from a `Dictionary<string, IList<object>>` method
+const h105c02IListBucketMaps = new WeakMap ();
+function h105c02IListBucketMapIsRetyped (csharp, scope, map) {
+    if (h105c02IListBucketMaps.has (map)) { return h105c02IListBucketMaps.get (map); }
+    h105c02IListBucketMaps.set (map, false);
+    const init = stripParens (map?.initializer);
+    if (map?.name?.kind !== ts.SyntaxKind.Identifier || map.parent?.declarations?.length !== 1 || init?.kind !== ts.SyntaxKind.ObjectLiteralExpression || init.properties.length !== 0) { return false; }
+    if (scope?.kind !== ts.SyntaxKind.MethodDeclaration || CSHARP_COLLECTION_RETURN_METHODS[scope.name?.text] !== 'Dictionary<string, IList<object>>') { return false; }
+    const index = indexScope (csharp, scope);
+    const mapName = map.name.text;
+    if ((index.declarations.get (mapName) ?? []).length !== 1 || index.parameterNames.has (mapName)) { return false; }
+    const ctx = { scope, stack: new Set (), depth: 0 };
+    let ok = true;
+    for (const use of index.identifiers.get (mapName) ?? []) {
+        if (use === map.name || isNotAUse (use)) { continue; }
+        if (useRefersToDeclaration (csharp, scope, map, use) !== true) { ok = false; break; }
+        let node = use;
+        while (node.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { node = node.parent; }
+        const parent = node.parent;
+        if (parent?.kind === ts.SyntaxKind.ReturnStatement && parent.expression === node) { continue; }
+        if (parent?.kind === ts.SyntaxKind.BinaryExpression && parent.right === node && parent.operatorToken.kind === ts.SyntaxKind.InKeyword) { continue; }
+        if (parent?.kind === ts.SyntaxKind.CallExpression && parent.arguments.length === 1 && parent.arguments[0] === node
+                && parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && parent.expression.expression?.kind === ts.SyntaxKind.Identifier
+                && parent.expression.expression.text === 'Object' && parent.expression.name?.text === 'keys') { continue; }
+        if (parent?.kind !== ts.SyntaxKind.ElementAccessExpression || parent.expression !== node) { ok = false; break; }
+        let holder = parent;
+        while (holder.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { holder = holder.parent; }
+        const isWrite = holder.parent?.kind === ts.SyntaxKind.BinaryExpression && holder.parent.left === holder;
+        if (isWrite) {
+            if (holder.parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { ok = false; break; }
+            const rhs = stripParens (holder.parent.right);
+            const rhsType = (rhs?.kind === ts.SyntaxKind.ArrayLiteralExpression && rhs.elements.length === 0) ? 'List<object>' : csharpTypeOfValue (csharp, rhs, ctx);
+            if (rhsType !== 'List<object>' && rhsType !== 'IList<object>') { ok = false; break; }
+            continue;
+        }
+        const isLocalInit = holder.parent?.kind === ts.SyntaxKind.VariableDeclaration && holder.parent.initializer === holder
+            && holder.parent.name?.kind === ts.SyntaxKind.Identifier && holder.parent.parent?.declarations?.length === 1 && holder.parent.type === undefined;
+        const isArgument = holder.parent?.kind === ts.SyntaxKind.CallExpression && holder.parent.arguments.indexOf (holder) >= 0;
+        const key = stripParens (parent.argumentExpression);
+        const keyDecl = (key?.kind === ts.SyntaxKind.Identifier) ? resolveReference (csharp, key) : undefined;
+        const keyType = (key?.kind === ts.SyntaxKind.Identifier) ? (csharpTypeOfValue (csharp, key, ctx) ?? ((keyDecl?.kind === ts.SyntaxKind.VariableDeclaration) ? csharpLocalDeclaration (csharp, keyDecl)?.type : undefined)) : undefined;
+        if ((!isLocalInit && !isArgument) || (keyType !== 'string' && keyType !== 'string?')) { ok = false; break; }
+    }
+    h105c02IListBucketMaps.set (map, ok);
+    return ok;
+}
+function h105c02IListBucketMapWriteReceiver (csharp, receiver) {
+    if (receiver?.kind !== ts.SyntaxKind.Identifier) { return false; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (receiver) : enclosingFunction (receiver);
+    if (scope === undefined) { return false; }
+    const maps = indexScope (csharp, scope).declarations.get (receiver.text) ?? [];
+    return maps.length === 1 && useRefersToDeclaration (csharp, scope, maps[0], receiver) === true && h105c02IListBucketMapIsRetyped (csharp, scope, maps[0]);
+}
+function h105c02IListBucketMapStringKeyRead (csharp, node) {
+    const receiver = stripParens (node?.expression);
+    const key = stripParens (node?.argumentExpression);
+    let holder = node;
+    while (holder?.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { holder = holder.parent; }
+    if (holder?.parent?.kind !== ts.SyntaxKind.CallExpression || holder.parent.arguments.indexOf (holder) < 0) { return false; }
+    if (receiver?.kind !== ts.SyntaxKind.Identifier || key?.kind !== ts.SyntaxKind.Identifier || !h105c02IListBucketMapWriteReceiver (csharp, receiver)) { return false; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (node) : enclosingFunction (node);
+    const keyDecl = resolveReference (csharp, key);
+    const keyType = csharpTypeOfValue (csharp, key, { scope, stack: new Set (), depth: 0 }) ?? ((keyDecl?.kind === ts.SyntaxKind.VariableDeclaration) ? csharpLocalDeclaration (csharp, keyDecl)?.type : undefined);
+    return keyType === 'string' || keyType === 'string?';
+}
+function h105c02IListBucketMapDeclaration (csharp, declaration, printed, identation) {
+    if (declaration?.name?.kind !== ts.SyntaxKind.Identifier || declaration.parent?.declarations?.length !== 1) { return undefined; }
+    const init = stripParens (declaration.initializer);
+    if (init?.kind !== ts.SyntaxKind.ObjectLiteralExpression || init.properties.length !== 0) { return undefined; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (declaration) : enclosingFunction (declaration);
+    if (scope === undefined) { return undefined; }
+    const iden = csharp.getIden (identation);
+    const name = csharp.printNode (declaration.name, 0);
+    const tail = ' ' + name + ' = new Dictionary<string, object>() {}';
+    if ((printed !== iden + csharp.VAR_TOKEN + tail && printed !== iden + 'Dictionary<string, object>' + tail) || !h105c02IListBucketMapIsRetyped (csharp, scope, declaration)) { return undefined; }
+    retypedDeclarationTypes.set (declaration, 'Dictionary<string, IList<object>>');
+    return iden + 'Dictionary<string, IList<object>> ' + name + ' = new Dictionary<string, IList<object>>() {}';
 }
