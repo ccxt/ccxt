@@ -5668,6 +5668,7 @@ const GO_UNIFIED_SLICE_PARAMS: { [method: string]: { [index: number]: string } }
     [ {"0":"[]any"}, 'filterByKey filterBySymbol' ],
     [ {"0":"[]any"}, 'parseLastPricesList' ],
     [ {"0":"[]any"}, 'parseTickerList parseOpenInterestRow' ],
+    [ {"0":"[]any"}, 'completeRawTopics buildOHLCVC' ],
 ]);
 const GO_WRAPPER_SLICE_CONVERSIONS: { [tsType: string]: string } = { 'OrderRequest[]': 'ConvertOrderRequestListToArray', 'CancellationRequest[]': 'ConvertCancellationRequestListToArray', 'string[][]': 'ConvertStringMatrixToArray', 'string[]': 'StringSliceToList' };
 const GO_UNCALLED_STRING_PARAMS: { [method: string]: number[] } = { 'bingx.getOrderBookLimitByMarketType': [ 0 ], 'hitbtc.convertCurrencyNetwork': [ 2, 3 ], 'hyperliquid.resolveOutcomeInput': [ 0 ],
@@ -9831,7 +9832,7 @@ const GO_NIL_FOLD_READERS = /^(?:this\.(?:Safe(?:String|Integer|Number|Bool|Floa
 // map would give []any{}), so they are admitted for a []any fold only.
 const GO_NIL_FOLD_LIST_READERS = /^this\.(?:ParseLedger|ParseTransactions|ParseCurrencies|FilterBySymbolSinceLimit|FilterByArray)\($/;
 // Readers that touch their first argument only through GetArrayLength and in-loop element reads (0 for both nils).
-const GO_NIL_FOLD_LENGTH_READERS = /^this\.(?:FilterTransactionsByKind|FilterTransfersByType|SetEvents)\($/;
+const GO_NIL_FOLD_LENGTH_READERS = /^this\.(?:FilterTransactionsByKind|FilterTransfersByType|SetEvents|CompleteRawTopicsAsync|BuildOHLCVC)\($/;
 // GetListFromObjectValues reads its first argument only through ToArray (nil for both nils).
 const GO_NIL_FOLD_TOARRAY_READERS = /^this\.GetListFromObjectValues\($/;
 function goTypedNilFoldLocals (content: string): string {
