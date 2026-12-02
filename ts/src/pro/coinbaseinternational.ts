@@ -233,7 +233,8 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         this.watchMultiple (url, unWatchMessageHashes, this.deepExtend (request, paramsResolved), unWatchMessageHashes);
         for (let i = 0; i < channelsLength; i++) {
             const channel = this.safeString (channels, i, '');
-            this.cleanUnsubscription (client, channel, this.safeString (unWatchMessageHashes, i, ''));
+            const unWatchHash = this.safeString (unWatchMessageHashes, i, '');
+            this.cleanUnsubscription (client, channel, unWatchHash);
         }
         return true;
     }

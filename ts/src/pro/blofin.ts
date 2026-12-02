@@ -948,14 +948,16 @@ export default class blofin extends blofinRest {
         const subMessageHash = channel + ':' + symbol;
         if (channel === 'trades') {
             this.cleanCache ({ 'topic': 'trades', 'symbols': [ symbol ] });
-            this.cleanUnsubscription (client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription (client, subMessageHash, unsubHash);
         } else if (channel.startsWith ('candle')) {
             const interval = channel.replace ('candle', '');
             const timeframe = this.findTimeframe (interval);
             if (timeframe !== undefined) {
                 this.cleanCache ({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [ [ symbol, timeframe ] ] });
             }
-            this.cleanUnsubscription (client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription (client, subMessageHash, unsubHash);
         }
     }
 

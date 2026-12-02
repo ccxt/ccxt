@@ -401,7 +401,8 @@ export default class derive extends deriveRest {
         if (symbol in this.orderbooks) {
             delete this.orderbooks[symbol];
         }
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash);
     }
 
     handleTradesUnSubscription (client: Client, topic: string) {
@@ -412,7 +413,8 @@ export default class derive extends deriveRest {
         if (symbol in this.trades) {
             delete this.trades[symbol];
         }
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash);
     }
 
     handleTickerUnSubscription (client: Client, topic: string) {
@@ -432,17 +434,20 @@ export default class derive extends deriveRest {
             const error = new UnsubscribeError (this.id + ' ' + bidAskHash);
             client.reject (error, bidAskHash);
         }
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash);
     }
 
     handleOrdersUnSubscription (client: Client, topic: string) {
         this.orders = undefined;
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic, true);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash, true);
     }
 
     handleMyTradesUnSubscription (client: Client, topic: string) {
         this.myTrades = undefined;
-        this.cleanUnsubscription (client, topic, 'unwatch' + topic, true);
+        const unwatchHash = 'unwatch' + topic;
+        this.cleanUnsubscription (client, topic, unwatchHash, true);
     }
 
     handleUnSubscribe (client: Client, message: Dict): Dict {

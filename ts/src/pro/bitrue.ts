@@ -512,7 +512,8 @@ export default class bitrue extends bitrueRest {
         // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache (subscription);
-        this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription (client, subHash, unsubHash);
         return true;
     }
 
