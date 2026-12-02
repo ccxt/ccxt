@@ -214,8 +214,9 @@ type BaseExchange struct {
 	Balance         map[string]any
 	Positions       WsArrayCache            // one cache object, nil until a handler creates it
 	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
-	// the ws client registry, a map keyed by url, guarded by clientsMu: watch* calls
-	// reach it from one goroutine per subscription, so every read and write locks
+	// the ws client registry, a map keyed by url. The wsClient* helpers take clientsMu,
+	// because concurrent watch* calls get-or-create clients from one goroutine per
+	// subscription; generated code still reaches the map directly and is not guarded
 	Clients    map[string]any
 	clientsMu  sync.Mutex
 	newUpdates bool

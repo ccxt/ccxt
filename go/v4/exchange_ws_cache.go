@@ -1,8 +1,9 @@
 package ccxt
 
 // Ws frame routing and the ws client registry: handlers run on the reading goroutine and touch
-// the plain cache maps on BaseExchange directly; the registry is this.Clients, guarded by
-// this.clientsMu because concurrent watch* calls get-or-create clients from their own goroutines.
+// the plain cache maps on BaseExchange directly; the registry is this.Clients, and the wsClient*
+// helpers below guard it with this.clientsMu because concurrent watch* calls get-or-create
+// clients from their own goroutines.
 
 // wsFrameHandler routes a decoded frame to the venue handler that takes its shape, mirroring the
 // base routeMessage of ts/src/base/Exchange.ts: a text frame goes to HandleTextMessage, a json array
