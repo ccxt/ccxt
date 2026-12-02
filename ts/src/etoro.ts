@@ -191,77 +191,78 @@ export default class etoro extends Exchange {
                     // 1:forex | 2: commodities | 4: indices | 5: stocks | 6: ETFs | 10: crypto
                     'typeIds': [ 1, 2, 4, 5, 6, 10 ],
                     'futures': true, // CME futures (exchangeId 40)
-                },
-                // instrument type ids that are also tradeable without leverage (settlementType real)
-                'spotInstrumentTypes': [ 5, 6, 10 ],
-                'futuresExchangeId': 40,
-                'futuresIgnoredInstrumentIds': [ 998, 999 ], // CME futures contains some placeholder (non-real) instruments that needs to be skipped
-                // the default quote currency of each eToro exchange id, refined with the conversion rate in fetchMarkets
-                'exchangeCurrencies': {
-                    '1': 'USD',
-                    '2': 'USD',
-                    '3': 'USD',
-                    '4': 'USD',
-                    '5': 'USD',
-                    '6': 'EUR',
-                    '7': 'GBX',
-                    '8': 'USD',
-                    '9': 'EUR',
-                    '10': 'EUR',
-                    '11': 'EUR',
-                    '12': 'CHF',
-                    '13': 'JPY',
-                    '14': 'NOK',
-                    '15': 'SEK',
-                    '16': 'DKK',
-                    '17': 'EUR',
-                    '18': 'CAD',
-                    '19': 'USD',
-                    '20': 'USD',
-                    '21': 'HKD',
-                    '22': 'EUR',
-                    '23': 'EUR',
-                    '24': 'SAR',
-                    '30': 'EUR',
-                    '31': 'AUD',
-                    '32': 'EUR',
-                    '33': 'USD',
-                    '34': 'EUR',
-                    '35': 'CZK',
-                    '36': 'PLN',
-                    '37': 'HUF',
-                    '38': 'EUR',
-                    '39': 'AED',
-                    '40': 'USD',
-                    '41': 'AED',
-                    '42': 'GBX',
-                    '43': 'GBX',
-                    '44': 'GBX',
-                    '45': 'CNY',
-                    '46': 'CNY',
-                    '47': 'INR',
-                    '48': 'CAD',
-                    '49': 'SGD',
-                    '50': 'ISK',
-                    '51': 'EUR',
-                    '52': 'EUR',
-                    '53': 'EUR',
-                    '54': 'KRW',
-                    '55': 'TWD',
-                    '56': 'JPY',
-                    '57': 'USD',
-                    '58': 'ILS',
-                },
-                'cryptoQuotes': [ 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNH', 'BTC', 'ETH', 'LTC', 'BCH', 'DASH', 'XRP', 'XLM', 'A' ],
-                // the exchange does not expose tick sizes, these are defaults by instrument type id
-                'pricePrecision': {
-                    '1': '0.00001',
-                    '10': '0.00000001',
-                    'default': '0.0001',
-                },
-                'amountPrecision': {
-                    'future': '1',
-                    'default': '0.000001',
+                    'futuresExchangeId': 40,
+                    'maxPagesForFutures': 10,
+                    'maxPagesForSearch': 10,
+                    'futuresIgnoredInstrumentIds': [ 998, 999 ], // CME futures contains some placeholder (non-real) instruments that needs to be skipped
+                    'spotInstrumentTypes': [ 5, 6, 10 ], // instrument type ids that are also tradeable without leverage (settlementType real)
+                    // the default quote currency of each eToro exchange id, refined with the conversion rate in fetchMarkets
+                    'exchangeCurrencies': {
+                        '1': 'USD',
+                        '2': 'USD',
+                        '3': 'USD',
+                        '4': 'USD',
+                        '5': 'USD',
+                        '6': 'EUR',
+                        '7': 'GBX',
+                        '8': 'USD',
+                        '9': 'EUR',
+                        '10': 'EUR',
+                        '11': 'EUR',
+                        '12': 'CHF',
+                        '13': 'JPY',
+                        '14': 'NOK',
+                        '15': 'SEK',
+                        '16': 'DKK',
+                        '17': 'EUR',
+                        '18': 'CAD',
+                        '19': 'USD',
+                        '20': 'USD',
+                        '21': 'HKD',
+                        '22': 'EUR',
+                        '23': 'EUR',
+                        '24': 'SAR',
+                        '30': 'EUR',
+                        '31': 'AUD',
+                        '32': 'EUR',
+                        '33': 'USD',
+                        '34': 'EUR',
+                        '35': 'CZK',
+                        '36': 'PLN',
+                        '37': 'HUF',
+                        '38': 'EUR',
+                        '39': 'AED',
+                        '40': 'USD',
+                        '41': 'AED',
+                        '42': 'GBX',
+                        '43': 'GBX',
+                        '44': 'GBX',
+                        '45': 'CNY',
+                        '46': 'CNY',
+                        '47': 'INR',
+                        '48': 'CAD',
+                        '49': 'SGD',
+                        '50': 'ISK',
+                        '51': 'EUR',
+                        '52': 'EUR',
+                        '53': 'EUR',
+                        '54': 'KRW',
+                        '55': 'TWD',
+                        '56': 'JPY',
+                        '57': 'USD',
+                        '58': 'ILS',
+                    },
+                    'cryptoQuotes': [ 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNH', 'BTC', 'ETH', 'LTC', 'BCH', 'DASH', 'XRP', 'XLM', 'A' ],
+                    // the exchange does not expose tick sizes, these are defaults by instrument type id
+                    'pricePrecision': {
+                        '1': '0.00001',
+                        '10': '0.00000001',
+                        'default': '0.0001',
+                    },
+                    'amountPrecision': {
+                        'future': '1',
+                        'default': '0.000001',
+                    },
                 },
                 'orderCurrency': 'usd',
                 'fetchMyTradesDaysBack': 364, // the trade history lookback must be less than a year
@@ -404,38 +405,66 @@ export default class etoro extends Exchange {
         const fetchFutures = this.safeBool (fetchMarketsOptions, 'futures', true);
         const promises: Promise<any>[] = [
             this.publicGetV1MarketDataInstruments (params),
+            //
+            // {
+            //     "instrumentDisplayDatas": [
+            //         {
+            //             instrumentID: 1,
+            //             instrumentDisplayName: "EUR/USD",
+            //             instrumentTypeID: 1,
+            //             exchangeID: 1,
+            //             images: [ ... ],
+            //             symbolFull: "EURUSD", // AAPL, AAPL.RTH, etc
+            //             priceSource: "eToro", // NASDAQ, NYSE, LSE, etc.
+            //             hasExpirationDate: false,
+            //             isInternalInstrument: false,
+            //             distributionType: 5,
+            //         }
+            //     ]
+            // }
+            //
             this.fetchInstrumentsSearchData (),
+            //
+            // [
+            //     {
+            //         instrumentId: 13978,
+            //         isDelisted: false,
+            //         isCurrentlyTradable: false,
+            //         currentRate: 765,
+            //         cvtBid: 0.14544481,
+            //     }
+            // }
+            //
         ];
         if (fetchFutures) {
             promises.push (this.fetchFuturesInstruments ());
+            //
+            // [
+            //     {
+            //         instrumentId: 200000,
+            //         displayName: "Micro E-mini S&P 500 Mar 25 Future (MES.MAR25)",
+            //         type: "Indices",
+            //         symbol: "SP500.MAR25",
+            //         exchangeId: 40,
+            //         multiplier: 5,
+            //         lastTradingDateTime: "2025-03-21T20:00:00Z",
+            //         expirationDateTime: "2025-03-21T20:00:00Z",
+            //         image: { uri: "...", backgroundColor: "#251F1F", },
+            //     }
+            // ]
+            //
         }
         const results = await Promise.all (promises);
-        //
-        //     {
-        //         "instrumentDisplayDatas": [
-        //             {
-        //                 "instrumentID": 1001,
-        //                 "instrumentDisplayName": "Apple",
-        //                 "instrumentTypeID": 5,
-        //                 "exchangeID": 4,
-        //                 "symbolFull": "AAPL",
-        //                 "priceSource": "Nasdaq",
-        //                 "hasExpirationDate": false,
-        //                 "isInternalInstrument": false,
-        //                 "images": [ ... ],
-        //                 "stocksIndustryID": 1
-        //             },
-        //         ]
-        //     }
-        //
         const instrumentsResponse = this.safeDict (results, 0, {});
         const instruments = this.safeList (instrumentsResponse, 'instrumentDisplayDatas', []);
-        const searchById = this.safeDict (results, 1, {});
-        const futuresById = this.safeDict (results, 2, {});
+        const searchResults = this.safeList (results, 1, []);
+        const futuresResults = this.safeList (results, 2, []);
+        const searchById = this.indexBy (searchResults, 'instrumentId');
+        const futuresById = this.indexBy (futuresResults, 'instrumentId');
         const allowedTypes = this.safeList (fetchMarketsOptions, 'typeIds', []);
-        const futuresExchangeId = this.safeString (this.options, 'futuresExchangeId', '40');
-        const ignoredIds = this.safeList (this.options, 'futuresIgnoredInstrumentIds', []);
-        const spotTypes = this.safeList (this.options, 'spotInstrumentTypes', []);
+        const futuresExchangeId = this.safeString (fetchMarketsOptions, 'futuresExchangeId', '40');
+        const ignoredIds = this.safeList (fetchMarketsOptions, 'futuresIgnoredInstrumentIds', []);
+        const spotTypes = this.safeList (fetchMarketsOptions, 'spotInstrumentTypes', []);
         const publicInstruments = [];
         for (let i = 0; i < instruments.length; i++) {
             const instrument = instruments[i];
@@ -497,8 +526,9 @@ export default class etoro extends Exchange {
      */
     async fetchInstrumentsSearchData (): Promise<Dict> {
         const pageSize = 5000;
-        const maxPages = 10;
-        const result: Dict = {};
+        const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForSearch', 10);
+        let result: any[] = [];
         for (let page = 1; page <= maxPages; page++) {
             const request: Dict = {
                 'fields': 'instrumentId,cvtBid,currentRate,isDelisted,isCurrentlyTradable',
@@ -523,13 +553,11 @@ export default class etoro extends Exchange {
             //     }
             //
             const items = this.safeList (response, 'items', []);
-            for (let i = 0; i < items.length; i++) {
-                const item = items[i];
-                const id = this.safeString (item, 'instrumentId', '');
-                result[id] = item;
-            }
+            const totalItems = this.safeInteger (response, 'totalItems', 0);
+            result = result.concat (items);
             const itemsLength = items.length;
-            if (itemsLength < pageSize) {
+            const failureBufferNum = 10;
+            if (itemsLength < pageSize - failureBufferNum || result.length >= totalItems) {
                 break;
             }
         }
@@ -545,12 +573,13 @@ export default class etoro extends Exchange {
      * @returns {object} a dictionary of futures instruments indexed by instrument id
      */
     async fetchFuturesInstruments (): Promise<Dict> {
-        const result: Dict = {};
+        let result: any[] = [];
         let pageToken: Str = undefined;
-        const maxPages = 10;
+        const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForFutures', 10);
         for (let i = 0; i < maxPages; i++) {
             const request: Dict = {
-                'exchangeId': this.safeInteger (this.options, 'futuresExchangeId', 40),
+                'exchangeId': this.safeInteger (fetchMarketOptions, 'futuresExchangeId', 40),
                 'pageSize': 1000,
             };
             if (pageToken !== undefined) {
@@ -576,11 +605,7 @@ export default class etoro extends Exchange {
             //     }
             //
             const items = this.safeList (response, 'results', []);
-            for (let j = 0; j < items.length; j++) {
-                const item = items[j];
-                const id = this.safeString (item, 'instrumentId', '');
-                result[id] = item;
-            }
+            result = this.arrayConcat (result, items);
             const pagination = this.safeDict (response, 'pagination', {});
             const hasNext = this.safeBool (pagination, 'hasNext', false);
             pageToken = this.safeString (pagination, 'nextPageToken');
@@ -654,9 +679,10 @@ export default class etoro extends Exchange {
         if ((typeId === 1) && (symbolFull.length === 6)) {
             return [ symbolFull.slice (0, 3), symbolFull.slice (3, 6) ];
         }
+        const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         if (typeId === 10) {
             const upperSymbol = symbolFull.toUpperCase ();
-            const cryptoQuotes = this.safeList (this.options, 'cryptoQuotes', []);
+            const cryptoQuotes = this.safeList (fetchMarketOptions, 'cryptoQuotes', []);
             for (let i = 0; i < cryptoQuotes.length; i++) {
                 const cryptoQuote = cryptoQuotes[i];
                 if ((upperSymbol.length > cryptoQuote.length) && upperSymbol.endsWith (cryptoQuote)) {
@@ -669,7 +695,7 @@ export default class etoro extends Exchange {
             }
             return [ symbolFull, 'USD' ];
         }
-        const exchangeCurrencies = this.safeDict (this.options, 'exchangeCurrencies', {});
+        const exchangeCurrencies = this.safeDict (fetchMarketOptions, 'exchangeCurrencies', {});
         const exchangeId = this.safeString (instrument, 'exchangeID');
         const defaultQuote = this.safeString (exchangeCurrencies, exchangeId, 'USD');
         let quoteId = defaultQuote;
@@ -720,6 +746,7 @@ export default class etoro extends Exchange {
         //         "search": { "instrumentId": 1001, "cvtBid": 1, "currentRate": 230.1, "isDelisted": false, "isCurrentlyTradable": true }
         //     }
         //
+        const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const id = this.safeString (instrument, 'instrumentID');
         const typeId = this.safeString (instrument, 'instrumentTypeID');
         const base = this.safeEtoroCurrencyCode (baseAndQuote[0]);
@@ -731,8 +758,8 @@ export default class etoro extends Exchange {
             settle = 'USD';
             symbol = symbol + ':' + settle;
         }
-        const pricePrecisions = this.safeDict (this.options, 'pricePrecision', {});
-        const amountPrecisions = this.safeDict (this.options, 'amountPrecision', {});
+        const pricePrecisions = this.safeDict (fetchMarketOptions, 'pricePrecision', {});
+        const amountPrecisions = this.safeDict (fetchMarketOptions, 'amountPrecision', {});
         const searchEntry = this.safeDict (instrument, 'search');
         let active = false;
         if (searchEntry !== undefined) {
@@ -824,6 +851,7 @@ export default class etoro extends Exchange {
         if (partsLength < 2) {
             return undefined;
         }
+        const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const lastPart = parts[partsLength - 1];
         const suffix = lastPart.toUpperCase ();
         const baseParts = [];
@@ -878,8 +906,8 @@ export default class etoro extends Exchange {
         if (searchEntry !== undefined) {
             active = !this.safeBool (searchEntry, 'isDelisted', false) && (expiry > this.milliseconds ());
         }
-        const pricePrecisions = this.safeDict (this.options, 'pricePrecision', {});
-        const amountPrecisions = this.safeDict (this.options, 'amountPrecision', {});
+        const pricePrecisions = this.safeDict (fetchMarketOptions, 'pricePrecision', {});
+        const amountPrecisions = this.safeDict (fetchMarketOptions, 'amountPrecision', {});
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
