@@ -2844,6 +2844,11 @@
                 "input": [
                     "BTC/BRL"
                 ],
+                "options": {
+                    "watchOrderBook": {
+                        "emptySnapshotRetryDelay": 60000
+                    }
+                },
                 "url": "wss://api.foxbit.com.br/ws/v3/public",
                 "messages": [
                     {
@@ -2950,16 +2955,6 @@
                     }
                 ],
                 "sentMessages": [
-                    {
-                        "type": "subscribe",
-                        "params": [
-                            {
-                                "channel": "orderbook-100",
-                                "market_symbol": "btcbrl",
-                                "snapshot": true
-                            }
-                        ]
-                    },
                     {
                         "type": "subscribe",
                         "params": [
@@ -3607,6 +3602,613 @@
                         "timestamp": 1796048433000,
                         "datetime": "2026-11-30T14:20:33.000Z",
                         "nonce": 4,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
+            },
+            {
+                "description": "a snapshot that covers buffered updates far behind it applies when the newest buffered update reaches it, however long the buffering took",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "options": {
+                    "watchOrderBook": {
+                        "emptySnapshotRetryDelay": 60000
+                    }
+                },
+                "url": "wss://api.foxbit.com.br/ws/v3/public",
+                "messages": [
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048432000,
+                            "first_sequence_id": 100,
+                            "last_sequence_id": 100,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "90",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048433000,
+                            "first_sequence_id": 101,
+                            "last_sequence_id": 1150,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "91",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 1150,
+                            "asks": [
+                                [
+                                    "101",
+                                    "1"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "100",
+                                    "1"
+                                ],
+                                [
+                                    "91",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048434000,
+                            "first_sequence_id": 1151,
+                            "last_sequence_id": 1151,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "92",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                91,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 1150,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                92,
+                                1
+                            ],
+                            [
+                                91,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": 1796048434000,
+                        "datetime": "2026-11-30T14:20:34.000Z",
+                        "nonce": 1151,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
+            },
+            {
+                "description": "updates of the previous epoch buffered before a restart window are dropped, and the snapshot of the new epoch applies over the rest",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "options": {
+                    "watchOrderBook": {
+                        "emptySnapshotRetryDelay": 60000
+                    }
+                },
+                "url": "wss://api.foxbit.com.br/ws/v3/public",
+                "messages": [
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048435000,
+                            "first_sequence_id": 1001,
+                            "last_sequence_id": 1001,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "80",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048436000,
+                            "first_sequence_id": 1,
+                            "last_sequence_id": 2,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "90",
+                                    "5"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048437000,
+                            "first_sequence_id": 3,
+                            "last_sequence_id": 3,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "91",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 3,
+                            "asks": [
+                                [
+                                    "96",
+                                    "2"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "95",
+                                    "2"
+                                ],
+                                [
+                                    "91",
+                                    "1"
+                                ],
+                                [
+                                    "90",
+                                    "5"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048438000,
+                            "first_sequence_id": 4,
+                            "last_sequence_id": 4,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "94",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                91,
+                                1
+                            ],
+                            [
+                                90,
+                                5
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 3,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                95,
+                                2
+                            ],
+                            [
+                                94,
+                                1
+                            ],
+                            [
+                                91,
+                                1
+                            ],
+                            [
+                                90,
+                                5
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                96,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1796048438000,
+                        "datetime": "2026-11-30T14:20:38.000Z",
+                        "nonce": 4,
+                        "symbol": "BTC/BRL"
+                    }
+                ]
+            },
+            {
+                "description": "a second resync before any snapshot applies waits for the retry backoff instead of subscribing again at once",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "options": {
+                    "watchOrderBook": {
+                        "emptySnapshotRetryDelay": 60000
+                    }
+                },
+                "url": "wss://api.foxbit.com.br/ws/v3/public",
+                "messages": [
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 10,
+                            "asks": [
+                                [
+                                    "101",
+                                    "1"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "100",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048439000,
+                            "first_sequence_id": 20,
+                            "last_sequence_id": 21,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "90",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "success",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 15,
+                            "asks": [
+                                [
+                                    "101",
+                                    "1"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "100",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "snapshot",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "sequence_id": 21,
+                            "asks": [
+                                [
+                                    "101",
+                                    "1"
+                                ]
+                            ],
+                            "bids": [
+                                [
+                                    "100",
+                                    "1"
+                                ],
+                                [
+                                    "90",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribe",
+                        "event": "update",
+                        "params": {
+                            "channel": "orderbook-100",
+                            "market_symbol": "btcbrl"
+                        },
+                        "data": {
+                            "ts": 1796048440000,
+                            "first_sequence_id": 22,
+                            "last_sequence_id": 22,
+                            "asks": [],
+                            "bids": [
+                                [
+                                    "91",
+                                    "1"
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    },
+                    {
+                        "type": "subscribe",
+                        "params": [
+                            {
+                                "channel": "orderbook-100",
+                                "market_symbol": "btcbrl",
+                                "snapshot": true
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 10,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                90,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 21,
+                        "symbol": "BTC/BRL"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                91,
+                                1
+                            ],
+                            [
+                                90,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                1
+                            ]
+                        ],
+                        "timestamp": 1796048440000,
+                        "datetime": "2026-11-30T14:20:40.000Z",
+                        "nonce": 22,
                         "symbol": "BTC/BRL"
                     }
                 ]
