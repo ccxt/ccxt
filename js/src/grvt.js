@@ -3032,10 +3032,12 @@ export default class grvt extends Exchange {
         const filledAmounts = this.safeList(stateObj, 'traded_size', []);
         const avgPrices = this.safeList(stateObj, 'avg_fill_price', []);
         const primaryOrderIndex = 0;
-        const firstLeg = this.safeDict(legs, primaryOrderIndex);
+        const firstLeg = this.safeDict(legs, 0, {});
+        const numLegs = legs.length;
+        const hasLeg = numLegs > 0;
         const legMarketId = this.safeString(firstLeg, 'instrument');
-        const marketResolved = (firstLeg !== undefined) ? this.safeMarket(legMarketId, market) : market;
-        if (firstLeg !== undefined) {
+        const marketResolved = hasLeg ? this.safeMarket(legMarketId, market) : market;
+        if (hasLeg) {
             size = this.safeString(firstLeg, 'size');
             const isBuyingAsset = this.safeBool(firstLeg, 'is_buying_asset', false);
             side = isBuyingAsset ? 'buy' : 'sell';

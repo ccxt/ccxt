@@ -1865,7 +1865,7 @@ class bitso extends bitso$1["default"] {
         //     }
         //
         const payload = this.safeList(response, 'payload', []);
-        const first = this.safeDict(payload, 0);
+        const first = this.safeDict(payload, 0, {});
         return this.parseTransaction(first, currency);
     }
     parseTransaction(transaction, currency = undefined) {

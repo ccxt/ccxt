@@ -1211,7 +1211,7 @@ class cryptocom extends cryptocom$1["default"] {
         //
         const result = this.safeDict(response, 'result', {});
         const data = this.safeList(result, 'data', []);
-        const orderBook = this.safeDict(data, 0);
+        const orderBook = this.safeDict(data, 0, {});
         const timestamp = this.safeInteger(orderBook, 't');
         return this.parseOrderBook(orderBook, symbol, timestamp);
     }

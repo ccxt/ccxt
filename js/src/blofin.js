@@ -2383,8 +2383,9 @@ export default class blofin extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        const first = this.safeDict(data, 0);
-        if (first === undefined) {
+        const first = this.safeDict(data, 0, {});
+        const numAddresses = data.length;
+        if (numAddresses === 0) {
             throw new InvalidAddress(this.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + this.safeString(request, 'chain', chain));
         }
         return this.parseDepositAddress(first, currency);
@@ -2980,8 +2981,9 @@ export default class blofin extends Exchange {
         };
         const response = await this.privateGetAccountPositions(this.extend(request, params));
         const data = this.safeList(response, 'data', []);
-        const position = this.safeDict(data, 0);
-        if (position === undefined) {
+        const position = this.safeDict(data, 0, {});
+        const numPositions = data.length;
+        if (numPositions === 0) {
             throw new NullResponse(this.id + ' fetchPosition() returned empty position');
         }
         return this.parsePosition(position, market);

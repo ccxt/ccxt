@@ -1129,16 +1129,19 @@ export default class phemex extends Exchange {
                 market = this.extend(market, riskLimitValues);
                 const v1ProductsValues = this.safeDict(v1ProductsById, id, {});
                 market = this.extend(market, v1ProductsValues);
-                market = this.parseSwapMarket(market);
+                const swapMarket = this.parseSwapMarket(market);
+                if (swapMarket !== undefined) {
+                    result.push(swapMarket);
+                }
             }
             else {
                 const baseCurrency = this.safeString(market, 'baseCurrency');
                 const currencyValues = this.safeDict(currenciesByCode, baseCurrency, {});
                 const valueScale = this.safeString(currencyValues, 'valueScale', '8');
-                market = this.parseSpotMarket(this.extend(market, { 'valueScale': valueScale }));
-            }
-            if (market !== undefined) {
-                result.push(market);
+                const spotMarket = this.parseSpotMarket(this.extend(market, { 'valueScale': valueScale }));
+                if (spotMarket !== undefined) {
+                    result.push(spotMarket);
+                }
             }
         }
         return result;
@@ -1310,10 +1313,10 @@ export default class phemex extends Exchange {
         return this.extend(orderbook, { 'nonce': nonce });
     }
     toEn(n, scale) {
-        if ((n === undefined) || (scale === undefined)) {
+        const stringN = this.numberToString(n);
+        if ((stringN === undefined) || (scale === undefined)) {
             return undefined;
         }
-        const stringN = this.numberToString(n);
         const precise = new Precise(stringN);
         precise.decimals = this.sum(precise.decimals, this.parseToInt(scale * -1));
         precise.reduce();
@@ -1321,13 +1324,13 @@ export default class phemex extends Exchange {
         return this.parseToNumeric(preciseString);
     }
     toEv(amount, market = undefined) {
-        if ((amount === undefined) || (market === undefined)) {
+        if (market === undefined) {
             return amount;
         }
         return this.toEn(amount, this.safeInteger(this.safeDict(market, 'info'), 'valueScale'));
     }
     toEp(price, market = undefined) {
-        if ((price === undefined) || (market === undefined)) {
+        if (market === undefined) {
             return price;
         }
         return this.toEn(price, this.safeInteger(this.safeDict(market, 'info'), 'priceScale'));

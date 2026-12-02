@@ -389,7 +389,7 @@ export default class kraken extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     fetchWithdrawals(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
-    addPaginationCursorToResult(result: Dict): List;
+    addPaginationCursorToResult(result: Dict): Dict[];
     /**
      * @method
      * @name kraken#createDepositAddress

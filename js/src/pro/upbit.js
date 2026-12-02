@@ -113,7 +113,8 @@ export default class upbit extends upbitRest {
             }
             return tickers;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbols);
+        const tickerSymbols = this.marketSymbols(symbols);
+        return this.filterByArray(this.tickers, 'symbol', tickerSymbols);
     }
     /**
      * @method

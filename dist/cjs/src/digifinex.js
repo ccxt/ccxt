@@ -2065,7 +2065,7 @@ class digifinex extends digifinex$1["default"] {
                 throw new errors.OrderNotFound(this.id + ' cancelOrder() ' + idValue + ' not found');
             }
             const orders = this.parseCancelOrders(response);
-            const canceled = this.safeDict(orders, 0);
+            const canceled = this.safeDict(orders, 0, {});
             return canceled;
         }
         else {

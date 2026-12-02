@@ -466,11 +466,11 @@ export default class lighter extends Exchange {
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
         this.initAuthObject(strAccountIndex, strApiKeyIndex);
-        let signer = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex, {}), 'signer');
-        if (signer !== undefined) {
+        const cachedSigner = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex, {}), 'signer');
+        if (cachedSigner !== undefined) {
             return true;
         }
-        signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex);
         await this.handleBuilderFeeApproval(accountIndex, apiKeyIndex);
         const loaded = (signer !== undefined);
         return loaded;

@@ -302,7 +302,8 @@ export default class blofin extends blofinRest {
             }
             return tickers;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbols);
+        const tickerSymbols = this.marketSymbols(symbols, undefined, true, true);
+        return this.filterByArray(this.tickers, 'symbol', tickerSymbols);
     }
     handleTicker(client, message) {
         //

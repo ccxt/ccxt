@@ -601,15 +601,18 @@ class hyperliquid extends hyperliquid$1["default"] {
             const dexKey = this.safeString(this.safeDict(fetchDexes, i), 'name', '');
             perpDexesOffset[dexKey] = offset;
         }
-        let fetchDexesList = [];
+        const fetchDexesList = [];
         const options = this.safeDict(this.options, 'fetchMarkets', {});
         const hip3 = this.safeDict(options, 'hip3', {});
-        const dexesProvided = this.safeList(hip3, 'dexes', []); // let users provide their own list of dexes to load
+        const dexesProvided = this.safeStringList(hip3, ['dexes']); // let users provide their own list of dexes to load
         const maxLimit = this.safeInteger(hip3, 'limit', 10);
-        const userProvidedDexesLength = dexesProvided.length;
+        let userProvidedDexesLength = 0;
+        if (dexesProvided !== undefined) {
+            userProvidedDexesLength = dexesProvided.length;
+        }
         if (userProvidedDexesLength > 0) {
-            if (userProvidedDexesLength > 0) {
-                fetchDexesList = dexesProvided;
+            for (let i = 0; i < userProvidedDexesLength; i++) {
+                fetchDexesList.push(this.safeString(dexesProvided, i));
             }
         }
         else {
@@ -620,15 +623,13 @@ class hyperliquid extends hyperliquid$1["default"] {
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
             const maxIteration = this.sum(maxLimit, 1);
-            const dexNames = [];
             for (let i = 1; i < maxIteration; i++) {
                 if (i >= fetchDexesLength) {
                     break;
                 }
                 const dexName = this.safeString(this.safeDict(fetchDexes, i), 'name');
-                dexNames.push(dexName);
+                fetchDexesList.push(dexName);
             }
-            fetchDexesList = dexNames;
         }
         const rawPromises = [];
         for (let i = 0; i < fetchDexesList.length; i++) {

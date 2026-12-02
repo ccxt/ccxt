@@ -4226,26 +4226,20 @@ export default class binance extends Exchange {
             response = await this.dapiPrivateGetAccount(this.extend(request, query));
         }
         else if (marginMode === 'isolated') {
-            const paramSymbols = this.safeList(paramsSubType, 'symbols');
+            const paramSymbols = this.safeStringList(paramsSubType, ['symbols']);
             query = this.omit(query, 'symbols');
             if (paramSymbols !== undefined) {
-                if (Array.isArray(paramSymbols)) {
-                    let symbols = '';
-                    const mid = this.marketId(this.safeString(paramSymbols, 0));
-                    if (mid !== undefined) {
-                        symbols += mid;
-                    }
-                    for (let i = 1; i < paramSymbols.length; i++) {
-                        const id = this.marketId(this.safeString(paramSymbols, i));
-                        if (id !== undefined) {
-                            symbols += ',' + id;
+                let symbols = '';
+                for (let i = 0; i < paramSymbols.length; i++) {
+                    const id = this.marketId(this.safeString(paramSymbols, i));
+                    if (id !== undefined) {
+                        if (i > 0) {
+                            symbols += ',';
                         }
+                        symbols += id;
                     }
-                    request['symbols'] = symbols;
                 }
-                else {
-                    request['symbols'] = paramSymbols;
-                }
+                request['symbols'] = symbols;
             }
             response = await this.sapiGetMarginIsolatedAccount(this.extend(request, query));
         }
@@ -14101,7 +14095,7 @@ export default class binance extends Exchange {
         //         },
         //     ]
         //
-        const rate = this.safeDict(response, 0);
+        const rate = this.safeDict(response, 0, {});
         return this.parseBorrowRate(rate);
     }
     /**

@@ -769,7 +769,8 @@ export default class myriad extends Exchange {
         // allowance(owner, spender)
         const allowanceData = '0xdd62ed3e' + this.padHexAddress(owner) + this.padHexAddress(spender);
         const current = await this.ethRpc(rpcUrl, 'eth_call', [{ 'to': token, 'data': allowanceData }, 'latest']);
-        const trimmed = this.hexToRlpBytes(current);
+        const currentHex = this.safeString([current], 0);
+        const trimmed = this.hexToRlpBytes(currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if (trimmed.length >= 50) {
             return undefined;

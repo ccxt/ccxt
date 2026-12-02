@@ -2435,8 +2435,9 @@ class woo extends woo$1["default"] {
         //
         const data = this.safeDict(response, 'data', {});
         const rows = this.safeList(data, 'rows', []);
-        const first = this.safeDict(rows, 0);
-        if (first === undefined) {
+        const first = this.safeDict(rows, 0, {});
+        const numRows = rows.length;
+        if (numRows === 0) {
             throw new errors.BadSymbol(this.id + ' fetchTicker() could not find ticker data for ' + symbol);
         }
         const ticker = this.extend({ 'timestamp': this.safeInteger(response, 'timestamp') }, first);

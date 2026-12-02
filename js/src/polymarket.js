@@ -2716,7 +2716,8 @@ export default class polymarket extends Exchange {
         return envelope;
     }
     priceToPrecision(symbol, price) {
-        if (price === undefined) {
+        const priceString = this.numberToString(price);
+        if (priceString === undefined) {
             return undefined;
         }
         // the venue caps prices at five significant figures on top of the
@@ -2724,7 +2725,7 @@ export default class polymarket extends Exchange {
         // digit integer price coarsens to an effective step of ten
         const market = this.market(symbol);
         const precision = this.safeDict(market, 'precision', {});
-        const significant = this.decimalToPrecision(price, ROUND, 5, SIGNIFICANT_DIGITS);
+        const significant = this.decimalToPrecision(priceString, ROUND, 5, SIGNIFICANT_DIGITS);
         const result = this.decimalToPrecision(significant, ROUND, precision['price'], TICK_SIZE);
         if (result === '0') {
             const minPrecision = this.safeString(precision, 'price', '');
@@ -2733,13 +2734,14 @@ export default class polymarket extends Exchange {
         return result;
     }
     amountToPrecision(symbol, amount) {
-        if (amount === undefined) {
+        const amountString = this.numberToString(amount);
+        if (amountString === undefined) {
             return undefined;
         }
         // quantities carry the same five significant figures cap
         const market = this.market(symbol);
         const precision = this.safeDict(market, 'precision', {});
-        const significant = this.decimalToPrecision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        const significant = this.decimalToPrecision(amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         const result = this.decimalToPrecision(significant, TRUNCATE, precision['amount'], TICK_SIZE);
         if (result === '0') {
             const minPrecision = this.safeString(precision, 'amount', '');

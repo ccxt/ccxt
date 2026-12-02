@@ -5069,10 +5069,8 @@ class bitget extends bitget$1["default"] {
                 }
             }
         }
-        if (response === '') {
-            return []; // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         let candles = [];
         if (Array.isArray(response)) {
             candles = response;
@@ -10131,9 +10129,14 @@ class bitget extends bitget$1["default"] {
             //
         }
         const data = this.safeDict(response, 'data', {});
-        let bills = this.safeList2(data, 'bills', 'list', []);
-        if (uta === true) {
-            bills = this.filterByArray(bills, 'type', ['CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'], false);
+        const rawBills = this.safeList2(data, 'bills', 'list', []);
+        const bills = [];
+        for (let i = 0; i < rawBills.length; i++) {
+            const bill = this.safeDict(rawBills, i, {});
+            const billType = this.safeString(bill, 'type', '');
+            if ((uta !== true) || (billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') || (billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT')) {
+                bills.push(bill);
+            }
         }
         return this.parseFundingHistories(bills, market, since, limit);
     }

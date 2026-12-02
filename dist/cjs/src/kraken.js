@@ -3268,14 +3268,11 @@ class kraken extends kraken$1["default"] {
         //        }
         //     }
         //
-        let rawWithdrawals = [];
         const resultList = this.safeList(response, 'result');
         if (resultList !== undefined) {
-            rawWithdrawals = resultList;
+            return this.parseTransactionsByType('withdrawal', resultList, code, since, limit);
         }
-        else {
-            rawWithdrawals = this.addPaginationCursorToResult(this.safeDict(response, 'result', {}));
-        }
+        const rawWithdrawals = this.addPaginationCursorToResult(this.safeDict(response, 'result', {}));
         return this.parseTransactionsByType('withdrawal', rawWithdrawals, code, since, limit);
     }
     addPaginationCursorToResult(result) {

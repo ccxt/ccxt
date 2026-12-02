@@ -5339,7 +5339,9 @@ class xt extends xt$1["default"] {
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionList(this.extend(request, paramsSubType)));
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionBreakList(this.extend(request, paramsSubType)));
         }
-        const [response, breakResponse] = await Promise.all(promisesUnresolved);
+        const responses = await Promise.all(promisesUnresolved);
+        const response = this.safeDict(responses, 0, {});
+        const breakResponse = this.safeDict(responses, 1, {});
         //
         // position/list
         //
@@ -5383,7 +5385,8 @@ class xt extends xt$1["default"] {
         //     }
         //
         const positions = this.safeList(response, 'result', []);
-        const breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, 'result', []));
+        const breakList = this.safeList(breakResponse, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
             const marketId = this.safeString(entry, 'symbol');
@@ -5420,7 +5423,9 @@ class xt extends xt$1["default"] {
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionList(paramsSubType));
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionBreakList(paramsSubType));
         }
-        const [response, breakResponse] = await Promise.all(promisesUnresolved);
+        const responses = await Promise.all(promisesUnresolved);
+        const response = this.safeDict(responses, 0, {});
+        const breakResponse = this.safeDict(responses, 1, {});
         //
         // position/list
         //
@@ -5464,7 +5469,8 @@ class xt extends xt$1["default"] {
         //     }
         //
         const positions = this.safeList(response, 'result', []);
-        const breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, 'result', []));
+        const breakList = this.safeList(breakResponse, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList(breakList);
         const result = [];
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];

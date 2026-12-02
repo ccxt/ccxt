@@ -6370,12 +6370,15 @@ class htx extends htx$1["default"] {
         //     }
         //
         const successes = this.safeString(orders, 'successes');
-        let success = undefined;
+        let success = [];
         if (successes !== undefined) {
             success = successes.split(',');
         }
         else {
-            success = this.safeList(orders, 'success', []);
+            const successList = this.safeStringList(orders, ['success']);
+            if (successList !== undefined) {
+                success = successList;
+            }
         }
         const failed = this.safeList2(orders, 'errors', 'failed', []);
         const data = this.safeList(orders, 'data', []);
