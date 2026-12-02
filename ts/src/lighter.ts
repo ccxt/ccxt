@@ -400,17 +400,17 @@ export default class lighter extends Exchange {
     async loadAccount (chainId: any, privateKey: Str, apiKeyIndex: string, accountIndex: string, params: Dict = {}) {
         this.initAuthObject (accountIndex, apiKeyIndex);
         const cachedAuths = this.safeDict (this.safeDict (this.safeDict (this.options, 'auths', {}), accountIndex, {}), apiKeyIndex);
-        let signer = this.safeValue (cachedAuths, 'signer');
-        if (signer !== undefined) {
-            return signer;
+        const cachedSigner = this.safeValue (cachedAuths, 'signer');
+        if (cachedSigner !== undefined) {
+            return cachedSigner;
         }
         const libraryPath = this.handleOptionStringAndParams (params, 'loadAccount', 'libraryPath')[0];
         const lighterPrivateKeyIsSet = (privateKey !== undefined) && (privateKey !== '');
         if (lighterPrivateKeyIsSet && (libraryPath !== undefined) && (apiKeyIndex !== undefined) && (accountIndex !== undefined)) {
             // load lighter library, and create lighter client
-            signer = await this.loadLighterLibrary (libraryPath, chainId, privateKey, this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), true);
-            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': signer });
-            return signer;
+            const loadedSigner = await this.loadLighterLibrary (libraryPath, chainId, privateKey, this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), true);
+            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': loadedSigner });
+            return loadedSigner;
         }
         const privateKeyIsSet = (this.privateKey !== undefined) && (this.privateKey !== '');
         if (privateKeyIsSet && (apiKeyIndex !== undefined) && (accountIndex !== undefined)) {
@@ -418,13 +418,13 @@ export default class lighter extends Exchange {
                 throw new NotSupported (this.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
-            signer = await this.loadLighterLibrary (libraryPath, chainId, '', this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), false);
-            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': signer });
+            const unloadedSigner = await this.loadLighterLibrary (libraryPath, chainId, '', this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), false);
+            this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': unloadedSigner });
             const res = await this.changeApiKey ();
             await this.handleBuilderFeeApproval (this.parseToInt (accountIndex), this.parseToInt (apiKeyIndex));
             return res;
         }
-        return signer;
+        return undefined;
     }
 
     setAuthEntry (accIdx: string, keyIdx: string, entry: Dict) {
@@ -711,7 +711,9 @@ export default class lighter extends Exchange {
         const strAccountIndex = this.numberToString (accountIndex);
         const strApiKeyIndex = this.numberToString (apiKeyIndex);
         const signer = await this.loadAccount (this.safeInteger (this.options, 'chainId'), this.getLighterPrivateKey (strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params);
-        const nonce = await this.fetchNonce (accountIndex, apiKeyIndex, this.extend (params, { 'skipNonce': false }));
+        const accountIndexInt = this.parseToInt (accountIndex);
+        const apiKeyIndexInt = this.parseToInt (apiKeyIndex);
+        const nonce = await this.fetchNonce (accountIndexInt, apiKeyIndexInt, this.extend (params, { 'skipNonce': false }));
         const expiry = this.milliseconds () + 365 * 864000;
         const signRaw: Dict = {
             'integrator_account_index': builder,
@@ -930,7 +932,7 @@ export default class lighter extends Exchange {
         return orders;
     }
 
-    async fetchNonce (accountIndex: any, apiKeyIndex: any, params: Dict = {}): Promise<Int> {
+    async fetchNonce (accountIndex: Int, apiKeyIndex: Int, params: Dict = {}): Promise<Int> {
         if ((accountIndex === undefined) || (apiKeyIndex === undefined)) {
             throw new ArgumentsRequired (this.id + ' fetchNonce() requires accountIndex and apiKeyIndex.');
         }

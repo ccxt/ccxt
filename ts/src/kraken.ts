@@ -1846,7 +1846,10 @@ export default class kraken extends Exchange {
     findMarketByAltnameOrId (id: Str): MarketInterface {
         const marketsByAltname = this.safeDict (this.options, 'marketsByAltname', {});
         if ((id !== undefined) && (id in marketsByAltname)) {
-            return this.safeDict (marketsByAltname, id) as MarketInterface;
+            const found = this.safeDict (marketsByAltname, id);
+            if (found !== undefined) {
+                return found as MarketInterface;
+            }
         }
         return this.safeMarket (id);
     }
@@ -1867,9 +1870,10 @@ export default class kraken extends Exchange {
         if (id === undefined) {
             return undefined;
         }
-        let market = this.safeDict (this.options['delistedMarketsById'], id);
-        if (market !== undefined) {
-            return market as MarketInterface;
+        const delistedMarketsByIdDict: Dict = this.safeDict (this.options, 'delistedMarketsById', {});
+        const cachedMarket = this.safeDict (delistedMarketsByIdDict, id);
+        if (cachedMarket !== undefined) {
+            return cachedMarket as MarketInterface;
         }
         const baseIdStart = 0;
         let baseIdEnd = 3;
@@ -1893,17 +1897,16 @@ export default class kraken extends Exchange {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        market = {
+        const delistedMarket: Dict = {
             'symbol': symbol,
             'base': base,
             'quote': quote,
             'baseId': baseId,
             'quoteId': quoteId,
         };
-        const delistedMarketsByIdDict: Dict = this.safeDict (this.options, 'delistedMarketsById', {});
-        delistedMarketsByIdDict[id] = market;
+        delistedMarketsByIdDict[id] = delistedMarket;
         this.options['delistedMarketsById'] = delistedMarketsByIdDict;
-        return market as MarketInterface;
+        return delistedMarket as MarketInterface;
     }
 
     parseOrderStatus (status: Str): Str {

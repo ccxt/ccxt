@@ -880,7 +880,7 @@ function goChan3LowerAbsent (content: string, table: Map<string, string>): strin
 // ===== GO-CHAN3 WS: ws cache objects travel as a Go interface element (never MapTyped: that nils them) =====
 // OrderBookInterface: every watchOrderBook* core sends the live book (`ob.Limit()` on a typed local, `ob.(OrderBookInterface).Limit()` on a box)
 // or forwards an untabled Watch/WatchMultiple receive, unboxed at the send with OrderBookTyped.
-function goChan3WsInterface (type: string): boolean { return /^(?:ccxt\.)?(?:OrderBookInterface|ArrayCacheInterface|ClientInterface)$/.test (type); }
+function goChan3WsInterface (type: string): boolean { return /^(?:ccxt\.)?(?:OrderBookInterface|ArrayCacheInterface|ClientInterface|LighterSigner)$/.test (type); }
 
 // T as spelled in a file of package ccxt (q === '') or an importer (q === 'ccxt.')
 function goChan3QualType (type: string, q: string): string { return goChan3WsInterface (type) ? (q + type.replace (/^ccxt\./, '')) : type; }
@@ -1487,6 +1487,15 @@ function goChan3Cores (content: string, masked: string, table: Map<string, strin
                         if (bal.value !== expr) { edits.push ({ 'start': bodyStart + open + 1, 'end': bodyStart + close - 1, 'text': 'Value: ' + bal.value }); }
                         proof = { 'type': 'map[string]any' };
                     }
+                    if ((proof.reason !== undefined) && (want === 'LighterSigner') && /^[a-z]\w*$/.test (expr)) {
+                        const cachedDecl = new RegExp ('\\n(\\t+)var ' + expr + ' any = this\\.SafeValue\\((\\w+), "signer"\\)').exec (fnMasked);
+                        const binds = fnMasked.match (new RegExp ('(?<![\\w.])' + expr + '(?:\\s*,\\s*\\w+)*\\s*(?::?=(?!=)|\\+=)|var ' + expr + ' ', 'g')) || [];
+                        if ((cachedDecl !== null) && (binds.length === 1)) {
+                            const start = bodyStart + cachedDecl.index + 1;
+                            if (!edits.some ((e) => (e.start === start))) { edits.push ({ 'start': start, 'end': bodyStart + cachedDecl.index + cachedDecl[0].length, 'text': cachedDecl[1] + expr + ', _ := ' + cachedDecl[2] + '["signer"].(' + goChan3QualType ('LighterSigner', q) + ')' }); }
+                            proof = { 'type': 'LighterSigner' };
+                        }
+                    }
                     const ws = (proof.reason !== undefined) ? goChan3WsSend (expr, fnMasked, want, q) : undefined;
                     if (ws !== undefined) {
                         if (ws !== expr) { edits.push ({ 'start': bodyStart + open + 1, 'end': bodyStart + close - 1, 'text': 'Value: ' + ws }); }
@@ -1653,6 +1662,10 @@ function goChan3ConsumerEdits (content: string, masked: string, table: Map<strin
                 const uses = rest.match (new RegExp ('(?<![\\w.])' + x + '(?![\\w.])', 'g')) || [];
                 const sends = rest.match (new RegExp ('\\n\\t+ch <- (?:ccxt\\.)?AsyncResult\\[[^\\n]*\\]\\{Value: (?:[\\w.]+From(?:Map|List)\\()?' + x + '\\)?\\}', 'g')) || [];
                 if (!rebound && !closure && !nilCmp && uses.length && (uses.length === sends.length) && (coreSendAt (at) === type)) { continue; }
+                if (!rebound && !closure && (type === 'LighterSigner')) {
+                    edits.push ({ 'start': ls, 'end': end, 'text': short[1] + 'var ' + x + ' ' + goChan3QualType (type, q) + ' = ' + name + '.Value' });
+                    continue;
+                }
                 if (!rebound && !closure && nilable) {
                     // nilable T handed on through any: BoxAbsent keeps absent == nil (typed-nil trap)
                     edits.push ({ 'start': ls, 'end': end, 'text': short[1] + x + ' := ' + q + 'BoxAbsent(' + name + '.Value)' });
@@ -5669,6 +5682,7 @@ const GO_UNIFIED_SLICE_PARAMS: { [method: string]: { [index: number]: string } }
     [ {"0":"[]any"}, 'parseLastPricesList' ],
     [ {"0":"[]any"}, 'parseTickerList parseOpenInterestRow' ],
     [ {"0":"[]any"}, 'completeRawTopics buildOHLCVC' ],
+    [ {"0":"[]any"}, 'parseOHLCVs' ],
 ]);
 const GO_WRAPPER_SLICE_CONVERSIONS: { [tsType: string]: string } = { 'OrderRequest[]': 'ConvertOrderRequestListToArray', 'CancellationRequest[]': 'ConvertCancellationRequestListToArray', 'string[][]': 'ConvertStringMatrixToArray', 'string[]': 'StringSliceToList' };
 const GO_UNCALLED_STRING_PARAMS: { [method: string]: number[] } = { 'bingx.getOrderBookLimitByMarketType': [ 0 ], 'hitbtc.convertCurrencyNetwork': [ 2, 3 ], 'hyperliquid.resolveOutcomeInput': [ 0 ],
@@ -11172,6 +11186,7 @@ ${constStatements.join('\n')}
         baseClass = this.coerceTypedStringAccessors (baseClass);
         baseClass = this.coerceStringPtrMethods (baseClass, CCXT_GO_STRING_PTR_METHOD_NAMES, true);
     baseClass = this.coerceTypedMapAccessors (baseClass);
+        baseClass = this.retypeGoMapMethod (baseClass, 'BaseExchange', 'ConvertTradingViewToOHLCV', undefined, true, '[]any');
 
         const baseMethods = this.transpiledBaseMethodsBody (baseClass);
         if (baseMethods !== undefined) {
@@ -12687,6 +12702,9 @@ const GO_UNTYPED_NIL_PARAMS: { [method: string]: string[] } = {
     'ParseBorrowRateHistories': [ 'codes' ],
     'InsertMissingCandles': [ 'since' ],
     'FilterEventsBySearchIn': [ 'queries' ],
+    'FilterBySinceLimit': [ 'array' ],
+    'ParseOrders': [ 'orders' ],
+    'RequireValue': [ 'value' ],
 };
 
 // Producers whose every Go return path is a two-element []any literal (or a call to another entry).
@@ -19094,10 +19112,11 @@ function goAwaitedValueNilSafe (rhs: string, lines: string[], i: number): boolea
     if (holder === null) { return false; }
     if ((i >= 3) && (lines[i - 1].trim () === '} else {') && /^\w+ = nil$/.test (lines[i - 2].trim ()) && (lines[i - 3].trim () === 'if ' + holder[1] + '.Value == nil {')) { return true; }
     const plainProducers = [ 'FetchWebEndpointAsync', 'EthRpcAsync' ];
+    const inWebEndpoint = lines.some ((l) => /^func \(this \*BaseExchange\) fetchWebEndpointBody\(/.test (l));
     const receive = new RegExp ('^\\s*' + holder[1] + ' := <-this\\.(\\w+)\\(');
     for (let j = i - 1; j >= 0; j--) {
         const producer = receive.exec (lines[j]);
-        if (producer !== null) { return plainProducers.includes (producer[1]); }
+        if (producer !== null) { return plainProducers.includes (producer[1]) || (inWebEndpoint && (producer[1] === 'CallDynamically')); }
     }
     return false;
 }

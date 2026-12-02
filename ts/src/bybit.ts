@@ -5154,8 +5154,8 @@ export default class bybit extends Exchange {
             const order = this.safeDict (orders, i);
             const symbol = this.safeString (order, 'symbol');
             const market = this.market (symbol);
-            let currentCategory: Str = undefined;
-            [ currentCategory, query ] = this.getBybitType ('cancelOrders', market, query);
+            const [ currentCategory, currentQuery ] = this.getBybitType ('cancelOrders', market, query);
+            query = currentQuery;
             if (currentCategory === 'inverse') {
                 throw new NotSupported (this.id + ' cancelOrdersForSymbols does not allow inverse orders');
             }

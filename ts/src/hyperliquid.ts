@@ -617,12 +617,11 @@ export default class hyperliquid extends Exchange {
         let userProvidedDexesLength = 0;
         if (dexesProvided !== undefined) {
             userProvidedDexesLength = dexesProvided.length;
-        }
-        if (userProvidedDexesLength > 0) {
-            for (let i = 0; i < userProvidedDexesLength; i++) {
+            for (let i = 0; i < dexesProvided.length; i++) {
                 fetchDexesList.push (this.safeString (dexesProvided, i));
             }
-        } else {
+        }
+        if (userProvidedDexesLength === 0) {
             const fetchDexesLength = fetchDexes.length;
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the

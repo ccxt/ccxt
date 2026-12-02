@@ -1749,7 +1749,7 @@ func (this *BaseExchange) RandNumber(size any) int64 {
 }
 
 func (this *BaseExchange) UpdateProxySettings() {
-	proxyUrl := this.CheckProxyUrlSettings(nil, nil, nil, nil)
+	proxyUrl := this.ForceString(this.CheckProxyUrlSettings(nil, nil, nil, nil))
 	proxies := this.CheckProxySettings(nil, "", nil, nil)
 	httProxy := this.SafeString(proxies, 0)
 	httpsProxy := this.SafeString(proxies, 1)

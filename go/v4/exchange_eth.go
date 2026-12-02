@@ -791,17 +791,19 @@ func SafeInt(v any) int64 {
 	}
 }
 
+type LighterSigner = *client.TxClient
+
 // it's necessary to load lighter library in python
 // we create client with the given api credential in this function
-func (this *BaseExchange) LoadLighterLibraryAsync(path any, chainId any, privateKey any, apiKeyIndex any, accountIndex any, createClient bool) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any])
+func (this *BaseExchange) LoadLighterLibraryAsync(path any, chainId any, privateKey any, apiKeyIndex any, accountIndex any, createClient bool) <-chan AsyncResult[LighterSigner] {
+	ch := make(chan AsyncResult[LighterSigner])
 	go func() {
-		ch <- AsyncResult[any]{Value: this.loadLighterLibraryHelper(derefScalar(path).(string), uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)), createClient)}
+		ch <- AsyncResult[LighterSigner]{Value: this.loadLighterLibraryHelper(derefScalar(path).(string), uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)), createClient)}
 	}()
 	return ch
 }
 
-func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64, createClient bool) any {
+func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64, createClient bool) LighterSigner {
 	if createClient {
 		txClient := this.lighterCreateClient(nil, chainId, privateKey, apiKeyIndex, accountIndex)
 		return txClient
@@ -809,11 +811,11 @@ func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, 
 	return nil
 }
 
-func (this *BaseExchange) LighterCreateClient(signer any, chainId any, privateKey any, apiKeyIndex any, accountIndex any) any {
+func (this *BaseExchange) LighterCreateClient(signer any, chainId any, privateKey any, apiKeyIndex any, accountIndex any) LighterSigner {
 	return this.lighterCreateClient(signer, uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)))
 }
 
-func (this *BaseExchange) lighterCreateClient(signer any, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64) any {
+func (this *BaseExchange) lighterCreateClient(signer any, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64) LighterSigner {
 	url := this.ImplodeHostname(this.UrlsApi["public"])
 
 	httpClient := http.NewClient(url)

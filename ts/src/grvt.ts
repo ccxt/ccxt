@@ -1798,8 +1798,8 @@ export default class grvt extends Exchange {
         const currency = this.currency (code);
         const defaultFromAccountId = this.safeString (this.options, 'userMainAccountId');
         const isInternal = this.inArray (fromAccount, [ 'trading', 'funding' ]) && this.inArray (toAccount, [ 'trading', 'funding' ]);
-        let fromSubAccount: string = fromAccount;
-        let toSubAccount: Str = toAccount;
+        let fromSubAccount: Str = undefined;
+        let toSubAccount: Str = undefined;
         let paramsFundingAccountId: Dict = params;
         if (isInternal) {
             const [ tradingAccountId, paramsTradingAccountId ] = this.handleOptionStringAndParams (params, 'transfer', 'tradingAccountId');
@@ -1819,23 +1819,29 @@ export default class grvt extends Exchange {
             }
             paramsFundingAccountId = paramsFunding;
         }
+        const isFromFundingAccount = (fromSubAccount === 'funding') || ((fromSubAccount === undefined) && (fromAccount === 'funding'));
         const request: Dict = {
             'from_account_id': this.safeString (paramsFundingAccountId, 'from_account_id', defaultFromAccountId),
-            'from_sub_account_id': this.safeString (paramsFundingAccountId, 'from_sub_account_id', fromSubAccount),
+            'from_sub_account_id': this.safeString (paramsFundingAccountId, 'from_sub_account_id', fromAccount),
             'to_account_id': this.safeString (paramsFundingAccountId, 'to_account_id', defaultFromAccountId),
-            'to_sub_account_id': this.safeString (paramsFundingAccountId, 'to_sub_account_id', toSubAccount),
+            'to_sub_account_id': this.safeString (paramsFundingAccountId, 'to_sub_account_id', toAccount),
             'currency': currency['id'],
             'num_tokens': this.currencyToPrecision (code, amount),
             'signature': this.defaultSignature (),
             'transfer_type': 'STANDARD',
             'transfer_metadata': null,
         };
+        if ((fromSubAccount !== undefined) && (this.safeString (paramsFundingAccountId, 'from_sub_account_id') === undefined)) {
+            request['from_sub_account_id'] = fromSubAccount;
+        }
+        if ((toSubAccount !== undefined) && (this.safeString (paramsFundingAccountId, 'to_sub_account_id') === undefined)) {
+            request['to_sub_account_id'] = toSubAccount;
+        }
         let response = undefined;
         try {
             response = await this.privateTradingPostFullV1Transfer (this.extend (this.createSignedRequest (request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId));
         } catch (error) {
             const msg = this.exceptionMessage (error);
-            const isFromFundingAccount = fromSubAccount === 'funding';
             if (isFromFundingAccount && (msg.indexOf ('You are not authorized') >= 0)) {
                 throw new PermissionDenied (this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
             }
