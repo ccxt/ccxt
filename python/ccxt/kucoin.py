@@ -4385,7 +4385,7 @@ class kucoin(Exchange, ImplicitAPI):
                             request['leverage'] = 1
                 reduceOnly = self.safe_bool(paramsOmitted, 'reduceOnly', False)
                 hedged = False
-                hedged, paramsOmitted = self.handle_param_bool(paramsOmitted, 'hedged', hedged)
+                hedged, paramsOmitted = self.handle_param_bool(paramsOmitted, 'hedged', False)
                 if hedged is True:
                     positionSide = 'SHORT'
                     if side == 'buy':
