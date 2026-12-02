@@ -129,7 +129,7 @@ public partial class paradex : ccxt.paradex
      * @param {string} channel the channel to unsubscribe from
      * @returns {object} the unsubscribe request
      */
-    public virtual Dictionary<string, object> unsubscribeRequest(object channel)
+    public virtual Dictionary<string, object> unsubscribeRequest(string channel)
     {
         return new Dictionary<string, object>() {
             { "jsonrpc", "2.0" },
@@ -354,7 +354,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters merged into the unsubscribe request
      * @returns {boolean} true once unsubscribed
      */
-    public async virtual Task<object> unsubscribeChannelAt(object url, string topic, object channel, IList<object> subMessageHashes, IList<object> symbols, Int64 index, IDictionary<string, object> parameters = null)
+    public async virtual Task<object> unsubscribeChannelAt(object url, string topic, string channel, IList<object> subMessageHashes, IList<object> symbols, Int64 index, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? symbol = this.safeString(symbols, index);
@@ -376,7 +376,7 @@ public partial class paradex : ccxt.paradex
             { "symbols", channelSymbols },
         };
         Dictionary<string, object> request = this.unsubscribeRequest(channel);
-        return await this.sendUnsubscribe(url, ("unsubscribe:" + (channel)), request, subscription, parameters);
+        return await this.sendUnsubscribe(url, ("unsubscribe:" + channel), request, subscription, parameters);
     }
 
     /**
