@@ -5750,6 +5750,7 @@ const GO_UNIFIED_FLOAT64_PARAMS: { [method: string]: number[] } = goGroupedTable
         + ' repayIsolatedMargin' ],
     [ [2,3], 'createTwapOrder' ],
     [ [3,4], 'calculateFee' ],
+    [ [3], 'createOrder createOrderWs' ],
 ]);
 ansi.nice;
 

@@ -10186,8 +10186,11 @@ export default class Exchange extends BaseExchange {
     }
 
     async editOrderWs (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (amount === undefined) {
+            throw new ArgumentsRequired (this.id + ' editOrderWs() requires an amount argument');
+        }
         await this.cancelOrderWs (id, symbol);
-        return await this.createOrderWs (symbol, type, side, amount as number, price, params);
+        return await this.createOrderWs (symbol, type, side, amount, price, params);
     }
 
     async fetchClosedOrdersWs (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
@@ -10361,8 +10364,11 @@ export default class Exchange extends BaseExchange {
     }
 
     async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (amount === undefined) {
+            throw new ArgumentsRequired (this.id + ' editOrder() requires an amount argument');
+        }
         await this.cancelOrder (id, symbol);
-        return await this.createOrder (symbol, type, side, amount as number, price, params);
+        return await this.createOrder (symbol, type, side, amount, price, params);
     }
 
     async editOrderWithClientOrderId (clientOrderId: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
