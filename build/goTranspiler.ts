@@ -890,6 +890,13 @@ function goChan3QualType (type: string, q: string): string { return goChan3WsInt
 function goChan3WsSend (expr: string, fnMasked: string, want: string | undefined, q: string): string | undefined {
     if ((want === undefined) || !goChan3WsInterface (want)) { return undefined; }
     const t = goChan3QualType (want, q);
+    if (/LighterSigner$/.test (t)) {
+        if (/^[a-z]\w*$/.test (expr)) {
+            const bind = new RegExp ('\\n\\t*' + expr + ' := (r\\d*)\\.Value\\n').exec (fnMasked);
+            if ((bind !== null) && (new RegExp ('\\n\\t*' + bind[1] + ' := <-this\\.LoadLighterLibraryAsync\\(').exec (fnMasked) !== null)) { return expr; }
+        }
+        return undefined;
+    }
     if (new RegExp ('^\\w+(?:\\.\\(' + t.replace ('.', '\\.') + '\\))?\\.Limit\\(\\)$').test (expr)) { return expr; } // Limit() returns OrderBookInterface
     let name = expr;
     const local = /^[a-z]\w*$/.exec (expr);
