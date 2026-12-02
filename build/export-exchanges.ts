@@ -533,7 +533,6 @@ function exportSupportedAndCertifiedExchanges (exchanges, { allExchangesPaths, c
         'bitget',
         'hyperliquid',
         'bingx',
-        'mexc',
         'cryptocom',
         'hashkey',
         'woofipro',
