@@ -334,15 +334,18 @@ export default class foxbit extends foxbitRest {
             const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
             const retries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
             if (notReady && (subscription !== undefined) && (emptySnapshots < retries)) {
+                const retryId = this.uuid ();
                 subscription['emptySnapshots'] = this.sum (emptySnapshots, 1);
+                subscription['retryId'] = retryId;
                 client.subscriptions[messageHash] = subscription;
                 const retryDelay = this.safeInteger (bookOptions, 'emptySnapshotRetryDelay', 1000);
                 const retryAfter = this.sum (emptySnapshots, 1) * retryDelay;
-                this.delay (retryAfter, this.retryOrderBookSnapshot, client, requestParams);
+                this.delay (retryAfter, this.retryOrderBookSnapshot, client.url, requestParams, retryId);
                 return;
             }
             if ((subscription !== undefined) && (emptySnapshots > 0)) {
                 subscription['emptySnapshots'] = 0;
+                subscription['retryId'] = undefined;
                 client.subscriptions[messageHash] = subscription;
             }
             const snapshot = this.parseOrderBook (data, symbol, undefined, 'bids', 'asks');
@@ -413,12 +416,19 @@ export default class foxbit extends foxbitRest {
      * @method
      * @name foxbit#retryOrderBookSnapshot
      * @description asks again for an orderbook snapshot that came empty, unless the book synced in the meantime
-     * @param {object} client the public websocket client
+     * @param {string} url the url of the public websocket connection
      * @param {object} requestParams the channel and the market of the orderbook subscription
-     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed or the connection was closed
+     * @param {string} retryId the id of this retry, stored on the subscription that scheduled it
+     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed or the connection that scheduled the retry is gone
      */
-    async retryOrderBookSnapshot (client: Client, requestParams: Dict) {
-        if (this.safeValue (this.clients, client.url) === undefined) {
+    async retryOrderBookSnapshot (url: string, requestParams: Dict, retryId: string) {
+        if (this.safeValue (this.clients, url) === undefined) {
+            return false;
+        }
+        const client = this.client (url);
+        const messageHash = this.messageHashFromParams (requestParams);
+        const subscription = this.safeDict (client.subscriptions, messageHash);
+        if (this.safeString (subscription, 'retryId') !== retryId) {
             return false;
         }
         const market = this.safeMarket (this.safeString (requestParams, 'market_symbol'));
