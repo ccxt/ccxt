@@ -1859,17 +1859,25 @@ class bitvavo extends bitvavo$1["default"] {
         if (error !== undefined) {
             this.handleErrorMessage(client, message);
         }
-        const methods = {
+        const eventMethods = {
             'subscribed': this.handleSubscriptionStatus,
             'unsubscribed': this.handleUnsubscriptionStatus,
             'book': this.handleOrderBook,
-            'getBook': this.handleOrderBookSnapshot,
             'trade': this.handleTrade,
             'candle': this.handleOHLCV,
             'ticker24h': this.handleTicker,
             'authenticate': this.handleAuthenticationMessage,
             'order': this.handleOrder,
             'fill': this.handleMyTrade,
+        };
+        const event = this.safeString(message, 'event');
+        let method = this.safeValue(eventMethods, event);
+        if (method !== undefined) {
+            method.call(this, client, message);
+            return;
+        }
+        const actionMethods = {
+            'getBook': this.handleOrderBookSnapshot,
             'privateCreateOrder': this.handleSingleOrder,
             'privateUpdateOrder': this.handleSingleOrder,
             'privateGetBalance': this.handleFetchBalance,
@@ -1887,16 +1895,9 @@ class bitvavo extends bitvavo$1["default"] {
             'getCandles': this.handleFetchOHLCV,
             'getMarkets': this.handleMarkets,
         };
-        const event = this.safeString(message, 'event');
-        let method = this.safeValue(methods, event);
-        if (method === undefined) {
-            const action = this.safeString(message, 'action');
-            method = this.safeValue(methods, action);
-            if (method !== undefined) {
-                method.call(this, client, message);
-            }
-        }
-        else {
+        const action = this.safeString(message, 'action');
+        method = this.safeValue(actionMethods, action);
+        if (method !== undefined) {
             method.call(this, client, message);
         }
     }
