@@ -1029,6 +1029,11 @@ export default class foxbit extends foxbitRest {
         if ((average !== undefined) && Precise.stringEq (average, '0')) {
             average = undefined;
         }
+        const state = this.safeString (order, 'state');
+        let status = this.parseWsOrderStatus (state);
+        if ((state === 'REJECTED') && !this.isFinalOrderEvent (order)) {
+            status = undefined;
+        }
         return this.safeOrder ({
             'id': this.safeString (order, 'id'),
             'clientOrderId': this.safeString (order, 'client_order_id'),
@@ -1037,7 +1042,7 @@ export default class foxbit extends foxbitRest {
             'datetime': this.iso8601 (timestamp),
             'lastTradeTimestamp': undefined,
             'lastUpdateTimestamp': this.safeInteger (order, 'updated_at'),
-            'status': this.parseWsOrderStatus (this.safeString (order, 'state')),
+            'status': status,
             'symbol': orderMarket['symbol'],
             'type': this.safeStringLower (order, 'type'),
             'timeInForce': undefined,

@@ -6461,7 +6461,7 @@
                             "datetime": "2026-12-01T11:56:09.610Z",
                             "lastTradeTimestamp": null,
                             "lastUpdateTimestamp": 1796126170000,
-                            "status": "rejected",
+                            "status": null,
                             "symbol": "BTC/BRL",
                             "type": "limit",
                             "timeInForce": null,
