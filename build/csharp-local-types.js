@@ -16088,3 +16088,1027 @@ function wsWatchedTupleCacheSlot (csharp, declaration, printed) {
     const read = new RegExp ('(\\n[ \\t]*)var ' + name + ' = (\\(\\(IList<object>\\) \\w+\\)\\[2\\])\\s*$');
     return printed.replace (read, (match, lead, value) => lead + type + ' ' + name + ' = ((' + type + ')' + value + ')');
 }
+
+// ---- H105-C01: Pro/WebSocket toArray elimination via typed OHLCV tuples, generic watch wrappers, and typed futures ----
+const H105C01_OHLCV_TUPLE = '(string, string, ccxt.pro.ArrayCacheByTimestamp)';
+const H105C01_FILTERS = new Set ([ 'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterBySymbolsSinceLimit', 'filterByCurrencySinceLimit' ]);
+const h105c01FileCache = new WeakMap ();
+
+function h105c01IsProExchangeFile (source) {
+    const fileName = (source?.fileName ?? '').replace (/\\/g, '/');
+    return fileName.includes ('ts/src/pro/') && !fileName.includes ('ts/src/pro/test/');
+}
+
+function h105c01SplitTopLevelCommas (text) {
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '<' || ch === '(' || ch === '[') { depth++; } else if (ch === '>' || ch === ')' || ch === ']') { depth--; } else if (ch === ',' && depth === 0) {
+            parts.push (text.slice (start, i).trim ());
+            start = i + 1;
+        }
+    }
+    const tail = text.slice (start).trim ();
+    if (tail.length > 0) { parts.push (tail); }
+    return parts;
+}
+
+function h105c01ParamNames (paramList) {
+    return h105c01SplitTopLevelCommas (paramList).map ((p) => {
+        const head = p.split ('=')[0].trim ();
+        const m = /([A-Za-z_]\w*)$/.exec (head);
+        return m ? m[1] : undefined;
+    });
+}
+
+function h105c01InjectTypeArg (printed, typeArg, suffix = '') {
+    return printed.replace (/^(\s*(?:this|client)\.[A-Za-z_]\w*)(?:<object>)?\(/, '$1' + suffix + '<' + typeArg + '>(');
+}
+
+function h105c01WatchWrapperMethod (source, name, depth = 0) {
+    if (depth > 3 || typeof name !== 'string' || WS_RESOLVE_WATCH_CORES.includes (name)) { return undefined; }
+    const methods = sourceFileMethods (source, name).filter ((m) => m.body !== undefined);
+    if (methods.length !== 1) { return undefined; }
+    const method = methods[0];
+    if (!(method.modifiers ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
+            || (method.modifiers ?? []).some ((m) => m.kind === ts.SyntaxKind.OverrideKeyword || m.kind === ts.SyntaxKind.StaticKeyword)) {
+        return undefined;
+    }
+    let ok = true;
+    let returns = 0;
+    const visit = (n) => {
+        if (!ok || (n !== method && isFunctionScope (n))) { return; }
+        if (n.kind === ts.SyntaxKind.ReturnStatement) {
+            returns++;
+            const e = stripParens (n.expression);
+            if (e === undefined || (e.kind === ts.SyntaxKind.Identifier && e.text === 'undefined')) { return; }
+            if (h28c01WatchLocal (method, e) !== undefined) { return; }
+            const call = (e.kind === ts.SyntaxKind.AwaitExpression) ? e.expression : undefined;
+            const callee = call?.expression;
+            ok = call?.kind === ts.SyntaxKind.CallExpression && callee?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && callee.expression?.kind === ts.SyntaxKind.ThisKeyword
+                && (WS_RESOLVE_WATCH_CORES.includes (callee.name?.text) || h105c01WatchWrapperMethod (source, callee.name?.text, depth + 1) !== undefined);
+            return;
+        }
+        n.forEachChild (visit);
+    };
+    method.body.forEachChild (visit);
+    return (ok && returns > 0) ? method : undefined;
+}
+
+function h105c01WatchCallInfo (source, call) {
+    const callee = call?.expression;
+    if (call?.kind !== ts.SyntaxKind.CallExpression || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword) {
+        return undefined;
+    }
+    const name = callee.name?.text;
+    if (WS_RESOLVE_WATCH_CORES.includes (name)) { return { name, method: undefined, needsCompanion: false }; }
+    const method = h105c01WatchWrapperMethod (source, name, 0);
+    if (method === undefined) { return undefined; }
+    return { name, method, needsCompanion: !h28c01IsWrapper (method) };
+}
+
+function h105c01CacheFieldBox (source, fieldName) {
+    if (WS_RESOLVE_CACHE_FIELDS.includes (fieldName)) { return 'ArrayCache'; }
+    const boxes = new Set ();
+    let ok = true;
+    const visit = (n) => {
+        if (!ok) { return; }
+        if (n.kind === ts.SyntaxKind.BinaryExpression && n.operatorToken?.kind === ts.SyntaxKind.EqualsToken
+                && n.left?.kind === ts.SyntaxKind.PropertyAccessExpression && n.left.expression?.kind === ts.SyntaxKind.ThisKeyword
+                && n.left.name?.text === fieldName) {
+            const rhs = stripParens (n.right);
+            if (rhs?.kind === ts.SyntaxKind.Identifier && rhs.text === 'undefined') { return; }
+            const ctor = arrayCacheConstructorName (rhs);
+            if (ctor === undefined) { ok = false; return; }
+            boxes.add (ctor);
+        }
+        n.forEachChild (visit);
+    };
+    source?.forEachChild (visit);
+    return (ok && boxes.size > 0) ? wsJoinCacheBoxes (boxes) : undefined;
+}
+
+function h105c01ResolvedCacheBox (csharp, value, depth = 0) {
+    let v = value;
+    while (v?.kind === ts.SyntaxKind.ParenthesizedExpression || v?.kind === ts.SyntaxKind.AsExpression) { v = v.expression; }
+    if (v === undefined || depth > 4) { return undefined; }
+    if (v.kind === ts.SyntaxKind.ConditionalExpression) {
+        const a = h105c01ResolvedCacheBox (csharp, v.whenTrue, depth + 1);
+        const b = h105c01ResolvedCacheBox (csharp, v.whenFalse, depth + 1);
+        return (a !== undefined && b !== undefined) ? wsJoinCacheBoxes (new Set ([ a, b ])) : undefined;
+    }
+    if (v.kind === ts.SyntaxKind.PropertyAccessExpression && v.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+        const fb = h105c01CacheFieldBox (v.getSourceFile?.(), v.name?.text);
+        if (fb !== undefined) { return fb; }
+    }
+    if (v.kind === ts.SyntaxKind.ElementAccessExpression && v.expression?.kind === ts.SyntaxKind.ElementAccessExpression
+            && v.expression.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && v.expression.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+            && v.expression.expression.name?.text === 'ohlcvs') {
+        return 'ArrayCacheByTimestamp';
+    }
+    const base = wsResolvedCacheBox (csharp, v, depth);
+    if (base !== undefined) { return base; }
+    if (v.kind === ts.SyntaxKind.Identifier) {
+        const scope = enclosingFunction (v);
+        let declType;
+        const findDecl = (n) => {
+            if (declType !== undefined || (n !== scope && isFunctionScope (n))) { return; }
+            if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.Identifier && n.name.text === v.text && n.type !== undefined) {
+                const tname = n.type.typeName?.text;
+                if (ARRAY_CACHE_ALL_CTORS.includes (tname)) { declType = tname; }
+            }
+            n.forEachChild (findDecl);
+        };
+        scope?.forEachChild (findDecl);
+        if (declType !== undefined) { return declType; }
+        const writes = wsIdentifierWrites (v, scope);
+        if (writes !== undefined) {
+            const boxes = new Set ();
+            for (const w of writes) {
+                const b = h105c01ResolvedCacheBox (csharp, w, depth + 1);
+                if (b === undefined) { return undefined; }
+                boxes.add (b);
+            }
+            return wsJoinCacheBoxes (boxes);
+        }
+    }
+    return undefined;
+}
+
+const H105C01_LIST_METHODS = new Set ([ 'parseOrders', 'parseTrades', 'parseTransactions', 'parseOHLCVs', 'parsePositions', 'parseMyTrades' ]);
+function h105c01IsListExpr (csharp, value, scope, depth = 0) {
+    let v = value;
+    while (v?.kind === ts.SyntaxKind.ParenthesizedExpression || v?.kind === ts.SyntaxKind.AsExpression) { v = v.expression; }
+    if (v === undefined || depth > 4) { return false; }
+    if (v.kind === ts.SyntaxKind.ArrayLiteralExpression) { return true; }
+    if (v.kind === ts.SyntaxKind.CallExpression && v.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && v.expression.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+        const m = v.expression.name?.text;
+        if (H105C01_LIST_METHODS.has (m)) { return true; }
+        if (m === 'filterByArray' && v.arguments?.length >= 4 && v.arguments[3]?.kind === ts.SyntaxKind.FalseKeyword) { return true; }
+    }
+    if (v.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (v, scope ?? enclosingFunction (v));
+        return writes !== undefined && writes.length > 0 && writes.every ((w) => h105c01IsListExpr (csharp, w, scope ?? enclosingFunction (v), depth + 1));
+    }
+    return false;
+}
+
+function h105c01SelfPrependHead (node, name) {
+    if (node?.kind === ts.SyntaxKind.BinaryExpression && node.operatorToken?.kind === ts.SyntaxKind.PlusToken
+            && node.left?.kind === ts.SyntaxKind.StringLiteral && node.right?.kind === ts.SyntaxKind.Identifier && node.right.text === name) {
+        return node.left.text;
+    }
+    return undefined;
+}
+
+function h105c01HashPrefixes (node, scope, params, depth = 0) {
+    const any = [ { 'lit': '', 'exact': false } ];
+    if (node === undefined || depth > 12) { return any; }
+    if (node.kind === ts.SyntaxKind.StringLiteral || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return [ { 'lit': node.text, 'exact': true } ]; }
+    if (node.kind === ts.SyntaxKind.ParenthesizedExpression || node.kind === ts.SyntaxKind.AsExpression) { return h105c01HashPrefixes (node.expression, scope, params, depth + 1); }
+    if (node.kind === ts.SyntaxKind.BinaryExpression && node.operatorToken?.kind === ts.SyntaxKind.PlusToken) {
+        const lefts = h105c01HashPrefixes (node.left, scope, params, depth + 1);
+        const rights = h105c01HashPrefixes (node.right, scope, params, depth + 1);
+        const out = [];
+        for (const left of lefts) {
+            if (!left.exact) {
+                if (left.lit === '' && !left.contains) {
+                    for (const right of rights) {
+                        if (right.lit.length > 0) { out.push ({ 'lit': right.lit, 'exact': false, 'contains': true }); } else { out.push (left); }
+                    }
+                } else {
+                    out.push (left);
+                }
+                continue;
+            }
+            for (const right of rights) {
+                if (right.contains) { out.push ({ 'lit': left.lit, 'exact': false }); } else { out.push ({ 'lit': left.lit + right.lit, 'exact': right.exact }); }
+            }
+        }
+        return out.length > 0 ? out : any;
+    }
+    if (node.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (node, scope);
+        if (writes === undefined) {
+            const index = scope?.parameters?.findIndex ((p) => p.name?.kind === ts.SyntaxKind.Identifier && p.name.text === node.text);
+            if (params !== undefined && index !== undefined && index >= 0 && params[index] !== undefined) { return params[index] (false); }
+            // Recognize destructured `const [ x, _ ] = this.handleOptionStringAndParams*(..., defaultVal)` whose default is a '/...' ws channel path
+            let optDefault;
+            const findDestruct = (n) => {
+                if (optDefault !== undefined || (n !== scope && isFunctionScope (n))) { return; }
+                if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.ArrayBindingPattern
+                        && n.name.elements?.[0]?.name?.kind === ts.SyntaxKind.Identifier && n.name.elements[0].name.text === node.text
+                        && n.initializer?.kind === ts.SyntaxKind.CallExpression && n.initializer.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                        && n.initializer.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+                        && (n.initializer.expression.name?.text === 'handleOptionStringAndParams' || n.initializer.expression.name?.text === 'handleOptionStringAndParams2')) {
+                    optDefault = n.initializer.arguments?.[n.initializer.arguments.length - 1];
+                }
+                n.forEachChild (findDestruct);
+            };
+            scope?.forEachChild (findDestruct);
+            if (optDefault !== undefined) {
+                const dp = h105c01HashPrefixes (optDefault, scope, params, depth + 1);
+                if (dp.length > 0 && dp.every ((h) => h.lit.startsWith ('/') && !h.contains)) { return [ { 'lit': '/', 'exact': false } ]; }
+            }
+            return wsHashPrefixes (node, scope, params, depth);
+        }
+        const selfAppends = writes.selfAppends ?? [];
+        const prepends = writes.filter ((w) => h105c01SelfPrependHead (w, node.text) !== undefined);
+        const own = writes.filter ((w) => !selfAppends.includes (w) && !prepends.includes (w)).flatMap ((w) => h105c01HashPrefixes (w, scope, params, depth + 1));
+        let out = own.concat (selfAppends.flatMap ((w) => wsSelfAppendTail (w, node.text).reduce ((acc, op) => acc.flatMap ((left) => (!left.exact) ? [ left ] : h105c01HashPrefixes (op, scope, params, depth + 1).map ((right) => ({ 'lit': left.lit + right.lit, 'exact': right.exact }))), own).map ((h) => ({ ...h, 'exact': false }))));
+        for (const pw of prepends) {
+            const head = h105c01SelfPrependHead (pw, node.text);
+            out = out.concat (out.map ((h) => h.contains ? { 'lit': head, 'exact': false } : { 'lit': head + h.lit, 'exact': h.exact }));
+        }
+        return writes.appended ? out.map ((h) => ({ ...h, 'exact': false })) : out;
+    }
+    return wsHashPrefixes (node, scope, params, depth);
+}
+
+function h105c01HashListPrefixes (node, scope, params, depth = 0) {
+    const any = [ { 'lit': '', 'exact': false } ];
+    if (node === undefined || depth > 6) { return any; }
+    if (node.kind === ts.SyntaxKind.ArrayLiteralExpression) { return node.elements.flatMap ((e) => h105c01HashPrefixes (e, scope, params, depth + 1)); }
+    if (node.kind !== ts.SyntaxKind.Identifier) { return any; }
+    const writes = wsIdentifierWrites (node, scope);
+    if (writes === undefined) {
+        const index = scope?.parameters?.findIndex ((p) => p.name?.kind === ts.SyntaxKind.Identifier && p.name.text === node.text);
+        if (params !== undefined && index !== undefined && index >= 0 && params[index] !== undefined) { return params[index] (true); }
+        return any;
+    }
+    const out = [];
+    for (const w of writes) { if (w.kind !== ts.SyntaxKind.ArrayLiteralExpression) { return any; } out.push (...w.elements.flatMap ((e) => h105c01HashPrefixes (e, scope, params, depth + 1))); }
+    let escapes = false;
+    const visit = (n) => {
+        if (n !== scope && isFunctionScope (n)) { return; }
+        if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && n.expression.expression?.kind === ts.SyntaxKind.Identifier && n.expression.expression.text === node.text) {
+            if (n.expression.name?.text === 'push' && n.arguments.length === 1) { out.push (...h105c01HashPrefixes (n.arguments[0], scope, params, depth + 1)); } else { escapes = true; }
+        }
+        if (n.kind === ts.SyntaxKind.ElementAccessExpression && n.expression?.kind === ts.SyntaxKind.Identifier && n.expression.text === node.text && n.parent?.kind === ts.SyntaxKind.BinaryExpression && n.parent.left === n) { escapes = true; }
+        n?.forEachChild (visit);
+    };
+    scope?.forEachChild (visit);
+    return escapes ? any : out;
+}
+
+function h105c01WatchedPrefixes (call, callerScope, callerParams, depth = 0) {
+    if (depth > 3 || call?.kind !== ts.SyntaxKind.CallExpression || call.expression?.kind !== ts.SyntaxKind.PropertyAccessExpression || call.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
+    const name = call.expression.name?.text;
+    const args = call.arguments ?? [];
+    if (WS_RESOLVE_WATCH_CORES.includes (name)) {
+        return (name === 'watch') ? h105c01HashPrefixes (args[1], callerScope, callerParams, 0) : h105c01HashListPrefixes (args[1], callerScope, callerParams, 0);
+    }
+    const methods = sourceFileMethods (call.getSourceFile (), name).filter ((m) => m.body !== undefined);
+    if (methods.length !== 1) { return undefined; }
+    const method = methods[0];
+    const params = (method.parameters ?? []).map ((p, i) => (asList) => {
+        if (p.dotDotDotToken !== undefined) { return [ { 'lit': '', 'exact': false } ]; }
+        const arg = (i < args.length) ? args[i] : p.initializer;
+        return asList ? h105c01HashListPrefixes (arg, callerScope, callerParams, 0) : h105c01HashPrefixes (arg, callerScope, callerParams, 0);
+    });
+    const watched = [];
+    let ok = true;
+    let returns = 0;
+    const valueOf = (expr) => {
+        let e = stripParens (expr);
+        if (e === undefined || (e.kind === ts.SyntaxKind.Identifier && e.text === 'undefined')) { return true; }
+        if (e.kind === ts.SyntaxKind.Identifier) { const writes = wsIdentifierWrites (e, method); return writes !== undefined && writes.length === 1 && valueOf (writes[0]); }
+        if (e.kind !== ts.SyntaxKind.AwaitExpression) { return false; }
+        const inner = h105c01WatchedPrefixes (e.expression, method, params, depth + 1);
+        if (inner === undefined) { return false; }
+        watched.push (...inner);
+        return true;
+    };
+    const visit = (n) => {
+        if (!ok || (n !== method && isFunctionScope (n))) { return; }
+        if (n.kind === ts.SyntaxKind.ReturnStatement) { returns++; ok = valueOf (n.expression); return; }
+        n?.forEachChild (visit);
+    };
+    method.body.forEachChild (visit);
+    return (ok && returns > 0 && watched.length > 0) ? watched : undefined;
+}
+
+function h105c01MethodParamCallPrefixes (source, scope, paramIdx, asList = false) {
+    if (scope?.kind !== ts.SyntaxKind.MethodDeclaration || scope.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const mname = scope.name.text;
+    const out = [];
+    let found = 0;
+    let ok = true;
+    const visit = (n) => {
+        if (!ok) { return; }
+        if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && n.expression.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+            const cname = n.expression.name?.text;
+            const args = n.arguments ?? [];
+            let arg;
+            if (cname === mname) {
+                found++;
+                arg = args[paramIdx];
+            } else if ((cname === 'spawn' || cname === 'delay') && args.length > 0) {
+                const tIdx = (cname === 'spawn') ? 0 : 1;
+                const tgt = args[tIdx];
+                if (tgt?.kind === ts.SyntaxKind.PropertyAccessExpression && tgt.expression?.kind === ts.SyntaxKind.ThisKeyword && tgt.name?.text === mname) {
+                    found++;
+                    arg = args[tIdx + 1 + paramIdx];
+                }
+            }
+            if (arg !== undefined) {
+                const callerScope = enclosingFunction (n);
+                const pfx = asList ? h105c01HashListPrefixes (arg, callerScope, undefined, 0) : h105c01HashPrefixes (arg, callerScope, undefined, 0);
+                if (pfx.some ((h) => h.lit === '' && !h.exact && !h.contains)) { ok = false; return; }
+                out.push (...pfx);
+            } else if (cname === mname) {
+                ok = false;
+                return;
+            }
+        }
+        n.forEachChild (visit);
+    };
+    source?.forEachChild (visit);
+    return (ok && found > 0 && out.length > 0) ? out : undefined;
+}
+
+function h105c01FutureHashPrefixes (calleeExpr, scope, source) {
+    const base = wsFutureHashPrefixes (calleeExpr, scope);
+    if (!base.some ((h) => h.lit === '' && !h.exact && !h.contains)) { return base; }
+    let r = calleeExpr;
+    if (r?.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (r, scope);
+        if (writes === undefined || writes.length !== 1) { return base; }
+        r = writes[0];
+    }
+    const isFutures = (e) => e?.kind === ts.SyntaxKind.PropertyAccessExpression && e.name?.text === 'futures' && e.expression?.kind === ts.SyntaxKind.Identifier && e.expression.text === 'client';
+    let keyExpr;
+    if (r?.kind === ts.SyntaxKind.ElementAccessExpression && isFutures (r.expression)) { keyExpr = r.argumentExpression; }
+    if (r?.kind === ts.SyntaxKind.CallExpression && r.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && (r.expression.name?.text === 'safeValue' || r.expression.name?.text === 'safeDict') && isFutures (r.arguments?.[0])) {
+        keyExpr = r.arguments[1];
+    }
+    if (keyExpr?.kind === ts.SyntaxKind.Identifier && scope?.parameters !== undefined) {
+        const idx = scope.parameters.findIndex ((p) => p.name?.kind === ts.SyntaxKind.Identifier && p.name.text === keyExpr.text);
+        if (idx >= 0) {
+            const fromCallers = h105c01MethodParamCallPrefixes (source, scope, idx, false);
+            if (fromCallers !== undefined) { return fromCallers; }
+        }
+    }
+    return base;
+}
+
+function h105c01CleanUnsubPrefixes (unsubArg, scope, source) {
+    const direct = h105c01HashPrefixes (unsubArg, scope, undefined, 0);
+    if (!direct.some ((h) => h.lit === '' && !h.exact && !h.contains)) { return direct; }
+    // Case A: unsubArg comes from safeString(paramArr, i) or paramArr[i] where paramArr is a method parameter
+    let arrId;
+    let expr = stripParens (unsubArg);
+    if (expr?.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (expr, scope);
+        if (writes !== undefined && writes.length === 1) { expr = stripParens (writes[0]); }
+    }
+    if (expr?.kind === ts.SyntaxKind.ElementAccessExpression && expr.expression?.kind === ts.SyntaxKind.Identifier) {
+        arrId = expr.expression.text;
+    } else if (expr?.kind === ts.SyntaxKind.CallExpression && expr.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+            && expr.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && expr.expression.name?.text === 'safeString'
+            && expr.arguments?.[0]?.kind === ts.SyntaxKind.Identifier) {
+        arrId = expr.arguments[0].text;
+    }
+    if (arrId !== undefined && scope?.parameters !== undefined) {
+        const idx = scope.parameters.findIndex ((p) => p.name?.kind === ts.SyntaxKind.Identifier && p.name.text === arrId);
+        if (idx >= 0) {
+            const fromCallers = h105c01MethodParamCallPrefixes (source, scope, idx, true);
+            if (fromCallers !== undefined) { return fromCallers; }
+        }
+    }
+    // Case B: inside an unsubscribe-guarded block reading subscription/pending messageHashes; verify every unWatch* in source only emits prefixed unsub hashes
+    const inUnsubGuard = (() => {
+        let cur = unsubArg;
+        while (cur && cur !== scope) {
+            if (cur.kind === ts.SyntaxKind.IfStatement) {
+                const condTxt = cur.expression?.getText?.(source) ?? '';
+                if (/unsub/i.test (condTxt)) { return true; }
+            }
+            cur = cur.parent;
+        }
+        return false;
+    })();
+    if (inUnsubGuard) {
+        const unwatchMethods = [];
+        const collect = (n) => {
+            if (n.kind === ts.SyntaxKind.MethodDeclaration && n.body !== undefined && n.name?.kind === ts.SyntaxKind.Identifier && n.name.text.startsWith ('unWatch')) {
+                unwatchMethods.push (n);
+            }
+            n.forEachChild (collect);
+        };
+        source?.forEachChild (collect);
+        if (unwatchMethods.length > 0) {
+            const out = [];
+            let ok = true;
+            for (const m of unwatchMethods) {
+                const scan = (n) => {
+                    if (!ok || (n !== m && isFunctionScope (n))) { return; }
+                    if (n.kind === ts.SyntaxKind.PropertyAssignment && (n.name?.kind === ts.SyntaxKind.StringLiteral || n.name?.kind === ts.SyntaxKind.Identifier) && n.name.text === 'messageHashes') {
+                        const pfx = h105c01HashListPrefixes (n.initializer, m, undefined, 0);
+                        if (pfx.some ((h) => h.lit === '' && !h.exact && !h.contains)) { ok = false; return; }
+                        out.push (...pfx);
+                    } else if (n.kind === ts.SyntaxKind.BinaryExpression && n.operatorToken?.kind === ts.SyntaxKind.EqualsToken
+                            && n.left?.kind === ts.SyntaxKind.ElementAccessExpression
+                            && n.left.argumentExpression?.kind === ts.SyntaxKind.StringLiteral && n.left.argumentExpression.text === 'messageHashes') {
+                        const pfx = h105c01HashListPrefixes (n.right, m, undefined, 0);
+                        if (pfx.some ((h) => h.lit === '' && !h.exact && !h.contains)) { ok = false; return; }
+                        out.push (...pfx);
+                    } else if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                            && n.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && n.expression.name?.text === 'sendSubscription'
+                            && n.arguments?.length >= 3) {
+                        const pfx = h105c01HashListPrefixes (n.arguments[2], m, undefined, 0);
+                        if (pfx.some ((h) => h.lit === '' && !h.exact && !h.contains)) { ok = false; return; }
+                        out.push (...pfx);
+                    }
+                    n.forEachChild (scan);
+                };
+                m.body.forEachChild (scan);
+            }
+            if (ok && out.length > 0) { return out; }
+        }
+    }
+    return direct;
+}
+
+function h105c01FileSettles (source) {
+    const settles = [];
+    const visit = (n) => {
+        if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression) {
+            const callee = n.expression;
+            const method = callee.name?.text;
+            const scope = enclosingFunction (n);
+            const args = n.arguments ?? [];
+            if (method === 'resolve' && callee.expression?.kind === ts.SyntaxKind.Identifier && callee.expression.text === 'client') {
+                settles.push ({ 'hashes': h105c01HashPrefixes (args[1], scope, undefined, 0), 'value': args[0], scope });
+            } else if (method === 'resolve') {
+                settles.push ({ 'hashes': h105c01FutureHashPrefixes (callee.expression, scope, source), 'value': args[0], scope });
+            } else if (callee.expression?.kind === ts.SyntaxKind.ThisKeyword && method === 'cleanUnsubscription') {
+                settles.push ({ 'hashes': h105c01CleanUnsubPrefixes (args[2], scope, source), 'value': undefined, scope });
+            } else if (callee.expression?.kind === ts.SyntaxKind.ThisKeyword && method === 'loadOrderBook') {
+                settles.push ({ 'hashes': h105c01HashPrefixes (args[1], scope, undefined, 0), 'value': undefined, scope });
+            }
+        }
+        n?.forEachChild (visit);
+    };
+    source?.forEachChild (visit);
+    return settles;
+}
+
+function h105c01SettledType (csharp, source, watched, allowList = false) {
+    const boxes = new Set ();
+    let sawList = false;
+    let meets = 0;
+    for (const rel of wsHandlerFiles (source)) {
+        const full = path.join (process.cwd (), rel);
+        const file = (path.resolve (full) === path.resolve (source.fileName)) ? source : tupleDictSourceFile (full);
+        if (file === undefined) { return undefined; }
+        for (const settle of h105c01FileSettles (file)) {
+            if (!settle.hashes.some ((h) => watched.some ((w) => wsPrefixesMeet (h, w)))) { continue; }
+            meets++;
+            if (settle.value === undefined) { return undefined; }
+            const box = h105c01ResolvedCacheBox (csharp, settle.value, 0);
+            if (box !== undefined) { boxes.add (box); continue; }
+            if (allowList && h105c01IsListExpr (csharp, settle.value, settle.scope, 0)) { sawList = true; continue; }
+            return undefined;
+        }
+    }
+    if (meets === 0) { return undefined; }
+    if (!sawList) {
+        const joined = wsJoinCacheBoxes (boxes);
+        return (joined !== undefined) ? ('ccxt.pro.' + joined) : undefined;
+    }
+    return 'IList<object>';
+}
+
+function h105c01HandlerResolvesType (csharp, handlerMethod) {
+    const boxes = new Set ();
+    let sawList = false;
+    let count = 0;
+    let ok = true;
+    const visit = (n) => {
+        if (!ok || (n !== handlerMethod && isFunctionScope (n))) { return; }
+        if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && n.expression.name?.text === 'resolve' && n.expression.expression?.kind === ts.SyntaxKind.Identifier
+                && n.expression.expression.text === 'client') {
+            count++;
+            const val = n.arguments?.[0];
+            const box = h105c01ResolvedCacheBox (csharp, val, 0);
+            if (box !== undefined) { boxes.add (box); return; }
+            if (h105c01IsListExpr (csharp, val, handlerMethod, 0)) { sawList = true; return; }
+            ok = false;
+            return;
+        }
+        n.forEachChild (visit);
+    };
+    handlerMethod.body?.forEachChild (visit);
+    if (!ok || count === 0) { return undefined; }
+    if (!sawList) {
+        const joined = wsJoinCacheBoxes (boxes);
+        return (joined !== undefined) ? ('ccxt.pro.' + joined) : undefined;
+    }
+    return 'IList<object>';
+}
+
+function h105c01DispatchMap (source) {
+    const map = new Map ();
+    for (const m of sourceFileMethods (source, 'handleMessage')) {
+        const visit = (n) => {
+            if (n !== m && isFunctionScope (n)) { return; }
+            if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+                for (const prop of n.properties) {
+                    if (prop.kind === ts.SyntaxKind.PropertyAssignment && (prop.name?.kind === ts.SyntaxKind.StringLiteral || prop.name?.kind === ts.SyntaxKind.Identifier)
+                            && prop.initializer?.kind === ts.SyntaxKind.PropertyAccessExpression && prop.initializer.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+                        const key = prop.name.text;
+                        const handlerName = prop.initializer.name?.text;
+                        if (typeof key === 'string' && typeof handlerName === 'string') {
+                            if (!map.has (key)) { map.set (key, new Set ()); }
+                            map.get (key).add (handlerName);
+                        }
+                    }
+                }
+            }
+            n.forEachChild (visit);
+        };
+        m.body?.forEachChild (visit);
+    }
+    return map;
+}
+
+function h105c01StringLiteralsOf (expr, scope) {
+    const e = stripParens (expr);
+    if (e === undefined) { return undefined; }
+    if (e.kind === ts.SyntaxKind.StringLiteral || e.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return [ e.text ]; }
+    if (e.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (e, scope);
+        if (writes === undefined || writes.appended || (writes.selfAppends?.length ?? 0) > 0) { return undefined; }
+        const out = [];
+        for (const w of writes) {
+            const u = stripParens (w);
+            if (u?.kind !== ts.SyntaxKind.StringLiteral && u?.kind !== ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return undefined; }
+            out.push (u.text);
+        }
+        return out.length > 0 ? out : undefined;
+    }
+    return undefined;
+}
+
+function h105c01UsesIdentifierInFilter (scope, name) {
+    let found = false;
+    const visit = (n) => {
+        if (found || (n !== scope && isFunctionScope (n))) { return; }
+        if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && n.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && H105C01_FILTERS.has (n.expression.name?.text)
+                && n.arguments?.[0]?.kind === ts.SyntaxKind.Identifier && n.arguments[0].text === name) {
+            found = true;
+            return;
+        }
+        n.forEachChild (visit);
+    };
+    scope?.forEachChild (visit);
+    return found;
+}
+
+function h105c01SubscriptionMethodHandler (source, arg, scope) {
+    let obj = stripParens (arg);
+    if (obj?.kind === ts.SyntaxKind.Identifier) {
+        const writes = wsIdentifierWrites (obj, scope);
+        if (writes === undefined || writes.length !== 1) { return undefined; }
+        obj = stripParens (writes[0]);
+    }
+    if (obj?.kind !== ts.SyntaxKind.ObjectLiteralExpression) { return undefined; }
+    for (const prop of obj.properties) {
+        if (prop.kind === ts.SyntaxKind.PropertyAssignment && (prop.name?.kind === ts.SyntaxKind.StringLiteral || prop.name?.kind === ts.SyntaxKind.Identifier)
+                && prop.name.text === 'method' && prop.initializer?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && prop.initializer.expression?.kind === ts.SyntaxKind.ThisKeyword) {
+            const methods = sourceFileMethods (source, prop.initializer.name?.text).filter ((m) => m.body !== undefined);
+            if (methods.length === 1) { return methods[0]; }
+        }
+    }
+    return undefined;
+}
+
+function h105c01CollectIdUses (scope, name) {
+    const uses = [];
+    const visit = (n) => {
+        if (n !== scope && isFunctionScope (n)) { return; }
+        if (n.kind === ts.SyntaxKind.Identifier && n.text === name) { uses.push (n); }
+        n.forEachChild (visit);
+    };
+    scope?.forEachChild (visit);
+    return uses;
+}
+
+function h105c01AnalyzeFile (csharp, source) {
+    if (h105c01FileCache.has (source)) { return h105c01FileCache.get (source); }
+    const info = {
+        companionWrappers: new Set (),
+        tupleResolveDecls: new Set (),
+        tupleResolveLiterals: new Set (),
+        tupleDestructDecls: new Set (),
+        tupleHolderDecls: new Set (),
+        tupleIndexReads: new Map (),
+        typedWatchDecls: new Map (),
+        condCacheDecls: new Map (),
+        reusableFutureAwaits: new Map (),
+        typedCalls: new Map (),
+    };
+    h105c01FileCache.set (source, info);
+    if (!h105c01IsProExchangeFile (source)) { return info; }
+    const registerCall = (call, callInfo, typeArg) => {
+        info.typedCalls.set (call, { typeArg, suffix: callInfo?.needsCompanion ? 'Typed' : '' });
+        if (callInfo?.needsCompanion && callInfo.method !== undefined) { info.companionWrappers.add (callInfo.method); }
+    };
+    // 1. OHLCV 3-tuple ([symbol, timeframe, ArrayCacheByTimestamp]) across handleOHLCV <-> watchOHLCV*
+    const ohlcvHandlers = sourceFileMethods (source, 'handleOHLCV').filter ((m) => m.body !== undefined);
+    const tupleProducers = [];
+    for (const h of ohlcvHandlers) {
+        const visit = (n) => {
+            if (n !== h && isFunctionScope (n)) { return; }
+            if (n.kind === ts.SyntaxKind.CallExpression && n.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                    && n.expression.name?.text === 'resolve' && n.expression.expression?.kind === ts.SyntaxKind.Identifier
+                    && n.expression.expression.text === 'client' && n.arguments?.length >= 2) {
+                const arg0 = stripParens (n.arguments[0]);
+                if (arg0?.kind === ts.SyntaxKind.ArrayLiteralExpression && arg0.elements.length === 3
+                        && h105c01ResolvedCacheBox (csharp, arg0.elements[2], 0) === 'ArrayCacheByTimestamp') {
+                    tupleProducers.push ({ kind: 'literal', node: arg0 });
+                } else if (arg0?.kind === ts.SyntaxKind.Identifier) {
+                    const uses = h105c01CollectIdUses (h, arg0.text);
+                    const decls = uses.filter ((u) => u.parent?.kind === ts.SyntaxKind.VariableDeclaration && u.parent.name === u);
+                    const init = (decls.length === 1) ? stripParens (decls[0].parent.initializer) : undefined;
+                    const onlyResolve = uses.every ((u) => (u === decls[0]) || (u.parent?.kind === ts.SyntaxKind.CallExpression && u.parent.arguments?.[0] === u
+                        && u.parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && u.parent.expression.name?.text === 'resolve'));
+                    if (onlyResolve && init?.kind === ts.SyntaxKind.ArrayLiteralExpression && init.elements.length === 3
+                            && h105c01ResolvedCacheBox (csharp, init.elements[2], 0) === 'ArrayCacheByTimestamp') {
+                        tupleProducers.push ({ kind: 'decl', node: decls[0].parent });
+                    }
+                }
+            }
+            n.forEachChild (visit);
+        };
+        h.body.forEachChild (visit);
+    }
+    if (tupleProducers.length > 0) {
+        const watchers = sourceFileMethods (source, 'watchOHLCV').concat (sourceFileMethods (source, 'watchOHLCVForSymbols')).filter ((m) => m.body !== undefined);
+        const pendingConsumers = [];
+        for (const w of watchers) {
+            const visit = (n) => {
+                if (n !== w && isFunctionScope (n)) { return; }
+                if (n.kind === ts.SyntaxKind.VariableDeclaration && n.initializer?.kind === ts.SyntaxKind.AwaitExpression) {
+                    const call = n.initializer.expression;
+                    const callInfo = h105c01WatchCallInfo (source, call);
+                    if (callInfo === undefined) { return; }
+                    if (n.name?.kind === ts.SyntaxKind.ArrayBindingPattern && n.name.elements.length === 3
+                            && n.name.elements[2]?.name?.kind === ts.SyntaxKind.Identifier
+                            && h105c01UsesIdentifierInFilter (w, n.name.elements[2].name.text)) {
+                        pendingConsumers.push ({ kind: 'destruct', decl: n, call, callInfo });
+                        return;
+                    }
+                    if (n.name?.kind === ts.SyntaxKind.Identifier) {
+                        const rname = n.name.text;
+                        const uses = h105c01CollectIdUses (w, rname).filter ((u) => u !== n.name);
+                        if (uses.length === 1 && uses[0].parent?.kind === ts.SyntaxKind.VariableDeclaration && uses[0].parent.initializer === uses[0]
+                                && uses[0].parent.name?.kind === ts.SyntaxKind.ArrayBindingPattern && uses[0].parent.name.elements.length === 3
+                                && uses[0].parent.name.elements[2]?.name?.kind === ts.SyntaxKind.Identifier
+                                && h105c01UsesIdentifierInFilter (w, uses[0].parent.name.elements[2].name.text)) {
+                            pendingConsumers.push ({ kind: 'holderDestruct', holderDecl: n, destructDecl: uses[0].parent, call, callInfo });
+                            return;
+                        }
+                        if (uses.length > 0) {
+                            const reads = [];
+                            let ok = true;
+                            let hasSlot2 = false;
+                            for (const u of uses) {
+                                const p = u.parent;
+                                if (p?.kind === ts.SyntaxKind.ElementAccessExpression && p.expression === u
+                                        && p.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral && p.argumentExpression.text === '2'
+                                        && p.parent?.kind === ts.SyntaxKind.VariableDeclaration && p.parent.initializer === p && p.parent.name?.kind === ts.SyntaxKind.Identifier
+                                        && h105c01UsesIdentifierInFilter (w, p.parent.name.text)) {
+                                    reads.push ({ decl: p.parent, holder: rname, slot: 2, fallback: undefined });
+                                    hasSlot2 = true;
+                                    continue;
+                                }
+                                if (p?.kind === ts.SyntaxKind.CallExpression && p.arguments?.[0] === u && p.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                                        && p.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && p.arguments?.[1]?.kind === ts.SyntaxKind.NumericLiteral
+                                        && p.parent?.kind === ts.SyntaxKind.VariableDeclaration && p.parent.initializer === p && p.parent.name?.kind === ts.SyntaxKind.Identifier) {
+                                    const mname = p.expression.name?.text;
+                                    const slot = Number (p.arguments[1].text);
+                                    if (mname === 'safeString' && (slot === 0 || slot === 1)) {
+                                        reads.push ({ decl: p.parent, holder: rname, slot, fallback: p.arguments[2] });
+                                        continue;
+                                    }
+                                    if (mname === 'safeValue' && slot === 2 && h105c01UsesIdentifierInFilter (w, p.parent.name.text)) {
+                                        reads.push ({ decl: p.parent, holder: rname, slot: 2, fallback: undefined });
+                                        hasSlot2 = true;
+                                        continue;
+                                    }
+                                }
+                                ok = false;
+                                break;
+                            }
+                            if (ok && hasSlot2) {
+                                pendingConsumers.push ({ kind: 'indexed', holderDecl: n, reads, call, callInfo });
+                            }
+                        }
+                    }
+                }
+                n.forEachChild (visit);
+            };
+            w.body.forEachChild (visit);
+        }
+        if (pendingConsumers.length > 0) {
+            for (const prod of tupleProducers) {
+                if (prod.kind === 'literal') { info.tupleResolveLiterals.add (prod.node); } else { info.tupleResolveDecls.add (prod.node); }
+            }
+            for (const c of pendingConsumers) {
+                registerCall (c.call, c.callInfo, H105C01_OHLCV_TUPLE);
+                if (c.kind === 'destruct') {
+                    info.tupleDestructDecls.add (c.decl);
+                } else if (c.kind === 'holderDestruct') {
+                    info.tupleHolderDecls.add (c.holderDecl);
+                    info.tupleDestructDecls.add (c.destructDecl);
+                } else if (c.kind === 'indexed') {
+                    info.tupleHolderDecls.add (c.holderDecl);
+                    for (const r of c.reads) { info.tupleIndexReads.set (r.decl, r); }
+                }
+            }
+        }
+    }
+    // 2, 3, 4: Direct awaited watch/wrapper locals, conditional let-cache locals, and client.reusableFuture locals
+    const dispatchMap = h105c01DispatchMap (source);
+    const allMethods = [];
+    const collectMethods = (n) => {
+        if (n.kind === ts.SyntaxKind.MethodDeclaration && n.body !== undefined) { allMethods.push (n); }
+        n.forEachChild (collectMethods);
+    };
+    source.forEachChild (collectMethods);
+    for (const method of allMethods) {
+        const visit = (n) => {
+            if (n !== method && isFunctionScope (n)) { return; }
+            if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.Identifier && !info.tupleHolderDecls.has (n) && !info.tupleIndexReads.has (n)) {
+                const vname = n.name.text;
+                const init = stripParens (n.initializer);
+                // Case 2: const x = await this.<watch/wrapper>(...)
+                if (init?.kind === ts.SyntaxKind.AwaitExpression && (n.parent?.flags & ts.NodeFlags.Const) && n.type === undefined) {
+                    const call = init.expression;
+                    const callInfo = h105c01WatchCallInfo (source, call);
+                    if (callInfo !== undefined) {
+                        // 2a: subscription.method handler (e.g. binance fetchOrdersWs / fetchTradesWs)
+                        if (callInfo.name === 'watch' && call.arguments?.length >= 5 && h105c01UsesIdentifierInFilter (method, vname)) {
+                            const handler = h105c01SubscriptionMethodHandler (source, call.arguments[4], method);
+                            const rtype = (handler !== undefined) ? h105c01HandlerResolvesType (csharp, handler) : undefined;
+                            if (rtype !== undefined) {
+                                info.typedWatchDecls.set (n, rtype);
+                                registerCall (call, callInfo, rtype);
+                                return;
+                            }
+                        }
+                        // 2b: dispatch-table keyed wrapper call (e.g. bitvavo watchRequest, blofin watchMultipleWrapper)
+                        if (callInfo.method !== undefined && dispatchMap.size > 0 && h105c01UsesIdentifierInFilter (method, vname)) {
+                            for (const arg of call.arguments ?? []) {
+                                const keys = h105c01StringLiteralsOf (arg, method);
+                                if (keys === undefined || !keys.every ((k) => dispatchMap.has (k))) { continue; }
+                                const htypes = new Set ();
+                                let ok = true;
+                                for (const k of keys) {
+                                    for (const hname of dispatchMap.get (k)) {
+                                        const hm = sourceFileMethods (source, hname).filter ((m) => m.body !== undefined);
+                                        if (hm.length !== 1) { ok = false; break; }
+                                        const ht = h105c01HandlerResolvesType (csharp, hm[0]);
+                                        if (ht === undefined) { ok = false; break; }
+                                        htypes.add (ht);
+                                    }
+                                    if (!ok) { break; }
+                                }
+                                if (ok && htypes.size === 1) {
+                                    const rtype = [ ...htypes ][0];
+                                    info.typedWatchDecls.set (n, rtype);
+                                    registerCall (call, callInfo, rtype);
+                                    return;
+                                }
+                            }
+                        }
+                        // 2c: hash-prefix settled cache or list (e.g. bitget, bullish, polymarket)
+                        if (h105c01UsesIdentifierInFilter (method, vname)
+                                && h27c01WatchCacheType (csharp, n) === undefined
+                                && h28c01CallerCacheType (csharp, n) === undefined
+                                && csharpLocalType (csharp, n) === undefined) {
+                            const watched = h105c01WatchedPrefixes (call, method, undefined, 0);
+                            const rtype = (watched !== undefined) ? h105c01SettledType (csharp, source, watched, true) : undefined;
+                            if (rtype !== undefined) {
+                                info.typedWatchDecls.set (n, rtype);
+                                registerCall (call, callInfo, rtype);
+                                return;
+                            }
+                        }
+                        // 2d: requestWs result passed solely through parsePositions(this.toArray(result)) in fetchPositionsWs
+                        if (callInfo.method !== undefined && method.name?.text === 'fetchPositionsWs') {
+                            const uses = h105c01CollectIdUses (method, vname).filter ((u) => u !== n.name);
+                            const onlyToArrayPositions = uses.length === 1 && uses[0].parent?.kind === ts.SyntaxKind.CallExpression
+                                && uses[0].parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                                && uses[0].parent.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+                                && uses[0].parent.expression.name?.text === 'toArray'
+                                && uses[0].parent.parent?.kind === ts.SyntaxKind.CallExpression
+                                && uses[0].parent.parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                                && uses[0].parent.parent.expression.name?.text === 'parsePositions';
+                            if (onlyToArrayPositions) {
+                                info.typedWatchDecls.set (n, 'IList<object>');
+                                registerCall (call, callInfo, 'IList<object>');
+                                return;
+                            }
+                        }
+                    }
+                }
+                // Case 3: let x[: any] = undefined; if (...) { x = await w1(...); } else { x = await w2(...); }
+                if (init?.kind === ts.SyntaxKind.Identifier && init.text === 'undefined'
+                        && (n.type === undefined || n.type.kind === ts.SyntaxKind.AnyKeyword)
+                        && h105c01UsesIdentifierInFilter (method, vname)) {
+                    const uses = h105c01CollectIdUses (method, vname).filter ((u) => u !== n.name);
+                    const assignCalls = [];
+                    let ok = true;
+                    for (const u of uses) {
+                        const p = u.parent;
+                        if (p?.kind === ts.SyntaxKind.BinaryExpression && p.operatorToken?.kind === ts.SyntaxKind.EqualsToken && p.left === u) {
+                            const rhs = stripParens (p.right);
+                            if (rhs?.kind === ts.SyntaxKind.AwaitExpression) {
+                                const callInfo = h105c01WatchCallInfo (source, rhs.expression);
+                                if (callInfo === undefined) { ok = false; break; }
+                                assignCalls.push ({ call: rhs.expression, callInfo });
+                                continue;
+                            }
+                            if (rhs?.kind === ts.SyntaxKind.CallExpression && rhs.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                                    && rhs.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && rhs.expression.name?.text === 'requireValue'
+                                    && rhs.arguments?.[0]?.kind === ts.SyntaxKind.Identifier && rhs.arguments[0].text === vname) {
+                                continue;
+                            }
+                            ok = false;
+                            break;
+                        }
+                        if (p?.kind === ts.SyntaxKind.CallExpression && p.arguments?.[0] === u && p.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                                && p.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+                                && (H105C01_FILTERS.has (p.expression.name?.text) || p.expression.name?.text === 'requireValue')) {
+                            continue;
+                        }
+                        if (p?.kind === ts.SyntaxKind.PropertyAccessExpression && p.expression === u && p.name?.text === 'getLimit') {
+                            continue;
+                        }
+                        ok = false;
+                        break;
+                    }
+                    if (ok && assignCalls.length > 0) {
+                        const boxes = new Set ();
+                        for (const ac of assignCalls) {
+                            const watched = h105c01WatchedPrefixes (ac.call, method, undefined, 0);
+                            const st = (watched !== undefined) ? h105c01SettledType (csharp, source, watched, false) : undefined;
+                            if (st === undefined || !st.startsWith ('ccxt.pro.')) { ok = false; break; }
+                            boxes.add (st.slice ('ccxt.pro.'.length));
+                        }
+                        const joined = ok ? wsJoinCacheBoxes (boxes) : undefined;
+                        if (joined !== undefined) {
+                            const type = 'ccxt.pro.' + joined;
+                            info.condCacheDecls.set (n, type);
+                            for (const ac of assignCalls) { registerCall (ac.call, ac.callInfo, type); }
+                            return;
+                        }
+                    }
+                }
+                // Case 4: const f = client.reusableFuture(hash); ... const x = await f;
+                if (init?.kind === ts.SyntaxKind.CallExpression && init.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                        && init.expression.expression?.kind === ts.SyntaxKind.Identifier && init.expression.expression.text === 'client'
+                        && init.expression.name?.text === 'reusableFuture' && init.arguments?.length === 1) {
+                    const uses = h105c01CollectIdUses (method, vname).filter ((u) => u !== n.name);
+                    if (uses.length === 1 && uses[0].parent?.kind === ts.SyntaxKind.AwaitExpression
+                            && uses[0].parent.parent?.kind === ts.SyntaxKind.VariableDeclaration
+                            && uses[0].parent.parent.initializer === uses[0].parent
+                            && uses[0].parent.parent.name?.kind === ts.SyntaxKind.Identifier) {
+                        const awaitDecl = uses[0].parent.parent;
+                        if (h105c01UsesIdentifierInFilter (method, awaitDecl.name.text)) {
+                            const watched = h105c01HashPrefixes (init.arguments[0], method, undefined, 0);
+                            const st = h105c01SettledType (csharp, source, watched, false);
+                            if (st !== undefined) {
+                                info.typedCalls.set (init, { typeArg: st, suffix: '' });
+                                info.reusableFutureAwaits.set (awaitDecl, st);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            n.forEachChild (visit);
+        };
+        method.body.forEachChild (visit);
+    }
+    return info;
+}
+
+export function installH105C01ProToArrayTyping (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h105c01Patched) { return; }
+    csharp._h105c01Patched = true;
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        const source = node?.getSourceFile?.();
+        if (source !== undefined && h105c01IsProExchangeFile (source)) {
+            const info = h105c01AnalyzeFile (csharp, source);
+            if (node.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && node.expression.name?.text === 'resolve'
+                    && node.expression.expression?.kind === ts.SyntaxKind.Identifier && node.expression.expression.text === 'client'
+                    && node.arguments?.length >= 2 && info.tupleResolveLiterals.has (stripParens (node.arguments[0]))) {
+                const lit = stripParens (node.arguments[0]);
+                const [ e0, e1, e2 ] = lit.elements.map ((e) => csharp.printNode (e, 0).trim ());
+                const h = csharp.printNode (node.arguments[1], 0).trim ();
+                return 'client.resolve((' + e0 + ', ' + e1 + ', ' + e2 + '), ' + h + ')';
+            }
+            const typedCall = info.typedCalls.get (node);
+            if (typedCall !== undefined) {
+                return h105c01InjectTypeArg (upstreamCall (node, identation), typedCall.typeArg, typedCall.suffix);
+            }
+        }
+        return upstreamCall (node, identation);
+    };
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const printed = upstreamDecl (node, identation);
+        const declarations = node?.declarations;
+        if (!declarations || declarations.length !== 1) { return printed; }
+        const decl = declarations[0];
+        const source = decl?.getSourceFile?.();
+        if (source === undefined || !h105c01IsProExchangeFile (source)) { return printed; }
+        const info = h105c01AnalyzeFile (csharp, source);
+        const iden = csharp.getIden (identation);
+        if (info.tupleResolveDecls.has (decl)) {
+            const lit = stripParens (decl.initializer);
+            const [ e0, e1, e2 ] = lit.elements.map ((e) => csharp.printNode (e, 0).trim ());
+            const name = csharp.printNode (decl.name, 0).trim ();
+            return iden + H105C01_OHLCV_TUPLE + ' ' + name + ' = (' + e0 + ', ' + e1 + ', ' + e2 + ')';
+        }
+        if (info.tupleDestructDecls.has (decl)) {
+            const lines = printed.split ('\n');
+            const first = /^([ \t]*)var (\w+) = (.*);\s*$/.exec (lines[0] ?? '');
+            if (first !== null && decl.name?.elements?.length === 3) {
+                const lead = first[1];
+                const holder = first[2];
+                const rhs = first[3];
+                const n0 = csharp.printNode (decl.name.elements[0].name, 0).trim ();
+                const n1 = csharp.printNode (decl.name.elements[1].name, 0).trim ();
+                const n2 = csharp.printNode (decl.name.elements[2].name, 0).trim ();
+                const holderLine = (decl.initializer?.kind === ts.SyntaxKind.AwaitExpression)
+                    ? (lead + H105C01_OHLCV_TUPLE + ' ' + holder + ' = ' + rhs + ';')
+                    : (lead + 'var ' + holder + ' = ' + rhs + ';');
+                return holderLine + '\n' + lead + 'string ' + n0 + ' = ' + holder + '.Item1;\n' + lead + 'string ' + n1 + ' = ' + holder + '.Item2;\n' + lead + 'ccxt.pro.ArrayCacheByTimestamp ' + n2 + ' = ' + holder + '.Item3';
+            }
+        }
+        if (info.tupleHolderDecls.has (decl)) {
+            const name = csharp.printNode (decl.name, 0).trim ();
+            const rhs = csharp.printNode (decl.initializer, identation).trim ();
+            return iden + H105C01_OHLCV_TUPLE + ' ' + name + ' = ' + rhs;
+        }
+        const idxRead = info.tupleIndexReads.get (decl);
+        if (idxRead !== undefined) {
+            const name = csharp.printNode (decl.name, 0).trim ();
+            if (idxRead.slot === 2) { return iden + 'ccxt.pro.ArrayCacheByTimestamp ' + name + ' = ' + idxRead.holder + '.Item3'; }
+            const item = idxRead.holder + '.Item' + (idxRead.slot + 1);
+            const expr = (idxRead.fallback !== undefined) ? ('(' + item + ' ?? ' + csharp.printNode (idxRead.fallback, 0).trim () + ')') : item;
+            return iden + 'string? ' + name + ' = ' + expr;
+        }
+        const watchType = info.typedWatchDecls.get (decl);
+        if (watchType !== undefined) {
+            const name = csharp.printNode (decl.name, 0).trim ();
+            const rhs = csharp.printNode (decl.initializer, identation).trim ();
+            return iden + watchType + ' ' + name + ' = ' + rhs;
+        }
+        const condType = info.condCacheDecls.get (decl);
+        if (condType !== undefined) {
+            const name = csharp.printNode (decl.name, 0).trim ();
+            return iden + condType + ' ' + name + ' = null';
+        }
+        const futType = info.reusableFutureAwaits.get (decl);
+        if (futType !== undefined) {
+            const name = csharp.printNode (decl.name, 0).trim ();
+            const rhs = csharp.printNode (decl.initializer, identation).trim ();
+            return iden + futType + ' ' + name + ' = ' + rhs;
+        }
+        return printed;
+    };
+    const upstreamMethod = csharp.printMethodDeclaration.bind (csharp);
+    csharp.printMethodDeclaration = (node, identation) => {
+        const printed = upstreamMethod (node, identation);
+        const source = node?.getSourceFile?.();
+        if (source === undefined || !h105c01IsProExchangeFile (source) || node?.kind !== ts.SyntaxKind.MethodDeclaration) { return printed; }
+        const info = h105c01AnalyzeFile (csharp, source);
+        if (!info.companionWrappers.has (node)) { return printed; }
+        const sig = /^([ \t]*)public async (?:virtual |override |new )*Task<object> ([A-Za-z_]\w*)\(([^\n)]*)\)\s*$/m.exec (printed);
+        if (sig === null) { return printed; }
+        const lead = sig[1];
+        const mname = sig[2];
+        const paramList = sig[3];
+        const argNames = h105c01ParamNames (paramList);
+        if (argNames.some ((a) => a === undefined)) { return printed; }
+        const companion = '\n\n' + lead + 'private async Task<T> ' + mname + 'Typed<T>(' + paramList + ')\n' + lead + '{\n' + lead + '    return (T)(await this.' + mname + '(' + argNames.join (', ') + '));\n' + lead + '}';
+        return printed + companion;
+    };
+}

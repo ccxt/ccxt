@@ -421,4 +421,15 @@ public partial class BaseExchange
         return Convert.ToInt64(sum((object)a, (object)b));
     }
 
+    // typed twin of requireValue so proven non-object locals (e.g. ws caches) keep their concrete type
+    public virtual T requireValue<T>(T value, string? message = null)
+    {
+        if (value == null)
+        {
+            string errorMessage = (message != null) ? message : "value is required";
+            throw new ArgumentsRequired(((this.id + " ") + errorMessage));
+        }
+        return value;
+    }
+
 }

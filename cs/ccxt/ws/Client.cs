@@ -545,6 +545,11 @@ public partial class BaseExchange
             return this.future(messageHash);  // only used in go
         }
 
+        public async System.Threading.Tasks.Task<T> reusableFuture<T>(object messageHash)
+        {
+            return (T)(await this.reusableFuture(messageHash));
+        }
+
         public void resolve(object content, object messageHash2)
         {
             if (messageHash2 == null)
