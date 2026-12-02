@@ -273,6 +273,9 @@ export default class etoro extends Exchange {
                     'attempts': 4, // createOrder, cancelOrder and closePosition poll the order lookup for the outcome, 0 disables it
                     'delay': 500,
                 },
+                'createOrder': {
+                    'leverage': 5,
+                }
             },
             'features': {
                 'default': {
@@ -1382,8 +1385,12 @@ export default class etoro extends Exchange {
     }
 
     safeEtoroMarket (instrumentId: Str, settlementType: Str = undefined, market: Market = undefined): MarketInterface {
-        if ((settlementType === undefined) && (market !== undefined)) {
-            return this.safeMarket (undefined, market);
+        if (market !== undefined) {
+            // the requested market wins over the reported settlement type, e.g. etoro reports rejected real (spot) crypto orders as cfd
+            const marketId = this.safeString (market, 'id');
+            if ((settlementType === undefined) || (instrumentId === undefined) || (marketId === instrumentId)) {
+                return this.safeMarket (undefined, market);
+            }
         }
         let marketType = 'swap';
         if (settlementType !== undefined) {
@@ -1642,9 +1649,13 @@ export default class etoro extends Exchange {
         } else {
             request['units'] = this.parseToNumeric (this.amountToPrecision (symbol, amount));
         }
+        const createOrderOptions = this.safeDict (this.options, 'createOrder', {});
         const leverage = this.safeInteger (params, 'leverage');
         if (leverage !== undefined) {
             request['leverage'] = leverage;
+        } else if (market['swap']) {
+            // if user didn't provide explicitly, set the default
+            request['leverage'] = this.safeInteger (createOrderOptions, 'leverage');
         }
         const stopLoss = this.safeDict (params, 'stopLoss');
         const takeProfit = this.safeDict (params, 'takeProfit');

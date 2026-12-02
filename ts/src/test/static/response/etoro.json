@@ -2145,7 +2145,7 @@
                     "lastTradeTimestamp": null,
                     "lastUpdateTimestamp": 1795717531930,
                     "status": "rejected",
-                    "symbol": "AAPL/USD:USD",
+                    "symbol": "AAPL/USD",
                     "type": "market",
                     "timeInForce": "IOC",
                     "postOnly": null,
