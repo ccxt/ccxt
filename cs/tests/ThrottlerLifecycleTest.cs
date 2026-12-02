@@ -12,6 +12,7 @@ public partial class BaseTest
     {
         await testThrottlerHoldsNoThreadWhileIdle();
         await testThrottlerRestartLosesNoRequest();
+        await testThrottlerIdleExitLosesNoRequest();
         await testThrottlerLeakyBucketStateSurvivesRestart();
         await testThrottlerRollingWindowStateSurvivesRestart();
         await testThrottlerLeakyBucketRateAcrossThreads();
@@ -93,6 +94,35 @@ public partial class BaseTest
         await throttlerTestWithin(Task.WhenAll(burst), 30000, "throttler: a burst of requests was not fully granted");
     }
 
+    //  the lost wake-up: a request posted between the loop finding its queue empty and the
+    //  loop giving up ownership starts no new loop, so the loop must look at the queue again.
+    //  Nothing else is ever posted to these throttlers, so a request stranded that way is
+    //  never granted. Each trial posts its second request around the moment the loop goes idle.
+    private static async Task testThrottlerIdleExitLosesNoRequest()
+    {
+        var workers = 4;
+        var trials = 100000;
+        var batches = await Task.WhenAll(Enumerable.Range(0, workers).Select(worker => Task.Run(async () =>
+        {
+            var posted = new List<Task>(trials * 2);
+            for (var i = 0; i < trials; i++)
+            {
+                var throttler = new Throttler(new Dictionary<string, object>());
+                var first = await throttler.throttle(0);
+                Thread.SpinWait((i * 7 + worker * 13) % 400);
+                var second = await throttler.throttle(0);
+                posted.Add(first);
+                posted.Add(second);
+            }
+            return posted;
+        })));
+        var granted = batches.SelectMany(batch => batch).ToList();
+        var all = Task.WhenAll(granted);
+        var finished = await Task.WhenAny(all, Task.Delay(10000));
+        var stranded = granted.Count(task => !task.IsCompleted);
+        Assert(finished == all, "throttler: " + stranded + " of " + granted.Count + " requests posted while the loop was going idle were never granted");
+    }
+
     private static async Task testThrottlerLeakyBucketStateSurvivesRestart()
     {
         //  one token every 50 ms: five requests awaited one by one need four refills
@@ -130,13 +160,14 @@ public partial class BaseTest
     }
 
     //  runs `perThread` throttled calls on each of `threads` dedicated OS threads, all released
-    //  together, and returns when each grant was observed (ms since the release)
-    private static async Task<List<long>> throttlerTestRunOnThreads(int threads, int perThread, Func<Task> throttledCall)
+    //  together, and returns when each grant was observed (ms on `watch`, which is started
+    //  at the release unless the caller already started it)
+    private static async Task<List<long>> throttlerTestRunOnThreads(int threads, int perThread, Func<Task> throttledCall, Stopwatch watch = null)
     {
+        watch = watch ?? new Stopwatch();
         var grants = new List<long>();
         var errors = new List<Exception>();
         var start = new ManualResetEventSlim(false);
-        var watch = new Stopwatch();
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var remaining = threads;
         for (var t = 0; t < threads; t++)
@@ -186,18 +217,21 @@ public partial class BaseTest
     {
         //  one token every 25 ms, 8 threads x 5 requests: the 40 grants need 39 refills
         var interval = 25;
+        //  the bucket refills from the moment it is built, so the clock starts there: the time
+        //  spent creating the threads is credit the bucket is right to hand out
+        var watch = Stopwatch.StartNew();
         var throttler = new Throttler(new Dictionary<string, object>() {
             { "refillRate", 1.0 / interval },
             { "cost", 1.0 },
             { "capacity", 1.0 },
             { "delay", 0.001 },
         });
-        var grants = await throttlerTestRunOnThreads(8, 5, async () => await (await throttler.throttle(null)));
+        var grants = await throttlerTestRunOnThreads(8, 5, async () => await (await throttler.throttle(null)), watch);
         var expected = (grants.Count - 1) * interval;
         var elapsed = grants[grants.Count - 1];
         Assert(elapsed >= expected * 0.9, "throttler: leaky bucket let " + grants.Count + " requests from 8 threads through in " + elapsed + " ms, expected about " + expected);
         Assert(elapsed <= expected * 2.5, "throttler: leaky bucket took " + elapsed + " ms for " + grants.Count + " requests from 8 threads, expected about " + expected);
-        //  no burst at any point: the k-th grant cannot come before k refills
+        //  no burst at any point: counted from construction, the k-th grant cannot come before k refills
         for (var k = 0; k < grants.Count; k++)
         {
             Assert(grants[k] >= k * interval * 0.9 - 5, "throttler: leaky bucket grant " + k + " came at " + grants[k] + " ms, before " + k + " refills");
