@@ -1070,22 +1070,9 @@ export default class polymarket extends Exchange {
                 this.clobPublicPostLastTradesPrices (bookParams),
             ];
             const responses = await Promise.all (promises);
-            const booksResponse = responses[0];
             const midpoints = responses[1];
-            const lastTradesResponse = responses[2];
-            const booksIsArray = Array.isArray (booksResponse);
-            const books: Dict[] = (booksIsArray) ? booksResponse : [];
-            const lastTradesIsArray = Array.isArray (lastTradesResponse);
-            const lastTrades: Dict[] = (lastTradesIsArray) ? lastTradesResponse : [];
-            const lastTradesByTokenId: Dict = {};
-            const lastTradesLength = lastTrades.length;
-            for (let li = 0; li < lastTradesLength; li++) {
-                const lastTradeEntry = lastTrades[li];
-                const lastTradeTokenId = this.safeString (lastTradeEntry, 'token_id');
-                if (lastTradeTokenId !== undefined) {
-                    lastTradesByTokenId[lastTradeTokenId] = lastTradeEntry;
-                }
-            }
+            const books: Dict[] = this.safeList (responses, 0, []);
+            const lastTradesByTokenId = this.indexBy (this.safeList (responses, 2, []), 'token_id');
             const booksLength = books.length;
             for (let i = 0; i < booksLength; i++) {
                 const book = books[i];
