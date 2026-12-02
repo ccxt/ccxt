@@ -1770,7 +1770,9 @@ class kraken(Exchange, ImplicitAPI):
     def find_market_by_altname_or_id(self, id: Str) -> MarketInterface:
         marketsByAltname = self.safe_dict(self.options, 'marketsByAltname', {})
         if (id is not None) and (id in marketsByAltname):
-            return self.safe_dict(marketsByAltname, id)
+            found = self.safe_dict(marketsByAltname, id)
+            if found is not None:
+                return found
         return self.safe_market(id)
 
     def resolve_market_by_altname_or_id(self, marketId: Str, market: Market = None) -> Market:
@@ -1785,9 +1787,10 @@ class kraken(Exchange, ImplicitAPI):
     def get_delisted_market_by_id(self, id: Str) -> Market:
         if id is None:
             return None
-        market = self.safe_dict(self.options['delistedMarketsById'], id)
-        if market is not None:
-            return market
+        delistedMarketsByIdDict = self.safe_dict(self.options, 'delistedMarketsById', {})
+        cachedMarket = self.safe_dict(delistedMarketsByIdDict, id)
+        if cachedMarket is not None:
+            return cachedMarket
         baseIdStart = 0
         baseIdEnd = 3
         quoteIdStart = 3
@@ -1808,17 +1811,16 @@ class kraken(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         symbol = base + '/' + quote
-        market = {
+        delistedMarket = {
             'symbol': symbol,
             'base': base,
             'quote': quote,
             'baseId': baseId,
             'quoteId': quoteId,
         }
-        delistedMarketsByIdDict = self.safe_dict(self.options, 'delistedMarketsById', {})
-        delistedMarketsByIdDict[id] = market
+        delistedMarketsByIdDict[id] = delistedMarket
         self.options['delistedMarketsById'] = delistedMarketsByIdDict
-        return market
+        return delistedMarket
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {

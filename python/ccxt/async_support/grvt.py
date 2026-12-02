@@ -1726,8 +1726,8 @@ class grvt(Exchange, ImplicitAPI):
         currency = self.currency(code)
         defaultFromAccountId = self.safe_string(self.options, 'userMainAccountId')
         isInternal = self.in_array(fromAccount, ['trading', 'funding']) and self.in_array(toAccount, ['trading', 'funding'])
-        fromSubAccount = fromAccount
-        toSubAccount = toAccount
+        fromSubAccount = None
+        toSubAccount = None
         paramsFundingAccountId = params
         if isInternal:
             tradingAccountId, paramsTradingAccountId = self.handle_option_string_and_params(params, 'transfer', 'tradingAccountId')
@@ -1743,23 +1743,27 @@ class grvt(Exchange, ImplicitAPI):
             else:
                 toSubAccount = fundingAccountId
             paramsFundingAccountId = paramsFunding
+        isFromFundingAccount = (fromSubAccount == 'funding') or ((fromSubAccount is None) and (fromAccount == 'funding'))
         request = {
             'from_account_id': self.safe_string(paramsFundingAccountId, 'from_account_id', defaultFromAccountId),
-            'from_sub_account_id': self.safe_string(paramsFundingAccountId, 'from_sub_account_id', fromSubAccount),
+            'from_sub_account_id': self.safe_string(paramsFundingAccountId, 'from_sub_account_id', fromAccount),
             'to_account_id': self.safe_string(paramsFundingAccountId, 'to_account_id', defaultFromAccountId),
-            'to_sub_account_id': self.safe_string(paramsFundingAccountId, 'to_sub_account_id', toSubAccount),
+            'to_sub_account_id': self.safe_string(paramsFundingAccountId, 'to_sub_account_id', toAccount),
             'currency': currency['id'],
             'num_tokens': self.currency_to_precision(code, amount),
             'signature': self.default_signature(),
             'transfer_type': 'STANDARD',
             'transfer_metadata': None,
         }
+        if (fromSubAccount is not None) and (self.safe_string(paramsFundingAccountId, 'from_sub_account_id') is None):
+            request['from_sub_account_id'] = fromSubAccount
+        if (toSubAccount is not None) and (self.safe_string(paramsFundingAccountId, 'to_sub_account_id') is None):
+            request['to_sub_account_id'] = toSubAccount
         response = None
         try:
             response = await self.privateTradingPostFullV1Transfer(self.extend(self.create_signed_request(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId))
         except Exception as error:
             msg = self.exception_message(error)
-            isFromFundingAccount = fromSubAccount == 'funding'
             if isFromFundingAccount and (msg.find('You are not authorized') >= 0):
                 raise PermissionDenied(self.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg)
             raise error

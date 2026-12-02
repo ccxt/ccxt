@@ -3698,7 +3698,10 @@ class interactivebrokers(Exchange, ImplicitAPI):
         method = self.safe_string(params, 'method', defaultMethod)
         query = self.omit(params, 'method')
         if method == 'privatePostPaTransactions':
-            return self.fetch_my_trades_from_transactions(market, since, limit, query)
+            if symbol is None:
+                raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions')
+            txMarket = self.market(symbol)
+            return self.fetch_my_trades_from_transactions(txMarket, since, limit, query)
         days = self.safe_integer(options, 'days', 7)
         if since is not None:
             daysPassed = (self.milliseconds() - since) / 86400000

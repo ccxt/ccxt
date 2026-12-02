@@ -4877,8 +4877,8 @@ class bybit(Exchange, ImplicitAPI):
             order = self.safe_dict(orders, i)
             symbol = self.safe_string(order, 'symbol')
             market = self.market(symbol)
-            currentCategory = None
-            currentCategory, query = self.get_bybit_type('cancelOrders', market, query)
+            currentCategory, currentQuery = self.get_bybit_type('cancelOrders', market, query)
+            query = currentQuery
             if currentCategory == 'inverse':
                 raise NotSupported(self.id + ' cancelOrdersForSymbols does not allow inverse orders')
             if (category is not None) and (category != currentCategory):

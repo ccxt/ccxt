@@ -599,10 +599,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         userProvidedDexesLength = 0
         if dexesProvided is not None:
             userProvidedDexesLength = len(dexesProvided)
-        if userProvidedDexesLength > 0:
-            for i in range(0, userProvidedDexesLength):
+            for i in range(0, len(dexesProvided)):
                 fetchDexesList.append(self.safe_string(dexesProvided, i))
-        else:
+        if userProvidedDexesLength == 0:
             fetchDexesLength = len(fetchDexes)
             # index 0 is the null main dex, so the loop runs 1..maxLimit to load
             # exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the

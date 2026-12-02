@@ -926,23 +926,27 @@ class bitopro(Exchange, ImplicitAPI):
         result = []
         firstCandle = self.safe_list(candles, 0, [])
         copyFrom = firstCandle
-        timestamp = None
+        timestamp = 0
         if since is None:
-            timestamp = self.safe_integer(firstCandle, 0)
+            firstTimestamp = self.safe_integer(firstCandle, 0)
+            if firstTimestamp is None:
+                return candles
+            timestamp = self.parse_to_int(firstTimestamp)
         else:
-            timestamp = since
+            timestamp = self.parse_to_int(since)
         i = 0
         candleLength = len(candles)
         resultLength = 0
         while((resultLength < limit) and (i < candleLength)):
-            if self.safe_integer(self.safe_list(candles, i, []), 0) == timestamp:
+            candleTimestamp = self.safe_integer(self.safe_list(candles, i, []), 0)
+            if candleTimestamp == timestamp:
                 result.append(self.safe_list(candles, i, []))
                 i = i + 1
             else:
                 # set open, high, low to close
                 closeValue = self.safe_value(copyFrom, 4)
                 result.append([timestamp, closeValue, closeValue, closeValue, closeValue, self.parse_number('0')])
-            timestamp = self.sum(timestamp, distanceInMs)
+            timestamp = self.parse_to_int(self.sum(timestamp, distanceInMs))
             resultLength = len(result)
             copyFrom = self.safe_list(result, resultLength - 1)
         return result
