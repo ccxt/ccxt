@@ -1837,7 +1837,10 @@ class kraken extends Exchange {
     public function find_market_by_altname_or_id(?string $id): array {
         $marketsByAltname = $this->safe_dict($this->options, 'marketsByAltname', array());
         if (($id !== null) && (is_array($marketsByAltname) && array_key_exists($id ?? '', $marketsByAltname))) {
-            return $this->safe_dict($marketsByAltname, $id);
+            $found = $this->safe_dict($marketsByAltname, $id);
+            if ($found !== null) {
+                return $found;
+            }
         }
         return $this->safe_market($id);
     }
@@ -1858,9 +1861,10 @@ class kraken extends Exchange {
         if ($id === null) {
             return null;
         }
-        $market = $this->safe_dict($this->options['delistedMarketsById'], $id);
-        if ($market !== null) {
-            return $market;
+        $delistedMarketsByIdDict = $this->safe_dict($this->options, 'delistedMarketsById', array());
+        $cachedMarket = $this->safe_dict($delistedMarketsByIdDict, $id);
+        if ($cachedMarket !== null) {
+            return $cachedMarket;
         }
         $baseIdStart = 0;
         $baseIdEnd = 3;
@@ -1884,17 +1888,16 @@ class kraken extends Exchange {
             return null;
         }
         $symbol = $base . '/' . $quote;
-        $market = array(
+        $delistedMarket = array(
             'symbol' => $symbol,
             'base' => $base,
             'quote' => $quote,
             'baseId' => $baseId,
             'quoteId' => $quoteId,
         );
-        $delistedMarketsByIdDict = $this->safe_dict($this->options, 'delistedMarketsById', array());
-        $delistedMarketsByIdDict[$id] = $market;
+        $delistedMarketsByIdDict[$id] = $delistedMarket;
         $this->options['delistedMarketsById'] = $delistedMarketsByIdDict;
-        return $market;
+        return $delistedMarket;
     }
 
     public function parse_order_status(?string $status): ?string {

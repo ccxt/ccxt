@@ -394,17 +394,17 @@ class lighter extends Exchange {
     public function load_account(mixed $chainId, ?string $privateKey, string $apiKeyIndex, string $accountIndex, $params = array()) {
         $this->init_auth_object($accountIndex, $apiKeyIndex);
         $cachedAuths = $this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'auths', array()), $accountIndex, array()), $apiKeyIndex);
-        $signer = $this->safe_value($cachedAuths, 'signer');
-        if ($signer !== null) {
-            return $signer;
+        $cachedSigner = $this->safe_value($cachedAuths, 'signer');
+        if ($cachedSigner !== null) {
+            return $cachedSigner;
         }
         $libraryPath = $this->handle_option_string_and_params($params, 'loadAccount', 'libraryPath')[0];
         $lighterPrivateKeyIsSet = ($privateKey !== null) && ($privateKey !== '');
         if ($lighterPrivateKeyIsSet && ($libraryPath !== null) && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
             // load lighter library, and create lighter client
-            $signer = $this->load_lighter_library($libraryPath, $chainId, $privateKey, $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), true);
-            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $signer ));
-            return $signer;
+            $loadedSigner = $this->load_lighter_library($libraryPath, $chainId, $privateKey, $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), true);
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $loadedSigner ));
+            return $loadedSigner;
         }
         $privateKeyIsSet = ($this->privateKey !== null) && ($this->privateKey !== '');
         if ($privateKeyIsSet && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
@@ -412,13 +412,13 @@ class lighter extends Exchange {
                 throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details => https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
-            $signer = $this->load_lighter_library($libraryPath, $chainId, '', $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), false);
-            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $signer ));
+            $unloadedSigner = $this->load_lighter_library($libraryPath, $chainId, '', $this->parse_to_int($apiKeyIndex), $this->parse_to_int($accountIndex), false);
+            $this->set_auth_entry($accountIndex, $apiKeyIndex, array( 'signer' => $unloadedSigner ));
             $res = $this->change_api_key();
             $this->handle_builder_fee_approval($this->parse_to_int($accountIndex), $this->parse_to_int($apiKeyIndex));
             return $res;
         }
-        return $signer;
+        return null;
     }
 
     public function set_auth_entry(string $accIdx, string $keyIdx, array $entry) {
@@ -703,7 +703,9 @@ class lighter extends Exchange {
         $strAccountIndex = $this->number_to_string($accountIndex);
         $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
         $signer = $this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $params);
-        $nonce = $this->fetch_nonce($accountIndex, $apiKeyIndex, $this->extend($params, array( 'skipNonce' => false )));
+        $accountIndexInt = $this->parse_to_int($accountIndex);
+        $apiKeyIndexInt = $this->parse_to_int($apiKeyIndex);
+        $nonce = $this->fetch_nonce($accountIndexInt, $apiKeyIndexInt, $this->extend($params, array( 'skipNonce' => false )));
         $expiry = $this->milliseconds() + 365 * 864000;
         $signRaw = array(
             'integrator_account_index' => $builder,
@@ -920,7 +922,7 @@ class lighter extends Exchange {
         return $orders;
     }
 
-    public function fetch_nonce(mixed $accountIndex, mixed $apiKeyIndex, $params = array()): ?int {
+    public function fetch_nonce(?int $accountIndex, ?int $apiKeyIndex, $params = array()): ?int {
         if (($accountIndex === null) || ($apiKeyIndex === null)) {
             throw new ArgumentsRequired($this->id . ' fetchNonce() requires accountIndex and apiKeyIndex.');
         }

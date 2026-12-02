@@ -1870,8 +1870,8 @@ class grvt extends Exchange {
         $currency = $this->currency($code);
         $defaultFromAccountId = $this->safe_string($this->options, 'userMainAccountId');
         $isInternal = $this->in_array($fromAccount, array( 'trading', 'funding' )) && $this->in_array($toAccount, array( 'trading', 'funding' ));
-        $fromSubAccount = $fromAccount;
-        $toSubAccount = $toAccount;
+        $fromSubAccount = null;
+        $toSubAccount = null;
         $paramsFundingAccountId = $params;
         if ($isInternal) {
             list($tradingAccountId, $paramsTradingAccountId) = $this->handle_option_string_and_params($params, 'transfer', 'tradingAccountId');
@@ -1891,23 +1891,29 @@ class grvt extends Exchange {
             }
             $paramsFundingAccountId = $paramsFunding;
         }
+        $isFromFundingAccount = ($fromSubAccount === 'funding') || (($fromSubAccount === null) && ($fromAccount === 'funding'));
         $request = array(
             'from_account_id' => $this->safe_string($paramsFundingAccountId, 'from_account_id', $defaultFromAccountId),
-            'from_sub_account_id' => $this->safe_string($paramsFundingAccountId, 'from_sub_account_id', $fromSubAccount),
+            'from_sub_account_id' => $this->safe_string($paramsFundingAccountId, 'from_sub_account_id', $fromAccount),
             'to_account_id' => $this->safe_string($paramsFundingAccountId, 'to_account_id', $defaultFromAccountId),
-            'to_sub_account_id' => $this->safe_string($paramsFundingAccountId, 'to_sub_account_id', $toSubAccount),
+            'to_sub_account_id' => $this->safe_string($paramsFundingAccountId, 'to_sub_account_id', $toAccount),
             'currency' => $currency['id'],
             'num_tokens' => $this->currency_to_precision($code, $amount),
             'signature' => $this->default_signature(),
             'transfer_type' => 'STANDARD',
             'transfer_metadata' => null,
         );
+        if (($fromSubAccount !== null) && ($this->safe_string($paramsFundingAccountId, 'from_sub_account_id') === null)) {
+            $request['from_sub_account_id'] = $fromSubAccount;
+        }
+        if (($toSubAccount !== null) && ($this->safe_string($paramsFundingAccountId, 'to_sub_account_id') === null)) {
+            $request['to_sub_account_id'] = $toSubAccount;
+        }
         $response = null;
         try {
             $response = Async\await($this->privateTradingPostFullV1Transfer($this->extend($this->create_signed_request($request, 'EIP712_TRANSFER_TYPE', $currency), $paramsFundingAccountId)));
         } catch (Exception $error) {
             $msg = $this->exception_message($error);
-            $isFromFundingAccount = $fromSubAccount === 'funding';
             if ($isFromFundingAccount && (mb_strpos($msg, 'You are not authorized') !== false)) {
                 throw new PermissionDenied($this->id . ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts => ' . $msg);
             }

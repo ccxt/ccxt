@@ -3288,7 +3288,9 @@ class gate extends Exchange {
         } elseif ($type === 'future') {
             $response = Async\await($this->publicDeliveryGetSettleTickers($this->extend($request, $requestParams)));
         } elseif ($type === 'option') {
-            $this->check_required_argument('fetchTickers', $symbolsNormalized, 'symbols');
+            if ($symbolsNormalized === null) {
+                throw new ArgumentsRequired($this->id . ' fetchTickers() requires a symbols argument');
+            }
             $marketId = $this->safe_string($market, 'id');
             $optionParts = explode('-', $marketId);
             $request['underlying'] = $this->safe_string($optionParts, 0);

@@ -606,12 +606,11 @@ class hyperliquid extends Exchange {
         $userProvidedDexesLength = 0;
         if ($dexesProvided !== null) {
             $userProvidedDexesLength = count($dexesProvided);
-        }
-        if ($userProvidedDexesLength > 0) {
-            for ($i = 0; $i < $userProvidedDexesLength; $i++) {
+            for ($i = 0; $i < count($dexesProvided); $i++) {
                 $fetchDexesList[] = $this->safe_string($dexesProvided, $i);
             }
-        } else {
+        }
+        if ($userProvidedDexesLength === 0) {
             $fetchDexesLength = count($fetchDexes);
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the

@@ -2030,7 +2030,7 @@ class phemex extends Exchange {
                 $amountString = $this->from_ev($this->safe_string($trade, 'execBaseQtyEv'), $marketResolved);
                 $amountString = $this->safe_string($trade, 'execQty', $amountString);
                 $costString = $this->from_er($this->safe_string_2($trade, 'execQuoteQtyEv', 'execValueEv'), $marketResolved);
-                $feeCostString = $this->from_er($this->omit_zero($this->safe_string($trade, 'execFeeEv')), $marketResolved);
+                $feeCostString = $this->omit_zero($this->from_er($this->safe_string($trade, 'execFeeEv'), $marketResolved));
                 if ($feeCostString !== null) {
                     $feeRateString = $this->from_er($this->safe_string($trade, 'feeRateEr'), $marketResolved);
                     if ($this->safe_bool($marketResolved, 'spot', false)) {

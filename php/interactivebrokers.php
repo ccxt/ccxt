@@ -3992,7 +3992,11 @@ class interactivebrokers extends Exchange {
         $method = $this->safe_string($params, 'method', $defaultMethod);
         $query = $this->omit($params, 'method');
         if ($method === 'privatePostPaTransactions') {
-            return $this->fetch_my_trades_from_transactions($market, $since, $limit, $query);
+            if ($symbol === null) {
+                throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions');
+            }
+            $txMarket = $this->market($symbol);
+            return $this->fetch_my_trades_from_transactions($txMarket, $since, $limit, $query);
         }
         $days = $this->safe_integer($options, 'days', 7);
         if ($since !== null) {

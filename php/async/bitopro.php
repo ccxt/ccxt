@@ -989,17 +989,22 @@ class bitopro extends Exchange {
         $result = array();
         $firstCandle = $this->safe_list($candles, 0, array());
         $copyFrom = $firstCandle;
-        $timestamp = null;
+        $timestamp = 0;
         if ($since === null) {
-            $timestamp = $this->safe_integer($firstCandle, 0);
+            $firstTimestamp = $this->safe_integer($firstCandle, 0);
+            if ($firstTimestamp === null) {
+                return $candles;
+            }
+            $timestamp = $this->parse_to_int($firstTimestamp);
         } else {
-            $timestamp = $since;
+            $timestamp = $this->parse_to_int($since);
         }
         $i = 0;
         $candleLength = count($candles);
         $resultLength = 0;
         while (($resultLength < $limit) && ($i < $candleLength)) {
-            if ($this->safe_integer($this->safe_list($candles, $i, array()), 0) === $timestamp) {
+            $candleTimestamp = $this->safe_integer($this->safe_list($candles, $i, array()), 0);
+            if ($candleTimestamp === $timestamp) {
                 $result[] = $this->safe_list($candles, $i, array());
                 $i = $i + 1;
             } else {
@@ -1007,7 +1012,7 @@ class bitopro extends Exchange {
                 $closeValue = $this->safe_value($copyFrom, 4);
                 $result[] = array( $timestamp, $closeValue, $closeValue, $closeValue, $closeValue, $this->parse_number('0') );
             }
-            $timestamp = $this->sum($timestamp, $distanceInMs);
+            $timestamp = $this->parse_to_int($this->sum($timestamp, $distanceInMs));
             $resultLength = count($result);
             $copyFrom = $this->safe_list($result, $resultLength - 1);
         }

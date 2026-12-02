@@ -5140,8 +5140,8 @@ class bybit extends Exchange {
             $order = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($order, 'symbol');
             $market = $this->market($symbol);
-            $currentCategory = null;
-            list($currentCategory, $query) = $this->get_bybit_type('cancelOrders', $market, $query);
+            list($currentCategory, $currentQuery) = $this->get_bybit_type('cancelOrders', $market, $query);
+            $query = $currentQuery;
             if ($currentCategory === 'inverse') {
                 throw new NotSupported($this->id . ' cancelOrdersForSymbols does not allow inverse orders');
             }
