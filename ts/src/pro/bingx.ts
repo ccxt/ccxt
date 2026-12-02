@@ -589,22 +589,12 @@ export default class bingx extends bingxRest {
         if (marketType === 'swap') {
             request['reqType'] = 'sub';
         }
-        let subscriptionArgs: Dict = {};
-        if (this.safeBool (market, 'inverse', false)) {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'count': limit,
-                'params': paramsSubType,
-            };
-        } else {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'level': limit,
-                'params': paramsSubType,
-            };
-        }
+        const subscriptionArgs: Dict = {
+            'id': uuid,
+            'unsubscribe': false,
+            'limit': limit,
+            'params': paramsSubType,
+        };
         const orderbook: WsOrderBook = await this.watch (url, messageHash, this.deepExtend (request, paramsSubType), subscriptionHash, subscriptionArgs);
         return orderbook.limit ();
     }
