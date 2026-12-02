@@ -4006,7 +4006,11 @@ export default class interactivebrokers extends Exchange {
         const method = this.safeString(params, 'method', defaultMethod);
         const query = this.omit(params, 'method');
         if (method === 'privatePostPaTransactions') {
-            return await this.fetchMyTradesFromTransactions(market, since, limit, query);
+            if (symbol === undefined) {
+                throw new ArgumentsRequired(this.id + ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions');
+            }
+            const txMarket = this.market(symbol);
+            return await this.fetchMyTradesFromTransactions(txMarket, since, limit, query);
         }
         let days = this.safeInteger(options, 'days', 7);
         if (since !== undefined) {

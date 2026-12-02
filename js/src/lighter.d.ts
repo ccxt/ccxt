@@ -32,7 +32,7 @@ export default class lighter extends Exchange {
     changeApiKey(params?: Dict): Promise<any>;
     setSandboxMode(enable: boolean): void;
     createOrderRequest(symbol: string, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict[];
-    fetchNonce(accountIndex: any, apiKeyIndex: any, params?: Dict): Promise<Int>;
+    fetchNonce(accountIndex: Int, apiKeyIndex: Int, params?: Dict): Promise<Int>;
     signAndCreateOrder(method: string, symbol: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Promise<any[]>;
     /**
      * @method

@@ -5187,8 +5187,8 @@ class bybit extends bybit$1["default"] {
             const order = this.safeDict(orders, i);
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
-            let currentCategory = undefined;
-            [currentCategory, query] = this.getBybitType('cancelOrders', market, query);
+            const [currentCategory, currentQuery] = this.getBybitType('cancelOrders', market, query);
+            query = currentQuery;
             if (currentCategory === 'inverse') {
                 throw new errors.NotSupported(this.id + ' cancelOrdersForSymbols does not allow inverse orders');
             }

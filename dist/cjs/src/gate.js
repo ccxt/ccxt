@@ -3183,7 +3183,9 @@ class gate extends gate$1["default"] {
             response = await this.publicDeliveryGetSettleTickers(this.extend(request, requestParams));
         }
         else if (type === 'option') {
-            this.checkRequiredArgument('fetchTickers', symbolsNormalized, 'symbols');
+            if (symbolsNormalized === undefined) {
+                throw new errors.ArgumentsRequired(this.id + ' fetchTickers() requires a symbols argument');
+            }
             const marketId = this.safeString(market, 'id');
             const optionParts = marketId.split('-');
             request['underlying'] = this.safeString(optionParts, 0);

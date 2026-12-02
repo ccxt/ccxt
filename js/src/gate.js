@@ -3184,7 +3184,9 @@ export default class gate extends Exchange {
             response = await this.publicDeliveryGetSettleTickers(this.extend(request, requestParams));
         }
         else if (type === 'option') {
-            this.checkRequiredArgument('fetchTickers', symbolsNormalized, 'symbols');
+            if (symbolsNormalized === undefined) {
+                throw new ArgumentsRequired(this.id + ' fetchTickers() requires a symbols argument');
+            }
             const marketId = this.safeString(market, 'id');
             const optionParts = marketId.split('-');
             request['underlying'] = this.safeString(optionParts, 0);

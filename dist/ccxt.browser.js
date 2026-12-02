@@ -258886,17 +258886,22 @@ class bitopro extends _abstract_bitopro_js__rspack_import_0/* ["default"] */.A {
         const result = [];
         const firstCandle = this.safeList(candles, 0, []);
         let copyFrom = firstCandle;
-        let timestamp = undefined;
+        let timestamp = 0;
         if (since === undefined) {
-            timestamp = this.safeInteger(firstCandle, 0);
+            const firstTimestamp = this.safeInteger(firstCandle, 0);
+            if (firstTimestamp === undefined) {
+                return candles;
+            }
+            timestamp = this.parseToInt(firstTimestamp);
         } else {
-            timestamp = since;
+            timestamp = this.parseToInt(since);
         }
         let i = 0;
         const candleLength = candles.length;
         let resultLength = 0;
         while(resultLength < limit && i < candleLength){
-            if (this.safeInteger(this.safeList(candles, i, []), 0) === timestamp) {
+            const candleTimestamp = this.safeInteger(this.safeList(candles, i, []), 0);
+            if (candleTimestamp === timestamp) {
                 result.push(this.safeList(candles, i, []));
                 i = i + 1;
             } else {
@@ -258911,7 +258916,7 @@ class bitopro extends _abstract_bitopro_js__rspack_import_0/* ["default"] */.A {
                     this.parseNumber('0')
                 ]);
             }
-            timestamp = this.sum(timestamp, distanceInMs);
+            timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = result.length;
             copyFrom = this.safeList(result, resultLength - 1);
         }
@@ -299136,8 +299141,8 @@ class bybit extends _abstract_bybit_js__rspack_import_0/* ["default"] */.A {
             const order = this.safeDict(orders, i);
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
-            let currentCategory = undefined;
-            [currentCategory, query] = this.getBybitType('cancelOrders', market, query);
+            const [currentCategory, currentQuery] = this.getBybitType('cancelOrders', market, query);
+            query = currentQuery;
             if (currentCategory === 'inverse') {
                 throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' cancelOrdersForSymbols does not allow inverse orders');
             }
@@ -365623,7 +365628,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         } else if (type === 'future') {
             response = await this.publicDeliveryGetSettleTickers(this.extend(request, requestParams));
         } else if (type === 'option') {
-            this.checkRequiredArgument('fetchTickers', symbolsNormalized, 'symbols');
+            if (symbolsNormalized === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchTickers() requires a symbols argument');
+            }
             const marketId = this.safeString(market, 'id');
             const optionParts = marketId.split('-');
             request['underlying'] = this.safeString(optionParts, 0);
@@ -375864,8 +375871,8 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
             'trading',
             'funding'
         ]);
-        let fromSubAccount = fromAccount;
-        let toSubAccount = toAccount;
+        let fromSubAccount = undefined;
+        let toSubAccount = undefined;
         let paramsFundingAccountId = params;
         if (isInternal) {
             const [tradingAccountId, paramsTradingAccountId] = this.handleOptionStringAndParams(params, 'transfer', 'tradingAccountId');
@@ -375885,23 +375892,29 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
             }
             paramsFundingAccountId = paramsFunding;
         }
+        const isFromFundingAccount = fromSubAccount === 'funding' || fromSubAccount === undefined && fromAccount === 'funding';
         const request = {
             'from_account_id': this.safeString(paramsFundingAccountId, 'from_account_id', defaultFromAccountId),
-            'from_sub_account_id': this.safeString(paramsFundingAccountId, 'from_sub_account_id', fromSubAccount),
+            'from_sub_account_id': this.safeString(paramsFundingAccountId, 'from_sub_account_id', fromAccount),
             'to_account_id': this.safeString(paramsFundingAccountId, 'to_account_id', defaultFromAccountId),
-            'to_sub_account_id': this.safeString(paramsFundingAccountId, 'to_sub_account_id', toSubAccount),
+            'to_sub_account_id': this.safeString(paramsFundingAccountId, 'to_sub_account_id', toAccount),
             'currency': currency['id'],
             'num_tokens': this.currencyToPrecision(code, amount),
             'signature': this.defaultSignature(),
             'transfer_type': 'STANDARD',
             'transfer_metadata': null
         };
+        if (fromSubAccount !== undefined && this.safeString(paramsFundingAccountId, 'from_sub_account_id') === undefined) {
+            request['from_sub_account_id'] = fromSubAccount;
+        }
+        if (toSubAccount !== undefined && this.safeString(paramsFundingAccountId, 'to_sub_account_id') === undefined) {
+            request['to_sub_account_id'] = toSubAccount;
+        }
         let response = undefined;
         try {
             response = await this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId));
         } catch (error) {
             const msg = this.exceptionMessage(error);
-            const isFromFundingAccount = fromSubAccount === 'funding';
             if (isFromFundingAccount && msg.indexOf('You are not authorized') >= 0) {
                 throw new _base_errors_js__rspack_import_2.PermissionDenied(this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
             }
@@ -402715,12 +402728,11 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         let userProvidedDexesLength = 0;
         if (dexesProvided !== undefined) {
             userProvidedDexesLength = dexesProvided.length;
-        }
-        if (userProvidedDexesLength > 0) {
-            for(let i = 0; i < userProvidedDexesLength; i++){
+            for(let i = 0; i < dexesProvided.length; i++){
                 fetchDexesList.push(this.safeString(dexesProvided, i));
             }
-        } else {
+        }
+        if (userProvidedDexesLength === 0) {
             const fetchDexesLength = fetchDexes.length;
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
@@ -416105,7 +416117,11 @@ class interactivebrokers extends _abstract_interactivebrokers_js__rspack_import_
         const method = this.safeString(params, 'method', defaultMethod);
         const query = this.omit(params, 'method');
         if (method === 'privatePostPaTransactions') {
-            return await this.fetchMyTradesFromTransactions(market, since, limit, query);
+            if (symbol === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions');
+            }
+            const txMarket = this.market(symbol);
+            return await this.fetchMyTradesFromTransactions(txMarket, since, limit, query);
         }
         let days = this.safeInteger(options, 'days', 7);
         if (since !== undefined) {
@@ -418770,7 +418786,10 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
     findMarketByAltnameOrId(id) {
         const marketsByAltname = this.safeDict(this.options, 'marketsByAltname', {});
         if (id !== undefined && id in marketsByAltname) {
-            return this.safeDict(marketsByAltname, id);
+            const found = this.safeDict(marketsByAltname, id);
+            if (found !== undefined) {
+                return found;
+            }
         }
         return this.safeMarket(id);
     }
@@ -418789,9 +418808,10 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
         if (id === undefined) {
             return undefined;
         }
-        let market = this.safeDict(this.options['delistedMarketsById'], id);
-        if (market !== undefined) {
-            return market;
+        const delistedMarketsByIdDict = this.safeDict(this.options, 'delistedMarketsById', {});
+        const cachedMarket = this.safeDict(delistedMarketsByIdDict, id);
+        if (cachedMarket !== undefined) {
+            return cachedMarket;
         }
         const baseIdStart = 0;
         let baseIdEnd = 3;
@@ -418815,17 +418835,16 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        market = {
+        const delistedMarket = {
             'symbol': symbol,
             'base': base,
             'quote': quote,
             'baseId': baseId,
             'quoteId': quoteId
         };
-        const delistedMarketsByIdDict = this.safeDict(this.options, 'delistedMarketsById', {});
-        delistedMarketsByIdDict[id] = market;
+        delistedMarketsByIdDict[id] = delistedMarket;
         this.options['delistedMarketsById'] = delistedMarketsByIdDict;
-        return market;
+        return delistedMarket;
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -443999,19 +444018,19 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
     async loadAccount(chainId, privateKey, apiKeyIndex, accountIndex, params = {}) {
         this.initAuthObject(accountIndex, apiKeyIndex);
         const cachedAuths = this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), accountIndex, {}), apiKeyIndex);
-        let signer = this.safeValue(cachedAuths, 'signer');
-        if (signer !== undefined) {
-            return signer;
+        const cachedSigner = this.safeValue(cachedAuths, 'signer');
+        if (cachedSigner !== undefined) {
+            return cachedSigner;
         }
         const libraryPath = this.handleOptionStringAndParams(params, 'loadAccount', 'libraryPath')[0];
         const lighterPrivateKeyIsSet = privateKey !== undefined && privateKey !== '';
         if (lighterPrivateKeyIsSet && libraryPath !== undefined && apiKeyIndex !== undefined && accountIndex !== undefined) {
             // load lighter library, and create lighter client
-            signer = await this.loadLighterLibrary(libraryPath, chainId, privateKey, this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), true);
+            const loadedSigner = await this.loadLighterLibrary(libraryPath, chainId, privateKey, this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), true);
             this.setAuthEntry(accountIndex, apiKeyIndex, {
-                'signer': signer
+                'signer': loadedSigner
             });
-            return signer;
+            return loadedSigner;
         }
         const privateKeyIsSet = this.privateKey !== undefined && this.privateKey !== '';
         if (privateKeyIsSet && apiKeyIndex !== undefined && accountIndex !== undefined) {
@@ -444019,15 +444038,15 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
                 throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
-            signer = await this.loadLighterLibrary(libraryPath, chainId, '', this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), false);
+            const unloadedSigner = await this.loadLighterLibrary(libraryPath, chainId, '', this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), false);
             this.setAuthEntry(accountIndex, apiKeyIndex, {
-                'signer': signer
+                'signer': unloadedSigner
             });
             const res = await this.changeApiKey();
             await this.handleBuilderFeeApproval(this.parseToInt(accountIndex), this.parseToInt(apiKeyIndex));
             return res;
         }
-        return signer;
+        return undefined;
     }
     setAuthEntry(accIdx, keyIdx, entry) {
         const updated = {};
@@ -444316,7 +444335,9 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
         const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params);
-        const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, this.extend(params, {
+        const accountIndexInt = this.parseToInt(accountIndex);
+        const apiKeyIndexInt = this.parseToInt(apiKeyIndex);
+        const nonce = await this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(params, {
             'skipNonce': false
         }));
         const expiry = this.milliseconds() + 365 * 864000;
@@ -494533,7 +494554,7 @@ class phemex extends _abstract_phemex_js__rspack_import_0/* ["default"] */.A {
                 amountString = this.fromEv(this.safeString(trade, 'execBaseQtyEv'), marketResolved);
                 amountString = this.safeString(trade, 'execQty', amountString);
                 costString = this.fromEr(this.safeString2(trade, 'execQuoteQtyEv', 'execValueEv'), marketResolved);
-                feeCostString = this.fromEr(this.omitZero(this.safeString(trade, 'execFeeEv')), marketResolved);
+                feeCostString = this.omitZero(this.fromEr(this.safeString(trade, 'execFeeEv'), marketResolved));
                 if (feeCostString !== undefined) {
                     feeRateString = this.fromEr(this.safeString(trade, 'feeRateEr'), marketResolved);
                     if (this.safeBool(marketResolved, 'spot', false)) {

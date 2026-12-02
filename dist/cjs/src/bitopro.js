@@ -944,18 +944,23 @@ class bitopro extends bitopro$1["default"] {
         const result = [];
         const firstCandle = this.safeList(candles, 0, []);
         let copyFrom = firstCandle;
-        let timestamp = undefined;
+        let timestamp = 0;
         if (since === undefined) {
-            timestamp = this.safeInteger(firstCandle, 0);
+            const firstTimestamp = this.safeInteger(firstCandle, 0);
+            if (firstTimestamp === undefined) {
+                return candles;
+            }
+            timestamp = this.parseToInt(firstTimestamp);
         }
         else {
-            timestamp = since;
+            timestamp = this.parseToInt(since);
         }
         let i = 0;
         const candleLength = candles.length;
         let resultLength = 0;
         while ((resultLength < limit) && (i < candleLength)) {
-            if (this.safeInteger(this.safeList(candles, i, []), 0) === timestamp) {
+            const candleTimestamp = this.safeInteger(this.safeList(candles, i, []), 0);
+            if (candleTimestamp === timestamp) {
                 result.push(this.safeList(candles, i, []));
                 i = i + 1;
             }
@@ -964,7 +969,7 @@ class bitopro extends bitopro$1["default"] {
                 const closeValue = this.safeValue(copyFrom, 4);
                 result.push([timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber('0')]);
             }
-            timestamp = this.sum(timestamp, distanceInMs);
+            timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = result.length;
             copyFrom = this.safeList(result, resultLength - 1);
         }
