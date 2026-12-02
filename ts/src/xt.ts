@@ -5256,7 +5256,8 @@ export default class xt extends Exchange {
      * @param {object} breakBySymbolSide the result of indexPositionBreakList()
      */
     mergePositionBreakInfo (entry: Dict, breakBySymbolSide: Dict): Dict {
-        const breakEntry = this.safeDict (breakBySymbolSide, this.safeString (entry, 'symbol', '') + '_' + this.safeString (entry, 'positionSide', ''));
+        const breakKey: string = this.safeString (entry, 'symbol', '') + '_' + this.safeString (entry, 'positionSide', '');
+        const breakEntry = this.safeDict (breakBySymbolSide, breakKey);
         const extra: Dict = {};
         if (breakEntry !== undefined) {
             extra['breakPrice'] = this.safeString (breakEntry, 'breakPrice');

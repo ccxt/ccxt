@@ -932,7 +932,7 @@ export default class whitebit extends Exchange {
             const entry = currencyIds[i];
             const splitEntry = entry.split (' ');
             const currencyId = splitEntry[0];
-            const feeInfo = this.safeDict (response, entry);
+            const feeInfo = this.safeDict (feesById, entry);
             const code = this.safeCurrencyCode (currencyId);
             if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {
                 const depositWithdrawFee = this.safeDict (depositWithdrawFees, code);

@@ -4453,10 +4453,9 @@ export default class hashkey extends Exchange {
         }
         const market = this.market (symbol);
         const methodName = 'fetchTradingFee';
-        let response: Dict | List | undefined = undefined;
         if (this.safeBool (market, 'spot', false)) {
-            response = await this.fetchTradingFees (params);
-            const fee = this.safeDict (response, symbol);
+            const fees = await this.fetchTradingFees (params);
+            const fee = this.safeDict (fees, symbol);
             return fee as TradingFeeInterface;
         } else if (this.safeBool (market, 'swap', false)) {
             const swapResponse = await this.privateGetApiV1FuturesCommissionRate (this.extend ({ 'symbol': market['id'] }, params));

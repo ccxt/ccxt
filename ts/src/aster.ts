@@ -3843,7 +3843,12 @@ export default class aster extends Exchange {
             const position = positions[i];
             const marketId = this.safeString (position, 'symbol');
             const market = this.safeMarket (marketId, undefined, undefined, 'contract');
-            const code = (this.safeBool (market, 'linear', false)) ? market['quote'] : market['base'];
+            let code: Str = undefined;
+            if (this.safeBool (market, 'linear', false)) {
+                code = this.safeString (market, 'quote');
+            } else {
+                code = this.safeString (market, 'base');
+            }
             const maintenanceMargin = this.safeString (position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             const isPositionOpen = (maintenanceMargin !== '0') && (maintenanceMargin !== '0.00000000');

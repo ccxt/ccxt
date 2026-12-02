@@ -2361,7 +2361,7 @@ export default class kucoin extends Exchange {
         const chains: Dict[] = this.safeList2 (currency, 'chains', 'items', []);
         const chainsLength = chains.length;
         for (let j = 0; j < chainsLength; j++) {
-            const chain = this.safeDict (chains, j);
+            const chain = this.safeDict (chains, j, {});
             const chainId = this.safeString (chain, 'chainId');
             const networkCode = this.networkIdToCode (chainId, code);
             if (networkCode !== undefined) {

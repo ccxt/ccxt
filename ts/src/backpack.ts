@@ -2512,8 +2512,7 @@ export default class backpack extends Exchange {
         const orderParams = this.extend (query, { 'stock': stock });
         if (this.safeString (market['info'], 'marketType') === 'RFQ') {
             const rfqResponse = await this.createRfqOrder (symbol, type, side, amount, price, orderParams);
-            const rfqOrder = this.safeDict ({ 'order': rfqResponse }, 'order');
-            return rfqOrder as Order;
+            return rfqResponse;
         }
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, orderParams);
         const response = await this.privatePostApiV1Order (orderRequest);
