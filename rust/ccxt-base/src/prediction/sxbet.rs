@@ -2914,7 +2914,7 @@ impl Sxbet {
             if chunkEnd > Some(hashesLength) {
                 end = self.parse_to_int(Value::from(hashesLength));
             }
-            let mut chunk: Value = Value::Arr(self.array_slice(Value::Arr(hashesOrder.clone()), Value::from(start), &[Value::from(end)]));
+            let mut chunk: Value = Value::Arr(self.array_slice(&hashesOrder, Value::from(start), &[Value::from(end)]));
             let rows: Vec<Value> = self.fetch_sxbet_best_odds(chunk.to_str_vec(), &[&Value::from(&params)]).await.to_vec();
             let rowsLength: i64 = rows.len() as i64;
             {

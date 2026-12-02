@@ -2757,7 +2757,7 @@ impl Hyperliquid {
         }  else if (type_var.as_deref() == Some("swap")) {
             response = self.fetch_swap_markets(&[Value::from(&paramsHip3)]).await;
         }  else {
-            response = crate::types::IntoRaw::into_raw(self.fetch_markets(Value::Dict(paramsHip3)).await).into_list();
+            response = std::sync::Arc::new((match self.fetch_markets(Value::Dict(paramsHip3)).await { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }).into_iter().map(crate::types::IntoRaw::into_raw).collect());
         }
         // same response as under "fetchMarkets"
         let mut result: indexmap::IndexMap<String, Value> = ({

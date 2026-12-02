@@ -2042,8 +2042,8 @@ impl Bigone {
         return Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("symbol".to_string(), Value::from(symbol));
-        m.insert("bids".to_string(), Value::Arr(self.filter_by_limit(self.sort_by(Value::Arr(bids), Value::Int(0), &[Value::Bool(true)]), &[Value::from(limit)])));
-        m.insert("asks".to_string(), Value::Arr(self.filter_by_limit(self.sort_by(Value::Arr(asks), Value::Int(0), &[]), &[Value::from(limit)])));
+        m.insert("bids".to_string(), Value::Arr(self.filter_by_limit(self.sort_by_t(Value::Arr(bids), Value::Int(0), &[Value::Bool(true)]), &[Value::from(limit)])));
+        m.insert("asks".to_string(), Value::Arr(self.filter_by_limit(self.sort_by_t(Value::Arr(asks), Value::Int(0), &[]), &[Value::from(limit)])));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
         m.insert("nonce".to_string(), Value::Null);

@@ -79,7 +79,7 @@ impl crate::exchange_generated::ExchangeBase for Poloniex {
                 "parse_ws_trade" => Value::Dict(self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "ping" => self.ping(args.get(0).cloned().unwrap_or(crate::Value::Null)),
                 "subscribe" => self.subscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).is_some_and(crate::Value::is_truthy), &args[3.min(args.len())..]).await,
-                "trade_request" => self.trade_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "trade_request" => crate::Value::Arr(self.trade_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "un_subscribe" => self.un_subscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_watch_ohlcv" => crate::types::IntoRaw::into_raw(self.un_watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "un_watch_trades" => crate::types::IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -119,7 +119,7 @@ impl Poloniex {
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_order_request" => { self.handle_order_request(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_order_request" => { self.handle_order_request(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_pong" => { self.handle_pong(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_ticker" => { self.handle_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
@@ -409,7 +409,7 @@ impl Poloniex {
  * @param {object} [params] extra parameters specific to the poloniex api
  * @returns {object} data from the websocket stream
  */
-    pub async fn trade_request(&mut self, name: &str, optional_args: &[&Value]) -> Value {
+    pub async fn trade_request(&mut self, name: &str, optional_args: &[&Value]) -> crate::value::List {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -423,9 +423,7 @@ impl Poloniex {
                 m.insert("params".to_string(), params);
             m
         });
-        return self.watch(url.as_str(), (&messageHash).as_deref(), Value::Map(subscribe), (&messageHash).as_deref(), Value::Null).await;
-
-    Value::Null
+        return self.watch_list(url.as_str(), (&messageHash).as_deref(), Value::Map(subscribe), (&messageHash).as_deref(), Value::Null).await;
 }
 
 /*
@@ -514,7 +512,7 @@ impl Poloniex {
             }
         }
         let __ws_arg_1 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let orders: crate::value::List = self.trade_request("createOrder", &[&__ws_arg_1]).await.into_list();
+        let orders: crate::value::List = self.trade_request("createOrder", &[&__ws_arg_1]).await;
         let mut order: Option<crate::value::Dict> = (match orders.get(0) { Some(Value::Dict(__m)) => Some(std::sync::Arc::clone(__m)), _ => None });
         return order.map_or(Value::Null, Value::Dict);
         Value::Null
@@ -586,7 +584,7 @@ impl Poloniex {
             m
         });
         let __ws_arg_2 = self.extend(Value::Map(request), &[&params]);
-        return self.trade_request("cancelOrders", &[&__ws_arg_2]).await;
+        return Value::Arr(self.trade_request("cancelOrders", &[&__ws_arg_2]).await);
         Value::Null
         }).await?))
     }
@@ -612,12 +610,12 @@ impl Poloniex {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         self.authenticate(&[]).await;
-        return self.trade_request("cancelAllOrders", &[&Value::Dict(params)]).await;
+        return Value::Arr(self.trade_request("cancelAllOrders", &[&Value::Dict(params)]).await);
         Value::Null
         }).await?))
     }
 
-    pub fn handle_order_request(&self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_order_request(&self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
         //
         //    {
         //        "id": "1234567",
@@ -641,7 +639,7 @@ impl Poloniex {
             std::sync::Arc::make_mut(&mut orders).push(Value::Dict(parsedOrder));
         }
         }
-        client.resolve(Value::Arr(orders), messageHash.as_deref());
+        client.resolve_list(orders, messageHash.as_deref());
 }
 
 /*
@@ -1929,7 +1927,7 @@ impl Poloniex {
         if (type_var.as_deref() == Some("auth")) {
             self.handle_authenticate(&client, Value::from(message));
         }  else if (type_var.is_none()) {
-            self.handle_order_request(&client, message);
+            self.handle_order_request(client, message);
         }  else if (method.is_some()) {
             let data: crate::value::List = __pro_message.key_list("data");
             let dataLength: i64 = data.len() as i64;

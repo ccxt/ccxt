@@ -957,7 +957,7 @@ pub trait ExchangeBase:
         return std::sync::Arc::new(result);
 }
 
-    fn filter_by_limit(&self, mut array: Value, optional_args: &[Value]) -> crate::value::List {
+    fn filter_by_limit(&self, array: crate::value::List, optional_args: &[Value]) -> crate::value::List {
         let limit = get_arg(optional_args, 0, Value::Null);
         let key = get_arg(optional_args, 1, Value::Str("timestamp".into()));
         let fromStart = get_arg(optional_args, 2, Value::Bool(false));
@@ -966,8 +966,8 @@ pub trait ExchangeBase:
             if arrayLength > 0 {
                 let mut ascending: bool = true;
                 // a missing key reads as undefined, so no presence test is needed
-                let first: Option<f64> = self.safe_float(array.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null), key.clone(), &[]).as_f64();
-                let last: Option<f64> = self.safe_float(array.as_array().and_then(|__arr| match &(Value::Int((arrayLength - 1))) { Value::Int(__n) if *__n >= 0 => __arr.get(*__n as usize), _ => None }).cloned().unwrap_or(Value::Null), key, &[]).as_f64();
+                let first: Option<f64> = self.safe_float(array.get(0).cloned().unwrap_or(Value::Null), key.clone(), &[]).as_f64();
+                let last: Option<f64> = self.safe_float(array.get((arrayLength - 1) as usize).cloned().unwrap_or(Value::Null), key, &[]).as_f64();
                 if (first.is_some()) && (last.is_some()) {
                     ascending = (last.is_some() && first.is_some() && last >= first); // true if array is sorted in ascending order based on 'timestamp'
                 }
@@ -982,7 +982,7 @@ pub trait ExchangeBase:
                 return self.array_slice(&array, (match &(limit) { Value::Int(x) => Value::Int(-x), Value::Float(x) => Value::Float(-x), _ => Value::Null }), &[]);
             }
         }
-        return array.into_list();
+        return array;
 }
 
     fn filter_by_since_limit(&self, array: impl Rows, since: Option<i64>, limit: Option<i64>, optional_args: &[Value]) -> crate::value::List {
@@ -993,9 +993,9 @@ pub trait ExchangeBase:
         }
         let sinceIsDefined: bool = (Value::from(since) != Value::Null) && (Value::from(since) != Value::Null);
         let parsedArray: crate::value::List = self.to_array_t(Rows::rows(array));
-        let mut result: Value = Value::from(&parsedArray);
+        let mut result: crate::value::List = std::sync::Arc::clone(&parsedArray);
         if sinceIsDefined {
-            result = Value::from(vec![]);
+            result = std::sync::Arc::new(Vec::new());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_78: bool = true;
@@ -1003,7 +1003,7 @@ pub trait ExchangeBase:
                 let entry: Value = crate::value::KeyRead::read(&&parsedArray, &Value::Int(i));
                 let value: Option<i64> = self.safe_integer(&entry, &key, &[]).as_i64();
                 if (value.is_some()) && (value != Some(0)) && ((value.is_some() && since.is_some() && value >= since)) {
-                    if let Value::Arr(__a) = &mut result { std::sync::Arc::make_mut(__a).push(entry); }
+                    std::sync::Arc::make_mut(&mut result).push(entry);
                 }
             }
             }
@@ -1023,10 +1023,10 @@ pub trait ExchangeBase:
         let mut valueIsDefined: bool = self.value_is_defined(Value::from(value));
         let mut sinceIsDefined: bool = (Value::from(since) != Value::Null) && (Value::from(since) != Value::Null);
         let parsedArray: crate::value::List = self.to_array_t(Rows::rows(array));
-        let mut result: Value = Value::from(&parsedArray);
+        let mut result: crate::value::List = std::sync::Arc::clone(&parsedArray);
         // single-pass filter for both symbol and since
         if valueIsDefined || sinceIsDefined {
-            result = Value::from(vec![]);
+            result = std::sync::Arc::new(Vec::new());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_79: bool = true;
@@ -1040,7 +1040,7 @@ pub trait ExchangeBase:
                 let entryKeyGESince: bool = (entryKeyValue.is_some()) && (entryKeyValue != Some(0)) && (Value::from(since) != Value::Null) && ((entryKeyValue.is_some() && since.is_some() && entryKeyValue >= since));
                 let secondCondition: bool = !(sinceIsDefined) || entryKeyGESince;
                 if firstCondition && secondCondition {
-                    if let Value::Arr(__a) = &mut result { std::sync::Arc::make_mut(__a).push(entry); }
+                    std::sync::Arc::make_mut(&mut result).push(entry);
                 }
             }
             }
@@ -3317,7 +3317,7 @@ pub trait ExchangeBase:
         }
         if shouldParseFees {
             let fees: crate::value::List = self.array_concat_t(self.safe_list_k(&orderDict, "fees", &[Value::from(vec![])]), Value::from(tradeFeeCopies));
-            let mut reducedFees: Value = Value::from(&fees);
+            let mut reducedFees: crate::value::List = std::sync::Arc::clone(&fees);
             if self.reduceFees.as_bool() == Some(true) {
                 reducedFees = self.reduce_fees_by_currency(Value::Arr(fees));
             }
@@ -3327,9 +3327,9 @@ pub trait ExchangeBase:
                                 let mut i: i64 = 0;
                 let mut __for_first_96: bool = true;
                 while { if !__for_first_96 { i += 1; } __for_first_96 = false; i < (reducedFees.len() as i64) } {
-                std::sync::Arc::make_mut(&mut numericFees).push(self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                std::sync::Arc::make_mut(&mut numericFees).push(self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null)));
                 if parseFee && (reducedLength == 1) {
-                    std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                    std::sync::Arc::make_mut(&mut orderDict).insert("fee".into(), self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null)));
                 }
             }
             }
@@ -3736,7 +3736,7 @@ pub trait ExchangeBase:
             }
             // when 'fees' are not set, the single fee is the list, otherwise reparse them
             let rawFees: crate::value::List = self.array_concat_t(self.safe_list_k(container, "fees", &[Value::from(feeList)]), Value::from(vec![]));
-            let mut reducedFees: Value = Value::from(&rawFees);
+            let mut reducedFees: crate::value::List = std::sync::Arc::clone(&rawFees);
             if self.reduceFees.as_bool() == Some(true) {
                 reducedFees = self.reduce_fees_by_currency(Value::Arr(rawFees));
             }
@@ -3745,9 +3745,9 @@ pub trait ExchangeBase:
                                 let mut i: i64 = 0;
                 let mut __for_first_100: bool = true;
                 while { if !__for_first_100 { i += 1; } __for_first_100 = false; i < (reducedFees.len() as i64) } {
-                parsedFees.push(self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)));
+                parsedFees.push(self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null)));
                 if (reducedLength == 1) {
-                    fee = self.parse_fee_numeric(reducedFees.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+                    fee = self.parse_fee_numeric(reducedFees.get(i as usize).cloned().unwrap_or(Value::Null));
                 }
             }
             }
@@ -3861,7 +3861,7 @@ pub trait ExchangeBase:
     Value::Null
 }
 
-    fn reduce_fees_by_currency(&self, mut fees: Value) -> Value {
+    fn reduce_fees_by_currency(&self, mut fees: Value) -> crate::value::List {
         //
         // this function takes a list of fee structures having the following format
         //
@@ -3973,9 +3973,7 @@ pub trait ExchangeBase:
             result = self.array_concat_t(Value::Arr(result), reducedFeeValues);
         }
         }
-        return Value::Arr(result);
-
-    Value::Null
+        return result;
 }
 
     fn safe_ticker(&self, mut ticker: Value, market: Option<&crate::types::Market>) -> crate::value::Dict {
@@ -13613,7 +13611,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "filter_by_array_tickers" => self.filter_by_array_tickers(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..]),
             "filter_by_currency_since_limit" => Value::Arr(self.filter_by_currency_since_limit(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), &args[4.min(args.len())..])),
             "filter_by_key" => self.filter_by_key(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..]),
-            "filter_by_limit" => Value::Arr(self.filter_by_limit(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..])),
+            "filter_by_limit" => Value::Arr(self.filter_by_limit(match args.get(0) { Some(crate::Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => Default::default() }, &args[1.min(args.len())..])),
             "filter_by_since_limit" => Value::Arr(self.filter_by_since_limit(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), &args[3.min(args.len())..])),
             "filter_by_symbol" => self.filter_by_symbol(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
             "filter_by_symbol_since_limit" => Value::Arr(self.filter_by_symbol_since_limit(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), &args[4.min(args.len())..])),
@@ -13789,7 +13787,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "parse_ws_trades" => self.parse_ws_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..]),
             "parsed_fee_and_fees" => self.parsed_fee_and_fees(args.get(0).cloned().unwrap_or(crate::Value::Null)),
             "price_to_precision" => crate::Value::from(self.price_to_precision(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
-            "reduce_fees_by_currency" => self.reduce_fees_by_currency(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+            "reduce_fees_by_currency" => Value::Arr(self.reduce_fees_by_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
             "reduce_margin" => crate::types::IntoRaw::into_raw(self.reduce_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
             "remove_keys_from_dict" => Value::Dict(self.remove_keys_from_dict(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
             "remove_repeated_elements_from_array" => self.remove_repeated_elements_from_array(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),

@@ -2082,7 +2082,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // own-line length reads so the regex transpiler emits count() (array), not strlen()
         let feeListLength: i64 = feeList.len() as i64;
         if (fee == Value::Null) && (feeListLength > 0) {
-            fee = self.safe_dict(self.reduce_fees_by_currency(Value::from(feeList)), Value::Int(0), &[]);
+            fee = self.safe_dict(Value::Arr(self.reduce_fees_by_currency(Value::from(feeList))), Value::Int(0), &[]);
         }
         // derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
         // trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
