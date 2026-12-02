@@ -243207,6 +243207,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
                     'invalid start time': _base_errors_js__rspack_import_1.BadRequest,
                     'invalid end time': _base_errors_js__rspack_import_1.BadRequest,
                     '20003': _base_errors_js__rspack_import_1.ExchangeError,
+                    '25102': _base_errors_js__rspack_import_1.MarketClosed,
                     '01001': _base_errors_js__rspack_import_1.ExchangeError,
                     '40085': _base_errors_js__rspack_import_1.PermissionDenied,
                     '40024': _base_errors_js__rspack_import_1.RestrictedLocation,
@@ -507104,7 +507105,7 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
                 // a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes': true,
                 'sandboxMode': false,
-                'outcomeQuoteCurrency': 'USDH',
+                'outcomeQuoteCurrency': 'USDC',
                 'defaultSlippage': 0.05,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
                 'builderFee': true,
@@ -507474,12 +507475,13 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         const yesLabel = this.safeStringUpper(this.safeDict(sideSpecs, 0, {}), 'name', 'YES');
         const noLabel = this.safeStringUpper(this.safeDict(sideSpecs, 1, {}), 'name', 'NO');
-        const quoteCurrency = this.safeString(this.options, 'outcomeQuoteCurrency', 'USDH');
-        const szDecimals = 4; // outcomes use 4 decimal places
+        const quoteCurrency = this.safeString(outcomeInfo, 'quoteToken', this.safeString(this.options, 'outcomeQuoteCurrency', 'USDC'));
+        const szDecimals = '4'; // outcomes use 4 decimal places
         const active = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         const outcomePrecision = {
-            'amount': this.parseNumber(this.parsePrecision(szDecimals.toString())),
-            'price': 0.0001
+            'amount': this.parseNumber(this.parsePrecision(szDecimals)),
+            'price': this.parseNumber('0.00001')
         };
         const outcomes = [
             {
@@ -507566,8 +507568,8 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
                     'max': undefined
                 },
                 'price': {
-                    'min': 0.0001,
-                    'max': 0.9999
+                    'min': this.parseNumber('0.00001'),
+                    'max': this.parseNumber('0.99999')
                 },
                 'cost': {
                     'min': this.parseNumber('1'),
@@ -509077,8 +509079,8 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
     }
     priceToPrecision(outcome, price) {
         const market = this.market(outcome);
-        const prec = this.safeNumber(this.safeDict(market, 'precision', {}), 'price', 0.0001);
-        let decimals = 4;
+        const prec = this.safeNumber(this.safeDict(market, 'precision', {}), 'price', 0.00001);
+        let decimals = 5;
         if (prec === undefined) {
             throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' priceToPrecision() missing prec');
         }
