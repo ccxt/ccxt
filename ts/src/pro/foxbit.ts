@@ -415,9 +415,12 @@ export default class foxbit extends foxbitRest {
      * @description asks again for an orderbook snapshot that came empty, unless the book synced in the meantime
      * @param {object} client the public websocket client
      * @param {object} requestParams the channel and the market of the orderbook subscription
-     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed
+     * @returns {boolean} true once a new snapshot arrived or the book was already synced, false if the subscription failed or the connection was closed
      */
     async retryOrderBookSnapshot (client: Client, requestParams: Dict) {
+        if (this.safeValue (this.clients, client.url) === undefined) {
+            return false;
+        }
         const market = this.safeMarket (this.safeString (requestParams, 'market_symbol'));
         const orderbook = this.safeValue (this.orderbooks, market['symbol']);
         if ((orderbook !== undefined) && (orderbook['nonce'] !== undefined)) {
