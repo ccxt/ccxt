@@ -4353,11 +4353,13 @@ class bitget extends Exchange {
             $feeCoin = $this->safe_string($feeStructure, 'feeCoin');
             $currencyCode = $this->safe_currency_code($feeCoin);
             $feeCostString = $this->safe_string_2($feeStructure, 'totalFee', 'fee');
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             $deductionString = $this->safe_string($feeStructure, 'deduction');
-            $deduction = ($deductionString === 'yes');
+            $shouldNegate = ($deductionString !== null) && ($deductionString !== 'yes');
             $fee = array(
                 'currency' => $currencyCode,
-                'cost' => $deduction ? $feeCostString : Precise::string_neg($feeCostString),
+                'cost' => $shouldNegate ? Precise::string_neg($feeCostString) : $feeCostString,
             );
         }
         return $this->safe_trade(array(
