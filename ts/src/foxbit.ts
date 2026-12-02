@@ -913,6 +913,9 @@ export default class foxbit extends Exchange {
     override async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         const state = this.safeString (params, 'state');
         if (state !== undefined) {
+            if ((state !== 'CANCELED') && (state !== 'PARTIALLY_CANCELED')) {
+                throw new BadRequest (this.id + ' fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED');
+            }
             return await this.fetchOrdersByStatus (state, symbol, since, limit, this.omit (params, 'state'));
         }
         const canceled = await this.fetchOrdersByStatus ('CANCELED', symbol, since, limit, params);
