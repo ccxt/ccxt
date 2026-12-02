@@ -1421,7 +1421,7 @@ export default class etoro extends Exchange {
      * @see https://api-portal.etoro.com/api-reference/trading--demo/create-an-order.md
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit', limit orders are immediate-or-cancel within 10% of the market price
-     * @param {string} side 'buy' or 'sell', sell opens a short position and is only supported on swap markets
+     * @param {string} side 'buy' or 'sell', sell opens a short position on swap markets, on spot markets a market sell closes the held position through closePosition
      * @param {float} amount how much of the base currency you want to trade, contracts for futures
      * @param {float} [price] the price for a limit order
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1435,7 +1435,7 @@ export default class etoro extends Exchange {
      * @param {bool} [params.trailing] set to true for a trailing stop loss
      * @param {string} [params.clientOrderId] a uuid sent as the request id, can be used to fetch the order afterwards
      * @param {bool} [params.reduceOnly] set to true to close (a part of) an open position with a market order, see closePosition
-     * @param {string} [params.positionId] the id of the position to close, implies reduceOnly
+     * @param {string} [params.positionId] the id of the position to close, implies reduceOnly, required for a spot market sell if there is more than one open position for the symbol
      * @returns {object} an [order structure](https://docs.ccxt.com/?id=order-structure)
      */
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
@@ -1443,9 +1443,14 @@ export default class etoro extends Exchange {
         const market = this.market (symbol);
         const reduceOnly = this.safeBool (params, 'reduceOnly', false);
         const positionId = this.safeString (params, 'positionId');
-        if (reduceOnly || (positionId !== undefined)) {
+        // spot markets can not be shorted, a sell there closes (a part of) the held position
+        const isSpotSell = market['spot'] && (side === 'sell');
+        if (reduceOnly || (positionId !== undefined) || isSpotSell) {
             if (type !== 'market') {
-                throw new NotSupported (this.id + ' createOrder() supports only market orders to reduce a position');
+                throw new NotSupported (this.id + ' createOrder() supports only market orders to reduce a position or to sell a spot market');
+            }
+            if (this.safeString (params, 'cost') !== undefined) {
+                throw new NotSupported (this.id + ' createOrder() does not support params.cost when reducing a position or selling a spot market, set the amount in base currency instead');
             }
             const closeParams = this.omit (params, 'reduceOnly');
             if ((amount !== undefined) && !('amount' in closeParams)) {
@@ -1617,7 +1622,7 @@ export default class etoro extends Exchange {
         let transaction = 'buy';
         if (side === 'sell') {
             if (market['spot']) {
-                throw new NotSupported (this.id + ' createOrder() does not support selling spot markets, use closePosition() instead');
+                throw new NotSupported (this.id + ' createOrder() supports only market orders to sell a spot market, or use closePosition()');
             }
             transaction = 'sellShort';
         }

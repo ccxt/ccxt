@@ -111,6 +111,18 @@
                     }
                 ],
                 "output": "{\"InstrumentID\":1202,\"UnitsToDeduct\":0.070408}"
+            },
+            {
+                "description": "spot market sell looks up the position to close",
+                "method": "createOrder",
+                "url": "https://public-api.etoro.com/api/v2/trading/info/instrument-breakdown?positionLevel=Normal&orderLevel=None",
+                "input": [
+                    "AAPL/USD",
+                    "market",
+                    "sell",
+                    0.04
+                ],
+                "output": null
             }
         ],
         "fetchPositionsHistory": [
