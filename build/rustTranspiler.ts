@@ -7340,6 +7340,8 @@ const RUST_TYPED_DICT_PRODUCERS: Array<[string, 'dict' | 'opt' | 'built']> = [
     ['fetch_ticker_v2', 'opt'],
     ['fetch_account', 'opt'],
     ['parse_currencies', 'built'],
+    ['parse_outcome_market', 'built'],
+    ['find_outcome_in_market', 'built'],
 ];
 function rustTypedDictProducers (content: string): string {
     const parseOrder = '<Self as crate::exchange::DerivedExchange>::parse_order(', boxOrder = '.map_or(Value::Null, Value::Dict)';
@@ -7538,18 +7540,18 @@ function rustBuiltDictReturns (fn: string, body: string): string {
 }
 // `extend` always builds a map, `safe_dict_k` with a map default always answers a map, and a returned Dict local is one: box them as `Value::Dict(..)` through their typed twins so...
 function h30R02DictReturns (body: string): string {
-    const head = /^( *)return (self\.extend\(|self\.safe_dict_k\(|Value::from\(&(\w+)\);$)/gm;
+    const head = /^( *)return (self\.extend\(|self\.omit\(|self\.safe_dict_k\(|self\.safe_dict\(|Value::from\(&(\w+)\);$)/gm;
     let out = '', at = 0, m: RegExpExecArray | null;
     while ((m = head.exec (body)) !== null) {
         const start = m.index + m[1].length + 'return '.length;
         if (m[3] !== undefined) { if (!new RegExp ('^ *let (?:mut )?' + m[3] + ': crate::value::Dict = ', 'm').test (body)) continue; out += body.slice (at, start) + 'Value::Dict(' + m[3] + ');'; at = start + m[2].length; continue; }
         const open = start + m[2].length, close = balancedCloseIndex (body, open);
         if (body[close + 1] !== ';') continue;
-        let call = 'self.extend_t(' + body.slice (open, close + 1);
-        if (m[2] === 'self.safe_dict_k(') {
+        let call = (m[2] === 'self.omit(' ? 'self.omit_t(' : 'self.extend_t(') + body.slice (open, close + 1);
+        if (m[2] === 'self.safe_dict_k(' || m[2] === 'self.safe_dict(') {
             const args = body.slice (open, close), dflt = args.indexOf (', &[Value::Map({');
             if (dflt < 0 || !args.endsWith ('})]') || balancedCloseIndex (args, dflt + ', &['.length) !== args.length - 1) continue;
-            call = 'self.safe_dict_k_or(' + args.slice (0, dflt) + ', ' + args.slice (dflt + ', &['.length, -1) + ')';
+            call = (m[2] === 'self.safe_dict(' ? 'self.safe_dict_or(' : 'self.safe_dict_k_or(') + args.slice (0, dflt) + ', ' + args.slice (dflt + ', &['.length, -1) + ')';
         }
         out += body.slice (at, start) + 'Value::Dict(' + call + ')'; at = close + 1;
     }
