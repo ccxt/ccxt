@@ -29,6 +29,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::Value;
+use crate::value::List;
 use crate::pro::cache::OhlcvTick;
 
 /// Handle to one per-connection state. The state itself lives on the client
@@ -59,6 +60,8 @@ struct ClientCore {
     resolved: HashMap<String, Value>,
     /// messageHash → typed OHLCV value (set via `resolve_ohlcv`).
     resolved_ohlcv: HashMap<String, OhlcvTick>,
+    /// messageHash → typed List value (set via `resolve_list`).
+    resolved_list: HashMap<String, List>,
     /// messageHash → error (set by `reject`; delivered before/instead of value).
     rejections: HashMap<String, Value>,
     /// subscribeHash → subscription object (TS `client.subscriptions[hash]`).
@@ -91,13 +94,16 @@ struct ClientCore {
 
 /// A watch result type: picks which resolved store a drive loop reads.
 pub trait Settled: Default + Send + 'static {
-    fn take_from(values: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, hash: &str) -> Option<Self>;
+    fn take_from(values: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, hash: &str) -> Option<Self>;
 }
 impl Settled for Value {
-    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, hash: &str) -> Option<Value> { values.remove(hash) }
+    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, hash: &str) -> Option<Value> { values.remove(hash) }
 }
 impl Settled for OhlcvTick {
-    fn take_from(_: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, hash: &str) -> Option<OhlcvTick> { ohlcv.remove(hash) }
+    fn take_from(_: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, hash: &str) -> Option<OhlcvTick> { ohlcv.remove(hash) }
+}
+impl Settled for List {
+    fn take_from(_: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, hash: &str) -> Option<List> { lists.remove(hash) }
 }
 
 /// One single-flight slot. `settled` stays populated after the flight closes so
@@ -369,6 +375,12 @@ impl ClientState {
         self.with_mut(move |c| { c.resolved_ohlcv.insert(h, tick); });
     }
 
+    /// Store a typed List value for `hash`; the waiter takes it with `take_settled_as::<List>`.
+    pub fn resolve_list(&self, hash: &str, list: List) {
+        let h = hash.to_string();
+        self.with_mut(move |c| { c.resolved_list.insert(h, list); });
+    }
+
     /// If any of `hashes` has a resolved value or rejection, remove and return
     /// it (`Ok` for value, `Err` for rejection). Rejections take priority.
     pub fn take_settled(&self, hashes: &[String]) -> Option<Result<Value, Value>> {
@@ -385,10 +397,10 @@ impl ClientState {
                 }
             }
             for h in &hs {
-                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, h) {
+                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, h) {
                     // the other hashes of this watch settled too (TS race): drop them
                     for other in &hs {
-                        let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, other);
+                        let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, other);
                     }
                     return Some(Ok(v));
                 }
@@ -571,6 +583,7 @@ impl ClientState {
         self.with(|c| {
             c.resolved.clear();
             c.resolved_ohlcv.clear();
+            c.resolved_list.clear();
             c.rejections.clear();
             c.subscriptions.clear();
             c.futures.clear();
@@ -590,7 +603,7 @@ impl ClientState {
         self.with_mut(move |c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
             for h in &hashes {
-                if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) {
+                if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) || c.resolved_list.contains_key(h) {
                     continue;
                 }
                 core_flight_settle(c, h, Err(error.clone()));
@@ -999,6 +1012,7 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             incoming: VecDeque::new(),
             resolved: HashMap::new(),
             resolved_ohlcv: HashMap::new(),
+            resolved_list: HashMap::new(),
             rejections: HashMap::new(),
             subscriptions: HashMap::new(),
             futures: HashSet::new(),
@@ -1045,6 +1059,7 @@ pub fn mock_setup(url: &str) {
     c.with_mut(|core| {
         core.resolved.clear();
         core.resolved_ohlcv.clear();
+        core.resolved_list.clear();
         core.rejections.clear();
         core.subscriptions.clear();
         core.futures.clear();
@@ -1152,6 +1167,7 @@ impl ClientHandle {
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_resolve(&self.value, value.into(), hash.into()) }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_reject(&self.value, err.into(), hash.into()) }
     pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) { value_resolve_ohlcv(&self.value, tick, hash.into()) }
+    pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) { value_resolve_list(&self.value, list, hash.into()) }
     pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
     pub fn reset(&self, error: Value) -> Value { value_reset(&self.value, error) }
     pub fn on_pong(&self) -> Value { value_on_pong(&self.value) }
@@ -1445,6 +1461,15 @@ pub fn value_resolve_ohlcv(client: &Value, tick: OhlcvTick, hash: Option<&str>) 
     }
 }
 
+/// `client.resolve_list(list, messageHash)` routed by URL (no-op without a url or hash).
+pub fn value_resolve_list(client: &Value, list: List, hash: Option<&str>) {
+    if let (Some(url), Some(hash)) = (url_of(client), hash) {
+        if let Some(c) = get_client(&url) {
+            c.resolve_list(hash, list);
+        }
+    }
+}
+
 /// `client.resolve(value, messageHash)` routed by URL. Returns `value`.
 pub fn value_resolve(client: &Value, value: Value, hash: Option<&str>) -> Value {
     // `client.futures[hash].resolve(value)` — the future handle carries its own
@@ -1679,6 +1704,26 @@ mod tests {
         client.resolve(&hashes[0], Value::Int(7));
         assert_eq!(client.take_settled_as::<OhlcvTick>(&hashes), None);
         assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(7))));
+        drop_client(url);
+    }
+
+    // A typed List resolve reaches only a typed List waiter, intact, and is consumed once.
+    #[test]
+    fn resolve_list_settles_typed_waiter_only() {
+        let url = "ws://list-resolve.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let hashes = vec!["ticker24h".to_string()];
+        client.note_futures(&hashes);
+        let payload: List = std::sync::Arc::new(vec![Value::Int(42)]);
+        ClientHandle::from_value(&client_value(url)).resolve_list(payload.clone(), hashes[0].as_str());
+        assert_eq!(client.take_settled(&hashes), None);
+        let got = client.take_settled_as::<List>(&hashes).expect("settled").expect("resolved");
+        assert_eq!(got, payload);
+        assert_eq!(client.take_settled_as::<List>(&hashes), None);
+        client.resolve(&hashes[0], Value::Int(9));
+        assert_eq!(client.take_settled_as::<List>(&hashes), None);
+        assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(9))));
         drop_client(url);
     }
 

@@ -6161,7 +6161,7 @@ function lendEncoderOperands(content: string): string {
 }
 // `watch_multiple` reads both hash lists in place (`impl WsHashList`): lend a bare local instead of cloning it.
 function lendWatchMultipleHashes(content: string): string {
-    return content.replace(/\.watch_multiple\(([^;\n]*?)\)\.await/g, (call, inner: string) => {
+    return content.replace(/\.watch_multiple(_list)?\(([^;\n]*?)\)\.await/g, (call, suffix: string | undefined, inner: string) => {
         const args: string[] = [];
         let depth = 0, cur = '';
         for (const ch of inner) { if ('([{'.includes(ch)) depth++; if (')]}'.includes(ch)) depth--; if (ch === ',' && depth === 0) { args.push(cur); cur = ''; continue; } cur += ch; }
@@ -6170,7 +6170,7 @@ function lendWatchMultipleHashes(content: string): string {
         for (const i of [1, 3]) args[i] = args[i].replace(/^(\s*)([A-Za-z_]\w*)\.clone\(\)$/, '$1&$2');
         // the same local moved into the other slot is lent too: a borrow and a move cannot share one call
         if (args[1].trim() === '&' + args[3].trim()) args[3] = args[3].replace(/(\S)/, '&$1'); else if (args[3].trim() === '&' + args[1].trim()) args[1] = args[1].replace(/(\S)/, '&$1');
-        return '.watch_multiple(' + args.join(',') + ').await';
+        return '.watch_multiple' + (suffix || '') + '(' + args.join(',') + ').await';
     });
 }
 // `self.spawn(&[..])` / `self.delay(ms, &[..])` queue owned copies of their elements: when the call is directly followed by `return`, an owned local or by-value parameter cloned i...
@@ -8820,7 +8820,7 @@ export class RustTranspilerBuilder {
         const lines = content.split('\n');
         let counter = 0;
         const out: string[] = [];
-        const mutMethods = /\b(watch|watch_multiple|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
+        const mutMethods = /\b(watch|watch_multiple|watch_multiple_list|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
         for (let li = 0; li < lines.length; li++) {
             const line = lines[li];
             // Find outer `self.<X>(` where X looks WS-mut-ish. (a lifted trait override is called through its trait path, receiver first)
@@ -8958,7 +8958,7 @@ export class RustTranspilerBuilder {
         // Seed mutSet with known base methods that take `&mut self`. These don't appear in our own `fns` scan since they live in `exchange_generated.rs` / `exchange_stubs.rs`, but call si...
         const mutSet = new Set<string>([
             'clean_cache', 'clean_unsubscription',
-            'watch', 'watch_multiple', 'un_watch',
+            'watch', 'watch_multiple', 'watch_multiple_list', 'un_watch',
             'set_markets', 'load_markets', 'load_accounts',
             'parse_currencies',
             // NB: safe_order/safe_order2/safe_trade are `&self` in the base and don't mutate self — seeding them here wrongly promoted their callers (parse_order/parse_trade) to `&mut self`, ...

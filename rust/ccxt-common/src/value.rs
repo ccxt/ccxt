@@ -251,10 +251,6 @@ impl Value {
     pub fn into_list(self) -> List {
         if let Value::Arr(a) = self { a } else { Arc::new(Vec::new()) }
     }
-    /// The list an optional list local holds, moved out of the box (`None` for anything but a list).
-    pub fn into_opt_list(self) -> Option<List> {
-        if let Value::Arr(a) = self { Some(a) } else { None }
-    }
     pub fn as_array(&self) -> Option<&Vec<Value>> {
         if let Value::Arr(a) = self { Some(&**a) } else { None }
     }
@@ -319,6 +315,10 @@ impl Value {
     /// `client.resolve_ohlcv(tick, messageHash)`: the typed OHLCV resolve, routed like `resolve`.
     pub fn resolve_ohlcv<'k>(&self, tick: crate::pro::cache::OhlcvTick, hash: impl Into<Option<&'k str>>) {
         crate::pro::ws_client::value_resolve_ohlcv(self, tick, hash.into())
+    }
+    /// `client.resolve_list(list, messageHash)`: the typed List resolve, routed like `resolve`.
+    pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
+        crate::pro::ws_client::value_resolve_list(self, list, hash.into())
     }
     /// `client.future(messageHash)` — TS's atomic check-and-insert: opens a
     /// single-flight for the hash (or joins the open one) and hands back a

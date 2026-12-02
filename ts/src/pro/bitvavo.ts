@@ -1928,17 +1928,25 @@ export default class bitvavo extends bitvavoRest {
         if (error !== undefined) {
             this.handleErrorMessage (client, message);
         }
-        const methods: Dict = {
+        const eventMethods: Dict = {
             'subscribed': this.handleSubscriptionStatus,
             'unsubscribed': this.handleUnsubscriptionStatus,
             'book': this.handleOrderBook,
-            'getBook': this.handleOrderBookSnapshot,
             'trade': this.handleTrade,
             'candle': this.handleOHLCV,
             'ticker24h': this.handleTicker,
             'authenticate': this.handleAuthenticationMessage,
             'order': this.handleOrder,
             'fill': this.handleMyTrade,
+        };
+        const event = this.safeString (message, 'event');
+        const eventMethod = this.safeValue (eventMethods, event);
+        if (eventMethod !== undefined) {
+            eventMethod.call (this, client, message);
+            return;
+        }
+        const actionMethods: Dict = {
+            'getBook': this.handleOrderBookSnapshot,
             'privateCreateOrder': this.handleSingleOrder,
             'privateUpdateOrder': this.handleSingleOrder,
             'privateGetBalance': this.handleFetchBalance,
@@ -1956,16 +1964,10 @@ export default class bitvavo extends bitvavoRest {
             'getCandles': this.handleFetchOHLCV,
             'getMarkets': this.handleMarkets,
         };
-        const event = this.safeString (message, 'event');
-        let method = this.safeValue (methods, event);
-        if (method === undefined) {
-            const action = this.safeString (message, 'action');
-            method = this.safeValue (methods, action);
-            if (method !== undefined) {
-                method.call (this, client, message);
-            }
-        } else {
-            method.call (this, client, message);
+        const action = this.safeString (message, 'action');
+        const actionMethod = this.safeValue (actionMethods, action);
+        if (actionMethod !== undefined) {
+            actionMethod.call (this, client, message);
         }
     }
 }

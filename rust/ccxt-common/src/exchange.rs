@@ -1722,6 +1722,19 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         async move { self.ws_run::<Value>(url_s, hashes, message, sub_hashes, subscription).await }
     }
 
+    fn watch_multiple_list<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::List> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<crate::value::List>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
 
     fn fetch_typed(
         &mut self,
