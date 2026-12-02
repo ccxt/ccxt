@@ -9980,9 +9980,14 @@ export default class bitget extends Exchange {
             //
         }
         const data = this.safeDict (response, 'data', {});
-        let bills = this.safeList2 (data, 'bills', 'list', []);
-        if (uta === true) {
-            bills = this.filterByArray (bills, 'type', [ 'CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT' ], false);
+        const rawBills = this.safeList2 (data, 'bills', 'list', []);
+        const bills: List = [];
+        for (let i = 0; i < rawBills.length; i++) {
+            const bill = this.safeDict (rawBills, i, {});
+            const billType = this.safeString (bill, 'type', '');
+            if ((uta !== true) || (billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') || (billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT')) {
+                bills.push (bill);
+            }
         }
         return this.parseFundingHistories (bills, market, since, limit);
     }

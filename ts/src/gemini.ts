@@ -876,7 +876,12 @@ export default class gemini extends Exchange {
                     settleId = this.safeString (conflictingMarket, 'quote');
                 }
             } else {
-                const quoteCurrencies = this.handleOption ('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                const quoteCurrenciesOption = this.handleOption ('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                let quoteCurrencies: string[] = [];
+                const quoteCurrenciesList = this.safeStringList ([ quoteCurrenciesOption ], [ 0 ]);
+                if (quoteCurrenciesList !== undefined) {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
                 for (let i = 0; i < quoteCurrencies.length; i++) {
                     const quoteCurrency = this.safeString (quoteCurrencies, i, '');
                     if (marketIdWithoutPerp.endsWith (quoteCurrency)) {

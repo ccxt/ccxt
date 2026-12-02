@@ -567,10 +567,15 @@ export default class paradex extends Exchange {
         const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         const typesSource = ('types' in params) ? params : fetchMarketsOptions;
-        let types = this.safeList (typesSource, 'types');
-        if (types === undefined) {
-            const typesString = this.safeString (typesSource, 'types', 'swap,spot,option') as string;
+        let types: string[] = [ 'swap', 'spot', 'option' ];
+        const typesString = this.safeString (typesSource, 'types');
+        if (typesString !== undefined) {
             types = typesString.split (',');
+        } else {
+            const typesList = this.safeStringList (typesSource, [ 'types' ]);
+            if (typesList !== undefined) {
+                types = typesList;
+            }
         }
         const request = this.omit (params, 'types');
         const response = await this.publicGetMarkets (request);

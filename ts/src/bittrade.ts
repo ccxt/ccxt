@@ -1781,11 +1781,14 @@ export default class bittrade extends Exchange {
         //    }
         //
         const successes = this.safeString (orders, 'successes');
-        let success: Strings = undefined;
+        let success: string[] = [];
         if (successes !== undefined) {
             success = successes.split (',');
         } else {
-            success = this.safeList (orders, 'success', []);
+            const successList = this.safeStringList (orders, [ 'success' ]);
+            if (successList !== undefined) {
+                success = successList;
+            }
         }
         const failed: Dict[] = this.safeList2 (orders, 'errors', 'failed', []);
         const result: List = [];

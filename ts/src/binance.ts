@@ -4206,25 +4206,20 @@ export default class binance extends Exchange {
             type = 'inverse';
             response = await this.dapiPrivateGetAccount (this.extend (request, query));
         } else if (marginMode === 'isolated') {
-            const paramSymbols = this.safeList (paramsSubType, 'symbols');
+            const paramSymbols = this.safeStringList (paramsSubType, [ 'symbols' ]);
             query = this.omit (query, 'symbols');
             if (paramSymbols !== undefined) {
-                if (Array.isArray (paramSymbols)) {
-                    let symbols: string = '';
-                    const mid = this.marketId (this.safeString (paramSymbols, 0));
-                    if (mid !== undefined) {
-                        symbols += mid;
-                    }
-                    for (let i = 1; i < paramSymbols.length; i++) {
-                        const id = this.marketId (this.safeString (paramSymbols, i));
-                        if (id !== undefined) {
-                            symbols += ',' + id;
+                let symbols: string = '';
+                for (let i = 0; i < paramSymbols.length; i++) {
+                    const id = this.marketId (this.safeString (paramSymbols, i));
+                    if (id !== undefined) {
+                        if (i > 0) {
+                            symbols += ',';
                         }
+                        symbols += id;
                     }
-                    request['symbols'] = symbols;
-                } else {
-                    request['symbols'] = paramSymbols;
                 }
+                request['symbols'] = symbols;
             }
             response = await this.sapiGetMarginIsolatedAccount (this.extend (request, query));
         } else if ((type === 'margin') || (marginMode === 'cross')) {
