@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	starkfelt "github.com/NethermindEth/juno/core/felt"
@@ -213,8 +214,10 @@ type BaseExchange struct {
 	Balance         map[string]any
 	Positions       WsArrayCache            // one cache object, nil until a handler creates it
 	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
-	// the ws client registry, a plain map keyed by url
+	// the ws client registry, a map keyed by url, guarded by clientsMu: watch* calls
+	// reach it from one goroutine per subscription, so every read and write locks
 	Clients    map[string]any
+	clientsMu  sync.Mutex
 	newUpdates bool
 	streaming  map[string]any
 
