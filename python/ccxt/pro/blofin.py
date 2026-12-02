@@ -291,7 +291,8 @@ class blofin(ccxt.async_support.blofin):
             if tickerSymbol is not None:
                 tickers[tickerSymbol] = ticker
             return tickers
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        tickerSymbols = self.market_symbols(symbols, None, True, True)
+        return self.filter_by_array(self.tickers, 'symbol', tickerSymbols)
 
     def handle_ticker(self, client: Client, message: dict):
         #

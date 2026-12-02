@@ -2620,14 +2620,15 @@ class polymarket(Exchange, ImplicitAPI):
         return envelope
 
     def price_to_precision(self, symbol: Str, price: object) -> Str:
-        if price is None:
+        priceString = self.number_to_string(price)
+        if priceString is None:
             return None
         # the venue caps prices at five significant figures on top of the
         # per-instrument decimals, deliberately for any magnitude - a six
         # digit integer price coarsens to an effective step of ten
         market = self.market(symbol)
         precision = self.safe_dict(market, 'precision', {})
-        significant = self.decimal_to_precision(price, ROUND, 5, SIGNIFICANT_DIGITS)
+        significant = self.decimal_to_precision(priceString, ROUND, 5, SIGNIFICANT_DIGITS)
         result = self.decimal_to_precision(significant, ROUND, precision['price'], TICK_SIZE)
         if result == '0':
             minPrecision = self.safe_string(precision, 'price', '')
@@ -2635,12 +2636,13 @@ class polymarket(Exchange, ImplicitAPI):
         return result
 
     def amount_to_precision(self, symbol: Str, amount: object) -> Str:
-        if amount is None:
+        amountString = self.number_to_string(amount)
+        if amountString is None:
             return None
         # quantities carry the same five significant figures cap
         market = self.market(symbol)
         precision = self.safe_dict(market, 'precision', {})
-        significant = self.decimal_to_precision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS)
+        significant = self.decimal_to_precision(amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS)
         result = self.decimal_to_precision(significant, TRUNCATE, precision['amount'], TICK_SIZE)
         if result == '0':
             minPrecision = self.safe_string(precision, 'amount', '')

@@ -595,12 +595,14 @@ class hyperliquid(Exchange, ImplicitAPI):
         fetchDexesList = []
         options = self.safe_dict(self.options, 'fetchMarkets', {})
         hip3 = self.safe_dict(options, 'hip3', {})
-        dexesProvided = self.safe_list(hip3, 'dexes', [])  # let users provide their own list of dexes to load
+        dexesProvided = self.safe_string_list(hip3, ['dexes'])  # let users provide their own list of dexes to load
         maxLimit = self.safe_integer(hip3, 'limit', 10)
-        userProvidedDexesLength = len(dexesProvided)
+        userProvidedDexesLength = 0
+        if dexesProvided is not None:
+            userProvidedDexesLength = len(dexesProvided)
         if userProvidedDexesLength > 0:
-            if userProvidedDexesLength > 0:
-                fetchDexesList = dexesProvided
+            for i in range(0, userProvidedDexesLength):
+                fetchDexesList.append(self.safe_string(dexesProvided, i))
         else:
             fetchDexesLength = len(fetchDexes)
             # index 0 is the null main dex, so the loop runs 1..maxLimit to load
@@ -609,13 +611,11 @@ class hyperliquid(Exchange, ImplicitAPI):
             # range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             # too few (build/transpile.ts treats <, <=, > and >= identically)
             maxIteration = self.sum(maxLimit, 1)
-            dexNames = []
             for i in range(1, maxIteration):
                 if i >= fetchDexesLength:
                     break
                 dexName = self.safe_string(self.safe_dict(fetchDexes, i), 'name')
-                dexNames.append(dexName)
-            fetchDexesList = dexNames
+                fetchDexesList.append(dexName)
         rawPromises = []
         for i in range(0, len(fetchDexesList)):
             request = {

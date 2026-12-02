@@ -719,7 +719,8 @@ class myriad(PredictionExchange, ImplicitAPI):
         # allowance(owner, spender)
         allowanceData = '0xdd62ed3e' + self.pad_hex_address(owner) + self.pad_hex_address(spender)
         current = await self.eth_rpc(rpcUrl, 'eth_call', [{'to': token, 'data': allowanceData}, 'latest'])
-        trimmed = self.hex_to_rlp_bytes(current)
+        currentHex = self.safe_string([current], 0)
+        trimmed = self.hex_to_rlp_bytes(currentHex)
         # a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if len(trimmed) >= 50:
             return None

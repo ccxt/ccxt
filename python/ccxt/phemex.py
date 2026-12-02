@@ -1131,14 +1131,16 @@ class phemex(Exchange, ImplicitAPI):
                 market = self.extend(market, riskLimitValues)
                 v1ProductsValues = self.safe_dict(v1ProductsById, id, {})
                 market = self.extend(market, v1ProductsValues)
-                market = self.parse_swap_market(market)
+                swapMarket = self.parse_swap_market(market)
+                if swapMarket is not None:
+                    result.append(swapMarket)
             else:
                 baseCurrency = self.safe_string(market, 'baseCurrency')
                 currencyValues = self.safe_dict(currenciesByCode, baseCurrency, {})
                 valueScale = self.safe_string(currencyValues, 'valueScale', '8')
-                market = self.parse_spot_market(self.extend(market, {'valueScale': valueScale}))
-            if market is not None:
-                result.append(market)
+                spotMarket = self.parse_spot_market(self.extend(market, {'valueScale': valueScale}))
+                if spotMarket is not None:
+                    result.append(spotMarket)
         return result
 
     def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -1296,9 +1298,9 @@ class phemex(Exchange, ImplicitAPI):
         return self.extend(orderbook, {'nonce': nonce})
 
     def to_en(self, n: object, scale: Int) -> Num:
-        if (n is None) or (scale is None):
-            return None
         stringN = self.number_to_string(n)
+        if (stringN is None) or (scale is None):
+            return None
         precise = Precise(stringN)
         precise.decimals = self.sum(precise.decimals, self.parse_to_int(scale * -1))
         precise.reduce()
@@ -1306,12 +1308,12 @@ class phemex(Exchange, ImplicitAPI):
         return self.parse_to_numeric(preciseString)
 
     def to_ev(self, amount: object, market: dict | None = None):
-        if (amount is None) or (market is None):
+        if market is None:
             return amount
         return self.to_en(amount, self.safe_integer(self.safe_dict(market, 'info'), 'valueScale'))
 
     def to_ep(self, price: object, market: Market = None):
-        if (price is None) or (market is None):
+        if market is None:
             return price
         return self.to_en(price, self.safe_integer(self.safe_dict(market, 'info'), 'priceScale'))
 

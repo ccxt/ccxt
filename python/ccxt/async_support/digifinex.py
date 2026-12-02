@@ -1945,7 +1945,7 @@ class digifinex(Exchange, ImplicitAPI):
             if numCanceledOrders != 1:
                 raise OrderNotFound(self.id + ' cancelOrder() ' + idValue + ' not found')
             orders = self.parse_cancel_orders(response)
-            canceled = self.safe_dict(orders, 0)
+            canceled = self.safe_dict(orders, 0, {})
             return canceled
         else:
             return self.safe_order({

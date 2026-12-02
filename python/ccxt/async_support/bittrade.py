@@ -1649,11 +1649,13 @@ class bittrade(Exchange, ImplicitAPI):
         #    }
         #
         successes = self.safe_string(orders, 'successes')
-        success = None
+        success = []
         if successes is not None:
             success = successes.split(',')
         else:
-            success = self.safe_list(orders, 'success', [])
+            successList = self.safe_string_list(orders, ['success'])
+            if successList is not None:
+                success = successList
         failed = self.safe_list_2(orders, 'errors', 'failed', [])
         result = []
         for i in range(0, len(success)):

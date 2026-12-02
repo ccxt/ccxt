@@ -2239,8 +2239,9 @@ class blofin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        first = self.safe_dict(data, 0)
-        if first is None:
+        first = self.safe_dict(data, 0, {})
+        numAddresses = len(data)
+        if numAddresses == 0:
             raise InvalidAddress(self.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + self.safe_string(request, 'chain', chain))
         return self.parse_deposit_address(first, currency)
 
@@ -2788,8 +2789,9 @@ class blofin(Exchange, ImplicitAPI):
         }
         response = self.privateGetAccountPositions(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
-        position = self.safe_dict(data, 0)
-        if position is None:
+        position = self.safe_dict(data, 0, {})
+        numPositions = len(data)
+        if numPositions == 0:
             raise NullResponse(self.id + ' fetchPosition() returned empty position')
         return self.parse_position(position, market)
 

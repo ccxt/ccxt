@@ -4861,9 +4861,8 @@ class bitget(Exchange, ImplicitAPI):
                         extended['limit'] = 1000
                         limitResolved = 1000
                     response = await self.publicMixGetV2MixMarketCandles(extended)
-        if response == '':
-            return []  # happens when a new token is listed
         #  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        # an empty-string response (a newly listed token) reads as no candles below
         candles = []
         if isinstance(response, list):
             candles = response
@@ -9444,9 +9443,13 @@ class bitget(Exchange, ImplicitAPI):
             #     }
             #
         data = self.safe_dict(response, 'data', {})
-        bills = self.safe_list_2(data, 'bills', 'list', [])
-        if uta is True:
-            bills = self.filter_by_array(bills, 'type', ['CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'], False)
+        rawBills = self.safe_list_2(data, 'bills', 'list', [])
+        bills = []
+        for i in range(0, len(rawBills)):
+            bill = self.safe_dict(rawBills, i, {})
+            billType = self.safe_string(bill, 'type', '')
+            if (uta is not True) or (billType == 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') or (billType == 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'):
+                bills.append(bill)
         return self.parse_funding_histories(bills, market, since, limit)
 
     def parse_funding_history(self, contract: dict, market: Market = None) -> dict:

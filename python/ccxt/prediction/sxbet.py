@@ -763,7 +763,8 @@ class sxbet(PredictionExchange, ImplicitAPI):
         owner = self.walletAddress
         nonceCallData = '0x7ecebe00' + self.pad_hex_address(owner)  # nonces(address)
         nonceResult = await self.eth_rpc(rpcUrl, 'eth_call', [{'to': tokenAddress, 'data': nonceCallData}, 'latest'])
-        nonceHex = self.hex_to_rlp_bytes(nonceResult)
+        nonceResultHex = self.safe_string([nonceResult], 0)
+        nonceHex = self.hex_to_rlp_bytes(nonceResultHex)
         nonce = '0' if (nonceHex == '') else self.number_to_string(self.hex_to_int(nonceHex))
         tokenName = await self.fetch_erc20_name(rpcUrl, tokenAddress)
         defaultDeadlineSeconds = self.safe_integer(self.options, 'approveDeadlineSeconds', 7200)

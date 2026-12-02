@@ -105,7 +105,8 @@ class upbit(ccxt.async_support.upbit):
             if newTickersSymbol is not None:
                 tickers[newTickersSymbol] = newTickers
             return tickers
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        tickerSymbols = self.market_symbols(symbols)
+        return self.filter_by_array(self.tickers, 'symbol', tickerSymbols)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """

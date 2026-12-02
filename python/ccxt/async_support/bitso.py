@@ -1786,7 +1786,7 @@ class bitso(Exchange, ImplicitAPI):
         #     }
         #
         payload = self.safe_list(response, 'payload', [])
-        first = self.safe_dict(payload, 0)
+        first = self.safe_dict(payload, 0, {})
         return self.parse_transaction(first, currency)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:

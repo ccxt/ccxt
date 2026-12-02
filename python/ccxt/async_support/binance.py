@@ -4109,21 +4109,17 @@ class binance(Exchange, ImplicitAPI):
             type = 'inverse'
             response = await self.dapiPrivateGetAccount(self.extend(request, query))
         elif marginMode == 'isolated':
-            paramSymbols = self.safe_list(paramsSubType, 'symbols')
+            paramSymbols = self.safe_string_list(paramsSubType, ['symbols'])
             query = self.omit(query, 'symbols')
             if paramSymbols is not None:
-                if isinstance(paramSymbols, list):
-                    symbols = ''
-                    mid = self.market_id(self.safe_string(paramSymbols, 0))
-                    if mid is not None:
-                        symbols += mid
-                    for i in range(1, len(paramSymbols)):
-                        id = self.market_id(self.safe_string(paramSymbols, i))
-                        if id is not None:
-                            symbols += ',' + id
-                    request['symbols'] = symbols
-                else:
-                    request['symbols'] = paramSymbols
+                symbols = ''
+                for i in range(0, len(paramSymbols)):
+                    id = self.market_id(self.safe_string(paramSymbols, i))
+                    if id is not None:
+                        if i > 0:
+                            symbols += ','
+                        symbols += id
+                request['symbols'] = symbols
             response = await self.sapiGetMarginIsolatedAccount(self.extend(request, query))
         elif (type == 'margin') or (marginMode == 'cross'):
             response = await self.sapiGetMarginAccount(self.extend(request, query))
@@ -12921,7 +12917,7 @@ class binance(Exchange, ImplicitAPI):
         #         },
         #     ]
         #
-        rate = self.safe_dict(response, 0)
+        rate = self.safe_dict(response, 0, {})
         return self.parse_borrow_rate(rate)
 
     async def fetch_isolated_borrow_rate(self, symbol: str, params: dict = {}) -> IsolatedBorrowRate:

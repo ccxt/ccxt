@@ -1189,7 +1189,7 @@ class cryptocom(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         data = self.safe_list(result, 'data', [])
-        orderBook = self.safe_dict(data, 0)
+        orderBook = self.safe_dict(data, 0, {})
         timestamp = self.safe_integer(orderBook, 't')
         return self.parse_order_book(orderBook, symbol, timestamp)
 

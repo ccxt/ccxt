@@ -574,10 +574,14 @@ class paradex(Exchange, ImplicitAPI):
         fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets', {})
         # the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         typesSource = params if ('types' in params) else fetchMarketsOptions
-        types = self.safe_list(typesSource, 'types')
-        if types is None:
-            typesString = self.safe_string(typesSource, 'types', 'swap,spot,option')
+        types = ['swap', 'spot', 'option']
+        typesString = self.safe_string(typesSource, 'types')
+        if typesString is not None:
             types = typesString.split(',')
+        else:
+            typesList = self.safe_string_list(typesSource, ['types'])
+            if typesList is not None:
+                types = typesList
         request = self.omit(params, 'types')
         response = await self.publicGetMarkets(request)
         #

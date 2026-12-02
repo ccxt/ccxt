@@ -4989,7 +4989,9 @@ class xt(Exchange, ImplicitAPI):
         else:
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(self.extend(request, paramsSubType)))
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(self.extend(request, paramsSubType)))
-        response, breakResponse = await asyncio.gather(*promisesUnresolved)
+        responses = await asyncio.gather(*promisesUnresolved)
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5033,7 +5035,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         for i in range(0, len(positions)):
             entry = positions[i]
             marketId = self.safe_string(entry, 'symbol')
@@ -5065,7 +5068,9 @@ class xt(Exchange, ImplicitAPI):
         else:
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(paramsSubType))
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(paramsSubType))
-        response, breakResponse = await asyncio.gather(*promisesUnresolved)
+        responses = await asyncio.gather(*promisesUnresolved)
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5109,7 +5114,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         result = []
         for i in range(0, len(positions)):
             entry = positions[i]

@@ -2326,8 +2326,9 @@ class woo(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'rows', [])
-        first = self.safe_dict(rows, 0)
-        if first is None:
+        first = self.safe_dict(rows, 0, {})
+        numRows = len(rows)
+        if numRows == 0:
             raise BadSymbol(self.id + ' fetchTicker() could not find ticker data for ' + symbol)
         ticker = self.extend({'timestamp': self.safe_integer(response, 'timestamp')}, first)
         return self.parse_ticker(ticker, market)

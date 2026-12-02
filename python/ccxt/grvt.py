@@ -2913,10 +2913,12 @@ class grvt(Exchange, ImplicitAPI):
         filledAmounts = self.safe_list(stateObj, 'traded_size', [])
         avgPrices = self.safe_list(stateObj, 'avg_fill_price', [])
         primaryOrderIndex = 0
-        firstLeg = self.safe_dict(legs, primaryOrderIndex)
+        firstLeg = self.safe_dict(legs, 0, {})
+        numLegs = len(legs)
+        hasLeg = numLegs > 0
         legMarketId = self.safe_string(firstLeg, 'instrument')
-        marketResolved = self.safe_market(legMarketId, market) if (firstLeg is not None) else market
-        if firstLeg is not None:
+        marketResolved = self.safe_market(legMarketId, market) if hasLeg else market
+        if hasLeg:
             size = self.safe_string(firstLeg, 'size')
             isBuyingAsset = self.safe_bool(firstLeg, 'is_buying_asset', False)
             side = 'buy' if isBuyingAsset else 'sell'

@@ -841,7 +841,11 @@ class gemini(Exchange, ImplicitAPI):
                 if isPerp:
                     settleId = self.safe_string(conflictingMarket, 'quote')
             else:
-                quoteCurrencies = self.handle_option('fetchMarketsFromAPI', 'quoteCurrencies', [])
+                quoteCurrenciesOption = self.handle_option('fetchMarketsFromAPI', 'quoteCurrencies', [])
+                quoteCurrencies = []
+                quoteCurrenciesList = self.safe_string_list([quoteCurrenciesOption], [0])
+                if quoteCurrenciesList is not None:
+                    quoteCurrencies = quoteCurrenciesList
                 for i in range(0, len(quoteCurrencies)):
                     quoteCurrency = self.safe_string(quoteCurrencies, i, '')
                     if marketIdWithoutPerp.endswith(quoteCurrency):

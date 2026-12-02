@@ -2863,8 +2863,7 @@ class extended(Exchange, ImplicitAPI):
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         await self.load_markets()
-        clientOrderIds = self.safe_list_n(params, ['clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids'])
-        clientOrderId = self.safe_string_2(params, 'clientOrderId', 'client_id')
+        clientOrderIds = self.safe_string_list(params, ['clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids', 'clientOrderId', 'client_id'])
         paramsOmitted = self.omit(params, ['clientOrderIds', 'client_order_ids', 'clientOrderId', 'client_id', 'externalOrderIds', 'external_order_ids', 'orderIds', 'order_ids', 'markets', 'cancelAll', 'cancel_all'])
         request = {}
         hasOrderIds = ids is not None
@@ -2872,8 +2871,6 @@ class extended(Exchange, ImplicitAPI):
             idsLength = len(ids)
             if idsLength > 0:
                 request['orderIds'] = ids
-        if clientOrderIds is None and clientOrderId is not None:
-            clientOrderIds = [clientOrderId]
         hasClientOrderIds = clientOrderIds is not None
         if clientOrderIds is not None:
             clientOrderIdsLength = len(clientOrderIds)

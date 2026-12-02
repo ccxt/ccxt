@@ -3079,15 +3079,13 @@ class kraken(Exchange, ImplicitAPI):
         #        }
         #     }
         #
-        rawWithdrawals = []
         resultList = self.safe_list(response, 'result')
         if resultList is not None:
-            rawWithdrawals = resultList
-        else:
-            rawWithdrawals = self.add_pagination_cursor_to_result(self.safe_dict(response, 'result', {}))
+            return self.parse_transactions_by_type('withdrawal', resultList, code, since, limit)
+        rawWithdrawals = self.add_pagination_cursor_to_result(self.safe_dict(response, 'result', {}))
         return self.parse_transactions_by_type('withdrawal', rawWithdrawals, code, since, limit)
 
-    def add_pagination_cursor_to_result(self, result: dict) -> list:
+    def add_pagination_cursor_to_result(self, result: dict) -> list[dict]:
         cursor = self.safe_string(result, 'next_cursor')
         data = self.safe_list(result, 'withdrawals', [])
         dataLength = len(data)

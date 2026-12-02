@@ -1102,8 +1102,9 @@ class apex(Exchange, ImplicitAPI):
         #     }
         #
         tickers = self.safe_list(response, 'data', [])
-        rawTicker = self.safe_dict(tickers, 0)
-        if rawTicker is None:
+        rawTicker = self.safe_dict(tickers, 0, {})
+        numTickers = len(tickers)
+        if numTickers == 0:
             raise BadResponse(self.id + ' fetchFundingRate() returned no data for ' + symbol)
         responseMarketId = self.safe_string(rawTicker, 'symbol', '')
         if responseMarketId != self.safe_string(market, 'id2'):
