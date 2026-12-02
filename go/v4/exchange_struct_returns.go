@@ -1,6 +1,9 @@
 package ccxt
 
-import "reflect"
+import (
+	"reflect"
+	"slices"
+)
 
 // Runtime side of the struct-typed row builders (build/go-struct-returns.ts): the generated
 // ParseTicker/SafeTicker/... return a struct, every untyped caller boxes it back with <T>ToMap.
@@ -300,11 +303,11 @@ func StructDictToMap[T any](d map[string]T, to func(T) map[string]any) map[strin
 // FilterTickersBySymbol is filterByArray (tickers, 'symbol', symbols) over a typed ticker cache
 // (Tickers / Bidsasks): the rows whose symbol is listed, keyed by that symbol, or every row when no
 // symbols are given. A row without a symbol has no index key and is left out, as indexBy leaves it.
-func (this *BaseExchange) FilterTickersBySymbol(tickers map[string]Ticker, symbols any) map[string]Ticker {
-	all := IsEqual(symbols, nil) || (symbols == false) || IsEqual(symbols, 0) || (symbols == "")
+func (this *BaseExchange) FilterTickersBySymbol(tickers map[string]Ticker, symbols []string) map[string]Ticker {
+	all := symbols == nil
 	out := make(map[string]Ticker, len(tickers))
 	for _, t := range tickers {
-		if (t.Symbol != nil) && (all || this.InArray(*t.Symbol, symbols)) {
+		if (t.Symbol != nil) && (all || slices.Contains(symbols, *t.Symbol)) {
 			out[*t.Symbol] = t
 		}
 	}

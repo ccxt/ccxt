@@ -10405,7 +10405,8 @@ class NewTranspiler {
                     "currency": [ 0 ],
                     "phemex.fromEn": [ 0 ], "htx.subscribePrivate": [ 2, 3 ], "htx.getOrderChannelAndMessageHash": [ 0, 1 ], "htx.getUrlByMarketType": [ 0 ], "alpaca.authenticate": [ 0 ], "paradex.expirePendingUnsubscribe": [ 2 ],
                     "findTimeframe": [ 0 ], "currencyId": [ 0 ],
-                    "currencyToPrecision": [ 0 ] },
+                    "currencyToPrecision": [ 0 ],
+                    "hexToRlpBytes": [ 0 ] },
                 // Prediction-tier only required string/float64 params (separate from BaseExchange)
                 "predictionUnifiedStringParams": { "watchTrades": [ 0 ] },
                 "predictionUnifiedFloat64Params": { "createOrder": [ 3 ] },

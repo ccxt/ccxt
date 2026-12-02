@@ -828,7 +828,8 @@ export default class sxbet extends Exchange {
         const owner = this.walletAddress;
         const nonceCallData = '0x7ecebe00' + this.padHexAddress (owner); // nonces(address)
         const nonceResult = await this.ethRpc (rpcUrl, 'eth_call', [ { 'to': tokenAddress, 'data': nonceCallData }, 'latest' ]);
-        const nonceHex = this.hexToRlpBytes (nonceResult);
+        const nonceResultHex = this.safeString ([ nonceResult ], 0);
+        const nonceHex = this.hexToRlpBytes (nonceResultHex);
         const nonce = (nonceHex === '') ? '0' : this.numberToString (this.hexToInt (nonceHex));
         const tokenName = await this.fetchErc20Name (rpcUrl, tokenAddress);
         const defaultDeadlineSeconds = this.safeInteger (this.options, 'approveDeadlineSeconds', 7200);
