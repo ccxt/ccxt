@@ -450,7 +450,11 @@ func (this *Revolutx) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	var result []any = []any{}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var market map[string]any = this.SafeDictMap(markets, key, map[string]any{})
+		var market map[string]any
+		market, _ = markets[key].(map[string]any)
+		if market == nil {
+			market = map[string]any{}
+		}
 		var base *string = this.SafeString(market, "base")
 		var quote *string = this.SafeString(market, "quote")
 		if (base == nil) || (quote == nil) {
@@ -575,7 +579,11 @@ func (this *Revolutx) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var currency map[string]any = this.SafeDictMap(currencies, key, map[string]any{})
+		var currency map[string]any
+		currency, _ = currencies[key].(map[string]any)
+		if currency == nil {
+			currency = map[string]any{}
+		}
 		var currencyData map[string]any = this.Extend(currency, map[string]any{
 			"id": key,
 		})
@@ -1331,12 +1339,12 @@ func (this *Revolutx) ParseOrder(order map[string]any, optionalArgs ...any) Orde
  * @param {object} [params.takeProfit] take profit leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg; with a single leg, type 'limit' and `price` do the same
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Revolutx) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Revolutx) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	price := GetArg(optionalArgs, 0, nil)

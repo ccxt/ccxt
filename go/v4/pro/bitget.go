@@ -1287,14 +1287,20 @@ func (this *Bitget) HandleOrderBook(client ccxt.ClientInterface, message map[str
 			var payloadArray []string = []string{}
 			for i := 0; i < 25; i++ {
 				if i < bidsLength {
-					var bidLevel any = storedBids.GetData()[i]
-					var bidParts any = ccxt.GetValue(bidLevel, 2)
+					var bidLevel []any = storedBids.GetData()[i]
+					var bidParts any
+					if len(bidLevel) > 2 {
+						bidParts = bidLevel[2]
+					}
 					payloadArray = append(payloadArray, *this.SafeString(bidParts, 0, ""))
 					payloadArray = append(payloadArray, *this.SafeString(bidParts, 1, ""))
 				}
 				if i < asksLength {
-					var askLevel any = storedAsks.GetData()[i]
-					var askParts any = ccxt.GetValue(askLevel, 2)
+					var askLevel []any = storedAsks.GetData()[i]
+					var askParts any
+					if len(askLevel) > 2 {
+						askParts = askLevel[2]
+					}
 					payloadArray = append(payloadArray, *this.SafeString(askParts, 0, ""))
 					payloadArray = append(payloadArray, *this.SafeString(askParts, 1, ""))
 				}
@@ -1359,7 +1365,7 @@ func (this *Bitget) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {
 }
 func (this *Bitget) HandleDeltas(bookside ccxt.IOrderBookSide, deltas []any) {
 	for i := 0; i < len(deltas); i++ {
-		this.HandleDelta(bookside, ccxt.GetValue(deltas, i))
+		this.HandleDelta(bookside, deltas[i])
 	}
 }
 

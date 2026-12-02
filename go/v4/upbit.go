@@ -1715,12 +1715,12 @@ func (this *Upbit) CalcOrderPrice(symbol string, optionalArgs ...any) any {
  * @param {boolean} [params.test] If test is true, testOrder will be executed. It allows you to validate the request without creating an actual order. Default is false.
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Upbit) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Upbit) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1760,7 +1760,7 @@ func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 		request["market"] = *market.Id
 	}
 	if typeVar == "limit" {
-		if (price == nil) || IsEqual(amount, nil) {
+		if (price == nil) || false {
 			panic(ArgumentsRequired(this.Id + " the limit type order in createOrder() is required price and amount."))
 		}
 		request["ord_type"] = "limit"
@@ -1772,7 +1772,7 @@ func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 			var orderPrice any = this.CalcOrderPrice(symbol, amount, price, params)
 			request["price"] = orderPrice
 		} else {
-			if IsEqual(amount, nil) {
+			if false {
 				panic(ArgumentsRequired(this.Id + " the market sell type order in createOrder() is required amount."))
 			}
 			request["ord_type"] = "market"
@@ -1789,7 +1789,7 @@ func (this *Upbit) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 			var orderPrice any = this.CalcOrderPrice(symbol, amount, price, paramsOrdType)
 			request["price"] = orderPrice
 		} else {
-			if IsEqual(amount, nil) {
+			if false {
 				panic(ArgumentsRequired(this.Id + " the best sell type order in createOrder() is required amount."))
 			}
 			request["volume"] = this.AmountToPrecision(&symbol, amount)

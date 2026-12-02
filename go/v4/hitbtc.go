@@ -1265,22 +1265,25 @@ func (this *Hitbtc) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 		paramsOmitted = this.OmitDict(paramsOmitted, "network")
 	}
 
-	r1 := <-this.PrivateGetWalletCryptoAddress(this.Extend(request, paramsOmitted))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseRecv := <-this.PrivateGetWalletCryptoAddress(this.Extend(request, paramsOmitted))
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r1.Raw
+	var response []any = responseRecv.Value
 	//
 	//  [{"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}]
 	//
-	var firstAddress map[string]any = SafeMapTyped(response, 0)
+	var firstAddress map[string]any
+	if 0 < len(response) {
+		firstAddress, _ = response[0].(map[string]any)
+	}
 	var address *string = this.SafeString(firstAddress, "address")
 	var currencyId *string = this.SafeString(firstAddress, "currency")
 	var tag *string = this.SafeString(firstAddress, "payment_id")
 	var parsedCode *string = this.SafeCurrencyCode(currencyId)
 
 	ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(map[string]any{
-		"info":     response,
+		"info":     responseRecv.Raw,
 		"currency": parsedCode,
 		"network":  nil,
 		"address":  address,
@@ -3348,12 +3351,12 @@ func (this *Hitbtc) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
  * @param {string} [params.timeInForce] "GTC", "IOC", "FOK", "Day", "GTD"
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hitbtc) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Hitbtc) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hitbtc) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hitbtc) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3370,7 +3373,7 @@ func (this *Hitbtc) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var market map[string]any = this.Market(&symbol)
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("createOrder", market, params)
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("createOrder", paramsMarketType)
-	request, paramsValue := this.CreateOrderRequest(market, marketType, typeVar, side, amount, price, marginMode, paramsMarginMode)
+	request, paramsValue := this.CreateOrderRequest(market, marketType, typeVar, side, &amount, price, marginMode, paramsMarginMode)
 	var response map[string]any = nil
 	if marketType != nil && *marketType == "swap" {
 
@@ -3398,7 +3401,7 @@ func (this *Hitbtc) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
 	return nil
 }
-func (this *Hitbtc) CreateOrderRequest(market map[string]any, marketType *string, typeVar string, side string, amount any, optionalArgs ...any) (map[string]any, map[string]any) {
+func (this *Hitbtc) CreateOrderRequest(market map[string]any, marketType *string, typeVar string, side string, amount *float64, optionalArgs ...any) (map[string]any, map[string]any) {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	marginMode := GetArg(optionalArgs, 1, nil)

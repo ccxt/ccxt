@@ -900,7 +900,13 @@ func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 		//    }
 		//
 		var trades, _ = response["trades"].(map[string]any)
-		symbolTrades = this.SafeListSlice(trades, marketId, []any{})
+		symbolTrades = nil
+		if marketId != nil {
+			symbolTrades, _ = trades[*marketId].([]any)
+		}
+		if symbolTrades == nil {
+			symbolTrades = []any{}
+		}
 	} else if method == "marketPublicGetV1beta3CryptoLocLatestTrades" {
 
 		r2 := <-this.MarketPublicGetV1beta3CryptoLocLatestTrades(this.Extend(request, paramsOmitted))
@@ -1560,12 +1566,12 @@ func (this *Alpaca) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order]
  * @param {float} [params.cost] *market orders only* the cost of the order in units of the quote currency
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Alpaca) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Alpaca) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)

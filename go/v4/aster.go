@@ -1245,7 +1245,11 @@ func (this *Aster) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 	if 0 < len(results) {
 		sapiResult, _ = results[0].(map[string]any)
 	}
-	var sapiRows []any = this.SafeListSlice(sapiResult, "symbols", []any{})
+	var sapiRows []any
+	sapiRows, _ = sapiResult["symbols"].([]any)
+	if sapiRows == nil {
+		sapiRows = []any{}
+	}
 	var fapiResult map[string]any
 	if 1 < len(results) {
 		fapiResult, _ = results[1].(map[string]any)
@@ -3580,12 +3584,12 @@ func (this *Aster) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArg
  * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Aster) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Aster) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Aster) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Aster) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3598,7 +3602,7 @@ func (this *Aster) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 		panic(r.Err)
 	}
 	var market map[string]any = this.Market(&symbol)
-	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, amount, price, params)
+	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
 	var response map[string]any = nil
 	if *this.SafeBool(market, "swap", false) {
 
@@ -3745,7 +3749,7 @@ func (this *Aster) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response))}
 	return nil
 }
-func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Aster) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5180,11 +5184,11 @@ func (this *Aster) ParseAccountPositions(account map[string]any, optionalArgs ..
 		var position, _ = positions[i].(map[string]any)
 		var marketId *string = this.SafeString(position, "symbol")
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, "contract")
-		var code any
+		var code any = nil
 		if *this.SafeBool(market, "linear", false) {
-			code = market["quote"]
+			code = this.SafeString(market, "quote")
 		} else {
-			code = market["base"]
+			code = this.SafeString(market, "base")
 		}
 		var maintenanceMargin *string = this.SafeString(position, "maintMargin")
 		// check for maintenance margin so empty positions are not returned

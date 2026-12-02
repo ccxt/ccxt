@@ -1671,12 +1671,12 @@ func (this *Cryptocom) HandleBalance(client ccxt.ClientInterface, message map[st
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Cryptocom) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Cryptocom) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Cryptocom) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Cryptocom) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2264,7 +2264,7 @@ func (this *Cryptocom) HandleUnsubscribe(client ccxt.ClientInterface, message ma
 				for j := 0; j < len(messageHashes); j++ {
 					var unsubHash string = messageHashes[j]
 					var subHash *string = this.SafeString(subMessageHashes, j, "")
-					this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash)
+					this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash)
 				}
 			}
 			this.CleanCache(subscription)

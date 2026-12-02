@@ -1622,7 +1622,7 @@ func (this *Krakenfutures) ParseTrade(trade any, optionalArgs ...any) Trade {
 	}
 	return this.SafeTrade(literal127131)
 }
-func (this *Krakenfutures) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Krakenfutures) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	price := GetArg(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1727,12 +1727,12 @@ func (this *Krakenfutures) CreateOrderRequest(symbol *string, typeVar *string, s
  * @param {string} [params.triggerSignal] for triggerPrice, stopLossPrice and takeProfitPrice orders, the trigger price type, 'last', 'mark' or 'index', default is 'last'
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Krakenfutures) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Krakenfutures) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Krakenfutures) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1747,7 +1747,7 @@ func (this *Krakenfutures) createOrderBody(ch chan AsyncResult[Order], symbol st
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var orderRequest map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, amount, price, params)
+	var orderRequest map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
 
 	r1 := <-this.PrivatePostSendorder(orderRequest)
 	if r1.Err != nil {
@@ -2491,7 +2491,11 @@ func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], o
 		var orderPlaced map[string]any = SafeDict2Typed(event, "OrderPlaced", "OrderTriggerActivated")
 		var orderUpdated, _ = event["OrderUpdated"].(map[string]any)
 		if orderPlaced != nil {
-			var innerOrder map[string]any = this.SafeDictMap(orderPlaced, "order", map[string]any{})
+			var innerOrder map[string]any
+			innerOrder, _ = orderPlaced["order"].(map[string]any)
+			if innerOrder == nil {
+				innerOrder = map[string]any{}
+			}
 			var filled *string = this.SafeString(innerOrder, "filled")
 			if filled == nil || *filled != "0" {
 				innerOrder["status"] = "closed" // status not available in the response
@@ -2500,7 +2504,11 @@ func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], o
 		} else if orderUpdated != nil {
 			var reason *string = this.SafeString(orderUpdated, "reason")
 			if reason != nil && *reason == "full_fill" {
-				var newOrder map[string]any = this.SafeDictMap(orderUpdated, "newOrder", map[string]any{})
+				var newOrder map[string]any
+				newOrder, _ = orderUpdated["newOrder"].(map[string]any)
+				if newOrder == nil {
+					newOrder = map[string]any{}
+				}
 				newOrder["status"] = "closed"
 				closedOrders = append(closedOrders, newOrder)
 			}
@@ -2585,7 +2593,11 @@ func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order],
 		var isCancelledTriggerOrder bool = has1
 		var orderPlaced map[string]any = SafeDict2Typed(event, "OrderPlaced", "OrderTriggerCancelled")
 		if orderPlaced != nil {
-			var innerOrder map[string]any = this.SafeDictMap(orderPlaced, "order", map[string]any{})
+			var innerOrder map[string]any
+			innerOrder, _ = orderPlaced["order"].(map[string]any)
+			if innerOrder == nil {
+				innerOrder = map[string]any{}
+			}
 			var filled *string = this.SafeString(innerOrder, "filled")
 			if (filled != nil && *filled == "0") || isCancelledTriggerOrder {
 				innerOrder["status"] = "canceled" // status not available in the response
@@ -2594,13 +2606,21 @@ func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order],
 		}
 		var orderCanceled, _ = event["OrderCancelled"].(map[string]any)
 		if orderCanceled != nil {
-			var innerOrder map[string]any = this.SafeDictMap(orderCanceled, "order", map[string]any{})
+			var innerOrder map[string]any
+			innerOrder, _ = orderCanceled["order"].(map[string]any)
+			if innerOrder == nil {
+				innerOrder = map[string]any{}
+			}
 			innerOrder["status"] = "canceled" // status not available in the response
 			canceledAndRejected = append(canceledAndRejected, innerOrder)
 		}
 		var orderRejected, _ = event["OrderRejected"].(map[string]any)
 		if orderRejected != nil {
-			var innerOrder map[string]any = this.SafeDictMap(orderRejected, "order", map[string]any{})
+			var innerOrder map[string]any
+			innerOrder, _ = orderRejected["order"].(map[string]any)
+			if innerOrder == nil {
+				innerOrder = map[string]any{}
+			}
 			innerOrder["status"] = "rejected" // status not available in the response
 			canceledAndRejected = append(canceledAndRejected, innerOrder)
 		}
@@ -3955,6 +3975,9 @@ func (this *Krakenfutures) fetchFundingRatesBody(ch chan AsyncResult[map[string]
 	var fundingRates []any = []any{}
 	for i := 0; i < len(tickers); i++ {
 		var entry, _ = tickers[i].(map[string]any)
+		if entry == nil {
+			entry = map[string]any{}
+		}
 		var entry_symbol *string = this.SafeString(entry, "symbol")
 		if marketIds != nil {
 			if !this.InArray(entry_symbol, marketIds) {
@@ -4110,6 +4133,9 @@ func (this *Krakenfutures) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Fun
 	var result []any = []any{}
 	for i := 0; i < len(rates); i++ {
 		var item, _ = rates[i].(map[string]any)
+		if item == nil {
+			item = map[string]any{}
+		}
 		var datetime *string = this.SafeString(item, "timestamp")
 		result = append(result, map[string]any{
 			"info":        item,

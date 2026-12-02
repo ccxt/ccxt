@@ -663,6 +663,9 @@ func (this *Apex) ParseCurrency(currency any) map[string]any {
 	var chains []any = SafeListTyped(this.Options, "_temp_currencies_chains")
 	for j := 0; j < len(chains); j++ {
 		var chain, _ = chains[j].(map[string]any)
+		if chain == nil {
+			chain = map[string]any{}
+		}
 		var tokens []any = SafeListTyped(chain, "tokens")
 		for f := 0; f < len(tokens); f++ {
 			var token, _ = tokens[f].(map[string]any)
@@ -1116,7 +1119,13 @@ func (this *Apex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 	}
 	var response map[string]any = r1.Value
 	var data, _ = response["data"].(map[string]any)
-	var OHLCVs []any = this.SafeListSlice(data, this.SafeString(market, "id2"), []any{})
+	var OHLCVs []any
+	if OHLCVsKey := this.SafeString(market, "id2"); OHLCVsKey != nil {
+		OHLCVs, _ = data[*OHLCVsKey].([]any)
+	}
+	if OHLCVs == nil {
+		OHLCVs = []any{}
+	}
 
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(OHLCVs, market, timeframe, since, limitResolved))}
 	return nil
@@ -1932,12 +1941,12 @@ func (this *Apex) getAccountIdBody(ch chan AsyncResult[*string]) any {
  * @param {string} [params.clientOrderId] a unique id for the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Apex) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Apex) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Apex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Apex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)

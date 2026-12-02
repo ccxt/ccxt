@@ -5143,10 +5143,7 @@ func (this *Myriad) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var trades any = nil
-	if r.Value != nil {
-		trades = ccxt.PredictionTradesToList(r.Value)
-	}
+	var trades []any = ccxt.PredictionTradesToList(r.Value)
 	var ohlcvc [][]any = this.BuildOHLCVC(trades, timeframe, 0, 2147483647)
 	var result []any = []any{}
 	var ohlcvcLength int = len(ohlcvc)

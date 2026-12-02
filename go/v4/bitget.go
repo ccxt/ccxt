@@ -4641,6 +4641,9 @@ func (this *Bitget) ParseCurrency(rawCurrency any) map[string]any {
 	var chainsLength int = len(chains)
 	for j := 0; j < chainsLength; j++ {
 		var chain, _ = chains[j].(map[string]any)
+		if chain == nil {
+			chain = map[string]any{}
+		}
 		var networkId *string = this.SafeString(chain, "chain")
 		var network *string = this.NetworkIdToCode(networkId, code)
 		if network == nil {
@@ -5185,7 +5188,13 @@ func (this *Bitget) fetchDepositBody(ch chan AsyncResult[Transaction], id string
 		panic(r.Err)
 	}
 	var deposits []any = TransactionsToList(r.Value)
-	var deposit map[string]any = this.SafeDictMap(deposits, 0, map[string]any{})
+	var deposit map[string]any
+	if 0 < len(deposits) {
+		deposit, _ = deposits[0].(map[string]any)
+	}
+	if deposit == nil {
+		deposit = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: TransactionFromMap(deposit)}
 	return nil
@@ -5508,7 +5517,13 @@ func (this *Bitget) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id str
 		panic(r.Err)
 	}
 	var withdrawals []any = TransactionsToList(r.Value)
-	var withdrawal map[string]any = this.SafeDictMap(withdrawals, 0, map[string]any{})
+	var withdrawal map[string]any
+	if 0 < len(withdrawals) {
+		withdrawal, _ = withdrawals[0].(map[string]any)
+	}
+	if withdrawal == nil {
+		withdrawal = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: TransactionFromMap(withdrawal)}
 	return nil
@@ -8484,12 +8499,12 @@ func (this *Bitget) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order],
  * @param {string} [params.posSide] *uta only* hedged two-way position side, long or short
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitget) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bitget) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bitget) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Bitget) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -8537,7 +8552,7 @@ func (this *Bitget) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		}
 	}
 	if isStockOrUta {
-		var request map[string]any = this.CreateUtaOrderRequest(&symbol, &typeVar, &side, amount, price, paramsUTA)
+		var request map[string]any = this.CreateUtaOrderRequest(&symbol, &typeVar, &side, &amount, price, paramsUTA)
 		if isStockSpot {
 
 			r1 := <-this.PrivateUtaPostV3TradePlaceRealityOrder(request)
@@ -8561,7 +8576,7 @@ func (this *Bitget) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 			response = r3.Value
 		}
 	} else {
-		var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, amount, price, paramsUTA)
+		var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, paramsUTA)
 		if *this.SafeBool(market, "spot", false) {
 			if isTriggerOrder {
 
@@ -8637,7 +8652,7 @@ func (this *Bitget) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
-func (this *Bitget) CreateUtaOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Bitget) CreateUtaOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -8775,7 +8790,7 @@ func (this *Bitget) CreateUtaOrderRequest(symbol *string, typeVar *string, side 
 	paramsProductType = this.OmitDict(paramsProductType, []any{"stopLoss", "takeProfit", "postOnly", "reduceOnly", "hedged"})
 	return this.Extend(request, paramsProductType)
 }
-func (this *Bitget) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Bitget) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})

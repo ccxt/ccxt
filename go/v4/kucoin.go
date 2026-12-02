@@ -2989,6 +2989,9 @@ func (this *Kucoin) ParseCurrency(currency any) map[string]any {
 	var chainsLength int = len(chains)
 	for j := 0; j < chainsLength; j++ {
 		var chain, _ = chains[j].(map[string]any)
+		if chain == nil {
+			chain = map[string]any{}
+		}
 		var chainId *string = this.SafeString(chain, "chainId")
 		var networkCode *string = this.NetworkIdToCode(chainId, code)
 		if networkCode != nil {
@@ -5204,12 +5207,12 @@ func (this *Kucoin) CheckTriggerPrices(params any) {
  * Check createSpotOrder(), createContractOrder() and createUtaOrder () for more details on the extra parameters that can be used in params
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Kucoin) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Kucoin) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Kucoin) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -5304,12 +5307,12 @@ func (this *Kucoin) createOrderBody(ch chan AsyncResult[Order], symbol string, t
  * @param {bool} [params.sync] set to true to use the hf sync call
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Kucoin) CreateSpotOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Kucoin) CreateSpotOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createSpotOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Kucoin) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -5337,7 +5340,7 @@ func (this *Kucoin) createSpotOrderBody(ch chan AsyncResult[Order], symbol strin
 	marginMode, _ := this.HandleMarginModeAndParams("createOrder", paramsSync)
 	var isMarginOrder bool = (tradeType != nil && *tradeType == "MARGIN_TRADE") || (marginMode != nil)
 	// don't omit anything before calling createOrderRequest
-	var orderRequest map[string]any = this.CreateSpotOrderRequest(symbol, typeVar, &side, amount, price, paramsSync)
+	var orderRequest map[string]any = this.CreateSpotOrderRequest(symbol, typeVar, &side, &amount, price, paramsSync)
 	var response map[string]any = nil
 	if testOrder != nil && *testOrder {
 		if isMarginOrder {
@@ -5425,7 +5428,7 @@ func (this *Kucoin) createSpotOrderBody(ch chan AsyncResult[Order], symbol strin
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
-func (this *Kucoin) CreateSpotOrderRequest(symbol string, typeVar string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Kucoin) CreateSpotOrderRequest(symbol string, typeVar string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5564,12 +5567,12 @@ func (this *Kucoin) MarketOrderAmountToPrecision(symbol string, amount any) stri
  * @param {string} [params.positionSide] *swap and future only* hedged two-way position side, LONG or SHORT
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Kucoin) CreateContractOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Kucoin) CreateContractOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createContractOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) createContractOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Kucoin) createContractOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -5587,7 +5590,7 @@ func (this *Kucoin) createContractOrderBody(ch chan AsyncResult[Order], symbol s
 	var testOrder *bool = this.SafeBool(params, "test", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, "test")
 	var hasTpOrSlOrder bool = (this.SafeDictMap(paramsOmitted, "stopLoss") != nil) || (this.SafeDictMap(paramsOmitted, "takeProfit") != nil)
-	var orderRequest map[string]any = this.CreateContractOrderRequest(symbol, typeVar, &side, amount, price, paramsOmitted)
+	var orderRequest map[string]any = this.CreateContractOrderRequest(symbol, typeVar, &side, &amount, price, paramsOmitted)
 	var response map[string]any = nil
 	if testOrder != nil && *testOrder {
 
@@ -5630,7 +5633,7 @@ func (this *Kucoin) createContractOrderBody(ch chan AsyncResult[Order], symbol s
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
-func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5670,7 +5673,7 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 	if cost != nil {
 		request["valueQty"] = this.CostToPrecision(&symbol, cost)
 	} else {
-		if IsEqual(amount, nil) {
+		if amount == nil {
 			panic(ArgumentsRequired(this.Id + " requires an amount argument"))
 		}
 		var amountInt int64 = this.ParseToInt(amount)
@@ -5830,12 +5833,12 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
  * @param {int} [params.leverage] *classic contract orders with isolated marginMode only* Leverage size of the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Kucoin) CreateUtaOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Kucoin) CreateUtaOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createUtaOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kucoin) createUtaOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Kucoin) createUtaOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -5850,7 +5853,7 @@ func (this *Kucoin) createUtaOrderBody(ch chan AsyncResult[Order], symbol string
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var request map[string]any = this.CreateUtaOrderRequest(symbol, typeVar, side, amount, price, params)
+	var request map[string]any = this.CreateUtaOrderRequest(symbol, typeVar, side, &amount, price, params)
 
 	r1 := <-this.UtaPrivatePostAccountModeOrderPlace(request)
 	if r1.Err != nil {
@@ -5877,7 +5880,7 @@ func (this *Kucoin) createUtaOrderBody(ch chan AsyncResult[Order], symbol string
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
-func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side string, amount any, optionalArgs ...any) map[string]any {
+func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -6377,7 +6380,13 @@ func (this *Kucoin) createSpotOrdersBody(ch chan AsyncResult[[]Order], orders []
 	//           },
 	// }
 	//
-	var data []any = this.SafeListSlice(this.SafeDict(response, "data", map[string]any{}), "data", []any{})
+	var data []any
+	if dataParent, ok := response["data"].(map[string]any); ok {
+		data, _ = dataParent["data"].([]any)
+	}
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data))}
 	return nil
@@ -9518,22 +9527,23 @@ func (this *Kucoin) fetchMySpotTradesBody(ch chan AsyncResult[[]Trade], optional
 	//         ]
 	//     }
 	//
-	var data map[string]any
-	data, _ = response["data"].(map[string]any)
-	if data == nil {
-		data = map[string]any{}
-	}
+	var data, _ = response["data"].(map[string]any)
 	// v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
-	var trades any = nil
+	var trades []any = nil
 	if parseResponseData {
-		trades = data
+		trades, _ = response["data"].([]any)
+		if trades == nil {
+			trades = []any{}
+		}
 	} else {
-		trades = this.SafeList(data, "items", []any{})
+		trades, _ = data["items"].([]any)
+		if trades == nil {
+			trades = []any{}
+		}
 	}
-	// v1 may put a bare list or dict under data; normalize once for parseTrades
 	var tradesList []any = []any{}
 	if trades != nil {
-		tradesList = this.ToArray(trades)
+		tradesList = trades
 	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(tradesList, market, since, limit))}
@@ -9583,11 +9593,11 @@ func (this *Kucoin) fetchMyContractTradesBody(ch chan AsyncResult[[]Trade], opti
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes699419 []any = r1.Value
-		if retRes699419 == nil {
+		var retRes699319 []any = r1.Value
+		if retRes699319 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes699419)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes699319)}
 		}
 		return nil
 	}
@@ -9704,11 +9714,11 @@ func (this *Kucoin) fetchMyUtaTradesBody(ch chan AsyncResult[[]Trade], optionalA
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes708119 []any = r1.Value
-		if retRes708119 == nil {
+		var retRes708019 []any = r1.Value
+		if retRes708019 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes708119)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes708019)}
 		}
 		return nil
 	}
@@ -10724,11 +10734,11 @@ func (this *Kucoin) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes790919 []any = TransactionsToList(r1.Value)
-		if retRes790919 == nil {
+		var retRes790819 []any = TransactionsToList(r1.Value)
+		if retRes790819 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes790919)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes790819)}
 		}
 		return nil
 	}
@@ -10740,11 +10750,11 @@ func (this *Kucoin) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes791419 []any = r2.Value
-		if retRes791419 == nil {
+		var retRes791319 []any = r2.Value
+		if retRes791319 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes791419)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes791319)}
 		}
 		return nil
 	}
@@ -10976,11 +10986,11 @@ func (this *Kucoin) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes806819 []any = TransactionsToList(r1.Value)
-		if retRes806819 == nil {
+		var retRes806719 []any = TransactionsToList(r1.Value)
+		if retRes806719 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes806819)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes806719)}
 		}
 		return nil
 	}
@@ -10993,11 +11003,11 @@ func (this *Kucoin) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes807419 []any = r2.Value
-		if retRes807419 == nil {
+		var retRes807319 []any = r2.Value
+		if retRes807319 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes807419)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes807319)}
 		}
 		return nil
 	}
@@ -12422,11 +12432,11 @@ func (this *Kucoin) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var retRes918419 []any = r2.Value
-		if retRes918419 == nil {
+		var retRes918319 []any = r2.Value
+		if retRes918319 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes918419)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes918319)}
 		}
 		return nil
 	}
@@ -13668,11 +13678,11 @@ func (this *Kucoin) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes1006323 map[string]any = StructResultMap(r1.Value, LeverageToMap)
-			if retRes1006323 == nil {
+			var retRes1006223 map[string]any = StructResultMap(r1.Value, LeverageToMap)
+			if retRes1006223 == nil {
 				ch <- AsyncResult[map[string]any]{Value: nil}
 			} else {
-				ch <- AsyncResult[map[string]any]{Value: retRes1006323}
+				ch <- AsyncResult[map[string]any]{Value: retRes1006223}
 			}
 			return nil
 		}
@@ -14446,14 +14456,14 @@ func (this *Kucoin) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
 		var data []any
 		data, _ = response["data"].([]any)
 
-		var dataDict1061639 map[string]any
+		var dataDict1061539 map[string]any
 		if len(data) > 0 {
-			dataDict1061639, _ = data[0].(map[string]any)
+			dataDict1061539, _ = data[0].(map[string]any)
 		}
-		if dataDict1061639 == nil {
-			dataDict1061639 = map[string]any{}
+		if dataDict1061539 == nil {
+			dataDict1061539 = map[string]any{}
 		}
-		ch <- AsyncResult[Position]{Value: this.ParsePosition(dataDict1061639, market)}
+		ch <- AsyncResult[Position]{Value: this.ParsePosition(dataDict1061539, market)}
 		return nil
 	} else {
 
@@ -15277,7 +15287,7 @@ func (this *Kucoin) reduceMarginBody(ch chan AsyncResult[MarginModification], sy
 	var currencyId *string = this.SafeString(market, "settle")
 	var responseCode *string = this.SafeString(response, "code")
 
-	var literal1128515 map[string]any = map[string]any{
+	var literal1128415 map[string]any = map[string]any{
 		"info":       responseReply.Raw,
 		"symbol":     market["symbol"],
 		"type":       "reduce",
@@ -15289,11 +15299,11 @@ func (this *Kucoin) reduceMarginBody(ch chan AsyncResult[MarginModification], sy
 		"datetime":   nil,
 	}
 	if responseCode != nil && *responseCode == "200000" {
-		literal1128515["status"] = "ok"
+		literal1128415["status"] = "ok"
 	} else {
-		literal1128515["status"] = nil
+		literal1128415["status"] = nil
 	}
-	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(literal1128515)}
+	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(literal1128415)}
 	return nil
 }
 func (this *Kucoin) ParseMarginModification(info map[string]any, optionalArgs ...any) map[string]any {
@@ -15896,9 +15906,9 @@ func (this *Kucoin) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], o
 			if _, ok := result[*symbol]; !ok {
 				result[*symbol] = []any{}
 			}
-			var retRes1170816, _ = result[*symbol].([]any)
-			retRes1170816 = append(retRes1170816, tier)
-			result[*symbol] = retRes1170816
+			var retRes1170716, _ = result[*symbol].([]any)
+			retRes1170716 = append(retRes1170716, tier)
+			result[*symbol] = retRes1170716
 		}
 	}
 
@@ -16060,11 +16070,11 @@ func (this *Kucoin) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInter
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1181719 []any = r1.Value
-		if retRes1181719 == nil {
+		var retRes1181619 []any = r1.Value
+		if retRes1181619 == nil {
 			ch <- AsyncResult[[]OpenInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes1181719)}
+			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes1181619)}
 		}
 		return nil
 	}
@@ -16252,16 +16262,16 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 		headersResult = headersSigned
 	}
-	var literal1196415 map[string]any = map[string]any{
+	var literal1196315 map[string]any = map[string]any{
 		"url":     *apiUrl + endpoint,
 		"method":  method,
 		"body":    nil,
 		"headers": headersResult,
 	}
 	if bodyJson != nil {
-		literal1196415["body"] = *bodyJson
+		literal1196315["body"] = *bodyJson
 	}
-	return literal1196415
+	return literal1196315
 }
 func (this *Kucoin) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
@@ -16328,11 +16338,11 @@ func (this *Kucoin) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1200819 []any = r1.Value
-		if retRes1200819 == nil {
+		var retRes1200719 []any = r1.Value
+		if retRes1200719 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes1200819)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes1200719)}
 		}
 		return nil
 	}

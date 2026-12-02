@@ -184,12 +184,12 @@ func (this *Gate) DescribeData() map[string]any {
  * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
  * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Gate) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Gate) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Gate) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Gate) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -209,7 +209,7 @@ func (this *Gate) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol
 	var channel string = messageType + ".order_place"
 	var url string = this.GetUrlByMarket(market)
 	params["textIsRequired"] = true
-	var request map[string]any = this.CreateOrderRequest(&symbolValue, &typeVar, &side, amount, price, params)
+	var request map[string]any = this.CreateOrderRequest(&symbolValue, &typeVar, &side, &amount, price, params)
 
 	r1 := <-this.AuthenticateAsync(url, messageType)
 	if r1.Err != nil {
@@ -3062,7 +3062,7 @@ func (this *Gate) HandleUnSubscribe(client ccxt.ClientInterface, message map[str
 							subHash = &s
 						}
 					}
-					this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash)
+					this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash)
 				}
 			}
 			this.CleanCache(subscription)

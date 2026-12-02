@@ -302,17 +302,6 @@ func (this *Mexc) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ticker := r1.Value
-	if isSpot && this.NewUpdates {
-		var result map[string]any = map[string]any{}
-		var tickerSymbol *string = this.SafeString(ticker, "symbol")
-		if tickerSymbol != nil {
-			result[*tickerSymbol] = ticker
-		}
-
-		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(result)}
-		return nil
-	}
 
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
 	return nil
@@ -406,11 +395,11 @@ func (this *Mexc) HandleTickers(client ccxt.ClientInterface, message map[string]
 		if isSpot == true {
 			ticker = this.ParseWsTicker(entry, market)
 		} else {
-			dataDict35243, _ := data[i].(map[string]any)
-			if dataDict35243 == nil {
-				dataDict35243 = map[string]any{}
+			dataDict34443, _ := data[i].(map[string]any)
+			if dataDict34443 == nil {
+				dataDict34443 = map[string]any{}
 			}
-			ticker = ccxt.TickerToMap(this.ParseTicker(dataDict35243))
+			ticker = ccxt.TickerToMap(this.ParseTicker(dataDict34443))
 		}
 		var symbol *string = this.SafeString(ticker, "symbol")
 		if symbol != nil {
@@ -1602,9 +1591,9 @@ func (this *Mexc) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 	var isMaker *int64 = this.SafeInteger(trade, "m")
 	var feeAmount *string = this.SafeString2(trade, "n", "feeAmount")
 	var feeCurrencyId *string = this.SafeString2(trade, "N", "feeCurrency")
-	var ternaryStr131128 string = "taker"
+	var ternaryStr130328 string = "taker"
 	if (isMaker != nil) && (isMaker == nil || *isMaker != 0) {
-		ternaryStr131128 = "maker"
+		ternaryStr130328 = "maker"
 	}
 	return ccxt.TradeToMap(this.SafeTrade(map[string]any{
 		"info":         trade,
@@ -1615,7 +1604,7 @@ func (this *Mexc) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"symbol":       this.SafeSymbol(nil, market),
 		"type":         nil,
 		"side":         side,
-		"takerOrMaker": ternaryStr131128,
+		"takerOrMaker": ternaryStr130328,
 		"price":        priceString,
 		"amount":       amountString,
 		"cost":         this.SafeString(trade, "amount"),
@@ -1889,9 +1878,9 @@ func (this *Mexc) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 			"cost":     nil,
 		}
 	}
-	var ternaryStr155720 string = "sell"
+	var ternaryStr154920 string = "sell"
 	if side != nil && *side == "1" {
-		ternaryStr155720 = "buy"
+		ternaryStr154920 = "buy"
 	}
 	return ccxt.OrderToMap(this.SafeOrder(map[string]any{
 		"id":                 this.SafeString(order, "id"),
@@ -1903,7 +1892,7 @@ func (this *Mexc) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		"symbol":             this.SafeSymbol(nil, market),
 		"type":               this.ParseWsOrderType(typeVar),
 		"timeInForce":        this.ParseWsTimeInForce(typeVar),
-		"side":               ternaryStr155720,
+		"side":               ternaryStr154920,
 		"price":              this.SafeString(order, "price"),
 		"stopPrice":          this.SafeString2(order, "triggerPrice", "P"),
 		"triggerPrice":       this.SafeString2(order, "triggerPrice", "P"),

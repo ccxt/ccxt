@@ -386,18 +386,18 @@ func (this *Binance) fetchRawTopicDetailBody(ch chan ccxt.AsyncResult[map[string
  * @param {object[]} rawTopics raw market topic objects
  * @returns {object[]} raw market topic objects with usable nested markets
  */
-func (this *Binance) CompleteRawTopicsAsync(rawTopics any) <-chan ccxt.AsyncResult[[]map[string]any] {
+func (this *Binance) CompleteRawTopicsAsync(rawTopics []any) <-chan ccxt.AsyncResult[[]map[string]any] {
 	ch := make(chan ccxt.AsyncResult[[]map[string]any], 1)
 	go this.completeRawTopicsBody(ch, rawTopics)
 	return ch
 }
-func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]any], rawTopics any) any {
+func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]any], rawTopics []any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var result []any = []any{}
-	var rawTopicsLength int = ccxt.GetArrayLength(rawTopics)
+	var rawTopicsLength int = len(rawTopics)
 	for i := 0; i < rawTopicsLength; i++ {
-		var rawTopic any = ccxt.GetValue(rawTopics, i)
+		var rawTopic any = rawTopics[i]
 		var rawMarkets []any = ccxt.SafeListTyped(rawTopic, "markets")
 		var rawMarketsLength int = len(rawMarkets)
 		var hasOutcomes bool = false
@@ -544,10 +544,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var listed any = nil
-		if r2.Value != nil {
-			listed = ccxt.MapSliceToList(r2.Value)
-		}
+		var listed []any = ccxt.MapSliceToList(r2.Value)
 
 		r3 := <-this.CompleteRawTopicsAsync(listed)
 		if r3.Err != nil {
@@ -2445,7 +2442,13 @@ func (this *Binance) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 		panic(r.Err)
 	}
 	var orders []any = ccxt.PredictionOrdersToList(r.Value)
-	var first map[string]any = this.SafeDictMap(orders, 0, map[string]any{})
+	var first map[string]any
+	if 0 < len(orders) {
+		first, _ = orders[0].(map[string]any)
+	}
+	if first == nil {
+		first = map[string]any{}
+	}
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(first)}
 	return nil

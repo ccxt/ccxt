@@ -2890,12 +2890,12 @@ func (this *Coinbaseinternational) GetOrderAmount(market map[string]any, amount 
  * @param {string} [params.stp_mode] Possible values: [NONE, AGGRESSING, BOTH] Specifies the behavior for self match handling. None disables the functionality, new cancels the newest order, and both cancels both orders.
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbaseinternational) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Coinbaseinternational) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3067,7 +3067,11 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var order map[string]any = this.SafeDictMap(result, "order", map[string]any{})
+	var order map[string]any
+	order, _ = result["order"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 	var trades any = this.SafeList(result, "trades", []any{})
 	order["trades"] = trades
 
@@ -3540,7 +3544,11 @@ func (this *Coinbaseinternational) editOrderBody(ch chan AsyncResult[Order], id 
 	//     }
 	//
 	var result, _ = response["result"].(map[string]any)
-	var order map[string]any = this.SafeDictMap(result, "order", map[string]any{})
+	var order map[string]any
+	order, _ = result["order"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 	var trades any = this.SafeList(result, "trades", []any{})
 	order["trades"] = trades
 

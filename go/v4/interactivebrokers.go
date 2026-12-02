@@ -1715,7 +1715,13 @@ func (this *Interactivebrokers) fetchBalanceBody(ch chan AsyncResult[Balances], 
 		panic(r2.Err)
 	}
 	var results []any = r2.Value
-	var response map[string]any = this.SafeDictMap(results, 0, map[string]any{})
+	var response map[string]any
+	if 0 < len(results) {
+		response, _ = results[0].(map[string]any)
+	}
+	if response == nil {
+		response = map[string]any{}
+	}
 	//
 	//     {
 	//         "USD": {
@@ -2939,7 +2945,7 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[any], 
 		//     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
 		//
 		for k := 0; k < len(stocks); k++ {
-			var stock any = GetValue(stocks, k)
+			var stock any = stocks[k]
 			var stockConid *string = this.SafeString(stock, "conid")
 			if stockConid != nil {
 				entries[*stockConid] = stock
@@ -4595,12 +4601,12 @@ func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[any], ac
  * @param {string} [params.accountId] the account id, defaults to options["accountId"]
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Interactivebrokers) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Interactivebrokers) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)

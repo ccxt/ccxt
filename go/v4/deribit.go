@@ -1496,7 +1496,10 @@ func (this *Deribit) ParseBalance(balance map[string]any) map[string]any {
 	}
 	var summaries []any = []any{}
 	if _, ok := balance["summaries"]; ok {
-		summaries = ArrayTyped(this.SafeList(balance, "summaries", []any{}))
+		summaries, _ = balance["summaries"].([]any)
+		if summaries == nil {
+			summaries = []any{}
+		}
 	} else {
 		summaries = []any{balance}
 	}
@@ -2824,12 +2827,12 @@ func (this *Deribit) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
  * @param {float} [params.trailingAmount] the quote amount to trail away from the current market price
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Deribit) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Deribit) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Deribit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Deribit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)

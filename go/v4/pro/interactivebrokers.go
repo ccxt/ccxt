@@ -380,7 +380,8 @@ func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[any
 	_ = subscription
 	for i := 0; i < len(subHashes); i++ {
 		var subHash string = *this.SafeString(subHashes, i, "")
-		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, "unsubscribe::"+subHash)
+		var unsubHash string = "unsubscribe::" + subHash
+		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &unsubHash)
 	}
 	this.CleanCache(subscription)
 	if request != nil {
@@ -737,12 +738,12 @@ func (this *Interactivebrokers) ibkrUnWatchMarketDataBody(ch chan ccxt.AsyncResu
 	for i := 0; i < len(marketSymbols); i++ {
 		subHashes = append(subHashes, topic+"::"+marketSymbols[i])
 	}
-	var ternaryStr42721 string = "ticker"
+	var ternaryStr42821 string = "ticker"
 	if topic == "bidask" {
-		ternaryStr42721 = "bidsasks"
+		ternaryStr42821 = "bidsasks"
 	}
 	var subscription map[string]any = map[string]any{
-		"topic":   ternaryStr42721,
+		"topic":   ternaryStr42821,
 		"symbols": ccxt.StringSliceToList(marketSymbols),
 	}
 
@@ -1651,7 +1652,8 @@ func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]
 	url := r.Value
 	var client ccxt.ClientInterface = this.Client(url)
 	argStr := "orders"
-	this.CleanUnsubscription(ccxt.AsClient(client), &argStr, "unsubscribe::orders", true)
+	argStr2 := "unsubscribe::orders"
+	this.CleanUnsubscription(ccxt.AsClient(client), &argStr, &argStr2, true)
 	var emptyArgs string = "{}" // a separate literal, the php transpiler turns '+{}' into '+array()'
 
 	r1 := <-this.IbkrUnsubscribeAsync(client, []any{"sor"}, "uor+"+emptyArgs, map[string]any{
@@ -1660,9 +1662,9 @@ func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes104115 := r1.Value
+	retRes104215 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes104115.(type) {
+	switch resolvedBox := retRes104215.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:
@@ -1860,7 +1862,8 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 	url := r.Value
 	var client ccxt.ClientInterface = this.Client(url)
 	argStr := "myTrades"
-	this.CleanUnsubscription(ccxt.AsClient(client), &argStr, "unsubscribe::myTrades", true)
+	argStr2 := "unsubscribe::myTrades"
+	this.CleanUnsubscription(ccxt.AsClient(client), &argStr, &argStr2, true)
 
 	r1 := <-this.IbkrUnsubscribeAsync(client, []any{"str"}, "utr", map[string]any{
 		"topic": "myTrades",
@@ -1868,9 +1871,9 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	retRes116815 := r1.Value
+	retRes116915 := r1.Value
 	var resolved bool
-	switch resolvedBox := retRes116815.(type) {
+	switch resolvedBox := retRes116915.(type) {
 	case bool:
 		resolved = resolvedBox
 	case []any:

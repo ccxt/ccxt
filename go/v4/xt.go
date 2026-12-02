@@ -3435,12 +3435,12 @@ func (this *Xt) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], sym
  * @param {string} [params.marginMode] 'cross' or 'isolated', for trailing orders only, default is 'cross'
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
  */
-func (this *Xt) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Xt) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Xt) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Xt) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3481,12 +3481,12 @@ func (this *Xt) createOrderBody(ch chan AsyncResult[Order], symbol string, typeV
 		return nil
 	}
 }
-func (this *Xt) CreateSpotOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Xt) CreateSpotOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createSpotOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Xt) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Xt) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3589,12 +3589,12 @@ func (this *Xt) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, t
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
 	return nil
 }
-func (this *Xt) CreateContractOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Xt) CreateContractOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createContractOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Xt) createContractOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Xt) createContractOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -7184,7 +7184,8 @@ func (this *Xt) IndexPositionBreakList(breakList any) map[string]any {
  * @param {object} breakBySymbolSide the result of indexPositionBreakList()
  */
 func (this *Xt) MergePositionBreakInfo(entry any, breakBySymbolSide map[string]any) map[string]any {
-	var breakEntry map[string]any = SafeMapTyped(breakBySymbolSide, *this.SafeString(entry, "symbol", "")+"_"+*this.SafeString(entry, "positionSide", ""))
+	var breakKey string = *this.SafeString(entry, "symbol", "") + "_" + *this.SafeString(entry, "positionSide", "")
+	var breakEntry, _ = breakBySymbolSide[breakKey].(map[string]any)
 	var extra map[string]any = map[string]any{}
 	if breakEntry != nil {
 		extra["breakPrice"] = this.SafeString(breakEntry, "breakPrice")
@@ -7894,11 +7895,11 @@ func (this *Xt) editOrderBody(ch chan AsyncResult[Order], id string, symbol stri
 		return nil
 	}
 
-	responseDict581832, _ := response["result"].(map[string]any)
-	if responseDict581832 == nil {
-		responseDict581832 = map[string]any{}
+	responseDict581932, _ := response["result"].(map[string]any)
+	if responseDict581932 == nil {
+		responseDict581932 = map[string]any{}
 	}
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict581832, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict581932, market)}
 	return nil
 }
 func (this *Xt) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {

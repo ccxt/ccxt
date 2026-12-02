@@ -1531,12 +1531,12 @@ func (this *Zebpay) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
  * @param {string} [params.positionId] PositionId of the order.
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Zebpay) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Zebpay) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1563,7 +1563,7 @@ func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var response map[string]any = nil
 	if *this.SafeBool(market, "spot", false) {
 
-		r1 := <-this.PrivateSpotPostV2ExOrders(this.SpotOrderBody(symbol, typeVar, amount, request, price, query))
+		r1 := <-this.PrivateSpotPostV2ExOrders(this.SpotOrderBody(symbol, typeVar, &amount, request, price, query))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1621,7 +1621,7 @@ func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
 	return nil
 }
-func (this *Zebpay) SpotOrderBody(symbol string, typeVar string, amount any, request map[string]any, optionalArgs ...any) map[string]any {
+func (this *Zebpay) SpotOrderBody(symbol string, typeVar string, amount *float64, request map[string]any, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})

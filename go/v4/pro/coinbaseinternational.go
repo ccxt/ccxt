@@ -285,7 +285,8 @@ func (this *Coinbaseinternational) unSubscribeBody(ch chan ccxt.AsyncResult[bool
 	this.WatchMultiple(url, unWatchMessageHashes, this.DeepExtend(request, paramsResolved), unWatchMessageHashes)
 	for i := 0; i < channelsLength; i++ {
 		var channel string = channels[i]
-		this.CleanUnsubscription(ccxt.AsClient(client), &channel, this.SafeString(unWatchMessageHashes, i, ""))
+		var unWatchHash *string = this.SafeString(unWatchMessageHashes, i, "")
+		this.CleanUnsubscription(ccxt.AsClient(client), &channel, unWatchHash)
 	}
 
 	ch <- ccxt.AsyncResult[bool]{Value: true}
@@ -2107,18 +2108,18 @@ func (this *Coinbaseinternational) HandleOrderBook(client ccxt.ClientInterface, 
 			this.Spawn(this.ResubscribeOrderBookAsync, *channel)
 			return
 		}
-		var deltas131112 []any
-		deltas131112, _ = data["asks"].([]any)
-		if deltas131112 == nil {
-			deltas131112 = []any{}
-		}
-		this.HandleDeltas(orderbook.GetAsks(), deltas131112)
 		var deltas131212 []any
-		deltas131212, _ = data["bids"].([]any)
+		deltas131212, _ = data["asks"].([]any)
 		if deltas131212 == nil {
 			deltas131212 = []any{}
 		}
-		this.HandleDeltas(orderbook.GetBids(), deltas131212)
+		this.HandleDeltas(orderbook.GetAsks(), deltas131212)
+		var deltas131312 []any
+		deltas131312, _ = data["bids"].([]any)
+		if deltas131312 == nil {
+			deltas131312 = []any{}
+		}
+		this.HandleDeltas(orderbook.GetBids(), deltas131312)
 	}
 	orderbook.SetSymbol(symbol)
 	orderbook.SetNonce(this.SafeInteger(data, "change_id"))
@@ -2150,13 +2151,13 @@ func (this *Coinbaseinternational) resubscribeOrderBookBody(ch chan ccxt.AsyncRe
 			panic(r.Err)
 		}
 	}
-	var ternaryStr133422 string = "public/unsubscribe"
+	var ternaryStr133522 string = "public/unsubscribe"
 	if isPrivate {
-		ternaryStr133422 = "private/unsubscribe"
+		ternaryStr133522 = "private/unsubscribe"
 	}
 	var request map[string]any = map[string]any{
 		"jsonrpc": "2.0",
-		"method":  ternaryStr133422,
+		"method":  ternaryStr133522,
 		"params": map[string]any{
 			"channels": []any{channel},
 		},
@@ -2493,12 +2494,12 @@ func (this *Coinbaseinternational) requestWsBody(ch chan ccxt.AsyncResult[any], 
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
  */
-func (this *Coinbaseinternational) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Coinbaseinternational) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)

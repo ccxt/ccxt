@@ -7119,12 +7119,12 @@ func (this *Htx) createTrailingPercentOrderBody(ch chan AsyncResult[Order], symb
  * @param {float} [params.cost] the quote quantity that can be used as an alternative for the amount for market buy orders
  * @returns {object} request to be sent to the exchange
  */
-func (this *Htx) CreateSpotOrderRequestAsync(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *Htx) CreateSpotOrderRequestAsync(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.createSpotOrderRequestBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Htx) createSpotOrderRequestBody(ch chan AsyncResult[map[string]any], symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) any {
+func (this *Htx) createSpotOrderRequestBody(ch chan AsyncResult[map[string]any], symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -7253,7 +7253,7 @@ func (this *Htx) createSpotOrderRequestBody(ch chan AsyncResult[map[string]any],
 	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
 	return nil
 }
-func (this *Htx) CreateContractOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Htx) CreateContractOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -7500,12 +7500,12 @@ func (this *Htx) CreateContractOrderRequest(symbol *string, typeVar *string, sid
  * @param {string} [params.stopLoss.type] market is the default, limit, optimal_5, optimal_10, optimal_20
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Htx) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Htx) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Htx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Htx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -7534,7 +7534,7 @@ func (this *Htx) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 			panic(NotSupported(this.Id + " createOrder() does not support trailing orders for spot markets"))
 		}
 
-		r1 := <-this.CreateSpotOrderRequestAsync(&symbol, &typeVar, &side, amount, price, params)
+		r1 := <-this.CreateSpotOrderRequestAsync(&symbol, &typeVar, &side, &amount, price, params)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -7546,7 +7546,7 @@ func (this *Htx) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 		}
 		response = r2.Value
 	} else {
-		var contractRequest map[string]any = this.CreateContractOrderRequest(&symbol, &typeVar, &side, amount, price, params)
+		var contractRequest map[string]any = this.CreateContractOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
 		if *this.SafeBool(market, "linear", false) {
 			if isTrigger || isStopLossTriggerOrder || isTakeProfitTriggerOrder || isTrailingPercentOrder {
 
@@ -13918,7 +13918,7 @@ func (this *Htx) CreateTrailingPercentOrder(symbol string, typeVar string, side 
  * @param {float} [params.cost] the quote quantity that can be used as an alternative for the amount for market buy orders
  * @returns {object} request to be sent to the exchange
  */
-func (this *Htx) CreateSpotOrderRequest(symbol *string, typeVar *string, side *string, amount float64, options ...CreateSpotOrderRequestOptions) (map[string]any, error) {
+func (this *Htx) CreateSpotOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, options ...CreateSpotOrderRequestOptions) (map[string]any, error) {
 
 	opts := CreateSpotOrderRequestOptionsStruct{}
 

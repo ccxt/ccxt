@@ -3085,12 +3085,12 @@ func (this *Hashkey) ParseLedgerEntry(item map[string]any, optionalArgs ...any) 
  * @param {float} [params.triggerPrice] *swap markets only* The price at which a trigger order is triggered at
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hashkey) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Hashkey) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hashkey) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hashkey) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3191,12 +3191,12 @@ func (this *Hashkey) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order]
  * @param {string} [params.clientOrderId] a unique id for the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hashkey) CreateSpotOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Hashkey) CreateSpotOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createSpotOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hashkey) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hashkey) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3220,7 +3220,7 @@ func (this *Hashkey) createSpotOrderBody(ch chan AsyncResult[Order], symbol stri
 	if (!isMarketBuy) && (cost != nil) {
 		panic(NotSupported(this.Id + " createOrder() supports cost parameter for spot market buy orders only"))
 	}
-	var request map[string]any = this.CreateSpotOrderRequest(&symbol, typeVar, side, amount, price, params)
+	var request map[string]any = this.CreateSpotOrderRequest(&symbol, typeVar, side, &amount, price, params)
 	var response map[string]any = nil
 	var test *bool = this.SafeBool(params, "test", false)
 	if test != nil && *test {
@@ -3273,7 +3273,7 @@ func (this *Hashkey) CreateOrderRequest(symbol *string, typeVar *string, side *s
 		panic(NotSupported(this.Id + " " + "createOrderRequest() is not supported for " + marketTypeValue + " type of markets"))
 	}
 }
-func (this *Hashkey) CreateSpotOrderRequest(symbol *string, typeVar string, side string, amount any, optionalArgs ...any) map[string]any {
+func (this *Hashkey) CreateSpotOrderRequest(symbol *string, typeVar string, side string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -3311,7 +3311,7 @@ func (this *Hashkey) CreateSpotOrderRequest(symbol *string, typeVar string, side
 	if market.Id != nil {
 		request["symbol"] = *market.Id
 	}
-	if !IsEqual(amount, nil) {
+	if amount != nil {
 		request["quantity"] = this.AmountToPrecision(symbol, amount)
 	}
 	cost, paramsCost := this.HandleParamString(params, "cost")
@@ -3334,7 +3334,7 @@ func (this *Hashkey) CreateSpotOrderRequest(symbol *string, typeVar string, side
 	}
 	return this.Extend(request, paramsClientOrderId)
 }
-func (this *Hashkey) CreateSwapOrderRequest(symbol *string, typeVar string, side string, amount any, optionalArgs ...any) map[string]any {
+func (this *Hashkey) CreateSwapOrderRequest(symbol *string, typeVar string, side string, amount *float64, optionalArgs ...any) map[string]any {
 	/**
 	 * @method
 	 * @ignore
@@ -3426,12 +3426,12 @@ func (this *Hashkey) CreateSwapOrderRequest(symbol *string, typeVar string, side
  * @param {string} [params.clientOrderId] a unique id for the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hashkey) CreateSwapOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Hashkey) CreateSwapOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createSwapOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hashkey) createSwapOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hashkey) createSwapOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3446,7 +3446,7 @@ func (this *Hashkey) createSwapOrderBody(ch chan AsyncResult[Order], symbol stri
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var request map[string]any = this.CreateSwapOrderRequest(&symbol, typeVar, side, amount, price, params)
+	var request map[string]any = this.CreateSwapOrderRequest(&symbol, typeVar, side, &amount, price, params)
 
 	r1 := <-this.PrivatePostApiV1FuturesOrder(this.Extend(request, params))
 	if r1.Err != nil {
@@ -5374,21 +5374,16 @@ func (this *Hashkey) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface
 	}
 	var market map[string]any = this.Market(&symbol)
 	var methodName string = "fetchTradingFee"
-	var response any = nil
 	if *this.SafeBool(market, "spot", false) {
 
 		r1 := <-this.FetchTradingFeesAsync(params)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		if StructAbsent(r1.Value) {
-			response = nil
-		} else {
-			response = StructBox(r1.Value, TradingFeeInterfaceMapToMap)
-		}
-		var fee map[string]any = SafeMapTyped(response, symbol)
+		var fees map[string]TradingFeeInterface = r1.Value
+		var fee TradingFeeInterface = fees[symbol]
 
-		ch <- AsyncResult[TradingFeeInterface]{Value: TradingFeeInterfaceFromMap(fee)}
+		ch <- AsyncResult[TradingFeeInterface]{Value: fee}
 		return nil
 	} else if *this.SafeBool(market, "swap", false) {
 

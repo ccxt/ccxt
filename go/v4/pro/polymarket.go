@@ -1675,7 +1675,8 @@ func (this *Polymarket) HandleAck(client ccxt.ClientInterface, message map[strin
 			}
 		}
 		for i := 0; i < len(messageHashes); i++ {
-			this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, i), messageHashes[i])
+			var unsubHash *string = this.SafeString(messageHashes, i)
+			this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, i), unsubHash)
 		}
 	}
 }

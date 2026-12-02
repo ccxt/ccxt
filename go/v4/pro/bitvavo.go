@@ -1407,7 +1407,7 @@ func (this *Bitvavo) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mes
 		var subscription any = client.SubscriptionSafe(key)
 		var subHash string = strings.Replace(key, "unsubscribe:", "", 1)
 		this.CleanCache(subscription)
-		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, key)
+		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &key)
 		// bitvavo resolves-and-deletes the data futures on every message, so at
 		// unsubscribe time the sub future is usually already gone and cleanUnsubscription
 		// stashes the error in client.rejections instead - that stale entry
@@ -1581,12 +1581,12 @@ func (this *Bitvavo) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
  * @param {bool} [params.responseRequired] ccxt.Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitvavo) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Bitvavo) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bitvavo) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Bitvavo) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1605,7 +1605,7 @@ func (this *Bitvavo) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sym
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var request map[string]any = this.CreateOrderRequest(symbol, typeVar, side, amount, price, params)
+	var request map[string]any = this.CreateOrderRequest(symbol, typeVar, side, &amount, price, params)
 
 	r2 := <-this.WatchRequestAsync("privateCreateOrder", request)
 	if r2.Err != nil {

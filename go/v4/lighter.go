@@ -1340,12 +1340,12 @@ func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex any
 	ch <- AsyncResult[int64]{Value: this.ParseToInt(this.SafeInteger(response, "nonce"))}
 	return nil
 }
-func (this *Lighter) SignAndCreateOrderAsync(method string, symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+func (this *Lighter) SignAndCreateOrderAsync(method string, symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
 	ch := make(chan AsyncResult[[]map[string]any], 1)
 	go this.signAndCreateOrderBody(ch, method, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any], method string, symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) any {
+func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any], method string, symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1480,19 +1480,19 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
  * @param {int} [params.orderExpiry] orderExpiry
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Lighter) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Lighter) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Lighter) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	r := <-this.SignAndCreateOrderAsync("createOrder", &symbol, &typeVar, &side, amount, price, params)
+	r := <-this.SignAndCreateOrderAsync("createOrder", &symbol, &typeVar, &side, &amount, price, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}

@@ -3371,12 +3371,12 @@ func (this *Backpack) ParseDepositAddress(depositAddress map[string]any, optiona
  * @param {float} [params.stopLoss.price] stop loss limit price, omitted for a market order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Backpack) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Backpack) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Backpack) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Backpack) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3401,18 +3401,12 @@ func (this *Backpack) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var rfqResponse any = nil
-		if r1.Value != nil {
-			rfqResponse = r1.Value
-		}
-		var rfqOrder map[string]any = SafeMapTyped(map[string]any{
-			"order": rfqResponse,
-		}, "order")
+		var rfqResponse map[string]any = r1.Value
 
-		ch <- AsyncResult[Order]{Value: OrderFromMap(rfqOrder)}
+		ch <- AsyncResult[Order]{Value: OrderFromMap(rfqResponse)}
 		return nil
 	}
-	var orderRequest map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, amount, price, orderParams)
+	var orderRequest map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, orderParams)
 
 	r2 := <-this.PrivatePostApiV1Order(orderRequest)
 	if r2.Err != nil {
@@ -3680,7 +3674,7 @@ func (this *Backpack) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
  * @param {object} [params] exchange-specific order parameters
  * @returns {object} venue order payload
  */
-func (this *Backpack) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Backpack) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -3907,11 +3901,11 @@ func (this *Backpack) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, 
 		}
 		var rfqResponse []any = r1.Value
 		for i := 0; i < len(rfqResponse); i++ {
-			rfqResponseDict286447, _ := rfqResponse[i].(map[string]any)
-			if rfqResponseDict286447 == nil {
-				rfqResponseDict286447 = map[string]any{}
+			rfqResponseDict286347, _ := rfqResponse[i].(map[string]any)
+			if rfqResponseDict286347 == nil {
+				rfqResponseDict286347 = map[string]any{}
 			}
-			var order map[string]any = OrderToMap(this.ParseOrder(rfqResponseDict286447, market))
+			var order map[string]any = OrderToMap(this.ParseOrder(rfqResponseDict286347, market))
 			if this.SafeString(order, "id") != nil && *this.SafeString(order, "id") == id {
 
 				ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
@@ -3996,11 +3990,11 @@ func (this *Backpack) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 		response = responseRecv.Value
 	}
 	for i := 0; i < len(response); i++ {
-		responseDict291343, _ := response[i].(map[string]any)
-		if responseDict291343 == nil {
-			responseDict291343 = map[string]any{}
+		responseDict291243, _ := response[i].(map[string]any)
+		if responseDict291243 == nil {
+			responseDict291243 = map[string]any{}
 		}
-		var order map[string]any = OrderToMap(this.ParseOrder(responseDict291343, market))
+		var order map[string]any = OrderToMap(this.ParseOrder(responseDict291243, market))
 		if this.SafeString(order, "id") != nil && *this.SafeString(order, "id") == id {
 
 			ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
@@ -4504,7 +4498,7 @@ func (this *Backpack) ParsePosition(position map[string]any, optionalArgs ...any
 	var unrealizedPnl *float64 = this.SafeNumber(position, "pnlUnrealized")
 	var realizedPnl *float64 = this.SafeNumber(position, "pnlRealized")
 	var liquidationPrice *float64 = this.SafeNumber(position, "estLiquidationPrice")
-	var literal329534 map[string]any = map[string]any{
+	var literal329434 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          id,
 		"symbol":                      symbol,
@@ -4535,9 +4529,9 @@ func (this *Backpack) ParsePosition(position map[string]any, optionalArgs ...any
 		"takeProfitPrice":             nil,
 	}
 	if side != nil {
-		literal329534["side"] = *side
+		literal329434["side"] = *side
 	}
-	return this.SafePosition(literal329534)
+	return this.SafePosition(literal329434)
 }
 
 /**

@@ -2233,12 +2233,12 @@ func (this *Digifinex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
  * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Digifinex) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Digifinex) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Digifinex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Digifinex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2255,7 +2255,7 @@ func (this *Digifinex) createOrderBody(ch chan AsyncResult[Order], symbol string
 	var market map[string]any = this.Market(&symbol)
 	marginResultSlot0, _ := this.HandleMarginModeAndParams("createOrder", params)
 	var marginMode *string = marginResultSlot0
-	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, amount, price, params)
+	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
 	var response map[string]any = nil
 	if *this.SafeBool(market, "swap", false) {
 
@@ -2441,7 +2441,7 @@ func (this *Digifinex) createOrdersBody(ch chan AsyncResult[[]Order], orders []m
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(result, market))}
 	return nil
 }
-func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Digifinex) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5838,6 +5838,9 @@ func (this *Digifinex) ParseMarketLeverageTiers(info any, optionalArgs ...any) [
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	for i := 0; i < len(brackets); i++ {
 		var tier, _ = brackets[i].(map[string]any)
+		if tier == nil {
+			tier = map[string]any{}
+		}
 		tiers = append(tiers, map[string]any{
 			"tier":                  this.Sum(i, 1),
 			"symbol":                this.SafeSymbol(marketId, marketResolved, nil, "swap"),
@@ -5982,6 +5985,9 @@ func (this *Digifinex) ParseDepositWithdrawFees(response any, optionalArgs ...an
 	var rows []any = this.ToArray(response)
 	for i := 0; i < len(rows); i++ {
 		var entry, _ = rows[i].(map[string]any)
+		if entry == nil {
+			entry = map[string]any{}
+		}
 		var code *string = this.SafeCurrencyCode(this.SafeString(entry, "currency"))
 		if (code != nil) && ((codesValue == nil) || (this.InArray(code, codesValue))) {
 			if _, ok := depositWithdrawFees[*code]; !ok {

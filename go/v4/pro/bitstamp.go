@@ -1132,7 +1132,7 @@ func (this *Bitstamp) HandleUnsubscriptionStatus(client ccxt.ClientInterface, me
 	} else {
 		this.CleanCache(subscription)
 	}
-	this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash)
 }
 
 /**

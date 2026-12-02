@@ -736,7 +736,7 @@ func (this *Paradex) CleanUnsubscribed(client ccxt.ClientInterface, unsubHash st
 	var prefix *bool = this.SafeBool(subscription, "prefix", false)
 	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
 	for j := 0; j < len(subMessageHashes); j++ {
-		this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, j), unsubHash, prefix)
+		this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, j), &unsubHash, prefix)
 	}
 	this.CleanCache(subscription)
 	client.Resolve(true, unsubHash)
@@ -1787,7 +1787,8 @@ func (this *Paradex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optional
 		// the all-markets subscription has no market filter to remove these from, their watchers are ended here
 		for i := 0; i < len(subMessageHashes); i++ {
 			var subHash *string = this.SafeString(subMessageHashes, i, "")
-			this.CleanUnsubscription(ccxt.AsClient(client), subHash, "unsubscribe:"+*subHash)
+			var unsubscribeHash string = "unsubscribe:" + *subHash
+			this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubscribeHash)
 		}
 		this.CleanCache(map[string]any{
 			"topic":   "ticker",
@@ -3364,15 +3365,15 @@ func (this *Paradex) ParseSbeOrderBook(frameHex string, blockLength int64, frame
 		return nil
 	}
 	var isSnapshot bool = (pkgType == 0)
-	var ternaryStr232627 string = "d"
+	var ternaryStr232727 string = "d"
 	if isSnapshot {
-		ternaryStr232627 = "s"
+		ternaryStr232727 = "s"
 	}
 	var result map[string]any = map[string]any{
 		"seq_no":          this.SbeReadInt64(frameHex, 16),
 		"market":          this.SafeString(strings, 0),
 		"last_updated_at": this.SbeReadTimestamp(frameHex, 8),
-		"update_type":     ternaryStr232627,
+		"update_type":     ternaryStr232727,
 		"inserts":         []any{},
 		"updates":         []any{},
 		"deletes":         []any{},
@@ -3414,7 +3415,7 @@ func (this *Paradex) ParseSbeMarketSummary(client ccxt.ClientInterface, frameHex
 	if blockSize >= 248 {
 		settlementTwapEstimate = this.SbeReadDecimal(frameHex, 248)
 	}
-	var literal237015 map[string]any = map[string]any{
+	var literal237115 map[string]any = map[string]any{
 		"symbol":                   marketId,
 		"mark_price":               this.SbeReadDecimal(frameHex, 24),
 		"last_traded_price":        this.SbeReadDecimal(frameHex, 40),
@@ -3429,9 +3430,9 @@ func (this *Paradex) ParseSbeMarketSummary(client ccxt.ClientInterface, frameHex
 		"settlement_twap_estimate": nil,
 	}
 	if settlementTwapEstimate != nil {
-		literal237015["settlement_twap_estimate"] = *settlementTwapEstimate
+		literal237115["settlement_twap_estimate"] = *settlementTwapEstimate
 	}
-	return literal237015
+	return literal237115
 }
 func (this *Paradex) ParseSbeFundingData(frameHex string, blockLength int64, frameLength int64) map[string]any {
 	var blockSize int64 = this.ParseToInt(blockLength)

@@ -857,11 +857,11 @@ func (this *Bitfinex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.PublicGetPlatformStatus(params)
-	if r.Err != nil {
-		panic(r.Err)
+	responseRecv := <-this.PublicGetPlatformStatus(params)
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r.Raw
+	var response []any = responseRecv.Value
 	var statusRaw *string = this.SafeString(response, 0)
 
 	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
@@ -872,7 +872,7 @@ func (this *Bitfinex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs 
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
-		"info":    response,
+		"info":    responseRecv.Raw,
 	})}
 	return nil
 }
@@ -1345,14 +1345,14 @@ func (this *Bitfinex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	var isDerivative bool = (requestedType != nil && *requestedType == "derivatives")
 	var query map[string]any = this.OmitDict(params, "type")
 
-	r1 := <-this.PrivatePostAuthRWallets(query)
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseRecv := <-this.PrivatePostAuthRWallets(query)
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r1.Raw
+	var response []any = responseRecv.Value
 	var balances []any = this.ToArray(response)
 	var result map[string]any = map[string]any{
-		"info": response,
+		"info": responseRecv.Raw,
 	}
 	for i := 0; i < len(balances); i++ {
 		var balance []any = SafeListTyped(balances, i)
@@ -2350,7 +2350,7 @@ func (this *Bitfinex) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	}
 	return this.SafeOrder(literal170231, market)
 }
-func (this *Bitfinex) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Bitfinex) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2479,12 +2479,12 @@ func (this *Bitfinex) CreateOrderRequest(symbol *string, typeVar *string, side *
  * @param {string} [params.trailingAmount] *swap only* the quote amount to trail away from the current market price
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitfinex) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bitfinex) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bitfinex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Bitfinex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2499,7 +2499,7 @@ func (this *Bitfinex) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, amount, price, params)
+	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
 
 	responseRecv := <-this.PrivatePostAuthWOrderSubmit(request)
 	if responseRecv.Err != nil {
@@ -3446,11 +3446,11 @@ func (this *Bitfinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 		"op_renew": 0,
 	}
 
-	r1 := <-this.PrivatePostAuthWDepositAddress(this.Extend(request, paramsOmitted))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseRecv := <-this.PrivatePostAuthWDepositAddress(this.Extend(request, paramsOmitted))
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r1.Raw
+	var response []any = responseRecv.Value
 	//
 	//     [
 	//         1582269616687, // MTS Millisecond Time Stamp of the update
@@ -3491,7 +3491,7 @@ func (this *Bitfinex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 		"address":  address,
 		"tag":      tag,
 		"network":  nil,
-		"info":     response,
+		"info":     responseRecv.Raw,
 	})}
 	return nil
 }
@@ -3702,11 +3702,11 @@ func (this *Bitfinex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 		}
 	}
 
-	r1 := <-this.PrivatePostAuthRSummary(params)
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseRecv := <-this.PrivatePostAuthRSummary(params)
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	response := r1.Raw
+	var response []any = responseRecv.Value
 	//
 	//      Response Spec:
 	//      [
@@ -3789,7 +3789,7 @@ func (this *Bitfinex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 		var symbol *string = this.SafeString(this.Symbols, i, "")
 		var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
 		var fee map[string]any = map[string]any{
-			"info":       response,
+			"info":       responseRecv.Raw,
 			"symbol":     symbol,
 			"percentage": true,
 			"tierBased":  true,
@@ -4693,7 +4693,7 @@ func (this *Bitfinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 	var ratesLength int = len(rawRates)
 	for i := 0; i < ratesLength; i++ {
 		var index int64 = (int64(ratesLength) - int64(i)) - 1
-		var valueAtIndex any = GetValue(rawRates, index)
+		var valueAtIndex any = rawRates[index]
 		reversedArray = append(reversedArray, valueAtIndex)
 	}
 

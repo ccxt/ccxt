@@ -2739,7 +2739,7 @@ func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription 
 					subHash = &s
 				}
 			}
-			this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash)
+			this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash)
 		}
 	}
 	this.CleanCache(subscription)

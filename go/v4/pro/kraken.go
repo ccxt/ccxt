@@ -332,12 +332,12 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Kraken) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Kraken) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2460,7 +2460,8 @@ func (this *Kraken) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mess
 			"topic":   "trades",
 			"symbols": []any{symbol},
 		})
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
+		var unsubHash string = "unsubscribe:" + subMessageHash
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash)
 	} else if channel != nil && *channel == "ohlc" {
 		var interval *string = this.SafeString(result, "interval")
 		var timeframe *string = this.FindTimeframe(interval)
@@ -2470,7 +2471,7 @@ func (this *Kraken) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mess
 			"topic":                "ohlcv",
 			"symbolsAndTimeframes": []any{[]any{symbol, timeframe}},
 		})
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, unsubMessageHash)
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubMessageHash)
 	}
 	return message
 }

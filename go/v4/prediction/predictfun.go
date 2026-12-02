@@ -3806,7 +3806,10 @@ func (this *Predictfun) HandleSubscriptionError(client ccxt.ClientInterface, mes
 	}
 	var messageHashes []any = []any{}
 	if this.SafeString(subscription, "topic") == nil || *this.SafeString(subscription, "topic") != "walletEvents" {
-		messageHashes = ccxt.ArrayTyped(this.SafeList(subscription, "messageHashes", []any{}))
+		messageHashes, _ = subscription["messageHashes"].([]any)
+		if messageHashes == nil {
+			messageHashes = []any{}
+		}
 	} else {
 		// watch () registers the wallet subscription once, for whichever watcher came first, so
 		// its list is a snapshot of that moment - a narrowed watcher that joined later is known
@@ -3832,16 +3835,17 @@ func (this *Predictfun) HandleSubscriptionError(client ccxt.ClientInterface, mes
  * @param {object} subscription the subscription the acknowledged request id belongs to
  */
 func (this *Predictfun) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
-	var messageHashes []any = ccxt.SafeListTyped(subscription, "messageHashes")
+	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
 	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
-	var messageHashesLength int = len(messageHashes)
 	// one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
 	// 'orders::<outcome>' what a narrowed one waits on, so the base matches it as a prefix and
 	// releases both. the book path needs no such thing - it registers the full narrowed hash of
 	// every outcome of the market, and an exact match is what keeps a sibling market out of it
 	var isWalletTopic bool = (this.SafeString(subscription, "topic") != nil && *this.SafeString(subscription, "topic") == "walletEvents")
-	for i := 0; i < messageHashesLength; i++ {
-		this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, i), messageHashes[i], isWalletTopic)
+	if messageHashes != nil {
+		for i := 0; i < len(messageHashes); i++ {
+			this.CleanUnsubscription(ccxt.AsClient(client), this.SafeString(subMessageHashes, i), &messageHashes[i], isWalletTopic)
+		}
 	}
 	this.CleanCache(subscription)
 	// the subscription itself is keyed by the topic, which is what watchOrderBook registered -
@@ -4585,7 +4589,7 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 	} else {
 		label = nil
 	}
-	var literal366015 map[string]any = map[string]any{
+	var literal366115 map[string]any = map[string]any{
 		"outcome":   nil,
 		"outcomeId": nil,
 		"market":    nil,
@@ -4594,9 +4598,9 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 		"info":      details,
 	}
 	if eventHandle != nil {
-		literal366015["event"] = *eventHandle
+		literal366115["event"] = *eventHandle
 	}
-	return literal366015
+	return literal366115
 }
 
 /**
@@ -4688,7 +4692,7 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		remaining = ccxt.Precise.StringSub(amount, filled)
 	}
 	var timestamp *int64 = this.SafeInteger(event, "timestamp")
-	var literal374741 map[string]any = map[string]any{
+	var literal374841 map[string]any = map[string]any{
 		"id":                  this.SafeString2(event, "orderHash", "orderId"),
 		"clientOrderId":       nil,
 		"timestamp":           timestamp,
@@ -4717,12 +4721,12 @@ func (this *Predictfun) ParseWalletEventOrder(event map[string]any) any {
 		"info":                event,
 	}
 	if status != nil {
-		literal374741["status"] = *status
+		literal374841["status"] = *status
 	}
 	if side != nil {
-		literal374741["side"] = *side
+		literal374841["side"] = *side
 	}
-	return this.SafePredictionOrder(literal374741)
+	return this.SafePredictionOrder(literal374841)
 }
 
 /**
@@ -4974,16 +4978,16 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 		bodyValue = &jsonText
 	}
 	var headersExtended map[string]any = this.Extend(map[string]any{}, authHeaders)
-	var literal399315 map[string]any = map[string]any{
+	var literal399415 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersExtended,
 	}
 	if bodyValue != nil {
-		literal399315["body"] = *bodyValue
+		literal399415["body"] = *bodyValue
 	}
-	return literal399315
+	return literal399415
 }
 
 func NewPredictfun(userConfig map[string]any) *Predictfun {

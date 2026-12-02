@@ -1463,7 +1463,7 @@ func (this *Bitfinex) HandleUnsubscriptionStatus(client ccxt.ClientInterface, me
 					subHash = &s
 				}
 			}
-			this.CleanUnsubscription(ccxt.AsClient(client), subHash, messageHash)
+			this.CleanUnsubscription(ccxt.AsClient(client), subHash, &messageHash)
 		}
 	}
 	this.CleanCache(subscription)

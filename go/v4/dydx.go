@@ -1729,7 +1729,7 @@ func (this *Dydx) Pow(n string, m *string) *string {
 	}
 	return r
 }
-func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string, amount any, optionalArgs ...any) (string, map[string]any) {
+func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) (string, map[string]any) {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1990,12 +1990,12 @@ func (this *Dydx) fetchLatestBlockHeightBody(ch chan AsyncResult[*int64], option
  * @param {int} [params.goodTillBlockTimeInSeconds] expired time elapsed for the order, required for limit GTT order and conditional, default value is 30 days
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Dydx) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Dydx) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2029,7 +2029,7 @@ func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	var newParams map[string]any = this.Extend(params, map[string]any{
 		"latestBlockHeight": lastBlockHeight,
 	})
-	orderRequestResSlot0, orderRequestResSlot1 := this.CreateOrderRequest(symbol, typeVar, side, amount, price, newParams)
+	orderRequestResSlot0, orderRequestResSlot1 := this.CreateOrderRequest(symbol, typeVar, side, &amount, price, newParams)
 	var orderId *string = &orderRequestResSlot0
 	orderRequest := orderRequestResSlot1
 	var chainName *string = this.SafeString(this.Options, "chainName")

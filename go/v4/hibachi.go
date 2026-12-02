@@ -1083,7 +1083,7 @@ func (this *Hibachi) OrderMessage(market map[string]any, nonce int64, feeRate an
 	var message []byte = this.BinaryConcat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate)
 	return message
 }
-func (this *Hibachi) CreateOrderRequest(nonce int64, symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) map[string]any {
+func (this *Hibachi) CreateOrderRequest(nonce int64, symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1167,12 +1167,12 @@ func (this *Hibachi) CreateOrderRequest(nonce int64, symbol *string, typeVar *st
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hibachi) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Hibachi) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hibachi) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hibachi) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1187,7 +1187,7 @@ func (this *Hibachi) createOrderBody(ch chan AsyncResult[Order], symbol string, 
 		}
 	}
 	var nonce int64 = this.IncrementingNonce()
-	var request map[string]any = this.CreateOrderRequest(nonce, &symbol, &typeVar, &side, amount, price, params)
+	var request map[string]any = this.CreateOrderRequest(nonce, &symbol, &typeVar, &side, &amount, price, params)
 	request["accountId"] = this.GetAccountId()
 
 	r1 := <-this.PrivatePostTradeOrder(request)

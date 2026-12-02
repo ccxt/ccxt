@@ -1505,7 +1505,8 @@ func (this *Blofin) HandleUnsubscription(client ccxt.ClientInterface, message ma
 			"topic":   "trades",
 			"symbols": []any{symbol},
 		})
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
+		var unsubHash string = "unsubscribe:" + subMessageHash
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash)
 	} else if strings.HasPrefix(channel, "candle") {
 		var interval string = strings.Replace(channel, "candle", "", 1)
 		var timeframe *string = this.FindTimeframe(&interval)
@@ -1515,7 +1516,8 @@ func (this *Blofin) HandleUnsubscription(client ccxt.ClientInterface, message ma
 				"symbolsAndTimeframes": []any{[]any{symbol, timeframe}},
 			})
 		}
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
+		var unsubHash string = "unsubscribe:" + subMessageHash
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash)
 	}
 }
 func (this *Blofin) GetSubscriptionRequest(args []any) map[string]any {

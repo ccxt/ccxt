@@ -2272,12 +2272,12 @@ func (this *Kraken) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order],
  * @param {string} [params.trigger] *margin only* the activation price type, 'last' or 'index', default is 'last'
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Kraken) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Kraken) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kraken) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Kraken) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2301,7 +2301,7 @@ func (this *Kraken) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	if market.Id != nil {
 		request["pair"] = *market.Id
 	}
-	var orderRequest []any = this.OrderRequest("createOrder", &symbol, &typeVar, request, amount, price, params)
+	var orderRequest []any = this.OrderRequest("createOrder", &symbol, &typeVar, request, &amount, price, params)
 	var flags string = *this.SafeString(orderRequest[0], "oflags", "")
 	var isUsingCost bool = (strings.Index(flags, "viqc") > -1)
 
@@ -2843,7 +2843,7 @@ func (this *Kraken) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	}
 	return this.SafeOrder(literal217731, marketResolved)
 }
-func (this *Kraken) OrderRequest(method string, symbol *string, typeVar *string, request map[string]any, amount any, optionalArgs ...any) []any {
+func (this *Kraken) OrderRequest(method string, symbol *string, typeVar *string, request map[string]any, amount *float64, optionalArgs ...any) []any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2871,7 +2871,7 @@ func (this *Kraken) OrderRequest(method string, symbol *string, typeVar *string,
 	var paramsOmitted2 map[string]any = this.OmitDict(paramsOmitted, []any{"cost", "oflags"})
 	var isViqcOrder bool = (flags != nil) && (strings.Index(*flags, "viqc") > -1) // volume in quote currency
 	if isMarketOrder && ((cost != nil) || isViqcOrder) {
-		if (cost == nil) && (!IsEqual(amount, nil)) {
+		if (cost == nil) && (amount != nil) {
 			request["volume"] = this.CostToPrecision(symbol, this.NumberToString(amount))
 		} else {
 			request["volume"] = this.CostToPrecision(symbol, cost)

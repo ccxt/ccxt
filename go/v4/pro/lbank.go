@@ -130,7 +130,8 @@ func (this *Lbank) unSubscribeBody(ch chan ccxt.AsyncResult[bool], subHash strin
 	// lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
 	// so the subscription is cleaned up as soon as the request is sent
 	this.CleanCache(subscription)
-	this.CleanUnsubscription(ccxt.AsClient(client), &subHash, "unsubscribe:"+subHash)
+	var unsubHash string = "unsubscribe:" + subHash
+	this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &unsubHash)
 
 	ch <- ccxt.AsyncResult[bool]{Value: true}
 	return nil
@@ -870,7 +871,7 @@ func (this *Lbank) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		}
 		side = &sideStr
 	}
-	var literal63831 map[string]any = map[string]any{
+	var literal63931 map[string]any = map[string]any{
 		"timestamp":    timestamp,
 		"datetime":     nil,
 		"symbol":       nil,
@@ -886,9 +887,9 @@ func (this *Lbank) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"info":         trade,
 	}
 	if datetime != nil {
-		literal63831["datetime"] = *datetime
+		literal63931["datetime"] = *datetime
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal63831, market))
+	return ccxt.TradeToMap(this.SafeTrade(literal63931, market))
 }
 
 /**
@@ -1067,7 +1068,7 @@ func (this *Lbank) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 	if (typeVar != nil && *typeVar == "market") && (side != nil && *side == "buy") {
 		cost = orderAmount
 	}
-	var literal78531 map[string]any = map[string]any{
+	var literal78631 map[string]any = map[string]any{
 		"info":                order,
 		"id":                  this.SafeString(orderUpdate, "uuid"),
 		"clientOrderId":       this.SafeString(orderUpdate, "customerID"),
@@ -1090,9 +1091,9 @@ func (this *Lbank) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		"trades":              nil,
 	}
 	if cost != nil {
-		literal78531["cost"] = *cost
+		literal78631["cost"] = *cost
 	}
-	return ccxt.OrderToMap(this.SafeOrder(literal78531, market))
+	return ccxt.OrderToMap(this.SafeOrder(literal78631, market))
 }
 func (this *Lbank) ParseWsOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{

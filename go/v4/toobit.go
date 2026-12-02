@@ -2223,12 +2223,12 @@ func (this *Toobit) ParseBalanceList(response any) map[string]any {
  * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Toobit) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Toobit) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Toobit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Toobit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2245,7 +2245,7 @@ func (this *Toobit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var market map[string]any = this.Market(&symbol)
 	var response map[string]any = map[string]any{}
 	if *this.SafeBool(market, "spot", false) {
-		request, paramsRequest := this.CreateOrderRequest(symbol, typeVar, side, amount, price, params)
+		request, paramsRequest := this.CreateOrderRequest(symbol, typeVar, side, &amount, price, params)
 
 		r1 := <-this.PrivatePostApiV1SpotOrder(this.Extend(request, paramsRequest))
 		if r1.Err != nil {
@@ -2253,7 +2253,7 @@ func (this *Toobit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		}
 		response = r1.Value
 	} else {
-		request, paramsRequest := this.CreateContractOrderRequest(symbol, typeVar, side, amount, price, params)
+		request, paramsRequest := this.CreateContractOrderRequest(symbol, typeVar, side, &amount, price, params)
 
 		r2 := <-this.PrivatePostApiV1FuturesOrder(this.Extend(request, paramsRequest))
 		if r2.Err != nil {
@@ -2288,7 +2288,7 @@ func (this *Toobit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
 	return nil
 }
-func (this *Toobit) CreateOrderRequest(symbol string, typeVar string, side string, amount any, optionalArgs ...any) (map[string]any, map[string]any) {
+func (this *Toobit) CreateOrderRequest(symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) (map[string]any, map[string]any) {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2325,7 +2325,7 @@ func (this *Toobit) CreateOrderRequest(symbol string, typeVar string, side strin
 	}
 	return request, paramsPostOnly
 }
-func (this *Toobit) CreateContractOrderRequest(symbol string, typeVar string, side string, amount any, optionalArgs ...any) (map[string]any, map[string]any) {
+func (this *Toobit) CreateContractOrderRequest(symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) (map[string]any, map[string]any) {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})

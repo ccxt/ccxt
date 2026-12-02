@@ -630,7 +630,11 @@ func (this *Bit2me) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(ids); i++ {
 		var id string = ids[i]
-		var asset map[string]any = this.SafeDictMap(assets, id, map[string]any{})
+		var asset map[string]any
+		asset, _ = assets[id].(map[string]any)
+		if asset == nil {
+			asset = map[string]any{}
+		}
 		var assetSettings, _ = settingsById[id].(map[string]any)
 		// an operation that is not listed for an asset is not available for it
 		var actions []any
@@ -1292,12 +1296,12 @@ func (this *Bit2me) ParseBalanceList(response []any) map[string]any {
  * @param {string} [params.clientOrderId] a unique identifier for the order
  * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure), for an OCO the take profit leg is returned and both legs are available in info, cancelling one leg does not cancel the other
  */
-func (this *Bit2me) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bit2me) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bit2me) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Bit2me) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)

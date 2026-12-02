@@ -342,12 +342,12 @@ func (this *Poloniex) tradeRequestBody(ch chan ccxt.AsyncResult[[]any], name str
  * @param {string} [params.slippageTolerance] used to control the maximum slippage ratio, the value range is greater than 0 and less than 1
  * @returns {object} an [order structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
  */
-func (this *Poloniex) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Poloniex) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2097,13 +2097,15 @@ func (this *Poloniex) HandleUnsubscription(client ccxt.ClientInterface, message 
 				"topic":   "trades",
 				"symbols": []any{symbol},
 			})
-			this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
+			var unsubHash string = "unsubscribe:" + subMessageHash
+			this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash)
 		} else if timeframe != nil {
 			this.CleanCache(map[string]any{
 				"topic":                "ohlcv",
 				"symbolsAndTimeframes": []any{[]any{symbol, timeframe}},
 			})
-			this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, "unsubscribe:"+subMessageHash)
+			var unsubHash string = "unsubscribe:" + subMessageHash
+			this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash)
 		}
 	}
 }

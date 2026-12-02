@@ -3293,7 +3293,7 @@ func (this *BaseExchange) ReduceFeesByCurrency(fees any) []any {
 	var reduced map[string]any = map[string]any{}
 	var feesList []any = this.ToArray(fees)
 	for i := 0; i < len(feesList); i++ {
-		var fee map[string]any = MapTyped(feesList[i])
+		var fee, _ = feesList[i].(map[string]any)
 		var code *string = this.SafeString(fee, "currency")
 		var feeCurrencyCode string
 		if code != nil {
@@ -3319,7 +3319,7 @@ func (this *BaseExchange) ReduceFeesByCurrency(fees any) []any {
 			has2Map, _ := reduced[feeCurrencyCode].(map[string]any)
 			_, has2 := has2Map[rateKey]
 			if has2 {
-				var previousCost *string = this.SafeString(GetValue(reduced[feeCurrencyCode], rateKey), "cost")
+				var previousCost *string = this.SafeString(has2Map[rateKey], "cost")
 				var summedRateFee map[string]any = map[string]any{
 					"currency": code,
 					"cost":     Precise.StringAdd(previousCost, cost),
@@ -5223,7 +5223,7 @@ func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], optio
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(resolved1)}
 	return nil
 }
-func (this *BaseExchange) BuildOHLCVC(trades any, optionalArgs ...any) [][]any {
+func (this *BaseExchange) BuildOHLCVC(trades []any, optionalArgs ...any) [][]any {
 	// given a sorted arrays of trades (recent last) and a timeframe builds an array of OHLCV candles
 	// note, default limit value (2147483647) is max int32 value
 	var timeframe string = GetArgString(optionalArgs, 0, "1m")
@@ -5241,7 +5241,7 @@ func (this *BaseExchange) BuildOHLCVC(trades any, optionalArgs ...any) [][]any {
 	var i_close int = 4
 	var i_volume int = 5
 	var i_count int = 6
-	var tradesLength int = GetArrayLength(trades)
+	var tradesLength int = len(trades)
 	var oldest int64 = min(int64(tradesLength), limit)
 	var options, _ = this.Options["buildOHLCVC"].(map[string]any)
 	var skipZeroPrices *bool = this.SafeBool(options, "skipZeroPrices", true)
@@ -6804,7 +6804,7 @@ func (this *BaseExchange) CurrencyToPrecision(code *string, fee any, optionalArg
 	if code == nil {
 		panic(ArgumentsRequired(this.Id + " currencyToPrecision() requires a code argument"))
 	}
-	var currency map[string]any = MapTyped(this.Currencies[*code])
+	var currency, _ = this.Currencies[*code].(map[string]any)
 	var precision any = this.SafeValue(currency, "precision")
 	if networkCode != nil {
 		var networks, _ = currency["networks"].(map[string]any)
@@ -8006,9 +8006,7 @@ func (this *BaseExchange) FilterByArrayADLRanks(objects any, key any, optionalAr
 	 */
 	values := GetArg(optionalArgs, 0, nil)
 	_ = values
-	var indexed bool = GetArgBool(optionalArgs, 1, true)
-	_ = indexed
-	return this.ToArray(this.FilterByArray(objects, key, values, indexed))
+	return this.ToArray(this.FilterByArray(objects, key, values, false))
 }
 func (this *BaseExchange) FetchPaginatedCallDynamicAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]any] {
 	ch := make(chan AsyncResult[[]any], 1)
@@ -9255,10 +9253,10 @@ func (this *BaseExchange) unWatchBidsAsksBody(ch chan AsyncResult[bool], optiona
 	_ = params
 	panic(NotSupported(this.Id + " unWatchBidsAsks () is not supported yet"))
 }
-func (this *BaseExchange) CleanUnsubscription(client *Client, subHash *string, unsubHash any, optionalArgs ...any) {
+func (this *BaseExchange) CleanUnsubscription(client *Client, subHash *string, unsubHash *string, optionalArgs ...any) {
 	var subHashIsPrefix bool = GetArgBool(optionalArgs, 0, false)
 	_ = subHashIsPrefix
-	if (!IsEqual(unsubHash, nil)) && (client.SubscriptionHas(unsubHash)) {
+	if (unsubHash != nil) && (client.SubscriptionHas(unsubHash)) {
 		client.SubscriptionDel(unsubHash)
 	}
 	if subHash != nil {
@@ -9996,12 +9994,12 @@ func (this *Exchange) createOrderWithTakeProfitAndStopLossWsBody(ch chan AsyncRe
 	}
 	panic(NotSupported(this.Id + " createOrderWithTakeProfitAndStopLossWs() is not supported yet"))
 }
-func (this *Exchange) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Exchange) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Exchange) createOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10389,19 +10387,22 @@ func (this *Exchange) EditOrderWsAsync(id string, symbol string, typeVar string,
 func (this *Exchange) editOrderWsBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	amount := GetArg(optionalArgs, 0, nil)
+	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = amount
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 1, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
+	if amount == nil {
+		panic(ArgumentsRequired(this.Id + " editOrderWs() requires an amount argument"))
+	}
 
 	r := <-this.DerivedExchange.(ICancelOrderWs).CancelOrderWsAsync(id, symbol)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 
-	r1 := <-this.DerivedExchange.(ICreateOrderWs).CreateOrderWsAsync(symbol, typeVar, side, amount, price, params)
+	r1 := <-this.DerivedExchange.(ICreateOrderWs).CreateOrderWsAsync(symbol, typeVar, side, *amount, price, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -10869,19 +10870,22 @@ func (this *Exchange) EditOrderAsync(id string, symbol string, typeVar string, s
 func (this *Exchange) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	amount := GetArg(optionalArgs, 0, nil)
+	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = amount
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 1, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
+	if amount == nil {
+		panic(ArgumentsRequired(this.Id + " editOrder() requires an amount argument"))
+	}
 
 	r := <-this.DerivedExchange.(ICancelOrder).CancelOrderAsync(id, symbol)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 
-	r1 := <-this.DerivedExchange.(ICreateOrder).CreateOrderAsync(symbol, typeVar, side, amount, price, params)
+	r1 := <-this.DerivedExchange.(ICreateOrder).CreateOrderAsync(symbol, typeVar, side, *amount, price, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -11153,12 +11157,12 @@ func (this *Exchange) fetchUnifiedOrderBody(ch chan AsyncResult[Order], order ma
 	ch <- AsyncResult[Order]{Value: r.Value}
 	return nil
 }
-func (this *Exchange) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Exchange) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Exchange) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -11639,12 +11643,12 @@ func (this *Exchange) cancelOrdersWithClientOrderIdsBody(ch chan AsyncResult[[]O
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes1064415Recv, _ := OrdersToList(r.Value), r.Value != nil
-	var retRes1064415 []any = retRes1064415Recv
-	if retRes1064415 == nil {
+	retRes1065015Recv, _ := OrdersToList(r.Value), r.Value != nil
+	var retRes1065015 []any = retRes1065015Recv
+	if retRes1065015 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes1064415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes1065015)}
 	}
 	return nil
 }

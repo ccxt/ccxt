@@ -3289,12 +3289,12 @@ func (this *Okx) RequestId() int64 {
  * @param {boolean} params.test test order, default false
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Okx) CreateOrderWsAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
+func (this *Okx) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.Order] {
 	ch := make(chan ccxt.AsyncResult[ccxt.Order], 1)
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Okx) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Okx) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3316,7 +3316,7 @@ func (this *Okx) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol 
 	var url string = this.GetUrl("private", "private")
 	var messageHash string = strconv.FormatInt(this.RequestId(), 10)
 	op, paramsOp := this.HandleOptionStringAndParams(params, "createOrderWs", "op", "batch-orders")
-	var args map[string]any = this.CreateOrderRequest(symbol, typeVar, side, amount, price, paramsOp)
+	var args map[string]any = this.CreateOrderRequest(symbol, typeVar, side, &amount, price, paramsOp)
 	var market map[string]any = this.Market(&symbol)
 	var instIdCode *int64 = this.SafeInteger(market, "instIdCode")
 	if instIdCode != nil {
@@ -3893,7 +3893,7 @@ func (this *Okx) HandleMessage(client ccxt.ClientInterface, message map[string]a
 func (this *Okx) HandleUnSubscriptionTrades(client ccxt.ClientInterface, symbol string, channel string) {
 	var subMessageHash string = channel + ":" + symbol
 	var messageHash string = "unsubscribe:" + subMessageHash
-	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, messageHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash)
 	if _, ok := this.Trades[symbol]; ok {
 		delete(this.Trades, symbol)
 	}
@@ -3901,7 +3901,7 @@ func (this *Okx) HandleUnSubscriptionTrades(client ccxt.ClientInterface, symbol 
 func (this *Okx) HandleUnsubscriptionOrderBook(client ccxt.ClientInterface, symbol string, channel string) {
 	var subMessageHash string = channel + ":" + symbol
 	var messageHash string = "unsubscribe:orderbook:" + symbol
-	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, messageHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash)
 	if this.Orderbooks[symbol] != nil {
 		delete(this.Orderbooks, symbol)
 	}
@@ -3914,7 +3914,7 @@ func (this *Okx) HandleUnsubscriptionOHLCV(client ccxt.ClientInterface, symbol s
 	}
 	var subMessageHash string = "multi:" + channel + ":" + symbol
 	var messageHash string = "unsubscribe:" + subMessageHash
-	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, messageHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash)
 	// watchOHLCV subscribes through subscribe () under channel:marketId
 	var marketId *string = this.MarketId(&symbol)
 	if marketId != nil {
@@ -3930,7 +3930,7 @@ func (this *Okx) HandleUnsubscriptionOHLCV(client ccxt.ClientInterface, symbol s
 func (this *Okx) HandleUnsubscriptionTicker(client ccxt.ClientInterface, symbol string, channel string) {
 	var subMessageHash string = channel + "::" + symbol
 	var messageHash string = "unsubscribe:ticker:" + symbol
-	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, messageHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash)
 	if _, ok := this.Tickers[symbol]; ok {
 		delete(this.Tickers, symbol)
 	}
@@ -3938,7 +3938,7 @@ func (this *Okx) HandleUnsubscriptionTicker(client ccxt.ClientInterface, symbol 
 func (this *Okx) HandleUnsubscriptionMarkPrice(client ccxt.ClientInterface, symbol string, channel string) {
 	var subMessageHash string = channel + "::" + symbol
 	var messageHash string = "unsubscribe:mark-price:" + symbol
-	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, messageHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash)
 	if _, ok := this.Tickers[symbol]; ok {
 		delete(this.Tickers, symbol)
 	}
