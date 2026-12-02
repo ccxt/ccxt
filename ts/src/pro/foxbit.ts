@@ -358,7 +358,10 @@ export default class foxbit extends foxbitRest {
         const cache = orderbook.cache;
         const cacheLength = cache.length;
         if (cacheLength > maxBufferedUpdates) {
-            orderbook.cache = this.arraySlice (cache, cacheLength - maxBufferedUpdates);
+            orderbook.cache = [];
+            for (let i = cacheLength - maxBufferedUpdates; i < cacheLength; i++) {
+                orderbook.cache.push (cache[i]);
+            }
         }
     }
 
@@ -389,7 +392,11 @@ export default class foxbit extends foxbitRest {
         const pending = this.orderBookUpdatesSinceRestart (orderbook.cache);
         const untrusted = !notReady && !this.isOrderBookSnapshotTrusted (sequenceId, pending, deadEpochNonce);
         if ((subscription !== undefined) && ((notReady && (snapshotRetries < retries)) || untrusted)) {
-            orderbook.cache = pending;
+            orderbook.cache = [];
+            const retainedLength = pending.length;
+            for (let i = 0; i < retainedLength; i++) {
+                orderbook.cache.push (pending[i]);
+            }
             const retryId = this.uuid ();
             subscription['snapshotRetries'] = this.sum (snapshotRetries, 1);
             subscription['retryId'] = retryId;
