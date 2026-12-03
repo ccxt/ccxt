@@ -3877,7 +3877,15 @@ function callReturnType (csharp, initializer) {
         if (perDeclarationString !== undefined) { return boundCollectionReturnType (csharp, initializer, methodName, perDeclarationString); }
         // a per-definition numeric helper: same-file proof, no cast (the definition's own signature carries the type, see CSHARP_LOCAL_SAME_FILE_NUMERIC_RETURNS) `this.safeIntegerProduct2...
         if (methodName === 'requireValue' && initializer.arguments?.length === 2) {
-            const argType = csharpTypeOfValue (csharp, initializer.arguments[0]);
+            const arg0 = stripParens (initializer.arguments[0]);
+            let argType = csharpTypeOfValue (csharp, arg0);
+            if (argType === undefined && arg0?.kind === ts.SyntaxKind.Identifier) {
+                const ref = resolveReference (csharp, arg0);
+                if (ref?.kind === ts.SyntaxKind.BindingElement && ref.parent?.kind === ts.SyntaxKind.ArrayBindingPattern && ref.parent.elements?.[0] === ref && ref.parent.parent?.kind === ts.SyntaxKind.VariableDeclaration) {
+                    const h = destructuredAuditedCallName (ref.parent.parent.initializer);
+                    if (h !== undefined) { argType = destructuredHelperElement0Type (ref.parent.parent.initializer, h, arg0.text, csharp); }
+                }
+            }
             if (argType === 'Int64?') { return 'Int64?'; }
         }
         if (methodName === 'safeIntegerProduct2') { return (initializer.arguments?.length === 4) ? 'Int64?' : undefined; }
@@ -13238,7 +13246,8 @@ function nativeIntegralMinMaxArmType (csharp, node) {
     if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.Identifier || callee.expression.text !== 'Math' || (name !== 'min' && name !== 'max')) { return undefined; }
     if (typeof csharp.csharpNativeIntegralMinMax !== 'function' || typeof csharp.csharpIntegralOperand !== 'function') { return undefined; }
     if (csharp.csharpNativeIntegralMinMax (node, (name === 'min') ? 'Min' : 'Max', 'a', 'b') === undefined) { return undefined; }
-    const kinds = node.arguments.map ((argument) => csharp.csharpIntegralOperand (argument));
+    const operandKind = (typeof csharp.csharpIntegralMinMaxOperand === 'function') ? (a) => csharp.csharpIntegralMinMaxOperand (a) : (a) => csharp.csharpIntegralOperand (a);
+    const kinds = node.arguments.map (operandKind);
     if (kinds.some ((kind) => kind === undefined)) { return undefined; }
     return kinds.some ((kind) => !kind.literal && kind.kind.replace ('?', '') === 'Int64') ? 'Int64' : undefined;
 }
