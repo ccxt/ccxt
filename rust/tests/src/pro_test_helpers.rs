@@ -41,9 +41,9 @@ fn is_ignored(k: &str) -> bool { IGNORED_KEYS.iter().any(|x| *x == k) }
 /// for order-book side markers (`__sideKind` → `_entries`) and books
 /// (the visible `bids`/`asks` fields, plus timestamp/datetime/nonce).
 pub fn ws_deep_equal(a: &Value, b: &Value) -> bool {
-    // `Value::to_json` already expands book meta fields, strips book markers,
+    // `serde_json::Value::from(&Value)` expands book meta fields, strips book markers,
     // unwraps order-book sides to arrays, and populates `_data` on caches.
-    ws_json_equal(&a.to_json(), &b.to_json())
+    ws_json_equal(&serde_json::Value::from(a), &serde_json::Value::from(b))
 }
 
 fn ws_json_equal(a: &serde_json::Value, b: &serde_json::Value) -> bool {

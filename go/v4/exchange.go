@@ -1417,7 +1417,10 @@ func (this *BaseExchange) CallInternal(name2 string, args ...any) <-chan AsyncRe
 }
 
 func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncResult[any] {
-	name := Capitalize(name2)
+	name := name2
+	if len(name) > 0 {
+		name = strings.ToUpper(name[:1]) + name[1:]
+	}
 	ch := make(chan AsyncResult[any])
 	go func() {
 		defer close(ch)
