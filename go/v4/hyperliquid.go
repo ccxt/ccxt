@@ -2866,6 +2866,7 @@ func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[map[string]
  * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
  * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
  * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -2985,11 +2986,15 @@ func (this *Hyperliquid) CreateTrailingStopRequest(symbol string, side string, a
 	if trailingTriggerPrice != nil {
 		action["activationPx"] = this.PriceToPrecision(symbol, trailingTriggerPrice)
 	}
-	var signature any = this.SignL1Action(action, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(paramsVault, "expiresAfter")
+	var signature any = this.SignL1Action(action, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    action,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
@@ -3008,7 +3013,7 @@ func (this *Hyperliquid) CreateTrailingStopRequest(symbol string, side string, a
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
  * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -3054,18 +3059,18 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan AsyncResult[Order], symbol 
 		"type": "twapOrder",
 		"twap": orderObj,
 	}
-	var signature any = this.SignL1Action(orderAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(paramsVault, "expiresAfter")
+	var signature any = this.SignL1Action(orderAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    orderAction,
 		"nonce":     nonce,
 		"signature": signature,
 	}
-	if vaultAddress != nil {
-		request["vaultAddress"] = vaultAddress
-	}
-	var expiresAfter *int64 = this.SafeInteger(paramsVault, "expiresAfter")
 	if expiresAfter != nil {
 		request["expiresAfter"] = expiresAfter
+	}
+	if vaultAddress != nil {
+		request["vaultAddress"] = vaultAddress
 	}
 
 	r3 := <-this.PrivatePostExchange(request)
@@ -3108,6 +3113,7 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan AsyncResult[Order], symbol 
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrdersAsync(orders []any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -3425,11 +3431,15 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) ma
 			"f": feeInt,
 		}
 	}
-	var signature any = this.SignL1Action(orderAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(orderAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    orderAction,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		params2 = this.OmitDict(params2, "vaultAddress")
@@ -3452,6 +3462,7 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) ma
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
  * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -3501,6 +3512,7 @@ func (this *Hyperliquid) cancelOrderBody(ch chan AsyncResult[Order], id string, 
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -3575,7 +3587,7 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []st
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -3611,20 +3623,19 @@ func (this *Hyperliquid) cancelTwapOrderBody(ch chan AsyncResult[Order], id stri
 		"t":    this.ParseToNumeric(id),
 	}
 	var nonce int64 = this.IncrementingNonce()
-	var signature any = this.SignL1Action(action, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(action, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    action,
 		"nonce":     nonce,
 		"signature": signature,
 	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		params2 = this.OmitDict(params2, "vaultAddress")
 		request["vaultAddress"] = vaultAddress
-	}
-	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
-	if expiresAfter != nil {
-		request["expiresAfter"] = expiresAfter
-		params2 = this.OmitDict(params2, "expiresAfter")
 	}
 
 	r1 := <-this.PrivatePostExchange(request)
@@ -3717,9 +3728,13 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) map[s
 		vaultAddress = *vaultAddressPtr
 	}
 	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress, expiresAfter)
 	request["action"] = cancelAction
 	request["signature"] = signature
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		params2 = this.OmitDict(params2, "vaultAddress")
 		request["vaultAddress"] = vaultAddress
@@ -3738,6 +3753,7 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) map[s
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrdersForSymbolsAsync(orders any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -3824,9 +3840,13 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order]
 	}
 	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params, "cancelOrdersForSymbols", "vaultAddress", "subAccountAddress")
 	var vaultAddress any = this.FormatVaultAddress(vaultAddressOption)
-	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params, "expiresAfter")
+	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress, expiresAfter)
 	request["action"] = cancelAction
 	request["signature"] = signature
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
 	}
@@ -3864,6 +3884,7 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order]
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} the api result
  */
 func (this *Hyperliquid) CancelAllOrdersAfterAsync(timeout int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -3905,9 +3926,13 @@ func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string
 		vaultAddress = *vaultAddressPtr
 	}
 	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress, expiresAfter)
 	request["action"] = cancelAction
 	request["signature"] = signature
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		params2 = this.OmitDict(params2, "vaultAddress")
 		request["vaultAddress"] = vaultAddress
@@ -4060,11 +4085,15 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) map[
 		vaultAddress = *vaultAddressPtr
 	}
 	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(modifyAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(modifyAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    modifyAction,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
@@ -4091,6 +4120,7 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) map[
  * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) EditOrderAsync(id string, symbol any, typeVar any, side any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -4139,6 +4169,7 @@ func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[Order], id string, sy
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) EditOrdersAsync(orders any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -5660,6 +5691,7 @@ func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) Positi
  * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
 func (this *Hyperliquid) SetMarginModeAsync(marginMode string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -5706,11 +5738,15 @@ func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[map[string]any], 
 		vaultAddress = *vaultAddressPtr
 	}
 	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    updateAction,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
@@ -5965,6 +6001,7 @@ func (this *Hyperliquid) ParseLeverage(leverage any, optionalArgs ...any) Levera
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
 func (this *Hyperliquid) SetLeverageAsync(leverage int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -6008,11 +6045,15 @@ func (this *Hyperliquid) setLeverageBody(ch chan AsyncResult[map[string]any], le
 		vaultAddress = *vaultAddressPtr
 	}
 	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    updateAction,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		params2 = this.OmitDict(params2, "vaultAddress")
@@ -6047,6 +6088,7 @@ func (this *Hyperliquid) setLeverageBody(ch chan AsyncResult[map[string]any], le
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
  */
 func (this *Hyperliquid) AddMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
@@ -6078,6 +6120,7 @@ func (this *Hyperliquid) addMarginBody(ch chan AsyncResult[MarginModification], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
  */
 func (this *Hyperliquid) ReduceMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
@@ -6133,11 +6176,15 @@ func (this *Hyperliquid) modifyMarginHelperBody(ch chan AsyncResult[MarginModifi
 	}
 	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params, "modifyMargin", "vaultAddress", "subAccountAddress")
 	var vaultAddress any = this.FormatVaultAddress(vaultAddressOption)
-	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params, "expiresAfter")
+	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    updateAction,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
@@ -8782,9 +8829,13 @@ func (this *Hyperliquid) ParseCreateEditOrderArgs(id any, symbol any, typeVar an
 		"side":   side,
 		"amount": amount,
 		"price":  price,
-		"params": params2,
+		"params": this.Omit(params2, "expiresAfter"),
 	}
 	var globalParams map[string]any = map[string]any{}
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	if expiresAfter != nil {
+		globalParams["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		globalParams["vaultAddress"] = vaultAddress
 	}
@@ -9140,6 +9191,7 @@ func (this *Hyperliquid) FetchTrades(symbol string, options ...FetchTradesOption
  * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
  * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
  * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrder(symbol string, typeVar string, side string, amount float64, options ...CreateOrderOptions) (Order, error) {
@@ -9168,7 +9220,7 @@ func (this *Hyperliquid) CreateOrder(symbol string, typeVar string, side string,
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
  * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -9196,6 +9248,7 @@ func (this *Hyperliquid) CreateTwapOrder(symbol string, side string, amount floa
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
@@ -9227,6 +9280,7 @@ func (this *Hyperliquid) CreateOrders(orders []OrderRequest, options ...CreateOr
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
  * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrder(id string, options ...CancelOrderOptions) (Order, error) {
@@ -9257,6 +9311,7 @@ func (this *Hyperliquid) CancelOrder(id string, options ...CancelOrderOptions) (
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrders(ids []string, options ...CancelOrdersOptions) ([]Order, error) {
@@ -9282,7 +9337,7 @@ func (this *Hyperliquid) CancelOrders(ids []string, options ...CancelOrdersOptio
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -9312,6 +9367,7 @@ func (this *Hyperliquid) CancelTwapOrder(id string, options ...CancelTwapOrderOp
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrdersForSymbols(orders []CancellationRequest, options ...CancelOrdersForSymbolsOptions) ([]Order, error) {
@@ -9337,6 +9393,7 @@ func (this *Hyperliquid) CancelOrdersForSymbols(orders []CancellationRequest, op
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} the api result
  */
 func (this *Hyperliquid) CancelAllOrdersAfter(timeout int64, options ...CancelAllOrdersAfterOptions) (map[string]any, error) {
@@ -9373,6 +9430,7 @@ func (this *Hyperliquid) CancelAllOrdersAfter(timeout int64, options ...CancelAl
  * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) EditOrder(id string, symbol string, typeVar string, side string, options ...EditOrderOptions) (Order, error) {
@@ -9397,6 +9455,7 @@ func (this *Hyperliquid) EditOrder(id string, symbol string, typeVar string, sid
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
@@ -9727,6 +9786,7 @@ func (this *Hyperliquid) FetchPositions(options ...FetchPositionsOptions) ([]Pos
  * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
 func (this *Hyperliquid) SetMarginMode(marginMode string, options ...SetMarginModeOptions) (map[string]any, error) {
@@ -9803,6 +9863,7 @@ func (this *Hyperliquid) FetchLeverage(symbol string, options ...FetchLeverageOp
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
 func (this *Hyperliquid) SetLeverage(leverage int64, options ...SetLeverageOptions) (map[string]any, error) {
