@@ -3,6 +3,33 @@
     "skipKeys": [ "to" ],
     "outputType": "json",
     "methods": {
+        "fetchConvertQuote": [
+            {
+                "description": "fetchConvertQuote with amount",
+                "method": "fetchConvertQuote",
+                "url": "https://api.hollaex.com/v2/quick-trade?spending_currency=btc&receiving_currency=usdt&spending_amount=0.001",
+                "input": [
+                    "BTC",
+                    "USDT",
+                    0.001
+                ],
+                "output": null
+            },
+            {
+                "description": "fetchConvertQuote with receiving_amount",
+                "method": "fetchConvertQuote",
+                "url": "https://api.hollaex.com/v2/quick-trade?spending_currency=usdt&receiving_currency=btc&receiving_amount=0.001",
+                "input": [
+                    "USDT",
+                    "BTC",
+                    null,
+                    {
+                        "receiving_amount": 0.001
+                    }
+                ],
+                "output": null
+            }
+        ],
         "fetchOHLCV": [
             {
                 "description": "fetchOHLCV with since",
